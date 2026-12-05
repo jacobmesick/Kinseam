@@ -109,7 +109,15 @@ public final class AlcFolders {
     /** Ask for SVG / PDF files and add them to the stamp shapes */
     public static int addShapes(Component parent) {
         File[] files = pick("Add Shapes", "shapes", shapesFolder(), "SVG and PDF shapes", new String[]{"svg", "pdf"}, true, parent);
-        return files.length == 0 ? 0 : copyInto(files, shapesFolder());
+        if (files.length == 0) {
+            return 0;
+        }
+        int n = copyInto(files, shapesFolder());
+        // Kinseam: remember which file was picked (brushes can use just that one)
+        File last = files[files.length - 1];
+        String rel = AlcStamps.relative(last);
+        AlcStamps.lastPicked = rel != null ? rel : last.getName();
+        return n;
     }
 
     /** Ask for images, add them to the textures and use the last one as the background */

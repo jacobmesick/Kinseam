@@ -46,6 +46,10 @@ public class TransientStamp extends AlcModule implements AlcConstants {
     private int fade = 0;           // 0 = permanent, else seconds*10 to fade out
     private boolean walk = true;    // pen up: walk along the last stroke
     private boolean randomShape = true;
+    /** Kinseam: the one shapes file to stamp from ("" = every file in the shapes folder) */
+    private String shapeFile = java.util.prefs.Preferences.userRoot().node("org/alchemy/transientStamp").get("file", "");
+    private AlcSubComboBox fileBox;
+    private boolean fillingBox;
     private boolean drumColours = false;
     private boolean alongPath = true;   // rotate to follow the stroke direction
     private boolean onPen = true;       // also stamp steadily along the pen while drawing
@@ -185,9 +189,103 @@ public class TransientStamp extends AlcModule implements AlcConstants {
         return b;
     }
 
+    /** The files behind the Shapes list's items (item 0, "All shapes", is "") */
+    private final List<String> files = new ArrayList<String>();
+
+    /** A short name for the list: "Tangram", or "Bones-1 (Bones)" when two files share a name */
+    private static String label(String path, List<String> all) {
+        String name = path.substring(path.lastIndexOf('/') + 1);
+        String bare = name.replaceAll("(?i)\\.(pdf|svg)$", "");
+        int same = 0;
+        for (String o : all) {
+            if (o.substring(o.lastIndexOf('/') + 1).equalsIgnoreCase(name)) {
+                same++;
+            }
+        }
+        if (same > 1 && path.indexOf('/') > 0) {
+            bare += " (" + path.substring(0, path.lastIndexOf('/')) + ")";
+        }
+        return bare;
+    }
+
+    private void setShapeFile(String f) {
+        shapeFile = f == null ? "" : f;
+        shapeIndex = 0;
+        java.util.prefs.Preferences.userRoot().node("org/alchemy/transientStamp").put("file", shapeFile);
+    }
+
+    /** "All shapes" then every PDF / SVG in the shapes folder, with the chosen one selected */
+    private void fillFileBox() {
+        if (fileBox == null) {
+            return;
+        }
+        fillingBox = true;
+        try {
+            javax.swing.JComboBox box = fileBox.getComboBox();
+            box.removeAllItems();
+            box.addItem("All shapes");
+            files.clear();
+            files.add("");
+            int sel = 0;
+            List<String> all = AlcStamps.files();
+            for (String f : all) {
+                box.addItem(label(f, all));
+                files.add(f);
+                if (f.equals(shapeFile)) {
+                    sel = box.getItemCount() - 1;
+                }
+            }
+            box.setSelectedIndex(sel);
+        } finally {
+            fillingBox = false;
+        }
+    }
+
     private void createSubToolBarSection() {
         subToolBarSection = new AlcToolBarSubSection(this);
-        subToolBarSection.add(org.alchemy.core.AlcFolders.addShapesButton());
+        // the shapes file to stamp from, and Add Shapes... which picks the file it adds
+        fileBox = new AlcSubComboBox("Shapes");
+        fileBox.setToolTipText("Which file the stamps come from: one PDF or SVG, or all of the shapes folder");
+        fillFileBox();
+        fileBox.addActionListener(new ActionListener() {
+
+            public void actionPerformed(ActionEvent e) {
+                if (fillingBox || fileBox.getSelectedIndex() < 0) {
+                    return;
+                }
+                int i = fileBox.getSelectedIndex();
+                setShapeFile(i < files.size() ? files.get(i) : "");
+            }
+        });
+        // the list follows the folder: new files appear when it opens
+        fileBox.getComboBox().addPopupMenuListener(new javax.swing.event.PopupMenuListener() {
+
+            public void popupMenuWillBecomeVisible(javax.swing.event.PopupMenuEvent e) {
+                fillFileBox();
+            }
+
+            public void popupMenuWillBecomeInvisible(javax.swing.event.PopupMenuEvent e) {
+            }
+
+            public void popupMenuCanceled(javax.swing.event.PopupMenuEvent e) {
+            }
+        });
+        subToolBarSection.add(fileBox);
+        final AlcSubButton add = new AlcSubButton("Add Shapes...");
+        add.setToolTipText("Add a PDF or SVG of shapes - it becomes the file this brush stamps from");
+        add.addActionListener(new ActionListener() {
+
+            public void actionPerformed(ActionEvent e) {
+                if (org.alchemy.core.AlcFolders.addShapes(add) > 0) {
+                    AlcStamps.reload();
+                    if (AlcStamps.lastPicked != null) {
+                        setShapeFile(AlcStamps.lastPicked);
+                    }
+                    fillFileBox();
+                }
+            }
+        });
+        subToolBarSection.add(add);
         subToolBarSection.add(toggle("Kick", "Stamp on kick drums", onKick, new IntSetter() {
 
             public void set(int v) {
@@ -373,7 +471,7 @@ public class TransientStamp extends AlcModule implements AlcConstants {
     }
 
     private void stamp(Point2D.Float at, float angle, int type, float strength) {
-        List<GeneralPath> stamps = AlcStamps.get();
+        List<GeneralPath> stamps = AlcStamps.get(shapeFile);
         if (stamps.isEmpty()) {
             return;
         }

@@ -38,7 +38,7 @@ public class AlcSubComboBox extends JPanel implements AlcConstants {
     }
 
     /** Kinseam: the list itself, so another view can share its items and selection */
-    JComboBox getComboBox() {
+    public JComboBox getComboBox() {
         return comboBox;
     }
 

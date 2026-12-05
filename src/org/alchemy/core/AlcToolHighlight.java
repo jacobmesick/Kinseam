@@ -54,7 +54,7 @@ final class AlcToolHighlight {
             this.active = active;
         }
     }
-    private static final List<Watch> WATCHES = new ArrayList<Watch>();
+    private static final List<Watch> WATCHES = new java.util.concurrent.CopyOnWriteArrayList<Watch>();
     private static Timer timer;
 
     private AlcToolHighlight() {
