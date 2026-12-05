@@ -278,6 +278,25 @@ final class AlcSongsPanel extends JDialog {
                 reload();
             }
         });
+        JButton edit = new JButton("Edit...");
+        edit.setToolTipText("Open the song as a timeline: delete strokes, play from any point, record new parts in");
+        edit.addActionListener(new ActionListener() {
+
+            public void actionPerformed(ActionEvent e) {
+                AlcSongs.Song s = (AlcSongs.Song) list.getSelectedValue();
+                if (s == null) {
+                    status.setText("Select a song first");
+                    return;
+                }
+                songs.stopPlaying();
+                new AlcSongEditor(s, new Runnable() {
+
+                    public void run() {
+                        reload();
+                    }
+                }).setVisible(true);
+            }
+        });
         JButton rename = new JButton("Rename");
         rename.addActionListener(new ActionListener() {
 
@@ -318,6 +337,7 @@ final class AlcSongsPanel extends JDialog {
         });
         files.add(folder);
         files.add(refresh);
+        files.add(edit);
         files.add(rename);
         files.add(delete);
 

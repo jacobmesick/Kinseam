@@ -70,6 +70,11 @@ public final class AlcSongs {
             this.y = y;
             this.p = p;
         }
+
+        /** The same action at another time */
+        Act at(long nt) {
+            return new Act(nt, kind, a, x, y, p);
+        }
     }
 
     /** A recorded song */
@@ -296,7 +301,7 @@ public final class AlcSongs {
             return System.currentTimeMillis() - recStart;
         }
         if (playing != null && !armed) {
-            return System.currentTimeMillis() - playStart;
+            return songT;
         }
         return -1;
     }
@@ -331,6 +336,10 @@ public final class AlcSongs {
 
     /** Stop recording; returns the song (not saved yet) or null */
     public Song stopRecording() {
+        if (overdubSong != null) {
+            stopOverdub();
+            return null;
+        }
         Song s = recording;
         recording = null;
         if (s != null) {
@@ -424,7 +433,21 @@ public final class AlcSongs {
 
     // hooks: the canvas, toolbar and controls report what happens
 
+    /** The real pen (not a song) is down - a song playing meanwhile holds its own strokes */
+    private boolean userPenDown;
+
     void pen(MouseEvent e, char kind) {
+        if (!feeding) {
+            if (kind == 'P') {
+                if (penDownInPlayback) {
+                    // you take the canvas: the song's stroke ends here and goes on after you lift the pen
+                    feedPen(MouseEvent.MOUSE_RELEASED, lastX, lastY, 0, AlcConstants.PEN_CURSOR);
+                }
+                userPenDown = true;
+            } else if (kind == 'R') {
+                userPenDown = false;
+            }
+        }
         if (recording == null || applying || feeding) {
             return;
         }
@@ -432,8 +455,16 @@ public final class AlcSongs {
         float w = Math.max(1, c.getWidth()), h = Math.max(1, c.getHeight());
         java.awt.geom.Point2D.Float p = c.getPenLocation();
         float x = p != null ? p.x : e.getX(), y = p != null ? p.y : e.getY();
+        float nx = x / w, ny = y / h;
+        Song o = overdubSong;
+        if (o != null && keepShape && o.canvasW > 0 && o.canvasH > 0) {
+            // a take goes into the song's own canvas shape (the inverse of playback's fit)
+            float k = Math.min(w / o.canvasW, h / o.canvasH);
+            nx = (x - (w - o.canvasW * k) / 2) / (o.canvasW * k);
+            ny = (y - (h - o.canvasH * k) / 2) / (o.canvasH * k);
+        }
         // pressure and pen type ride along (type in the text field)
-        add(kind, String.valueOf(c.getPenType()), x / w, y / h, c.getPenPressure());
+        add(kind, String.valueOf(c.getPenType()), nx, ny, c.getPenPressure());
     }
 
     void brushChanged(AlcModule m) {
@@ -534,7 +565,200 @@ public final class AlcSongs {
     private void begin() {
         armed = false;
         playStart = System.currentTimeMillis();
+        playOffset = 0;
+        songT = 0;
         playIndex = 0;
+    }
+
+    /** Where playback started from (ms into the song) and where it is now */
+    private long playOffset, songT;
+
+    // ------------------------------------------------------------ editing: seek, overdub, insert
+
+    /**
+     * Put the canvas in the state the song has at time t: cleared, then every action before t
+     * done at once (with its drawing if showDrawing, else only the settings).
+     * Returns the index of the first action at or after t.
+     */
+    private int seek(Song s, long t, boolean showDrawing) {
+        AlcCanvas c = Alchemy.canvas;
+        stopPlaying();
+        playing = s;          // apply() reads the song's canvas size
+        applying = true;
+        int i = 0;
+        try {
+            c.clear();
+            for (; i < s.acts.size() && s.acts.get(i).t < t; i++) {
+                Act a = s.acts.get(i);
+                boolean pen = a.kind == 'P' || a.kind == 'D' || a.kind == 'R';
+                if (showDrawing || (!pen && a.kind != 'X' && a.kind != 'F')) {
+                    apply(a);
+                }
+            }
+            if (penDownInPlayback) {
+                feedPen(MouseEvent.MOUSE_RELEASED, lastX, lastY, 0, AlcConstants.PEN_CURSOR);
+            }
+        } finally {
+            applying = false;
+            playing = null;
+        }
+        c.redraw(true);
+        return i;
+    }
+
+    /** Play a song from a point in it, with the drawing up to that point already on the canvas */
+    public void playFrom(Song s, long t) {
+        if (recording != null) {
+            stopRecording();
+        }
+        int i = seek(s, t, true);
+        playing = s;
+        armed = false;
+        playIndex = i;
+        playStart = System.currentTimeMillis();
+        playOffset = t;
+        songT = t;
+        noStretch = true;
+        clock.start();
+        changed();
+    }
+    /** Editing plays at the recorded speed, so new takes line up with the old ones */
+    private boolean noStretch;
+
+    private Song overdubSong;
+    private long overdubFrom;
+    private boolean overdubInsert;
+
+    /**
+     * Record into a song from time t. Overdub: the song plays on while you add to it.
+     * Insert: the song waits at t; what you record is put in there and everything after
+     * moves later by its length.
+     */
+    public void startOverdub(Song s, long t, boolean insert) {
+        if (insert) {
+            seek(s, t, true);
+        } else {
+            playFrom(s, t);
+        }
+        overdubSong = s;
+        overdubFrom = t;
+        overdubInsert = insert;
+        recording = new Song();
+        recStart = System.currentTimeMillis() - t;   // the take is timed in song time
+        changed();
+    }
+
+    public boolean isOverdubbing() {
+        return overdubSong != null && recording != null;
+    }
+
+    /** Stop the take and put it into the song (not saved). Returns how many actions were added. */
+    public int stopOverdub() {
+        Song s = overdubSong;
+        Song take = recording;
+        recording = null;
+        overdubSong = null;
+        stopPlaying();
+        if (s == null || take == null || take.acts.isEmpty()) {
+            changed();
+            return 0;
+        }
+        long end = System.currentTimeMillis() - recStart;
+        if (overdubInsert) {
+            long len = Math.max(1, end - overdubFrom);
+            for (int i = 0; i < s.acts.size(); i++) {
+                Act a = s.acts.get(i);
+                if (a.t >= overdubFrom) {
+                    s.acts.set(i, a.at(a.t + len));
+                }
+            }
+            s.length += len;
+        }
+        mergeTake(s, take.acts);
+        s.length = Math.max(s.length, end);
+        refreshBrushes(s);
+        changed();
+        return take.acts.size();
+    }
+
+    /** Add actions keeping time order (new ones after old ones at the same moment) */
+    static void merge(Song s, List<Act> add) {
+        List<Act> out = new ArrayList<Act>(s.acts.size() + add.size());
+        int i = 0, j = 0;
+        while (i < s.acts.size() || j < add.size()) {
+            if (j >= add.size() || (i < s.acts.size() && s.acts.get(i).t <= add.get(j).t)) {
+                out.add(s.acts.get(i++));
+            } else {
+                out.add(add.get(j++));
+            }
+        }
+        s.acts.clear();
+        s.acts.addAll(out);
+    }
+
+    /**
+     * Put a take into the song the way it sounded live: the canvas has one pen, so while a
+     * stroke of the take is down the song's own stroke pauses, and goes on after it.
+     */
+    static void mergeTake(Song s, List<Act> take) {
+        List<Act> out = new ArrayList<Act>(s.acts.size() + take.size());
+        boolean userDown = false, songDown = false;
+        Act lastSong = null;
+        int i = 0, j = 0;
+        while (i < s.acts.size() || j < take.size()) {
+            boolean fromSong = j >= take.size() || (i < s.acts.size() && s.acts.get(i).t <= take.get(j).t);
+            Act a = fromSong ? s.acts.get(i++) : take.get(j++);
+            boolean pen = a.kind == 'P' || a.kind == 'D' || a.kind == 'R';
+            if (!pen) {
+                out.add(a);
+                continue;
+            }
+            if (fromSong) {
+                if (userDown) {
+                    continue;
+                }
+                if (a.kind == 'R') {
+                    if (songDown) {
+                        out.add(a);
+                        songDown = false;
+                    }
+                } else {
+                    if (!songDown && a.kind == 'D') {
+                        a = new Act(a.t, 'P', a.a, a.x, a.y, a.p);   // the stroke goes on
+                    }
+                    out.add(a);
+                    songDown = true;
+                    lastSong = a;
+                }
+            } else {
+                if (a.kind == 'P') {
+                    if (songDown && lastSong != null) {
+                        out.add(new Act(a.t, 'R', lastSong.a, lastSong.x, lastSong.y, 0));
+                        songDown = false;
+                    }
+                    userDown = true;
+                } else if (a.kind == 'R') {
+                    userDown = false;
+                }
+                out.add(a);
+            }
+        }
+        s.acts.clear();
+        s.acts.addAll(out);
+    }
+
+    static void refreshBrushes(Song s) {
+        LinkedHashMap<String, Boolean> names = new LinkedHashMap<String, Boolean>();
+        for (Act a : s.acts) {
+            if (a.kind == 'B') {
+                names.put(a.a, Boolean.TRUE);
+            }
+        }
+        StringBuilder b = new StringBuilder();
+        for (String n : names.keySet()) {
+            b.append(b.length() == 0 ? "" : ", ").append(n);
+        }
+        s.brushes = b.toString();
     }
 
     public void stopPlaying() {
@@ -546,6 +770,7 @@ public final class AlcSongs {
         }
         playing = null;
         armed = false;
+        noStretch = false;
         clock.stop();
         changed();
     }
@@ -637,13 +862,14 @@ public final class AlcSongs {
         // the song may run at another tempo than when it was recorded: follow it
         float rate = 1f;
         float bpmNow = AlcAudioClock.get().getBpm();
-        if (stretch && playing.bpm > 40 && bpmNow > 40) {
+        if (stretch && !noStretch && playing.bpm > 40 && bpmNow > 40) {
             rate = bpmNow / playing.bpm;
             if (rate < 0.8f || rate > 1.25f) {
                 rate = 1f;   // a different song, or half / double time: don't stretch
             }
         }
-        long t = (long) ((now - playStart) * rate);
+        long t = playOffset + (long) ((now - playStart) * rate);
+        songT = t;
         List<Act> acts = playing.acts;
         applying = true;
         try {
@@ -654,9 +880,9 @@ public final class AlcSongs {
             applying = false;
         }
         if (playIndex >= acts.size() && !penDownInPlayback) {
-            Song done = playing;
+            boolean editing = noStretch;
             stopPlaying();
-            if (autoNext && onFinished != null) {
+            if (!editing && autoNext && onFinished != null) {
                 onFinished.run();
             }
         }
@@ -674,6 +900,9 @@ public final class AlcSongs {
             case 'P':
             case 'D':
             case 'R': {
+                if (userPenDown) {
+                    break;   // the real pen has the canvas
+                }
                 int x, y;
                 if (keepShape && playing.canvasW > 0 && playing.canvasH > 0) {
                     // fit the recorded canvas inside this one without stretching, centred
@@ -691,6 +920,12 @@ public final class AlcSongs {
                 } catch (Exception ignore) {
                 }
                 int id = a.kind == 'P' ? MouseEvent.MOUSE_PRESSED : a.kind == 'D' ? MouseEvent.MOUSE_DRAGGED : MouseEvent.MOUSE_RELEASED;
+                if (a.kind == 'R' && !penDownInPlayback) {
+                    break;   // this stroke was already ended
+                }
+                if (a.kind == 'P' && penDownInPlayback) {
+                    feedPen(MouseEvent.MOUSE_RELEASED, lastX, lastY, 0, type);
+                }
                 if (a.kind == 'D' && !penDownInPlayback) {
                     feedPen(MouseEvent.MOUSE_PRESSED, x, y, a.p, type);
                 }
