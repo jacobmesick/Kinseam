@@ -96,7 +96,13 @@ public class AlcSubSlider extends JPanel implements AlcConstants {
      * @param val The value.
      */
     public void setValue(int val) {
+        int old = slider.trueValue;
     	slider.setValue(val);
+        // Kinseam: tell the brush, as a drag would - MIDI, presets, the Audio panel and
+        // Songs all set sliders this way, and the brush never heard about it before
+        if (slider.trueValue != old) {
+            slider.fireStateChanged();
+        }
     }
 
     /**

@@ -45,7 +45,7 @@ final class AlcAudioMap {
         put("CircuitTrace", m("Pulse", "Shake"), "T:Spectrum");
         put("FrequencyComb", m("Low", "High", "Tilt", "Release"), "Height");
         put("Glitter", m("Flash", "Twinkle"));
-        put("GradientTrail", m("Pulse", "Shift", "Swell"), "T:Beat", "T:Live", "BPM");
+        put("GradientTrail", m("React", "Pulse", "Shift", "Swell", "Ripple"), "T:Beat", "T:Live", "BPM");
         put("HarmonicSmoke", m("Amount", "T:Bursts", "T:Harmonic"));
         put("HarmonicStipple", m("Grain", "T:Instant"));
         put("InkBleed", m("Wetness", "Dry"));

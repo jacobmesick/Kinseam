@@ -48,6 +48,9 @@ public class GradientTrail extends AlcModule implements AlcConstants {
     private static class Stroke {
         final List<AlcShape> shapes;
         final int[] baseAlpha;
+        /** the outline as drawn, so Ripple can move it and put it back */
+        final java.awt.geom.GeneralPath[] base;
+        final float seed = (float) (Math.random() * 6.283);
         float age = 0;
         /** last colour and fade applied, so unchanged strokes are left alone */
         int lastRgb = -1, lastFade = -1;
@@ -55,8 +58,11 @@ public class GradientTrail extends AlcModule implements AlcConstants {
         Stroke(List<AlcShape> shapes) {
             this.shapes = shapes;
             baseAlpha = new int[shapes.size()];
+            base = new java.awt.geom.GeneralPath[shapes.size()];
             for (int i = 0; i < shapes.size(); i++) {
                 baseAlpha[i] = shapes.get(i).getAlpha();
+                java.awt.geom.GeneralPath gp = shapes.get(i).getPath();
+                base[i] = gp == null ? null : new java.awt.geom.GeneralPath(gp);
             }
         }
     }
@@ -68,6 +74,11 @@ public class GradientTrail extends AlcModule implements AlcConstants {
     private int pulse = 0;              // kicks flash the newest strokes
     private int shift = 0;              // the gradient drifts round the colour wheel
     private int swell = 0;              // the bass stretches the stroke being drawn
+    private int react = 50;             // how strongly all the music options act (50 = as set)
+    private int ripple = 0;             // the sound wave ripples along the strokes
+    private boolean rippled;            // strokes are moved from their drawn outline
+    private float ripplePhase;
+    private float[] wave;
     private Timer audioTimer;
     private int lastBeat, lastKick;
     private float flash = 0, hueDrift = 0;
@@ -263,6 +274,13 @@ public class GradientTrail extends AlcModule implements AlcConstants {
             }
         });
         subToolBarSection.add(beatButton);
+        subToolBarSection.add(AlcSubControls.slider("React", "How strongly the strokes move with the music (Pulse, Shift, Swell and Ripple together)", 0, 100, react, new AlcSubControls.Setter() {
+
+            public void set(int v) {
+                react = v;
+                updateAudio();
+            }
+        }));
         subToolBarSection.add(AlcSubControls.slider("Pulse", "Kick drums flash the newest strokes bright and solid", 0, 100, pulse, new AlcSubControls.Setter() {
 
             public void set(int v) {
@@ -284,6 +302,13 @@ public class GradientTrail extends AlcModule implements AlcConstants {
                 updateAudio();
             }
         }));
+        subToolBarSection.add(AlcSubControls.slider("Ripple", "How much the sound wave ripples along the strokes", 0, 100, ripple, new AlcSubControls.Setter() {
+
+            public void set(int v) {
+                ripple = v;
+                updateAudio();
+            }
+        }));
     }
 
     /** Listen to the music only while one of the music options is on */
@@ -291,7 +316,7 @@ public class GradientTrail extends AlcModule implements AlcConstants {
         if (audioTimer == null) {
             return;
         }
-        if (beatStep || pulse > 0 || shift > 0 || swell > 0) {
+        if (beatStep || pulse > 0 || shift > 0 || swell > 0 || ripple > 0) {
             audio.use();
             if (!audioTimer.isRunning()) {
                 lastBeat = audio.getBeatCount();
@@ -300,6 +325,7 @@ public class GradientTrail extends AlcModule implements AlcConstants {
             }
         } else {
             audioTimer.stop();
+            unripple();
             if (flash != 0 || hueDrift != 0) {
                 flash = 0;
                 hueDrift = 0;
@@ -334,12 +360,117 @@ public class GradientTrail extends AlcModule implements AlcConstants {
         }
         lastKick = kicks;
         if (shift > 0) {
-            hueDrift = (hueDrift + shift / 100f * (0.0015f + 0.03f * audio.getLevel())) % 1f;
+            hueDrift = (hueDrift + shift / 100f * reactAmt() * (0.0015f + 0.03f * audio.getLevel())) % 1f;
             changed = true;
         }
         if (changed && !trail.isEmpty()) {
             restyle();
         }
+        rippleTick();
+    }
+
+    /** React: 0 .. 2, 1 at the middle */
+    private float reactAmt() {
+        return react / 50f;
+    }
+
+    /** Move every stroke in the trail along the live sound wave (Ripple) */
+    private void rippleTick() {
+        float amt = ripple / 50f * reactAmt();
+        if (amt <= 0 || trail.isEmpty()) {
+            unripple();
+            return;
+        }
+        float lvl = audio.getLevel();
+        // the kick flash adds a bump; Pulse doesn't need to be on for it
+        float off = amt * (26f * lvl + 18f * kickBump());
+        ripplePhase += 0.25f + 1.5f * lvl;
+        wave = audio.getWaveform(wave);
+        float peak = 0.0001f;
+        for (float v : wave) {
+            peak = Math.max(peak, Math.abs(v));
+        }
+        for (Stroke st : trail) {
+            for (int i = 0; i < st.shapes.size(); i++) {
+                if (st.base[i] != null) {
+                    st.shapes.get(i).setPath(wiggle(st.base[i], off, peak, st.seed + i));
+                }
+            }
+        }
+        rippled = true;
+        canvas.requestRedraw();
+    }
+
+    private float bump;
+    private int bumpKick;
+
+    private float kickBump() {
+        int k = audio.getKickCount();
+        if (k != bumpKick) {
+            bumpKick = k;
+            bump = 1;
+        } else {
+            bump *= 0.82f;
+        }
+        return bump;
+    }
+
+    /** Put the strokes back to how they were drawn */
+    private void unripple() {
+        if (!rippled) {
+            return;
+        }
+        rippled = false;
+        for (Stroke st : trail) {
+            for (int i = 0; i < st.shapes.size(); i++) {
+                if (st.base[i] != null) {
+                    st.shapes.get(i).setPath(new java.awt.geom.GeneralPath(st.base[i]));
+                }
+            }
+        }
+        if (canvas != null) {
+            canvas.requestRedraw();
+        }
+    }
+
+    /** The outline with each point pushed sideways by the sound wave (the same ripple the other music brushes have) */
+    private java.awt.geom.GeneralPath wiggle(java.awt.geom.GeneralPath base, float ripple, float peak, float seed) {
+        java.awt.geom.GeneralPath out = new java.awt.geom.GeneralPath();
+        float[] pt = new float[6];
+        float px = Float.NaN, py = 0;
+        int i = 0, n = wave == null ? 0 : wave.length;
+        for (java.awt.geom.PathIterator it = base.getPathIterator(null); !it.isDone(); it.next()) {
+            int type = it.currentSegment(pt);
+            int count = type == java.awt.geom.PathIterator.SEG_CUBICTO ? 3 : type == java.awt.geom.PathIterator.SEG_QUADTO ? 2
+                    : type == java.awt.geom.PathIterator.SEG_CLOSE ? 0 : 1;
+            for (int k = 0; k < count; k++) {
+                float x = pt[k * 2], y = pt[k * 2 + 1];
+                float nx = 0, ny = 0;
+                if (!Float.isNaN(px)) {
+                    float dx = x - px, dy = y - py;
+                    float len = (float) Math.hypot(dx, dy);
+                    if (len > 0.001f) {
+                        nx = -dy / len;
+                        ny = dx / len;
+                    }
+                }
+                px = x;
+                py = y;
+                float w = n > 0 ? wave[(i * 7) % n] / peak : 0;
+                float off = ripple * (0.6f * w + 0.4f * (float) Math.sin(i * 0.35f + ripplePhase + seed));
+                pt[k * 2] = x + nx * off;
+                pt[k * 2 + 1] = y + ny * off;
+                i++;
+            }
+            switch (type) {
+                case java.awt.geom.PathIterator.SEG_MOVETO: out.moveTo(pt[0], pt[1]); break;
+                case java.awt.geom.PathIterator.SEG_LINETO: out.lineTo(pt[0], pt[1]); break;
+                case java.awt.geom.PathIterator.SEG_QUADTO: out.quadTo(pt[0], pt[1], pt[2], pt[3]); break;
+                case java.awt.geom.PathIterator.SEG_CUBICTO: out.curveTo(pt[0], pt[1], pt[2], pt[3], pt[4], pt[5]); break;
+                default: out.closePath();
+            }
+        }
+        return out;
     }
 
     private static Color rotate(Color c, float by) {
@@ -371,7 +502,7 @@ public class GradientTrail extends AlcModule implements AlcConstants {
             int speed = (Math.abs(p.x - oldP.x) + Math.abs(p.y - oldP.y)) / 2;
             double d = speed * multiplier;
             if (swell > 0) {
-                d *= 1 + 3 * swell / 100f * audio.getBass();   // the bass stretches the stroke
+                d *= 1 + 3 * swell / 100f * reactAmt() * audio.getBass();   // the bass stretches the stroke
             }
             double angle = Math.atan2(p.y - oldP.y, p.x - oldP.x);
             Point pt = new Point((int) (p.x + d * Math.cos(angle)), (int) (p.y + d * Math.sin(angle)));
@@ -458,7 +589,7 @@ public class GradientTrail extends AlcModule implements AlcConstants {
             }
             float fade = fadeLength > 0 ? Math.min(1f, (trailLength - st.age) / fadeLength) : 1f;
             // a kick flashes the newest strokes towards white and solid
-            float fl = pulse > 0 ? flash * pulse / 100f * Math.max(0f, 1f - st.age / Math.max(3f, trailLength * 0.5f)) : 0f;
+            float fl = pulse > 0 ? Math.min(1f, flash * pulse / 100f * reactAmt()) * Math.max(0f, 1f - st.age / Math.max(3f, trailLength * 0.5f)) : 0f;
             if (fl > 0) {
                 c = new Color(Math.round(c.getRed() + (255 - c.getRed()) * fl * 0.6f),
                         Math.round(c.getGreen() + (255 - c.getGreen()) * fl * 0.6f),
