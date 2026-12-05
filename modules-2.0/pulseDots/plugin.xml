@@ -16,8 +16,8 @@
 
     <extension plugin-id="org.alchemy.core" point-id="Create" id="pulseDotsCreate">
         <parameter id="class" value="org.alchemy.create.PulseDots"/>
-        <parameter id="name" value="Pulse Dots"/>
-        <parameter id="description" value="Dotted lines whose dots march to the music" />
+        <parameter id="name" value="Pulse Shapes"/>
+        <parameter id="description" value="Lines of shapes - dots, stars, hexagons and more - that march to the music" />
         <parameter id="icon" value="icon.png" />
     </extension>
 

@@ -1,8 +1,13 @@
 /*
- * Pulse Dots - a module for Alchemy (http://al.chemy.org)
+ * Pulse Shapes (was Pulse Dots) - a module for Kinseam
  *
- * Draw a stroke and it becomes a path of dots (or dashes) that march along
- * it to the music. Each dot is its own variation of the stroke colour.
+ * Draw a stroke and it becomes a path of shapes - dots, dashes, triangles,
+ * squares, rhombuses, hexagons, stars with 2 to 6 points, vesicas, hearts... -
+ * that march along it to the music. Each one is its own variation of the
+ * stroke colour.
+ *   Shape  - the shape for new strokes (Mixed: a different one each time)
+ *   Follow - shapes turn to point along the stroke
+ *   Spin   - shapes turn round, faster when the music is loud
  *   Flow  - dots glide faster the louder the music is
  *   Beat  - dots jump forward on every detected kick/beat
  *   Swell - dots grow with the bass
@@ -46,7 +51,13 @@ public class PulseDots extends AlcModule implements AlcConstants {
     // ------------------------------------------------------------ Settings
     private int spacing = 18;          // px between dots along the path
     private int dotSize = 8;           // px
-    private boolean dashes = false;    // round dots or short dashes
+    private int shape = 0;             // index into SHAPES, for new strokes
+    private boolean follow = true;     // shapes point along the stroke
+    private int spin = 0;              // shapes turn round with the music
+    private float spinPhase = 0;
+    static final String[] SHAPES = {"Dot", "Dash", "Triangle", "Square", "Rectangle", "Rhombus", "Pentagon",
+        "Hexagon", "Octagon", "Star 2", "Star 3", "Star 4", "Star 5", "Star 6", "Vesica", "Heart", "Cross", "Mixed"};
+    private static final int DOT = 0, DASH = 1, MIXED = SHAPES.length - 1;
     private int variation = 35;        // 0 subtle .. 100 wild colour variation
     private boolean flow = true;       // speed follows loudness
     private boolean beat = true;       // jump forward on beats
@@ -70,6 +81,10 @@ public class PulseDots extends AlcModule implements AlcConstants {
         Color base;                    // colour when Trail is off
         int baseAlpha;
         float[] dh, ds, db;            // per-dot colour variation
+        float[] dr;                    // per-shape turn, so spinning shapes don't all line up
+        int[] kind;                    // the shape of each one
+        int style;                     // filled or outlined (the toolbar's Style when drawn)
+        float lineWidth;
         AlcShape[] dots;
     }
     private final List<Stroke> strokes = new ArrayList<Stroke>();   // newest first
@@ -171,37 +186,37 @@ public class PulseDots extends AlcModule implements AlcConstants {
     private void createSubToolBarSection() {
         subToolBarSection = new AlcToolBarSubSection(this);
 
-        subToolBarSection.add(toggle("Flow", "Dots glide faster the louder the music", flow, new IntSetter() {
+        subToolBarSection.add(toggle("Flow", "Shapes glide faster the louder the music", flow, new IntSetter() {
 
             public void set(int v) {
                 flow = v == 1;
             }
         }));
-        subToolBarSection.add(toggle("Beat", "Dots jump forward on every beat", beat, new IntSetter() {
+        subToolBarSection.add(toggle("Beat", "Shapes jump forward on every beat", beat, new IntSetter() {
 
             public void set(int v) {
                 beat = v == 1;
             }
         }));
-        subToolBarSection.add(slider("Speed", "How fast the dots travel", 0, 100, speed, new IntSetter() {
+        subToolBarSection.add(slider("Speed", "How fast the shapes travel", 0, 100, speed, new IntSetter() {
 
             public void set(int v) {
                 speed = v;
             }
         }));
-        subToolBarSection.add(slider("Swell", "How much the dots grow with the bass", 0, 100, swell, new IntSetter() {
+        subToolBarSection.add(slider("Swell", "How much the shapes grow with the bass", 0, 100, swell, new IntSetter() {
 
             public void set(int v) {
                 swell = v;
             }
         }));
-        subToolBarSection.add(slider("Variation", "Colour variation between dots: subtle to wild", 0, 100, variation, new IntSetter() {
+        subToolBarSection.add(slider("Variation", "Colour variation between the shapes: subtle to wild", 0, 100, variation, new IntSetter() {
 
             public void set(int v) {
                 variation = v;
             }
         }));
-        subToolBarSection.add(slider("Size", "Dot size", 2, 40, dotSize, new IntSetter() {
+        subToolBarSection.add(slider("Size", "Shape size", 2, 40, dotSize, new IntSetter() {
 
             public void set(int v) {
                 dotSize = v;
@@ -213,16 +228,35 @@ public class PulseDots extends AlcModule implements AlcConstants {
                 pressure = v == 1;
             }
         }));
-        subToolBarSection.add(slider("Spacing", "Distance between dots (applies to new strokes)", 4, 80, spacing, new IntSetter() {
+        subToolBarSection.add(slider("Spacing", "Distance between the shapes (applies to new strokes)", 4, 80, spacing, new IntSetter() {
 
             public void set(int v) {
                 spacing = v;
             }
         }));
-        subToolBarSection.add(toggle("Dashes", "Short dashes instead of round dots", dashes, new IntSetter() {
+        final AlcSubComboBox shapeBox = new AlcSubComboBox("Shape");
+        for (String n : SHAPES) {
+            shapeBox.addItem(n);
+        }
+        shapeBox.setSelectedIndex(shape);
+        shapeBox.setToolTipText("The shape along new strokes. Mixed: every one different. The toolbar's Style makes them outlines.");
+        shapeBox.addActionListener(new ActionListener() {
+
+            public void actionPerformed(ActionEvent e) {
+                shape = Math.max(0, shapeBox.getSelectedIndex());
+            }
+        });
+        subToolBarSection.add(shapeBox);
+        subToolBarSection.add(toggle("Follow", "Shapes turn to point along the stroke (off: they stay upright)", follow, new IntSetter() {
 
             public void set(int v) {
-                dashes = v == 1;
+                follow = v == 1;
+            }
+        }));
+        subToolBarSection.add(slider("Spin", "Shapes turn round, faster when the music is loud (0 = still)", 0, 100, spin, new IntSetter() {
+
+            public void set(int v) {
+                spin = v;
             }
         }));
 
@@ -357,13 +391,22 @@ public class PulseDots extends AlcModule implements AlcConstants {
         s.ds = new float[count];
         s.db = new float[count];
         s.dots = new AlcShape[count];
+        s.dr = new float[count];
+        s.kind = new int[count];
+        s.style = canvas.getStyle();
+        s.lineWidth = Math.max(1f, canvas.getLineWidth());
         for (int i = 0; i < count; i++) {
+            s.dr[i] = random.nextFloat() * 6.283f;
+            s.kind[i] = shape == MIXED ? random.nextInt(MIXED) : shape;
             // Fixed per-dot random offsets, scaled by Variation when drawn
             s.dh[i] = random.nextFloat() * 2 - 1;
             s.ds[i] = random.nextFloat() * 2 - 1;
             s.db[i] = random.nextFloat() * 2 - 1;
             AlcShape d = new AlcShape(new GeneralPath());
-            d.setStyle(STYLE_FILL);
+            d.setStyle(s.style == STYLE_STROKE ? STYLE_STROKE : STYLE_FILL);
+            if (s.style == STYLE_STROKE) {
+                d.setLineWidth(s.lineWidth);
+            }
             s.dots[i] = d;
         }
         // Alchemy's current opacity setting, as applied to new shapes
@@ -393,6 +436,9 @@ public class PulseDots extends AlcModule implements AlcConstants {
             move += beats * spacing * (0.5f + speed / 100f);
         }
         float grow = 1f + (swell / 100f) * 1.5f * audio.getBass();
+        if (spin > 0) {
+            spinPhase += dt * spin / 100f * (0.6f + 6f * audio.getLevel());
+        }
 
         // Drop strokes that undo/clear removed from the canvas
         IdentityHashMap<AlcShape, Boolean> onCanvas = AlcStrokeRecorder.onCanvas();
@@ -469,18 +515,24 @@ public class PulseDots extends AlcModule implements AlcConstants {
             float size = this.size(s, k, f, baseSize);
 
             GeneralPath path;
-            if (dashes) {
-                float len = size * 2.2f, w = Math.max(2f, size * 0.6f);
-                RoundRectangle2D.Float r = new RoundRectangle2D.Float(-len / 2, -w / 2, len, w, w, w);
+            int kind = s.kind == null ? DOT : s.kind[i];
+            AlcShape d = s.dots[i];
+            if (kind == DOT) {
+                path = new GeneralPath(new Ellipse2D.Float(x - size / 2, y - size / 2, size, size));
+                d.setPath(path);
+                if (s.style != STYLE_STROKE) {
+                    // stamped from a ready-made sprite (fast); the path stays for export
+                    d.setDots(new float[]{x}, new float[]{y}, new float[]{size / 2}, new byte[]{AlcDotSprites.ELLIPSE}, 1, false);
+                }
+            } else {
                 AffineTransform at = new AffineTransform();
                 at.translate(x, y);
-                at.rotate(angle);
-                path = new GeneralPath(at.createTransformedShape(r));
-            } else {
-                path = new GeneralPath(new Ellipse2D.Float(x - size / 2, y - size / 2, size, size));
+                // the shapes are drawn pointing right; upright ones point up
+                at.rotate((follow ? angle : -Math.PI / 2) + (spin > 0 ? spinPhase + s.dr[i] : 0));
+                at.scale(size, size);
+                path = new GeneralPath(at.createTransformedShape(unit(kind)));
+                d.setPath(path);
             }
-            AlcShape d = s.dots[i];
-            d.setPath(path);
 
             // Subtle: shades (brightness/saturation). Wild: neighbouring hues too.
             float h = hsb[0] + s.dh[i] * 0.12f * v * v;
@@ -489,6 +541,123 @@ public class PulseDots extends AlcModule implements AlcConstants {
             d.setAlpha(alpha);
             d.setColor(Color.getHSBColor(h - (float) Math.floor(h), sat, bri));
         }
+    }
+
+    private static final GeneralPath[] UNITS = new GeneralPath[SHAPES.length];
+
+    /** Each shape about 1 across, centred on 0,0, pointing right (+x) */
+    private static GeneralPath unit(int kind) {
+        GeneralPath p = UNITS[kind];
+        if (p != null) {
+            return p;
+        }
+        p = new GeneralPath(GeneralPath.WIND_NON_ZERO);
+        String name = SHAPES[kind];
+        if (name.equals("Dash")) {
+            p.append(new RoundRectangle2D.Float(-1.1f, -0.3f, 2.2f, 0.6f, 0.6f, 0.6f), false);
+        } else if (name.equals("Triangle")) {
+            polygon(p, 3, 0.62f, 0);
+        } else if (name.equals("Square")) {
+            p.append(new java.awt.geom.Rectangle2D.Float(-0.45f, -0.45f, 0.9f, 0.9f), false);
+        } else if (name.equals("Rectangle")) {
+            p.append(new java.awt.geom.Rectangle2D.Float(-0.65f, -0.38f, 1.3f, 0.76f), false);
+        } else if (name.equals("Rhombus")) {
+            p.moveTo(0.7f, 0);
+            p.lineTo(0, 0.42f);
+            p.lineTo(-0.7f, 0);
+            p.lineTo(0, -0.42f);
+            p.closePath();
+        } else if (name.equals("Pentagon")) {
+            polygon(p, 5, 0.55f, 0);
+        } else if (name.equals("Hexagon")) {
+            polygon(p, 6, 0.55f, 0);
+        } else if (name.equals("Octagon")) {
+            polygon(p, 8, 0.55f, (float) (Math.PI / 8));
+        } else if (name.startsWith("Star")) {
+            int n = Integer.parseInt(name.substring(5).trim());
+            // fewer points need a thinner waist to still read as a star
+            float inner = n == 2 ? 0.12f : n == 3 ? 0.2f : n == 4 ? 0.22f : 0.26f;
+            float outer = n == 2 ? 0.75f : 0.62f;
+            for (int k = 0; k < n * 2; k++) {
+                double a = Math.PI * k / n;
+                float r = k % 2 == 0 ? outer : inner;
+                float px = (float) (Math.cos(a) * r), py = (float) (Math.sin(a) * r);
+                if (k == 0) {
+                    p.moveTo(px, py);
+                } else {
+                    p.lineTo(px, py);
+                }
+            }
+            p.closePath();
+        } else if (name.equals("Vesica")) {
+            // the lens where two equal circles overlap, its points along the stroke
+            float a = 0.7f, b = 0.4f;
+            float r = (a * a + b * b) / (2 * b), cy = b - r;
+            double half = Math.asin(a / r);
+            int steps = 16;
+            for (int k = 0; k <= steps; k++) {
+                double t = -half + 2 * half * k / steps;
+                float px = (float) (r * Math.sin(t)), py = (float) (cy + r * Math.cos(t));
+                if (k == 0) {
+                    p.moveTo(px, py);
+                } else {
+                    p.lineTo(px, py);
+                }
+            }
+            for (int k = 0; k <= steps; k++) {
+                double t = half - 2 * half * k / steps;
+                p.lineTo((float) (r * Math.sin(t)), (float) (-cy - r * Math.cos(t)));
+            }
+            p.closePath();
+        } else if (name.equals("Heart")) {
+            int steps = 40;
+            for (int k = 0; k <= steps; k++) {
+                double t = 2 * Math.PI * k / steps;
+                float hx = (float) (16 * Math.pow(Math.sin(t), 3)) / 32f;
+                float hy = (float) (13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t)) / 32f;
+                // the heart's tip points right (along the stroke)
+                float px = -hy, py = hx;
+                if (k == 0) {
+                    p.moveTo(px, py);
+                } else {
+                    p.lineTo(px, py);
+                }
+            }
+            p.closePath();
+        } else if (name.equals("Cross")) {
+            float w = 0.17f, l = 0.5f;
+            p.moveTo(-w, -l);
+            p.lineTo(w, -l);
+            p.lineTo(w, -w);
+            p.lineTo(l, -w);
+            p.lineTo(l, w);
+            p.lineTo(w, w);
+            p.lineTo(w, l);
+            p.lineTo(-w, l);
+            p.lineTo(-w, w);
+            p.lineTo(-l, w);
+            p.lineTo(-l, -w);
+            p.lineTo(-w, -w);
+            p.closePath();
+        } else {
+            p.append(new Ellipse2D.Float(-0.5f, -0.5f, 1, 1), false);
+        }
+        UNITS[kind] = p;
+        return p;
+    }
+
+    /** A regular polygon with a corner pointing right (turned by rot) */
+    private static void polygon(GeneralPath p, int n, float r, float rot) {
+        for (int k = 0; k < n; k++) {
+            double a = rot + 2 * Math.PI * k / n;
+            float px = (float) (Math.cos(a) * r), py = (float) (Math.sin(a) * r);
+            if (k == 0) {
+                p.moveTo(px, py);
+            } else {
+                p.lineTo(px, py);
+            }
+        }
+        p.closePath();
     }
 
     private static int locate(float[] cum, float dist) {

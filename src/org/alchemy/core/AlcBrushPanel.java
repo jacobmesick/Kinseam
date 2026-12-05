@@ -54,7 +54,7 @@ final class AlcBrushPanel extends JDialog implements AlcConstants {
     private final JSplitPane split;
     private final Preview preview = new Preview();
     /** Style, Over and Line Weight - every brush has them; lent by the toolbar while this panel is open */
-    private final JPanel strokeRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 2));
+    private final JPanel strokeRow = new JPanel(new WrapLayout(FlowLayout.LEFT, 0, 2));   // wraps if the panel is narrow
     /** The height the user dragged the panel to (0: as tall as the main window) */
     private int userHeight = PREFS.getInt("height", 0);
     /** The height Kinseam last gave the panel when docking it */

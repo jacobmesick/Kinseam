@@ -52,6 +52,7 @@ public final class AlcMidiMap {
     private final int[] lastValue = new int[AlcMidi.CC + 128];
 
     private AlcMidiMap() {
+        AlcRenames.migrate();   // mappings of renamed brushes move to the new name first
         try {
             for (String k : prefs.keys()) {
                 int id = prefs.getInt(k, -1);

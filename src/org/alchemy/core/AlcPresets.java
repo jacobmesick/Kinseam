@@ -54,6 +54,10 @@ public final class AlcPresets {
         return out;
     }
 
+    static {
+        AlcRenames.migrate();
+    }
+
     private static String safe(String s) {
         String t = s.replace('/', '-').trim();
         return t.length() > 70 ? t.substring(0, 70) : t;

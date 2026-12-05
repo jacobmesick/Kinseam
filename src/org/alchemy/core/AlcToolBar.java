@@ -1096,8 +1096,20 @@ public class AlcToolBar extends AlcAbstractToolBar implements AlcConstants{
         Alchemy.shortcuts.setShortcut(lineWidthSpinner, KeyEvent.VK_CLOSE_BRACKET, "lineWeightUpTitle", lineWidthUpAction);
 
         toolBar.add(lineWidthSpinner);
+
+        // Kinseam: Presets beside the stroke options - in the Brushes panel's STROKE row
+        // while the panel is open, here in the toolbar when it is closed
+        final AlcButton presetsButton = new AlcButton(new AbstractAction() {
+
+            public void actionPerformed(ActionEvent e) {
+                AlcPresets.showMenu((java.awt.Component) e.getSource());
+            }
+        });
+        presetsButton.setup("Presets", "Save and recall brush settings; learn a MIDI pad for each preset",
+                AlcUtil.getUrlPath("presets.png"));
+        toolBar.add(presetsButton);
         mainTools = toolBar;
-        commonControls = new JComponent[]{styleButton, underOverButton, lineWidthSpinner};
+        commonControls = new JComponent[]{styleButton, underOverButton, lineWidthSpinner, presetsButton};
 
         //////////////////////////////////////////////////////////////
         // SEPARATOR
@@ -1444,15 +1456,7 @@ public class AlcToolBar extends AlcAbstractToolBar implements AlcConstants{
         //////////////////////////////////////////////////////////////
         // PRESETS, AUTO-DRAW, MOTION (Kinseam)
         //////////////////////////////////////////////////////////////
-        final AlcButton presetsButton = new AlcButton(new AbstractAction() {
-
-            public void actionPerformed(ActionEvent e) {
-                AlcPresets.showMenu((java.awt.Component) e.getSource());
-            }
-        });
-        presetsButton.setup("Presets", "Save and recall brush settings; learn a MIDI pad for each preset",
-                AlcUtil.getUrlPath("presets.png"));
-        toolBar.add(presetsButton);
+        // Kinseam: Presets sits with the stroke options (see commonControls)
 
         final AlcToggleButton autoButton = new AlcToggleButton();
         autoButton.setAction(new AbstractAction() {

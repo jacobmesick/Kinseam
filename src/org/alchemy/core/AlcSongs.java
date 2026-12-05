@@ -998,6 +998,7 @@ public final class AlcSongs {
     }
 
     private static int indexOf(AlcModule[] mods, String name) {
+        name = AlcRenames.current(name);   // songs recorded before a brush was renamed
         for (int i = 0; i < mods.length; i++) {
             if (mods[i].getName().equals(name)) {
                 return i;
@@ -1013,7 +1014,7 @@ public final class AlcSongs {
         if (eq < 0 || slash < 0) {
             return;
         }
-        String module = spec.substring(0, slash);
+        String module = AlcRenames.current(spec.substring(0, slash));
         String rest = spec.substring(slash + 1, eq);
         String value = spec.substring(eq + 1);
         if (rest.length() < 2 || rest.charAt(1) != ':') {
@@ -1065,7 +1066,7 @@ public final class AlcSongs {
             have.put(m.getName(), Boolean.TRUE);
         }
         for (Act a : s.acts) {
-            if ((a.kind == 'B' || a.kind == 'A') && !have.containsKey(a.a) && !out.contains(a.a)) {
+            if ((a.kind == 'B' || a.kind == 'A') && !have.containsKey(AlcRenames.current(a.a)) && !out.contains(a.a)) {
                 out.add(a.a);
             }
         }
