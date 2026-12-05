@@ -89,8 +89,9 @@ final class AlcSongsPanel extends JDialog {
                 super.getListCellRendererComponent(l, v, i, sel, focus);
                 if (v instanceof AlcSongs.Song) {
                     AlcSongs.Song s = (AlcSongs.Song) v;
+                    Integer pad = s.file == null ? null : AlcMidiMap.get().getBinding(padKey(s));
                     String extra = s.lengthText() + (s.bpm > 40 ? "  " + Math.round(s.bpm) + " BPM" : "")
-                            + (s.osc.length() > 0 ? "  OSC" : "");
+                            + (s.osc.length() > 0 ? "  OSC" : "") + (pad != null ? "  MIDI " + AlcMidi.describe(pad) : "");
                     setText((i + 1) + ".  " + s.title + "    " + extra);
                     if (s == songs.getPlaying()) {
                         setFont(getFont().deriveFont(Font.BOLD));
@@ -111,6 +112,17 @@ final class AlcSongsPanel extends JDialog {
             public void mouseClicked(MouseEvent e) {
                 if (e.getClickCount() == 2) {
                     playSelected();
+                }
+            }
+
+            @Override
+            public void mousePressed(MouseEvent e) {
+                if (javax.swing.SwingUtilities.isRightMouseButton(e)) {
+                    int i = list.locationToIndex(e.getPoint());
+                    if (i >= 0) {
+                        list.setSelectedIndex(i);
+                        songMenu((AlcSongs.Song) model.get(i), e);
+                    }
                 }
             }
         });
@@ -388,6 +400,100 @@ final class AlcSongsPanel extends JDialog {
         updateStatus();
     }
 
+    // ------------------------------------------------------------ a MIDI pad per song
+
+    /** One invisible button per song file: MIDI learning binds a pad to it, pressing plays the song */
+    private final java.util.Map<String, JButton> songPads = new java.util.HashMap<String, JButton>();
+
+    private static String padKey(AlcSongs.Song s) {
+        return "Songs/" + padName(s);
+    }
+
+    private static String padName(AlcSongs.Song s) {
+        String f = s.file.getName();
+        return "Play " + (f.toLowerCase().endsWith(AlcSongs.EXT) ? f.substring(0, f.length() - AlcSongs.EXT.length()) : f);
+    }
+
+    /** Make sure every song in the folder answers its MIDI pad */
+    private void registerPads() {
+        for (int i = 0; i < model.size(); i++) {
+            final AlcSongs.Song s = (AlcSongs.Song) model.get(i);
+            final String file = s.file.getName();
+            if (songPads.containsKey(file)) {
+                continue;
+            }
+            JButton pad = new JButton(padName(s));
+            pad.addActionListener(new ActionListener() {
+
+                public void actionPerformed(ActionEvent e) {
+                    // the song as it is in the folder now (it may have been edited)
+                    for (int k = 0; k < model.size(); k++) {
+                        AlcSongs.Song now = (AlcSongs.Song) model.get(k);
+                        if (now.file.getName().equals(file)) {
+                            list.setSelectedIndex(k);
+                            if (AlcSongs.get().isRecording()) {
+                                setRecord(false);
+                                finishRecording();
+                            }
+                            AlcSongs.get().cue(now);
+                            return;
+                        }
+                    }
+                }
+            });
+            songPads.put(file, pad);
+            AlcMidiMap.get().register("Songs", pad);
+        }
+    }
+
+    private void songMenu(final AlcSongs.Song s, MouseEvent e) {
+        javax.swing.JPopupMenu menu = new javax.swing.JPopupMenu();
+        javax.swing.JMenuItem play = new javax.swing.JMenuItem("Play \"" + s.title + "\"");
+        play.addActionListener(new ActionListener() {
+
+            public void actionPerformed(ActionEvent ev) {
+                playSelected();
+            }
+        });
+        menu.add(play);
+        menu.addSeparator();
+        final String key = padKey(s);
+        Integer id = AlcMidiMap.get().getBinding(key);
+        javax.swing.JMenuItem learn = new javax.swing.JMenuItem(id == null ? "Learn MIDI pad for this song..."
+                : "Learn MIDI pad again... (now " + AlcMidi.describe(id) + ")");
+        learn.addActionListener(new ActionListener() {
+
+            public void actionPerformed(ActionEvent ev) {
+                AlcMidiMap.get().learn(key, list);
+                // show the pad in the list once it is learned
+                new javax.swing.Timer(600, new ActionListener() {
+
+                    private int n;
+
+                    public void actionPerformed(ActionEvent t) {
+                        list.repaint();
+                        if (++n > 20) {
+                            ((javax.swing.Timer) t.getSource()).stop();
+                        }
+                    }
+                }).start();
+            }
+        });
+        menu.add(learn);
+        if (id != null) {
+            javax.swing.JMenuItem forget = new javax.swing.JMenuItem("Forget MIDI pad");
+            forget.addActionListener(new ActionListener() {
+
+                public void actionPerformed(ActionEvent ev) {
+                    AlcMidiMap.get().unbind(key);
+                    list.repaint();
+                }
+            });
+            menu.add(forget);
+        }
+        menu.show(list, e.getX(), e.getY());
+    }
+
     void toggle() {
         if (isVisible()) {
             setVisible(false);
@@ -406,6 +512,7 @@ final class AlcSongsPanel extends JDialog {
         for (AlcSongs.Song s : lib) {
             model.addElement(s);
         }
+        registerPads();
         for (int i = 0; i < model.size(); i++) {
             if (((AlcSongs.Song) model.get(i)).file.getName().equals(selName)) {
                 list.setSelectedIndex(i);

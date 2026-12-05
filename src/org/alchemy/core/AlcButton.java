@@ -81,4 +81,11 @@ public class AlcButton extends JButton implements AlcShortcutInterface, AlcConst
     public void refreshShortcut(int key, int modifier) {
         this.setToolTipText(AlcShortcuts.getShortcutString(key, modifier, toolTip));
     }
+
+    /** Kinseam: a dark gold tile behind the button while its window or menu is open */
+    @Override
+    protected void paintComponent(java.awt.Graphics g) {
+        AlcToolHighlight.paintOpen(this, g);
+        super.paintComponent(g);
+    }
 }

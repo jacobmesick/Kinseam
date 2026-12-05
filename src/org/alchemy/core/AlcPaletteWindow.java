@@ -40,6 +40,11 @@ final class AlcPaletteWindow extends JDialog {
     private boolean loading;
     private int dragFrom = -1;
 
+    /** Kinseam: is the palette window showing (for the toolbar highlight) */
+    static boolean isOpen() {
+        return instance != null && instance.isVisible();
+    }
+
     static void open() {
         if (instance == null) {
             instance = new AlcPaletteWindow();

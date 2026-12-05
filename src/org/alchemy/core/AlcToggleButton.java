@@ -164,6 +164,7 @@ public class AlcToggleButton extends JToggleButton implements AlcShortcutInterfa
 
     @Override
     protected void paintComponent(Graphics g) {
+        AlcToolHighlight.paintOpen(this, g);   // Kinseam: its window is open
         if (preferenceButton) {
             if (isSelected()) {
                 if (backgroundImage == null) {

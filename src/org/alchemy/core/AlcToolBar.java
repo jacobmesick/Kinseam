@@ -317,7 +317,7 @@ public class AlcToolBar extends AlcAbstractToolBar implements AlcConstants{
     void songsActive(boolean busy) {
         songsBusy = busy;
         if (songsButton != null) {
-            songsButton.setSelected(busy || (AlcSongsPanel.peek() != null && AlcSongsPanel.peek().isVisible()));
+            songsButton.setSelected(busy);
         }
     }
 
@@ -678,6 +678,18 @@ public class AlcToolBar extends AlcAbstractToolBar implements AlcConstants{
         paletteButton.setup("Palette", "Open your colour palettes: click a colour to draw with it, edit and save palettes",
                 AlcUtil.getUrlPath("palette-window.png"));
         swatchTools.add(paletteButton);
+        AlcToolHighlight.watch(paletteButton, new AlcToolHighlight.Test() {
+
+            public boolean get() {
+                return AlcPaletteWindow.isOpen();
+            }
+        }, null);
+        AlcToolHighlight.watch(swatchMenuButton, new AlcToolHighlight.Test() {
+
+            public boolean get() {
+                return swatchMenuButton.isPopupVisible();
+            }
+        }, null);
         swatchTools.add(new AlcSeparator());
         
         //////////////////////////////////////////////////////////////
@@ -1121,6 +1133,12 @@ public class AlcToolBar extends AlcAbstractToolBar implements AlcConstants{
         // CREATE
         //////////////////////////////////////////////////////////////
         createButton = new AlcPopupButton(getS("createTitle"), getS("createDescription"), AlcUtil.getUrlPath("create.png"));
+        AlcToolHighlight.watch(createButton, new AlcToolHighlight.Test() {
+
+            public boolean get() {
+                return createButton.isPopupVisible();
+            }
+        }, null);
         // Button group for the radio buttons
         ButtonGroup group = new ButtonGroup();
         // Start the keyboard shortcuts from here
@@ -1215,6 +1233,17 @@ public class AlcToolBar extends AlcAbstractToolBar implements AlcConstants{
         //////////////////////////////////////////////////////////////
         if (Alchemy.plugins.getNumberOfAffectModules() > 0) {
             affectButton = new AlcPopupButton(getS("affectTitle"), getS("affectDescription"), AlcUtil.getUrlPath("affect.png"));
+            AlcToolHighlight.watch(affectButton, new AlcToolHighlight.Test() {
+
+                public boolean get() {
+                    return affectButton.isPopupVisible();
+                }
+            }, new AlcToolHighlight.Test() {
+
+                public boolean get() {
+                    return Alchemy.plugins.hasCurrentAffects();   // gold while an Affect is on
+                }
+            });
 
             int affectCount = 0;
 
@@ -1349,14 +1378,22 @@ public class AlcToolBar extends AlcAbstractToolBar implements AlcConstants{
         // CLEAR BUTTON
         //////////////////////////////////////////////////////////////
         String clearTitle = getS("clearTitle");
+        final AlcButton[] clearRef = new AlcButton[1];
         AbstractAction clearAction = new AbstractAction() {
 
             public void actionPerformed(ActionEvent e) {
                 Alchemy.canvas.clear();
+                if (clearRef[0] != null) {
+                    AlcToolHighlight.flash(clearRef[0]);
+                }
             }
         };
         AlcButton clearButton = new AlcButton(clearAction);
+        clearRef[0] = clearButton;
         clearButton.setup(clearTitle, getS("clearDescription"), AlcUtil.getUrlPath("clear.png"));
+        // Kinseam: Clear on a MIDI pad (right-click > Learn MIDI)
+        AlcMidiMap.get().register("Toolbar", clearButton);
+        AlcToolHighlight.watch(clearButton, null, null);
         // Shortcuts - Modifier Delete/Backspace
         Alchemy.shortcuts.setShortcut(clearButton, KeyEvent.VK_BACK_SPACE, "clearTitle", clearAction, KEY_MODIFIER);
         Alchemy.canvas.getActionMap().put(clearTitle, clearAction);
@@ -1398,6 +1435,17 @@ public class AlcToolBar extends AlcAbstractToolBar implements AlcConstants{
             }
         });
         toolBar.add(spoutButton);
+        AlcToolHighlight.watch(spoutButton, new AlcToolHighlight.Test() {
+
+            public boolean get() {
+                return spoutPanel != null && spoutPanel.isVisible();
+            }
+        }, new AlcToolHighlight.Test() {
+
+            public boolean get() {
+                return AlcSpout.get().isOn();
+            }
+        });
 
         //////////////////////////////////////////////////////////////
         // AUDIO BUTTON (Kinseam)
@@ -1412,6 +1460,17 @@ public class AlcToolBar extends AlcAbstractToolBar implements AlcConstants{
         audioButton.setup("Audio", "The Audio panel: input, spectrum, bands, genre presets and this brush's music settings",
                 AlcUtil.getUrlPath("audio.png"));
         toolBar.add(audioButton);
+        AlcToolHighlight.watch(audioButton, new AlcToolHighlight.Test() {
+
+            public boolean get() {
+                return audioDock != null && audioDock.isVisible();
+            }
+        }, new AlcToolHighlight.Test() {
+
+            public boolean get() {
+                return AlcAudio.get().isRunning();
+            }
+        });
 
         //////////////////////////////////////////////////////////////
         // FREEZE BUTTON (Kinseam Live -> Bake)
@@ -1436,6 +1495,19 @@ public class AlcToolBar extends AlcAbstractToolBar implements AlcConstants{
         });
         Alchemy.shortcuts.setShortcut(null, KeyEvent.VK_ENTER, "Freeze", freezeAction);
         toolBar.add(freezeButton);
+        // gold for a moment whenever Freeze happens (button, Enter, MIDI)
+        final long[] freezeSeen = {AlcLive.get().getFreezeCount(), 0};
+        AlcToolHighlight.watch(freezeButton, null, new AlcToolHighlight.Test() {
+
+            public boolean get() {
+                int c = AlcLive.get().getFreezeCount();
+                if (c != freezeSeen[0]) {
+                    freezeSeen[0] = c;
+                    freezeSeen[1] = System.currentTimeMillis();
+                }
+                return System.currentTimeMillis() - freezeSeen[1] < 450;
+            }
+        });
 
         //////////////////////////////////////////////////////////////
         // LAYERS BUTTON (Kinseam): stroke limit
@@ -1452,6 +1524,17 @@ public class AlcToolBar extends AlcAbstractToolBar implements AlcConstants{
         layersButton.setup("Layers", "Stroke limit: keep only the newest 35-350 strokes, deleting the oldest",
                 AlcUtil.getUrlPath("layers.png"));
         toolBar.add(layersButton);
+        AlcToolHighlight.watch(layersButton, new AlcToolHighlight.Test() {
+
+            public boolean get() {
+                return layersPanel != null && layersPanel.isVisible();
+            }
+        }, new AlcToolHighlight.Test() {
+
+            public boolean get() {
+                return AlcLayerLimit.get().isEnabled();
+            }
+        });
 
         //////////////////////////////////////////////////////////////
         // PRESETS, AUTO-DRAW, MOTION (Kinseam)
@@ -1486,6 +1569,17 @@ public class AlcToolBar extends AlcAbstractToolBar implements AlcConstants{
             }
         });
         toolBar.add(autoButton);
+        AlcToolHighlight.watch(autoButton, new AlcToolHighlight.Test() {
+
+            public boolean get() {
+                return autoWindow != null && autoWindow.isVisible();
+            }
+        }, new AlcToolHighlight.Test() {
+
+            public boolean get() {
+                return AlcAutoDraw.get().isEnabled();
+            }
+        });
 
         final AlcToggleButton motionButton = new AlcToggleButton();
         motionButton.setAction(new AbstractAction() {
@@ -1515,6 +1609,17 @@ public class AlcToolBar extends AlcAbstractToolBar implements AlcConstants{
             }
         });
         toolBar.add(motionButton);
+        AlcToolHighlight.watch(motionButton, new AlcToolHighlight.Test() {
+
+            public boolean get() {
+                return motionWindow != null && motionWindow.isVisible();
+            }
+        }, new AlcToolHighlight.Test() {
+
+            public boolean get() {
+                return AlcMotion.get().isEnabled();
+            }
+        });
 
         // Kinseam Songs: record a performance, play it back in time with the song
         songsButton = new AlcToggleButton();
@@ -1522,12 +1627,24 @@ public class AlcToolBar extends AlcAbstractToolBar implements AlcConstants{
 
             public void actionPerformed(ActionEvent e) {
                 AlcSongsPanel.get().toggle();
-                songsButton.setSelected(AlcSongsPanel.get().isVisible() || songsBusy);
+                songsButton.setSelected(songsBusy);
             }
         });
         songsButton.setup("Songs", "Record what you draw and play it back in time with a song - your set list",
                 AlcUtil.getUrlPath("songs.png"));
         toolBar.add(songsButton);
+        AlcToolHighlight.watch(songsButton, new AlcToolHighlight.Test() {
+
+            public boolean get() {
+                return AlcSongsPanel.peek() != null && AlcSongsPanel.peek().isVisible();
+            }
+        }, new AlcToolHighlight.Test() {
+
+            public boolean get() {
+                AlcSongs s = AlcSongs.get();
+                return s.isRecording() || s.isPlaying() || s.isArmed();
+            }
+        });
         javax.swing.SwingUtilities.invokeLater(new Runnable() {
 
             public void run() {
