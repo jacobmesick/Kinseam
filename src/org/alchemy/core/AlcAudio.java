@@ -65,6 +65,8 @@ public final class AlcAudio {
 
     // ---- Live values
     private volatile float level, bass, high;
+    /** Kinseam Songs: loudness before auto-gain (0..1 RMS) */
+    private volatile float rawLevel;
     private volatile int beatCount;
     private volatile long lastBeatTime;
     private volatile float bpm;
@@ -95,6 +97,11 @@ public final class AlcAudio {
         if (!running) {
             start();
         }
+    }
+
+    /** Loudness before auto-gain - for telling silence from sound */
+    public float getRawLevel() {
+        return rawLevel;
     }
 
     /** Overall loudness, 0..1 */
@@ -411,7 +418,7 @@ public final class AlcAudio {
             }
             thread = null;
         }
-        level = bass = high = 0;
+        level = bass = high = rawLevel = 0;
         status = "Off";
     }
 
@@ -526,6 +533,7 @@ public final class AlcAudio {
             hsum += hpOut * hpOut;
         }
         float rms = (float) Math.sqrt(sum / count);
+        rawLevel = rms;
         float brms = (float) Math.sqrt(bsum / count);
         float hrms = (float) Math.sqrt(hsum / count);
         float krms = (float) Math.sqrt(ksum / count);

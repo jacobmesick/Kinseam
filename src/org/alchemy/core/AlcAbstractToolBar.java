@@ -56,6 +56,14 @@ public abstract class AlcAbstractToolBar extends JPanel implements AlcConstants 
     }
 
     /** Kinseam: choose a Create module (brush) */
+    /** Kinseam Songs: switch an affect on or off, as if from the Affect menu */
+    void setAffect(int index, boolean on) {
+    }
+
+    /** Kinseam Songs: show the canvas line weight and style in the toolbar */
+    void refreshStroke() {
+    }
+
     void selectCreate(int index) {
     }
 

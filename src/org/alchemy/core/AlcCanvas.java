@@ -537,6 +537,9 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
      * @return
      */
     public float getPenPressure() {
+        if (AlcSongs.get().isFeeding()) {
+            return AlcSongs.get().feedPressure();
+        }
         return penPressure;
     }
 
@@ -558,6 +561,13 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
 
     /** Set the pen location - set internally by mouse events */
     private void setPenLocation(MouseEvent event) {
+        if (AlcSongs.get().isFeeding()) {
+            // a song is playing: the pen is where the recording says
+            penLocation.x = event.getX();
+            penLocation.y = event.getY();
+            penLocationChanged = true;
+            return;
+        }
         // Kinseam: after the tablet pen was used, the mouse still moves the pen location
         // (otherwise brushes that follow the pen, like Mic Shapes, stop at the last pen point)
         if (penType != PEN_CURSOR && (Math.abs(penLocation.x - event.getX()) > 12 || Math.abs(penLocation.y - event.getY()) > 12)) {
@@ -599,6 +609,9 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
      * @return  {@link AlcConstants#PEN_STYLUS}, {@link AlcConstants#PEN_ERASER}, {@link AlcConstants#PEN_CURSOR} or ZERO for unknown
      */
     public int getPenType() {
+        if (AlcSongs.get().isFeeding()) {
+            return AlcSongs.get().feedPenType();
+        }
         return penType;
     }
 
@@ -651,6 +664,7 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
 
     /** Clear all shapes and then redraws the canvas */
     public void clear() {
+        AlcSongs.get().cleared();
         AlcLayerLimit.get().cleared();
         shapes.clear();
         createShapes.clear();
@@ -1020,6 +1034,7 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
      * @param color
      */
     public void setColor(Color color) {
+        AlcSongs.get().color(color);
         try {
             previousColor = currentColorSet.get(currentColorIndex);
             currentColorSet.set(currentColorIndex, new Color(color.getRed(), color.getGreen(), color.getBlue()));
@@ -1052,6 +1067,7 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
      * @param color
      */
     public void setBackgroundColor(Color color) {
+        AlcSongs.get().background(color);
         this.bgColor = new Color(color.getRed(), color.getGreen(), color.getBlue());
         redraw(true);
         rememberColours();
@@ -1087,6 +1103,7 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
      * @param alpha 
      */
     public void setAlpha(int alpha) {
+        AlcSongs.get().alpha(alpha);
             this.alpha = alpha;
             setColor(this.getColor());
             Alchemy.toolBar.refreshTransparencySlider();
@@ -1127,6 +1144,7 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
      */
     public void setStyle(int style) {
         this.style = style;
+        AlcSongs.get().style(style);
     }
 
     /** Toggle the style between line and solid */
@@ -1150,6 +1168,7 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
      */
     public void setLineWidth(float lineWidth) {
         this.lineWidth = lineWidth;
+        AlcSongs.get().lineWidth(lineWidth);
     }
 
     //////////////////////////////////////////////////////////////
@@ -2287,12 +2306,15 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
                     + " type=" + penType + " pressure=" + penPressure + " canvas=" + getBounds());
         }
         // Hide the toolbar when clicking on the canvas
-        if (!AlcAutoDraw.get().isReplaying() && !Alchemy.preferences.paletteAttached && Alchemy.toolBar.isToolBarVisible() &&
+        if (!AlcAutoDraw.get().isReplaying() && !AlcSongs.get().isFeeding() && !Alchemy.preferences.paletteAttached && Alchemy.toolBar.isToolBarVisible() &&
                 !Alchemy.toolBar.isPinned() &&
                 !Alchemy.preferences.simpleToolBar && event.getY() >= Alchemy.toolBar.getTotalHeight()) {
             Alchemy.toolBar.setToolBarVisible(false);
         }
-        Alchemy.toolBar.canvasPressed(event.getY());
+        if (!AlcSongs.get().isFeeding()) {
+            Alchemy.toolBar.canvasPressed(event.getY());
+        }
+        AlcSongs.get().pen(event, 'P');
         
         if(event.getButton()!=MouseEvent.BUTTON1&&zoomMousing){
             stopZoomMousing();
@@ -2414,6 +2436,7 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
 
     public void mouseReleased(MouseEvent event) {
         AlcAutoDraw.get().observe(event);
+        AlcSongs.get().pen(event, 'R');
         penDown = false;
         if (events) {
             // Pass to the current create module
@@ -2437,6 +2460,7 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
     public void mouseDragged(MouseEvent event) {
         AlcAutoDraw.get().observe(event);
         setPenLocation(event);
+        AlcSongs.get().pen(event, 'D');
         if (events) {
             // Pass to the current create module
             if (createEvents) {

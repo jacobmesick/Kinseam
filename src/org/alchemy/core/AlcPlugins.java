@@ -375,6 +375,7 @@ class AlcPlugins implements AlcConstants {
         if (Alchemy.toolBar != null) {
             Alchemy.toolBar.createChanged();
         }
+        AlcSongs.get().brushChanged(creates[i]);
     }
 
     /** Add an affect to the current affect array to be processed
@@ -391,6 +392,7 @@ class AlcPlugins implements AlcConstants {
             affects[i].setLoaded(true);
             affects[i].setup();
         }
+        AlcSongs.get().affectChanged(affects[i], true);
     }
 
     /** Remove an affect from the current affect array
@@ -400,6 +402,7 @@ class AlcPlugins implements AlcConstants {
         numberOfCurrentAffects--;
         currentAffects[i] = false;
         affects[i].deselect();
+        AlcSongs.get().affectChanged(affects[i], false);
     }
 }
 

@@ -298,6 +298,41 @@ public class AlcToolBar extends AlcAbstractToolBar implements AlcConstants{
         }
     }
 
+    private AlcSpinner lineWidthSpinnerRef;
+
+    @Override
+    void refreshStroke() {
+        if (lineWidthSpinnerRef != null && lineWidthSpinnerRef.getValue() != Math.round(Alchemy.canvas.getLineWidth())) {
+            lineWidthSpinnerRef.setValue(Math.max(1, Math.round(Alchemy.canvas.getLineWidth())));
+        }
+        if (styleButton != null) {
+            styleButton.setSelected(Alchemy.canvas.getStyle() == STYLE_FILL);
+        }
+    }
+
+    private AlcToggleButton songsButton;
+    private boolean songsBusy;
+
+    /** Lit while a song is recording, waiting or playing */
+    void songsActive(boolean busy) {
+        songsBusy = busy;
+        if (songsButton != null) {
+            songsButton.setSelected(busy || (AlcSongsPanel.peek() != null && AlcSongsPanel.peek().isVisible()));
+        }
+    }
+
+    private final java.util.List<AlcCheckBoxMenuItem> affectMenuItems = new java.util.ArrayList<AlcCheckBoxMenuItem>();
+
+    @Override
+    void setAffect(int index, boolean on) {
+        for (AlcCheckBoxMenuItem item : affectMenuItems) {
+            if (item.getIndex() == index && item.isSelected() != on) {
+                // a source other than the menu item flips the check and applies it
+                item.getAction().actionPerformed(new ActionEvent(this, ActionEvent.ACTION_PERFORMED, "song"));
+            }
+        }
+    }
+
     /** Select a Create module, as if chosen from the Create menu */
     @Override
     void selectCreate(int index) {
@@ -1032,6 +1067,7 @@ public class AlcToolBar extends AlcAbstractToolBar implements AlcConstants{
 
         lineWidthSpinner.setToolTip(getS("lineWeightDescription"));
 
+        lineWidthSpinnerRef = lineWidthSpinner;
         lineWidthSpinner.addChangeListener(
                 new ChangeListener() {
 
@@ -1210,6 +1246,7 @@ public class AlcToolBar extends AlcAbstractToolBar implements AlcConstants{
                     };
 
                     affectMenuItem.setAction(affectMenuItemAction);
+                    affectMenuItems.add(affectMenuItem);
                     affectMenuItem.setup(currentModule);
                     affectButton.addItem(affectMenuItem);
 
@@ -1474,6 +1511,25 @@ public class AlcToolBar extends AlcAbstractToolBar implements AlcConstants{
             }
         });
         toolBar.add(motionButton);
+
+        // Kinseam Songs: record a performance, play it back in time with the song
+        songsButton = new AlcToggleButton();
+        songsButton.setAction(new AbstractAction() {
+
+            public void actionPerformed(ActionEvent e) {
+                AlcSongsPanel.get().toggle();
+                songsButton.setSelected(AlcSongsPanel.get().isVisible() || songsBusy);
+            }
+        });
+        songsButton.setup("Songs", "Record what you draw and play it back in time with a song - your set list",
+                AlcUtil.getUrlPath("songs.png"));
+        toolBar.add(songsButton);
+        javax.swing.SwingUtilities.invokeLater(new Runnable() {
+
+            public void run() {
+                AlcSongsPanel.get();   // ready for MIDI pads before it is opened
+            }
+        });
 
         // Kinseam: the Shape Files and Textures folder buttons are gone - shapes are added from
         // the stamp brush (Add Shapes...) and textures from View > Textures > Add Textures...

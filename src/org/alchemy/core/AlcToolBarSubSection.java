@@ -57,6 +57,10 @@ public class AlcToolBarSubSection {
         return null;
     }
 
+    static java.util.List<AlcToolBarSubSection> all() {
+        return ALL;
+    }
+
     AlcModule getModule() {
         return module;
     }
@@ -163,7 +167,44 @@ public class AlcToolBarSubSection {
         controls.add(comp);
         contentPanel.add(comp);
         AlcMidiMap.get().register(module.getName(), comp);
+        watchForSongs(comp);
         contentWidth = contentPanel.getLayout().preferredLayoutSize(contentPanel).width;
+    }
+
+    /** Kinseam Songs: report every change of this control to the recorder */
+    private void watchForSongs(final Component comp) {
+        if (module == null) {
+            return;
+        }
+        final String name = module.getName();
+        if (comp instanceof AlcSubSlider) {
+            ((AlcSubSlider) comp).addChangeListener(new javax.swing.event.ChangeListener() {
+
+                private int last = Integer.MIN_VALUE;
+
+                public void stateChanged(javax.swing.event.ChangeEvent e) {
+                    int v = ((AlcSubSlider) comp).getValue();
+                    if (v != last) {
+                        last = v;
+                        AlcSongs.get().control(name, comp);
+                    }
+                }
+            });
+        } else if (comp instanceof javax.swing.JToggleButton) {
+            ((javax.swing.JToggleButton) comp).addItemListener(new java.awt.event.ItemListener() {
+
+                public void itemStateChanged(java.awt.event.ItemEvent e) {
+                    AlcSongs.get().control(name, comp);
+                }
+            });
+        } else if (comp instanceof AlcSubComboBox) {
+            ((AlcSubComboBox) comp).getComboBox().addActionListener(new java.awt.event.ActionListener() {
+
+                public void actionPerformed(java.awt.event.ActionEvent e) {
+                    AlcSongs.get().control(name, comp);
+                }
+            });
+        }
     }
 
     /** Remove content

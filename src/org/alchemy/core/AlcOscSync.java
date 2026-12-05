@@ -193,6 +193,7 @@ public final class AlcOscSync {
     void message(String addr, float v) {
         lastMessage = System.currentTimeMillis();
         lastAddress = addr;
+        AlcSongs.get().osc(addr, v);
         String a = addr.toLowerCase();
         if (a.endsWith("/tempo") || a.endsWith("/bpm") || a.endsWith("/tempo/value")) {
             if (Float.isNaN(v) || v <= 0) {

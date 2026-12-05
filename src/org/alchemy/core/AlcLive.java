@@ -94,6 +94,7 @@ public final class AlcLive {
             }
         }
         freezeCount++;
+        AlcSongs.get().frozen();
         if (Alchemy.canvas != null) {
             Alchemy.canvas.redraw(true);
         }
