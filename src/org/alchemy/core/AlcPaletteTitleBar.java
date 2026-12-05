@@ -42,7 +42,7 @@ class AlcPaletteTitleBar extends JPanel implements AlcConstants {
 
     AlcPaletteTitleBar(final AlcPalette parent) {
         //this.parent = parent;
-        this.setBackground(Color.LIGHT_GRAY);
+        this.setBackground(AlcTheme.CELADON ? COLOR_UI_START : Color.LIGHT_GRAY);
         this.setPreferredSize(new Dimension(12, 88));
 
         JButton closeButton = new JButton(AlcUtil.getImageIcon("palette.png"));
@@ -91,7 +91,7 @@ class AlcPaletteTitleBar extends JPanel implements AlcConstants {
         super.paintComponent(g);
 
         //int panelWidth = getWidth();
-        GradientPaint gradientPaint = new GradientPaint(0, 0, COLOR_UI_HIGHLIGHT, this.getWidth(), 0, new Color(208, 208, 208), true);
+        GradientPaint gradientPaint = new GradientPaint(0, 0, COLOR_UI_HIGHLIGHT, this.getWidth(), 0, AlcTheme.CELADON ? COLOR_UI_START : new Color(208, 208, 208), true);
         if (g instanceof Graphics2D) {
             Graphics2D g2 = (Graphics2D) g;
             // Turn on text antialias - windows does not use it by default

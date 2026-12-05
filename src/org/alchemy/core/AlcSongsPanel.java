@@ -342,7 +342,7 @@ final class AlcSongsPanel extends JDialog {
         files.add(delete);
 
         status.setFont(status.getFont().deriveFont(Font.BOLD));
-        info.setForeground(new Color(110, 110, 110));
+        info.setForeground(AlcTheme.textDim());
 
         JPanel top = new JPanel(new BorderLayout(0, 6));
         top.add(transport, BorderLayout.NORTH);
@@ -362,6 +362,13 @@ final class AlcSongsPanel extends JDialog {
         setSize(Math.max(getWidth(), 560), Math.max(getHeight(), 460));
         setLocationRelativeTo(Alchemy.window);
 
+        addComponentListener(new java.awt.event.ComponentAdapter() {
+
+            @Override
+            public void componentHidden(java.awt.event.ComponentEvent e) {
+                updateStatus();
+            }
+        });
         songs.setOnChange(new Runnable() {
 
             public void run() {
@@ -388,6 +395,7 @@ final class AlcSongsPanel extends JDialog {
             reload();
             setVisible(true);
         }
+        updateStatus();   // lights the toolbar button while the panel is open
     }
 
     private void reload() {
@@ -418,7 +426,7 @@ final class AlcSongsPanel extends JDialog {
         List<String> missing = AlcSongs.missing(s);
         String t = "<html>Brushes: " + (s.brushes.length() == 0 ? "-" : s.brushes);
         if (!missing.isEmpty()) {
-            t += "<br><font color='#c03030'>Not in this Kinseam: " + missing + "</font>";
+            t += "<br><font color='#D0583F'>Not in this Kinseam: " + missing + "</font>";
         }
         if (s.osc.length() > 0) {
             t += "<br>Resolume trigger: " + s.osc;
@@ -499,18 +507,18 @@ final class AlcSongsPanel extends JDialog {
         }
         long pos = songs.position();
         if (songs.isRecording()) {
-            status.setForeground(new Color(200, 40, 40));
+            status.setForeground(AlcTheme.bad());
             status.setText("Recording  " + time(pos));
         } else if (songs.isArmed()) {
-            status.setForeground(new Color(30, 119, 255));
+            status.setForeground(AlcTheme.SEAFOAM);
             String why = songs.getStartMode() == AlcSongs.START_SOUND ? "the first sound" : "Resolume";
             status.setText("\"" + songs.getPlaying().title + "\" is waiting for " + why + " (or press Go)");
         } else if (songs.isPlaying()) {
-            status.setForeground(new Color(30, 119, 255));
+            status.setForeground(AlcTheme.accent());
             AlcSongs.Song s = songs.getPlaying();
             status.setText("Playing \"" + s.title + "\"  " + time(pos) + " / " + s.lengthText());
         } else {
-            status.setForeground(Color.DARK_GRAY);
+            status.setForeground(AlcTheme.textDim());
             if (status.getText().startsWith("Playing") || status.getText().startsWith("Recording") || status.getText().contains("waiting")) {
                 status.setText("Stopped");
             }

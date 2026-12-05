@@ -163,7 +163,7 @@ class AlcExportDialog extends JDialog implements AlcConstants {
 
     private void addSeparator(JPanel panel, String text) {
         JLabel l = new JLabel(text);
-        l.setForeground(new Color(0, 0, 0));
+        l.setForeground(AlcTheme.accent());
         panel.add(l, "gapbottom 1, span, split 2, aligny center");
         panel.add(new JSeparator(), "gapleft rel, growx");
     }

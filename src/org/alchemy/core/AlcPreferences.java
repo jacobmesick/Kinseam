@@ -648,7 +648,7 @@ class AlcPreferences implements AlcConstants {
         
         JLabel restart5 = new JLabel("These options need Kinseam to be restarted");
         restart5.setFont(FONT_SMALL);
-        restart5.setForeground(Color.GRAY);
+        restart5.setForeground(AlcTheme.textDim());
         restart5.setBorder(BorderFactory.createEmptyBorder(0, 0, 0, 0));
         gp.add(Box.createVerticalStrut(3));
         gp.add(restart5);
@@ -815,7 +815,7 @@ class AlcPreferences implements AlcConstants {
                 AlcUtil.dateStamp(sessionFileDateFormat) +
                 ".pdf");
         sessionFileRenameOutput.setFont(FONT_SMALL);
-        sessionFileRenameOutput.setForeground(Color.GRAY);
+        sessionFileRenameOutput.setForeground(AlcTheme.textDim());
         rightPanel.add(sessionFileRenameOutput);
 
         sp.add(rightPanel);
@@ -943,12 +943,12 @@ class AlcPreferences implements AlcConstants {
     /** Show the user that the date format was invalid */
     private void invalidDateFormat() {
         // Incase the date format is not correct
-        sessionFileRenameDate.setBackground(Color.PINK);
+        sessionFileRenameDate.setBackground(AlcTheme.fieldError());
         sessionFileRenameDate.setText(Alchemy.bundle.getString("invalidDateFormat"));
         javax.swing.Timer timer = new javax.swing.Timer(1500, new ActionListener() {
 
             public void actionPerformed(ActionEvent e) {
-                sessionFileRenameDate.setBackground(Color.WHITE);
+                sessionFileRenameDate.setBackground(AlcTheme.field());
                 sessionFileRenameDate.setText(sessionFileDateFormat);
             }
         });

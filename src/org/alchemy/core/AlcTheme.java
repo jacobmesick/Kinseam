@@ -35,6 +35,15 @@ public final class AlcTheme {
     public static final Color GOLD_LIGHT = new Color(0xF7E2A6);
     public static final Color BONE = new Color(0xE6ECE8);
     public static final Color MUTED = new Color(0xA7C2B4);
+    /** Kintsugi accents beside the gold - for things that need their own colour
+     *  (audio bands, song timeline marks, warnings) */
+    public static final Color COPPER = new Color(0xC9844F);
+    public static final Color JADE = new Color(0x6FB894);
+    public static final Color SEAFOAM = new Color(0x8FC3C9);
+    public static final Color CINNABAR = new Color(0xD0583F);
+    /** The darkest surfaces: canvas surround, timeline wells */
+    public static final Color WELL = new Color(0x111A16);
+    public static final Color WELL_LIGHT = new Color(0x1A2620);
 
     // --------------------------------------------- interface colours (Celadon)
     private static final Color C_BG = new Color(0x17221D);
@@ -117,6 +126,24 @@ public final class AlcTheme {
     /** Something switched on or being dragged */
     public static Color accent() {
         return CELADON ? GOLD : Color.BLACK;
+    }
+
+    /** Good / busy / too much (meters, warnings) */
+    public static Color good() {
+        return CELADON ? JADE : new Color(0x3C9A4E);
+    }
+
+    public static Color warn() {
+        return CELADON ? GOLD : new Color(0xD08A00);
+    }
+
+    public static Color bad() {
+        return CELADON ? CINNABAR : new Color(0xC83020);
+    }
+
+    /** A field whose text isn't valid */
+    public static Color fieldError() {
+        return CELADON ? new Color(0x4A2019) : new Color(0xFFC8C8);
     }
 
     /** Text fields, spinners, slider wells */
@@ -242,7 +269,17 @@ public final class AlcTheme {
                 int r = (p >> 16) & 255, g = (p >> 8) & 255, b = p & 255;
                 int max = Math.max(r, Math.max(g, b)), min = Math.min(r, Math.min(g, b));
                 if (max - min > 40) {
-                    continue;   // a real colour: keep it
+                    // Alchemy marked "on" and "hover" in green, cyan and blue: those become gold.
+                    // Other colours (reds, oranges, swatches) are content: keep them.
+                    float[] hsb = Color.RGBtoHSB(r, g, b, null);
+                    float hue = hsb[0] * 360;
+                    if (hue >= 95 && hue <= 232) {
+                        float v = Math.min(1f, hsb[2] * 1.05f);
+                        Color gold = active ? GOLD : GOLD_LIGHT;
+                        int nr = Math.round(gold.getRed() * v), ng = Math.round(gold.getGreen() * v), nb = Math.round(gold.getBlue() * v);
+                        out.setRGB(x, y, (a << 24) | (nr << 16) | (ng << 8) | nb);
+                    }
+                    continue;
                 }
                 // grey ink: dark -> ink colour, light -> the toolbar's own surface
                 float l = max / 255f;

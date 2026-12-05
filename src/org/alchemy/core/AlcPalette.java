@@ -42,7 +42,7 @@ class AlcPalette extends JWindow implements KeyListener, MouseListener, AlcConst
         super(owner);
 
         setGoodSize();
-        this.setBackground(Color.WHITE);
+        this.setBackground(AlcTheme.CELADON ? COLOR_UI_BG : Color.WHITE);
         //this.setLocationRelativeTo(null); 
         this.setFocusable(true);
 

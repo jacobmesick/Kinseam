@@ -29,7 +29,8 @@ final class AlcAudioDock extends JDialog implements AlcConstants {
     private static final Preferences PREFS = Preferences.userRoot().node("org/alchemy/audiodock");
     private static final int SNAP = 40, MIN_W = 220;
     static final Color[] BAND_COLORS = {
-        new Color(0xDDB65C), new Color(0xE8875A), new Color(0x7FB3E6), new Color(0xC9A8F0), new Color(0x86A898)};
+        // Kinseam palette: gold, copper, jade, seafoam, bone
+        AlcTheme.GOLD, AlcTheme.COPPER, AlcTheme.JADE, AlcTheme.SEAFOAM, new Color(0xD8D2BC)};
 
     private final AlcAudio audio = AlcAudio.get();
     private final AlcAudioBands bands = AlcAudioBands.get();

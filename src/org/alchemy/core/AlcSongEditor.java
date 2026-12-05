@@ -217,7 +217,7 @@ final class AlcSongEditor extends JDialog {
         buttons.add(row2, BorderLayout.SOUTH);
 
         JLabel help = new JLabel("Click a stroke to select it  -  drag to select a stretch  -  click empty space to move the playhead  -  mouse wheel zooms");
-        help.setForeground(new Color(120, 120, 120));
+        help.setForeground(AlcTheme.textDim());
         status.setFont(status.getFont().deriveFont(Font.BOLD));
 
         JPanel root = new JPanel(new BorderLayout(0, 6));
@@ -600,12 +600,12 @@ final class AlcSongEditor extends JDialog {
         String s;
         if (songs.isOverdubbing()) {
             s = "Recording at " + time(songs.position()) + "  - press Stop recording when done";
-            status.setForeground(new Color(200, 40, 40));
+            status.setForeground(AlcTheme.bad());
         } else if (songs.getPlaying() == song) {
             s = "Playing  " + time(playhead) + " / " + time(song.length);
-            status.setForeground(new Color(30, 119, 255));
+            status.setForeground(AlcTheme.accent());
         } else {
-            status.setForeground(Color.DARK_GRAY);
+            status.setForeground(AlcTheme.textDim());
             int n = 0;
             if (selA >= 0) {
                 for (Stroke st : strokes) {
@@ -745,10 +745,10 @@ final class AlcSongEditor extends JDialog {
             Graphics2D g = (Graphics2D) g0;
             g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
             Rectangle clip = g.getClipBounds();
-            g.setColor(new Color(24, 26, 30));
+            g.setColor(AlcTheme.WELL);
             g.fillRect(clip.x, clip.y, clip.width, clip.height);
             int end = x(song.length);
-            g.setColor(new Color(34, 37, 43));
+            g.setColor(AlcTheme.WELL_LIGHT);
             g.fillRect(LEFT, RULER, Math.max(0, end - LEFT), H - RULER);
 
             // ruler: a tick every second, numbers where there is room
@@ -759,12 +759,12 @@ final class AlcSongEditor extends JDialog {
             for (long sec = s0; sec <= s1; sec++) {
                 int x = x(sec * 1000);
                 boolean major = sec % every == 0;
-                g.setColor(new Color(90, 95, 105));
+                g.setColor(AlcTheme.line());
                 g.drawLine(x, RULER - (major ? 8 : 3), x, RULER);
                 if (major) {
-                    g.setColor(new Color(150, 155, 165));
+                    g.setColor(AlcTheme.textDim());
                     g.drawString(String.format("%d:%02d", sec / 60, sec % 60), x + 2, RULER - 10);
-                    g.setColor(new Color(44, 47, 54));
+                    g.setColor(new Color(0x22322A));
                     g.drawLine(x, RULER, x, H);
                 }
             }
@@ -772,9 +772,9 @@ final class AlcSongEditor extends JDialog {
             // selection
             if (selA >= 0) {
                 int a = x(selA), b = Math.max(a + 2, x(selB));
-                g.setColor(new Color(30, 119, 255, 60));
+                g.setColor(new Color(AlcTheme.SEAFOAM.getRed(), AlcTheme.SEAFOAM.getGreen(), AlcTheme.SEAFOAM.getBlue(), 45));
                 g.fillRect(a, RULER, b - a, H - RULER);
-                g.setColor(new Color(30, 119, 255));
+                g.setColor(AlcTheme.SEAFOAM);
                 g.drawRect(a, RULER, b - a, H - RULER - 1);
             }
 
@@ -794,7 +794,7 @@ final class AlcSongEditor extends JDialog {
                 boolean sel = selA >= 0 && s.t0 >= selA && s.t0 <= selB;
                 g.setColor(s.color);
                 g.fillRoundRect(x0, y, x1 - x0, h, 5, 5);
-                g.setColor(sel ? Color.WHITE : new Color(0, 0, 0, 120));
+                g.setColor(sel ? AlcTheme.GOLD_LIGHT : new Color(0, 0, 0, 120));
                 g.setStroke(new BasicStroke(sel ? 2f : 1f));
                 g.drawRoundRect(x0, y, x1 - x0, h, 5, 5);
                 if (x1 - x0 > 50 && s.brush.length() > 0) {
@@ -812,31 +812,31 @@ final class AlcSongEditor extends JDialog {
                 }
                 switch (m.kind) {
                     case 'X':
-                        g.setColor(new Color(230, 70, 70));
+                        g.setColor(AlcTheme.CINNABAR);
                         g.drawLine(x, RULER, x, H);
                         g.drawString("Clear", x + 3, H - 6);
                         break;
                     case 'F':
-                        g.setColor(new Color(90, 210, 230));
+                        g.setColor(AlcTheme.SEAFOAM);
                         g.drawLine(x, RULER, x, H);
                         g.drawString("Freeze", x + 3, H - 6);
                         break;
                     case 'B':
-                        g.setColor(new Color(240, 200, 110));
+                        g.setColor(AlcTheme.GOLD);
                         g.fillPolygon(new int[]{x - 4, x + 4, x}, new int[]{MARKS_Y, MARKS_Y, MARKS_Y + 7}, 3);
                         g.drawString(m.text, x + 5, MARKS_Y + 9);
                         break;
                     case 'A':
-                        g.setColor(new Color(180, 140, 240));
+                        g.setColor(AlcTheme.JADE);
                         g.fillOval(x - 3, MARKS_Y + 16, 6, 6);
                         g.drawString(m.text, x + 5, MARKS_Y + 23);
                         break;
                     case 'C':
-                        g.setColor(new Color(200, 200, 200));
+                        g.setColor(AlcTheme.MUTED);
                         g.drawLine(x, MARKS_Y + 28, x, MARKS_Y + 36);
                         break;
                     default:
-                        g.setColor(new Color(120, 125, 135));
+                        g.setColor(AlcTheme.line());
                         g.drawLine(x, MARKS_Y + 30, x, MARKS_Y + 36);
                 }
             }
@@ -844,14 +844,14 @@ final class AlcSongEditor extends JDialog {
             // the take being recorded
             AlcSongs songs = AlcSongs.get();
             if (songs.isOverdubbing()) {
-                g.setColor(new Color(220, 50, 50, 70));
+                g.setColor(new Color(AlcTheme.CINNABAR.getRed(), AlcTheme.CINNABAR.getGreen(), AlcTheme.CINNABAR.getBlue(), 60));
                 int a = x(overdubStart()), b = x(songs.position());
                 g.fillRect(a, RULER, Math.max(1, b - a), H - RULER);
             }
 
             // playhead
             int px = x(playhead);
-            g.setColor(new Color(255, 140, 40));
+            g.setColor(AlcTheme.GOLD);
             g.setStroke(new BasicStroke(2f));
             g.drawLine(px, 4, px, H);
             g.fillPolygon(new int[]{px - 5, px + 5, px}, new int[]{4, 4, 11}, 3);

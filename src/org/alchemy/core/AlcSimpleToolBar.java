@@ -338,9 +338,9 @@ public class AlcSimpleToolBar extends AlcAbstractToolBar implements AlcConstants
 
         for (int i = 0; i < 10; i++) {
             if (i == lineWidth) {
-                g2.setColor(Color.BLACK);
+                g2.setColor(AlcTheme.CELADON ? AlcTheme.GOLD : Color.BLACK);
             } else {
-                g2.setColor(Color.LIGHT_GRAY);
+                g2.setColor(AlcTheme.CELADON ? AlcTheme.line() : Color.LIGHT_GRAY);
             }
             int inc = i + 1;
             g2.fillRect(inc * 13, 0, inc, 25);

@@ -121,7 +121,7 @@ class AlcRadioButtonMenuItem extends JRadioButtonMenuItem implements AlcShortcut
                     if (Alchemy.OS != OS_MAC) {
                         g2.setColor(this.getBackground());
                         g2.fill(toolCircle);
-                        g2.setColor(Color.BLACK);
+                        g2.setColor(AlcTheme.accent());
                         g2.fill(toolInnerCircle);
                     }
 
@@ -130,7 +130,7 @@ class AlcRadioButtonMenuItem extends JRadioButtonMenuItem implements AlcShortcut
                 } else {
                     g2.setColor(this.getBackground());
                     g2.fill(menuCircle);
-                    g2.setColor(Color.BLACK);
+                    g2.setColor(AlcTheme.accent());
                     g2.fill(menuInnerCircle);
                 }
             }

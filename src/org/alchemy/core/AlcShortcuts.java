@@ -185,7 +185,7 @@ class AlcShortcuts extends JDialog implements AlcConstants {
 
             final String originalShortcut = getShortcutString(shortcut.key, shortcut.modifier);
             final JTextField textfield = new JTextField(originalShortcut);
-            textfield.setBackground(Color.WHITE);
+            textfield.setBackground(AlcTheme.field());
             textfield.setFont(shortcutFont);
 
             //Print out a list of the shortcuts
@@ -220,9 +220,9 @@ class AlcShortcuts extends JDialog implements AlcConstants {
                             shortcut.key = key;
                             shortcut.modifier = modifier;
                             reloadShortcuts = true;
-                            textfield.setBackground(Color.WHITE);
+                            textfield.setBackground(AlcTheme.field());
                         } else {
-                            textfield.setBackground(Color.PINK);
+                            textfield.setBackground(AlcTheme.fieldError());
 
                             if (changeShortcut == 1) {
                                 textfield.setText(Alchemy.bundle.getString("invalidKeyError"));
@@ -232,7 +232,7 @@ class AlcShortcuts extends JDialog implements AlcConstants {
                             javax.swing.Timer timer = new javax.swing.Timer(1500, new ActionListener() {
 
                                 public void actionPerformed(ActionEvent e) {
-                                    textfield.setBackground(Color.WHITE);
+                                    textfield.setBackground(AlcTheme.field());
                                     textfield.setText(originalShortcut);
                                 }
                             });
@@ -257,7 +257,7 @@ class AlcShortcuts extends JDialog implements AlcConstants {
                 public void focusLost(FocusEvent e) {
                     if (textfield.getText().equals("")) {
                         textfield.setText(originalShortcut);
-                        textfield.setBackground(Color.WHITE);
+                        textfield.setBackground(AlcTheme.field());
                     }
                 }
             });
@@ -300,7 +300,7 @@ class AlcShortcuts extends JDialog implements AlcConstants {
             // Make a text string of the shortcut
             String shortcutString = getShortcutString(shortcut.key, shortcut.modifier);
             textfields[i].setText(shortcutString);
-            textfields[i].setBackground(Color.WHITE);
+            textfields[i].setBackground(AlcTheme.field());
         }
     }
 

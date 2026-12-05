@@ -297,8 +297,9 @@ public final class AlcMidiMap {
         JLabel l = new JLabel(text);
         l.setFont(AlcConstants.FONT_SMALL);
         l.setOpaque(true);
-        l.setBackground(new java.awt.Color(255, 255, 225));
-        l.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(java.awt.Color.GRAY),
+        l.setBackground(AlcTheme.CELADON ? AlcTheme.WELL : new java.awt.Color(255, 255, 225));
+        l.setForeground(AlcTheme.text());
+        l.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(AlcTheme.CELADON ? AlcTheme.GOLD : java.awt.Color.GRAY),
                 BorderFactory.createEmptyBorder(3, 6, 3, 6)));
         w.getContentPane().add(l);
         w.pack();

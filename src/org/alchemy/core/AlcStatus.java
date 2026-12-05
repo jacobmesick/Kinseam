@@ -20,8 +20,8 @@ import javax.swing.*;
  */
 final class AlcStatus extends JPanel {
 
-    private static final Color WARN = new Color(255, 176, 32);
-    private static final Color BAD = new Color(255, 72, 64);
+    private static final Color WARN = AlcTheme.warn();
+    private static final Color BAD = AlcTheme.bad();
     private final JLabel bpm = item("BPM --", "Tempo heard by Audio (turn Audio on to follow the music)");
     private final JLabel fps = item("FPS --", "Frames drawn per second on screen");
     private final JLabel ms = item("-- ms", "Time to draw one frame. 16.7 ms is the budget for 60 frames/s");

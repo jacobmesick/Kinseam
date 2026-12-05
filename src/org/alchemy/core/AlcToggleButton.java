@@ -37,11 +37,12 @@ public class AlcToggleButton extends JToggleButton implements AlcShortcutInterfa
 //    private Color centreBottom = new Color(149, 149, 149);
 //    private Color innerMiddle = new Color(122, 122, 122);
 //    private Color outerMiddle = new Color(85, 85, 85);
-    private Color centreTop = new Color(233, 233, 233);
-    private Color centreMiddle = new Color(187, 187, 187);
-    private Color centreBottom = new Color(197, 197, 197);
-    private Color innerMiddle = new Color(170, 170, 170);
-    private Color outerMiddle = new Color(133, 133, 133);
+    // Kinseam: the selected tab is a lifted celadon panel with a gold edge on the dark theme
+    private Color centreTop = AlcTheme.CELADON ? new Color(0x2E4339) : new Color(233, 233, 233);
+    private Color centreMiddle = AlcTheme.CELADON ? new Color(0x24362D) : new Color(187, 187, 187);
+    private Color centreBottom = AlcTheme.CELADON ? new Color(0x2A3E34) : new Color(197, 197, 197);
+    private Color innerMiddle = AlcTheme.CELADON ? new Color(0x3B564A) : new Color(170, 170, 170);
+    private Color outerMiddle = AlcTheme.CELADON ? AlcTheme.GOLD : new Color(133, 133, 133);
     private Image backgroundImage;
 
     public AlcToggleButton() {
