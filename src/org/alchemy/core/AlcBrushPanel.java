@@ -696,9 +696,13 @@ final class AlcBrushPanel extends JDialog implements AlcConstants {
         private final javax.swing.Timer rebuild;
         /** The sandbox canvas is this much bigger than the box, so brush sizes look as on the canvas */
         private static final float SCALE = 1.6f;
-        private static final long CYCLE = 7500;
-        /** Sample strokes: start (ms into the cycle), length (ms) */
-        private static final int[][] STROKES = {{250, 1600}, {2300, 1300}};
+        /** One sample stroke, a sine wave: start (ms), length (ms). It stays put once drawn;
+         *  it is only drawn again if the brush lets it fade away completely. */
+        private static final int[][] STROKES = {{150, 1100}};
+        private long emptySince;
+        /** Height the box was dragged to (0: from its width) */
+        private int userH = PREFS.getInt("previewH", 0);
+        private int dragFrom = -1, dragH;
         private final boolean[] down = new boolean[STROKES.length];
         private final float[] lastT = new float[STROKES.length];
 
@@ -707,17 +711,65 @@ final class AlcBrushPanel extends JDialog implements AlcConstants {
             setToolTipText("Live preview: the brush drawing with your colour and settings, to the music. Right-click to switch it off or on.");
             addComponentListener(new ComponentAdapter() {
 
-                private int lastW = -1;
+                private int lastW = -1, lastH = -1;
 
                 @Override
                 public void componentResized(ComponentEvent e) {
-                    if (getWidth() != lastW) {
+                    if (getWidth() != lastW || getHeight() != lastH) {
                         lastW = getWidth();
+                        lastH = getHeight();
                         revalidate();   // keep the box's shape as the panel gets wider or narrower
-                        rebuild.restart();
+                        if (dragFrom < 0) {
+                            rebuild.restart();   // the stroke is sized to the box
+                        }
                     }
                 }
             });
+            // drag the bottom edge to make the box taller or shorter
+            java.awt.event.MouseAdapter resize = new java.awt.event.MouseAdapter() {
+
+                private boolean nearEdge(java.awt.event.MouseEvent e) {
+                    return e.getY() >= getHeight() - getInsets().bottom - 6;
+                }
+
+                @Override
+                public void mouseMoved(java.awt.event.MouseEvent e) {
+                    setCursor(java.awt.Cursor.getPredefinedCursor(nearEdge(e) ? java.awt.Cursor.S_RESIZE_CURSOR : java.awt.Cursor.DEFAULT_CURSOR));
+                }
+
+                @Override
+                public void mousePressed(java.awt.event.MouseEvent e) {
+                    if (javax.swing.SwingUtilities.isLeftMouseButton(e) && nearEdge(e)) {
+                        dragFrom = e.getYOnScreen();
+                        dragH = getHeight() - getInsets().top - getInsets().bottom;
+                    }
+                }
+
+                @Override
+                public void mouseDragged(java.awt.event.MouseEvent e) {
+                    if (dragFrom >= 0) {
+                        userH = Math.max(50, Math.min(420, dragH + e.getYOnScreen() - dragFrom));
+                        revalidate();
+                        Container top = getParent();
+                        while (top != null && !(top instanceof javax.swing.JRootPane)) {
+                            top.revalidate();
+                            top = top.getParent();
+                        }
+                        repaint();
+                    }
+                }
+
+                @Override
+                public void mouseReleased(java.awt.event.MouseEvent e) {
+                    if (dragFrom >= 0) {
+                        dragFrom = -1;
+                        PREFS.putInt("previewH", userH);
+                        rebuild.restart();   // fit the stroke to the new size
+                    }
+                }
+            };
+            addMouseListener(resize);
+            addMouseMotionListener(resize);
             addMouseListener(new java.awt.event.MouseAdapter() {
 
                 @Override
@@ -804,24 +856,26 @@ final class AlcBrushPanel extends JDialog implements AlcConstants {
             }
         }
 
-        /** Where sample stroke i is at fraction t (0..1), on a W x H canvas */
+        /** Where the sample stroke is at fraction t (0..1): one sine wave, fitted to the box */
         private static float[] at(int i, float t, int W, int H) {
-            if (i == 0) {
-                // a long S-wave across the middle
-                float x = W * (0.1f + 0.8f * t);
-                float y = H * (0.48f + 0.26f * (float) Math.sin(t * Math.PI * 2.2));
-                return new float[]{x, y};
-            }
-            // a loop that opens out to the right
-            double a = Math.PI * (0.9 + 1.8 * t);
-            float r = Math.min(W, H) * (0.18f + 0.1f * t);
-            return new float[]{W * (0.3f + 0.42f * t) + r * (float) Math.cos(a), H * 0.52f + r * 0.8f * (float) Math.sin(a)};
+            float x = W * (0.12f + 0.76f * t);
+            float y = H * (0.5f - 0.27f * (float) Math.sin(t * Math.PI * 2));
+            return new float[]{x, y};
         }
 
         private void step() {
             try {
                 long now = System.currentTimeMillis() - cycleStart;
-                if (now > CYCLE) {
+                // the stroke stays; only if the brush has faded it all away is it drawn again
+                boolean drawn = lastT[0] >= 1 && !down[0];
+                boolean empty = box.canvas.shapes.isEmpty() && box.canvas.createShapes.isEmpty() && box.canvas.affectShapes.isEmpty();
+                if (!drawn || !empty) {
+                    emptySince = 0;
+                } else if (emptySince == 0) {
+                    emptySince = System.currentTimeMillis();
+                }
+                if (drawn && empty && System.currentTimeMillis() - emptySince > 1200) {
+                    emptySince = 0;
                     for (int i = 0; i < down.length; i++) {
                         if (down[i]) {
                             float[] p = at(i, 1, box.canvas.getWidth(), box.canvas.getHeight());
@@ -899,8 +953,13 @@ final class AlcBrushPanel extends JDialog implements AlcConstants {
         public Dimension getPreferredSize() {
             Insets in = getInsets();
             int w = Math.max(MIN_W, getWidth() > 0 ? getWidth() : 250) - in.left - in.right;
-            int h = Math.min(170, Math.round(w * CLIP_H / (float) CLIP_W));
+            int h = userH > 0 ? userH : Math.min(170, Math.round(w * CLIP_H / (float) CLIP_W));
             return new Dimension(w + in.left + in.right, h + in.top + in.bottom);
+        }
+
+        @Override
+        public Dimension getMaximumSize() {
+            return new Dimension(Integer.MAX_VALUE, getPreferredSize().height);
         }
 
         @Override
