@@ -70,6 +70,7 @@ final class AlcSongsPanel extends JDialog {
     private final JButton go = new JButton("Go");
     private final JComboBox start = new JComboBox(AlcSongs.START_NAMES);
     private final JCheckBox stretch = new JCheckBox("Follow the tempo", true);
+    private final JCheckBox keepShape = new JCheckBox("Keep the drawing's shape on a different canvas", true);
     private final JCheckBox autoNext = new JCheckBox("Play the next song when one ends", false);
     private final JLabel status = new JLabel(" ");
     private final JLabel info = new JLabel(" ");
@@ -203,6 +204,14 @@ final class AlcSongsPanel extends JDialog {
                 songs.setStretch(stretch.isSelected());
             }
         });
+        keepShape.setSelected(songs.isKeepShape());
+        keepShape.setToolTipText("On: a song recorded on a wide canvas is centred, not stretched. Off: it fills the whole canvas.");
+        keepShape.addActionListener(new ActionListener() {
+
+            public void actionPerformed(ActionEvent e) {
+                songs.setKeepShape(keepShape.isSelected());
+            }
+        });
         autoNext.addActionListener(new ActionListener() {
 
             public void actionPerformed(ActionEvent e) {
@@ -245,6 +254,7 @@ final class AlcSongsPanel extends JDialog {
         JPanel options = new JPanel(new GridLayout(0, 1));
         options.add(startRow);
         options.add(stretch);
+        options.add(keepShape);
         options.add(autoNext);
 
         // files

@@ -674,7 +674,17 @@ public final class AlcSongs {
             case 'P':
             case 'D':
             case 'R': {
-                int x = Math.round(a.x * c.getWidth()), y = Math.round(a.y * c.getHeight());
+                int x, y;
+                if (keepShape && playing.canvasW > 0 && playing.canvasH > 0) {
+                    // fit the recorded canvas inside this one without stretching, centred
+                    float k = Math.min(c.getWidth() / (float) playing.canvasW, c.getHeight() / (float) playing.canvasH);
+                    float ox = (c.getWidth() - playing.canvasW * k) / 2, oy = (c.getHeight() - playing.canvasH * k) / 2;
+                    x = Math.round(ox + a.x * playing.canvasW * k);
+                    y = Math.round(oy + a.y * playing.canvasH * k);
+                } else {
+                    x = Math.round(a.x * c.getWidth());
+                    y = Math.round(a.y * c.getHeight());
+                }
                 int type = AlcConstants.PEN_CURSOR;
                 try {
                     type = Integer.parseInt(a.a.trim());
@@ -762,7 +772,7 @@ public final class AlcSongs {
     }
 
     /** "Module/K:Name=value" */
-    private static void setControl(String spec) {
+    static void setControl(String spec) {
         int eq = spec.lastIndexOf('=');
         int slash = spec.indexOf('/');
         if (eq < 0 || slash < 0) {
@@ -825,6 +835,17 @@ public final class AlcSongs {
             }
         }
         return out;
+    }
+
+    private boolean keepShape = prefs.getBoolean("keepShape", true);
+
+    public boolean isKeepShape() {
+        return keepShape;
+    }
+
+    public void setKeepShape(boolean on) {
+        keepShape = on;
+        prefs.putBoolean("keepShape", on);
     }
 
     public boolean isStretch() {

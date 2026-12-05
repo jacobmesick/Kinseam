@@ -469,7 +469,10 @@ public class ChristmasLights extends AlcModule implements AlcConstants {
             return false;
         }
         s.lastLevel = bright;
-        light(s, false);
+        if (stepChanged) {
+            // only a new step moves which bulbs are lit; a brightness change is just alpha
+            light(s, false);
+        }
         int a = canvas.getAlpha();
         for (int c = 0; c < ncol; c++) {
             s.on[c].setAlpha(Math.round(a * Math.max(0.15f, bright)));
@@ -483,6 +486,10 @@ public class ChristmasLights extends AlcModule implements AlcConstants {
     private void light(Strand s, boolean allOn) {
         int ncol = SETS[s.set].length;
         GeneralPath[] onP = new GeneralPath[ncol], offP = new GeneralPath[ncol], haloP = new GeneralPath[ncol], inP = new GeneralPath[ncol];
+        // halos are stamped from ready-made sprites (AlcDotSprites) instead of filled every frame
+        int nb = s.bulbs.size();
+        float[][] hx = new float[ncol][nb], hy = new float[ncol][nb], hr = new float[ncol][nb], ix = new float[ncol][nb], iy = new float[ncol][nb], ir = new float[ncol][nb];
+        int[] hn = new int[ncol];
         for (int c = 0; c < ncol; c++) {
             onP[c] = new GeneralPath(GeneralPath.WIND_NON_ZERO);
             offP[c] = new GeneralPath(GeneralPath.WIND_NON_ZERO);
@@ -496,8 +503,13 @@ public class ChristmasLights extends AlcModule implements AlcConstants {
             bulb(lit ? onP[b.color] : offP[b.color], bx, by, b.ux, b.uy, sz);
             if (lit && glow > 0) {
                 float cx = bx + b.ux * sz * 0.8f, cy = by + b.uy * sz * 0.8f;
-                disc(haloP[b.color], cx, cy, sz * 2.6f);
-                disc(inP[b.color], cx, cy, sz * 1.5f);
+                int c = b.color, j = hn[c]++;
+                hx[c][j] = ix[c][j] = cx;
+                hy[c][j] = iy[c][j] = cy;
+                hr[c][j] = sz * 2.6f;
+                ir[c][j] = sz * 1.5f;
+                AlcDotSprites.outline(haloP[c], AlcDotSprites.POLY16, cx, cy, hr[c][j]);
+                AlcDotSprites.outline(inP[c], AlcDotSprites.POLY16, cx, cy, ir[c][j]);
             }
         }
         for (int c = 0; c < ncol; c++) {
@@ -505,6 +517,11 @@ public class ChristmasLights extends AlcModule implements AlcConstants {
             s.off[c].setPath(offP[c]);
             s.halo[c].setPath(haloP[c]);
             s.haloIn[c].setPath(inP[c]);
+            byte[] kind = new byte[hn[c]];
+            java.util.Arrays.fill(kind, AlcDotSprites.POLY16);
+            // glows add up where they meet, like real light
+            s.halo[c].setDots(hx[c], hy[c], hr[c], kind, hn[c], false);
+            s.haloIn[c].setDots(ix[c], iy[c], ir[c], kind, hn[c], false);
         }
         if (allOn) {
             int a = canvas.getAlpha();

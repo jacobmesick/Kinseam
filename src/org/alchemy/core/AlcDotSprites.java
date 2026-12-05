@@ -144,11 +144,17 @@ public final class AlcDotSprites {
         }
         AffineTransform t = g.getTransform();
         int type = t.getType();
-        if (type != AffineTransform.TYPE_IDENTITY && type != AffineTransform.TYPE_TRANSLATION) {
-            return false;
-        }
-        // whole-pixel offsets only, so a stamped dot lands exactly where the filled one would
-        if (t.getTranslateX() != Math.rint(t.getTranslateX()) || t.getTranslateY() != Math.rint(t.getTranslateY())) {
+        // dev: a uniform scale (live resolution below 100%) - stamp in device pixels instead
+        AffineTransform dev = null;
+        if (type == AffineTransform.TYPE_IDENTITY || type == AffineTransform.TYPE_TRANSLATION) {
+            // whole-pixel offsets only, so a stamped dot lands exactly where the filled one would
+            if (t.getTranslateX() != Math.rint(t.getTranslateX()) || t.getTranslateY() != Math.rint(t.getTranslateY())) {
+                dev = t;
+            }
+        } else if ((type & ~(AffineTransform.TYPE_TRANSLATION | AffineTransform.TYPE_UNIFORM_SCALE)) == 0
+                && t.getScaleX() > 0 && Math.abs(t.getScaleX() - t.getScaleY()) < 1e-9) {
+            dev = t;
+        } else {
             return false;
         }
         int alpha = s.alpha;
@@ -165,11 +171,19 @@ public final class AlcDotSprites {
             saved = g.getComposite();
             g.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, alpha / 255f));
         }
+        if (dev != null) {
+            g.setTransform(new AffineTransform());
+        }
         try {
-            stamp(g, rgb, d, null);
+            stamp(g, rgb, d, dev);
             AffineTransform[] m = s.mirror;
             if (m != null) {
-                for (AffineTransform mt : m) {
+                for (AffineTransform mt0 : m) {
+                    AffineTransform mt = mt0;
+                    if (dev != null) {
+                        mt = new AffineTransform(dev);
+                        mt.concatenate(mt0);
+                    }
                     if (!stamp(g, rgb, d, mt)) {
                         // a turned star: draw this copy as a path, exactly as before
                         Composite c = g.getComposite();
@@ -178,7 +192,8 @@ public final class AlcDotSprites {
                         }
                         g.setPaint(s.getPaint());
                         AffineTransform saved2 = g.getTransform();
-                        g.transform(mt);
+                        g.setTransform(t);
+                        g.transform(mt0);
                         g.fill(s.path);
                         g.setTransform(saved2);
                         g.setComposite(c);
@@ -188,6 +203,9 @@ public final class AlcDotSprites {
         } finally {
             if (saved != null) {
                 g.setComposite(saved);
+            }
+            if (dev != null) {
+                g.setTransform(t);
             }
         }
         return true;
