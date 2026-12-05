@@ -6,6 +6,8 @@
  *   Pen down - hits stamp where the pen is
  *   Pen up   - with Walk on, hits step along the last stroke you drew
  *   Click    - stamps once, so it also works without music
+ * Music (React, Swell, Ripple): stamps already down swell and ripple with the audio,
+ * like the Shapes brushes.
  * Stamps come from Alchemy's "shapes" folder (PDF paths and SVG files) and use
  * Alchemy's colour, opacity and fill/line style. With Fade on, stamps fade out
  * (Performance); press Freeze (Enter / MIDI) to bake the ones on screen.
@@ -81,6 +83,8 @@ public class TransientStamp extends AlcModule implements AlcConstants {
         }
     }
     private final List<Live> live = new ArrayList<Live>();
+    /** Kinseam: the shared music settings - stamps swell and ripple with the audio (React, Swell, Ripple) */
+    private final AlcMusic music = new AlcMusic(this);
 
     private final List<Point2D.Float> path = new ArrayList<Point2D.Float>();   // last stroke
     private float walkPos = 0;
@@ -370,6 +374,7 @@ public class TransientStamp extends AlcModule implements AlcConstants {
                 drumColours = v == 1;
             }
         }));
+        music.addTo(subToolBarSection);
     }
 
     // ------------------------------------------------------------ Drawing

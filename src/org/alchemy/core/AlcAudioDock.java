@@ -686,6 +686,11 @@ final class AlcAudioDock extends JDialog implements AlcConstants {
             });
             brushBox.add(left(moreBox));
             brushBox.add(full(more));
+            // Kinseam: a brush with the music settings and its own (Transient Stamp's drums)
+            if (AlcAudioMap.of(m) != null) {
+                brushBox.add(gap(8));
+                showOwnAudio(m);
+            }
         }
         brushBox.revalidate();
         brushBox.repaint();
