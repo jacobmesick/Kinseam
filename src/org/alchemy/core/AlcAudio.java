@@ -537,8 +537,11 @@ public final class AlcAudio {
         float brms = (float) Math.sqrt(bsum / count);
         float hrms = (float) Math.sqrt(hsum / count);
         float krms = (float) Math.sqrt(ksum / count);
-        float kv = autoGain ? krms / Math.max(kickPeak = Math.max(krms, kickPeak * 0.9995f), 0.01f) : krms * 4f;
-        kv = Math.min(1f, kv);
+        // Silence gate: below about -60 dB nothing is playing, so auto-gain must not
+        // blow the hiss of an idle input up to full scale
+        float gate = silenceGate(rms);
+        float kv = autoGain ? krms / Math.max(kickPeak = Math.max(krms, kickPeak * 0.9995f), 0.02f) : krms * 4f;
+        kv = Math.min(1f, kv) * gate;
 
         float l, b, h;
         if (autoGain) {
@@ -546,17 +549,18 @@ public final class AlcAudio {
             peak = Math.max(rms, peak * 0.9995f);
             bassPeak = Math.max(brms, bassPeak * 0.9995f);
             highPeak = Math.max(hrms, highPeak * 0.9995f);
-            l = rms / Math.max(peak, 0.01f);
-            b = brms / Math.max(bassPeak, 0.01f);
+            // the floors stop the gain climbing without end while it is quiet
+            l = rms / Math.max(peak, 0.03f);
+            b = brms / Math.max(bassPeak, 0.02f);
             h = hrms / Math.max(highPeak, 0.005f);
         } else {
             l = rms * 3f;
             b = brms * 4f;
             h = hrms * 8f;
         }
-        l = Math.min(1f, l);
-        b = Math.min(1f, b);
-        h = Math.min(1f, h);
+        l = Math.min(1f, l) * gate;
+        b = Math.min(1f, b) * gate;
+        h = Math.min(1f, h) * gate;
 
         // Smoothing: 0 = instant, 100 = very slow
         float k = 1f - smoothing / 105f;
@@ -607,6 +611,13 @@ public final class AlcAudio {
             } catch (Exception ex) {
             }
         }
+    }
+
+    /** 0 below -60 dB (silence, input hiss), 1 above -52 dB, smooth in between */
+    static float silenceGate(float rms) {
+        float t = (rms - 0.001f) / 0.0015f;
+        t = t < 0 ? 0 : t > 1 ? 1 : t;
+        return t * t * (3 - 2 * t);
     }
 
     private static float estimateBpm(long[] times, int count) {

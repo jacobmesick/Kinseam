@@ -84,6 +84,12 @@ final class AlcAudioSpectrum {
             wave[i] = ring[(ringPos + i) % N];
         }
         waveOut = wave;
+        double ss = 0;
+        for (int i = 0; i < count; i++) {
+            float v = samples[i] * gain;
+            ss += v * v;
+        }
+        float gate = AlcAudio.silenceGate((float) Math.sqrt(ss / Math.max(1, count)));
 
         // 2. FFT of the windowed waveform
         for (int i = 0; i < N; i++) {
@@ -102,7 +108,8 @@ final class AlcAudioSpectrum {
         }
 
         // 3. Display spectrum 0..1 across a 70 dB range under the running peak
-        specPeakDb = Math.max(maxDb, specPeakDb - 0.05f);
+        // never below -24 dB: in silence the window would sink to the hiss and show it as loud
+        specPeakDb = Math.max(Math.max(maxDb, specPeakDb - 0.05f), -24f);
         float[] spec = new float[BINS];
         for (int k = 0; k < BINS; k++) {
             float db = (float) (20 * Math.log10(mag[k] + 1e-9));
@@ -122,11 +129,11 @@ final class AlcAudioSpectrum {
             float v;
             if (autoGain) {
                 bandPeak[b] = Math.max(rms, bandPeak[b] * 0.9995f);
-                v = rms / Math.max(bandPeak[b], 1e-5f);
+                v = rms / Math.max(bandPeak[b], 3e-4f);
             } else {
                 v = rms * 12f;
             }
-            bandSmooth[b] += (clamp01(v) - bandSmooth[b]) * Math.min(1f, k * 1.3f);
+            bandSmooth[b] += (clamp01(v) * gate - bandSmooth[b]) * Math.min(1f, k * 1.3f);
             bands[b] = bandSmooth[b];
         }
         bandsOut = bands;
