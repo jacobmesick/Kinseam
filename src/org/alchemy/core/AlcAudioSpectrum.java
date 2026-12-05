@@ -17,6 +17,10 @@ final class AlcAudioSpectrum {
 
     static final int N = 1024;                 // FFT / waveform window (23 ms at 44.1 kHz)
     static final int BINS = N / 2;
+    /** Kinseam: the picture of the spectrum uses a longer window (93 ms): bins 10.8 Hz apart
+     *  instead of 43 Hz, so the bass (20-150 Hz) is drawn from real readings, not filled in.
+     *  The bands and hit detection keep the short window, so they stay quick. */
+    static final int LN = 4096, LBINS = LN / 2;
     static final float[] BAND_EDGES = {20, 60, 150, 400, 1000, 2500, 5000, 10000, 20000};
     static final String[] BAND_NAMES = {"Sub", "Bass", "Low mid", "Mid", "Upper mid", "Presence", "Brilliance", "Air"};
     static final int BANDS = BAND_NAMES.length;
@@ -34,7 +38,9 @@ final class AlcAudioSpectrum {
     private float specPeakDb = -40;
 
     // Published results (replaced as whole arrays, so readers never see half an update)
-    private volatile float[] spectrumOut = new float[BINS];
+    private volatile float[] spectrumOut = new float[LBINS];
+    private final float[] lring = new float[LN], lhann = new float[LN], lre = new float[LN], lim = new float[LN];
+    private int lringPos = 0;
     private volatile float[] bandsOut = new float[BANDS];
     private volatile float[] waveOut = new float[N];
     private volatile float pitchHz = 0, pitchConfidence = 0;
@@ -52,6 +58,9 @@ final class AlcAudioSpectrum {
         for (int i = 0; i < N; i++) {
             hann[i] = (float) (0.5 - 0.5 * Math.cos(2 * Math.PI * i / (N - 1)));
         }
+        for (int i = 0; i < LN; i++) {
+            lhann[i] = (float) (0.5 - 0.5 * Math.cos(2 * Math.PI * i / (LN - 1)));
+        }
         for (int b = 0; b < BANDS; b++) {
             bandLo[b] = Math.max(1, hzToBin(BAND_EDGES[b]));
             bandHi[b] = Math.max(bandLo[b] + 1, Math.min(BINS, hzToBin(BAND_EDGES[b + 1])));
@@ -65,6 +74,11 @@ final class AlcAudioSpectrum {
 
     float binToHz(int bin) {
         return bin * rate / N;
+    }
+
+    /** Frequency of a bin of the spectrum picture (spectrum()) */
+    float displayBinToHz(int bin) {
+        return bin * rate / LN;
     }
 
     /**
@@ -109,11 +123,30 @@ final class AlcAudioSpectrum {
 
         // 3. Display spectrum 0..1 across a 70 dB range under the running peak
         // never below -24 dB: in silence the window would sink to the hiss and show it as loud
-        specPeakDb = Math.max(Math.max(maxDb, specPeakDb - 0.05f), -24f);
-        float[] spec = new float[BINS];
-        for (int k = 0; k < BINS; k++) {
-            float db = (float) (20 * Math.log10(mag[k] + 1e-9));
-            spec[k] = clamp01((db - (specPeakDb - 70)) / 70f);
+        //    - from the long window (fine bass detail)
+        for (int i = 0; i < count; i++) {
+            lring[lringPos] = samples[i] * gain;
+            lringPos = (lringPos + 1) % LN;
+        }
+        for (int i = 0; i < LN; i++) {
+            lre[i] = lring[(lringPos + i) % LN] * lhann[i];
+            lim[i] = 0;
+        }
+        fft(lre, lim);
+        float[] lmag = new float[LBINS];
+        float lmax = -200;
+        for (int b = 0; b < LBINS; b++) {
+            lmag[b] = (float) Math.sqrt(lre[b] * lre[b] + lim[b] * lim[b]) * (4f / LN);
+            float db = (float) (20 * Math.log10(lmag[b] + 1e-9));
+            if (db > lmax) {
+                lmax = db;
+            }
+        }
+        specPeakDb = Math.max(Math.max(lmax, specPeakDb - 0.05f), -24f);
+        float[] spec = new float[LBINS];
+        for (int b = 0; b < LBINS; b++) {
+            float db = (float) (20 * Math.log10(lmag[b] + 1e-9));
+            spec[b] = clamp01((db - (specPeakDb - 70)) / 70f);
         }
         spectrumOut = spec;
 

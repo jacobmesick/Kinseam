@@ -166,12 +166,12 @@ public final class AlcAudio {
     }
 
     public int getSpectrumSize() {
-        return AlcAudioSpectrum.BINS;
+        return AlcAudioSpectrum.LBINS;
     }
 
     /** Frequency in Hz at the centre of a spectrum bin */
     public float getSpectrumHz(int bin) {
-        return spectrum.binToHz(bin);
+        return spectrum.displayBinToHz(bin);
     }
 
     /** Eight EQ bands: 0 Sub, 1 Bass, 2 Low mid, 3 Mid, 4 Upper mid, 5 Presence, 6 Brilliance, 7 Air */

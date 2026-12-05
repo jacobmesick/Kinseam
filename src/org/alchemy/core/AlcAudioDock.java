@@ -919,19 +919,39 @@ final class AlcAudioDock extends JDialog implements AlcConstants {
             }
             float[] spec = audio.getSpectrum();
             int bins = spec == null ? 0 : spec.length;
-            java.util.Arrays.fill(cols, 0);
+            java.util.Arrays.fill(cols, -1);
             for (int k = 1; k < bins; k++) {
                 float hz = audio.getSpectrumHz(k);
-                if (hz < AlcAudioBands.MIN_HZ || hz > AlcAudioBands.MAX_HZ) {
+                if (hz < AlcAudioBands.MIN_HZ * 0.9f || hz > AlcAudioBands.MAX_HZ) {
                     continue;
                 }
-                int c = Math.min(n - 1, (int) (xOf(hz, w) / w * n));
+                int c = Math.max(0, Math.min(n - 1, (int) (xOf(Math.max(hz, AlcAudioBands.MIN_HZ), w) / w * n)));
                 cols[c] = Math.max(cols[c], spec[k]);
             }
-            // fill gaps at the low end (few bins per column there)
-            for (int c = 1; c < n; c++) {
-                if (cols[c] == 0) {
-                    cols[c] = cols[c - 1] * 0.92f;
+            // columns at the low end can fall between two readings: draw a straight line
+            // between the readings on each side (not a made-up repeating pattern)
+            int prev = -1;
+            for (int c = 0; c < n; c++) {
+                if (cols[c] >= 0) {
+                    if (prev >= 0 && c - prev > 1) {
+                        for (int j = prev + 1; j < c; j++) {
+                            float t = (j - prev) / (float) (c - prev);
+                            cols[j] = cols[prev] + (cols[c] - cols[prev]) * t;
+                        }
+                    }
+                    prev = c;
+                }
+            }
+            float firstVal = 0;
+            for (int c = 0; c < n; c++) {
+                if (cols[c] >= 0) {
+                    firstVal = cols[c];
+                    break;
+                }
+            }
+            for (int c = 0; c < n; c++) {
+                if (cols[c] < 0) {
+                    cols[c] = c < prev ? firstVal : (prev >= 0 ? cols[prev] : 0);
                 }
             }
             float cw = w / (float) n;
