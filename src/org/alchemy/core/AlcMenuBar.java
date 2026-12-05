@@ -795,6 +795,26 @@ class AlcMenuBar extends JMenuBar implements AlcConstants {
         helpMenu.add(helpItem);
         helpMenu.add(new JSeparator());
 
+        // Kinseam: install what is in the update folder - closes, updates and opens again
+        AlcMenuItem updateItem = new AlcMenuItem(new AbstractAction() {
+
+            public void actionPerformed(ActionEvent e) {
+                AlcUpdater.installFromMenu();
+            }
+        });
+        updateItem.setup("Install update and restart...");
+        updateItem.setToolTipText("Install the new files in Kinseam's update folder: Kinseam closes, updates and opens again");
+        helpMenu.add(updateItem);
+        AlcMenuItem restartKinseamItem = new AlcMenuItem(new AbstractAction() {
+
+            public void actionPerformed(ActionEvent e) {
+                AlcUpdater.restartFromMenu();
+            }
+        });
+        restartKinseamItem.setup("Restart Kinseam");
+        helpMenu.add(restartKinseamItem);
+        helpMenu.add(new JSeparator());
+
 
         // Link to the Alchemy Website                
         AbstractAction wwwAction = new AbstractAction() {

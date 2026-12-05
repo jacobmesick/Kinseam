@@ -220,6 +220,17 @@ public class Alchemy implements AlcConstants {
                 toolBar.openBrushPanelAtStartup();
             }
         });
+        // Kinseam: an update waiting in the update folder? offer it once
+        javax.swing.Timer updateCheck = new javax.swing.Timer(2500, new java.awt.event.ActionListener() {
+
+            public void actionPerformed(java.awt.event.ActionEvent e) {
+                if (!Boolean.getBoolean("kinseam.noUpdateCheck")) {
+                    AlcUpdater.checkAtStartup();
+                }
+            }
+        });
+        updateCheck.setRepeats(false);
+        updateCheck.start();
 
         
 
