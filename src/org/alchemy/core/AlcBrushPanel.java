@@ -688,9 +688,23 @@ final class AlcBrushPanel extends JDialog implements AlcConstants {
         private AlcModule module;
         private java.awt.image.BufferedImage sheet;
         private int frame;
+        // Kinseam live preview: a copy of the brush drawing sample strokes on its own canvas
+        private AlcPreviewSandbox box;
+        private long cycleStart;
+        private final java.util.Set<String> failed = new java.util.HashSet<String>();
+        private boolean live = PREFS.getBoolean("livePreview", true);
+        private final javax.swing.Timer rebuild;
+        /** The sandbox canvas is this much bigger than the box, so brush sizes look as on the canvas */
+        private static final float SCALE = 1.6f;
+        private static final long CYCLE = 7500;
+        /** Sample strokes: start (ms into the cycle), length (ms) */
+        private static final int[][] STROKES = {{250, 1600}, {2300, 1300}};
+        private final boolean[] down = new boolean[STROKES.length];
+        private final float[] lastT = new float[STROKES.length];
 
         Preview() {
             setBorder(new EmptyBorder(0, 10, 8, 10));
+            setToolTipText("Live preview: the brush drawing with your colour and settings, to the music. Right-click to switch it off or on.");
             addComponentListener(new ComponentAdapter() {
 
                 private int lastW = -1;
@@ -700,16 +714,57 @@ final class AlcBrushPanel extends JDialog implements AlcConstants {
                     if (getWidth() != lastW) {
                         lastW = getWidth();
                         revalidate();   // keep the box's shape as the panel gets wider or narrower
+                        rebuild.restart();
                     }
                 }
             });
-            timer = new javax.swing.Timer(1000 / CLIP_FPS, new ActionListener() {
+            addMouseListener(new java.awt.event.MouseAdapter() {
+
+                @Override
+                public void mousePressed(java.awt.event.MouseEvent e) {
+                    if (javax.swing.SwingUtilities.isRightMouseButton(e)) {
+                        javax.swing.JPopupMenu menu = new javax.swing.JPopupMenu();
+                        final javax.swing.JCheckBoxMenuItem item = new javax.swing.JCheckBoxMenuItem("Live preview", live);
+                        item.setToolTipText("Off: show the recorded clip instead (saves a little computer power)");
+                        item.addActionListener(new ActionListener() {
+
+                            public void actionPerformed(ActionEvent ev) {
+                                live = item.isSelected();
+                                PREFS.putBoolean("livePreview", live);
+                                restartLive();
+                            }
+                        });
+                        menu.add(item);
+                        menu.show(Preview.this, e.getX(), e.getY());
+                    }
+                }
+            });
+            timer = new javax.swing.Timer(33, new ActionListener() {
+
+                private long lastClip;
 
                 public void actionPerformed(ActionEvent e) {
-                    if (sheet != null) {
+                    if (box != null) {
+                        step();
+                        repaint();
+                    } else if (sheet != null && System.currentTimeMillis() - lastClip >= 1000 / CLIP_FPS) {
+                        lastClip = System.currentTimeMillis();
                         frame = (frame + 1) % Math.max(1, sheet.getHeight() / CLIP_H);
                         repaint();
                     }
+                }
+            });
+            rebuild = new javax.swing.Timer(350, new ActionListener() {
+
+                public void actionPerformed(ActionEvent e) {
+                    restartLive();
+                }
+            });
+            rebuild.setRepeats(false);
+            AlcPreviewSandbox.setOnSettingsChanged(new Runnable() {
+
+                public void run() {
+                    rebuild.restart();   // settings changed: start again with them, once they settle
                 }
             });
         }
@@ -721,15 +776,123 @@ final class AlcBrushPanel extends JDialog implements AlcConstants {
             module = m;
             frame = 0;
             sheet = clip(m);
+            restartLive();
             repaint();
+        }
+
+        /** (Re)start the live copy of the current brush with its settings now */
+        private void restartLive() {
+            if (box != null) {
+                box.dispose();
+                box = null;
+            }
+            if (!live || !isShowing() || module == null || !AlcPreviewSandbox.canPreview(module)
+                    || failed.contains(module.getClass().getName())) {
+                return;
+            }
+            Insets in = getInsets();
+            int w = Math.max(80, getWidth() - in.left - in.right), h = Math.max(50, getHeight() - in.top - in.bottom);
+            try {
+                box = AlcPreviewSandbox.create(module, Math.round(w * SCALE), Math.round(h * SCALE));
+                cycleStart = System.currentTimeMillis();
+                java.util.Arrays.fill(down, false);
+                java.util.Arrays.fill(lastT, 0);
+            } catch (Throwable t) {
+                failed.add(module.getClass().getName());
+                System.err.println("Kinseam live preview: " + module.getName() + " shows its clip instead - " + t);
+                box = null;
+            }
+        }
+
+        /** Where sample stroke i is at fraction t (0..1), on a W x H canvas */
+        private static float[] at(int i, float t, int W, int H) {
+            if (i == 0) {
+                // a long S-wave across the middle
+                float x = W * (0.1f + 0.8f * t);
+                float y = H * (0.48f + 0.26f * (float) Math.sin(t * Math.PI * 2.2));
+                return new float[]{x, y};
+            }
+            // a loop that opens out to the right
+            double a = Math.PI * (0.9 + 1.8 * t);
+            float r = Math.min(W, H) * (0.18f + 0.1f * t);
+            return new float[]{W * (0.3f + 0.42f * t) + r * (float) Math.cos(a), H * 0.52f + r * 0.8f * (float) Math.sin(a)};
+        }
+
+        private void step() {
+            try {
+                long now = System.currentTimeMillis() - cycleStart;
+                if (now > CYCLE) {
+                    for (int i = 0; i < down.length; i++) {
+                        if (down[i]) {
+                            float[] p = at(i, 1, box.canvas.getWidth(), box.canvas.getHeight());
+                            box.pen(java.awt.event.MouseEvent.MOUSE_RELEASED, p[0], p[1]);
+                            down[i] = false;
+                        }
+                    }
+                    box.clear();
+                    cycleStart = System.currentTimeMillis();
+                    now = 0;
+                    java.util.Arrays.fill(lastT, 0);
+                }
+                box.syncCanvas();
+                int W = box.canvas.getWidth(), H = box.canvas.getHeight();
+                for (int i = 0; i < STROKES.length; i++) {
+                    float t = (now - STROKES[i][0]) / (float) STROKES[i][1];
+                    if (t < 0 || (t > 1 && !down[i])) {
+                        continue;
+                    }
+                    if (!down[i]) {
+                        if (lastT[i] > 0) {
+                            continue;   // drawn already this cycle
+                        }
+                        float[] p = at(i, 0, W, H);
+                        box.pen(java.awt.event.MouseEvent.MOUSE_PRESSED, p[0], p[1]);
+                        down[i] = true;
+                        lastT[i] = 0.0001f;
+                    }
+                    // the pen moves in small steps, as a hand would between two frames
+                    float to = Math.min(1f, t);
+                    int n = Math.max(1, Math.round((to - lastT[i]) * 60));
+                    for (int k = 1; k <= n; k++) {
+                        float u = lastT[i] + (to - lastT[i]) * k / n;
+                        float[] p = at(i, u, W, H);
+                        box.pen(java.awt.event.MouseEvent.MOUSE_DRAGGED, p[0], p[1]);
+                    }
+                    lastT[i] = to;
+                    if (t >= 1) {
+                        float[] p = at(i, 1, W, H);
+                        box.pen(java.awt.event.MouseEvent.MOUSE_RELEASED, p[0], p[1]);
+                        down[i] = false;
+                    }
+                }
+            } catch (Throwable t) {
+                if (module != null) {
+                    failed.add(module.getClass().getName());
+                    System.err.println("Kinseam live preview: " + module.getName() + " shows its clip instead - " + t);
+                }
+                if (box != null) {
+                    box.dispose();
+                }
+                box = null;
+            }
         }
 
         void start() {
             timer.start();
+            javax.swing.SwingUtilities.invokeLater(new Runnable() {
+
+                public void run() {
+                    restartLive();
+                }
+            });
         }
 
         void stop() {
             timer.stop();
+            if (box != null) {
+                box.dispose();
+                box = null;
+            }
         }
 
         @Override
@@ -747,12 +910,23 @@ final class AlcBrushPanel extends JDialog implements AlcConstants {
             g2.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
             Insets in = getInsets();
             int x = in.left, y = in.top, w = getWidth() - in.left - in.right, h = getHeight() - in.top - in.bottom;
-            java.awt.geom.RoundRectangle2D box = new java.awt.geom.RoundRectangle2D.Float(x, y, w, h, 10, 10);
+            java.awt.geom.RoundRectangle2D rbox = new java.awt.geom.RoundRectangle2D.Float(x, y, w, h, 10, 10);
             g2.setColor(new Color(0x0F1613));
-            g2.fill(box);
-            if (sheet != null) {
+            g2.fill(rbox);
+            if (box != null) {
                 Shape old = g2.getClip();
-                g2.clip(box);
+                g2.clip(rbox);
+                java.awt.geom.AffineTransform at = g2.getTransform();
+                g2.translate(x, y);
+                g2.scale(w / (float) box.canvas.getWidth(), h / (float) box.canvas.getHeight());
+                paintLive(g2, box.canvas.shapes);
+                paintLive(g2, box.canvas.affectShapes);
+                paintLive(g2, box.canvas.createShapes);
+                g2.setTransform(at);
+                g2.setClip(old);
+            } else if (sheet != null) {
+                Shape old = g2.getClip();
+                g2.clip(rbox);
                 // fit the clip's frame into the box, cropping the sides if the panel is wide
                 float k = Math.max(w / (float) CLIP_W, h / (float) CLIP_H);
                 int dw = Math.round(CLIP_W * k), dh = Math.round(CLIP_H * k);
@@ -768,8 +942,25 @@ final class AlcBrushPanel extends JDialog implements AlcConstants {
                 g2.drawString(t, x + (w - fm.stringWidth(t)) / 2, y + h / 2 + fm.getAscent() / 2);
             }
             g2.setColor(AlcTheme.line());
-            g2.draw(box);
+            g2.draw(rbox);
             g2.dispose();
+        }
+
+        /** Draw shapes as the canvas does: filled, or outlined at their line weight */
+        private static void paintLive(Graphics2D g2, java.util.List<AlcShape> list) {
+            AlcShape[] all = list.toArray(new AlcShape[0]);
+            for (AlcShape sh : all) {
+                if (sh == null || sh.path == null) {
+                    continue;
+                }
+                g2.setPaint(sh.getPaint());
+                if (sh.style == STYLE_STROKE) {
+                    g2.setStroke(new java.awt.BasicStroke(sh.lineWidth, java.awt.BasicStroke.CAP_ROUND, java.awt.BasicStroke.JOIN_BEVEL));
+                    g2.draw(sh.path);
+                } else {
+                    g2.fill(sh.path);
+                }
+            }
         }
     }
 

@@ -94,7 +94,9 @@ public class AlcToolBarSubSection {
     public AlcToolBarSubSection(final AlcModule module) {
 
         this.module = module;
-        ALL.add(this);
+        if (AlcPreviewSandbox.current == null) {
+            ALL.add(this);   // (the live preview's own copy of the controls isn't listed)
+        }
         this.me = this;
 
         panel = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
@@ -166,8 +168,10 @@ public class AlcToolBarSubSection {
     public void add(Component comp) {
         controls.add(comp);
         contentPanel.add(comp);
-        AlcMidiMap.get().register(module.getName(), comp);
-        watchForSongs(comp);
+        if (AlcPreviewSandbox.current == null) {
+            AlcMidiMap.get().register(module.getName(), comp);
+            watchForSongs(comp);
+        }
         contentWidth = contentPanel.getLayout().preferredLayoutSize(contentPanel).width;
     }
 
@@ -187,6 +191,7 @@ public class AlcToolBarSubSection {
                     if (v != last) {
                         last = v;
                         AlcSongs.get().control(name, comp);
+                        AlcPreviewSandbox.settingsChanged(module);
                     }
                 }
             });
@@ -195,6 +200,7 @@ public class AlcToolBarSubSection {
 
                 public void itemStateChanged(java.awt.event.ItemEvent e) {
                     AlcSongs.get().control(name, comp);
+                    AlcPreviewSandbox.settingsChanged(module);
                 }
             });
         } else if (comp instanceof AlcSubComboBox) {
@@ -202,6 +208,7 @@ public class AlcToolBarSubSection {
 
                 public void actionPerformed(java.awt.event.ActionEvent e) {
                     AlcSongs.get().control(name, comp);
+                    AlcPreviewSandbox.settingsChanged(module);
                 }
             });
         }

@@ -105,13 +105,16 @@ public final class AlcMusic {
     }
 
     private boolean ownerActive() {
+        if (AlcPreviewSandbox.current != null) {
+            return AlcPreviewSandbox.current.module == owner;   // the live preview's brush
+        }
         AlcPlugins pl = Alchemy.plugins;
         return pl != null && pl.creates != null && pl.currentCreate < pl.creates.length
                 && pl.creates[pl.currentCreate] == owner;
     }
 
     private void tick() {
-        AlcCanvas c = Alchemy.canvas;
+        AlcCanvas c = AlcModule.canvas;   // the live preview's canvas while its brush runs
         if (c == null) {
             return;
         }
@@ -279,8 +282,10 @@ public final class AlcMusic {
 
     /** Called by the brush when it builds its settings: registers it and starts listening */
     public void addTo(AlcToolBarSubSection section) {
-        synchronized (AlcMusic.class) {
-            ALL.put(owner, this);
+        if (AlcPreviewSandbox.current == null) {
+            synchronized (AlcMusic.class) {
+                ALL.put(owner, this);
+            }
         }
         if (prefs == null) {
             prefs = ROOT.node(owner.getClass().getSimpleName());

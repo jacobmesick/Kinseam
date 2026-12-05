@@ -23,8 +23,36 @@ public class AlcClockTimer extends Timer {
     /** When the clock last fired this timer (ms) */
     long last = 0;
 
+    /** Kinseam live preview: the sandbox this timer's brush runs in, or null */
+    private final AlcPreviewSandbox sandbox;
+
     public AlcClockTimer(int delay, ActionListener listener) {
         super(delay, listener);
+        sandbox = AlcPreviewSandbox.current;
+        if (sandbox != null) {
+            sandbox.timers.add(this);
+        }
+    }
+
+    /** A preview brush's timer runs with the preview's canvas in place */
+    @Override
+    protected void fireActionPerformed(ActionEvent e) {
+        if (sandbox == null) {
+            super.fireActionPerformed(e);
+            return;
+        }
+        if (sandbox.isDisposed()) {
+            stop();
+            return;
+        }
+        sandbox.enter();
+        try {
+            super.fireActionPerformed(e);
+        } catch (Throwable t) {
+            // a preview must never disturb the show
+        } finally {
+            sandbox.exit();
+        }
     }
 
     @Override

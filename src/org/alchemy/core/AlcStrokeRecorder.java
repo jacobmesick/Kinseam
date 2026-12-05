@@ -128,7 +128,24 @@ public final class AlcStrokeRecorder implements AlcConstants {
      * treat it as read-only.
      */
     public static java.util.IdentityHashMap<AlcShape, Boolean> onCanvas() {
-        AlcCanvas c = Alchemy.canvas;
+        AlcCanvas c = AlcModule.canvas;
+        if (c != null && c.sandbox) {
+            // the live preview's canvas: its own answer, not cached with the real one
+            java.util.IdentityHashMap<AlcShape, Boolean> m = new java.util.IdentityHashMap<AlcShape, Boolean>();
+            for (AlcShape sh : c.shapes) {
+                m.put(sh, Boolean.TRUE);
+            }
+            for (AlcShape sh : c.createShapes) {
+                m.put(sh, Boolean.TRUE);
+            }
+            for (AlcShape sh : c.affectShapes) {
+                m.put(sh, Boolean.TRUE);
+            }
+            return m;
+        }
+        if (c == null) {
+            c = Alchemy.canvas;
+        }
         int s = c.shapes.size(), cr = c.createShapes.size(), af = c.affectShapes.size();
         AlcShape last = s > 0 ? c.shapes.get(s - 1) : null;
         long now = System.nanoTime();

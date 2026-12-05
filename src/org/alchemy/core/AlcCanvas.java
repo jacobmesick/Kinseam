@@ -201,7 +201,19 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
     private boolean autoToggleToolBar;
     
     /** Creates a new instance of AlcCanvas*/
+    /** Kinseam: a private canvas for the Brushes panel's live preview (AlcPreviewSandbox).
+     *  It is never shown: it holds the preview brush's shapes and leaves everything
+     *  global alone - the frame clock, Spout, undo, songs, the toolbar. */
+    final boolean sandbox;
+    /** The brush the preview canvas sends its pen events to */
+    AlcModule sandboxModule;
+
     AlcCanvas() {
+        this(false);
+    }
+
+    AlcCanvas(boolean sandbox) {
+        this.sandbox = sandbox;
         currentColorSet = new ArrayList<Color>(2);
         currentColorSet.add(Color.WHITE);
         currentColorSet.add(Color.WHITE);
@@ -247,9 +259,11 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
 
         vectorCanvas = new VectorCanvas();
 
-        pm = new PenManager(this);
-        pm.pen.addListener(this);
-        pm.pen.setFrequencyLater(200);
+        if (!sandbox) {
+            pm = new PenManager(this);
+            pm.pen.addListener(this);
+            pm.pen.setFrequencyLater(200);
+        }
 
         this.setCursor(CURSOR_CROSS);
     }
@@ -387,6 +401,9 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
     volatile int fullRedraws = 0;
 
     public void redraw() {
+        if (sandbox) {
+            return;
+        }
         redraw(false);
     }
 
@@ -395,6 +412,9 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
      *                  or just add the new shape to the existing buffer image
      */
     public void redraw(boolean fullRedraw) {
+        if (sandbox) {
+            return;
+        }
         frameSerial++;
         if (fullRedraw) {
             fullRedraws++;
@@ -424,6 +444,9 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
 
     /** Force the canvas to redraw regardless of the current redraw setting */
     public void forceRedraw() {
+        if (sandbox) {
+            return;
+        }
         this.setRedraw(true);
         this.redraw(true);
         this.setRedraw(false);
@@ -537,7 +560,7 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
      * @return
      */
     public float getPenPressure() {
-        if (AlcSongs.get().isFeeding()) {
+        if (!sandbox && AlcSongs.get().isFeeding()) {
             return AlcSongs.get().feedPressure();
         }
         return penPressure;
@@ -561,7 +584,7 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
 
     /** Set the pen location - set internally by mouse events */
     private void setPenLocation(MouseEvent event) {
-        if (AlcSongs.get().isFeeding()) {
+        if (sandbox || AlcSongs.get().isFeeding()) {
             // a song is playing: the pen is where the recording says
             penLocation.x = event.getX();
             penLocation.y = event.getY();
@@ -609,7 +632,7 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
      * @return  {@link AlcConstants#PEN_STYLUS}, {@link AlcConstants#PEN_ERASER}, {@link AlcConstants#PEN_CURSOR} or ZERO for unknown
      */
     public int getPenType() {
-        if (AlcSongs.get().isFeeding()) {
+        if (!sandbox && AlcSongs.get().isFeeding()) {
             return AlcSongs.get().feedPenType();
         }
         return penType;
@@ -619,6 +642,9 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
      * @param ev PenEvent from JPen pen tablet library
      */
     private void setPenType() {
+        if (pm == null) {
+            return;
+        }
         PKind.Type kindType = pm.pen.getKind().getType();
         switch (kindType) {
             case CUSTOM:
@@ -664,6 +690,13 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
 
     /** Clear all shapes and then redraws the canvas */
     public void clear() {
+        if (sandbox) {
+            shapes.clear();
+            createShapes.clear();
+            affectShapes.clear();
+            guideShapes.clear();
+            return;
+        }
         AlcSongs.get().cleared();
         AlcLayerLimit.get().cleared();
         shapes.clear();
@@ -733,6 +766,13 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
 
     /** Commit all shapes to the main {@link #shapes} array and render the image buffer */
     public void commitShapes() {
+        if (sandbox) {
+            shapes.addAll(createShapes);
+            shapes.addAll(affectShapes);
+            createShapes.clear();
+            affectShapes.clear();
+            return;
+        }
         // Kinseam Live Mirror: these strokes went through Mirror already (or it was off)
         for (AlcShape s : createShapes) {
             s.mirrorChecked = true;
@@ -982,6 +1022,11 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
 
     /** Commit all affect shapes to the main shapes array */
     public void commitAffectShapes() {
+        if (sandbox) {
+            shapes.addAll(affectShapes);
+            affectShapes.clear();
+            return;
+        }
         canvasImage = renderCanvas(false);
 
         for (int i = 0; i < affectShapes.size(); i++) {
@@ -1034,6 +1079,10 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
      * @param color
      */
     public void setColor(Color color) {
+        if (sandbox) {
+            currentColorSet.set(currentColorIndex, new Color(color.getRed(), color.getGreen(), color.getBlue()));
+            return;
+        }
         AlcSongs.get().color(color);
         try {
             previousColor = currentColorSet.get(currentColorIndex);
@@ -1053,6 +1102,9 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
     
     // relay method to allow modules access to the toolbar color button
     public void refreshColorButtonRelay(){
+        if (sandbox) {
+            return;
+        }
         Alchemy.toolBar.refreshColorButton();
     }
 
@@ -1067,6 +1119,10 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
      * @param color
      */
     public void setBackgroundColor(Color color) {
+        if (sandbox) {
+            this.bgColor = new Color(color.getRed(), color.getGreen(), color.getBlue());
+            return;
+        }
         AlcSongs.get().background(color);
         this.bgColor = new Color(color.getRed(), color.getGreen(), color.getBlue());
         redraw(true);
@@ -1103,6 +1159,10 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
      * @param alpha 
      */
     public void setAlpha(int alpha) {
+        if (sandbox) {
+            this.alpha = alpha;
+            return;
+        }
         AlcSongs.get().alpha(alpha);
             this.alpha = alpha;
             setColor(this.getColor());
@@ -1144,7 +1204,9 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
      */
     public void setStyle(int style) {
         this.style = style;
-        AlcSongs.get().style(style);
+        if (!sandbox) {
+            AlcSongs.get().style(style);
+        }
     }
 
     /** Toggle the style between line and solid */
@@ -1168,7 +1230,9 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
      */
     public void setLineWidth(float lineWidth) {
         this.lineWidth = lineWidth;
-        AlcSongs.get().lineWidth(lineWidth);
+        if (!sandbox) {
+            AlcSongs.get().lineWidth(lineWidth);
+        }
     }
 
     //////////////////////////////////////////////////////////////
@@ -1705,6 +1769,9 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
      * frame (and backs off if rendering gets slow, so the UI stays smooth).
      */
     public void requestRedraw() {
+        if (sandbox) {
+            return;
+        }
         frameDirty = true;
         if (!AlcFrameClock.DISABLED) {
             // Kinseam: the frame clock draws it, right after this frame's animation steps
@@ -2298,6 +2365,14 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
     }
 
     public void mousePressed(MouseEvent event) {
+        if (sandbox) {
+            setPenLocation(event);
+            penDown = true;
+            if (sandboxModule != null) {
+                sandboxModule.mousePressed(event);
+            }
+            return;
+        }
         AlcAutoDraw.get().observe(event);
         setPenLocation(event);
         penDown = true;
@@ -2435,6 +2510,13 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
     }
 
     public void mouseReleased(MouseEvent event) {
+        if (sandbox) {
+            penDown = false;
+            if (sandboxModule != null) {
+                sandboxModule.mouseReleased(event);
+            }
+            return;
+        }
         AlcAutoDraw.get().observe(event);
         AlcSongs.get().pen(event, 'R');
         penDown = false;
@@ -2458,6 +2540,13 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
     }
 
     public void mouseDragged(MouseEvent event) {
+        if (sandbox) {
+            setPenLocation(event);
+            if (sandboxModule != null) {
+                sandboxModule.mouseDragged(event);
+            }
+            return;
+        }
         AlcAutoDraw.get().observe(event);
         setPenLocation(event);
         AlcSongs.get().pen(event, 'D');

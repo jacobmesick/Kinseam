@@ -143,6 +143,9 @@ public final class AlcAudio {
     }
 
     public void addBeatListener(BeatListener l) {
+        if (AlcPreviewSandbox.current != null) {
+            AlcPreviewSandbox.current.audioListeners.add(l);
+        }
         beatListeners.add(l);
     }
 
@@ -151,6 +154,9 @@ public final class AlcAudio {
     }
 
     public void addTransientListener(TransientListener l) {
+        if (AlcPreviewSandbox.current != null) {
+            AlcPreviewSandbox.current.audioListeners.add(l);
+        }
         transientListeners.add(l);
     }
 

@@ -66,6 +66,9 @@ public final class AlcLive {
     }
 
     public void addListener(Listener l) {
+        if (AlcPreviewSandbox.current != null) {
+            return;   // the live preview's brush: Freeze is for the real canvas
+        }
         if (!listeners.contains(l)) {
             listeners.add(l);
         }
