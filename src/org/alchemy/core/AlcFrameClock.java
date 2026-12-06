@@ -129,6 +129,7 @@ public final class AlcFrameClock {
             try {
                 // run the frame on the Swing thread and wait for it: a slow frame delays the
                 // next one instead of queueing a pile of them
+                submitted = System.nanoTime();
                 SwingUtilities.invokeAndWait(tick);
             } catch (InterruptedException e) {
                 return;
@@ -148,8 +149,12 @@ public final class AlcFrameClock {
     }
 
     /** One frame: animation steps, then the drawing, then the outputs */
+    private volatile long submitted;
+
     private void tick() {
         long t0 = System.nanoTime();
+        long queued = submitted == 0 ? 0 : t0 - submitted;
+        boolean log = AlcFrameLog.ON;
         long now = System.currentTimeMillis();
         // 1. animation
         for (AlcClockTimer t : timers) {
@@ -158,21 +163,34 @@ public final class AlcFrameClock {
                 if (!t.isRepeats()) {
                     timers.remove(t);
                 }
+                long f0 = log ? System.nanoTime() : 0;
                 try {
                     t.fireNow(now);
                 } catch (RuntimeException e) {
                     e.printStackTrace();
                 }
+                if (log) {
+                    AlcFrameLog.part(AlcFrameLog.nameOf(t), System.nanoTime() - f0);
+                }
             }
         }
         // 2. drawing
         canvasWaiting = false;
+        long d0 = System.nanoTime();
         if (Alchemy.canvas != null) {
             Alchemy.canvas.frameTick();
         }
+        long d1 = System.nanoTime();
         // 3. outputs
         if (outputOn) {
             AlcSpout.get().clockTick(now);
+        }
+        if (log) {
+            AlcFrameLog.part("drawing the frame", d1 - d0);
+            if (outputOn) {
+                AlcFrameLog.part("Spout output", System.nanoTime() - d1);
+            }
+            AlcFrameLog.tick(queued, System.nanoTime() - t0);
         }
         // measure
         double ms = (System.nanoTime() - t0) / 1e6;

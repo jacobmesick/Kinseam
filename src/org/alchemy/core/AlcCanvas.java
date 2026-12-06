@@ -285,6 +285,17 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
      */
     @Override
     public void paintComponent(Graphics g) {
+        long p0 = System.nanoTime();
+        try {
+            paintCanvas(g);
+        } finally {
+            if (!outputPass) {
+                AlcFrameLog.part("screen paint (canvas)", System.nanoTime() - p0);
+            }
+        }
+    }
+
+    private void paintCanvas(Graphics g) {
         if (!outputPass) {
             AlcPerf.paint();
         }

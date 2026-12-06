@@ -211,6 +211,8 @@ public class Alchemy implements AlcConstants {
         
 
         window.setVisible(true);
+        // Kinseam: frame report (kinseam-perf.txt)
+        AlcFrameLog.install();
         // Kinseam: back to maximised / full screen if it was, and remember every move from now on
         window.restorePlace();
         // Kinseam: the Brushes panel, docked to the right of the window
