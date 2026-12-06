@@ -153,7 +153,11 @@ public final class AlcMusic {
             }
         }
         float r = amount();
-        if (r <= 0) {
+        // Kinseam: when the music is quiet nothing moves - leave the strokes still (and cacheable)
+        float lvl0 = audio.getLevel(), kick0 = kickPulse(), drive0 = drive();
+        boolean still = r <= 0 || (Math.abs(r * 0.8f * drive0 * (swellAmt / 50f)) < 0.0005f
+                && Math.abs(r * (26f * lvl0 + 18f * kick0) * (rippleAmt / 50f)) < 0.01f);
+        if (still) {
             if (!restored) {
                 for (Live l : live) {
                     l.shape.setPath(new GeneralPath(l.base));

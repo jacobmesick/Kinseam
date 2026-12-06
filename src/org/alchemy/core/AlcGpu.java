@@ -1,0 +1,1000 @@
+/*
+ *  This file is part of the Kinseam project (a fork of Alchemy, http://al.chemy.org).
+ *
+ *  Kinseam is free software: you can redistribute it and/or modify
+ *  it under the terms of the GNU General Public License as published by
+ *  the Free Software Foundation, either version 3 of the License, or
+ *  (at your option) any later version.
+ */
+package org.alchemy.core;
+
+import java.awt.BasicStroke;
+import java.awt.Color;
+import java.awt.GradientPaint;
+import java.awt.Image;
+import java.awt.Paint;
+import java.awt.Point;
+import java.awt.Shape;
+import java.awt.TexturePaint;
+import java.awt.geom.AffineTransform;
+import java.awt.geom.PathIterator;
+import java.awt.geom.Point2D;
+import java.awt.geom.Rectangle2D;
+import java.awt.image.BufferedImage;
+import java.awt.image.DataBufferInt;
+import java.awt.image.SinglePixelPackedSampleModel;
+import java.nio.FloatBuffer;
+import java.util.ArrayList;
+import java.util.IdentityHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.WeakHashMap;
+import java.util.concurrent.Callable;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.ThreadFactory;
+import java.util.prefs.Preferences;
+
+import org.lwjgl.glfw.GLFW;
+import org.lwjgl.opengl.GL;
+import org.lwjgl.system.MemoryUtil;
+
+import static org.lwjgl.opengl.GL33C.*;
+
+/**
+ * Kinseam graphics-card renderer.
+ *
+ * Draws the live canvas frame (background, background image and every committed stroke) with
+ * OpenGL on the graphics card, then copies the finished picture into the same image the
+ * processor path would have filled - so the screen, Spout, saving and everything else carry on
+ * unchanged. Fills use stencil-then-cover (exact for any outline, both winding rules) and edges
+ * are smoothed with multisampling. Anything it cannot draw (a PDF page, an unknown paint, a
+ * graphics card without OpenGL 3.3) falls back to the processor for that frame.
+ *
+ * All OpenGL work runs on one thread of its own; callers wait for the frame.
+ */
+public final class AlcGpu implements AlcConstants {
+
+    private static final Preferences PREFS = Preferences.userRoot().node("org/alchemy/gpu");
+    /** Off until switched on in Performance */
+    private static volatile boolean wanted = PREFS.getBoolean("enabled", false);
+    /** Smoothing samples asked for (the card may offer fewer) */
+    private static volatile int samplesWanted = PREFS.getInt("samples", 8);
+    /** Set when the graphics card cannot be used at all this run */
+    private static volatile String failure;
+    private static volatile String rendererName;
+    private static volatile int samplesInUse;
+    /** Frames drawn on the card / handed back to the processor (for the Performance panel) */
+    private static volatile long gpuFrames, cpuFrames;
+    private static volatile String lastFallback = "";
+    private static volatile String timing = "";
+    private static volatile int cachedShapes;
+
+    private static ExecutorService thread;
+    private static final boolean DEBUG = Boolean.getBoolean("kinseam.gpuDebug");
+    private static final float FLATNESS = 0.25f;
+
+    private AlcGpu() {
+    }
+
+    //////////////////////////////////////////////////////////////
+    // SETTINGS
+    //////////////////////////////////////////////////////////////
+    public static boolean isWanted() {
+        return wanted;
+    }
+
+    public static void setWanted(boolean on) {
+        wanted = on;
+        PREFS.putBoolean("enabled", on);
+    }
+
+    public static int getSamplesWanted() {
+        return samplesWanted;
+    }
+
+    public static void setSamplesWanted(int s) {
+        samplesWanted = Math.max(0, Math.min(16, s));
+        PREFS.putInt("samples", samplesWanted);
+    }
+
+    /** One line for the Performance panel */
+    public static String status() {
+        if (!wanted) {
+            return "Drawing on the processor";
+        }
+        if (failure != null) {
+            return "Graphics card not available (" + failure + ") - drawing on the processor";
+        }
+        if (rendererName == null) {
+            return "Graphics card: starts with the next frame";
+        }
+        String s = "Graphics card: " + rendererName + ", " + (samplesInUse > 1 ? samplesInUse + "x smoothing" : "no smoothing");
+        s += "<br>" + timing + ", " + cachedShapes + " strokes cached";
+        if (cpuFrames > 0 && lastFallback.length() > 0) {
+            s += " - processor used for " + lastFallback;
+        }
+        return s;
+    }
+
+    public static boolean isActive() {
+        return wanted && failure == null && rendererName != null;
+    }
+
+    //////////////////////////////////////////////////////////////
+    // ENTRY POINT
+    //////////////////////////////////////////////////////////////
+    /**
+     * Draw the live frame on the graphics card.
+     * @return false if the processor should draw this frame instead
+     */
+    static boolean render(final AlcCanvas canvas, final BufferedImage buff, final boolean transparent, final float rs) {
+        if (!wanted || failure != null) {
+            return false;
+        }
+        if (Alchemy.session.pdfReadPage != null) {
+            return fallback("a PDF page");
+        }
+        final int[] pixels = pixelsOf(buff);
+        if (pixels == null) {
+            return fallback("this image format");
+        }
+        canvas.stampLiveMirror();
+        final List<AlcShape> shapes = canvas.shapes;
+        for (int i = 0, n = shapes.size(); i < n; i++) {
+            Paint p = shapes.get(i).getPaint();
+            if (!(p instanceof Color || p instanceof GradientPaint || p instanceof TexturePaint)) {
+                return fallback("a custom paint");
+            }
+        }
+        try {
+            Future<Boolean> f = executor().submit(new Callable<Boolean>() {
+
+                public Boolean call() throws Exception {
+                    return Engine.get().frame(canvas, shapes, buff, pixels, transparent, rs);
+                }
+            });
+            boolean ok = f.get();
+            if (ok) {
+                gpuFrames++;
+            }
+            return ok;
+        } catch (Throwable t) {
+            Throwable c = t.getCause() != null ? t.getCause() : t;
+            failure = c.getClass().getSimpleName() + (c.getMessage() != null ? ": " + c.getMessage() : "");
+            System.err.println("Kinseam GPU: switching to the processor - " + failure);
+            c.printStackTrace();
+            return false;
+        }
+    }
+
+    private static boolean fallback(String why) {
+        cpuFrames++;
+        lastFallback = why;
+        return false;
+    }
+
+    /** The int[] behind a canvas buffer, or null if the card cannot write it directly */
+    private static int[] pixelsOf(BufferedImage b) {
+        int t = b.getType();
+        if (t != BufferedImage.TYPE_INT_RGB && t != BufferedImage.TYPE_INT_ARGB_PRE) {
+            return null;
+        }
+        if (!(b.getRaster().getDataBuffer() instanceof DataBufferInt)
+                || !(b.getSampleModel() instanceof SinglePixelPackedSampleModel)) {
+            return null;
+        }
+        SinglePixelPackedSampleModel sm = (SinglePixelPackedSampleModel) b.getSampleModel();
+        DataBufferInt db = (DataBufferInt) b.getRaster().getDataBuffer();
+        if (sm.getScanlineStride() != b.getWidth() || db.getOffset() != 0
+                || b.getRaster().getSampleModelTranslateX() != 0 || b.getRaster().getSampleModelTranslateY() != 0) {
+            return null;
+        }
+        return db.getData();
+    }
+
+    private static synchronized ExecutorService executor() {
+        if (thread == null) {
+            thread = Executors.newSingleThreadExecutor(new ThreadFactory() {
+
+                public Thread newThread(Runnable r) {
+                    Thread t = new Thread(r, "Kinseam GPU");
+                    t.setDaemon(true);
+                    t.setPriority(Thread.MAX_PRIORITY - 1);
+                    return t;
+                }
+            });
+        }
+        return thread;
+    }
+
+    //////////////////////////////////////////////////////////////
+    // THE OPENGL ENGINE (only touched on the GPU thread)
+    //////////////////////////////////////////////////////////////
+    private static final class Engine {
+
+        private static Engine instance;
+        private long window;
+        private int program, vao, vbo;
+        private int uM, uSize, uMode, uC1, uC2, uP1, uP2, uCyclic, uAnchor, uTexPremul, uTex;
+        private int maxSamples;
+        // framebuffers
+        private int msFbo, msColor, msStencil, outFbo, outColor;
+        private int fbW, fbH, fbSamples = -1;
+        // vertex data for one frame
+        private FloatBuffer verts = MemoryUtil.memAllocFloat(1 << 16);
+        // geometry cache
+        private final Map<AlcShape, Geo> geos = new WeakHashMap<AlcShape, Geo>();
+        // textures used this frame, and the pool they come from
+        private final IdentityHashMap<Image, Tex> frameTex = new IdentityHashMap<Image, Tex>();
+        private final ArrayList<Tex> texPool = new ArrayList<Tex>();
+        /** Converted copies of images in formats the card cannot take as they are */
+        private final Map<Image, BufferedImage> converted = new WeakHashMap<Image, BufferedImage>();
+        private final float[] mat = new float[9];
+        private final AffineTransform tmp = new AffineTransform();
+
+        static Engine get() {
+            if (instance == null) {
+                instance = new Engine();
+            }
+            return instance;
+        }
+
+        private Engine() {
+            GLFW.glfwSetErrorCallback(new org.lwjgl.glfw.GLFWErrorCallback() {
+
+                public void invoke(int error, long description) {
+                    System.err.println("Kinseam GPU (GLFW " + error + "): " + getDescription(description));
+                }
+            });
+            if (!GLFW.glfwInit()) {
+                throw new IllegalStateException("OpenGL could not start");
+            }
+            GLFW.glfwDefaultWindowHints();
+            GLFW.glfwWindowHint(GLFW.GLFW_VISIBLE, GLFW.GLFW_FALSE);
+            GLFW.glfwWindowHint(GLFW.GLFW_CONTEXT_VERSION_MAJOR, 3);
+            GLFW.glfwWindowHint(GLFW.GLFW_CONTEXT_VERSION_MINOR, 3);
+            GLFW.glfwWindowHint(GLFW.GLFW_OPENGL_PROFILE, GLFW.GLFW_OPENGL_CORE_PROFILE);
+            GLFW.glfwWindowHint(GLFW.GLFW_OPENGL_FORWARD_COMPAT, GLFW.GLFW_TRUE);
+            window = GLFW.glfwCreateWindow(16, 16, "Kinseam GPU", MemoryUtil.NULL, MemoryUtil.NULL);
+            if (window == MemoryUtil.NULL) {
+                throw new IllegalStateException("this graphics card has no OpenGL 3.3");
+            }
+            GLFW.glfwMakeContextCurrent(window);
+            GL.createCapabilities();
+            maxSamples = glGetInteger(GL_MAX_SAMPLES);
+            buildProgram();
+            vao = glGenVertexArrays();
+            glBindVertexArray(vao);
+            vbo = glGenBuffers();
+            glBindBuffer(GL_ARRAY_BUFFER, vbo);
+            glEnableVertexAttribArray(0);
+            glVertexAttribPointer(0, 2, GL_FLOAT, false, 8, 0);
+            String r = glGetString(GL_RENDERER);
+            rendererName = r == null ? "OpenGL" : r.replace("/PCIe/SSE2", "").trim();
+            System.out.println("Kinseam GPU: " + glGetString(GL_RENDERER) + " / " + glGetString(GL_VERSION)
+                    + " / max samples " + maxSamples);
+        }
+
+        //------------------------------------------------------------
+        // SHADERS
+        //------------------------------------------------------------
+        private static final String VS = "#version 330 core\n"
+                + "layout(location = 0) in vec2 aPos;\n"
+                + "uniform mat3 uM;\n"
+                + "uniform vec2 uSize;\n"
+                + "out vec2 vLocal;\n"
+                + "void main() {\n"
+                + "  vLocal = aPos;\n"
+                + "  vec3 p = uM * vec3(aPos, 1.0);\n"
+                + "  gl_Position = vec4(p.x / uSize.x * 2.0 - 1.0, p.y / uSize.y * 2.0 - 1.0, 0.0, 1.0);\n"
+                + "}\n";
+        private static final String FS = "#version 330 core\n"
+                + "in vec2 vLocal;\n"
+                + "out vec4 o;\n"
+                + "uniform int uMode;\n" // 0 colour, 1 gradient, 2 texture
+                + "uniform vec4 uC1;\n"
+                + "uniform vec4 uC2;\n"
+                + "uniform vec2 uP1;\n"
+                + "uniform vec2 uP2;\n"
+                + "uniform int uCyclic;\n"
+                + "uniform vec4 uAnchor;\n"
+                + "uniform int uTexPremul;\n"
+                + "uniform sampler2D uTex;\n"
+                + "void main() {\n"
+                + "  vec4 c;\n"
+                + "  if (uMode == 2) {\n"
+                + "    c = texture(uTex, (vLocal - uAnchor.xy) / uAnchor.zw);\n"
+                + "    if (uTexPremul == 0) c.rgb *= c.a;\n"
+                + "    o = c;\n"
+                + "    return;\n"
+                + "  }\n"
+                + "  if (uMode == 1) {\n"
+                + "    vec2 d = uP2 - uP1;\n"
+                + "    float t = dot(vLocal - uP1, d) / max(dot(d, d), 1e-9);\n"
+                + "    if (uCyclic == 1) { t = mod(t, 2.0); if (t > 1.0) t = 2.0 - t; } else { t = clamp(t, 0.0, 1.0); }\n"
+                + "    c = mix(uC1, uC2, t);\n"
+                + "  } else {\n"
+                + "    c = uC1;\n"
+                + "  }\n"
+                + "  o = vec4(c.rgb * c.a, c.a);\n"
+                + "}\n";
+
+        private void buildProgram() {
+            int vs = shader(GL_VERTEX_SHADER, VS);
+            int fs = shader(GL_FRAGMENT_SHADER, FS);
+            program = glCreateProgram();
+            glAttachShader(program, vs);
+            glAttachShader(program, fs);
+            glBindAttribLocation(program, 0, "aPos");
+            glLinkProgram(program);
+            if (glGetProgrami(program, GL_LINK_STATUS) == GL_FALSE) {
+                throw new IllegalStateException("shader link: " + glGetProgramInfoLog(program));
+            }
+            glDeleteShader(vs);
+            glDeleteShader(fs);
+            glUseProgram(program);
+            uM = glGetUniformLocation(program, "uM");
+            uSize = glGetUniformLocation(program, "uSize");
+            uMode = glGetUniformLocation(program, "uMode");
+            uC1 = glGetUniformLocation(program, "uC1");
+            uC2 = glGetUniformLocation(program, "uC2");
+            uP1 = glGetUniformLocation(program, "uP1");
+            uP2 = glGetUniformLocation(program, "uP2");
+            uCyclic = glGetUniformLocation(program, "uCyclic");
+            uAnchor = glGetUniformLocation(program, "uAnchor");
+            uTexPremul = glGetUniformLocation(program, "uTexPremul");
+            uTex = glGetUniformLocation(program, "uTex");
+            glUniform1i(uTex, 0);
+        }
+
+        private static int shader(int type, String src) {
+            int s = glCreateShader(type);
+            glShaderSource(s, src);
+            glCompileShader(s);
+            if (glGetShaderi(s, GL_COMPILE_STATUS) == GL_FALSE) {
+                throw new IllegalStateException("shader: " + glGetShaderInfoLog(s));
+            }
+            return s;
+        }
+
+        //------------------------------------------------------------
+        // FRAMEBUFFERS
+        //------------------------------------------------------------
+        private void ensureTargets(int w, int h) {
+            int want = samplesWanted <= 1 ? 0 : Math.min(samplesWanted, maxSamples);
+            if (w == fbW && h == fbH && want == fbSamples && msFbo != 0) {
+                return;
+            }
+            if (msFbo != 0) {
+                glDeleteFramebuffers(new int[]{msFbo, baseFbo, outFbo});
+                glDeleteRenderbuffers(new int[]{msColor, baseColor, msStencil, outColor});
+            }
+            msStencil = renderbuffer(want, GL_DEPTH24_STENCIL8, w, h);
+            msColor = renderbuffer(want, GL_RGBA8, w, h);
+            baseColor = renderbuffer(want, GL_RGBA8, w, h);
+            msFbo = framebuffer(msColor, msStencil);
+            baseFbo = framebuffer(baseColor, msStencil);
+            outColor = renderbuffer(-1, GL_RGBA8, w, h);
+            outFbo = framebuffer(outColor, 0);
+            fbW = w;
+            fbH = h;
+            fbSamples = want;
+            samplesInUse = Math.max(1, want);
+            baseCount = 0;
+        }
+
+        private static int renderbuffer(int samples, int format, int w, int h) {
+            int rb = glGenRenderbuffers();
+            glBindRenderbuffer(GL_RENDERBUFFER, rb);
+            if (samples < 0) {
+                glRenderbufferStorage(GL_RENDERBUFFER, format, w, h);
+            } else {
+                glRenderbufferStorageMultisample(GL_RENDERBUFFER, samples, format, w, h);
+            }
+            return rb;
+        }
+
+        private static int framebuffer(int color, int stencil) {
+            int fb = glGenFramebuffers();
+            glBindFramebuffer(GL_FRAMEBUFFER, fb);
+            glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER, color);
+            if (stencil != 0) {
+                glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT, GL_RENDERBUFFER, stencil);
+            }
+            if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
+                throw new IllegalStateException("drawing surface not supported by this card");
+            }
+            return fb;
+        }
+
+        //------------------------------------------------------------
+        // ONE FRAME
+        //------------------------------------------------------------
+        // The base: a picture of the settled strokes at the bottom of the list, kept between
+        // frames, so each frame only draws what is still changing on top of it.
+        private int baseFbo, baseColor;
+        private AlcShape[] baseShapes = new AlcShape[256];
+        private int[] baseChanges = new int[256];
+        private int baseCount;
+        private String baseKey = "";
+        private static final int STABLE_FRAMES = 12;
+        /** Timing of the last frames, for the Performance panel */
+        private long tGeo, tDraw, tRead;
+
+        boolean frame(AlcCanvas canvas, List<AlcShape> shapes, BufferedImage buff, int[] pixels,
+                boolean transparent, float rs) {
+            long t0 = System.nanoTime();
+            int w = buff.getWidth(), h = buff.getHeight();
+            ensureTargets(w, h);
+            frameTex.clear();
+            int n = shapes.size();
+            Color bg = canvas.getBackgroundColor();
+
+            // background image (drawn under every frame; it may change, so it is never cached)
+            Image bgImage = null;
+            Point bgAt = null;
+            if (!transparent && canvas.isImageDisplayEnabled() && canvas.isImageSet()) {
+                bgImage = canvas.getImage();
+                bgAt = canvas.getImageLocation();
+            }
+            boolean cacheable = bgImage == null;
+
+            // 1. how much of the cached base is still right
+            String key = w + "x" + h + "/" + fbSamples + "/" + transparent + "/" + bg.getRGB() + "/" + canvas.smoothing + "/" + rs;
+            if (!cacheable || !key.equals(baseKey)) {
+                baseCount = 0;
+                baseKey = key;
+            }
+            int m = 0;
+            while (m < baseCount && m < n && shapes.get(m) == baseShapes[m] && shapes.get(m).changes == baseChanges[m]) {
+                m++;
+            }
+            // 2. which strokes above that have stopped changing
+            for (int i = m; i < n; i++) {
+                AlcShape s = shapes.get(i);
+                Geo g = geos.get(s);
+                if (g == null) {
+                    g = new Geo();
+                    g.changes = Integer.MIN_VALUE;
+                    g.stChanges = s.changes;
+                    geos.put(s, g);
+                } else if (g.stChanges != s.changes) {
+                    g.stChanges = s.changes;
+                    g.stFrames = 0;
+                } else if (g.stFrames < STABLE_FRAMES) {
+                    g.stFrames++;
+                }
+            }
+            int t = m;
+            if (cacheable) {
+                while (t < n && geos.get(shapes.get(t)).stFrames >= STABLE_FRAMES) {
+                    t++;
+                }
+            }
+            if (DEBUG) {
+                System.out.println("GPUDBG n=" + n + " m=" + m + " t=" + t + " base=" + baseCount + " cacheable=" + cacheable + " key=" + key
+                        + (n > 0 ? " st0=" + geos.get(shapes.get(Math.min(m, n - 1))).stFrames + " ch=" + shapes.get(Math.min(m, n - 1)).changes : ""));
+            }
+            boolean rebuild = m < baseCount || baseCount == 0;
+            int from = rebuild ? 0 : baseCount;
+            if (!cacheable || t == 0) {
+                from = 0;
+                t = 0;
+            }
+
+            // 3. geometry for the strokes drawn this frame, packed into one buffer
+            verts.clear();
+            Geo[] frameGeo = new Geo[n];
+            int[] offs = new int[n];
+            int at = 0;
+            prepare(shapes, from, n, frameGeo);
+            for (int i = from; i < n; i++) {
+                Geo g = frameGeo[i];
+                offs[i] = at;
+                if (g != null) {
+                    put(g.data, g.count * 2);
+                    at += g.count;
+                }
+            }
+            int quadAt = at;
+            put(QUAD, 12);
+            verts.flip();
+            long t1 = System.nanoTime();
+            glBindBuffer(GL_ARRAY_BUFFER, vbo);
+            glBufferData(GL_ARRAY_BUFFER, verts, GL_STREAM_DRAW);
+
+            glViewport(0, 0, w, h);
+            glUseProgram(program);
+            glBindVertexArray(vao);
+            glUniform2f(uSize, w, h);
+            if (transparent) {
+                glClearColor(0, 0, 0, 0);
+            } else {
+                glClearColor(bg.getRed() / 255f, bg.getGreen() / 255f, bg.getBlue() / 255f, 1f);
+            }
+            glClearStencil(0);
+            glStencilMask(0xFF);
+            glColorMask(true, true, true, true);
+            glDisable(GL_DEPTH_TEST);
+            glDisable(GL_CULL_FACE);
+            glEnable(GL_BLEND);
+            glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
+            if (canvas.smoothing && fbSamples > 1) {
+                glEnable(GL_MULTISAMPLE);
+            } else {
+                glDisable(GL_MULTISAMPLE);
+            }
+
+            if (t > 0) {
+                // 4a. bring the base up to date, then start the frame from it
+                glBindFramebuffer(GL_FRAMEBUFFER, baseFbo);
+                if (rebuild) {
+                    glClear(GL_COLOR_BUFFER_BIT | GL_STENCIL_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+                } else {
+                    glClear(GL_STENCIL_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+                }
+                drawRange(shapes, frameGeo, offs, from, t, rs);
+                glBindFramebuffer(GL_READ_FRAMEBUFFER, baseFbo);
+                glBindFramebuffer(GL_DRAW_FRAMEBUFFER, msFbo);
+                glBlitFramebuffer(0, 0, w, h, 0, 0, w, h, GL_COLOR_BUFFER_BIT, GL_NEAREST);
+                glBindFramebuffer(GL_FRAMEBUFFER, msFbo);
+                if (baseShapes.length < t) {
+                    baseShapes = new AlcShape[t + 256];
+                    baseChanges = new int[t + 256];
+                }
+                for (int i = 0; i < t; i++) {
+                    baseShapes[i] = shapes.get(i);
+                    baseChanges[i] = shapes.get(i).changes;
+                }
+                for (int i = t; i < baseCount; i++) {
+                    baseShapes[i] = null;
+                }
+                baseCount = t;
+            } else {
+                // 4b. no base: clear to the background
+                glBindFramebuffer(GL_FRAMEBUFFER, msFbo);
+                glClear(GL_COLOR_BUFFER_BIT | GL_STENCIL_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+                java.util.Arrays.fill(baseShapes, null);
+                baseCount = 0;
+                if (bgImage != null) {
+                    Tex tx = texture(bgImage);
+                    if (tx != null) {
+                        glDisable(GL_STENCIL_TEST);
+                        tmp.setToScale(rs, rs);
+                        tmp.translate(bgAt.x, bgAt.y);
+                        tmp.scale(tx.w, tx.h);
+                        setMatrix(tmp);
+                        glUniform1i(uMode, 2);
+                        glUniform4f(uAnchor, 0, 0, 1, 1);
+                        glUniform1i(uTexPremul, tx.premul ? 1 : 0);
+                        glBindTexture(GL_TEXTURE_2D, tx.id);
+                        glDrawArrays(GL_TRIANGLES, quadAt, 6);
+                    }
+                }
+            }
+
+            // 5. the strokes still changing, in order
+            drawRange(shapes, frameGeo, offs, t, n, rs);
+
+            // 6. resolve the smoothing and copy into the canvas image
+            long t2 = System.nanoTime();
+            glBindFramebuffer(GL_READ_FRAMEBUFFER, msFbo);
+            glBindFramebuffer(GL_DRAW_FRAMEBUFFER, outFbo);
+            glBlitFramebuffer(0, 0, w, h, 0, 0, w, h, GL_COLOR_BUFFER_BIT, GL_NEAREST);
+            glBindFramebuffer(GL_READ_FRAMEBUFFER, outFbo);
+            glPixelStorei(GL_PACK_ALIGNMENT, 4);
+            glReadPixels(0, 0, w, h, GL_BGRA, GL_UNSIGNED_INT_8_8_8_8_REV, pixels);
+            glBindFramebuffer(GL_FRAMEBUFFER, 0);
+            sweepTextures();
+            long t3 = System.nanoTime();
+            tGeo = (tGeo * 7 + (t1 - t0)) / 8;
+            tDraw = (tDraw * 7 + (t2 - t1)) / 8;
+            tRead = (tRead * 7 + (t3 - t2)) / 8;
+            cachedShapes = baseCount;
+            timing = String.format("%.1f ms shapes, %.1f ms drawing, %.1f ms copy back", tGeo / 1e6, tDraw / 1e6, tRead / 1e6);
+            return true;
+        }
+
+        private void drawRange(List<AlcShape> shapes, Geo[] frameGeo, int[] offs, int from, int to, float rs) {
+            if (from >= to) {
+                return;
+            }
+            glEnable(GL_STENCIL_TEST);
+            AffineTransform base = new AffineTransform();
+            for (int i = from; i < to; i++) {
+                Geo g = frameGeo[i];
+                if (g == null || g.fanCount == 0) {
+                    continue;
+                }
+                AlcShape s = shapes.get(i);
+                if (!setPaint(s.getPaint())) {
+                    continue;
+                }
+                base.setToScale(rs, rs);
+                drawGeo(g, offs[i], base);
+                AffineTransform[] mirror = s.mirror;
+                if (mirror != null) {
+                    for (AffineTransform mt : mirror) {
+                        tmp.setToScale(rs, rs);
+                        tmp.concatenate(mt);
+                        drawGeo(g, offs[i], tmp);
+                    }
+                }
+            }
+            glDisable(GL_STENCIL_TEST);
+        }
+
+        private static final float[] QUAD = {0, 0, 1, 0, 1, 1, 0, 0, 1, 1, 0, 1};
+
+        /** Stencil the outline, then cover its bounds where the stencil says "inside" */
+        private void drawGeo(Geo g, int off, AffineTransform t) {
+            setMatrix(t);
+            glColorMask(false, false, false, false);
+            glStencilFunc(GL_ALWAYS, 0, 0xFF);
+            if (g.evenOdd) {
+                glStencilOp(GL_KEEP, GL_KEEP, GL_INVERT);
+            } else {
+                glStencilOpSeparate(GL_FRONT, GL_KEEP, GL_KEEP, GL_INCR_WRAP);
+                glStencilOpSeparate(GL_BACK, GL_KEEP, GL_KEEP, GL_DECR_WRAP);
+            }
+            glDrawArrays(GL_TRIANGLES, off, g.fanCount);
+            glColorMask(true, true, true, true);
+            glStencilFunc(GL_NOTEQUAL, 0, 0xFF);
+            glStencilOp(GL_ZERO, GL_ZERO, GL_ZERO);
+            glDrawArrays(GL_TRIANGLES, off + g.fanCount, 6);
+        }
+
+        private void setMatrix(AffineTransform t) {
+            mat[0] = (float) t.getScaleX();
+            mat[1] = (float) t.getShearY();
+            mat[2] = 0;
+            mat[3] = (float) t.getShearX();
+            mat[4] = (float) t.getScaleY();
+            mat[5] = 0;
+            mat[6] = (float) t.getTranslateX();
+            mat[7] = (float) t.getTranslateY();
+            mat[8] = 1;
+            glUniformMatrix3fv(uM, false, mat);
+        }
+
+        private boolean setPaint(Paint p) {
+            if (p instanceof Color) {
+                glUniform1i(uMode, 0);
+                color(uC1, (Color) p);
+                return true;
+            }
+            if (p instanceof GradientPaint) {
+                GradientPaint gp = (GradientPaint) p;
+                glUniform1i(uMode, 1);
+                color(uC1, gp.getColor1());
+                color(uC2, gp.getColor2());
+                Point2D a = gp.getPoint1(), b = gp.getPoint2();
+                glUniform2f(uP1, (float) a.getX(), (float) a.getY());
+                glUniform2f(uP2, (float) b.getX(), (float) b.getY());
+                glUniform1i(uCyclic, gp.isCyclic() ? 1 : 0);
+                return true;
+            }
+            if (p instanceof TexturePaint) {
+                TexturePaint tp = (TexturePaint) p;
+                Tex t = texture(tp.getImage());
+                if (t == null) {
+                    return false;
+                }
+                Rectangle2D r = tp.getAnchorRect();
+                glUniform1i(uMode, 2);
+                glUniform4f(uAnchor, (float) r.getX(), (float) r.getY(), (float) r.getWidth(), (float) r.getHeight());
+                glUniform1i(uTexPremul, t.premul ? 1 : 0);
+                glBindTexture(GL_TEXTURE_2D, t.id);
+                return true;
+            }
+            return false;
+        }
+
+        private static void color(int loc, Color c) {
+            glUniform4f(loc, c.getRed() / 255f, c.getGreen() / 255f, c.getBlue() / 255f, c.getAlpha() / 255f);
+        }
+
+        private void put(float[] d, int len) {
+            if (verts.remaining() < len) {
+                int cap = Math.max(verts.capacity() * 2, verts.position() + len + 1024);
+                verts = MemoryUtil.memRealloc(verts, cap);
+            }
+            verts.put(d, 0, len);
+        }
+
+        //------------------------------------------------------------
+        // GEOMETRY: outlines flattened into stencil fans + a cover quad
+        //------------------------------------------------------------
+        private static final class Geo {
+
+            int changes, style;
+            int stChanges, stFrames;
+            float lineWidth;
+            Object path;
+            float cx, cy;
+            boolean evenOdd;
+            float[] data;
+            int count;      // vertices (fans + 6 cover)
+            int fanCount;   // vertices in the fans
+        }
+
+        /** Geometry for shapes[from..to): outlines that changed are rebuilt, on several cores when many did */
+        private void prepare(List<AlcShape> shapes, int from, int to, Geo[] out) {
+            final ArrayList<Geo> stale = new ArrayList<Geo>();
+            final ArrayList<AlcShape> staleShape = new ArrayList<AlcShape>();
+            for (int i = from; i < to; i++) {
+                AlcShape s = shapes.get(i);
+                if (s.path == null) {
+                    out[i] = null;
+                    continue;
+                }
+                Geo g = geos.get(s);
+                if (g == null) {
+                    g = new Geo();
+                    g.changes = Integer.MIN_VALUE;
+                    geos.put(s, g);
+                }
+                out[i] = g;
+                Point2D cur = s.path.getCurrentPoint();
+                float cx = cur == null ? Float.NaN : (float) cur.getX();
+                float cy = cur == null ? Float.NaN : (float) cur.getY();
+                if (g.changes == s.changes && g.path == s.path && g.style == s.style
+                        && g.lineWidth == s.lineWidth && same(g.cx, cx) && same(g.cy, cy)) {
+                    continue;
+                }
+                g.changes = s.changes;
+                g.path = s.path;
+                g.style = s.style;
+                g.lineWidth = s.lineWidth;
+                g.cx = cx;
+                g.cy = cy;
+                stale.add(g);
+                staleShape.add(s);
+            }
+            final int k = stale.size();
+            int threads = Math.min(AlcParallel.getCores(), k / 4);
+            if (threads <= 1) {
+                for (int i = 0; i < k; i++) {
+                    build(staleShape.get(i), stale.get(i));
+                }
+                return;
+            }
+            // split the work in more pieces than threads, handed out as threads come free
+            final java.util.concurrent.atomic.AtomicInteger next = new java.util.concurrent.atomic.AtomicInteger();
+            ArrayList<Future<?>> jobs = new ArrayList<Future<?>>();
+            java.util.concurrent.ExecutorService pool = AlcParallel.workers();
+            for (int t = 0; t < threads; t++) {
+                jobs.add(pool.submit(new Runnable() {
+
+                    public void run() {
+                        int i;
+                        while ((i = next.getAndIncrement()) < k) {
+                            build(staleShape.get(i), stale.get(i));
+                        }
+                    }
+                }));
+            }
+            for (Future<?> f : jobs) {
+                try {
+                    f.get();
+                } catch (Exception e) {
+                    throw new RuntimeException(e);
+                }
+            }
+        }
+
+        private static void build(AlcShape s, Geo g) {
+            Shape outline;
+            if (g.style == STYLE_STROKE) {
+                outline = new BasicStroke(g.lineWidth, BasicStroke.CAP_ROUND, BasicStroke.JOIN_BEVEL).createStrokedShape((Shape) g.path);
+            } else {
+                outline = (Shape) g.path;
+            }
+            tessellate(outline, g);
+        }
+
+        private static boolean same(float a, float b) {
+            return a == b || (a != a && b != b);
+        }
+
+        private static void tessellate(Shape outline, Geo g) {
+            float[] seg = new float[6];
+            float[] sub = new float[256];
+            PathIterator it = outline.getPathIterator(null, FLATNESS);
+            g.evenOdd = it.getWindingRule() == PathIterator.WIND_EVEN_ODD;
+            float[] out = g.data != null ? g.data : new float[256];
+            int o = 0;
+            int sn = 0; // floats in the current sub path
+            float minX = Float.MAX_VALUE, minY = Float.MAX_VALUE, maxX = -Float.MAX_VALUE, maxY = -Float.MAX_VALUE;
+            while (true) {
+                boolean done = it.isDone();
+                int type = done ? PathIterator.SEG_MOVETO : it.currentSegment(seg);
+                if (done || type == PathIterator.SEG_MOVETO || type == PathIterator.SEG_CLOSE) {
+                    // emit the finished sub path as a fan
+                    int pts = sn / 2;
+                    if (pts >= 3) {
+                        int need = o + (pts - 2) * 6 + 12;
+                        if (need > out.length) {
+                            out = java.util.Arrays.copyOf(out, Math.max(out.length * 2, need + 256));
+                        }
+                        float x0 = sub[0], y0 = sub[1];
+                        for (int k = 1; k < pts - 1; k++) {
+                            out[o++] = x0;
+                            out[o++] = y0;
+                            out[o++] = sub[k * 2];
+                            out[o++] = sub[k * 2 + 1];
+                            out[o++] = sub[k * 2 + 2];
+                            out[o++] = sub[k * 2 + 3];
+                        }
+                    }
+                    if (type == PathIterator.SEG_CLOSE && sn >= 2) {
+                        // a new sub path starts at the closed one's first point unless moved
+                        float x0 = sub[0], y0 = sub[1];
+                        sn = 0;
+                        sub = add(sub, sn, x0, y0);
+                        sn = 2;
+                    } else {
+                        sn = 0;
+                    }
+                    if (done) {
+                        break;
+                    }
+                    if (type == PathIterator.SEG_MOVETO) {
+                        sub = add(sub, 0, seg[0], seg[1]);
+                        sn = 2;
+                        if (seg[0] < minX) minX = seg[0];
+                        if (seg[0] > maxX) maxX = seg[0];
+                        if (seg[1] < minY) minY = seg[1];
+                        if (seg[1] > maxY) maxY = seg[1];
+                    }
+                } else { // SEG_LINETO (flattened)
+                    sub = add(sub, sn, seg[0], seg[1]);
+                    sn += 2;
+                    if (seg[0] < minX) minX = seg[0];
+                    if (seg[0] > maxX) maxX = seg[0];
+                    if (seg[1] < minY) minY = seg[1];
+                    if (seg[1] > maxY) maxY = seg[1];
+                }
+                it.next();
+            }
+            g.fanCount = o / 2;
+            if (g.fanCount == 0) {
+                g.data = out;
+                g.count = 0;
+                return;
+            }
+            if (o + 12 > out.length) {
+                out = java.util.Arrays.copyOf(out, o + 12);
+            }
+            minX -= 1;
+            minY -= 1;
+            maxX += 1;
+            maxY += 1;
+            float[] q = {minX, minY, maxX, minY, maxX, maxY, minX, minY, maxX, maxY, minX, maxY};
+            System.arraycopy(q, 0, out, o, 12);
+            o += 12;
+            // drop very oversized buffers left from an earlier, bigger outline
+            if (out.length > o * 4 + 4096) {
+                out = java.util.Arrays.copyOf(out, o);
+            }
+            g.data = out;
+            g.count = o / 2;
+        }
+
+        private static float[] add(float[] a, int at, float x, float y) {
+            if (at + 2 > a.length) {
+                a = java.util.Arrays.copyOf(a, a.length * 2);
+            }
+            a[at] = x;
+            a[at + 1] = y;
+            return a;
+        }
+
+        //------------------------------------------------------------
+        // TEXTURES: uploaded once per frame per picture
+        //------------------------------------------------------------
+        private static final class Tex {
+
+            int id, w, h;
+            boolean premul;
+            boolean used;
+        }
+
+        private Tex texture(Image img) {
+            Tex t = frameTex.get(img);
+            if (t != null) {
+                return t;
+            }
+            BufferedImage b = direct(img);
+            if (b == null) {
+                return null;
+            }
+            int[] px = ((DataBufferInt) b.getRaster().getDataBuffer()).getData();
+            int w = b.getWidth(), h = b.getHeight();
+            t = null;
+            for (Tex c : texPool) {
+                if (!c.used && c.w == w && c.h == h) {
+                    t = c;
+                    break;
+                }
+            }
+            boolean fresh = t == null;
+            if (fresh) {
+                t = new Tex();
+                t.id = glGenTextures();
+                t.w = w;
+                t.h = h;
+                texPool.add(t);
+            }
+            t.used = true;
+            glBindTexture(GL_TEXTURE_2D, t.id);
+            glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
+            if (fresh) {
+                glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+                glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+                glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
+                glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
+                glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, w, h, 0, GL_BGRA, GL_UNSIGNED_INT_8_8_8_8_REV, px);
+            } else {
+                glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, w, h, GL_BGRA, GL_UNSIGNED_INT_8_8_8_8_REV, px);
+            }
+            // pictures without alpha read as opaque
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_SWIZZLE_A, b.getType() == BufferedImage.TYPE_INT_RGB ? GL_ONE : GL_ALPHA);
+            t.premul = b.getType() == BufferedImage.TYPE_INT_ARGB_PRE || b.getType() == BufferedImage.TYPE_INT_RGB;
+            frameTex.put(img, t);
+            return t;
+        }
+
+        /** The picture as a plain int image the card can read (converted once if needed) */
+        private BufferedImage direct(Image img) {
+            if (img instanceof BufferedImage) {
+                BufferedImage b = (BufferedImage) img;
+                int ty = b.getType();
+                if ((ty == BufferedImage.TYPE_INT_ARGB || ty == BufferedImage.TYPE_INT_ARGB_PRE || ty == BufferedImage.TYPE_INT_RGB)
+                        && pixelsOfAny(b)) {
+                    return b;
+                }
+            }
+            BufferedImage c = converted.get(img);
+            if (c == null) {
+                int w = img.getWidth(null), h = img.getHeight(null);
+                if (w <= 0 || h <= 0) {
+                    return null;
+                }
+                c = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB_PRE);
+                java.awt.Graphics2D g = c.createGraphics();
+                g.drawImage(img, 0, 0, null);
+                g.dispose();
+                converted.put(img, c);
+            }
+            return c;
+        }
+
+        private static boolean pixelsOfAny(BufferedImage b) {
+            if (!(b.getRaster().getDataBuffer() instanceof DataBufferInt)
+                    || !(b.getSampleModel() instanceof SinglePixelPackedSampleModel)) {
+                return false;
+            }
+            SinglePixelPackedSampleModel sm = (SinglePixelPackedSampleModel) b.getSampleModel();
+            return sm.getScanlineStride() == b.getWidth() && ((DataBufferInt) b.getRaster().getDataBuffer()).getOffset() == 0
+                    && b.getRaster().getSampleModelTranslateX() == 0 && b.getRaster().getSampleModelTranslateY() == 0;
+        }
+
+        /** Keep a few spare textures; free the rest */
+        private void sweepTextures() {
+            int spare = 0;
+            for (int i = texPool.size() - 1; i >= 0; i--) {
+                Tex t = texPool.get(i);
+                if (!t.used) {
+                    if (++spare > 8) {
+                        glDeleteTextures(t.id);
+                        texPool.remove(i);
+                    }
+                }
+                t.used = false;
+            }
+        }
+    }
+}

@@ -29,6 +29,7 @@ final class AlcLayersPanel extends JDialog {
 
     private final JLabel count = new JLabel();
     private final JLabel perf = new JLabel();
+    private final JLabel gpuStatus = new JLabel();
 
     AlcLayersPanel(java.awt.Frame owner) {
         super(owner, "Layers - stroke limit", false);
@@ -80,6 +81,49 @@ final class AlcLayersPanel extends JDialog {
         perfTitle.setFont(perfTitle.getFont().deriveFont(java.awt.Font.BOLD));
         text.add(perfTitle);
         text.add(perf);
+        // Kinseam: draw on the graphics card or the processor
+        text.add(Box.createVerticalStrut(6));
+        final javax.swing.JComboBox engineBox = new javax.swing.JComboBox(new String[]{"Processor", "Graphics card"});
+        engineBox.setSelectedIndex(AlcGpu.isWanted() ? 1 : 0);
+        engineBox.setToolTipText("Graphics card: strokes are drawn with OpenGL on the graphics card and handed back,\n"
+                + "so the screen and Spout work as before. Falls back to the processor by itself if the card can't.");
+        final int[] sampleSteps = {0, 2, 4, 8, 16};
+        final javax.swing.JComboBox smoothBox = new javax.swing.JComboBox(new String[]{"Off", "2x", "4x", "8x", "16x"});
+        int si = 3;
+        for (int i = 0; i < sampleSteps.length; i++) {
+            if (sampleSteps[i] == AlcGpu.getSamplesWanted()) {
+                si = i;
+            }
+        }
+        smoothBox.setSelectedIndex(si);
+        smoothBox.setToolTipText("Edge smoothing on the graphics card (multisampling). 8x looks closest to the processor;\n"
+                + "4x is lighter for smaller cards. Cards that can't do the level asked for use their best.");
+        smoothBox.setEnabled(AlcGpu.isWanted());
+        engineBox.addActionListener(new ActionListener() {
+
+            public void actionPerformed(ActionEvent e) {
+                AlcGpu.setWanted(engineBox.getSelectedIndex() == 1);
+                smoothBox.setEnabled(AlcGpu.isWanted());
+                Alchemy.canvas.requestRedraw();
+                refresh();
+            }
+        });
+        smoothBox.addActionListener(new ActionListener() {
+
+            public void actionPerformed(ActionEvent e) {
+                AlcGpu.setSamplesWanted(sampleSteps[smoothBox.getSelectedIndex()]);
+                Alchemy.canvas.requestRedraw();
+            }
+        });
+        JPanel engineRow = new JPanel(new BorderLayout(8, 0));
+        engineRow.add(new JLabel("Draw with"), BorderLayout.WEST);
+        engineRow.add(engineBox, BorderLayout.CENTER);
+        JPanel smoothRow = new JPanel(new BorderLayout(4, 0));
+        smoothRow.add(new JLabel("Smoothing"), BorderLayout.WEST);
+        smoothRow.add(smoothBox, BorderLayout.CENTER);
+        engineRow.add(smoothRow, BorderLayout.EAST);
+        text.add(engineRow);
+        text.add(gpuStatus);
         // Kinseam: Performance mode and auto resolution
         text.add(Box.createVerticalStrut(6));
         final javax.swing.JComboBox modeBox = new javax.swing.JComboBox(AlcPerfGuard.MODES);
@@ -191,6 +235,7 @@ final class AlcLayersPanel extends JDialog {
     }
 
     private void refresh() {
+        gpuStatus.setText("<html><small>" + AlcGpu.status() + "</small></html>");
         count.setText("On the canvas now: " + AlcLayerLimit.get().getStrokeCount() + " strokes");
         float r = AlcPerf.getRendersPerSecond(), ms = AlcPerf.getMsPerRender();
         int shapes = Alchemy.canvas.shapes.size(), cachedN = Math.min(shapes, Alchemy.canvas.getCachedCount());

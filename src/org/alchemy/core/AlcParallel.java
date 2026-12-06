@@ -80,6 +80,11 @@ public final class AlcParallel implements AlcConstants {
         PREFS.putInt("cores", cores);
     }
 
+    /** Kinseam: the drawing threads (as many as the cores setting), for other work split by core */
+    static ExecutorService workers() {
+        return pool(getCores());
+    }
+
     private static synchronized ExecutorService pool(int threads) {
         if (pool == null || poolSize != threads) {
             if (pool != null) {

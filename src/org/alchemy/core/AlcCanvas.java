@@ -2188,7 +2188,9 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
             g2.scale(scale, scale);
         }
 
-        if (live) {
+        if (live && AlcGpu.render(this, buffImage, transparent, rs)) {
+            // Kinseam: drawn on the graphics card
+        } else if (live) {
             renderWithBase(g2, buffImage, transparent, rs);
         } else if (scale == 1 && vectorMode && !drawUnder && Alchemy.session.pdfReadPage == null
                 && AlcParallel.getCores() > 1) {
