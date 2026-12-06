@@ -384,6 +384,15 @@ public final class AlcSongs {
             }
         }
         brush(Alchemy.plugins.creates[Alchemy.plugins.currentCreate]);
+        // Kinseam: the Effects settings too, so a song starts from the same look
+        for (String spec : AlcGpuFx.songState()) {
+            add('K', spec, 0, 0, 0);
+        }
+    }
+
+    /** Kinseam: an Effects change ("Effects/S:Trails=70", "Effects/P:Preset=Tunnel") */
+    void effects(String spec) {
+        add('K', spec, 0, 0, 0);
     }
 
     /** The brush in use, followed by all its settings */
@@ -1022,6 +1031,10 @@ public final class AlcSongs {
         }
         char kind = rest.charAt(0);
         String name = rest.substring(2);
+        if (module.equals(AlcGpuFx.MODULE)) {
+            AlcGpuFx.songSet(kind, name, value);
+            return;
+        }
         for (AlcToolBarSubSection sec : AlcToolBarSubSection.all()) {
             if (sec.getModule() == null || !sec.getModule().getName().equals(module)) {
                 continue;

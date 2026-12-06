@@ -106,6 +106,35 @@ public final class AlcMusic {
         return owner;
     }
 
+    /**
+     * Kinseam: another mover (Living Pulse) takes this stroke over. The music lets it go,
+     * gives it back its own outline and won't take it again.
+     * @return the stroke's outline without the music's swell and ripple, or null if no music was moving it
+     */
+    public static GeneralPath release(AlcShape s) {
+        GeneralPath base = null;
+        synchronized (KEEP_ALL) {
+            for (java.lang.ref.WeakReference<AlcMusic> r : KEEP_ALL) {
+                AlcMusic m = r.get();
+                if (m == null) {
+                    continue;
+                }
+                m.known.put(s, Boolean.TRUE);
+                for (java.util.Iterator<Live> it = m.live.iterator(); it.hasNext();) {
+                    Live l = it.next();
+                    if (l.shape == s) {
+                        it.remove();
+                        base = l.base;
+                    }
+                }
+            }
+        }
+        if (base != null) {
+            s.setPath(new GeneralPath(base));
+        }
+        return base;
+    }
+
     /** The strokes this brush is moving: shape, original outline, centre and seed each */
     ArrayList<Object[]> liveState() {
         ArrayList<Object[]> out = new ArrayList<Object[]>();

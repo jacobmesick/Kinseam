@@ -215,6 +215,8 @@ public class LivingPulse extends AlcModule implements AlcConstants {
         for (List<AlcShape> list : lists) {
             for (AlcShape s : list) {
                 if (!before.containsKey(s) && !seen.containsKey(s) && s.getPath() != null) {
+                    // Kinseam: a stroke the music is moving is handed over to the pulse
+                    AlcMusic.release(s);
                     pulses.add(new Pulse(s, phase));
                     seen.put(s, Boolean.TRUE);
                 }

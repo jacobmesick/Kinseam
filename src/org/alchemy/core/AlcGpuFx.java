@@ -134,6 +134,57 @@ public final class AlcGpuFx {
         }
     }
 
+    // ------------------------------------------------------------ Songs
+
+    /** True while a preset or a song is setting the controls (those aren't recorded one by one) */
+    private static boolean applying;
+
+    /** Every Effects setting as song entries */
+    static java.util.List<String> songState() {
+        java.util.List<String> out = new java.util.ArrayList<String>();
+        out.add(MODULE + "/T:Effects On=" + (on ? 1 : 0));
+        for (java.util.Map.Entry<String, String> e : KEY_OF.entrySet()) {
+            out.add(MODULE + "/S:" + e.getKey() + "=" + get(e.getValue()));
+        }
+        return out;
+    }
+
+    /** A song plays an Effects entry back */
+    static void songSet(char kind, String name, String value) {
+        applying = true;
+        try {
+            if (kind == 'P') {
+                loadPreset(value.trim());
+            } else if (kind == 'T') {
+                boolean v = value.trim().equals("1");
+                if (on != v) {
+                    on = v;
+                    if (onButton != null) {
+                        onButton.setSelected(v);
+                    }
+                    changed();
+                }
+            } else {
+                String key = KEY_OF.get(name);
+                if (key != null) {
+                    put(key, Integer.parseInt(value.trim()));
+                    changed();
+                }
+            }
+        } catch (NumberFormatException e) {
+            // a damaged entry: skip it
+        } finally {
+            applying = false;
+        }
+    }
+
+    /** A control was moved by hand (or by MIDI): Songs record it */
+    private static void record(String spec) {
+        if (!applying && (morphTimer == null || !morphTimer.isRunning())) {
+            AlcSongs.get().effects(spec);
+        }
+    }
+
     // ------------------------------------------------------------ presets
 
     /** Preset names in their order */
@@ -193,6 +244,9 @@ public final class AlcGpuFx {
         }
         current = name;
         PREFS.put("preset", name);
+        record(MODULE + "/P:Preset=" + name);
+        boolean wasApplying = applying;
+        applying = true;
         final java.util.Map<String, Integer> target = new java.util.HashMap<String, Integer>();
         for (String kv : spec.split(";")) {
             int eq = kv.indexOf('=');
@@ -225,13 +279,16 @@ public final class AlcGpuFx {
             }
             changed();
             refreshPresetBox();
+            applying = wasApplying;
             return;
         }
+        applying = wasApplying;
         morphTimer = new javax.swing.Timer(16, new ActionListener() {
 
             public void actionPerformed(ActionEvent ev) {
                 float t = Math.min(1f, (System.currentTimeMillis() - t0) / 1000f / secs);
                 float e = t * t * (3 - 2 * t);
+                applying = true;
                 for (java.util.Map.Entry<String, Integer> en : target.entrySet()) {
                     Integer a = start.get(en.getKey());
                     if (a == null) {
@@ -239,6 +296,7 @@ public final class AlcGpuFx {
                     }
                     put(en.getKey(), Math.round(a + (en.getValue() - a) * e));
                 }
+                applying = false;
                 changed();
                 if (t >= 1f) {
                     ((javax.swing.Timer) ev.getSource()).stop();
@@ -467,6 +525,7 @@ public final class AlcGpuFx {
 
                     public void set(int v) {
                         on = v == 1;
+                        record(MODULE + "/T:Effects On=" + v);
                         changed();
                     }
                 });
@@ -753,10 +812,14 @@ public final class AlcGpuFx {
     }
 
     private static AlcSubSlider sliderRaw(String name, String tip, int min, int max, int v, final Set s) {
+        final String songName = name;
         return AlcSubControls.slider(name, tip, min, max, v, new AlcSubControls.Setter() {
 
             public void set(int val) {
                 s.set(val);
+                if (KEY_OF.containsKey(songName)) {
+                    record(MODULE + "/S:" + songName + "=" + val);
+                }
                 changed();
             }
         });
