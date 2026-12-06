@@ -225,7 +225,89 @@ public class AlcToolBar extends AlcAbstractToolBar implements AlcConstants{
     }
 
     private int colorBarHeight() {
-        return swatchToolBar.getHeight();
+        return swatchToolBar.getHeight() + GRIP;
+    }
+
+    // ---- Kinseam: drag the top edge of the colour bar to make it taller or shorter
+    private static final int GRIP = 6, BAR_MIN = 60, BAR_MAX = 320, BAR_DEFAULT = 60;
+    private static final java.util.prefs.Preferences BAR_PREFS =
+            java.util.prefs.Preferences.userRoot().node("org/alchemy/colourbar");
+
+    private void setColorBarSize(int h, boolean save) {
+        h = Math.max(BAR_MIN, Math.min(BAR_MAX, h));
+        swatchToolBar.setBarHeight(h);
+        if (save) {
+            BAR_PREFS.putInt("height", h);
+            AlcWindowMemory.flushSoon();
+        }
+        layoutColorBar();
+        colorBar.repaint();
+    }
+
+    private JComponent makeColorBarGrip() {
+        final JComponent grip = new JComponent() {
+
+            @Override
+            protected void paintComponent(Graphics g) {
+                g.setColor(COLOR_UI_START);
+                g.fillRect(0, 0, getWidth(), getHeight());
+                g.setColor(COLOR_UI_LINE);
+                g.drawLine(0, 0, getWidth(), 0);
+                int cx = getWidth() / 2;
+                g.fillRoundRect(cx - 20, 2, 40, 3, 3, 3);
+            }
+        };
+        grip.setOpaque(true);
+        grip.setPreferredSize(new Dimension(10, GRIP));
+        grip.setCursor(Cursor.getPredefinedCursor(Cursor.N_RESIZE_CURSOR));
+        grip.setToolTipText("Drag to resize the colour bar - double-click or right-click to reset");
+        MouseAdapter m = new MouseAdapter() {
+
+            private int startY, startH;
+
+            @Override
+            public void mousePressed(MouseEvent e) {
+                if (SwingUtilities.isRightMouseButton(e)) {
+                    JPopupMenu pm = new JPopupMenu();
+                    JMenuItem reset = new JMenuItem("Reset colour bar size");
+                    reset.addActionListener(new ActionListener() {
+
+                        public void actionPerformed(ActionEvent ev) {
+                            setColorBarSize(BAR_DEFAULT, true);
+                        }
+                    });
+                    pm.add(reset);
+                    pm.show(grip, e.getX(), e.getY());
+                    return;
+                }
+                startY = e.getYOnScreen();
+                startH = swatchToolBar.getHeight();
+            }
+
+            @Override
+            public void mouseDragged(MouseEvent e) {
+                if (SwingUtilities.isLeftMouseButton(e)) {
+                    setColorBarSize(startH + (startY - e.getYOnScreen()), false);
+                }
+            }
+
+            @Override
+            public void mouseReleased(MouseEvent e) {
+                if (SwingUtilities.isLeftMouseButton(e)) {
+                    setColorBarSize(swatchToolBar.getHeight(), true);
+                }
+            }
+
+            @Override
+            public void mouseClicked(MouseEvent e) {
+                if (e.getClickCount() == 2 && SwingUtilities.isLeftMouseButton(e)) {
+                    setColorBarSize(BAR_DEFAULT, true);
+                }
+            }
+        };
+        grip.addMouseListener(m);
+        grip.addMouseMotionListener(m);
+        return grip;
     }
 
     /** Put the colour bar along the bottom of the window */
@@ -444,6 +526,8 @@ public class AlcToolBar extends AlcAbstractToolBar implements AlcConstants{
         colorBar = new JPanel(new BorderLayout());
         colorBar.setOpaque(false);
         colorBar.add(swatchToolBar, BorderLayout.CENTER);
+        colorBar.add(makeColorBarGrip(), BorderLayout.NORTH);
+        swatchToolBar.setBarHeight(Math.max(BAR_MIN, Math.min(BAR_MAX, BAR_PREFS.getInt("height", BAR_DEFAULT))));
         colorBar.setVisible(false);
         
         // Create and add the sub toolbar
@@ -962,7 +1046,23 @@ public class AlcToolBar extends AlcAbstractToolBar implements AlcConstants{
         // Add all the swatch stuff to the toolBar
         //////////////////////////////////////////////////////////////
         
-        toolBar.add(swatchTools, BorderLayout.WEST);
+        // Kinseam: the tools keep their own size and sit centred when the bar is taller
+        JPanel toolsCentre = new JPanel(null) {
+
+            @Override
+            public Dimension getPreferredSize() {
+                return swatchTools.getPreferredSize();
+            }
+
+            @Override
+            public void doLayout() {
+                Dimension d = swatchTools.getPreferredSize();
+                swatchTools.setBounds(0, Math.max(0, (getHeight() - d.height) / 2), d.width, d.height);
+            }
+        };
+        toolsCentre.setOpaque(false);
+        toolsCentre.add(swatchTools);
+        toolBar.add(toolsCentre, BorderLayout.WEST);
         
         swatchColorPanel.add(swatchColorButton, BorderLayout.CENTER);
         

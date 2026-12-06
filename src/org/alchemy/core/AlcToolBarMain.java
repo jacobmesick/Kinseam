@@ -75,4 +75,12 @@ class AlcToolBarMain extends JPanel implements AlcConstants{
     public int getHeight() {
         return this.height;
     }
+
+    /** Kinseam: the colour bar can be made taller or shorter */
+    void setBarHeight(int h) {
+        this.height = h;
+        setPreferredSize(new Dimension(getPreferredSize().width, h));
+        revalidate();
+        repaint();
+    }
 }
