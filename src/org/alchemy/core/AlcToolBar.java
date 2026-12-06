@@ -1524,6 +1524,27 @@ public class AlcToolBar extends AlcAbstractToolBar implements AlcConstants{
         layersButton.setup("Performance", "Visual Performance: frame rate, graphics card, processor cores and the stroke limit",
                 AlcUtil.getUrlPath("performance.png"));
         toolBar.add(layersButton);
+        // Kinseam: GPU effects
+        final AlcButton effectsButton = new AlcButton(new AbstractAction() {
+
+            public void actionPerformed(ActionEvent e) {
+                AlcGpuFx.togglePanel(Alchemy.window);
+            }
+        });
+        effectsButton.setup("Effects", "Effects on the graphics card: feedback trails, glow and blur, pumped by the music",
+                AlcUtil.getUrlPath("effects.png"));
+        toolBar.add(effectsButton);
+        AlcToolHighlight.watch(effectsButton, new AlcToolHighlight.Test() {
+
+            public boolean get() {
+                return AlcGpuFx.isPanelVisible();
+            }
+        }, new AlcToolHighlight.Test() {
+
+            public boolean get() {
+                return AlcGpuFx.active() && AlcGpu.isActive();
+            }
+        });
         AlcToolHighlight.watch(layersButton, new AlcToolHighlight.Test() {
 
             public boolean get() {

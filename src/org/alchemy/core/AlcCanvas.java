@@ -355,7 +355,8 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
         if (sf == null && canvasImage != null && !drawUnder) {
             drawCanvasImage(g2);
         }
-        if (sf == null && redraw) {
+        // Kinseam: with GPU effects on, the strokes being drawn are already in the picture
+        if (sf == null && redraw && !AlcGpuFx.liveDrawnByGpu) {
             // Draw the create, affect, and guide lists
             for (int j = 0; j < activeShapeList.length; j++) {
                 for (int i = 0; i < activeShapeList[j].size(); i++) {

@@ -158,7 +158,7 @@ public class AlcSliderCustom extends JComponent implements MouseListener, MouseM
     void setValue(int value) {
         if (value >= min && value <= max) {
             trueValue = value;
-            displayValue = Math.round((width / scale) * value);
+            displayValue = Math.round((width / scale) * (value - min));   // Kinseam: from the low end, not from 0
             this.repaint();
         }
     }

@@ -144,8 +144,20 @@ public final class AlcGpu implements AlcConstants {
         if (pixels == null) {
             return fallback("this image format");
         }
+        AlcGpuFx.liveDrawnByGpu = false;
         canvas.stampLiveMirror();
-        final List<AlcShape> shapes = canvas.shapes;
+        final AlcGpuFx.FxFrame fx = AlcGpuFx.active() ? AlcGpuFx.frame() : null;
+        // with effects on, the strokes being drawn go through them too (the screen then skips them)
+        final boolean withLive = fx != null && !transparent && !canvas.createShapes.isEmpty() || fx != null && !transparent && !canvas.affectShapes.isEmpty();
+        final List<AlcShape> shapes;
+        if (withLive) {
+            shapes = new java.util.ArrayList<AlcShape>(canvas.shapes.size() + canvas.createShapes.size() + canvas.affectShapes.size());
+            shapes.addAll(canvas.shapes);
+            shapes.addAll(canvas.createShapes);
+            shapes.addAll(canvas.affectShapes);
+        } else {
+            shapes = canvas.shapes;
+        }
         for (int i = 0, n = shapes.size(); i < n; i++) {
             Paint p = shapes.get(i).getPaint();
             if (!(p instanceof Color || p instanceof GradientPaint || p instanceof TexturePaint)) {
@@ -156,12 +168,13 @@ public final class AlcGpu implements AlcConstants {
             Future<Boolean> f = executor().submit(new Callable<Boolean>() {
 
                 public Boolean call() throws Exception {
-                    return Engine.get().frame(canvas, shapes, buff, pixels, transparent, rs);
+                    return Engine.get().frame(canvas, shapes, buff, pixels, transparent, rs, fx);
                 }
             });
             boolean ok = f.get();
             if (ok) {
                 gpuFrames++;
+                AlcGpuFx.liveDrawnByGpu = fx != null && !transparent;
                 flushLater(canvas);
             }
             return ok;
@@ -447,7 +460,9 @@ public final class AlcGpu implements AlcConstants {
         private long tGeo, tDraw, tRead;
 
         boolean frame(AlcCanvas canvas, List<AlcShape> shapes, BufferedImage buff, int[] pixels,
-                boolean transparent, float rs) {
+                boolean transparentOut, float rs, AlcGpuFx.FxFrame fx) {
+            // with effects, the strokes are drawn on their own (see-through) layer first
+            boolean transparent = transparentOut || fx != null;
             long t0 = System.nanoTime();
             int w = buff.getWidth(), h = buff.getHeight();
             ensureTargets(w, h);
@@ -458,11 +473,12 @@ public final class AlcGpu implements AlcConstants {
             // background image (drawn under every frame; it may change, so it is never cached)
             Image bgImage = null;
             Point bgAt = null;
-            if (!transparent && canvas.isImageDisplayEnabled() && canvas.isImageSet()) {
+            if (!transparentOut && canvas.isImageDisplayEnabled() && canvas.isImageSet()) {
                 bgImage = canvas.getImage();
                 bgAt = canvas.getImageLocation();
             }
-            boolean cacheable = bgImage == null;
+            boolean cacheable = bgImage == null || fx != null;
+            Image layerImage = fx != null ? null : bgImage;   // with effects the image goes under them, at the end
 
             // 1. how much of the cached base is still right
             String key = w + "x" + h + "/" + fbSamples + "/" + transparent + "/" + bg.getRGB() + "/" + canvas.smoothing + "/" + rs;
@@ -581,8 +597,8 @@ public final class AlcGpu implements AlcConstants {
                 glClear(GL_COLOR_BUFFER_BIT | GL_STENCIL_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
                 java.util.Arrays.fill(baseShapes, null);
                 baseCount = 0;
-                if (bgImage != null) {
-                    Tex tx = texture(bgImage);
+                if (layerImage != null) {
+                    Tex tx = texture(layerImage);
                     if (tx != null) {
                         glDisable(GL_STENCIL_TEST);
                         tmp.setToScale(rs, rs);
@@ -603,9 +619,13 @@ public final class AlcGpu implements AlcConstants {
 
             // 6. resolve the smoothing and copy into the canvas image
             long t2 = System.nanoTime();
-            glBindFramebuffer(GL_READ_FRAMEBUFFER, msFbo);
-            glBindFramebuffer(GL_DRAW_FRAMEBUFFER, outFbo);
-            glBlitFramebuffer(0, 0, w, h, 0, 0, w, h, GL_COLOR_BUFFER_BIT, GL_NEAREST);
+            if (fx == null) {
+                glBindFramebuffer(GL_READ_FRAMEBUFFER, msFbo);
+                glBindFramebuffer(GL_DRAW_FRAMEBUFFER, outFbo);
+                glBlitFramebuffer(0, 0, w, h, 0, 0, w, h, GL_COLOR_BUFFER_BIT, GL_NEAREST);
+            } else {
+                effects(fx, w, h, transparentOut, bg, bgImage, bgAt, rs, quadAt);
+            }
             glBindFramebuffer(GL_READ_FRAMEBUFFER, outFbo);
             glPixelStorei(GL_PACK_ALIGNMENT, 4);
             readBack(w, h, pixels);
@@ -618,6 +638,272 @@ public final class AlcGpu implements AlcConstants {
             cachedShapes = baseCount;
             timing = String.format("%.1f ms shapes, %.1f ms drawing, %.1f ms copy back", tGeo / 1e6, tDraw / 1e6, tRead / 1e6);
             return true;
+        }
+
+        //------------------------------------------------------------
+        // EFFECTS: feedback, glow and blur on the stroke layer, then over the background
+        //------------------------------------------------------------
+        private static final String FX_VS = "#version 330 core\n"
+                + "out vec2 uv;\n"
+                + "void main() {\n"
+                + "  vec2 p = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2));\n"
+                + "  uv = p;\n"
+                + "  gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0);\n"
+                + "}\n";
+        private static final String FX_FEEDBACK = "#version 330 core\n"
+                + "in vec2 uv; out vec4 o;\n"
+                + "uniform sampler2D uLayer; uniform sampler2D uPrev;\n"
+                + "uniform float uKeep; uniform mat3 uT; uniform vec2 uSize; uniform float uHue;\n"
+                + "vec3 hueTurn(vec3 c, float a) {\n"
+                + "  const mat3 toYIQ = mat3(0.299, 0.596, 0.211, 0.587, -0.274, -0.523, 0.114, -0.322, 0.312);\n"
+                + "  const mat3 toRGB = mat3(1.0, 1.0, 1.0, 0.956, -0.272, -1.106, 0.621, -0.647, 1.703);\n"
+                + "  vec3 y = toYIQ * c; float cs = cos(a), sn = sin(a);\n"
+                + "  y = vec3(y.x, y.y * cs - y.z * sn, y.y * sn + y.z * cs);\n"
+                + "  return max(toRGB * y, vec3(0.0));\n"
+                + "}\n"
+                + "void main() {\n"
+                + "  vec4 l = texture(uLayer, uv);\n"
+                + "  vec2 pu = (uT * vec3(uv * uSize, 1.0)).xy / uSize;\n"
+                + "  vec4 p = vec4(0.0);\n"
+                + "  if (pu.x >= 0.0 && pu.y >= 0.0 && pu.x <= 1.0 && pu.y <= 1.0) p = texture(uPrev, pu);\n"
+                + "  p.rgb = min(hueTurn(p.rgb, uHue), vec3(p.a));\n"
+                + "  p *= uKeep;\n"
+                + "  o = l + p * (1.0 - l.a);\n"
+                + "}\n";
+        private static final String FX_BLUR = "#version 330 core\n"
+                + "in vec2 uv; out vec4 o;\n"
+                + "uniform sampler2D uSrc; uniform vec2 uDir;\n"
+                + "void main() {\n"
+                + "  vec4 c = texture(uSrc, uv) * 0.2270;\n"
+                + "  c += (texture(uSrc, uv + uDir) + texture(uSrc, uv - uDir)) * 0.1945;\n"
+                + "  c += (texture(uSrc, uv + uDir * 2.0) + texture(uSrc, uv - uDir * 2.0)) * 0.1216;\n"
+                + "  c += (texture(uSrc, uv + uDir * 3.0) + texture(uSrc, uv - uDir * 3.0)) * 0.0540;\n"
+                + "  c += (texture(uSrc, uv + uDir * 4.0) + texture(uSrc, uv - uDir * 4.0)) * 0.0162;\n"
+                + "  o = c;\n"
+                + "}\n";
+        private static final String FX_COMPOSE = "#version 330 core\n"
+                + "in vec2 uv; out vec4 o;\n"
+                + "uniform sampler2D uAcc; uniform sampler2D uSoft; uniform sampler2D uGlowT;\n"
+                + "uniform float uBlur; uniform float uGlow;\n"
+                + "void main() {\n"
+                + "  vec4 a = mix(texture(uAcc, uv), texture(uSoft, uv), uBlur);\n"
+                + "  vec4 g = texture(uGlowT, uv) * uGlow;\n"
+                + "  vec3 rgb = a.rgb + g.rgb;\n"
+                + "  float al = clamp(a.a + max(g.r, max(g.g, g.b)), 0.0, 1.0);\n"
+                + "  o = vec4(min(rgb, vec3(al)), al);\n"
+                + "}\n";
+
+        private int progFeedback, progBlur, progCompose;
+        private int fbKeep, fbT, fbSize, fbHue, blurDir, compBlur, compGlow;
+        private int fxW, fxH;
+        // texture + framebuffer pairs
+        private int[] layerT, accA, accB, q1, q2, b1, b2;
+        private boolean accValid;
+        private boolean accFlip;
+
+        private int program(String vs, String fs) {
+            int v = shader(GL_VERTEX_SHADER, vs), f = shader(GL_FRAGMENT_SHADER, fs);
+            int p = glCreateProgram();
+            glAttachShader(p, v);
+            glAttachShader(p, f);
+            glLinkProgram(p);
+            if (glGetProgrami(p, GL_LINK_STATUS) == GL_FALSE) {
+                throw new IllegalStateException("effects shader: " + glGetProgramInfoLog(p));
+            }
+            glDeleteShader(v);
+            glDeleteShader(f);
+            return p;
+        }
+
+        private static int[] target(int w, int h, int format) {
+            int tex = glGenTextures();
+            glBindTexture(GL_TEXTURE_2D, tex);
+            glTexImage2D(GL_TEXTURE_2D, 0, format, w, h, 0, GL_RGBA, format == GL_RGBA8 ? GL_UNSIGNED_BYTE : GL_FLOAT, (java.nio.ByteBuffer) null);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+            int fb = glGenFramebuffers();
+            glBindFramebuffer(GL_FRAMEBUFFER, fb);
+            glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, tex, 0);
+            if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
+                throw new IllegalStateException("effects surface not supported by this card");
+            }
+            glClearColor(0, 0, 0, 0);
+            glClear(GL_COLOR_BUFFER_BIT);
+            return new int[]{tex, fb, w, h};
+        }
+
+        private static void free(int[] t) {
+            if (t != null) {
+                glDeleteTextures(t[0]);
+                glDeleteFramebuffers(t[1]);
+            }
+        }
+
+        private void ensureFx(int w, int h) {
+            if (progFeedback == 0) {
+                progFeedback = program(FX_VS, FX_FEEDBACK);
+                progBlur = program(FX_VS, FX_BLUR);
+                progCompose = program(FX_VS, FX_COMPOSE);
+                glUseProgram(progFeedback);
+                glUniform1i(glGetUniformLocation(progFeedback, "uLayer"), 0);
+                glUniform1i(glGetUniformLocation(progFeedback, "uPrev"), 1);
+                fbKeep = glGetUniformLocation(progFeedback, "uKeep");
+                fbT = glGetUniformLocation(progFeedback, "uT");
+                fbSize = glGetUniformLocation(progFeedback, "uSize");
+                fbHue = glGetUniformLocation(progFeedback, "uHue");
+                glUseProgram(progBlur);
+                glUniform1i(glGetUniformLocation(progBlur, "uSrc"), 0);
+                blurDir = glGetUniformLocation(progBlur, "uDir");
+                glUseProgram(progCompose);
+                glUniform1i(glGetUniformLocation(progCompose, "uAcc"), 0);
+                glUniform1i(glGetUniformLocation(progCompose, "uSoft"), 1);
+                glUniform1i(glGetUniformLocation(progCompose, "uGlowT"), 2);
+                compBlur = glGetUniformLocation(progCompose, "uBlur");
+                compGlow = glGetUniformLocation(progCompose, "uGlow");
+            }
+            if (w == fxW && h == fxH && layerT != null) {
+                return;
+            }
+            for (int[] t : new int[][]{layerT, accA, accB, q1, q2, b1, b2}) {
+                free(t);
+            }
+            layerT = target(w, h, GL_RGBA8);
+            accA = target(w, h, GL_RGBA16F);
+            accB = target(w, h, GL_RGBA16F);
+            int qw = Math.max(1, w / 4), qh = Math.max(1, h / 4);
+            q1 = target(qw, qh, GL_RGBA16F);
+            q2 = target(qw, qh, GL_RGBA16F);
+            int hw = Math.max(1, w / 2), hh = Math.max(1, h / 2);
+            b1 = target(hw, hh, GL_RGBA16F);
+            b2 = target(hw, hh, GL_RGBA16F);
+            fxW = w;
+            fxH = h;
+            accValid = false;
+        }
+
+        /** Two blur passes (across, then down) from a texture into dst (via mid), spread in dst pixels */
+        private void blur2(int srcTex, int[] mid, int[] dst, float spread) {
+            glUseProgram(progBlur);
+            glActiveTexture(GL_TEXTURE0);
+            glBindFramebuffer(GL_FRAMEBUFFER, mid[1]);
+            glViewport(0, 0, mid[2], mid[3]);
+            glBindTexture(GL_TEXTURE_2D, srcTex);
+            glUniform2f(blurDir, spread / mid[2], 0);
+            glDrawArrays(GL_TRIANGLES, 0, 3);
+            glBindFramebuffer(GL_FRAMEBUFFER, dst[1]);
+            glViewport(0, 0, dst[2], dst[3]);
+            glBindTexture(GL_TEXTURE_2D, mid[0]);
+            glUniform2f(blurDir, 0, spread / dst[3]);
+            glDrawArrays(GL_TRIANGLES, 0, 3);
+        }
+
+        private void effects(AlcGpuFx.FxFrame fx, int w, int h, boolean transparentOut, Color bg, Image bgImage, Point bgAt,
+                float rs, int quadAt) {
+            ensureFx(w, h);
+            glDisable(GL_STENCIL_TEST);
+            glDisable(GL_BLEND);
+            // 1. the stroke layer out of the smoothing
+            glBindFramebuffer(GL_READ_FRAMEBUFFER, msFbo);
+            glBindFramebuffer(GL_DRAW_FRAMEBUFFER, layerT[1]);
+            glBlitFramebuffer(0, 0, w, h, 0, 0, w, h, GL_COLOR_BUFFER_BIT, GL_NEAREST);
+            // 2. feedback: the layer over the last picture, moved, recoloured and faded
+            int accTex = layerT[0];
+            if (fx.trails) {
+                int[] prev = accFlip ? accA : accB, next = accFlip ? accB : accA;
+                if (!accValid) {
+                    glBindFramebuffer(GL_FRAMEBUFFER, prev[1]);
+                    glClearColor(0, 0, 0, 0);
+                    glClear(GL_COLOR_BUFFER_BIT);
+                }
+                glUseProgram(progFeedback);
+                glBindFramebuffer(GL_FRAMEBUFFER, next[1]);
+                glViewport(0, 0, w, h);
+                glActiveTexture(GL_TEXTURE1);
+                glBindTexture(GL_TEXTURE_2D, prev[0]);
+                glActiveTexture(GL_TEXTURE0);
+                glBindTexture(GL_TEXTURE_2D, layerT[0]);
+                // where each pixel of the new picture was in the last one
+                AffineTransform fwd = new AffineTransform();
+                fwd.translate(w / 2.0 + fx.dx * rs, h / 2.0 + fx.dy * rs);
+                fwd.rotate(fx.spin);
+                fwd.scale(fx.zoom, fx.zoom);
+                fwd.translate(-w / 2.0, -h / 2.0);
+                AffineTransform inv;
+                try {
+                    inv = fwd.createInverse();
+                } catch (java.awt.geom.NoninvertibleTransformException e) {
+                    inv = new AffineTransform();
+                }
+                float[] m = {(float) inv.getScaleX(), (float) inv.getShearY(), 0, (float) inv.getShearX(), (float) inv.getScaleY(), 0,
+                    (float) inv.getTranslateX(), (float) inv.getTranslateY(), 1};
+                glUniformMatrix3fv(fbT, false, m);
+                glUniform2f(fbSize, w, h);
+                glUniform1f(fbKeep, fx.keep);
+                glUniform1f(fbHue, fx.hue);
+                glDrawArrays(GL_TRIANGLES, 0, 3);
+                accTex = next[0];
+                accFlip = !accFlip;
+                accValid = true;
+            } else {
+                accValid = false;
+            }
+            // 3. glow (quarter size) and blur (half size)
+            int glowTex = q2[0], softTex = b2[0];
+            if (fx.glow > 0) {
+                blur2(accTex, q1, q2, fx.glowSpread);
+                blur2(q2[0], q1, q2, fx.glowSpread);
+            } else {
+                glBindFramebuffer(GL_FRAMEBUFFER, q2[1]);
+                glClearColor(0, 0, 0, 0);
+                glClear(GL_COLOR_BUFFER_BIT);
+            }
+            if (fx.blur > 0) {
+                blur2(accTex, b1, b2, 1.5f);
+                blur2(b2[0], b1, b2, 1.5f);
+            } else {
+                softTex = accTex;
+            }
+            // 4. background, then the layer with its glow on top
+            glBindFramebuffer(GL_FRAMEBUFFER, outFbo);
+            glViewport(0, 0, w, h);
+            if (transparentOut) {
+                glClearColor(0, 0, 0, 0);
+            } else {
+                glClearColor(bg.getRed() / 255f, bg.getGreen() / 255f, bg.getBlue() / 255f, 1f);
+            }
+            glClear(GL_COLOR_BUFFER_BIT);
+            glEnable(GL_BLEND);
+            glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
+            if (bgImage != null) {
+                Tex tx = texture(bgImage);
+                if (tx != null) {
+                    glUseProgram(program);
+                    glUniform2f(uSize, w, h);
+                    tmp.setToScale(rs, rs);
+                    tmp.translate(bgAt.x, bgAt.y);
+                    tmp.scale(tx.w, tx.h);
+                    setMatrix(tmp);
+                    glUniform1i(uMode, 2);
+                    glUniform4f(uAnchor, 0, 0, 1, 1);
+                    glUniform1i(uTexPremul, tx.premul ? 1 : 0);
+                    glActiveTexture(GL_TEXTURE0);
+                    glBindTexture(GL_TEXTURE_2D, tx.id);
+                    glDrawArrays(GL_TRIANGLES, quadAt, 6);
+                }
+            }
+            glUseProgram(progCompose);
+            glActiveTexture(GL_TEXTURE2);
+            glBindTexture(GL_TEXTURE_2D, glowTex);
+            glActiveTexture(GL_TEXTURE1);
+            glBindTexture(GL_TEXTURE_2D, softTex);
+            glActiveTexture(GL_TEXTURE0);
+            glBindTexture(GL_TEXTURE_2D, accTex);
+            glUniform1f(compBlur, fx.blur);
+            glUniform1f(compGlow, fx.glow);
+            glDrawArrays(GL_TRIANGLES, 0, 3);
+            glUseProgram(program);
         }
 
         //------------------------------------------------------------
