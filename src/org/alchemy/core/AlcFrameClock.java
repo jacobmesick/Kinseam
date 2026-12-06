@@ -178,6 +178,16 @@ public final class AlcFrameClock {
                 }
             }
         }
+        // 1b. Kinseam: the shared audio reactions, on top of what the brushes did
+        long r0 = log ? System.nanoTime() : 0;
+        try {
+            AlcReactions.get().frame(now);
+        } catch (RuntimeException e) {
+            e.printStackTrace();
+        }
+        if (log) {
+            AlcFrameLog.part("audio reactions", System.nanoTime() - r0);
+        }
         // 2. drawing
         canvasWaiting = false;
         long d0 = System.nanoTime();

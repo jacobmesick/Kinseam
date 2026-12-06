@@ -717,8 +717,102 @@ final class AlcAudioDock extends JDialog implements AlcConstants {
                 showOwnAudio(m);
             }
         }
+        if (m != null) {
+            addReactions(m, mu != null);
+        }
         brushBox.revalidate();
         brushBox.repaint();
+    }
+
+    // ------------------------------------------------ this brush: the shared reactions
+
+    /** Reactions every brush has: amount and band for each, and Keep per stroke */
+    private void addReactions(AlcModule m, boolean hasMusic) {
+        AlcReactions.Controls rc = AlcReactions.get().controls(m.getName());
+        brushBox.add(gap(8));
+        final JCheckBox show = new JCheckBox("Reactions", PREFS.getBoolean("reactions", true));
+        show.setFont(FONT_SMALL_BOLD);
+        show.setOpaque(false);
+        show.setForeground(AlcTheme.text());
+        show.setToolTipText("Audio reactions any brush can use: amount and what each listens to");
+        final JPanel box = new JPanel();
+        box.setLayout(new BoxLayout(box, BoxLayout.PAGE_AXIS));
+        box.setOpaque(false);
+        box.setVisible(show.isSelected());
+        show.addActionListener(new ActionListener() {
+
+            public void actionPerformed(ActionEvent e) {
+                PREFS.putBoolean("reactions", show.isSelected());
+                box.setVisible(show.isSelected());
+                brushBox.revalidate();
+            }
+        });
+        brushBox.add(left(show));
+        for (int i = 0; i < AlcReactions.N; i++) {
+            if (hasMusic && (i == AlcReactions.SWELL || i == AlcReactions.RIPPLE)) {
+                continue;   // this brush's own Swell and Ripple are above
+            }
+            box.add(reactionRow(rc.amount[i], rc.band[i]));
+        }
+        mirror(box, rc.keep);
+        brushBox.add(full(box));
+    }
+
+    /** One line: name, amount, band - linked to the hidden controls (MIDI, undo) */
+    private JComponent reactionRow(final AlcSubSlider orig, AlcSubComboBox band) {
+        JPanel row = new JPanel(new BorderLayout(4, 0));
+        row.setOpaque(false);
+        final String name = orig.getTitle();
+        final JLabel l = dim(name);
+        l.setPreferredSize(new java.awt.Dimension(62, l.getPreferredSize().height));
+        l.setToolTipText(orig.getToolTipText());
+        final JSlider s = slider(0, 100, orig.getValue());
+        s.setToolTipText(orig.getToolTipText());
+        final boolean[] busy = {false};
+        s.addChangeListener(new ChangeListener() {
+
+            public void stateChanged(ChangeEvent e) {
+                if (!busy[0] && orig.getValue() != s.getValue()) {
+                    busy[0] = true;
+                    orig.setValue(s.getValue());
+                    busy[0] = false;
+                }
+            }
+        });
+        final ChangeListener follow = new ChangeListener() {
+
+            public void stateChanged(ChangeEvent e) {
+                if (!busy[0] && s.getValue() != orig.getValue()) {
+                    busy[0] = true;
+                    s.setValue(orig.getValue());
+                    busy[0] = false;
+                }
+            }
+        };
+        orig.addChangeListener(follow);
+        unbinders.add(new Runnable() {
+
+            public void run() {
+                orig.removeChangeListener(follow);
+            }
+        });
+        AlcMidiMap.get().menuFor(s, orig);
+        undoSlider(s, name);
+        final JComboBox b = new JComboBox(band.getComboBox().getModel());
+        unbinders.add(new Runnable() {
+
+            public void run() {
+                b.setModel(new DefaultComboBoxModel());
+            }
+        });
+        b.setFont(FONT_SMALL);
+        b.setToolTipText(band.getToolTipText());
+        b.setPreferredSize(new java.awt.Dimension(70, b.getPreferredSize().height));
+        undoCombo(b, name + " band");
+        row.add(l, BorderLayout.WEST);
+        row.add(s, BorderLayout.CENTER);
+        row.add(b, BorderLayout.EAST);
+        return full(row);
     }
 
     // ------------------------------------------------ this brush: its own audio controls

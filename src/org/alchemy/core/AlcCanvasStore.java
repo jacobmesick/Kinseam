@@ -295,7 +295,9 @@ public final class AlcCanvasStore {
             sn.rgb[i] = (s.getColor() == null ? Color.WHITE : s.getColor()).getRGB();
             sn.grad[i] = s.getGradientPaint();
             // copying an outline is one array copy; reading it out point by point waits till later
-            sn.path[i] = s.getPath() == null ? null : new GeneralPath(s.getPath());
+            // (a stroke moving with the audio reactions is saved where it rests)
+            GeneralPath rest = AlcReactions.get().restingPath(s);
+            sn.path[i] = rest == null ? null : new GeneralPath(rest);
             sn.brush[i] = s.brush;
             java.awt.geom.AffineTransform[] m = s.mirror;
             if (m != null) {
