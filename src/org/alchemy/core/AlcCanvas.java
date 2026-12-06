@@ -786,8 +786,13 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
             return;
         }
         // Kinseam Live Mirror: these strokes went through Mirror already (or it was off)
+        String brushName = Alchemy.plugins != null && Alchemy.plugins.currentCreate >= 0
+                ? Alchemy.plugins.creates[Alchemy.plugins.currentCreate].getName() : null;
         for (AlcShape s : createShapes) {
             s.mirrorChecked = true;
+            if (s.brush == null) {
+                s.brush = brushName;
+            }
         }
         for (AlcShape s : affectShapes) {
             s.mirrorChecked = true;

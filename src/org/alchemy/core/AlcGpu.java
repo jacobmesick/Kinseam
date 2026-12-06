@@ -147,9 +147,12 @@ public final class AlcGpu implements AlcConstants {
         AlcGpuFx.liveDrawnByGpu = false;
         canvas.stampLiveMirror();
         final AlcGpuFx.FxFrame fx = AlcGpuFx.active() ? AlcGpuFx.frame() : null;
+        if (fx != null) {
+            AlcGpuFx.startClock();   // keeps frames coming while the effects move (started once, here: never during start up)
+        }
         // with effects on, the strokes being drawn go through them too (the screen then skips them)
         final boolean withLive = fx != null && !transparent && !canvas.createShapes.isEmpty() || fx != null && !transparent && !canvas.affectShapes.isEmpty();
-        final List<AlcShape> shapes;
+        List<AlcShape> shapes;
         if (withLive) {
             shapes = new java.util.ArrayList<AlcShape>(canvas.shapes.size() + canvas.createShapes.size() + canvas.affectShapes.size());
             shapes.addAll(canvas.shapes);
@@ -158,6 +161,24 @@ public final class AlcGpu implements AlcConstants {
         } else {
             shapes = canvas.shapes;
         }
+        int crispFrom = Integer.MAX_VALUE;
+        if (fx != null && !transparent && AlcGpuFx.anyCrisp()) {
+            String cur = AlcGpuFx.currentBrush();
+            List<AlcShape> main = new java.util.ArrayList<AlcShape>(shapes.size());
+            List<AlcShape> top = new java.util.ArrayList<AlcShape>();
+            for (int i = 0, n = shapes.size(); i < n; i++) {
+                AlcShape s = shapes.get(i);
+                String b = s.brush != null ? s.brush : (i >= canvas.shapes.size() ? cur : null);
+                (AlcGpuFx.isCrisp(b) ? top : main).add(s);
+            }
+            if (!top.isEmpty()) {
+                crispFrom = main.size();
+                main.addAll(top);
+                shapes = main;
+            }
+        }
+        final int crispAt = crispFrom;
+        final List<AlcShape> drawList = shapes;
         for (int i = 0, n = shapes.size(); i < n; i++) {
             Paint p = shapes.get(i).getPaint();
             if (!(p instanceof Color || p instanceof GradientPaint || p instanceof TexturePaint)) {
@@ -168,7 +189,7 @@ public final class AlcGpu implements AlcConstants {
             Future<Boolean> f = executor().submit(new Callable<Boolean>() {
 
                 public Boolean call() throws Exception {
-                    return Engine.get().frame(canvas, shapes, buff, pixels, transparent, rs, fx);
+                    return Engine.get().frame(canvas, drawList, buff, pixels, transparent, rs, fx, crispAt);
                 }
             });
             boolean ok = f.get();
@@ -460,14 +481,15 @@ public final class AlcGpu implements AlcConstants {
         private long tGeo, tDraw, tRead;
 
         boolean frame(AlcCanvas canvas, List<AlcShape> shapes, BufferedImage buff, int[] pixels,
-                boolean transparentOut, float rs, AlcGpuFx.FxFrame fx) {
+                boolean transparentOut, float rs, AlcGpuFx.FxFrame fx, int crispFrom) {
             // with effects, the strokes are drawn on their own (see-through) layer first
             boolean transparent = transparentOut || fx != null;
             long t0 = System.nanoTime();
             int w = buff.getWidth(), h = buff.getHeight();
             ensureTargets(w, h);
             frameTex.clear();
-            int n = shapes.size();
+            int nAll = shapes.size();
+            int n = Math.min(crispFrom, nAll);   // strokes past this are drawn after the effects
             Color bg = canvas.getBackgroundColor();
 
             // background image (drawn under every frame; it may change, so it is never cached)
@@ -525,11 +547,11 @@ public final class AlcGpu implements AlcConstants {
 
             // 3. geometry for the strokes drawn this frame, packed into one buffer
             verts.clear();
-            Geo[] frameGeo = new Geo[n];
-            int[] offs = new int[n];
+            Geo[] frameGeo = new Geo[nAll];
+            int[] offs = new int[nAll];
             int at = 0;
-            prepare(shapes, from, n, frameGeo);
-            for (int i = from; i < n; i++) {
+            prepare(shapes, from, nAll, frameGeo);
+            for (int i = from; i < nAll; i++) {
                 Geo g = frameGeo[i];
                 offs[i] = at;
                 if (g != null) {
@@ -625,6 +647,9 @@ public final class AlcGpu implements AlcConstants {
                 glBlitFramebuffer(0, 0, w, h, 0, 0, w, h, GL_COLOR_BUFFER_BIT, GL_NEAREST);
             } else {
                 effects(fx, w, h, transparentOut, bg, bgImage, bgAt, rs, quadAt);
+                if (n < nAll) {
+                    crisp(shapes, frameGeo, offs, n, nAll, w, h, rs, canvas.smoothing);
+                }
             }
             glBindFramebuffer(GL_READ_FRAMEBUFFER, outFbo);
             glPixelStorei(GL_PACK_ALIGNMENT, 4);
@@ -693,6 +718,54 @@ public final class AlcGpu implements AlcConstants {
                 + "  o = vec4(min(rgb, vec3(al)), al);\n"
                 + "}\n";
 
+        private static final String FX_POST = "#version 330 core\n"
+                + "in vec2 uv; out vec4 o;\n"
+                + "uniform sampler2D uSrc; uniform vec2 uSize;\n"
+                + "uniform float uSeg, uKAng, uSplit, uSplitAng, uPix, uEdge, uFlash;\n"
+                + "vec4 base(vec2 p) {\n"   // p in pixels: pixelate, then the RGB split
+                + "  if (uPix > 1.0) p = (floor(p / uPix) + 0.5) * uPix;\n"
+                + "  vec2 q = p / uSize;\n"
+                + "  if (q.x < 0.0 || q.y < 0.0 || q.x > 1.0 || q.y > 1.0) return vec4(0.0);\n"
+                + "  if (uSplit > 0.0) {\n"
+                + "    vec2 off = vec2(cos(uSplitAng), sin(uSplitAng)) * uSplit / uSize;\n"
+                + "    vec4 r = texture(uSrc, q + off), g = texture(uSrc, q), b = texture(uSrc, q - off);\n"
+                + "    return vec4(r.r, g.g, b.b, max(r.a, max(g.a, b.a)));\n"
+                + "  }\n"
+                + "  return texture(uSrc, q);\n"
+                + "}\n"
+                + "vec4 look(vec2 p) {\n"   // the kaleidoscope: every stroke in every slice, mirrored
+                + "  if (uSeg < 2.0) return base(p);\n"
+                + "  vec2 c = uSize * 0.5; vec2 d = p - c; float r = length(d);\n"
+                + "  float a = atan(d.y, d.x) - uKAng; float seg = 6.2831853 / uSeg;\n"
+                + "  vec4 acc = vec4(0.0);\n"
+                + "  for (int k = 0; k < 16; k++) {\n"
+                + "    if (float(k) >= uSeg) break;\n"
+                + "    float t = a + float(k) * seg;\n"
+                + "    acc = max(acc, base(c + r * vec2(cos(t + uKAng), sin(t + uKAng))));\n"
+                + "    float m = -a + float(k) * seg;\n"
+                + "    acc = max(acc, base(c + r * vec2(cos(m + uKAng), sin(m + uKAng))));\n"
+                + "  }\n"
+                + "  return acc;\n"
+                + "}\n"
+                + "void main() {\n"
+                + "  vec2 p = uv * uSize;\n"
+                + "  vec4 c = look(p);\n"
+                + "  if (uEdge > 0.0) {\n"
+                + "    vec4 l = look(p - vec2(1.5, 0.0)), r = look(p + vec2(1.5, 0.0));\n"
+                + "    vec4 d = look(p - vec2(0.0, 1.5)), u = look(p + vec2(0.0, 1.5));\n"
+                + "    float e = clamp(length(vec2(r.a - l.a, u.a - d.a)) * uEdge, 0.0, 1.0);\n"
+                + "    vec4 n = max(max(l, r), max(u, d));\n"
+                + "    vec3 tint = n.a > 0.001 ? n.rgb / n.a : vec3(1.0);\n"
+                + "    c.rgb += mix(tint, vec3(1.0), 0.35) * e;\n"
+                + "    c.a = max(c.a, e);\n"
+                + "  }\n"
+                + "  c.rgb += vec3(uFlash); c.a = max(c.a, uFlash);\n"
+                + "  c.a = clamp(c.a, 0.0, 1.0);\n"
+                + "  o = vec4(min(c.rgb, vec3(c.a)), c.a);\n"
+                + "}\n";
+
+        private int progPost, postSize, postSeg, postKAng, postSplit, postSplitAng, postPix, postEdge, postFlash;
+        private int[] postT;
         private int progFeedback, progBlur, progCompose;
         private int fbKeep, fbT, fbSize, fbHue, blurDir, compBlur, compGlow;
         private int fxW, fxH;
@@ -762,11 +835,22 @@ public final class AlcGpu implements AlcConstants {
                 glUniform1i(glGetUniformLocation(progCompose, "uGlowT"), 2);
                 compBlur = glGetUniformLocation(progCompose, "uBlur");
                 compGlow = glGetUniformLocation(progCompose, "uGlow");
+                progPost = program(FX_VS, FX_POST);
+                glUseProgram(progPost);
+                glUniform1i(glGetUniformLocation(progPost, "uSrc"), 0);
+                postSize = glGetUniformLocation(progPost, "uSize");
+                postSeg = glGetUniformLocation(progPost, "uSeg");
+                postKAng = glGetUniformLocation(progPost, "uKAng");
+                postSplit = glGetUniformLocation(progPost, "uSplit");
+                postSplitAng = glGetUniformLocation(progPost, "uSplitAng");
+                postPix = glGetUniformLocation(progPost, "uPix");
+                postEdge = glGetUniformLocation(progPost, "uEdge");
+                postFlash = glGetUniformLocation(progPost, "uFlash");
             }
             if (w == fxW && h == fxH && layerT != null) {
                 return;
             }
-            for (int[] t : new int[][]{layerT, accA, accB, q1, q2, b1, b2}) {
+            for (int[] t : new int[][]{layerT, accA, accB, q1, q2, b1, b2, postT}) {
                 free(t);
             }
             layerT = target(w, h, GL_RGBA8);
@@ -778,6 +862,7 @@ public final class AlcGpu implements AlcConstants {
             int hw = Math.max(1, w / 2), hh = Math.max(1, h / 2);
             b1 = target(hw, hh, GL_RGBA16F);
             b2 = target(hw, hh, GL_RGBA16F);
+            postT = target(w, h, GL_RGBA16F);
             fxW = w;
             fxH = h;
             accValid = false;
@@ -797,6 +882,46 @@ public final class AlcGpu implements AlcConstants {
             glBindTexture(GL_TEXTURE_2D, mid[0]);
             glUniform2f(blurDir, 0, spread / dst[3]);
             glDrawArrays(GL_TRIANGLES, 0, 3);
+        }
+
+        /** Strokes of brushes that skip the effects: drawn on their own, then laid on top, sharp */
+        private void crisp(List<AlcShape> shapes, Geo[] frameGeo, int[] offs, int from, int to, int w, int h, float rs, boolean smooth) {
+            glBindFramebuffer(GL_FRAMEBUFFER, msFbo);
+            glViewport(0, 0, w, h);
+            glUseProgram(program);
+            glBindVertexArray(vao);
+            glBindBuffer(GL_ARRAY_BUFFER, vbo);
+            glUniform2f(uSize, w, h);
+            glClearColor(0, 0, 0, 0);
+            glClearStencil(0);
+            glStencilMask(0xFF);
+            glColorMask(true, true, true, true);
+            glClear(GL_COLOR_BUFFER_BIT | GL_STENCIL_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+            glEnable(GL_BLEND);
+            glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
+            if (smooth && fbSamples > 1) {
+                glEnable(GL_MULTISAMPLE);
+            }
+            drawRange(shapes, frameGeo, offs, from, to, rs);
+            glBindFramebuffer(GL_READ_FRAMEBUFFER, msFbo);
+            glBindFramebuffer(GL_DRAW_FRAMEBUFFER, layerT[1]);
+            glBlitFramebuffer(0, 0, w, h, 0, 0, w, h, GL_COLOR_BUFFER_BIT, GL_NEAREST);
+            glBindFramebuffer(GL_FRAMEBUFFER, outFbo);
+            glDisable(GL_STENCIL_TEST);
+            glEnable(GL_BLEND);
+            glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
+            glUseProgram(progCompose);
+            glActiveTexture(GL_TEXTURE2);
+            glBindTexture(GL_TEXTURE_2D, q2[0]);
+            glActiveTexture(GL_TEXTURE1);
+            glBindTexture(GL_TEXTURE_2D, layerT[0]);
+            glActiveTexture(GL_TEXTURE0);
+            glBindTexture(GL_TEXTURE_2D, layerT[0]);
+            glUniform1f(compBlur, 0);
+            glUniform1f(compGlow, 0);
+            glDrawArrays(GL_TRIANGLES, 0, 3);
+            glUseProgram(program);
+            // the base layer the strokes below were cached in is untouched; the stencil is clear again
         }
 
         private void effects(AlcGpuFx.FxFrame fx, int w, int h, boolean transparentOut, Color bg, Image bgImage, Point bgAt,
@@ -893,6 +1018,12 @@ public final class AlcGpu implements AlcConstants {
                     glDrawArrays(GL_TRIANGLES, quadAt, 6);
                 }
             }
+            boolean post = fx.post();
+            if (post) {
+                // the layer with its glow, then reshaped and recoloured on its way over the background
+                glBindFramebuffer(GL_FRAMEBUFFER, postT[1]);
+                glDisable(GL_BLEND);
+            }
             glUseProgram(progCompose);
             glActiveTexture(GL_TEXTURE2);
             glBindTexture(GL_TEXTURE_2D, glowTex);
@@ -903,6 +1034,22 @@ public final class AlcGpu implements AlcConstants {
             glUniform1f(compBlur, fx.blur);
             glUniform1f(compGlow, fx.glow);
             glDrawArrays(GL_TRIANGLES, 0, 3);
+            if (post) {
+                glBindFramebuffer(GL_FRAMEBUFFER, outFbo);
+                glEnable(GL_BLEND);
+                glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
+                glUseProgram(progPost);
+                glBindTexture(GL_TEXTURE_2D, postT[0]);
+                glUniform2f(postSize, w, h);
+                glUniform1f(postSeg, fx.segments);
+                glUniform1f(postKAng, fx.kAngle);
+                glUniform1f(postSplit, fx.split * rs);
+                glUniform1f(postSplitAng, fx.splitAngle);
+                glUniform1f(postPix, fx.pixel * rs);
+                glUniform1f(postEdge, fx.edges);
+                glUniform1f(postFlash, fx.flash);
+                glDrawArrays(GL_TRIANGLES, 0, 3);
+            }
             glUseProgram(program);
         }
 

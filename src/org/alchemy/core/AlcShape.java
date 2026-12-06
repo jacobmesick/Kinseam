@@ -82,6 +82,8 @@ public class AlcShape implements AlcConstants, Cloneable, Serializable {
     /** Kinseam Live Mirror: extra copies drawn through these transforms (set once, when the
      *  stroke first reaches the canvas while Mirror is on) */
     transient AffineTransform[] mirror;
+    /** Kinseam: the brush that drew this stroke (for brushes set to skip the GPU effects) */
+    transient String brush;
     /** Kinseam Live Mirror: the stroke has been looked at (strokes Mirror copied itself are marked too) */
     transient boolean mirrorChecked;
 

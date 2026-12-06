@@ -45,11 +45,271 @@ public final class AlcGpuFx {
     static volatile int glowSize = PREFS.getInt("glowSize", 50);
     static volatile int blur = PREFS.getInt("blur", 0);
     static volatile int pump = PREFS.getInt("pump", 50);
+    static volatile int kaleido = PREFS.getInt("kaleido", 0);
+    static volatile int kaleidoSpin = PREFS.getInt("kaleidoSpin", 0);
+    static volatile int split = PREFS.getInt("split", 0);
+    static volatile int pixel = PREFS.getInt("pixel", 0);
+    static volatile int edges = PREFS.getInt("edges", 0);
+    static volatile int strobe = PREFS.getInt("strobe", 0);
 
     /** Strokes being drawn went through the effects in the last frame (the screen must not add them again) */
     static volatile boolean liveDrawnByGpu;
 
-    private static float pumpNow;
+    private static float pumpNow, flashNow, kAngle, splitAngle;
+
+    // ------------------------------------------------------------ crisp brushes
+
+    private static final java.util.Set<String> CRISP = new java.util.concurrent.CopyOnWriteArraySet<String>(
+            java.util.Arrays.asList(PREFS.get("crisp", "").split("\\|")));
+
+    /** Strokes of this brush are drawn on top of the effects, untouched */
+    static boolean isCrisp(String brush) {
+        return brush != null && CRISP.contains(brush);
+    }
+
+    static boolean anyCrisp() {
+        for (String c : CRISP) {
+            if (c.length() > 0) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    static String currentBrush() {
+        AlcPlugins pl = Alchemy.plugins;
+        return pl != null && pl.creates != null && pl.currentCreate >= 0 && pl.currentCreate < pl.creates.length
+                ? pl.creates[pl.currentCreate].getName() : null;
+    }
+
+    static void setCrisp(String brush, boolean crisp) {
+        if (brush == null) {
+            return;
+        }
+        if (crisp) {
+            CRISP.add(brush);
+        } else {
+            CRISP.remove(brush);
+        }
+        StringBuilder b = new StringBuilder();
+        for (String c : CRISP) {
+            if (c.length() > 0) {
+                if (b.length() > 0) {
+                    b.append('|');
+                }
+                b.append(c);
+            }
+        }
+        PREFS.put("crisp", b.toString());
+        if (Alchemy.canvas != null) {
+            Alchemy.canvas.requestRedraw();
+        }
+    }
+
+    /** Every setting a preset holds */
+    static final String[] KEYS = {"trails", "zoom", "spin", "driftX", "driftY", "hue", "glow", "glowSize", "blur",
+        "kaleido", "kaleidoSpin", "split", "pixel", "edges", "strobe", "pump"};
+    private static final java.util.Map<String, AlcSubSlider> SLIDERS = new java.util.HashMap<String, AlcSubSlider>();
+    private static final Preferences PRESETS = PREFS.node("presets");
+    static volatile int morph = PREFS.getInt("morph", 25);
+    private static javax.swing.Timer saveSoon, morphTimer;
+
+    static int get(String key) {
+        try {
+            return AlcGpuFx.class.getDeclaredField(key).getInt(null);
+        } catch (Exception e) {
+            return 0;
+        }
+    }
+
+    static void put(String key, int v) {
+        try {
+            AlcGpuFx.class.getDeclaredField(key).setInt(null, v);
+        } catch (Exception e) {
+            // unknown setting in an older preset
+        }
+        AlcSubSlider sl = SLIDERS.get(key);
+        if (sl != null && sl.getValue() != v) {
+            sl.setValue(v);
+        }
+    }
+
+    // ------------------------------------------------------------ presets
+
+    /** Preset names in their order */
+    static java.util.List<String> presetNames() {
+        ensureStarters();
+        java.util.List<String> out = new java.util.ArrayList<String>();
+        for (String n : PRESETS.get("_order", "").split("\\|")) {
+            if (n.length() > 0 && PRESETS.get("p_" + n, null) != null) {
+                out.add(n);
+            }
+        }
+        return out;
+    }
+
+    static void savePreset(String name) {
+        StringBuilder b = new StringBuilder();
+        for (String k : KEYS) {
+            b.append(k).append('=').append(get(k)).append(';');
+        }
+        PRESETS.put("p_" + name, b.toString());
+        java.util.List<String> names = presetNames();
+        if (!names.contains(name)) {
+            names.add(name);
+        }
+        PRESETS.put("_order", join(names));
+    }
+
+    static void deletePreset(String name) {
+        PRESETS.remove("p_" + name);
+        java.util.List<String> names = presetNames();
+        names.remove(name);
+        PRESETS.put("_order", join(names));
+    }
+
+    private static String join(java.util.List<String> names) {
+        StringBuilder b = new StringBuilder();
+        for (String n : names) {
+            if (b.length() > 0) {
+                b.append('|');
+            }
+            b.append(n.replace('|', '/'));
+        }
+        return b.toString();
+    }
+
+    private static String current = PREFS.get("preset", "");
+
+    static String currentPreset() {
+        return current;
+    }
+
+    /** Go to a preset, gliding there over the Morph time */
+    static void loadPreset(String name) {
+        String spec = PRESETS.get("p_" + name, null);
+        if (spec == null) {
+            return;
+        }
+        current = name;
+        PREFS.put("preset", name);
+        final java.util.Map<String, Integer> target = new java.util.HashMap<String, Integer>();
+        for (String kv : spec.split(";")) {
+            int eq = kv.indexOf('=');
+            if (eq > 0) {
+                try {
+                    target.put(kv.substring(0, eq), Integer.parseInt(kv.substring(eq + 1)));
+                } catch (NumberFormatException e) {
+                    // skip
+                }
+            }
+        }
+        final java.util.Map<String, Integer> start = new java.util.HashMap<String, Integer>();
+        for (String k : KEYS) {
+            start.put(k, get(k));
+        }
+        if (!on) {
+            on = true;
+            if (onButton != null && !onButton.isSelected()) {
+                onButton.setSelected(true);
+            }
+        }
+        if (morphTimer != null) {
+            morphTimer.stop();
+        }
+        final long t0 = System.currentTimeMillis();
+        final float secs = morph / 100f * 4f;
+        if (secs < 0.05f) {
+            for (java.util.Map.Entry<String, Integer> e : target.entrySet()) {
+                put(e.getKey(), e.getValue());
+            }
+            changed();
+            refreshPresetBox();
+            return;
+        }
+        morphTimer = new javax.swing.Timer(16, new ActionListener() {
+
+            public void actionPerformed(ActionEvent ev) {
+                float t = Math.min(1f, (System.currentTimeMillis() - t0) / 1000f / secs);
+                float e = t * t * (3 - 2 * t);
+                for (java.util.Map.Entry<String, Integer> en : target.entrySet()) {
+                    Integer a = start.get(en.getKey());
+                    if (a == null) {
+                        continue;
+                    }
+                    put(en.getKey(), Math.round(a + (en.getValue() - a) * e));
+                }
+                changed();
+                if (t >= 1f) {
+                    ((javax.swing.Timer) ev.getSource()).stop();
+                }
+            }
+        });
+        morphTimer.start();
+        refreshPresetBox();
+    }
+
+    /** Next (+1) or previous (-1) preset */
+    static void step(int dir) {
+        java.util.List<String> names = presetNames();
+        if (names.isEmpty()) {
+            return;
+        }
+        int i = names.indexOf(current);
+        i = i < 0 ? 0 : (i + dir + names.size()) % names.size();
+        loadPreset(names.get(i));
+    }
+
+    /** A first set of looks to start from (only when there are no presets yet) */
+    private static void ensureStarters() {
+        if (PRESETS.get("_order", null) != null) {
+            return;
+        }
+        String[][] starters = {
+            {"Clean", ""},
+            {"Neon Trails", "trails=80;zoom=8;glow=60;glowSize=50;hue=20;pump=50"},
+            {"Tunnel", "trails=90;zoom=30;spin=12;glow=40;glowSize=40;hue=15;pump=70"},
+            {"Kaleido Bloom", "trails=60;zoom=6;kaleido=45;kaleidoSpin=10;glow=50;glowSize=60;pump=50"},
+            {"Glitch", "split=50;pixel=18;strobe=35;edges=40;pump=80"},
+            {"Dream", "trails=75;driftY=-10;hue=30;glow=70;glowSize=80;blur=40;pump=30"},
+            {"Strobe Hit", "strobe=80;glow=50;edges=30;pump=100"},
+            {"Mandala", "kaleido=70;kaleidoSpin=-8;edges=50;glow=40;trails=40;pump=40"}};
+        java.util.List<String> names = new java.util.ArrayList<String>();
+        for (String[] st : starters) {
+            java.util.Map<String, String> m = new java.util.HashMap<String, String>();
+            for (String kv : st[1].split(";")) {
+                int eq = kv.indexOf('=');
+                if (eq > 0) {
+                    m.put(kv.substring(0, eq), kv.substring(eq + 1));
+                }
+            }
+            StringBuilder b = new StringBuilder();
+            for (String k : KEYS) {
+                b.append(k).append('=').append(m.containsKey(k) ? m.get(k) : "0").append(';');
+            }
+            PRESETS.put("p_" + st[0], b.toString());
+            names.add(st[0]);
+        }
+        PRESETS.put("_order", join(names));
+    }
+
+    private static Runnable crispRefresh;
+    private static javax.swing.JComboBox presetBox;
+    private static boolean fillingBox;
+    private static javax.swing.AbstractButton onButton;
+
+    private static void refreshPresetBox() {
+        if (presetBox == null) {
+            return;
+        }
+        fillingBox = true;
+        presetBox.removeAllItems();
+        for (String n : presetNames()) {
+            presetBox.addItem(n);
+        }
+        presetBox.setSelectedItem(current);
+        fillingBox = false;
+    }
     private static int lastKick = -1;
     private static long lastTime;
     private static AlcClockTimer timer;
@@ -60,14 +320,19 @@ public final class AlcGpuFx {
 
     /** The effects are on and something would show */
     static boolean active() {
-        return on && (trails > 0 || glow > 0 || blur > 0);
+        return on && (trails > 0 || glow > 0 || blur > 0 || kaleido > 0 || split > 0 || pixel > 0 || edges > 0 || strobe > 0);
     }
 
     /** Values for one frame, worked out on the Swing thread */
     static final class FxFrame {
 
         float keep, zoom, spin, dx, dy, hue, glow, glowSpread, blur;
+        float segments, kAngle, split, splitAngle, pixel, edges, flash;
         boolean trails;
+
+        boolean post() {
+            return segments >= 2 || split > 0 || pixel > 1 || edges > 0 || flash > 0;
+        }
     }
 
     static FxFrame frame() {
@@ -79,6 +344,7 @@ public final class AlcGpuFx {
         int k = a.getKickCount();
         if (lastKick >= 0 && k != lastKick) {
             pumpNow = 1;
+            flashNow = 1;
         }
         lastKick = k;
         pumpNow *= (float) Math.exp(-dt * 8);
@@ -97,6 +363,16 @@ public final class AlcGpuFx {
         fr.glow = glow / 100f * 1.6f * (1 + p * 1.5f);
         fr.glowSpread = 0.6f + glowSize / 100f * 3.4f;
         fr.blur = blur / 100f;
+        flashNow *= (float) Math.exp(-dt * 22);
+        fr.flash = strobe / 100f * flashNow;
+        fr.segments = kaleido < 5 ? 0 : 2 + Math.round(kaleido / 100f * 14);
+        kAngle += kaleidoSpin / 50f * 1.2f * dt;
+        fr.kAngle = kAngle;
+        splitAngle += dt * 0.7f;
+        fr.splitAngle = splitAngle;
+        fr.split = split / 100f * 24f * (1 + p * 1.5f);
+        fr.pixel = pixel < 3 ? 0 : 2 + pixel / 100f * 38f;
+        fr.edges = edges / 100f * 2.5f;
         return fr;
     }
 
@@ -128,10 +404,26 @@ public final class AlcGpuFx {
         PREFS.putInt("glowSize", glowSize);
         PREFS.putInt("blur", blur);
         PREFS.putInt("pump", pump);
+        PREFS.putInt("morph", morph);
+        PREFS.putInt("kaleido", kaleido);
+        PREFS.putInt("kaleidoSpin", kaleidoSpin);
+        PREFS.putInt("split", split);
+        PREFS.putInt("pixel", pixel);
+        PREFS.putInt("edges", edges);
+        PREFS.putInt("strobe", strobe);
     }
 
     private static void changed() {
-        save();
+        if (saveSoon == null) {
+            saveSoon = new javax.swing.Timer(800, new ActionListener() {
+
+                public void actionPerformed(ActionEvent e) {
+                    save();
+                }
+            });
+            saveSoon.setRepeats(false);
+        }
+        saveSoon.restart();
         startClock();
         if (Alchemy.canvas != null) {
             Alchemy.canvas.requestRedraw();
@@ -170,15 +462,100 @@ public final class AlcGpuFx {
         col.setBorder(BorderFactory.createEmptyBorder(10, 12, 8, 12));
 
         final JLabel note = new JLabel();
-        col.add(row(AlcSubControls.toggle("Effects On", "Run the effects (needs Draw with: Graphics card in Performance)", on,
+        AlcSubToggleButton onB = AlcSubControls.toggle("Effects On", "Run the effects (needs Draw with: Graphics card in Performance)", on,
                 new AlcSubControls.Setter() {
 
                     public void set(int v) {
                         on = v == 1;
                         changed();
                     }
-                })));
+                });
+        onButton = onB;
+        col.add(row(onB));
         col.add(note);
+        // presets
+        col.add(title("Presets"));
+        presetBox = new javax.swing.JComboBox();
+        presetBox.setToolTipText("Pick a look - it glides there over the Morph time");
+        refreshPresetBox();
+        presetBox.addActionListener(new ActionListener() {
+
+            public void actionPerformed(ActionEvent e) {
+                if (!fillingBox && presetBox.getSelectedItem() != null) {
+                    loadPreset((String) presetBox.getSelectedItem());
+                }
+            }
+        });
+        JButton saveB = new JButton("Save As...");
+        saveB.addActionListener(new ActionListener() {
+
+            public void actionPerformed(ActionEvent e) {
+                String n = javax.swing.JOptionPane.showInputDialog(d, "Name for this look:", current.length() > 0 ? current : "My Look");
+                if (n != null && n.trim().length() > 0) {
+                    n = n.trim().replace('|', '/');
+                    savePreset(n);
+                    current = n;
+                    PREFS.put("preset", n);
+                    refreshPresetBox();
+                }
+            }
+        });
+        JButton delB = new JButton("Delete");
+        delB.addActionListener(new ActionListener() {
+
+            public void actionPerformed(ActionEvent e) {
+                Object sel = presetBox.getSelectedItem();
+                if (sel != null && javax.swing.JOptionPane.showConfirmDialog(d, "Delete the preset \"" + sel + "\"?", "Delete preset",
+                        javax.swing.JOptionPane.OK_CANCEL_OPTION) == javax.swing.JOptionPane.OK_OPTION) {
+                    deletePreset((String) sel);
+                    refreshPresetBox();
+                }
+            }
+        });
+        JPanel pr = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 2));
+        pr.add(presetBox);
+        pr.add(saveB);
+        pr.add(delB);
+        col.add(pr);
+        // quick buttons for MIDI pads: Look 1..8 are the first eight presets
+        JPanel pads = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 2));
+        for (int i = 0; i < 8; i++) {
+            final int slot = i;
+            AlcSubButton b = new AlcSubButton("Look " + (i + 1), null);
+            b.setToolTipText("Go to preset " + (i + 1) + " in the list");
+            b.addActionListener(new ActionListener() {
+
+                public void actionPerformed(ActionEvent e) {
+                    java.util.List<String> names = presetNames();
+                    if (slot < names.size()) {
+                        loadPreset(names.get(slot));
+                    }
+                }
+            });
+            pads.add(b);
+            AlcMidiMap.get().register(MODULE, b);
+        }
+        col.add(pads);
+        AlcSubButton prevB = new AlcSubButton("Previous Look", null);
+        prevB.addActionListener(new ActionListener() {
+
+            public void actionPerformed(ActionEvent e) {
+                step(-1);
+            }
+        });
+        AlcSubButton nextB = new AlcSubButton("Next Look", null);
+        nextB.addActionListener(new ActionListener() {
+
+            public void actionPerformed(ActionEvent e) {
+                step(1);
+            }
+        });
+        col.add(row(prevB, nextB, sliderRaw("Morph", "How long a preset takes to glide in (0 = jump)", 0, 100, morph, new Set() {
+
+            public void set(int v) {
+                morph = v;
+            }
+        })));
         col.add(title("Feedback"));
         col.add(row(slider("Trails", "How long the picture lingers - 0 is off", 0, 100, trails, new Set() {
 
@@ -229,6 +606,67 @@ public final class AlcGpuFx {
                 blur = v;
             }
         })));
+        col.add(title("Shape and colour"));
+        col.add(row(slider("Kaleidoscope", "Mirror the picture into slices round the centre (more = more slices)", 0, 100, kaleido, new Set() {
+
+            public void set(int v) {
+                kaleido = v;
+            }
+        }), slider("Kaleido Spin", "Turn the kaleidoscope either way", -50, 50, kaleidoSpin, new Set() {
+
+            public void set(int v) {
+                kaleidoSpin = v;
+            }
+        }), slider("RGB Split", "Red and blue pulled apart (kicks pull further)", 0, 100, split, new Set() {
+
+            public void set(int v) {
+                split = v;
+            }
+        })));
+        col.add(row(slider("Pixelate", "Big square pixels", 0, 100, pixel, new Set() {
+
+            public void set(int v) {
+                pixel = v;
+            }
+        }), slider("Edge Glow", "Bright outlines round every stroke", 0, 100, edges, new Set() {
+
+            public void set(int v) {
+                edges = v;
+            }
+        }), slider("Strobe", "A white flash on every kick", 0, 100, strobe, new Set() {
+
+            public void set(int v) {
+                strobe = v;
+            }
+        })));
+        col.add(title("Brushes"));
+        final AlcSubToggleButton crispB = AlcSubControls.toggle("Brush Skips Effects",
+                "Strokes of the brush in use are drawn on top of the effects, sharp and untouched", isCrisp(currentBrush()),
+                new AlcSubControls.Setter() {
+
+                    public void set(int v) {
+                        setCrisp(currentBrush(), v == 1);
+                    }
+                });
+        final JLabel crispL = new JLabel();
+        col.add(row(crispB));
+        col.add(crispL);
+        crispRefresh = new Runnable() {
+
+            public void run() {
+                String b = currentBrush();
+                crispB.setSelected(isCrisp(b));
+                java.util.List<String> all = new java.util.ArrayList<String>();
+                for (String c : CRISP) {
+                    if (c.length() > 0) {
+                        all.add(c);
+                    }
+                }
+                crispL.setText("<html><small>Brush in use: " + (b == null ? "-" : b)
+                        + (all.isEmpty() ? "" : "<br>Skipping effects: " + join(all).replace("|", ", ")) + "</small></html>");
+            }
+        };
+        crispRefresh.run();
         col.add(title("Music"));
         col.add(row(slider("Pump", "Kicks swell the zoom and the glow", 0, 100, pump, new Set() {
 
@@ -262,6 +700,9 @@ public final class AlcGpuFx {
                 if (!d.isVisible()) {
                     return;
                 }
+                if (crispRefresh != null) {
+                    crispRefresh.run();
+                }
                 note.setText(!AlcGpu.isWanted()
                         ? "<html><small><font color='#e0a050'>Effects need Draw with: Graphics card (Performance window).</font></small></html>"
                         : !AlcGpu.isActive() && AlcGpu.status().contains("not available")
@@ -291,6 +732,27 @@ public final class AlcGpuFx {
     }
 
     private static AlcSubSlider slider(String name, String tip, int min, int max, int v, final Set s) {
+        AlcSubSlider sl = sliderRaw(name, tip, min, max, v, s);
+        String key = KEY_OF.get(name);
+        if (key != null) {
+            SLIDERS.put(key, sl);
+        }
+        return sl;
+    }
+
+    private static final java.util.Map<String, String> KEY_OF = new java.util.HashMap<String, String>();
+
+    static {
+        String[][] k = {{"Trails", "trails"}, {"Zoom", "zoom"}, {"Spin", "spin"}, {"Drift X", "driftX"}, {"Drift Y", "driftY"},
+            {"Hue Shift", "hue"}, {"Glow", "glow"}, {"Glow Size", "glowSize"}, {"Blur", "blur"}, {"Kaleidoscope", "kaleido"},
+            {"Kaleido Spin", "kaleidoSpin"}, {"RGB Split", "split"}, {"Pixelate", "pixel"}, {"Edge Glow", "edges"},
+            {"Strobe", "strobe"}, {"Pump", "pump"}};
+        for (String[] e : k) {
+            KEY_OF.put(e[0], e[1]);
+        }
+    }
+
+    private static AlcSubSlider sliderRaw(String name, String tip, int min, int max, int v, final Set s) {
         return AlcSubControls.slider(name, tip, min, max, v, new AlcSubControls.Setter() {
 
             public void set(int val) {

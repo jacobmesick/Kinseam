@@ -43,7 +43,7 @@ import java.util.zip.GZIPOutputStream;
 public final class AlcCanvasStore {
 
     private static final int MAGIC = 0x4B43564E; // "KCVN"
-    private static final int VERSION = 3;
+    private static final int VERSION = 4;
     private static final Preferences PREFS = Preferences.userRoot().node("org/alchemy/canvasstore");
     private static final File DIR = new File(System.getProperty("user.dir", "."));
     public static final File LAST = new File(DIR, "canvas-last.kcanvas");
@@ -195,6 +195,7 @@ public final class AlcCanvasStore {
         GradientPaint[] grad;
         GeneralPath[] path;
         java.awt.geom.AffineTransform[][] mirror;
+        String[] brush;
         byte[] brushes;
 
         byte[] bytes() throws IOException {
@@ -253,6 +254,10 @@ public final class AlcCanvasStore {
                     }
                 }
             }
+            // version 4: which brush drew each stroke (brushes can be set to skip the effects)
+            for (int i = 0; i < n; i++) {
+                out.writeUTF(brush[i] == null ? "" : brush[i]);
+            }
             out.close();
             return bytes.toByteArray();
         }
@@ -279,6 +284,7 @@ public final class AlcCanvasStore {
         sn.grad = new GradientPaint[n];
         sn.path = new GeneralPath[n];
         sn.mirror = new java.awt.geom.AffineTransform[n][];
+        sn.brush = new String[n];
         for (int i = 0; i < n; i++) {
             AlcShape s = shapes.get(i);
             Integer st = strokeOf.get(s);
@@ -290,6 +296,7 @@ public final class AlcCanvasStore {
             sn.grad[i] = s.getGradientPaint();
             // copying an outline is one array copy; reading it out point by point waits till later
             sn.path[i] = s.getPath() == null ? null : new GeneralPath(s.getPath());
+            sn.brush[i] = s.brush;
             java.awt.geom.AffineTransform[] m = s.mirror;
             if (m != null) {
                 sn.mirror[i] = new java.awt.geom.AffineTransform[m.length];
@@ -619,6 +626,14 @@ public final class AlcCanvasStore {
                     }
                     if (idx >= 0 && idx < byIndex.length && byIndex[idx] != null) {
                         byIndex[idx].setMirror(m);
+                    }
+                }
+            }
+            if (version >= 4) {
+                for (int i = 0; i < n; i++) {
+                    String b = in.readUTF();
+                    if (byIndex[i] != null && b.length() > 0) {
+                        byIndex[i].brush = b;
                     }
                 }
             }
