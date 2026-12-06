@@ -193,6 +193,28 @@ final class AlcPaletteWindow extends JDialog {
         pack();
     }
 
+    /** Kinseam: the bottom colour bar's swatch strip starts with the Kinseam Default palette */
+    static void fillSwatchAtStart() {
+        migrateDefault();
+        String data = PREFS.get(DEFAULT_NAME, DEFAULT_COLOURS);
+        List<Color> list = new ArrayList<Color>();
+        for (String hex : data.split(",")) {
+            hex = hex.trim();
+            if (hex.startsWith("#") && hex.length() == 7) {
+                try {
+                    list.add(new Color(Integer.parseInt(hex.substring(1), 16)));
+                } catch (NumberFormatException e) {
+                }
+            }
+        }
+        if (list.isEmpty() || !Alchemy.canvas.swatch.isEmpty()) {
+            return;
+        }
+        Alchemy.canvas.swatch.addAll(list);
+        Alchemy.canvas.activeSwatchIndex = 0;
+        Alchemy.toolBar.refreshSwatch();
+    }
+
     /** Palettes saved by Alchemy 2.0 keep working: its default palette becomes Kinseam's */
     private static void migrateDefault() {
         String old = PREFS.get(OLD_DEFAULT_NAME, null);
