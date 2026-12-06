@@ -392,6 +392,35 @@ class AlcMenuBar extends JMenuBar implements AlcConstants {
         saveClearPageItem.setup(saveClearTitle, saveClearKey);
         sessionMenu.add(saveClearPageItem);
 
+        // Kinseam: keep the canvas as editable strokes
+        sessionMenu.add(new JSeparator());
+        AlcMenuItem saveCanvasItem = new AlcMenuItem(new AbstractAction() {
+
+            public void actionPerformed(ActionEvent e) {
+                AlcCanvasStore.saveAs();
+            }
+        });
+        saveCanvasItem.setup("Save Canvas (editable strokes)...");
+        sessionMenu.add(saveCanvasItem);
+        AlcMenuItem openCanvasItem = new AlcMenuItem(new AbstractAction() {
+
+            public void actionPerformed(ActionEvent e) {
+                AlcCanvasStore.openFile();
+            }
+        });
+        openCanvasItem.setup("Open Canvas...");
+        sessionMenu.add(openCanvasItem);
+        final AlcCheckBoxMenuItem keepCanvasItem = new AlcCheckBoxMenuItem();
+        keepCanvasItem.setAction(new AbstractAction() {
+
+            public void actionPerformed(ActionEvent e) {
+                AlcCanvasStore.setKeepBetweenRestarts(keepCanvasItem.isSelected());
+            }
+        });
+        keepCanvasItem.setup("Keep Canvas Between Restarts");
+        keepCanvasItem.setSelected(AlcCanvasStore.isKeepBetweenRestarts());
+        sessionMenu.add(keepCanvasItem);
+
         sessionMenu.add(new JSeparator());
 
         // Recording

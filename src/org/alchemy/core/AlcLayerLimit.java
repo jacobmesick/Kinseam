@@ -114,6 +114,23 @@ public final class AlcLayerLimit {
         t.start();
     }
 
+    /** Kinseam: the strokes now on the canvas, oldest first (for saving the canvas) */
+    List<List<AlcShape>> snapshot() {
+        prune();
+        List<List<AlcShape>> copy = new ArrayList<List<AlcShape>>();
+        for (List<AlcShape> st : strokes) {
+            copy.add(new ArrayList<AlcShape>(st));
+        }
+        return copy;
+    }
+
+    /** Kinseam: strokes put back from a saved canvas count as strokes like any others */
+    void restored(List<List<AlcShape>> added) {
+        strokes.addAll(added);
+        enforce();
+        changed();
+    }
+
     void cleared() {
         strokes.clear();
         before = null;

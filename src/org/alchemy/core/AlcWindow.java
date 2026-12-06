@@ -643,6 +643,8 @@ public class AlcWindow extends JFrame implements AlcConstants, WindowStateListen
         }
         // Save changes to the preferences
         Alchemy.preferences.writeChanges();
+        // Kinseam: keep the canvas for next time
+        AlcCanvasStore.exiting();
 
         // TODO - Write this out as a file?
 
