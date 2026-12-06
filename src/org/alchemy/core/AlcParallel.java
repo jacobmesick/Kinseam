@@ -80,6 +80,47 @@ public final class AlcParallel implements AlcConstants {
         PREFS.putInt("cores", cores);
     }
 
+    /**
+     * Kinseam: run job(0..count-1) on the drawing threads (as many as the cores setting) and
+     * wait for all of them. For brushes with many independent pieces to work out each frame.
+     * Jobs must not touch the canvas or Swing; small counts run on the calling thread.
+     */
+    public static void forEach(final int count, final java.util.function.IntConsumer job) {
+        int threads = Math.min(getCores(), count);
+        if (threads <= 1) {
+            for (int i = 0; i < count; i++) {
+                job.accept(i);
+            }
+            return;
+        }
+        final java.util.concurrent.atomic.AtomicInteger next = new java.util.concurrent.atomic.AtomicInteger();
+        java.util.List<java.util.concurrent.Future<?>> jobs = new java.util.ArrayList<java.util.concurrent.Future<?>>();
+        ExecutorService pool = workers();
+        for (int t = 1; t < threads; t++) {
+            jobs.add(pool.submit(new Runnable() {
+
+                public void run() {
+                    int i;
+                    while ((i = next.getAndIncrement()) < count) {
+                        job.accept(i);
+                    }
+                }
+            }));
+        }
+        // the calling thread works too
+        int i;
+        while ((i = next.getAndIncrement()) < count) {
+            job.accept(i);
+        }
+        for (java.util.concurrent.Future<?> f : jobs) {
+            try {
+                f.get();
+            } catch (Exception e) {
+                throw new RuntimeException(e);
+            }
+        }
+    }
+
     /** Kinseam: the drawing threads (as many as the cores setting), for other work split by core */
     static ExecutorService workers() {
         return pool(getCores());

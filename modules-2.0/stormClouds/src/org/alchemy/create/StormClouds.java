@@ -350,6 +350,7 @@ public class StormClouds extends AlcModule implements AlcConstants {
         IdentityHashMap<AlcShape, Boolean> on = AlcStrokeRecorder.onCanvas();
         float p = storm / 100f;
         boolean changed = false;
+        final List<Cloud> todo = new ArrayList<Cloud>();
         Iterator<Cloud> it = live.iterator();
         while (it.hasNext()) {
             Cloud c = it.next();
@@ -375,11 +376,25 @@ public class StormClouds extends AlcModule implements AlcConstants {
             // Kinseam: while the last frame is still waiting to be drawn, keep the clock running
             // but don't rebuild the outlines yet (they would be replaced unseen)
             if ((active || c.dirty) && !canvas.isFramePending()) {
-                rebuild(c);
+                todo.add(c);
                 changed = true;
             } else if (active || c.dirty) {
                 c.dirty = true;
                 changed = true;
+            }
+        }
+        // Kinseam: every cloud's billows are worked out at once, one cloud per core,
+        // then handed to the canvas here on the Swing thread
+        if (!todo.isEmpty()) {
+            final Built[] built = new Built[todo.size()];
+            AlcParallel.forEach(todo.size(), new java.util.function.IntConsumer() {
+
+                public void accept(int i) {
+                    built[i] = compute(todo.get(i));
+                }
+            });
+            for (int i = 0; i < built.length; i++) {
+                apply(todo.get(i), built[i]);
             }
         }
         if (changed) {
@@ -437,9 +452,21 @@ public class StormClouds extends AlcModule implements AlcConstants {
         c.shapes[BOLT].setPath(g);
     }
 
+    /** The outlines of one cloud, worked out away from the canvas */
+    private static final class Built {
+
+        GeneralPath[] p;
+        float top, bottom, env;
+    }
+
     private void rebuild(Cloud c) {
-        c.dirty = false;
-        float boilAmt = boil / 100f, dep = depth / 100f;
+        apply(c, compute(c));
+    }
+
+    /** Work out a cloud's outlines (safe on any thread: touches only this cloud's data) */
+    private Built compute(Cloud c) {
+        Memo memo = MEMO_TL.get();
+        float boilAmt = boil / 100f;
         GeneralPath[] p = new GeneralPath[LAYERS];
         for (int k = 0; k < BOLT; k++) {
             p[k] = new GeneralPath(GeneralPath.WIND_NON_ZERO, c.billows.size() * 6);
@@ -460,32 +487,46 @@ public class StormClouds extends AlcModule implements AlcConstants {
             bottom = Math.max(bottom, Math.min(b.base, by + r));
             int band = Math.min(BANDS - 1, (int) (b.depth * BANDS));
             if (!b.sub) {
-                blob(p[SHADOW], bx + r * 0.06f, by + r * 0.3f, r * 0.9f, rg, sd, b.base + r * 0.12f, z);
-                blob(p[HAZE], bx, by, r * 1.2f, rg * 1.3f, sd + 7, b.base + r * 0.08f, z);
+                blob(memo, p[SHADOW], bx + r * 0.06f, by + r * 0.3f, r * 0.9f, rg, sd, b.base + r * 0.12f, z);
+                blob(memo, p[HAZE], bx, by, r * 1.2f, rg * 1.3f, sd + 7, b.base + r * 0.08f, z);
             }
             // contact shadow: a darker rim just below and right, falling on whatever is behind
-            blob(p[rim(band)], bx + r * 0.06f, by + r * 0.03f, r * 1.06f, rg, sd + 3, b.base, z);
-            blob(p[body(band)], bx, by, r, rg, sd + 3, b.base, z);
+            blob(memo, p[rim(band)], bx + r * 0.06f, by + r * 0.03f, r * 1.06f, rg, sd + 3, b.base, z);
+            blob(memo, p[body(band)], bx, by, r, rg, sd + 3, b.base, z);
             // sunlit side: a smaller blob towards the top left
-            blob(p[light(band)], bx - r * 0.16f, by - r * 0.2f, r * (b.sub ? 0.7f : 0.62f), rg, sd + 19, b.base - r * 0.25f, z);
+            blob(memo, p[light(band)], bx - r * 0.16f, by - r * 0.2f, r * (b.sub ? 0.7f : 0.62f), rg, sd + 19, b.base - r * 0.25f, z);
             if (env > 0.01f && fp != null) {
                 // light spreads through the billows near where it struck
                 float d = (float) Math.hypot(bx - fp[0], by - fp[1]);
                 float reach = fp[2] * (1.6f + 1.2f * c.flashStrength);
                 if (d < reach) {
                     float k = 1 - d / reach;
-                    blob(p[GLOWOUT], bx, by, r * (0.8f + 0.4f * k), rg, b.seed + 3, b.base, z);
+                    blob(memo, p[GLOWOUT], bx, by, r * (0.8f + 0.4f * k), rg, b.seed + 3, b.base, z);
                     if (k > 0.35f) {
-                        blob(p[GLOW], bx, by - r * 0.1f, r * (0.3f + 0.5f * k), rg, b.seed + 5, b.base, z);
+                        blob(memo, p[GLOW], bx, by - r * 0.1f, r * (0.3f + 0.5f * k), rg, b.seed + 5, b.base, z);
                     }
                 }
             }
         }
-        for (int k = 0; k < BOLT; k++) {
-            c.shapes[k].setPath(p[k]);
-        }
         if (top > bottom) {
             top = bottom - 1;
+        }
+        Built out = new Built();
+        out.p = p;
+        out.top = top;
+        out.bottom = bottom;
+        out.env = env;
+        return out;
+    }
+
+    /** Hand a cloud's outlines and colours to its shapes (Swing thread) */
+    private void apply(Cloud c, Built bt) {
+        c.dirty = false;
+        float dep = depth / 100f;
+        GeneralPath[] p = bt.p;
+        float top = bt.top, bottom = bt.bottom, env = bt.env;
+        for (int k = 0; k < BOLT; k++) {
+            c.shapes[k].setPath(p[k]);
         }
         float bright = flash / 100f;
         float[] h = c.hsb;
@@ -520,13 +561,13 @@ public class StormClouds extends AlcModule implements AlcConstants {
      * A lumpy billow: a circle whose edge is pushed in and out by noise, flattened
      * underneath at the cloud's base. All wound the same way so overlaps merge.
      */
-    private static void blob(GeneralPath p, float x, float y, float r, float rough, float seed, float base, float z) {
+    private static void blob(Memo memo, GeneralPath p, float x, float y, float r, float rough, float seed, float base, float z) {
         if (y - r > base) {
             return;
         }
         int sides = r < 8 ? 10 : r < 30 ? 16 : 22;
         float[] cs = COS[sides], sn = SIN[sides];
-        float[] nz = edgeNoise(sides, seed, z);
+        float[] nz = edgeNoise(memo, sides, seed, z);
         for (int k = 0; k < sides; k++) {
             float ca = cs[k], sa = sn[k];
             float rr = r * (1 + rough * nz[k]);
@@ -556,34 +597,45 @@ public class StormClouds extends AlcModule implements AlcConstants {
     }
 
     // Kinseam: the rim, body and glow of a billow use the same edge noise; remember the
-    // last few so it is worked out once per billow instead of three times
+    // last few so it is worked out once per billow instead of three times (one memo per thread)
     private static final int MEMO = 4;
-    private static final int[] memoSides = new int[MEMO];
-    private static final float[] memoSeed = new float[MEMO], memoZ = new float[MEMO];
-    private static final float[][] memoN = new float[MEMO][22];
-    private static int memoNext = 0;
 
-    static {
-        java.util.Arrays.fill(memoSides, -1);
+    private static final class Memo {
+
+        final int[] sides = new int[MEMO];
+        final float[] seed = new float[MEMO], z = new float[MEMO];
+        final float[][] n = new float[MEMO][22];
+        int next;
+
+        Memo() {
+            java.util.Arrays.fill(sides, -1);
+        }
     }
+    private static final ThreadLocal<Memo> MEMO_TL = new ThreadLocal<Memo>() {
 
-    private static float[] edgeNoise(int sides, float seed, float z) {
+        @Override
+        protected Memo initialValue() {
+            return new Memo();
+        }
+    };
+
+    private static float[] edgeNoise(Memo m, int sides, float seed, float z) {
         for (int i = 0; i < MEMO; i++) {
-            if (memoSides[i] == sides && memoSeed[i] == seed && memoZ[i] == z) {
-                return memoN[i];
+            if (m.sides[i] == sides && m.seed[i] == seed && m.z[i] == z) {
+                return m.n[i];
             }
         }
-        int i = memoNext;
-        memoNext = (memoNext + 1) % MEMO;
-        float[] out = memoN[i];
+        int i = m.next;
+        m.next = (m.next + 1) % MEMO;
+        float[] out = m.n[i];
         float[] cs = COS[sides], sn = SIN[sides];
         for (int k = 0; k < sides; k++) {
             float ca = cs[k], sa = sn[k];
             out[k] = noise(ca * 1.7f + seed, sa * 1.7f + seed * 0.37f, 0.5f + z) + 0.5f * noise(ca * 4f + seed, sa * 4f, 2.5f + z * 1.6f);
         }
-        memoSides[i] = sides;
-        memoSeed[i] = seed;
-        memoZ[i] = z;
+        m.sides[i] = sides;
+        m.seed[i] = seed;
+        m.z[i] = z;
         return out;
     }
 
