@@ -1117,10 +1117,98 @@ public final class AlcGpu implements AlcConstants {
             lastAsync = System.currentTimeMillis();
         }
 
+        //------------------------------------------------------------
+        // BATCHES: runs of simple solid-colour shapes (Voronoi cells, dots) in one draw call,
+        // each vertex carrying its colour; the card blends them in order, as one by one
+        //------------------------------------------------------------
+        private static final String BATCH_VS = "#version 330 core\n"
+                + "layout(location = 0) in vec2 aPos;\n"
+                + "layout(location = 1) in vec4 aCol;\n"
+                + "uniform mat3 uM; uniform vec2 uSize;\n"
+                + "out vec4 vCol;\n"
+                + "void main() {\n"
+                + "  vCol = aCol;\n"
+                + "  vec3 p = uM * vec3(aPos, 1.0);\n"
+                + "  gl_Position = vec4(p.x / uSize.x * 2.0 - 1.0, p.y / uSize.y * 2.0 - 1.0, 0.0, 1.0);\n"
+                + "}\n";
+        private static final String BATCH_FS = "#version 330 core\n"
+                + "in vec4 vCol; out vec4 o;\n"
+                + "void main() { o = vCol; }\n";
+        private int progBatch, batchM, batchSize, batchVao, batchVbo;
+        private FloatBuffer batch = MemoryUtil.memAllocFloat(1 << 16);
+        private int batchVerts;
+        private float batchRs;
+        private int batchW, batchH;
+
+        private void ensureBatch() {
+            if (progBatch != 0) {
+                return;
+            }
+            progBatch = program(BATCH_VS, BATCH_FS);
+            batchM = glGetUniformLocation(progBatch, "uM");
+            batchSize = glGetUniformLocation(progBatch, "uSize");
+            batchVao = glGenVertexArrays();
+            glBindVertexArray(batchVao);
+            batchVbo = glGenBuffers();
+            glBindBuffer(GL_ARRAY_BUFFER, batchVbo);
+            glEnableVertexAttribArray(0);
+            glVertexAttribPointer(0, 2, GL_FLOAT, false, 24, 0);
+            glEnableVertexAttribArray(1);
+            glVertexAttribPointer(1, 4, GL_FLOAT, false, 24, 8);
+            glBindVertexArray(vao);
+            glBindBuffer(GL_ARRAY_BUFFER, vbo);
+        }
+
+        private void batchAdd(Geo g, Color c) {
+            int floats = g.fanCount * 6;
+            if (batch.remaining() < floats) {
+                batch = MemoryUtil.memRealloc(batch, Math.max(batch.capacity() * 2, batch.position() + floats + 1024));
+            }
+            float a = c.getAlpha() / 255f, r = c.getRed() / 255f * a, gr = c.getGreen() / 255f * a, b = c.getBlue() / 255f * a;
+            float[] d = g.data;
+            for (int v = 0; v < g.fanCount; v++) {
+                batch.put(d[v * 2]).put(d[v * 2 + 1]).put(r).put(gr).put(b).put(a);
+            }
+            batchVerts += g.fanCount;
+        }
+
+        private void batchFlush() {
+            if (batchVerts == 0) {
+                return;
+            }
+            batch.flip();
+            glDisable(GL_STENCIL_TEST);
+            glUseProgram(progBatch);
+            glBindVertexArray(batchVao);
+            glBindBuffer(GL_ARRAY_BUFFER, batchVbo);
+            glBufferData(GL_ARRAY_BUFFER, batch, GL_STREAM_DRAW);
+            float[] m = {batchRs, 0, 0, 0, batchRs, 0, 0, 0, 1};
+            glUniformMatrix3fv(batchM, false, m);
+            glUniform2f(batchSize, batchW, batchH);
+            glDrawArrays(GL_TRIANGLES, 0, batchVerts);
+            batch.clear();
+            batchVerts = 0;
+            glUseProgram(program);
+            glBindVertexArray(vao);
+            glBindBuffer(GL_ARRAY_BUFFER, vbo);
+            glEnable(GL_STENCIL_TEST);
+            lastMatrixValid = false;
+        }
+
+        private boolean lastMatrixValid;
+
         private void drawRange(List<AlcShape> shapes, Geo[] frameGeo, int[] offs, int from, int to, float rs) {
             if (from >= to) {
                 return;
             }
+            ensureBatch();
+            batch.clear();
+            batchVerts = 0;
+            batchRs = rs;
+            int[] vp = new int[4];
+            glGetIntegerv(GL_VIEWPORT, vp);
+            batchW = vp[2];
+            batchH = vp[3];
             glEnable(GL_STENCIL_TEST);
             AffineTransform base = new AffineTransform();
             for (int i = from; i < to; i++) {
@@ -1129,7 +1217,13 @@ public final class AlcGpu implements AlcConstants {
                     continue;
                 }
                 AlcShape s = shapes.get(i);
-                if (!setPaint(s.getPaint())) {
+                Paint paint = s.getPaint();
+                if (g.convex && !g.band && s.mirror == null && paint instanceof Color) {
+                    batchAdd(g, (Color) paint);
+                    continue;
+                }
+                batchFlush();
+                if (!setPaint(paint)) {
                     continue;
                 }
                 base.setToScale(rs, rs);
@@ -1143,6 +1237,7 @@ public final class AlcGpu implements AlcConstants {
                     }
                 }
             }
+            batchFlush();
             glDisable(GL_STENCIL_TEST);
         }
 
@@ -1250,6 +1345,7 @@ public final class AlcGpu implements AlcConstants {
             float cx, cy;
             boolean evenOdd;
             boolean band;   // a stroke drawn as triangles along its line
+            boolean convex; // one outline that never turns back: drawn straight, no stencil
             float[] data;
             int count;      // vertices (fans + 6 cover)
             int fanCount;   // vertices in the fans
@@ -1497,6 +1593,8 @@ public final class AlcGpu implements AlcConstants {
             int o = 0;
             int sn = 0; // floats in the current sub path
             float minX = Float.MAX_VALUE, minY = Float.MAX_VALUE, maxX = -Float.MAX_VALUE, maxY = -Float.MAX_VALUE;
+            int contours = 0;
+            boolean convex = false;
             while (true) {
                 boolean done = it.isDone();
                 int type = done ? PathIterator.SEG_MOVETO : it.currentSegment(seg);
@@ -1504,6 +1602,8 @@ public final class AlcGpu implements AlcConstants {
                     // emit the finished sub path as a fan
                     int pts = sn / 2;
                     if (pts >= 3) {
+                        contours++;
+                        convex = contours == 1 && convex(sub, pts);
                         int need = o + (pts - 2) * 6 + 12;
                         if (need > out.length) {
                             out = java.util.Arrays.copyOf(out, Math.max(out.length * 2, need + 256));
@@ -1549,6 +1649,7 @@ public final class AlcGpu implements AlcConstants {
                 it.next();
             }
             g.fanCount = o / 2;
+            g.convex = convex && contours == 1;
             if (g.fanCount == 0) {
                 g.data = out;
                 g.count = 0;
@@ -1570,6 +1671,42 @@ public final class AlcGpu implements AlcConstants {
             }
             g.data = out;
             g.count = o / 2;
+        }
+
+        /** One outline that never turns back on itself: its fan covers each pixel once */
+        private static boolean convex(float[] p, int n) {
+            int sign = 0;
+            for (int i = 0; i < n; i++) {
+                int j = (i + 1) % n, k = (i + 2) % n;
+                float cross = (p[j * 2] - p[i * 2]) * (p[k * 2 + 1] - p[j * 2 + 1]) - (p[j * 2 + 1] - p[i * 2 + 1]) * (p[k * 2] - p[j * 2]);
+                if (cross > 1e-6f) {
+                    if (sign < 0) {
+                        return false;
+                    }
+                    sign = 1;
+                } else if (cross < -1e-6f) {
+                    if (sign > 0) {
+                        return false;
+                    }
+                    sign = -1;
+                }
+            }
+            // also the total turn must be one full turn (no star-shaped loops)
+            double turn = 0;
+            for (int i = 0; i < n; i++) {
+                int j = (i + 1) % n, k = (i + 2) % n;
+                double a1 = Math.atan2(p[j * 2 + 1] - p[i * 2 + 1], p[j * 2] - p[i * 2]);
+                double a2 = Math.atan2(p[k * 2 + 1] - p[j * 2 + 1], p[k * 2] - p[j * 2]);
+                double d = a2 - a1;
+                while (d > Math.PI) {
+                    d -= 2 * Math.PI;
+                }
+                while (d < -Math.PI) {
+                    d += 2 * Math.PI;
+                }
+                turn += d;
+            }
+            return Math.abs(Math.abs(turn) - 2 * Math.PI) < 0.01;
         }
 
         private static float[] add(float[] a, int at, float x, float y) {

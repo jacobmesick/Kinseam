@@ -87,7 +87,8 @@ public final class AlcParallel implements AlcConstants {
      */
     public static void forEach(final int count, final java.util.function.IntConsumer job) {
         int threads = Math.min(getCores(), count);
-        if (threads <= 1) {
+        // already on a drawing thread (work inside work): do it here rather than wait on the pool
+        if (threads <= 1 || Thread.currentThread().getName().startsWith("Alchemy render")) {
             for (int i = 0; i < count; i++) {
                 job.accept(i);
             }

@@ -29,57 +29,96 @@ public final class AlcVoronoi {
      *
      * @return one polygon per built seed as {x0, y0, x1, y1, ...}; may be empty
      */
-    public static float[][] cells(float[] sx, float[] sy, int count, int cellsFor,
-            float minX, float minY, float maxX, float maxY) {
-        float[][] out = new float[cellsFor][];
-        long[] keys = new long[count];
-        final float[] dist = new float[count];
-        float[] bufA = new float[(count + 8) * 2], bufB = new float[(count + 8) * 2];
-        for (int i = 0; i < cellsFor; i++) {
-            final float x = sx[i], y = sy[i];
-            for (int j = 0; j < count; j++) {
-                float dx = sx[j] - x, dy = sy[j] - y;
-                dist[j] = dx * dx + dy * dy;
-                // positive floats sort like their bit patterns: pack distance + index
-                keys[j] = ((long) Float.floatToIntBits(dist[j]) << 32) | j;
+    public static float[][] cells(final float[] sx, final float[] sy, final int count, int cellsFor,
+            final float minX, final float minY, final float maxX, final float maxY) {
+        final float[][] out = new float[cellsFor][];
+        if (cellsFor >= 48) {
+            // Kinseam: each cell is worked out on its own, so big weaves use every drawing core
+            AlcParallel.forEach(cellsFor, new java.util.function.IntConsumer() {
+
+                public void accept(int i) {
+                    out[i] = cell(i, sx, sy, count, minX, minY, maxX, maxY, SCRATCH.get());
+                }
+            });
+        } else {
+            Scratch sc = new Scratch();
+            for (int i = 0; i < cellsFor; i++) {
+                out[i] = cell(i, sx, sy, count, minX, minY, maxX, maxY, sc);
             }
-            Arrays.sort(keys);
-            float[] poly = bufA;
-            int n = 4;
-            poly[0] = minX;
-            poly[1] = minY;
-            poly[2] = maxX;
-            poly[3] = minY;
-            poly[4] = maxX;
-            poly[5] = maxY;
-            poly[6] = minX;
-            poly[7] = maxY;
-            for (int k = 0; k < count && n > 0; k++) {
-                int j = (int) (keys[k] & 0xffffffffL);
-                if (j == i) {
-                    continue;
-                }
-                // furthest vertex from the seed: seeds further than twice that can't cut
-                float r2 = 0;
-                for (int v = 0; v < n; v++) {
-                    float dx = poly[v * 2] - x, dy = poly[v * 2 + 1] - y;
-                    r2 = Math.max(r2, dx * dx + dy * dy);
-                }
-                if (dist[j] > 4 * r2) {
-                    break;
-                }
-                if (dist[j] < 1e-6f) {
-                    continue;  // duplicate seed
-                }
-                float nx = sx[j] - x, ny = sy[j] - y;
-                float mx = (sx[j] + x) / 2, my = (sy[j] + y) / 2;
-                float[] dst = poly == bufA ? bufB : bufA;
-                n = clip(poly, n, nx, ny, mx, my, dst);
-                poly = dst;
-            }
-            out[i] = n >= 3 ? Arrays.copyOf(poly, n * 2) : new float[0];
         }
         return out;
+    }
+
+    private static final class Scratch {
+
+        long[] keys = new long[0];
+        float[] dist = new float[0], bufA = new float[0], bufB = new float[0];
+
+        void size(int count) {
+            if (keys.length < count) {
+                keys = new long[count];
+                dist = new float[count];
+            }
+            if (bufA.length < (count + 8) * 2) {
+                bufA = new float[(count + 8) * 2];
+                bufB = new float[(count + 8) * 2];
+            }
+        }
+    }
+    private static final ThreadLocal<Scratch> SCRATCH = new ThreadLocal<Scratch>() {
+
+        @Override
+        protected Scratch initialValue() {
+            return new Scratch();
+        }
+    };
+
+    private static float[] cell(int i, float[] sx, float[] sy, int count, float minX, float minY, float maxX, float maxY, Scratch sc) {
+        sc.size(count);
+        long[] keys = sc.keys;
+        float[] dist = sc.dist, bufA = sc.bufA, bufB = sc.bufB;
+        final float x = sx[i], y = sy[i];
+        for (int j = 0; j < count; j++) {
+            float dx = sx[j] - x, dy = sy[j] - y;
+            dist[j] = dx * dx + dy * dy;
+            // positive floats sort like their bit patterns: pack distance + index
+            keys[j] = ((long) Float.floatToIntBits(dist[j]) << 32) | j;
+        }
+        Arrays.sort(keys, 0, count);
+        float[] poly = bufA;
+        int n = 4;
+        poly[0] = minX;
+        poly[1] = minY;
+        poly[2] = maxX;
+        poly[3] = minY;
+        poly[4] = maxX;
+        poly[5] = maxY;
+        poly[6] = minX;
+        poly[7] = maxY;
+        for (int k = 0; k < count && n > 0; k++) {
+            int j = (int) (keys[k] & 0xffffffffL);
+            if (j == i) {
+                continue;
+            }
+            // furthest vertex from the seed: seeds further than twice that can't cut
+            float r2 = 0;
+            for (int v = 0; v < n; v++) {
+                float dx = poly[v * 2] - x, dy = poly[v * 2 + 1] - y;
+                r2 = Math.max(r2, dx * dx + dy * dy);
+            }
+            if (dist[j] > 4 * r2) {
+                break;
+            }
+            if (dist[j] < 1e-6f) {
+                continue;  // duplicate seed
+            }
+            float nx = sx[j] - x, ny = sy[j] - y;
+            float mx = (sx[j] + x) / 2, my = (sy[j] + y) / 2;
+            float[] dst = poly == bufA ? bufB : bufA;
+            n = clip(poly, n, nx, ny, mx, my, dst);
+            poly = dst;
+        }
+        return n >= 3 ? Arrays.copyOf(poly, n * 2) : new float[0];
     }
 
     /** Keep the part of a convex polygon on the seed's side of the bisector. */

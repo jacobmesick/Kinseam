@@ -1896,15 +1896,21 @@ public class AlcToolBar extends AlcAbstractToolBar implements AlcConstants{
         //subSection.revalidate();
         subSection.setContentVisible(false);
 
+        // Kinseam: count a section once - setting up a brush that is not the one in use
+        // (bringing back a saved canvas) replaces the section without removing it first
         if (subSection.getModuleType() == MODULE_CREATE) {
+            if (createSubToolBarSection == null) {
+                currentSubToolBarSections++;
+            }
             createSubToolBarSection = subSection;
 
         // AFFECT
         } else {
+            if (affectSubToolBarSections[subSection.getIndex()] == null) {
+                currentSubToolBarSections++;
+            }
             affectSubToolBarSections[subSection.getIndex()] = subSection;
         }
-
-        currentSubToolBarSections++;
 
         toggleSubSection(subSection);
 
