@@ -350,6 +350,7 @@ class AlcPlugins implements AlcConstants {
 
     /** Set the current create function */
     void setCurrentCreate(int i) {
+        AlcHistory.brushChanged(currentCreate, i);
         // Deselect the old create module
         // Kinseam: a brush that fails (no microphone, a missing folder...) must not
         // stop the others from being chosen afterwards
@@ -382,6 +383,7 @@ class AlcPlugins implements AlcConstants {
      *  The affect is added at its index value so it can easily be removed later
      */
     void addAffect(int i) {
+        AlcHistory.affectChanged(i, true);
         numberOfCurrentAffects++;
         currentAffects[i] = true;
 
@@ -399,6 +401,7 @@ class AlcPlugins implements AlcConstants {
      *  The affect is removed at its index value
      */
     void removeAffect(int i) {
+        AlcHistory.affectChanged(i, false);
         numberOfCurrentAffects--;
         currentAffects[i] = false;
         affects[i].deselect();

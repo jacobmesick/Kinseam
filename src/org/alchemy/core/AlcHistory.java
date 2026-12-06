@@ -336,6 +336,93 @@ final class AlcHistory {
         record(horizontal ? "Flip horizontal" : "Flip vertical", null, flip, flip);
     }
 
+    // ------------------------------------------------------------ brush, affects, stroke options
+
+    private static final Object LINE = new Object();
+
+    static void brushChanged(final int before, final int after) {
+        if (before == after || Alchemy.plugins == null) {
+            return;
+        }
+        record("Brush: " + Alchemy.plugins.creates[after].getName(), null, new Runnable() {
+
+            public void run() {
+                Alchemy.toolBar.selectCreate(before);
+            }
+        }, new Runnable() {
+
+            public void run() {
+                Alchemy.toolBar.selectCreate(after);
+            }
+        });
+    }
+
+    static void affectChanged(final int index, final boolean on) {
+        record((on ? "Affect on: " : "Affect off: ") + Alchemy.plugins.affects[index].getName(), null, new Runnable() {
+
+            public void run() {
+                Alchemy.toolBar.setAffect(index, !on);
+            }
+        }, new Runnable() {
+
+            public void run() {
+                Alchemy.toolBar.setAffect(index, on);
+            }
+        });
+    }
+
+    static void styleToggled() {
+        Runnable flip = new Runnable() {
+
+            public void run() {
+                Alchemy.canvas.toggleStyle();
+                Alchemy.toolBar.refreshStroke();
+            }
+        };
+        record("Style", null, flip, flip);
+    }
+
+    static void overChanged(final boolean before, final boolean after) {
+        record(after ? "Draw Under" : "Draw Over", null, new Runnable() {
+
+            public void run() {
+                Alchemy.canvas.setDrawUnder(before);
+                Alchemy.toolBar.refreshStroke();
+            }
+        }, new Runnable() {
+
+            public void run() {
+                Alchemy.canvas.setDrawUnder(after);
+                Alchemy.toolBar.refreshStroke();
+            }
+        });
+    }
+
+    private static float lineBefore = -1;
+
+    static void lineWidthChanged(final float before, final float after) {
+        if (!list.isEmpty() && list.get(list.size() - 1).key == LINE
+                && System.currentTimeMillis() - list.get(list.size() - 1).time < MERGE_MS) {
+            // still the same adjustment: keep the first "before"
+        } else {
+            lineBefore = before;
+        }
+        final float b = lineBefore;
+        record("Line Weight", LINE, new Runnable() {
+
+            public void run() {
+                Alchemy.canvas.setLineWidth(b);
+                Alchemy.toolBar.refreshStroke();
+            }
+        }, new Runnable() {
+
+            public void run() {
+                Alchemy.canvas.setLineWidth(after);
+                Alchemy.toolBar.refreshStroke();
+            }
+        });
+    }
+
     // ------------------------------------------------------------ brush and effect settings
 
     /** A slider or list in a brush's or the Effects panel's settings was changed by hand */

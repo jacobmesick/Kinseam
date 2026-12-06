@@ -482,6 +482,9 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
      * @param drawUnder
      */
     void setDrawUnder(boolean drawUnder) {
+        if (!sandbox && drawUnder != this.drawUnder) {
+            AlcHistory.overChanged(this.drawUnder, drawUnder);
+        }
         this.drawUnder = drawUnder;
         updateCanvasImage(true);
     }
@@ -1272,6 +1275,7 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
 
     /** Toggle the style between line and solid */
     public void toggleStyle() {
+        AlcHistory.styleToggled();
         if (style == STYLE_STROKE) {
             style = STYLE_FILL;
         } else {
@@ -1290,6 +1294,9 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
      * @param lineWidth 
      */
     public void setLineWidth(float lineWidth) {
+        if (!sandbox && lineWidth != this.lineWidth) {
+            AlcHistory.lineWidthChanged(this.lineWidth, lineWidth);
+        }
         this.lineWidth = lineWidth;
         if (!sandbox) {
             AlcSongs.get().lineWidth(lineWidth);

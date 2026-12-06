@@ -450,7 +450,13 @@ public class AlcToolBar extends AlcAbstractToolBar implements AlcConstants{
         if (styleButton != null) {
             styleButton.setSelected(Alchemy.canvas.getStyle() == STYLE_FILL);
         }
+        if (underOverRef != null && underOverRef.isSelected() != Alchemy.canvas.getDrawUnder()) {
+            underOverRef.setSelected(Alchemy.canvas.getDrawUnder());
+            underOverRef.setText(getS(Alchemy.canvas.getDrawUnder() ? "underTitle" : "overTitle"));
+        }
     }
+
+    private AlcToggleButton underOverRef;
 
     private AlcToggleButton songsButton;
     private boolean songsBusy;
@@ -1234,6 +1240,7 @@ public class AlcToolBar extends AlcAbstractToolBar implements AlcConstants{
             }
         };
         underOverButton.setAction(underOverAction);
+        underOverRef = underOverButton;
         underOverButton.setup(underOverTitle, getS("underOverDescription"), AlcUtil.getUrlPath("underOver.png"));
 
         // Hack here to make the sizes the same
