@@ -25,7 +25,7 @@ final class AlcStatus extends JPanel {
     private final JLabel bpm = item("BPM --", "Tempo heard by Audio (turn Audio on to follow the music)");
     private final JLabel fps = item("FPS --", "Frames drawn per second on screen");
     private final JLabel ms = item("-- ms", "Time to draw one frame. 16.7 ms is the budget for 60 frames/s");
-    private final JLabel strokes = item("Strokes --", "Strokes on the canvas, and the Layers limit when it is on");
+    private final JLabel strokes = item("Strokes --", "Strokes on the canvas, and the stroke limit (Performance) when it is on");
     private final JLabel mem = item("Mem --", "Memory Kinseam is using, out of what Java allows it");
 
     AlcStatus() {

@@ -1521,8 +1521,8 @@ public class AlcToolBar extends AlcAbstractToolBar implements AlcConstants{
                 layersPanel.open();
             }
         });
-        layersButton.setup("Layers", "Stroke limit: keep only the newest 35-350 strokes, deleting the oldest",
-                AlcUtil.getUrlPath("layers.png"));
+        layersButton.setup("Performance", "Visual Performance: frame rate, graphics card, processor cores and the stroke limit",
+                AlcUtil.getUrlPath("performance.png"));
         toolBar.add(layersButton);
         AlcToolHighlight.watch(layersButton, new AlcToolHighlight.Test() {
 

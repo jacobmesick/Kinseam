@@ -32,7 +32,7 @@ final class AlcLayersPanel extends JDialog {
     private final JLabel gpuStatus = new JLabel();
 
     AlcLayersPanel(java.awt.Frame owner) {
-        super(owner, "Layers - stroke limit", false);
+        super(owner, "Visual Performance", false);
         AlcWindowMemory.remember(this, "layers");
         final AlcLayerLimit lim = AlcLayerLimit.get();
 
@@ -62,6 +62,10 @@ final class AlcLayersPanel extends JDialog {
 
         JPanel text = new JPanel();
         text.setLayout(new BoxLayout(text, BoxLayout.PAGE_AXIS));
+        JLabel limitTitle = new JLabel("Stroke limit");
+        limitTitle.setFont(limitTitle.getFont().deriveFont(java.awt.Font.BOLD));
+        text.add(limitTitle);
+        text.add(Box.createVerticalStrut(4));
         text.add(new JLabel("<html>When the canvas holds more strokes than this, the oldest<br>"
                 + "(lowest) ones are deleted as you draw - an endless canvas<br>"
                 + "for live shows that keeps the computer running smoothly.<br>"
