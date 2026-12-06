@@ -720,6 +720,16 @@ class AlcMenuBar extends JMenuBar implements AlcConstants {
         AlcMenuItem keyboardShortcutsItem = new AlcMenuItem(keyboardShortcutsAction);
         keyboardShortcutsItem.setup(getS("keyboardShortcutsTitle"));
         settingsMenu.add(keyboardShortcutsItem);
+        // Kinseam: every MIDI mapping, and a MIDI monitor
+        AlcMenuItem midiItem = new AlcMenuItem(new AbstractAction() {
+
+            public void actionPerformed(ActionEvent e) {
+                Alchemy.shortcuts.showMidi();
+            }
+        });
+        midiItem.setup("MIDI Controls...");
+        midiItem.setToolTipText("See, add, edit and delete what your MIDI knobs, faders and pads control");
+        settingsMenu.add(midiItem);
 
         if (Alchemy.OS != OS_MAC) {
             // Options

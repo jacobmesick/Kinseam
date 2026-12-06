@@ -153,14 +153,58 @@ class AlcShortcuts extends JDialog implements AlcConstants {
             }
         });
 
-        this.getContentPane().add(masterPanel);
+        // Kinseam: keyboard shortcuts and MIDI mappings side by side
+        tabs = new javax.swing.JTabbedPane();
+        tabs.addTab("Keyboard", masterPanel);
+        tabs.addTab("MIDI", midiTab());
+        tabs.addChangeListener(new javax.swing.event.ChangeListener() {
+
+            public void stateChanged(javax.swing.event.ChangeEvent e) {
+                if (tabs.getSelectedIndex() == 1 && midiPanel != null) {
+                    midiPanel.reload();
+                }
+            }
+        });
+        this.setTitle("Keyboard & MIDI");
+        this.getContentPane().add(tabs);
         this.pack();
+        this.setSize(Math.max(getWidth(), 820), Math.max(getHeight(), 600));
     //this.setResizable(false);
     //okButton.requestFocus();
     }
 
+    private javax.swing.JTabbedPane tabs;
+    private AlcMidiPanel midiPanel;
+
+    /** The MIDI tab, made when first needed (it opens the MIDI controllers) */
+    private JPanel midiTab() {
+        final JPanel holder = new JPanel(new java.awt.BorderLayout());
+        holder.addHierarchyListener(new java.awt.event.HierarchyListener() {
+
+            public void hierarchyChanged(java.awt.event.HierarchyEvent e) {
+                if (holder.isShowing() && midiPanel == null) {
+                    midiPanel = new AlcMidiPanel();
+                    holder.add(midiPanel);
+                    holder.revalidate();
+                }
+            }
+        });
+        return holder;
+    }
+
+    /** Open on the MIDI tab */
+    void showMidi() {
+        if (tabs != null) {
+            tabs.setSelectedIndex(1);
+        }
+        showWindow();
+    }
+
     /** Show and centre the shorcut window */
     void showWindow() {
+        if (tabs != null && tabs.getSelectedIndex() == 1 && midiPanel != null) {
+            midiPanel.reload();
+        }
         Point loc = AlcUtil.calculateCenter(this);
         this.setLocation(loc.x, loc.y);
         this.setVisible(true);

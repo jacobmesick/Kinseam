@@ -50,6 +50,69 @@ public final class AlcMidiMap {
     /** key -> live components */
     private final Map<String, List<Component>> components = new ConcurrentHashMap<String, List<Component>>();
     private final int[] lastValue = new int[AlcMidi.CC + 128];
+    /** Kinseam: where a mapping listens - channel (0 = any) and controller ("" = any) */
+    private final Preferences sourcePrefs = Preferences.userRoot().node("org/alchemy/midimap-source");
+    private final Map<String, Object[]> sources = new ConcurrentHashMap<String, Object[]>();
+
+    /** {channel (0 any), controller ("" any)} for a mapping */
+    public Object[] getSource(String key) {
+        Object[] s = sources.get(key);
+        return s == null ? new Object[]{0, ""} : s;
+    }
+
+    /** Every mapping: key -> control id */
+    public Map<String, Integer> allBindings() {
+        return new java.util.TreeMap<String, Integer>(bindings);
+    }
+
+    /** The controls Kinseam knows right now (brush controls appear once a brush has been used) */
+    public java.util.Set<String> knownControls() {
+        return new java.util.TreeSet<String>(components.keySet());
+    }
+
+    /** Map a control to a knob / pad, only from one channel and controller if given */
+    public void bind(String key, int id, int channel, String device) {
+        String dev = device == null ? "" : device;
+        // free the knob from anything else it drove - on the same controller and channel
+        for (Map.Entry<String, Integer> en : bindings.entrySet()) {
+            if (en.getValue() == id && !en.getKey().equals(key)) {
+                Object[] o = getSource(en.getKey());
+                int och = (Integer) o[0];
+                String odev = (String) o[1];
+                boolean overlap = (och <= 0 || channel <= 0 || och == channel)
+                        && (odev.length() == 0 || dev.length() == 0 || odev.equals(dev));
+                if (overlap) {
+                    unbind(en.getKey());
+                    refreshTips(en.getKey());
+                }
+            }
+        }
+        bindings.put(key, id);
+        prefs.putInt(key, id);
+        setSource(key, channel, dev);
+        refreshTips(key);
+        AlcMidi.get().use();
+    }
+
+    private void setSource(String key, int channel, String device) {
+        if (channel <= 0 && (device == null || device.length() == 0)) {
+            sources.remove(key);
+            sourcePrefs.remove(key);
+        } else {
+            sources.put(key, new Object[]{channel, device == null ? "" : device});
+            sourcePrefs.put(key, channel + "|" + (device == null ? "" : device));
+        }
+    }
+
+    private boolean matches(String key, int channel, String device) {
+        Object[] s = sources.get(key);
+        if (s == null) {
+            return true;
+        }
+        int ch = (Integer) s[0];
+        String dev = (String) s[1];
+        return (ch <= 0 || ch == channel) && (dev.length() == 0 || dev.equals(device));
+    }
 
     private AlcMidiMap() {
         AlcRenames.migrate();   // mappings of renamed brushes move to the new name first
@@ -62,13 +125,25 @@ public final class AlcMidiMap {
             }
         } catch (Exception ex) {
         }
+        try {
+            for (String k : sourcePrefs.keys()) {
+                String v = sourcePrefs.get(k, "");
+                int bar = v.indexOf('|');
+                if (bar > 0) {
+                    sources.put(k, new Object[]{Integer.parseInt(v.substring(0, bar)), v.substring(bar + 1)});
+                }
+            }
+        } catch (Exception ex) {
+        }
         AlcMidi.get().addListener(new AlcMidi.Listener() {
 
             public void control(final int id, final int value) {
+                final int ch = AlcMidi.get().lastChannel();
+                final String dev = AlcMidi.get().lastDevice();
                 SwingUtilities.invokeLater(new Runnable() {
 
                     public void run() {
-                        handle(id, value);
+                        handle(id, value, ch, dev);
                     }
                 });
             }
@@ -177,10 +252,13 @@ public final class AlcMidiMap {
         AlcMidi.get().learnNext(new AlcMidi.Listener() {
 
             public void control(final int id, int value) {
+                // learned from this controller and channel: only they drive it
+                final int ch = AlcMidi.get().lastChannel();
+                final String dev = AlcMidi.get().lastDevice();
                 SwingUtilities.invokeLater(new Runnable() {
 
                     public void run() {
-                        bind(key, id);
+                        bind(key, id, ch, dev);
                         refreshTips(key);
                         toast(near, key.substring(key.indexOf('/') + 1) + " = MIDI " + AlcMidi.describe(id));
                     }
@@ -206,6 +284,8 @@ public final class AlcMidiMap {
     public void unbind(String key) {
         bindings.remove(key);
         prefs.remove(key);
+        sources.remove(key);
+        sourcePrefs.remove(key);
     }
 
     public Integer getBinding(String key) {
@@ -223,7 +303,7 @@ public final class AlcMidiMap {
 
     // ------------------------------------------------------- MIDI in
 
-    private void handle(int id, int value) {
+    private void handle(int id, int value, int channel, String device) {
         int prev = lastValue[id];
         lastValue[id] = value;
         for (Map.Entry<String, Integer> en : bindings.entrySet()) {
@@ -231,6 +311,9 @@ public final class AlcMidiMap {
                 continue;
             }
             String key = en.getKey();
+            if (!matches(key, channel, device)) {
+                continue;
+            }
             if (key.startsWith(AlcPresets.MIDI_PREFIX)) {
                 if (value > 0 && prev == 0 || id < AlcMidi.CC && value > 0) {
                     AlcPresets.loadFromKey(key.substring(AlcPresets.MIDI_PREFIX.length()));

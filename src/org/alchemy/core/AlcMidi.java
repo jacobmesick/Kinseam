@@ -35,6 +35,17 @@ public final class AlcMidi {
     }
 
     public static final int CC = 1000;
+
+    /** Kinseam: sees every message with where it came from (MIDI thread) - the MIDI monitor */
+    public interface Monitor {
+
+        void message(String device, int channel, int id, int value);
+    }
+    private final List<Monitor> monitors = new CopyOnWriteArrayList<Monitor>();
+    /** Channel (1-16) and controller of the message being handled right now */
+    private volatile int lastChannel = 0;
+    private volatile String lastDevice = "";
+    private final List<String> deviceNames = new CopyOnWriteArrayList<String>();
     private static final AlcMidi INSTANCE = new AlcMidi();
 
     public static AlcMidi get() {
@@ -62,16 +73,20 @@ public final class AlcMidi {
                     continue;
                 }
                 d.open();
+                final String name = info.getName();
                 d.getTransmitter().setReceiver(new Receiver() {
 
                     public void send(MidiMessage m, long t) {
-                        receive(m);
+                        receive(m, name);
                     }
 
                     public void close() {
                     }
                 });
                 devices.add(d);
+                if (!deviceNames.contains(info.getName())) {
+                    deviceNames.add(info.getName());
+                }
             } catch (Exception ex) {
                 // busy or unavailable
             }
@@ -88,11 +103,35 @@ public final class AlcMidi {
             }
         }
         devices.clear();
+        deviceNames.clear();
         status = "Off";
     }
 
     public String getStatus() {
         return status;
+    }
+
+    public void addMonitor(Monitor m) {
+        monitors.add(m);
+    }
+
+    public void removeMonitor(Monitor m) {
+        monitors.remove(m);
+    }
+
+    /** Names of the MIDI controllers that are open */
+    public List<String> getDeviceNames() {
+        return new ArrayList<String>(deviceNames);
+    }
+
+    /** Channel 1-16 of the message being handled (inside a listener), 0 if unknown */
+    public int lastChannel() {
+        return lastChannel;
+    }
+
+    /** Controller name of the message being handled (inside a listener) */
+    public String lastDevice() {
+        return lastDevice;
     }
 
     public void addListener(Listener l) {
@@ -125,11 +164,13 @@ public final class AlcMidi {
         return id >= CC ? "CC " + (id - CC) : "note " + id;
     }
 
-    private void receive(MidiMessage m) {
+    private void receive(MidiMessage m, String device) {
         if (!(m instanceof ShortMessage)) {
             return;
         }
         ShortMessage s = (ShortMessage) m;
+        lastChannel = s.getChannel() + 1;
+        lastDevice = device;
         int id, value;
         switch (s.getCommand()) {
             case ShortMessage.NOTE_ON:
@@ -148,6 +189,12 @@ public final class AlcMidi {
                 return;
         }
         values[id] = value;
+        for (Monitor mo : monitors) {
+            try {
+                mo.message(device, s.getChannel() + 1, id, value);
+            } catch (Exception ex) {
+            }
+        }
         Listener l = learner;
         if (l != null && value > 0) {
             learner = null;
