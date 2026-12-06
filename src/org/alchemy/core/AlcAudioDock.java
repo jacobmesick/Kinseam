@@ -599,6 +599,8 @@ final class AlcAudioDock extends JDialog implements AlcConstants {
                     dockEdit = false;
                 }
             });
+            AlcMidiMap.get().menuFor(music, mu.musicControl());
+            undoCheck(music, "Music");
             brushBox.add(left(music));
             brushBox.add(gap(4));
             brushBox.add(left(dim("Listens to")));
@@ -613,12 +615,34 @@ final class AlcAudioDock extends JDialog implements AlcConstants {
                 p.setMargin(new Insets(2, 8, 2, 8));
                 p.setSelected(mu.getListen() == i);
                 p.setToolTipText(i == 0 ? "Bass and kicks together" : "Move with the " + AlcMusic.LISTEN[i] + " band");
+                final int[] before = {mu.getListen()};
+                p.addMouseListener(new java.awt.event.MouseAdapter() {
+
+                    @Override
+                    public void mousePressed(java.awt.event.MouseEvent e) {
+                        before[0] = mu.getListen();
+                    }
+                });
                 p.addActionListener(new ActionListener() {
 
                     public void actionPerformed(ActionEvent e) {
                         dockEdit = true;
                         mu.setListen(idx);
                         dockEdit = false;
+                        final int b = before[0];
+                        if (b != idx && !AlcHistory.isApplying()) {
+                            AlcHistory.setting("Listens to", new Runnable() {
+
+                                public void run() {
+                                    mu.setListen(b);
+                                }
+                            }, new Runnable() {
+
+                                public void run() {
+                                    mu.setListen(idx);
+                                }
+                            });
+                        }
                     }
                 });
                 group.add(p);
@@ -639,37 +663,38 @@ final class AlcAudioDock extends JDialog implements AlcConstants {
                     dockEdit = false;
                 }
             });
+            undoCombo(timing, "Timing");
             timingRow.add(dim("Timing"), BorderLayout.WEST);
             timingRow.add(timing, BorderLayout.CENTER);
             brushBox.add(gap(4));
             brushBox.add(full(timingRow));
-            addSlider(brushBox, "React", "How strongly the strokes move with the music", mu.getReact(), new AlcSubControls.Setter() {
+            linkSlider(mu.reactControl(), addSlider(brushBox, "React", "How strongly the strokes move with the music", mu.getReact(), new AlcSubControls.Setter() {
 
                 public void set(int v) {
                     dockEdit = true;
                     mu.setReact(v);
                     dockEdit = false;
                 }
-            });
+            }));
             final JPanel more = new JPanel();
             more.setLayout(new BoxLayout(more, BoxLayout.PAGE_AXIS));
             more.setOpaque(false);
-            addSlider(more, "Swell", "How much each hit makes the strokes grow", mu.getSwell(), new AlcSubControls.Setter() {
+            linkSlider(mu.swellControl(), addSlider(more, "Swell", "How much each hit makes the strokes grow", mu.getSwell(), new AlcSubControls.Setter() {
 
                 public void set(int v) {
                     dockEdit = true;
                     mu.setSwell(v);
                     dockEdit = false;
                 }
-            });
-            addSlider(more, "Ripple", "How much the sound wave ripples along the strokes", mu.getRipple(), new AlcSubControls.Setter() {
+            }));
+            linkSlider(mu.rippleControl(), addSlider(more, "Ripple", "How much the sound wave ripples along the strokes", mu.getRipple(), new AlcSubControls.Setter() {
 
                 public void set(int v) {
                     dockEdit = true;
                     mu.setRipple(v);
                     dockEdit = false;
                 }
-            });
+            }));
             final JCheckBox moreBox = new JCheckBox("More", PREFS.getBoolean("more", false));
             moreBox.setFont(FONT_SMALL);
             moreBox.setOpaque(false);
@@ -807,6 +832,8 @@ final class AlcAudioDock extends JDialog implements AlcConstants {
                     orig.removeChangeListener(follow);
                 }
             });
+            AlcMidiMap.get().menuFor(s, orig);
+            undoSlider(s, name);
             to.add(left(l));
             to.add(full(s));
             return true;
@@ -823,7 +850,13 @@ final class AlcAudioDock extends JDialog implements AlcConstants {
                 public void actionPerformed(ActionEvent e) {
                     if (orig.isSelected() != box.isSelected()) {
                         // a click, so the brush hears about it exactly as from its own button
-                        orig.doClick(0);
+                        // (this panel's box records the undo step, not the hidden button too)
+                        AlcHistory.quietly(new Runnable() {
+
+                            public void run() {
+                                orig.doClick(0);
+                            }
+                        });
                     }
                     box.setSelected(orig.isSelected());
                 }
@@ -841,6 +874,8 @@ final class AlcAudioDock extends JDialog implements AlcConstants {
                     orig.removeItemListener(follow);
                 }
             });
+            AlcMidiMap.get().menuFor(box, orig);
+            undoCheck(box, orig.getText());
             to.add(left(box));
             return true;
         }
@@ -857,6 +892,7 @@ final class AlcAudioDock extends JDialog implements AlcConstants {
             });
             box.setFont(FONT_SMALL);
             box.setToolTipText(orig.getToolTipText());
+            undoCombo(box, orig.getTitle());
             JPanel row = new JPanel(new BorderLayout(6, 0));
             row.setOpaque(false);
             row.add(dim(orig.getTitle()), BorderLayout.WEST);
@@ -869,7 +905,7 @@ final class AlcAudioDock extends JDialog implements AlcConstants {
         return false;
     }
 
-    private void addSlider(JPanel to, final String name, String tip, int value, final AlcSubControls.Setter setter) {
+    private JSlider addSlider(JPanel to, final String name, String tip, int value, final AlcSubControls.Setter setter) {
         final JLabel l = dim(name + " " + value);
         final JSlider s = slider(0, 100, value);
         s.setToolTipText(tip);
@@ -882,6 +918,120 @@ final class AlcAudioDock extends JDialog implements AlcConstants {
         });
         to.add(left(l));
         to.add(full(s));
+        return s;
+    }
+
+    // ---- Kinseam: the controls here learn MIDI for the brush's own controls and are undo steps
+
+    private void linkSlider(Component original, JSlider s) {
+        if (original != null) {
+            AlcMidiMap.get().menuFor(s, original);
+        }
+        undoSlider(s, original instanceof AlcSubSlider ? ((AlcSubSlider) original).getTitle() : "Music");
+    }
+
+    private static void undoSlider(final JSlider s, final String name) {
+        s.addMouseListener(new java.awt.event.MouseAdapter() {
+
+            private int before;
+
+            @Override
+            public void mousePressed(java.awt.event.MouseEvent e) {
+                before = s.getValue();
+            }
+
+            @Override
+            public void mouseReleased(java.awt.event.MouseEvent e) {
+                final int b = before;
+                SwingUtilities.invokeLater(new Runnable() {
+
+                    public void run() {
+                        final int a = s.getValue();
+                        if (a != b && !AlcHistory.isApplying()) {
+                            AlcHistory.setting(name, new Runnable() {
+
+                                public void run() {
+                                    s.setValue(b);
+                                }
+                            }, new Runnable() {
+
+                                public void run() {
+                                    s.setValue(a);
+                                }
+                            });
+                        }
+                    }
+                });
+            }
+        });
+    }
+
+    private static void undoCheck(final AbstractButton box, final String name) {
+        box.addActionListener(new ActionListener() {
+
+            public void actionPerformed(ActionEvent e) {
+                if (AlcHistory.isApplying()) {
+                    return;
+                }
+                final boolean now = box.isSelected();
+                AlcHistory.setting(name, new Runnable() {
+
+                    public void run() {
+                        if (box.isSelected() == now) {
+                            box.doClick(0);
+                        }
+                    }
+                }, new Runnable() {
+
+                    public void run() {
+                        if (box.isSelected() != now) {
+                            box.doClick(0);
+                        }
+                    }
+                });
+            }
+        });
+    }
+
+    private static void undoCombo(final JComboBox box, final String name) {
+        box.addPopupMenuListener(new javax.swing.event.PopupMenuListener() {
+
+            private int before;
+
+            public void popupMenuWillBecomeVisible(javax.swing.event.PopupMenuEvent e) {
+                before = box.getSelectedIndex();
+            }
+
+            public void popupMenuWillBecomeInvisible(javax.swing.event.PopupMenuEvent e) {
+                final int b = before;
+                SwingUtilities.invokeLater(new Runnable() {
+
+                    public void run() {
+                        final int a = box.getSelectedIndex();
+                        if (a != b && b >= 0 && !AlcHistory.isApplying()) {
+                            AlcHistory.setting(name, new Runnable() {
+
+                                public void run() {
+                                    if (b < box.getItemCount()) {
+                                        box.setSelectedIndex(b);
+                                    }
+                                }
+                            }, new Runnable() {
+
+                                public void run() {
+                                    if (a < box.getItemCount()) {
+                                        box.setSelectedIndex(a);
+                                    }
+                                }
+                            });
+                        }
+                    }
+                });
+            }
+
+            public void popupMenuCanceled(javax.swing.event.PopupMenuEvent e) {
+            }
+        });
     }
 
     // ---------------------------------------------------------------- spectrum and lanes

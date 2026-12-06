@@ -166,6 +166,26 @@ public class AlcToolBarSubSection {
      * @param comp  The component to add
      */
     public void add(Component comp) {
+        // Kinseam: a brush's music settings live in the Audio panel (This Brush) - here they
+        // stay hidden (MIDI, presets and songs still use them) and one button opens that panel
+        if (isAudioControl(comp)) {
+            comp.setVisible(false);
+            if (!audioButtonAdded) {
+                audioButtonAdded = true;
+                AlcSubButton open = new AlcSubButton("Music settings...", null);
+                open.setToolTipText("This brush's music settings are in the Audio panel (This Brush)");
+                open.addActionListener(new ActionListener() {
+
+                    public void actionPerformed(ActionEvent e) {
+                        if (Alchemy.toolBar instanceof AlcToolBar) {
+                            ((AlcToolBar) Alchemy.toolBar).audioDock().open();
+                        }
+                    }
+                });
+                controls.add(open);
+                contentPanel.add(open);
+            }
+        }
         controls.add(comp);
         contentPanel.add(comp);
         if (AlcPreviewSandbox.current == null) {
@@ -173,6 +193,30 @@ public class AlcToolBarSubSection {
             watchForSongs(comp);
         }
         contentWidth = contentPanel.getLayout().preferredLayoutSize(contentPanel).width;
+    }
+
+    private boolean audioButtonAdded;
+
+    private boolean isAudioControl(Component comp) {
+        if (comp instanceof javax.swing.JComponent
+                && Boolean.TRUE.equals(((javax.swing.JComponent) comp).getClientProperty("kinAudio"))) {
+            return true;
+        }
+        AlcAudioMap.Entry entry = AlcAudioMap.of(module);
+        if (entry == null) {
+            return false;
+        }
+        for (String n : entry.main) {
+            if (AlcAudioMap.matches(comp, n)) {
+                return true;
+            }
+        }
+        for (String n : entry.more) {
+            if (AlcAudioMap.matches(comp, n)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** Kinseam Songs: report every change of this control to the recorder */

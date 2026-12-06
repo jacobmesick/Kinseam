@@ -186,6 +186,17 @@ final class AlcHistory {
         }
     }
 
+    /** Run something without it adding its own undo step (the caller records one) */
+    static void quietly(Runnable r) {
+        boolean was = applying;
+        applying = true;
+        try {
+            r.run();
+        } finally {
+            applying = was;
+        }
+    }
+
     /** True while undo or redo is putting something back - controls don't record that */
     static boolean isApplying() {
         return applying;

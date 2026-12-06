@@ -170,6 +170,46 @@ public final class AlcMidiMap {
         return null;
     }
 
+    /** Kinseam: the key a brush control was registered under, or null */
+    String keyOf(Component original) {
+        for (java.util.Map.Entry<String, List<Component>> e : components.entrySet()) {
+            if (e.getValue().contains(original)) {
+                return e.getKey();
+            }
+        }
+        return null;
+    }
+
+    /** Kinseam: right-click on a stand-in (the Audio panel's copy) learns MIDI for the brush's own control */
+    void menuFor(final Component standIn, Component original) {
+        final String key = keyOf(original);
+        if (key == null) {
+            return;
+        }
+        MouseAdapter right = new MouseAdapter() {
+
+            @Override
+            public void mousePressed(MouseEvent e) {
+                if (e.isPopupTrigger() || SwingUtilities.isRightMouseButton(e)) {
+                    showMenu(key, standIn, e);
+                }
+            }
+        };
+        standIn.addMouseListener(right);
+        if (standIn instanceof java.awt.Container) {
+            for (Component child : ((java.awt.Container) standIn).getComponents()) {
+                child.addMouseListener(right);
+            }
+        }
+        if (standIn instanceof javax.swing.JComponent) {
+            javax.swing.JComponent j = (javax.swing.JComponent) standIn;
+            Integer id = bindings.get(key);
+            String base = j.getToolTipText() == null ? "" : j.getToolTipText();
+            String midi = id == null ? "right-click to learn MIDI" : "MIDI " + AlcMidi.describe(id);
+            j.setToolTipText(base.length() == 0 ? midi : base + "  (" + midi + ")");
+        }
+    }
+
     /** Called for every control added to a sub-toolbar section. */
     void register(String module, final Component c) {
         final String key = key(module, c);

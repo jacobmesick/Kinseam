@@ -413,6 +413,7 @@ public final class AlcMusic {
                 setOn(v == 1);
             }
         });
+        musicBtn.putClientProperty("kinAudio", Boolean.TRUE);
         section.add(musicBtn);
         listenBox = new AlcSubComboBox("Listen");
         for (String l : LISTEN) {
@@ -428,6 +429,7 @@ public final class AlcMusic {
                 }
             }
         });
+        listenBox.putClientProperty("kinAudio", Boolean.TRUE);
         section.add(listenBox);
         timingBox = new AlcSubComboBox("Timing");
         for (String d : AlcAudioClock.DIVISIONS) {
@@ -443,6 +445,7 @@ public final class AlcMusic {
                 }
             }
         });
+        timingBox.putClientProperty("kinAudio", Boolean.TRUE);
         section.add(timingBox);
         reactSlider = AlcSubControls.slider("React", "How strongly the strokes move with the music", 0, 100, react, new AlcSubControls.Setter() {
 
@@ -450,6 +453,7 @@ public final class AlcMusic {
                 setReact(v);
             }
         });
+        reactSlider.putClientProperty("kinAudio", Boolean.TRUE);
         section.add(reactSlider);
         swellSlider = AlcSubControls.slider("Swell", "How much each hit makes the strokes grow", 0, 100, swellAmt, new AlcSubControls.Setter() {
 
@@ -457,6 +461,7 @@ public final class AlcMusic {
                 setSwell(v);
             }
         });
+        swellSlider.putClientProperty("kinAudio", Boolean.TRUE);
         section.add(swellSlider);
         rippleSlider = AlcSubControls.slider("Ripple", "How much the sound wave ripples along the strokes", 0, 100, rippleAmt, new AlcSubControls.Setter() {
 
@@ -464,10 +469,31 @@ public final class AlcMusic {
                 setRipple(v);
             }
         });
+        rippleSlider.putClientProperty("kinAudio", Boolean.TRUE);
         section.add(rippleSlider);
     }
 
     // Kinseam: the brush-panel controls, kept in step with the Audio panel
+    AlcSubToggleButton musicControl() {
+        return musicBtn;
+    }
+
+    AlcSubComboBox timingControl() {
+        return timingBox;
+    }
+
+    AlcSubSlider reactControl() {
+        return reactSlider;
+    }
+
+    AlcSubSlider swellControl() {
+        return swellSlider;
+    }
+
+    AlcSubSlider rippleControl() {
+        return rippleSlider;
+    }
+
     private AlcSubToggleButton musicBtn;
     private AlcSubComboBox listenBox, timingBox;
     private AlcSubSlider reactSlider, swellSlider, rippleSlider;
