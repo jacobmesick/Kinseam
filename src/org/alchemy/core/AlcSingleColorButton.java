@@ -174,6 +174,26 @@ class AlcSingleColorButton extends JComponent implements MouseListener, AlcPopup
     public void mouseReleased(MouseEvent e) {
     }
 
+    /** Kinseam: open the colour picker beside another control (the Color Puck) */
+    void showPickerBeside(Component c) {
+        refresh();
+        Dimension size = lClickMenu.getPreferredSize();
+        int x = c.getWidth() + 6, y = 0;
+        try {
+            java.awt.Point on = c.getLocationOnScreen();
+            java.awt.Rectangle screen = c.getGraphicsConfiguration().getBounds();
+            if (on.x + x + size.width > screen.x + screen.width) {
+                x = -size.width - 6;
+            }
+            if (on.y + size.height > screen.y + screen.height) {
+                y = screen.y + screen.height - on.y - size.height;
+            }
+        } catch (Exception ex) {
+            // not on screen yet
+        }
+        lClickMenu.show(c, x, y);
+    }
+
     /**
      * Kinseam: open the menu below the button, or above it when the button sits low on the
      * screen (the colour bar along the bottom). Otherwise Java slides the menu up over the

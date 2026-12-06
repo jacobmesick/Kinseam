@@ -33,6 +33,18 @@ import javax.swing.*;
  */
 class AlcMenuBar extends JMenuBar implements AlcConstants {
 
+    /** Kinseam: the View menu's puck items (kept in step when a puck is closed on screen) */
+    private static final AlcCheckBoxMenuItem[] PUCK_ITEMS = new AlcCheckBoxMenuItem[2];
+
+    static void refreshPuckItems() {
+        for (int k = 0; k < 2; k++) {
+            if (PUCK_ITEMS[k] != null) {
+                PUCK_ITEMS[k].setSelected(AlcPuck.isShown(k));
+            }
+        }
+    }
+
+
     private final static int height = 27;
     private File platformAppDir;
     private PrinterJob printer = null;
@@ -291,6 +303,22 @@ class AlcMenuBar extends JMenuBar implements AlcConstants {
         });
         paletteItem.setup("Colour Palette...");
         viewMenu.add(paletteItem);
+
+        // Kinseam: Sketchbook-style pucks
+        for (int k = 0; k < 2; k++) {
+            final int kind = k;
+            final AlcCheckBoxMenuItem item = new AlcCheckBoxMenuItem();
+            item.setAction(new AbstractAction() {
+
+                public void actionPerformed(ActionEvent e) {
+                    AlcPuck.setShown(kind, item.isSelected());
+                }
+            });
+            item.setup(kind == AlcPuck.BRUSH ? "Brush Puck" : "Color Puck");
+            item.setSelected(AlcPuck.isShown(kind));
+            PUCK_ITEMS[kind] = item;
+            viewMenu.add(item);
+        }
 
         // Kinseam: Fit Window or a fixed canvas size (e.g. 1920 x 1080 to match Resolume)
         viewMenu.add(AlcCanvasSize.menu());

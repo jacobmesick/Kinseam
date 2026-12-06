@@ -106,6 +106,14 @@ public abstract class AlcAbstractToolBar extends JPanel implements AlcConstants 
         return false;
     }
 
+    /** Kinseam: the colour picker beside the Color Puck */
+    void showColorPickerBeside(java.awt.Component c) {
+    }
+
+    /** Kinseam: show or hide the Brushes panel */
+    void toggleBrushPanel() {
+    }
+
     void refreshColorButton() {
     }
 

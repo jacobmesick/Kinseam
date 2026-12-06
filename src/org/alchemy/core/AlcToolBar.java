@@ -2186,6 +2186,16 @@ public class AlcToolBar extends AlcAbstractToolBar implements AlcConstants{
         colorButton.refresh();
     }
 
+    /** Kinseam: the colour picker, opened from the Color Puck */
+    void showColorPickerBeside(java.awt.Component c) {
+        colorButton.showPickerBeside(c);
+    }
+
+    /** Kinseam: the Brushes panel, opened from the Brush Puck */
+    void toggleBrushPanel() {
+        brushPanel().toggle();
+    }
+
     @Override
     void refreshTransparencySlider() {
         transparencySlider.setValue(Alchemy.canvas.getAlpha());
