@@ -84,6 +84,7 @@ class AlcSwatchColorButton extends JComponent implements MouseListener, AlcConst
         colorPanel.revalidate();     
         colorPanelImage = getColorPanelImage();
         colorPanel.repaint();
+        AlcHistory.swatchChanged();
     }
     
     void clear(){

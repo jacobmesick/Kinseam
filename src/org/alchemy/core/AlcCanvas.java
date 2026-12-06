@@ -709,6 +709,7 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
             guideShapes.clear();
             return;
         }
+        AlcHistory.clearing(this);
         AlcSongs.get().cleared();
         AlcLayerLimit.get().cleared();
         shapes.clear();
@@ -1145,6 +1146,7 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
 
             public void run() {
                 colourFirePending = false;
+                AlcHistory.colourChanged();
                 for (Runnable r : colourListeners) {
                     try {
                         r.run();
@@ -1180,6 +1182,9 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
             return;
         }
         AlcSongs.get().background(color);
+        if (bgColor != null && bgColor.getRGB() != color.getRGB()) {
+            AlcHistory.backgroundChanging(bgColor);
+        }
         this.bgColor = new Color(color.getRed(), color.getGreen(), color.getBlue());
         redraw(true);
         rememberColours();
@@ -1337,6 +1342,7 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
     //////////////////////////////////////////////////////////////
     /** Flip the shapes on the canvas horizontally */
     void flipHorizontal(){
+        AlcHistory.flipped(true);
         AffineTransform horizontalReflection = new AffineTransform();
         // Move the reflection into place
         horizontalReflection.translate(this.getWidth(), 0);
@@ -1372,6 +1378,7 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
 
     /** Flip the shapes on the canvas Vertically */
     void flipVertical(){
+        AlcHistory.flipped(false);
         AffineTransform verticalReflection = new AffineTransform();
         // Move the reflection into place
         verticalReflection.translate(0, this.getHeight());
@@ -2499,6 +2506,7 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
     
     public void finishUndoGroup(){
         if(undoDepth>0){Alchemy.toolBar.enableUndo();}
+        AlcHistory.stroke();
         AlcLayerLimit.get().strokeFinished();
 
         int groupSize = shapes.size() - lastShapesSize;
