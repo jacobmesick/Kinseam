@@ -59,7 +59,8 @@ implements AlcConstants {
     private int colourScale = PREFS.getInt("colourScale", scale);    // colour texture size
     private boolean invertOpacity = PREFS.getBoolean("invertOpacity", false);
     private boolean invertColour = PREFS.getBoolean("invertColour", false);
-    private int fillOpacity = PREFS.getInt("fillOpacity", 100);
+    private int strength = PREFS.getInt("strength", 100);          // how much the opacity texture shows
+    private boolean gradient = PREFS.getBoolean("gradient", true);  // colour texture blends your two colours
     private int size = PREFS.getInt("size", 80);
     private int bounce = PREFS.getInt("bounce", 50);
     private int jump = PREFS.getInt("jump", 40);
@@ -71,7 +72,7 @@ implements AlcConstants {
     private int[] opacityTex;
     private int[] colourTex;
     private final List<Fill> fills = new ArrayList<Fill>();
-    private final Map<Integer, Tile> tiles = new HashMap<Integer, Tile>();
+    private final Map<Long, Tile> tiles = new HashMap<Long, Tile>();
     private final int[] alphaLut = new int[256];
     private final int[] rLut = new int[256];
     private final int[] gLut = new int[256];
@@ -350,11 +351,19 @@ implements AlcConstants {
                 redrawAll();
             }
         }));
-        this.subToolBarSection.add((Component)this.slider("Fill Opacity", "How solid the whole fill is, % (on top of the opacity texture)", 0, 100, this.fillOpacity, "fillOpacity", new Store(){
+        this.subToolBarSection.add((Component)this.slider("Opacity Strength", "How much the opacity texture shows: 100% full texture, 0% solid fill", 0, 100, this.strength, "strength", new Store(){
 
             @Override
             public void set(int n) {
-                TextureFill.this.fillOpacity = n;
+                TextureFill.this.strength = n;
+            }
+        }));
+        this.subToolBarSection.add(AlcSubControls.toggle("Gradient", "The colour texture blends from your colour (black areas) to the second colour (white areas) - W swaps them", gradient, new AlcSubControls.Setter() {
+
+            public void set(int v) {
+                gradient = v == 1;
+                PREFS.putBoolean("gradient", gradient);
+                redrawAll();
             }
         }));
         this.subToolBarSection.add((Component)this.slider("Opacity Scale", "Size of the opacity texture on the canvas, % of 512 px", 10, 400, this.scale, "scale", new Store(){
@@ -448,6 +457,8 @@ implements AlcConstants {
         fill.cx = (float)rectangle2D.getCenterX();
         fill.cy = (float)rectangle2D.getCenterY();
         fill.key = canvas.getAlpha() << 24 | color.getRGB() & 0xFFFFFF;
+        fill.end = canvas.getSecondColor().getRGB() & 0xFFFFFF;
+        fill.hasEnd = true;
         this.fills.add(fill);
         while (this.fills.size() > 16) {
             this.bake(this.fills.remove(0));
@@ -609,6 +620,13 @@ implements AlcConstants {
         }
     }
 
+    private static final int NO_END = -1;
+
+    private long tileKey(Fill fill) {
+        int end = gradient && fill.hasEnd ? fill.end : NO_END;
+        return ((long) end << 32) | (fill.key & 0xFFFFFFFFL);
+    }
+
     private void render() {
         tiling();
         float f = (float)this.darken / 100.0f;
@@ -616,10 +634,10 @@ implements AlcConstants {
         float f3 = 1.0f + 2.5f * f * f2;
         float f4 = 1.0f - 0.6f * f * f2;
         float f5 = (float)this.highlight / 100.0f * 0.6f + (float)this.glow / 100.0f * 1.4f * this.envelope;
-        float amount = fillOpacity / 100f;
-        HashSet<Integer> keys = new HashSet<Integer>();
+        float amount = strength / 100f;
+        HashSet<Long> keys = new HashSet<Long>();
         for (Fill fill : this.fills) {
-            keys.add(fill.key);
+            keys.add(tileKey(fill));
         }
         this.tiles.keySet().retainAll(keys);
         int n = (int)Math.floor(this.colourX + this.colourWobble);
@@ -627,24 +645,38 @@ implements AlcConstants {
         int[] op = this.opacityTex;
         int[] col = this.colourTex;
         boolean invO = invertOpacity && op != null, invC = invertColour;
-        for (Integer key : keys) {
-            Tile tile = this.tiles.get(key);
+        for (Long lk : keys) {
+            Tile tile = this.tiles.get(lk);
             if (tile == null) {
                 tile = new Tile();
-                this.tiles.put(key, tile);
+                this.tiles.put(lk, tile);
             }
+            int key = (int) (lk & 0xFFFFFFFFL);
+            int endRgb = (int) (lk >>> 32);
+            boolean grad = endRgb != NO_END && col != null;
             int n3 = key >>> 24 & 0xFF;
             int n4 = key >> 16 & 0xFF;
             int n5 = key >> 8 & 0xFF;
             int n6 = key & 0xFF;
+            int e4 = endRgb >> 16 & 0xFF, e5 = endRgb >> 8 & 0xFF, e6 = endRgb & 0xFF;
             for (int i = 0; i < 256; ++i) {
-                double d = Math.pow((double)i / 255.0, f3) * (double)f4;
-                this.alphaLut[i] = (int)Math.round(Math.min(1.0, d) * n3 * amount);
+                // Opacity Strength: 0% pulls every pixel to solid, 100% is the texture as it is
+                int vi = 255 - Math.round((255 - i) * amount);
+                double d = Math.pow((double)vi / 255.0, f3) * (double)f4;
+                this.alphaLut[i] = (int)Math.round(Math.min(1.0, d) * n3);
                 int c = invC ? 255 - i : i;
-                float f6 = Math.min(1.0f, (float)c / 255.0f * f5);
-                this.rLut[i] = n4 + Math.round((float)(255 - n4) * f6);
-                this.gLut[i] = n5 + Math.round((float)(255 - n5) * f6);
-                this.bLut[i] = n6 + Math.round((float)(255 - n6) * f6);
+                float t = c / 255f;
+                int br = n4, bg = n5, bb = n6;
+                if (grad) {
+                    // black areas: your colour, white areas: the second colour
+                    br = Math.round(n4 + (e4 - n4) * t);
+                    bg = Math.round(n5 + (e5 - n5) * t);
+                    bb = Math.round(n6 + (e6 - n6) * t);
+                }
+                float f6 = Math.min(1.0f, t * f5);
+                this.rLut[i] = br + Math.round((float)(255 - br) * f6);
+                this.gLut[i] = bg + Math.round((float)(255 - bg) * f6);
+                this.bLut[i] = bb + Math.round((float)(255 - bb) * f6);
             }
             if (col == null) {
                 // no colour texture: invert has nothing to swap, the fill stays your colour
@@ -671,7 +703,7 @@ implements AlcConstants {
         }
         float f7 = tileSize * this.bounceNow;
         for (Fill fill : this.fills) {
-            Tile tile = this.tiles.get(fill.key);
+            Tile tile = this.tiles.get(tileKey(fill));
             if (tile == null) continue;
             Rectangle2D.Float float_ = new Rectangle2D.Float(fill.cx + fill.jx - f7 / 2.0f, fill.cy + fill.jy - f7 / 2.0f, f7, f7);
             fill.shape.setTexturePaint((Paint)new TexturePaint(tile.img[tile.front], float_));
@@ -701,6 +733,8 @@ implements AlcConstants {
         float tx;
         float ty;
         int key;
+        int end;          // the second colour when it was drawn (gradient)
+        boolean hasEnd;   // false for fills saved before gradients
 
         private Fill() {
         }
