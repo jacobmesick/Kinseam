@@ -49,16 +49,50 @@ final class AlcPaletteWindow extends JDialog {
         if (instance == null) {
             instance = new AlcPaletteWindow();
         }
-        if (!instance.isVisible()) {
-            AlcWindowMemory.place(instance, "palette", false);
+        if (!instance.isVisible() && !AlcWindowMemory.restore(instance, "palette", false)) {
+            instance.firstPlace();
         }
         instance.setVisible(true);
         instance.toFront();
+        PREFS.putBoolean(AT_START, true);
+        flush();
+    }
+
+    private static final String AT_START = "~openAtStart";
+
+    /** Kinseam: the palette opens with the program, unless it was closed last time */
+    static void startUp() {
+        if (PREFS.getBoolean(AT_START, true)) {
+            if (instance == null) {
+                instance = new AlcPaletteWindow();
+            }
+            instance.setAutoRequestFocus(false);   // keep keyboard focus on the canvas
+            open();
+            instance.setAutoRequestFocus(true);
+        }
+    }
+
+    /** First time ever: the lower-left of the main window, clear of the Brushes panel on the right */
+    private void firstPlace() {
+        Rectangle w = Alchemy.window.getBounds();
+        Dimension d = getSize();
+        int x = w.x + 12;
+        int y = w.y + w.height - d.height - 90;   // above the colour bar
+        setLocation(x, Math.max(w.y + 60, y));
     }
 
     private AlcPaletteWindow() {
         super(Alchemy.window, "Colour Palette", false);
         setDefaultCloseOperation(HIDE_ON_CLOSE);
+        addWindowListener(new WindowAdapter() {
+
+            @Override
+            public void windowClosing(WindowEvent e) {
+                // closed by hand: stay closed next launch (View/toolbar opens it again)
+                PREFS.putBoolean(AT_START, false);
+                flush();
+            }
+        });
         AlcWindowMemory.remember(this, "palette");
         migrateDefault();
         if (PREFS.get(DEFAULT_NAME, null) == null) {
@@ -122,6 +156,29 @@ final class AlcPaletteWindow extends JDialog {
                 }
             }
         }));
+        menu.addSeparator();
+        final JCheckBoxMenuItem atStart = new JCheckBoxMenuItem("Open when Kinseam starts");
+        atStart.setSelected(PREFS.getBoolean(AT_START, true));
+        atStart.addActionListener(new ActionListener() {
+
+            public void actionPerformed(ActionEvent e) {
+                PREFS.putBoolean(AT_START, atStart.isSelected());
+                flush();
+            }
+        });
+        menu.add(atStart);
+        menu.addPopupMenuListener(new javax.swing.event.PopupMenuListener() {
+
+            public void popupMenuWillBecomeVisible(javax.swing.event.PopupMenuEvent e) {
+                atStart.setSelected(PREFS.getBoolean(AT_START, true));
+            }
+
+            public void popupMenuWillBecomeInvisible(javax.swing.event.PopupMenuEvent e) {
+            }
+
+            public void popupMenuCanceled(javax.swing.event.PopupMenuEvent e) {
+            }
+        });
         menu.addSeparator();
         menu.add(item("Reset \"" + DEFAULT_NAME + "\"", new Runnable() {
 
