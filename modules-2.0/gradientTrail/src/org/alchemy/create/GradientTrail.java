@@ -99,6 +99,13 @@ public class GradientTrail extends AlcModule implements AlcConstants {
             }
         });
         createSubToolBarSection();
+        canvas.addColourListener(new Runnable() {
+
+            public void run() {
+                followColours();
+            }
+        });
+        followColours();
         toolBar.addSubToolBarSection(subToolBarSection);
         liveTimer = new AlcClockTimer(50, new ActionListener() {
 
@@ -156,31 +163,58 @@ public class GradientTrail extends AlcModule implements AlcConstants {
         return new ImageIcon(img);
     }
 
+    /** Kinseam: Start is the colour square, End is the second colour beside it (W swaps them) */
+    private void followColours() {
+        Color s = canvas.getColor(), e = canvas.getSecondColor();
+        s = new Color(s.getRed(), s.getGreen(), s.getBlue());
+        e = new Color(e.getRed(), e.getGreen(), e.getBlue());
+        if (s.equals(startColor) && e.equals(endColor)) {
+            return;
+        }
+        startColor = s;
+        endColor = e;
+        if (startButton != null) {
+            startButton.setIcon(swatch(startColor));
+            endButton.setIcon(swatch(endColor));
+        }
+        restyle();
+    }
+
+    private void chooseColour(final boolean start) {
+        Color c = javax.swing.JColorChooser.showDialog(null, start ? "Start colour (the colour square)" : "End colour (the second colour)",
+                start ? startColor : endColor);
+        if (c == null) {
+            return;
+        }
+        if (start) {
+            canvas.setColor(c);
+            canvas.refreshColorButtonRelay();
+        } else {
+            canvas.setSecondColor(c);
+        }
+    }
+
     private void createSubToolBarSection() {
         subToolBarSection = new AlcToolBarSubSection(this);
 
         startButton = new AlcSubButton("Start", null);
         startButton.setIcon(swatch(startColor));
-        startButton.setToolTipText("Set the newest stroke colour to Alchemy's current colour");
+        startButton.setToolTipText("Start: your colour square - click to choose it");
         startButton.addActionListener(new ActionListener() {
 
             public void actionPerformed(ActionEvent e) {
-                startColor = opaque(canvas.getColor());
-                startButton.setIcon(swatch(startColor));
-                restyle();
+                chooseColour(true);
             }
         });
         subToolBarSection.add(startButton);
 
         endButton = new AlcSubButton("End", null);
         endButton.setIcon(swatch(endColor));
-        endButton.setToolTipText("Set the oldest stroke colour to Alchemy's current colour");
+        endButton.setToolTipText("End: the second colour beside the colour square (W swaps) - click to choose it");
         endButton.addActionListener(new ActionListener() {
 
             public void actionPerformed(ActionEvent e) {
-                endColor = opaque(canvas.getColor());
-                endButton.setIcon(swatch(endColor));
-                restyle();
+                chooseColour(false);
             }
         });
         subToolBarSection.add(endButton);

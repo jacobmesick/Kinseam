@@ -1112,9 +1112,48 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
                 Alchemy.toolBar.refreshColorButton();
             }
             rememberColours();
+            fireColourListeners();
         } catch (IllegalArgumentException ex) {
             // Ignore the color out of range exception caused by out of bounds slider settings
         }
+    }
+
+    // ---- Kinseam: the two colours (colour square + second colour) for brushes with Start and End colours
+    private final java.util.List<Runnable> colourListeners = new java.util.concurrent.CopyOnWriteArrayList<Runnable>();
+    private boolean colourFirePending;
+
+    /** The second colour beside the colour square (W swaps them) - brushes use it as their End colour */
+    public Color getSecondColor() {
+        return AlcTwoColour.second();
+    }
+
+    public void setSecondColor(Color c) {
+        AlcTwoColour.setSecond(c);
+    }
+
+    /** Called on the Swing thread, soon after the drawing colour or the second colour changes */
+    public void addColourListener(Runnable r) {
+        colourListeners.add(r);
+    }
+
+    void fireColourListeners() {
+        if (sandbox || colourFirePending) {
+            return;
+        }
+        colourFirePending = true;
+        EventQueue.invokeLater(new Runnable() {
+
+            public void run() {
+                colourFirePending = false;
+                for (Runnable r : colourListeners) {
+                    try {
+                        r.run();
+                    } catch (RuntimeException ex) {
+                        ex.printStackTrace();
+                    }
+                }
+            }
+        });
     }
     
     // relay method to allow modules access to the toolbar color button

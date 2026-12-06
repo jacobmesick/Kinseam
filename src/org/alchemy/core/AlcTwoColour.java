@@ -20,11 +20,12 @@ import javax.swing.*;
 class AlcTwoColour extends JComponent {
 
     private static final Preferences P = Preferences.userRoot().node("org/alchemy/twocolour");
-    private Color second;
+    private static Color second = new Color(P.getInt("rgba", 0xffffffff), true);
+    private static AlcTwoColour instance;
     private int h = 54;
 
     AlcTwoColour() {
-        second = new Color(P.getInt("rgba", 0xffffffff), true);
+        instance = this;
         setOpaque(false);
         setToolTipText("Second colour - click or press W to swap with the colour square, right-click to choose it");
         setBarHeight(60);
@@ -36,9 +37,7 @@ class AlcTwoColour extends JComponent {
                     Color c = JColorChooser.showDialog(AlcTwoColour.this, "Second colour",
                             new Color(second.getRed(), second.getGreen(), second.getBlue()));
                     if (c != null) {
-                        second = new Color(c.getRed(), c.getGreen(), c.getBlue(), second.getAlpha());
-                        save();
-                        repaint();
+                        setSecond(c);
                     }
                 } else if (SwingUtilities.isLeftMouseButton(e)) {
                     swap();
@@ -79,9 +78,26 @@ class AlcTwoColour extends JComponent {
         save();
         repaint();
         Alchemy.toolBar.refreshColorButton();
+        c.fireColourListeners();
     }
 
-    private void save() {
+    static Color second() {
+        return new Color(second.getRed(), second.getGreen(), second.getBlue());
+    }
+
+    /** Set the second colour (keeps its transparency) */
+    static void setSecond(Color c) {
+        second = new Color(c.getRed(), c.getGreen(), c.getBlue(), second.getAlpha());
+        save();
+        if (instance != null) {
+            instance.repaint();
+        }
+        if (Alchemy.canvas != null) {
+            Alchemy.canvas.fireColourListeners();
+        }
+    }
+
+    private static void save() {
         P.putInt("rgba", second.getRGB());
         AlcWindowMemory.flushSoon();
     }
