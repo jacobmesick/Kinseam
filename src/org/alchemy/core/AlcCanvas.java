@@ -621,6 +621,54 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
         }
     }
 
+    // ---- Kinseam: hold Shift while drawing to keep the line straight - across, up/down or at 45 degrees
+    private float anchorX, anchorY;
+    private volatile boolean shiftHeld;
+    private static final int NO_DIR = 99;
+    private int snapDir = NO_DIR;   // the direction is picked once the pen has moved a little, then kept
+
+    /** The point moved onto the nearest of the 8 directions (every 45 degrees) from where the stroke began */
+    private float[] snap(float x, float y) {
+        float dx = x - anchorX, dy = y - anchorY;
+        if (snapDir == NO_DIR) {
+            if (dx * dx + dy * dy < 20 * 20) {
+                return new float[]{anchorX, anchorY};   // not far enough to tell the direction yet
+            }
+            snapDir = (int) Math.round(Math.atan2(dy, dx) / (Math.PI / 4));   // -4..4
+        }
+        int dir = snapDir;
+        float sx = (float) Math.round(Math.cos(dir * Math.PI / 4)), sy = (float) Math.round(Math.sin(dir * Math.PI / 4));
+        if (sx == 0) {
+            return new float[]{anchorX, y};          // straight up or down
+        }
+        if (sy == 0) {
+            return new float[]{x, anchorY};          // straight across
+        }
+        float t = (dx * sx + dy * sy) / 2f;          // 45 degrees
+        return new float[]{anchorX + t * sx, anchorY + t * sy};
+    }
+
+    /** With Shift held, the event the brushes see is moved onto the straight line */
+    private MouseEvent constrain(MouseEvent e) {
+        if (AlcSongs.get().isFeeding() || AlcAutoDraw.get().isReplaying() || !penDown) {
+            return e;
+        }
+        boolean was = shiftHeld;
+        shiftHeld = e.isShiftDown();
+        if (!shiftHeld) {
+            return e;
+        }
+        if (!was) {
+            // Shift pressed part way through: the straight line starts from here
+            anchorX = e.getX();
+            anchorY = e.getY();
+            snapDir = NO_DIR;
+        }
+        float[] c = snap(e.getX(), e.getY());
+        return new MouseEvent(e.getComponent(), e.getID(), e.getWhen(), e.getModifiersEx(),
+                Math.round(c[0]), Math.round(c[1]), e.getClickCount(), e.isPopupTrigger(), e.getButton());
+    }
+
     /** Set the pen location - set internally by pen events */
     private void setPenLocation(PLevelEvent ev) {
         for (PLevel level : ev.levels) {
@@ -2454,6 +2502,11 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
         AlcAutoDraw.get().observe(event);
         setPenLocation(event);
         penDown = true;
+        // Kinseam: Shift-constrained lines start here
+        anchorX = penType == PEN_CURSOR ? event.getX() : penLocation.x;
+        anchorY = penType == PEN_CURSOR ? event.getY() : penLocation.y;
+        shiftHeld = event.isShiftDown();
+        snapDir = NO_DIR;
         if (DEBUG_PEN) {
             System.out.println("[pen] press mouse=" + event.getX() + "," + event.getY() + " pen=" + penLocation.x + "," + penLocation.y
                     + " type=" + penType + " pressure=" + penPressure + " canvas=" + getBounds());
@@ -2596,9 +2649,11 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
             }
             return;
         }
+        event = constrain(event);
         AlcAutoDraw.get().observe(event);
         AlcSongs.get().pen(event, 'R');
         penDown = false;
+        shiftHeld = false;
         if (events) {
             // Pass to the current create module
             if (createEvents) {
@@ -2626,8 +2681,13 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
             }
             return;
         }
+        event = constrain(event);
         AlcAutoDraw.get().observe(event);
         setPenLocation(event);
+        if (shiftHeld) {
+            penLocation.x = event.getX();
+            penLocation.y = event.getY();
+        }
         AlcSongs.get().pen(event, 'D');
         if (events) {
             // Pass to the current create module
@@ -2677,6 +2737,11 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
             if (ev.isMovement()) {
                 // Register the pen location even when the mouse is up
                 setPenLocation(ev);
+                if (penDown && shiftHeld) {
+                    float[] c = snap(penLocation.x, penLocation.y);
+                    penLocation.x = c[0];
+                    penLocation.y = c[1];
+                }
                 penLocationChanged = true;
             }
         }
