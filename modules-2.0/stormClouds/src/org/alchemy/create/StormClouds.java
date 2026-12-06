@@ -334,6 +334,8 @@ public class StormClouds extends AlcModule implements AlcConstants {
 
     // ------------------------------------------------------------ storm
 
+    private long frameNo;
+
     private void animate() {
         long now = System.currentTimeMillis();
         float dt = Math.min(0.05f, (now - lastFrame) / 1000f);
@@ -351,9 +353,14 @@ public class StormClouds extends AlcModule implements AlcConstants {
         float p = storm / 100f;
         boolean changed = false;
         final List<Cloud> todo = new ArrayList<Cloud>();
+        // Kinseam: billowing is slow - a cloud that is only boiling is rebuilt every other frame,
+        // half the clouds on even frames and half on odd, so each frame does half the work
+        frameNo++;
+        int idx = 0;
         Iterator<Cloud> it = live.iterator();
         while (it.hasNext()) {
             Cloud c = it.next();
+            boolean myTurn = ((frameNo + idx++) & 1) == 0;
             if (!on.containsKey(c.shapes[BODY])) {
                 it.remove();
                 continue;
@@ -375,7 +382,7 @@ public class StormClouds extends AlcModule implements AlcConstants {
             }
             // Kinseam: while the last frame is still waiting to be drawn, keep the clock running
             // but don't rebuild the outlines yet (they would be replaced unseen)
-            if ((active || c.dirty) && !canvas.isFramePending()) {
+            if ((active || c.dirty && myTurn) && !canvas.isFramePending()) {
                 todo.add(c);
                 changed = true;
             } else if (active || c.dirty) {
