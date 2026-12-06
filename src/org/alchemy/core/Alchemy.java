@@ -220,7 +220,6 @@ public class Alchemy implements AlcConstants {
                 AlcCanvasStore.startUp();
                 AlcPuck.startUp();
                 AlcMenuBar.refreshPuckItems();
-                AlcPaletteWindow.startUp();
             }
         });
         // Kinseam: back to maximised / full screen if it was, and remember every move from now on
