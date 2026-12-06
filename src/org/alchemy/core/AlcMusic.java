@@ -178,8 +178,21 @@ public final class AlcMusic {
         for (float v : wave) {
             peak = Math.max(peak, Math.abs(v));
         }
-        for (Live l : live) {
-            l.shape.setPath(move(l, grow, ripple, peak));
+        if (wave == null) {
+            wave = new float[0];
+        }
+        // Kinseam: the new outlines are worked out on several cores, then handed over here
+        final float g = grow, rp = ripple, pk = peak;
+        final Live[] ls = live.toArray(new Live[0]);
+        final GeneralPath[] out = new GeneralPath[ls.length];
+        AlcParallel.forEach(ls.length, new java.util.function.IntConsumer() {
+
+            public void accept(int i) {
+                out[i] = move(ls[i], g, rp, pk);
+            }
+        });
+        for (int i = 0; i < ls.length; i++) {
+            ls[i].shape.setPath(out[i]);
         }
         c.requestRedraw();
     }
