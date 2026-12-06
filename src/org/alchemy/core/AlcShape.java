@@ -122,6 +122,8 @@ public class AlcShape implements AlcConstants, Cloneable, Serializable {
     int style;
     /** The Gradient of this shape (if available) */
     private GradientPaint gradientPaint;
+    /** Kinseam: any other paint (Texture Fill's moving textures) - drawn before gradient or colour */
+    private transient Paint texturePaint;
     /** Line Weight if the style is line */
     float lineWidth;
     /** Line smoothing global setting */
@@ -645,6 +647,9 @@ public class AlcShape implements AlcConstants, Cloneable, Serializable {
      * @return  GradientPaint if available else Color
      */
     Paint getPaint() {
+        if (this.texturePaint != null) {
+            return this.texturePaint;
+        }
         if (this.gradientPaint != null) {
             return this.gradientPaint;
         } else {
@@ -714,6 +719,17 @@ public class AlcShape implements AlcConstants, Cloneable, Serializable {
     public void setGradientPaint(GradientPaint gradientPaint) {
         changes++;
         this.gradientPaint = gradientPaint;
+    }
+
+    /** The texture paint, or null */
+    public Paint getTexturePaint() {
+        return texturePaint;
+    }
+
+    /** Paint this shape with any Paint (a texture) instead of its gradient or colour; null to stop */
+    public void setTexturePaint(Paint texturePaint) {
+        changes++;
+        this.texturePaint = texturePaint;
     }
 
     /**

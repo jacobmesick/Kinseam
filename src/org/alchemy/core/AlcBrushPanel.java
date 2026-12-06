@@ -690,6 +690,7 @@ final class AlcBrushPanel extends JDialog implements AlcConstants {
         private int frame;
         // Kinseam live preview: a copy of the brush drawing sample strokes on its own canvas
         private AlcPreviewSandbox box;
+        private java.awt.image.BufferedImage liveImage;
         private long cycleStart;
         private final java.util.Set<String> failed = new java.util.HashSet<String>();
         private boolean live = PREFS.getBoolean("livePreview", true);
@@ -973,15 +974,28 @@ final class AlcBrushPanel extends JDialog implements AlcConstants {
             g2.setColor(new Color(0x0F1613));
             g2.fill(rbox);
             if (box != null) {
+                // drawn into a picture first: texture paints (Texture Fill) can't always go
+                // straight to the screen, and one picture per frame is cheap at this size
+                if (liveImage == null || liveImage.getWidth() != w || liveImage.getHeight() != h) {
+                    liveImage = new java.awt.image.BufferedImage(Math.max(1, w), Math.max(1, h), java.awt.image.BufferedImage.TYPE_INT_ARGB);
+                }
+                Graphics2D gi = liveImage.createGraphics();
+                gi.setComposite(java.awt.AlphaComposite.Clear);
+                gi.fillRect(0, 0, w, h);
+                gi.setComposite(java.awt.AlphaComposite.SrcOver);
+                gi.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                gi.scale(w / (float) box.canvas.getWidth(), h / (float) box.canvas.getHeight());
+                try {
+                    paintLive(gi, box.canvas.shapes);
+                    paintLive(gi, box.canvas.affectShapes);
+                    paintLive(gi, box.canvas.createShapes);
+                } catch (Throwable t) {
+                    // a shape that can't be drawn here: skip this frame
+                }
+                gi.dispose();
                 Shape old = g2.getClip();
                 g2.clip(rbox);
-                java.awt.geom.AffineTransform at = g2.getTransform();
-                g2.translate(x, y);
-                g2.scale(w / (float) box.canvas.getWidth(), h / (float) box.canvas.getHeight());
-                paintLive(g2, box.canvas.shapes);
-                paintLive(g2, box.canvas.affectShapes);
-                paintLive(g2, box.canvas.createShapes);
-                g2.setTransform(at);
+                g2.drawImage(liveImage, x, y, null);
                 g2.setClip(old);
             } else if (sheet != null) {
                 Shape old = g2.getClip();
