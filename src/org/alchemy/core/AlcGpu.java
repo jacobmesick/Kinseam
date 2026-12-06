@@ -72,6 +72,10 @@ public final class AlcGpu implements AlcConstants {
     private static volatile int cachedShapes;
 
     private static ExecutorService thread;
+    /** The next copy back waits for the card (set when frames have stopped) */
+    private static volatile boolean syncNext;
+    private static volatile long lastAsync;
+    private static javax.swing.Timer flush;
     private static final boolean DEBUG = Boolean.getBoolean("kinseam.gpuDebug");
     private static final float FLATNESS = 0.25f;
 
@@ -158,6 +162,7 @@ public final class AlcGpu implements AlcConstants {
             boolean ok = f.get();
             if (ok) {
                 gpuFrames++;
+                flushLater(canvas);
             }
             return ok;
         } catch (Throwable t) {
@@ -167,6 +172,24 @@ public final class AlcGpu implements AlcConstants {
             c.printStackTrace();
             return false;
         }
+    }
+
+    /** When no frame follows soon, draw one more with a direct copy so the last change shows */
+    private static void flushLater(final AlcCanvas canvas) {
+        if (flush == null) {
+            flush = new javax.swing.Timer(40, new java.awt.event.ActionListener() {
+
+                public void actionPerformed(java.awt.event.ActionEvent e) {
+                    if (System.currentTimeMillis() - lastAsync >= 35 && lastAsync != 0) {
+                        lastAsync = 0;
+                        syncNext = true;
+                        canvas.requestRedraw();
+                    }
+                }
+            });
+            flush.setRepeats(false);
+        }
+        flush.restart();
     }
 
     private static boolean fallback(String why) {
@@ -585,7 +608,7 @@ public final class AlcGpu implements AlcConstants {
             glBlitFramebuffer(0, 0, w, h, 0, 0, w, h, GL_COLOR_BUFFER_BIT, GL_NEAREST);
             glBindFramebuffer(GL_READ_FRAMEBUFFER, outFbo);
             glPixelStorei(GL_PACK_ALIGNMENT, 4);
-            glReadPixels(0, 0, w, h, GL_BGRA, GL_UNSIGNED_INT_8_8_8_8_REV, pixels);
+            readBack(w, h, pixels);
             glBindFramebuffer(GL_FRAMEBUFFER, 0);
             sweepTextures();
             long t3 = System.nanoTime();
@@ -595,6 +618,70 @@ public final class AlcGpu implements AlcConstants {
             cachedShapes = baseCount;
             timing = String.format("%.1f ms shapes, %.1f ms drawing, %.1f ms copy back", tGeo / 1e6, tDraw / 1e6, tRead / 1e6);
             return true;
+        }
+
+        //------------------------------------------------------------
+        // COPY BACK: the card copies frame N into a pixel buffer while the processor moves on;
+        // frame N is handed over at the next frame (one frame later). When frames stop, one
+        // last frame is copied straight away so the canvas never stays a frame behind.
+        //------------------------------------------------------------
+        private final int[] pbo = new int[2];
+        private int pboW, pboH, pboCur;
+        private boolean pending;
+        private long[] fence = new long[2];
+
+        private void readBack(int w, int h, int[] pixels) {
+            boolean async = !syncNext && pixels.length == w * h;
+            syncNext = false;
+            if (!async) {
+                glReadPixels(0, 0, w, h, GL_BGRA, GL_UNSIGNED_INT_8_8_8_8_REV, pixels);
+                pending = false;
+                return;
+            }
+            if (pbo[0] == 0 || pboW != w || pboH != h) {
+                if (pbo[0] != 0) {
+                    glDeleteBuffers(pbo);
+                }
+                glGenBuffers(pbo);
+                for (int b : pbo) {
+                    glBindBuffer(GL_PIXEL_PACK_BUFFER, b);
+                    glBufferData(GL_PIXEL_PACK_BUFFER, (long) w * h * 4, GL_STREAM_READ);
+                }
+                glBindBuffer(GL_PIXEL_PACK_BUFFER, 0);
+                pboW = w;
+                pboH = h;
+                pending = false;
+            }
+            int cur = pboCur, prev = 1 - pboCur;
+            // this frame: copy on the card, don't wait
+            glBindBuffer(GL_PIXEL_PACK_BUFFER, pbo[cur]);
+            glReadPixels(0, 0, w, h, GL_BGRA, GL_UNSIGNED_INT_8_8_8_8_REV, 0L);
+            if (fence[cur] != 0) {
+                glDeleteSync(fence[cur]);
+            }
+            fence[cur] = glFenceSync(GL_SYNC_GPU_COMMANDS_COMPLETE, 0);
+            glFlush();
+            if (pending) {
+                // the frame before: long finished on the card, just collect it
+                glBindBuffer(GL_PIXEL_PACK_BUFFER, pbo[prev]);
+                if (fence[prev] != 0) {
+                    glClientWaitSync(fence[prev], GL_SYNC_FLUSH_COMMANDS_BIT, 100000000L);
+                }
+                java.nio.ByteBuffer mapped = glMapBufferRange(GL_PIXEL_PACK_BUFFER, 0, (long) w * h * 4, GL_MAP_READ_BIT);
+                if (mapped != null) {
+                    mapped.order(java.nio.ByteOrder.nativeOrder()).asIntBuffer().get(pixels, 0, w * h);
+                    glUnmapBuffer(GL_PIXEL_PACK_BUFFER);
+                }
+                glBindBuffer(GL_PIXEL_PACK_BUFFER, 0);
+            } else {
+                // the first frame of a run: nothing waiting yet, so copy this one straight away too
+                glBindBuffer(GL_PIXEL_PACK_BUFFER, 0);
+                glReadPixels(0, 0, w, h, GL_BGRA, GL_UNSIGNED_INT_8_8_8_8_REV, pixels);
+            }
+            glBindBuffer(GL_PIXEL_PACK_BUFFER, 0);
+            pending = true;
+            pboCur = prev;
+            lastAsync = System.currentTimeMillis();
         }
 
         private void drawRange(List<AlcShape> shapes, Geo[] frameGeo, int[] offs, int from, int to, float rs) {
