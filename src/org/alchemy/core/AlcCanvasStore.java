@@ -43,7 +43,7 @@ import java.util.zip.GZIPOutputStream;
 public final class AlcCanvasStore {
 
     private static final int MAGIC = 0x4B43564E; // "KCVN"
-    private static final int VERSION = 2;
+    private static final int VERSION = 3;
     private static final Preferences PREFS = Preferences.userRoot().node("org/alchemy/canvasstore");
     private static final File DIR = new File(System.getProperty("user.dir", "."));
     public static final File LAST = new File(DIR, "canvas-last.kcanvas");
@@ -194,6 +194,7 @@ public final class AlcCanvasStore {
         short[] alpha;
         GradientPaint[] grad;
         GeneralPath[] path;
+        java.awt.geom.AffineTransform[][] mirror;
         byte[] brushes;
 
         byte[] bytes() throws IOException {
@@ -229,6 +230,29 @@ public final class AlcCanvasStore {
                 writePath(out, path[i]);
             }
             out.write(brushes);
+            // version 3: Mirror's copies (each stroke drawn again through these transforms)
+            int withMirror = 0;
+            for (java.awt.geom.AffineTransform[] m : mirror) {
+                if (m != null && m.length > 0) {
+                    withMirror++;
+                }
+            }
+            out.writeInt(withMirror);
+            double[] mx = new double[6];
+            for (int i = 0; i < n; i++) {
+                java.awt.geom.AffineTransform[] m = mirror[i];
+                if (m == null || m.length == 0) {
+                    continue;
+                }
+                out.writeInt(i);
+                out.writeInt(m.length);
+                for (java.awt.geom.AffineTransform t : m) {
+                    t.getMatrix(mx);
+                    for (double d : mx) {
+                        out.writeDouble(d);
+                    }
+                }
+            }
             out.close();
             return bytes.toByteArray();
         }
@@ -254,6 +278,7 @@ public final class AlcCanvasStore {
         sn.alpha = new short[n];
         sn.grad = new GradientPaint[n];
         sn.path = new GeneralPath[n];
+        sn.mirror = new java.awt.geom.AffineTransform[n][];
         for (int i = 0; i < n; i++) {
             AlcShape s = shapes.get(i);
             Integer st = strokeOf.get(s);
@@ -265,6 +290,13 @@ public final class AlcCanvasStore {
             sn.grad[i] = s.getGradientPaint();
             // copying an outline is one array copy; reading it out point by point waits till later
             sn.path[i] = s.getPath() == null ? null : new GeneralPath(s.getPath());
+            java.awt.geom.AffineTransform[] m = s.mirror;
+            if (m != null) {
+                sn.mirror[i] = new java.awt.geom.AffineTransform[m.length];
+                for (int k = 0; k < m.length; k++) {
+                    sn.mirror[i][k] = new java.awt.geom.AffineTransform(m[k]);
+                }
+            }
         }
         ByteArrayOutputStream bb = new ByteArrayOutputStream(1 << 16);
         DataOutputStream bo = new DataOutputStream(bb);
@@ -414,12 +446,17 @@ public final class AlcCanvasStore {
             }
             try {
                 if (!m.getLoaded()) {
-                    if (isAffect(pl, m)) {
-                        continue;   // an affect that is off: its strokes stay as they are
-                    }
                     m.setLoaded(true);
                     m.setup();
-                    setUp = true;
+                    if (isAffect(pl, m)) {
+                        // an affect that is off: its strokes move again, its controls stay hidden
+                        int ai = java.util.Arrays.asList(pl.affects).indexOf(m);
+                        if (Alchemy.toolBar != null && !pl.currentAffects[ai]) {
+                            Alchemy.toolBar.removeSubToolBarSection(ai + 1);
+                        }
+                    } else {
+                        setUp = true;
+                    }
                 }
                 AlcKeep.Reader r = new AlcKeep.Reader(data, m, byIndex);
                 Object[] values = new Object[nf];
@@ -566,6 +603,24 @@ public final class AlcCanvasStore {
             }
             if (version >= 2) {
                 readBrushes(in, byIndex, added);
+            }
+            if (version >= 3) {
+                int nm = in.readInt();
+                double[] mx = new double[6];
+                for (int k = 0; k < nm; k++) {
+                    int idx = in.readInt();
+                    int cnt = in.readInt();
+                    java.awt.geom.AffineTransform[] m = new java.awt.geom.AffineTransform[cnt];
+                    for (int j = 0; j < cnt; j++) {
+                        for (int q = 0; q < 6; q++) {
+                            mx[q] = in.readDouble();
+                        }
+                        m[j] = new java.awt.geom.AffineTransform(mx);
+                    }
+                    if (idx >= 0 && idx < byIndex.length && byIndex[idx] != null) {
+                        byIndex[idx].setMirror(m);
+                    }
+                }
             }
             AlcLayerLimit.get().restored(strokes);
             c.redraw(true);
