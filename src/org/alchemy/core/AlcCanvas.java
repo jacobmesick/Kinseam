@@ -1183,7 +1183,7 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
         }
         AlcSongs.get().background(color);
         if (bgColor != null && bgColor.getRGB() != color.getRGB()) {
-            AlcHistory.backgroundChanging(bgColor);
+            AlcHistory.backgroundChanging(bgColor, new Color(color.getRed(), color.getGreen(), color.getBlue()));
         }
         this.bgColor = new Color(color.getRed(), color.getGreen(), color.getBlue());
         redraw(true);

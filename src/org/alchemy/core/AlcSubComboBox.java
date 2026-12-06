@@ -59,6 +59,45 @@ public class AlcSubComboBox extends JPanel implements AlcConstants {
         }
         //comboBox.setBorder(BorderFactory.createEmptyBorder(0, 0, 0, 0));
         this.add(comboBox);
+        // Kinseam: choosing from the list by hand is an undo step
+        comboBox.addPopupMenuListener(new javax.swing.event.PopupMenuListener() {
+
+            private int before;
+
+            public void popupMenuWillBecomeVisible(javax.swing.event.PopupMenuEvent e) {
+                before = comboBox.getSelectedIndex();
+            }
+
+            public void popupMenuWillBecomeInvisible(javax.swing.event.PopupMenuEvent e) {
+                final int b = before;
+                javax.swing.SwingUtilities.invokeLater(new Runnable() {
+
+                    public void run() {
+                        final int after = comboBox.getSelectedIndex();
+                        if (after != b && b >= 0 && !AlcHistory.isApplying()) {
+                            AlcHistory.setting(title != null ? title : "List", new Runnable() {
+
+                                public void run() {
+                                    if (b < comboBox.getItemCount()) {
+                                        comboBox.setSelectedIndex(b);
+                                    }
+                                }
+                            }, new Runnable() {
+
+                                public void run() {
+                                    if (after < comboBox.getItemCount()) {
+                                        comboBox.setSelectedIndex(after);
+                                    }
+                                }
+                            });
+                        }
+                    }
+                });
+            }
+
+            public void popupMenuCanceled(javax.swing.event.PopupMenuEvent e) {
+            }
+        });
 
         if (name != null) {
             JLabel label = new JLabel(name);

@@ -62,6 +62,40 @@ public class AlcSubSlider extends JPanel implements AlcConstants {
         slider = new AlcSliderCustom(title, 75, 15, min, max, value);
         //.setBorder(BorderFactory.createEmptyBorder(2, 0, 0, 0));
         this.add(slider);
+        // Kinseam: a drag by hand is an undo step
+        slider.addMouseListener(new java.awt.event.MouseAdapter() {
+
+            private int before;
+
+            @Override
+            public void mousePressed(java.awt.event.MouseEvent e) {
+                before = slider.trueValue;
+            }
+
+            @Override
+            public void mouseReleased(java.awt.event.MouseEvent e) {
+                final int b = before;
+                javax.swing.SwingUtilities.invokeLater(new Runnable() {
+
+                    public void run() {
+                        final int after = slider.trueValue;
+                        if (after != b && !AlcHistory.isApplying()) {
+                            AlcHistory.setting(AlcSubSlider.this.title, new Runnable() {
+
+                                public void run() {
+                                    setValue(b);
+                                }
+                            }, new Runnable() {
+
+                                public void run() {
+                                    setValue(after);
+                                }
+                            });
+                        }
+                    }
+                });
+            }
+        });
                
 
         JLabel label = new JLabel(title);

@@ -53,6 +53,32 @@ public class AlcSubToggleButton extends JToggleButton implements AlcConstants {
         this.setBorderPainted(false);    // Draw the button shape
         this.setContentAreaFilled(false);  // Draw the background behind the button
         this.setFocusPainted(false);       // Draw the highlight when focused
+        // Kinseam: switching it by hand is an undo step
+        this.addActionListener(new java.awt.event.ActionListener() {
+
+            public void actionPerformed(java.awt.event.ActionEvent e) {
+                if (AlcHistory.isApplying()) {
+                    return;
+                }
+                final boolean now = isSelected();
+                String name = getText() != null && getText().length() > 0 ? getText() : getToolTipText();
+                AlcHistory.setting(name != null ? name : "Switch", new Runnable() {
+
+                    public void run() {
+                        if (isSelected() == now) {
+                            doClick(0);
+                        }
+                    }
+                }, new Runnable() {
+
+                    public void run() {
+                        if (isSelected() != now) {
+                            doClick(0);
+                        }
+                    }
+                });
+            }
+        });
     }
 
     /** A small check box drawn in the theme's colours: gold and ticked when on */

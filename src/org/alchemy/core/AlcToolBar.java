@@ -1551,6 +1551,15 @@ public class AlcToolBar extends AlcAbstractToolBar implements AlcConstants{
         // Shortcuts - Modifier Delete/Backspace
         Alchemy.shortcuts.setShortcut(undoButton, KeyEvent.VK_Z, "undoTitle", undoAction, KEY_MODIFIER);
         Alchemy.canvas.getActionMap().put(undoTitle, undoAction);
+        // Kinseam: redo - Ctrl+Shift+Z or Ctrl+Y
+        AbstractAction redoAction = new AbstractAction() {
+
+            public void actionPerformed(ActionEvent e) {
+                AlcHistory.redo();
+            }
+        };
+        Alchemy.shortcuts.setShortcut(null, KeyEvent.VK_Z, "Redo", redoAction, KEY_MODIFIER | KeyEvent.SHIFT_MASK);
+        Alchemy.shortcuts.setShortcut(null, KeyEvent.VK_Y, "Redo (Y)", redoAction, KEY_MODIFIER);
         
         if(Alchemy.canvas.getUndoDepth()>0){
             toolBar.add(undoButton);

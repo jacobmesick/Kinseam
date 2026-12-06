@@ -183,6 +183,25 @@ class AlcMenuBar extends JMenuBar implements AlcConstants {
 
         AlcMenu editMenu = new AlcMenu(getS("editTitle"));
 
+        // Kinseam: Undo / Redo (strokes, swatches, colours, background, Clear, Flip, brush and effect settings)
+        AlcMenuItem undoItem = new AlcMenuItem(new AbstractAction() {
+
+            public void actionPerformed(ActionEvent e) {
+                AlcHistory.undo();
+            }
+        });
+        undoItem.setup("Undo   (Ctrl+Z)");
+        editMenu.add(undoItem);
+        AlcMenuItem redoItem = new AlcMenuItem(new AbstractAction() {
+
+            public void actionPerformed(ActionEvent e) {
+                AlcHistory.redo();
+            }
+        });
+        redoItem.setup("Redo   (Ctrl+Shift+Z or Ctrl+Y)");
+        editMenu.add(redoItem);
+        editMenu.add(new JSeparator());
+
         // Copy
         String copyTitle = getS("copyTitle");
         AbstractAction copyAction = new AbstractAction() {
