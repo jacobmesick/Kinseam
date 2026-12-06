@@ -151,7 +151,11 @@ public final class AlcFrameClock {
     /** One frame: animation steps, then the drawing, then the outputs */
     private volatile long submitted;
 
+    /** Kinseam: counts frames (Swing thread) */
+    static volatile long tickNo;
+
     private void tick() {
+        tickNo++;
         long t0 = System.nanoTime();
         long queued = submitted == 0 ? 0 : t0 - submitted;
         boolean log = AlcFrameLog.ON;

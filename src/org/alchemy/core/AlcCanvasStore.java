@@ -43,13 +43,16 @@ import java.util.zip.GZIPOutputStream;
 public final class AlcCanvasStore {
 
     private static final int MAGIC = 0x4B43564E; // "KCVN"
-    private static final int VERSION = 1;
+    private static final int VERSION = 2;
     private static final Preferences PREFS = Preferences.userRoot().node("org/alchemy/canvasstore");
     private static final File DIR = new File(System.getProperty("user.dir", "."));
     public static final File LAST = new File(DIR, "canvas-last.kcanvas");
     public static final File FOLDER = new File(DIR, "Canvases");
     private static javax.swing.Timer autosave;
     private static long lastSavedSignature;
+    private static volatile long lastPen;
+    /** How long the last snapshot took on the Swing thread, ms */
+    static volatile float lastSnapshotMs;
 
     private AlcCanvasStore() {
     }
@@ -76,14 +79,24 @@ public final class AlcCanvasStore {
             }
         }
         lastSavedSignature = signature();
-        autosave = new javax.swing.Timer(30000, new java.awt.event.ActionListener() {
+        // Kinseam: a safety copy once a minute, only while the pen rests (it costs a moment on
+        // a big canvas); the full save happens when Kinseam closes
+        autosave = new javax.swing.Timer(60000, new java.awt.event.ActionListener() {
 
             public void actionPerformed(java.awt.event.ActionEvent e) {
-                if (isKeepBetweenRestarts()) {
+                if (isKeepBetweenRestarts() && System.currentTimeMillis() - lastPen > 15000) {
                     keepNow(false);
                 }
             }
         });
+        java.awt.Toolkit.getDefaultToolkit().addAWTEventListener(new java.awt.event.AWTEventListener() {
+
+            public void eventDispatched(java.awt.AWTEvent ev) {
+                if (ev.getID() == java.awt.event.MouseEvent.MOUSE_PRESSED || ev.getID() == java.awt.event.MouseEvent.MOUSE_DRAGGED) {
+                    lastPen = System.currentTimeMillis();
+                }
+            }
+        }, java.awt.AWTEvent.MOUSE_EVENT_MASK | java.awt.AWTEvent.MOUSE_MOTION_EVENT_MASK);
         autosave.start();
     }
 
@@ -102,12 +115,15 @@ public final class AlcCanvasStore {
         }
         lastSavedSignature = sig;
         try {
-            final byte[] data = encode();
+            long t0 = System.nanoTime();
+            final Snapshot snap = snapshot();
+            lastSnapshotMs = (System.nanoTime() - t0) / 1e6f;
+            AlcFrameLog.part("keeping the canvas (safety copy)", System.nanoTime() - t0);
             Runnable w = new Runnable() {
 
                 public void run() {
                     try {
-                        writeFile(LAST, data);
+                        writeFile(LAST, gzip(snap.bytes()));
                     } catch (IOException e) {
                         System.err.println("Kinseam: could not keep the canvas - " + e);
                     }
@@ -140,7 +156,7 @@ public final class AlcCanvasStore {
     //////////////////////////////////////////////////////////////
     /** Save the canvas to a file */
     public static void save(File f) throws IOException {
-        writeFile(f, encode());
+        writeFile(f, gzip(encode()));
     }
 
     private static void writeFile(File f, byte[] data) throws IOException {
@@ -163,8 +179,62 @@ public final class AlcCanvasStore {
         }
     }
 
-    /** The canvas as bytes (Swing thread) */
+    /** The canvas as bytes (Swing thread: takes a quick copy, then writes it out) */
     private static byte[] encode() throws IOException {
+        return snapshot().bytes();
+    }
+
+    /** A quick copy of the canvas taken on the Swing thread; turned into bytes on any thread */
+    private static final class Snapshot {
+
+        int bg;
+        int[] stroke, rgb;
+        byte[] style;
+        float[] lw;
+        short[] alpha;
+        GradientPaint[] grad;
+        GeneralPath[] path;
+        byte[] brushes;
+
+        byte[] bytes() throws IOException {
+            ByteArrayOutputStream bytes = new ByteArrayOutputStream(1 << 20);
+            DataOutputStream out = new DataOutputStream(bytes);
+            out.writeInt(MAGIC);
+            out.writeInt(VERSION);
+            out.writeInt(bg);
+            int n = path.length;
+            out.writeInt(n);
+            for (int i = 0; i < n; i++) {
+                out.writeInt(stroke[i]);
+                out.writeByte(style[i]);
+                out.writeFloat(lw[i]);
+                out.writeShort(alpha[i]);
+                out.writeInt(rgb[i]);
+                GradientPaint g = grad[i];
+                out.writeBoolean(g != null);
+                if (g != null) {
+                    Point2D p1 = g.getPoint1(), p2 = g.getPoint2();
+                    out.writeFloat((float) p1.getX());
+                    out.writeFloat((float) p1.getY());
+                    out.writeFloat((float) p2.getX());
+                    out.writeFloat((float) p2.getY());
+                    out.writeInt(g.getColor1().getRGB());
+                    out.writeInt(g.getColor2().getRGB());
+                    out.writeBoolean(g.isCyclic());
+                }
+                if (path[i] == null) {
+                    out.writeByte(-1);
+                    continue;
+                }
+                writePath(out, path[i]);
+            }
+            out.write(brushes);
+            out.close();
+            return bytes.toByteArray();
+        }
+    }
+
+    private static Snapshot snapshot() throws IOException {
         List<AlcShape> shapes = new ArrayList<AlcShape>(Alchemy.canvas.shapes);
         // which stroke each shape belongs to
         IdentityHashMap<AlcShape, Integer> strokeOf = new IdentityHashMap<AlcShape, Integer>();
@@ -174,58 +244,240 @@ public final class AlcCanvasStore {
                 strokeOf.put(s, i);
             }
         }
-        ByteArrayOutputStream bytes = new ByteArrayOutputStream(64 * 1024);
-        DataOutputStream out = new DataOutputStream(new GZIPOutputStream(bytes));
-        out.writeInt(MAGIC);
-        out.writeInt(VERSION);
-        out.writeInt(Alchemy.canvas.getBackgroundColor().getRGB());
-        out.writeInt(shapes.size());
-        float[] c = new float[6];
-        for (AlcShape s : shapes) {
+        Snapshot sn = new Snapshot();
+        int n = shapes.size();
+        sn.bg = Alchemy.canvas.getBackgroundColor().getRGB();
+        sn.stroke = new int[n];
+        sn.rgb = new int[n];
+        sn.style = new byte[n];
+        sn.lw = new float[n];
+        sn.alpha = new short[n];
+        sn.grad = new GradientPaint[n];
+        sn.path = new GeneralPath[n];
+        for (int i = 0; i < n; i++) {
+            AlcShape s = shapes.get(i);
             Integer st = strokeOf.get(s);
-            out.writeInt(st == null ? -1 : st);
-            out.writeByte(s.style);
-            out.writeFloat(s.lineWidth);
-            out.writeShort(s.getAlpha());
-            Color col = s.getColor() == null ? Color.WHITE : s.getColor();
-            out.writeInt(col.getRGB());
-            GradientPaint g = s.getGradientPaint();
-            out.writeBoolean(g != null);
-            if (g != null) {
-                Point2D p1 = g.getPoint1(), p2 = g.getPoint2();
-                out.writeFloat((float) p1.getX());
-                out.writeFloat((float) p1.getY());
-                out.writeFloat((float) p2.getX());
-                out.writeFloat((float) p2.getY());
-                out.writeInt(g.getColor1().getRGB());
-                out.writeInt(g.getColor2().getRGB());
-                out.writeBoolean(g.isCyclic());
+            sn.stroke[i] = st == null ? -1 : st;
+            sn.style[i] = (byte) s.style;
+            sn.lw[i] = s.lineWidth;
+            sn.alpha[i] = (short) s.getAlpha();
+            sn.rgb[i] = (s.getColor() == null ? Color.WHITE : s.getColor()).getRGB();
+            sn.grad[i] = s.getGradientPaint();
+            // copying an outline is one array copy; reading it out point by point waits till later
+            sn.path[i] = s.getPath() == null ? null : new GeneralPath(s.getPath());
+        }
+        ByteArrayOutputStream bb = new ByteArrayOutputStream(1 << 16);
+        DataOutputStream bo = new DataOutputStream(bb);
+        writeBrushes(bo, shapes);
+        bo.close();
+        sn.brushes = bb.toByteArray();
+        return sn;
+    }
+
+    /** Squeeze the raw canvas for the file (any thread) */
+    private static byte[] gzip(byte[] raw) throws IOException {
+        ByteArrayOutputStream b = new ByteArrayOutputStream(raw.length / 3 + 1024);
+        GZIPOutputStream z = new GZIPOutputStream(b, 1 << 16);
+        z.write(raw);
+        z.close();
+        return b.toByteArray();
+    }
+
+    /** Version 2: each animated brush's own state, so its strokes keep moving when opened */
+    private static void writeBrushes(DataOutputStream out, List<AlcShape> shapes) throws IOException {
+        IdentityHashMap<AlcShape, Integer> index = new IdentityHashMap<AlcShape, Integer>();
+        for (int i = 0; i < shapes.size(); i++) {
+            index.put(shapes.get(i), i);
+        }
+        List<AlcModule> mods = new ArrayList<AlcModule>();
+        AlcPlugins pl = Alchemy.plugins;
+        if (pl != null) {
+            if (pl.creates != null) {
+                mods.addAll(java.util.Arrays.asList(pl.creates));
             }
-            GeneralPath path = s.getPath();
-            if (path == null) {
-                out.writeByte(-1);
+            if (pl.affects != null) {
+                mods.addAll(java.util.Arrays.asList(pl.affects));
+            }
+        }
+        ByteArrayOutputStream blocks = new ByteArrayOutputStream();
+        DataOutputStream bo = new DataOutputStream(blocks);
+        int count = 0;
+        for (AlcModule m : mods) {
+            String[] names = AlcKeep.FIELDS.get(m.getClass().getName());
+            if (names == null || !m.getLoaded()) {
                 continue;
             }
-            PathIterator it = path.getPathIterator(null);
-            out.writeByte(it.getWindingRule());
-            ByteArrayOutputStream pb = new ByteArrayOutputStream();
-            DataOutputStream po = new DataOutputStream(pb);
-            int segs = 0;
-            for (; !it.isDone(); it.next()) {
-                int type = it.currentSegment(c);
-                po.writeByte(type);
-                int n = type == PathIterator.SEG_CUBICTO ? 6 : type == PathIterator.SEG_QUADTO ? 4 : type == PathIterator.SEG_CLOSE ? 0 : 2;
-                for (int k = 0; k < n; k++) {
-                    po.writeFloat(c[k]);
+            try {
+                AlcKeep.Writer w = new AlcKeep.Writer(m, index);
+                for (String n : names) {
+                    w.write(AlcKeep.getField(m, n));
                 }
-                segs++;
+                byte[] b = w.bytes();
+                bo.writeUTF(m.getClass().getName());
+                bo.writeInt(names.length);
+                for (String n : names) {
+                    bo.writeUTF(n);
+                }
+                bo.writeInt(b.length);
+                bo.write(b);
+                count++;
+            } catch (Exception e) {
+                System.err.println("Kinseam: could not keep " + m.getName() + "'s animation - " + e);
             }
-            po.flush();
-            out.writeInt(segs);
-            pb.writeTo(out);
         }
-        out.close();
-        return bytes.toByteArray();
+        out.writeInt(count);
+        blocks.writeTo(out);
+        // music movement
+        List<AlcMusic> music = AlcMusic.all();
+        out.writeInt(music.size());
+        for (AlcMusic mu : music) {
+            List<Object[]> st = mu.liveState();
+            out.writeUTF(mu.owner().getClass().getName());
+            List<Object[]> keep = new ArrayList<Object[]>();
+            for (Object[] e : st) {
+                if (index.containsKey(e[0])) {
+                    keep.add(e);
+                }
+            }
+            out.writeInt(keep.size());
+            for (Object[] e : keep) {
+                out.writeInt(index.get(e[0]));
+                writePath(out, (GeneralPath) e[1]);
+                out.writeFloat((Float) e[4]);
+            }
+        }
+    }
+
+    private static void writePath(DataOutputStream out, GeneralPath path) throws IOException {
+        PathIterator it = path.getPathIterator(null);
+        out.writeByte(it.getWindingRule());
+        ByteArrayOutputStream pb = new ByteArrayOutputStream();
+        DataOutputStream po = new DataOutputStream(pb);
+        float[] c = new float[6];
+        int segs = 0;
+        for (; !it.isDone(); it.next()) {
+            int type = it.currentSegment(c);
+            po.writeByte(type);
+            int n = type == PathIterator.SEG_CUBICTO ? 6 : type == PathIterator.SEG_QUADTO ? 4 : type == PathIterator.SEG_CLOSE ? 0 : 2;
+            for (int k = 0; k < n; k++) {
+                po.writeFloat(c[k]);
+            }
+            segs++;
+        }
+        po.flush();
+        out.writeInt(segs);
+        pb.writeTo(out);
+    }
+
+    private static GeneralPath readPath(DataInputStream in) throws IOException {
+        int wind = in.readByte();
+        int segs = in.readInt();
+        GeneralPath path = new GeneralPath(wind < 0 ? GeneralPath.WIND_NON_ZERO : wind, Math.max(8, segs));
+        for (int k = 0; k < segs; k++) {
+            switch (in.readByte()) {
+                case PathIterator.SEG_MOVETO:
+                    path.moveTo(in.readFloat(), in.readFloat());
+                    break;
+                case PathIterator.SEG_LINETO:
+                    path.lineTo(in.readFloat(), in.readFloat());
+                    break;
+                case PathIterator.SEG_QUADTO:
+                    path.quadTo(in.readFloat(), in.readFloat(), in.readFloat(), in.readFloat());
+                    break;
+                case PathIterator.SEG_CUBICTO:
+                    path.curveTo(in.readFloat(), in.readFloat(), in.readFloat(), in.readFloat(), in.readFloat(), in.readFloat());
+                    break;
+                default:
+                    path.closePath();
+            }
+        }
+        return path;
+    }
+
+    /** Version 2: give each animated brush its strokes back (Swing thread) */
+    private static void readBrushes(DataInputStream in, AlcShape[] byIndex, List<AlcShape> added) throws IOException {
+        AlcPlugins pl = Alchemy.plugins;
+        int count = in.readInt();
+        boolean setUp = false;
+        for (int b = 0; b < count; b++) {
+            String cls = in.readUTF();
+            int nf = in.readInt();
+            String[] names = new String[nf];
+            for (int i = 0; i < nf; i++) {
+                names[i] = in.readUTF();
+            }
+            byte[] data = new byte[in.readInt()];
+            in.readFully(data);
+            AlcModule m = find(pl, cls);
+            if (m == null) {
+                continue;
+            }
+            try {
+                if (!m.getLoaded()) {
+                    if (isAffect(pl, m)) {
+                        continue;   // an affect that is off: its strokes stay as they are
+                    }
+                    m.setLoaded(true);
+                    m.setup();
+                    setUp = true;
+                }
+                AlcKeep.Reader r = new AlcKeep.Reader(data, m, byIndex);
+                Object[] values = new Object[nf];
+                for (int i = 0; i < nf; i++) {
+                    values[i] = r.read();
+                }
+                for (int i = 0; i < nf; i++) {
+                    AlcKeep.putField(m, names[i], values[i]);
+                }
+            } catch (Throwable t) {
+                System.err.println("Kinseam: " + cls + " strokes come back still - " + t);
+            }
+        }
+        if (setUp && pl != null && Alchemy.toolBar != null) {
+            // setting a brush up shows its controls: put the chosen brush's back
+            int cur = pl.currentCreate;
+            pl.setCurrentCreate(cur);
+        }
+        List<AlcMusic> music = AlcMusic.all();
+        int nm = in.readInt();
+        for (int k = 0; k < nm; k++) {
+            String cls = in.readUTF();
+            int n = in.readInt();
+            AlcMusic target = null;
+            for (AlcMusic mu : music) {
+                if (mu.owner().getClass().getName().equals(cls)) {
+                    target = mu;
+                }
+            }
+            for (int i = 0; i < n; i++) {
+                int idx = in.readInt();
+                GeneralPath base = readPath(in);
+                float seed = in.readFloat();
+                if (target != null && idx >= 0 && idx < byIndex.length && byIndex[idx] != null) {
+                    target.restoreLive(byIndex[idx], base, seed);
+                }
+            }
+        }
+    }
+
+    private static AlcModule find(AlcPlugins pl, String cls) {
+        if (pl == null) {
+            return null;
+        }
+        for (AlcModule[] list : new AlcModule[][]{pl.creates, pl.affects}) {
+            if (list != null) {
+                for (AlcModule m : list) {
+                    if (m.getClass().getName().equals(cls)) {
+                        return m;
+                    }
+                }
+            }
+        }
+        return null;
+    }
+
+    private static boolean isAffect(AlcPlugins pl, AlcModule m) {
+        return pl.affects != null && java.util.Arrays.asList(pl.affects).contains(m);
     }
 
     /**
@@ -245,6 +497,7 @@ public final class AlcCanvasStore {
             in.readInt(); // background colour when saved (kept for later use)
             int n = in.readInt();
             List<AlcShape> added = new ArrayList<AlcShape>(n);
+            AlcShape[] byIndex = new AlcShape[n];
             List<List<AlcShape>> strokes = new ArrayList<List<AlcShape>>();
             java.util.HashMap<Integer, List<AlcShape>> byStroke = new java.util.HashMap<Integer, List<AlcShape>>();
             for (int i = 0; i < n; i++) {
@@ -289,8 +542,12 @@ public final class AlcCanvasStore {
                 if (g != null) {
                     s.setGradientPaint(g);
                 }
+                if (col.getAlpha() != alpha) {
+                    s.setAlphaColor(col);   // brushes that fade the colour itself (Storm Clouds' rims)
+                }
                 s.mirrorChecked = true;
                 added.add(s);
+                byIndex[i] = s;
                 List<AlcShape> group = stroke < 0 ? null : byStroke.get(stroke);
                 if (group == null) {
                     group = new ArrayList<AlcShape>();
@@ -303,6 +560,13 @@ public final class AlcCanvasStore {
             }
             AlcCanvas c = Alchemy.canvas;
             c.shapes.addAll(added);
+            // music movement: no brush adopts the strokes put back, except those that were moving
+            for (AlcMusic mu : AlcMusic.all()) {
+                mu.keepOut(added);
+            }
+            if (version >= 2) {
+                readBrushes(in, byIndex, added);
+            }
             AlcLayerLimit.get().restored(strokes);
             c.redraw(true);
             c.requestRedraw();

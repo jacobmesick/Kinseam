@@ -54,6 +54,15 @@ public final class AlcMusic {
         final float cx, cy;
         final float seed;
 
+        Live(AlcShape s, GeneralPath original, float seed) {
+            shape = s;
+            base = original;
+            Rectangle b = base.getBounds();
+            cx = (float) b.getCenterX();
+            cy = (float) b.getCenterY();
+            this.seed = seed;
+        }
+
         Live(AlcShape s, float seed) {
             shape = s;
             base = new GeneralPath(s.getPath());
@@ -67,6 +76,58 @@ public final class AlcMusic {
     public AlcMusic(AlcModule owner) {
         this.owner = owner;
         lastKick = audio.getKickCount();
+        synchronized (KEEP_ALL) {
+            KEEP_ALL.add(new java.lang.ref.WeakReference<AlcMusic>(this));
+        }
+    }
+
+    // ------------------------------------------------------------ Kinseam: keep the canvas
+
+    private static final ArrayList<java.lang.ref.WeakReference<AlcMusic>> KEEP_ALL = new ArrayList<java.lang.ref.WeakReference<AlcMusic>>();
+
+    /** Every music mover belonging to a brush on the brush list (not live previews) */
+    static ArrayList<AlcMusic> all() {
+        ArrayList<AlcMusic> out = new ArrayList<AlcMusic>();
+        AlcPlugins pl = Alchemy.plugins;
+        synchronized (KEEP_ALL) {
+            for (java.util.Iterator<java.lang.ref.WeakReference<AlcMusic>> it = KEEP_ALL.iterator(); it.hasNext();) {
+                AlcMusic m = it.next().get();
+                if (m == null) {
+                    it.remove();
+                } else if (pl != null && pl.creates != null && java.util.Arrays.asList(pl.creates).contains(m.owner)) {
+                    out.add(m);
+                }
+            }
+        }
+        return out;
+    }
+
+    AlcModule owner() {
+        return owner;
+    }
+
+    /** The strokes this brush is moving: shape, original outline, centre and seed each */
+    ArrayList<Object[]> liveState() {
+        ArrayList<Object[]> out = new ArrayList<Object[]>();
+        for (Live l : live) {
+            out.add(new Object[]{l.shape, l.base, l.cx, l.cy, l.seed});
+        }
+        return out;
+    }
+
+    /** Shapes put back on the canvas are not this brush's new strokes */
+    void keepOut(java.util.Collection<AlcShape> shapes) {
+        for (AlcShape s : shapes) {
+            known.put(s, Boolean.TRUE);
+        }
+    }
+
+    /** Start moving a stroke put back from a saved canvas */
+    void restoreLive(AlcShape s, GeneralPath base, float seed) {
+        known.put(s, Boolean.TRUE);
+        live.add(new Live(s, base, seed));
+        restored = false;
+        startLive();
     }
 
     /** For brushes that move their own strokes (Spin Shapes): music settings only, no swell or ripple loop */

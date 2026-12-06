@@ -1783,6 +1783,9 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
         if (sandbox) {
             return;
         }
+        if (!frameDirty) {
+            frameDirtyTick = AlcFrameClock.tickNo;
+        }
         frameDirty = true;
         if (!AlcFrameClock.DISABLED) {
             // Kinseam: the frame clock draws it, right after this frame's animation steps
@@ -1849,8 +1852,11 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
      * skip rebuilding their geometry until then: it would be replaced before anyone sees it.
      */
     public boolean isFramePending() {
-        return frameDirty;
+        // Kinseam: only a frame asked for in an EARLIER tick and still not drawn counts - another
+        // brush asking for this tick's frame a moment ago must not hold this brush back
+        return frameDirty && frameDirtyTick != AlcFrameClock.tickNo;
     }
+    private long frameDirtyTick = -1;
 
     public void setMaxFps(int fps) {
         maxFps = Math.max(10, Math.min(120, fps));
