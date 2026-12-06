@@ -745,7 +745,7 @@ public class AlcToolBar extends AlcAbstractToolBar implements AlcConstants{
         };
         setColourLovers = new AlcMenuItem(setColourLoversAction);
         setColourLovers.setup(getS("getColourLoversTitle"));
-        swatchMenuButton.addItem(setColourLovers);
+        // Kinseam: "Get random swatch" (COLOURlovers.com) taken out of the menu
 
         // Kinseam: show or hide the second colour beside the colour square
         final AlcMenuItem twoColourItem = new AlcMenuItem(new AbstractAction() {
