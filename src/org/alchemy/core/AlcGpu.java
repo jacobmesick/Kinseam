@@ -628,10 +628,24 @@ public final class AlcGpu implements AlcConstants {
 
         private static final float[] QUAD = {0, 0, 1, 0, 1, 1, 0, 0, 1, 1, 0, 1};
 
-        /** Stencil the outline, then cover its bounds where the stencil says "inside" */
+        /**
+         * Fills: stencil the outline, then cover its bounds where the stencil says "inside".
+         * Strokes: mark the band's triangles once in the stencil, then colour exactly those
+         * pixels (each once, however the triangles overlap) - no work outside the line.
+         */
         private void drawGeo(Geo g, int off, AffineTransform t) {
             setMatrix(t);
             glColorMask(false, false, false, false);
+            if (g.band) {
+                glStencilFunc(GL_ALWAYS, 1, 0xFF);
+                glStencilOp(GL_KEEP, GL_KEEP, GL_REPLACE);
+                glDrawArrays(GL_TRIANGLES, off, g.fanCount);
+                glColorMask(true, true, true, true);
+                glStencilFunc(GL_EQUAL, 1, 0xFF);
+                glStencilOp(GL_ZERO, GL_ZERO, GL_ZERO);
+                glDrawArrays(GL_TRIANGLES, off, g.fanCount);
+                return;
+            }
             glStencilFunc(GL_ALWAYS, 0, 0xFF);
             if (g.evenOdd) {
                 glStencilOp(GL_KEEP, GL_KEEP, GL_INVERT);
@@ -715,6 +729,7 @@ public final class AlcGpu implements AlcConstants {
             Object path;
             float cx, cy;
             boolean evenOdd;
+            boolean band;   // a stroke drawn as triangles along its line
             float[] data;
             int count;      // vertices (fans + 6 cover)
             int fanCount;   // vertices in the fans
@@ -786,13 +801,167 @@ public final class AlcGpu implements AlcConstants {
         }
 
         private static void build(AlcShape s, Geo g) {
-            Shape outline;
             if (g.style == STYLE_STROKE) {
-                outline = new BasicStroke(g.lineWidth, BasicStroke.CAP_ROUND, BasicStroke.JOIN_BEVEL).createStrokedShape((Shape) g.path);
+                band((Shape) g.path, g.lineWidth, g);
             } else {
-                outline = (Shape) g.path;
+                g.band = false;
+                tessellate((Shape) g.path, g);
             }
-            tessellate(outline, g);
+        }
+
+        /**
+         * A stroke as triangles: a quad per segment, bevel joins, round caps (as Java's
+         * BasicStroke CAP_ROUND / JOIN_BEVEL). Overlaps are fine: the stencil draws each pixel once.
+         */
+        private static void band(Shape path, float lineWidth, Geo g) {
+            g.band = true;
+            g.evenOdd = false;
+            float hw = Math.max(0.5f, lineWidth / 2f);   // width 0 is Java's thinnest line
+            int capSides = Math.max(6, Math.min(24, (int) Math.ceil(hw * 1.5f) + 4));
+            Tri t = new Tri(g.data);
+            float[] seg = new float[6];
+            float[] pts = new float[256];
+            int n = 0;
+            boolean closed = false;
+            PathIterator it = path.getPathIterator(null, FLATNESS);
+            while (true) {
+                boolean done = it.isDone();
+                int type = done ? PathIterator.SEG_MOVETO : it.currentSegment(seg);
+                if (type == PathIterator.SEG_CLOSE) {
+                    closed = true;
+                }
+                if (done || type == PathIterator.SEG_MOVETO || type == PathIterator.SEG_CLOSE) {
+                    if (n >= 2) {
+                        polyline(t, pts, n, closed, hw, capSides);
+                    }
+                    if (type == PathIterator.SEG_CLOSE && n >= 2) {
+                        // drawing may carry on from the closed sub path's start
+                        pts[0] = pts[0];
+                        pts[1] = pts[1];
+                        n = 1;
+                    } else {
+                        n = 0;
+                    }
+                    closed = false;
+                    if (done) {
+                        break;
+                    }
+                    if (type == PathIterator.SEG_MOVETO) {
+                        pts[0] = seg[0];
+                        pts[1] = seg[1];
+                        n = 1;
+                    }
+                } else {
+                    float x = seg[0], y = seg[1];
+                    // a repeated point adds nothing (but a sub path that is only one point gets its dot)
+                    if (n > 0 && pts[n * 2 - 2] == x && pts[n * 2 - 1] == y) {
+                        if (n == 1) {
+                            pts = grow(pts, n);
+                            pts[2] = x;
+                            pts[3] = y;
+                            n = 2;
+                        }
+                    } else {
+                        pts = grow(pts, n);
+                        pts[n * 2] = x;
+                        pts[n * 2 + 1] = y;
+                        n++;
+                    }
+                }
+                it.next();
+            }
+            g.data = t.a;
+            g.fanCount = t.o / 2;
+            g.count = g.fanCount;
+            if (g.data.length > t.o * 4 + 4096) {
+                g.data = java.util.Arrays.copyOf(g.data, t.o);
+            }
+        }
+
+        private static float[] grow(float[] a, int n) {
+            return n * 2 + 2 > a.length ? java.util.Arrays.copyOf(a, a.length * 2) : a;
+        }
+
+        /** Growing triangle list */
+        private static final class Tri {
+
+            float[] a;
+            int o;
+
+            Tri(float[] reuse) {
+                a = reuse != null ? reuse : new float[1024];
+            }
+
+            void tri(float x1, float y1, float x2, float y2, float x3, float y3) {
+                if (o + 6 > a.length) {
+                    a = java.util.Arrays.copyOf(a, a.length * 2);
+                }
+                a[o++] = x1;
+                a[o++] = y1;
+                a[o++] = x2;
+                a[o++] = y2;
+                a[o++] = x3;
+                a[o++] = y3;
+            }
+
+            void disc(float x, float y, float r, int sides) {
+                float px = x + r, py = y;
+                for (int k = 1; k <= sides; k++) {
+                    double an = k * Math.PI * 2 / sides;
+                    float nx = x + r * (float) Math.cos(an), ny = y + r * (float) Math.sin(an);
+                    tri(x, y, px, py, nx, ny);
+                    px = nx;
+                    py = ny;
+                }
+            }
+        }
+
+        private static void polyline(Tri t, float[] p, int n, boolean closed, float hw, int capSides) {
+            // all the points the same: a round dot
+            boolean any = false;
+            for (int i = 1; i < n && !any; i++) {
+                any = p[i * 2] != p[0] || p[i * 2 + 1] != p[1];
+            }
+            if (!any) {
+                t.disc(p[0], p[1], hw, capSides);
+                return;
+            }
+            float pnx = 0, pny = 0;
+            boolean havePrev = false;
+            float firstNx = 0, firstNy = 0;
+            int segs = closed ? n : n - 1;
+            for (int i = 0; i < segs; i++) {
+                float ax = p[i * 2], ay = p[i * 2 + 1];
+                int j = (i + 1) % n;
+                float bx = p[j * 2], by = p[j * 2 + 1];
+                float dx = bx - ax, dy = by - ay;
+                float len = (float) Math.sqrt(dx * dx + dy * dy);
+                if (len == 0) {
+                    continue;
+                }
+                float nx = -dy / len * hw, ny = dx / len * hw;
+                t.tri(ax + nx, ay + ny, bx + nx, by + ny, bx - nx, by - ny);
+                t.tri(ax + nx, ay + ny, bx - nx, by - ny, ax - nx, ay - ny);
+                if (havePrev) {
+                    // bevel join at a: both sides (the stencil keeps it to one coat)
+                    t.tri(ax, ay, ax + pnx, ay + pny, ax + nx, ay + ny);
+                    t.tri(ax, ay, ax - pnx, ay - pny, ax - nx, ay - ny);
+                } else {
+                    firstNx = nx;
+                    firstNy = ny;
+                }
+                pnx = nx;
+                pny = ny;
+                havePrev = true;
+            }
+            if (closed) {
+                float ax = p[0], ay = p[1];
+                t.tri(ax, ay, ax + pnx, ay + pny, ax + firstNx, ay + firstNy);
+                t.tri(ax, ay, ax - pnx, ay - pny, ax - firstNx, ay - firstNy);
+            } else {
+                t.disc(p[0], p[1], hw, capSides);
+                t.disc(p[(n - 1) * 2], p[(n - 1) * 2 + 1], hw, capSides);
+            }
         }
 
         private static boolean same(float a, float b) {
