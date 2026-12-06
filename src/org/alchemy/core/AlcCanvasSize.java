@@ -33,6 +33,18 @@ final class AlcCanvasSize {
     private AlcCanvasSize() {
     }
 
+    static final String[] SURROUND_NAMES = {"Dark", "Dim", "Medium", "Light"};
+    private static final int[] SURROUND = {0x0B100E, 0x26302B, 0x46524C, 0x76807B};
+
+    static int surroundLevel() {
+        return Math.max(0, Math.min(SURROUND.length - 1, PREFS.getInt("surround", 0)));
+    }
+
+    /** The colour around a fixed-size canvas */
+    static Color surround() {
+        return new Color(SURROUND[surroundLevel()]);
+    }
+
     /** The fixed size, or null for Fit Window */
     static Dimension fixed() {
         return w > 0 && h > 0 ? new Dimension(w, h) : null;
@@ -55,7 +67,7 @@ final class AlcCanvasSize {
         if (pane instanceof javax.swing.JComponent) {
             javax.swing.JComponent jc = (javax.swing.JComponent) pane;
             jc.setOpaque(fixed() != null);
-            jc.setBackground(new Color(0x0B100E));
+            jc.setBackground(surround());
         }
         Alchemy.canvas.resizeCanvas(Alchemy.window.getSize());
         Alchemy.canvas.redraw(true);
@@ -133,6 +145,28 @@ final class AlcCanvasSize {
         });
         group.add(custom);
         m.add(custom);
+        // Kinseam: how bright the area around a fixed-size canvas is, so its edges show
+        m.addSeparator();
+        ButtonGroup sg = new ButtonGroup();
+        for (int i = 0; i < SURROUND_NAMES.length; i++) {
+            final int level = i;
+            String name = "Surround: " + SURROUND_NAMES[i];
+            AlcRadioButtonMenuItem item = new AlcRadioButtonMenuItem(0, name);
+            item.setAction(new AbstractAction(name) {
+
+                public void actionPerformed(ActionEvent e) {
+                    PREFS.putInt("surround", level);
+                    try {
+                        PREFS.flush();
+                    } catch (Exception ex) {
+                    }
+                    apply();
+                }
+            });
+            item.setSelected(i == surroundLevel());
+            sg.add(item);
+            m.add(item);
+        }
         return m;
     }
 }

@@ -229,19 +229,79 @@ public class AlcToolBar extends AlcAbstractToolBar implements AlcConstants{
     }
 
     // ---- Kinseam: drag the top edge of the colour bar to make it taller or shorter
-    private static final int GRIP = 6, BAR_MIN = 60, BAR_MAX = 320, BAR_DEFAULT = 60;
+    private static final int GRIP = 6, BAR_MIN = 40, BAR_MAX = 320, BAR_DEFAULT = 60;
     private static final java.util.prefs.Preferences BAR_PREFS =
             java.util.prefs.Preferences.userRoot().node("org/alchemy/colourbar");
 
     private void setColorBarSize(int h, boolean save) {
         h = Math.max(BAR_MIN, Math.min(BAR_MAX, h));
         swatchToolBar.setBarHeight(h);
+        applyBarSize(h);
         if (save) {
             BAR_PREFS.putInt("height", h);
             AlcWindowMemory.flushSoon();
         }
         layoutColorBar();
         colorBar.repaint();
+    }
+
+    private AlcTwoColour twoColour;
+    private Box addRemoveRow;
+    private Boolean compactNow;
+
+    /** Kinseam: a short bar drops the button labels and lays the small buttons side by side */
+    private void applyBarSize(int h) {
+        boolean compact = h < 58;
+        colorButton.setPanelHeight(compact ? Math.max(24, h - 6) : 60);
+        twoColour.setBarHeight(h);
+        if (compactNow == null || compactNow != compact) {
+            compactNow = compact;
+            setLabels(swatchTools, compact);
+            if (addRemoveRow == null) {
+                addRemoveRow = new Box(BoxLayout.X_AXIS);
+            }
+            Box from = compact ? addRemoveBox : addRemoveRow, to = compact ? addRemoveRow : addRemoveBox;
+            for (Component c : from.getComponents()) {
+                to.add(c);
+            }
+            for (int i = 0; i < swatchTools.getComponentCount(); i++) {
+                if (swatchTools.getComponent(i) == from) {
+                    swatchTools.remove(i);
+                    swatchTools.add(to, i);
+                    break;
+                }
+            }
+        }
+        swatchTools.revalidate();
+        swatchTools.repaint();
+        swatchColorButton.refresh();
+    }
+
+    private static void setLabels(Container c, boolean compact) {
+        for (Component k : c.getComponents()) {
+            if (k instanceof AbstractButton) {
+                AbstractButton b = (AbstractButton) k;
+                // tall icon buttons (the transparency lock) squeeze to fit a short bar
+                if (compact && b.getClientProperty("kinSize") == null && b.getPreferredSize().height > 34) {
+                    b.putClientProperty("kinSize", Boolean.TRUE);
+                    b.setPreferredSize(new Dimension(Math.min(b.getPreferredSize().width, 34), 34));
+                } else if (!compact && b.getClientProperty("kinSize") != null) {
+                    b.putClientProperty("kinSize", null);
+                    b.setPreferredSize(null);
+                }
+                if (compact && b.getText() != null && b.getText().length() > 0) {
+                    b.putClientProperty("kinText", b.getText());
+                    b.setText("");
+                } else if (!compact && b.getClientProperty("kinText") != null) {
+                    b.setText((String) b.getClientProperty("kinText"));
+                    b.putClientProperty("kinText", null);
+                }
+            } else if (k instanceof JLabel) {
+                k.setVisible(!compact);
+            } else if (k instanceof Container) {
+                setLabels((Container) k, compact);
+            }
+        }
     }
 
     private JComponent makeColorBarGrip() {
@@ -528,6 +588,7 @@ public class AlcToolBar extends AlcAbstractToolBar implements AlcConstants{
         colorBar.add(swatchToolBar, BorderLayout.CENTER);
         colorBar.add(makeColorBarGrip(), BorderLayout.NORTH);
         swatchToolBar.setBarHeight(Math.max(BAR_MIN, Math.min(BAR_MAX, BAR_PREFS.getInt("height", BAR_DEFAULT))));
+        applyBarSize(swatchToolBar.getHeight());
         colorBar.setVisible(false);
         
         // Create and add the sub toolbar
@@ -685,6 +746,21 @@ public class AlcToolBar extends AlcAbstractToolBar implements AlcConstants{
         setColourLovers = new AlcMenuItem(setColourLoversAction);
         setColourLovers.setup(getS("getColourLoversTitle"));
         swatchMenuButton.addItem(setColourLovers);
+
+        // Kinseam: show or hide the second colour beside the colour square
+        final AlcMenuItem twoColourItem = new AlcMenuItem(new AbstractAction() {
+
+            public void actionPerformed(ActionEvent e) {
+                boolean on = !twoColour.isVisible();
+                AlcTwoColour.setShown(on);
+                twoColour.setVisible(on);
+                swatchTools.revalidate();
+                swatchTools.repaint();
+                ((AlcMenuItem) e.getSource()).setText(on ? "Hide Second Colour" : "Two Colours (W swaps)");
+            }
+        });
+        twoColourItem.setup(AlcTwoColour.isShown() ? "Hide Second Colour" : "Two Colours (W swaps)");
+        swatchMenuButton.addItem(twoColourItem);
         
         //------------------------------------------------------------
         // Swatch Menu -> Modulate Swatch     
@@ -828,6 +904,19 @@ public class AlcToolBar extends AlcAbstractToolBar implements AlcConstants{
         colorButton.addlClickItem(lClickPicker);
         colorButton.addrClickItem(rClickPicker);
         swatchTools.add(colorButton);
+
+        // Kinseam: the second colour - click or W swaps it with the colour square
+        twoColour = new AlcTwoColour();
+        twoColour.setVisible(AlcTwoColour.isShown());
+        swatchTools.add(twoColour);
+        Alchemy.shortcuts.setShortcut(null, KeyEvent.VK_W, "Swap Colours", new AbstractAction() {
+
+            public void actionPerformed(ActionEvent e) {
+                if (twoColour.isVisible()) {
+                    twoColour.swap();
+                }
+            }
+        });
         
         //////////////////////////////////////////////////////////////
         // SWATCH NUMBERPAD ACTIONS

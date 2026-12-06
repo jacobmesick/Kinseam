@@ -61,6 +61,13 @@ class AlcSingleColorButton extends JComponent implements MouseListener, AlcPopup
         colorPanel.setPreferredSize(new Dimension(64, 60));
         colorPanel.setAlignmentX(Component.CENTER_ALIGNMENT);
         colorPanel.addMouseListener(this);
+        colorPanel.addComponentListener(new java.awt.event.ComponentAdapter() {
+
+            @Override
+            public void componentResized(java.awt.event.ComponentEvent e) {
+                refresh();
+            }
+        });
 
         this.add(colorPanel);
 
@@ -141,11 +148,17 @@ class AlcSingleColorButton extends JComponent implements MouseListener, AlcPopup
 
     /** Get the color panel image */
     private Image getColorPanelImage() {
-        BufferedImage image = new BufferedImage(64, 59, BufferedImage.TYPE_INT_ARGB);
+        // Kinseam: drawn at the panel's own size, so it shrinks with a short colour bar
+        Dimension d = colorPanel.getWidth() > 0 ? colorPanel.getSize() : colorPanel.getPreferredSize();
+        BufferedImage image = new BufferedImage(d.width, Math.max(1, d.height - 1), BufferedImage.TYPE_INT_ARGB);
         Graphics g = image.createGraphics();
 
         g.setColor(Alchemy.canvas.getColor());
-        g.fillRect(5, 5, 59, 46);
+        if (d.height >= 54) {
+            g.fillRect(5, 5, 59, 46);
+        } else {
+            g.fillRect(4, 3, d.width - 6, d.height - 7);
+        }
         return image;
     }
 
@@ -221,5 +234,15 @@ class AlcSingleColorButton extends JComponent implements MouseListener, AlcPopup
     }
 
     public void mouseExited(MouseEvent e) {
+    }
+
+    /** Kinseam: the colour square follows the colour bar's height */
+    void setPanelHeight(int h) {
+        Dimension d = new Dimension(h < 54 ? Math.max(24, h + 8) : 64, h);
+        colorPanel.setPreferredSize(d);
+        colorPanel.setMinimumSize(d);
+        colorPanel.setMaximumSize(new Dimension(Short.MAX_VALUE, h));
+        revalidate();
+        refresh();
     }
 }

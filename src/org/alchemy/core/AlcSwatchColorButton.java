@@ -122,9 +122,9 @@ class AlcSwatchColorButton extends JComponent implements MouseListener, AlcConst
         //keeps track of how many of the mudulus pixels we've filled
         int mCounter = 0;
         //how much taller is the active swatch element than its peers?
-        int highlightSize = 10;
+        int highlightSize = Math.min(10, (int) d.getHeight() / 6);
         //the size of the tray that shows each colors alpha
-        int alphaTraySize = 12;        
+        int alphaTraySize = Math.min(12, (int) d.getHeight() / 5);        
         //the height we will pass to the paint method
         int h;
         //the starting y location we will pass to the paint method
