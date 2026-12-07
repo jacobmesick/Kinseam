@@ -398,8 +398,20 @@ class AlcMenuBar extends JMenuBar implements AlcConstants {
         unloadBackgroundImageItem = new AlcMenuItem(unloadBackgroundImageAction);
         unloadBackgroundImageItem.setup(getS("unloadBackgroundImageTitle"));
         unloadBackgroundImageItem.setEnabled(false);
+        // Kinseam: the background image shows on this screen only, not in Spout
+        final AlcCheckBoxMenuItem privateImageItem = new AlcCheckBoxMenuItem(new AbstractAction() {
+
+            public void actionPerformed(ActionEvent e) {
+                Alchemy.canvas.setImagePrivate(((AlcCheckBoxMenuItem) e.getSource()).getState());
+            }
+        });
+        privateImageItem.setup("Background Image: Only on My Screen");
+        privateImageItem.setToolTipText("On: the background image is just for you (tracing, reference) - Spout sends your strokes without it");
+        privateImageItem.setState(Alchemy.canvas == null || Alchemy.canvas.isImagePrivate());
+
 
         viewMenu.add(unloadBackgroundImageItem);
+        viewMenu.add(privateImageItem);
         // Kinseam: textures folder
         viewMenu.add(AlcTextures.createMenu());
 

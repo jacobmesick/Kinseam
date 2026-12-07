@@ -21,6 +21,12 @@ public final class AlcStrokeRecorder implements AlcConstants {
 
     private final List<Point2D.Float> points = new ArrayList<Point2D.Float>();
     private AlcShape preview;
+    /** The canvas the stroke is on: the brush preview's own canvas while the preview draws */
+    private AlcCanvas on;
+
+    private static AlcCanvas canvasNow() {
+        return AlcPreviewSandbox.current != null ? AlcPreviewSandbox.current.canvas : Alchemy.canvas;
+    }
     private final float minStep;
 
     public AlcStrokeRecorder(float minStep) {
@@ -34,8 +40,9 @@ public final class AlcStrokeRecorder implements AlcConstants {
         preview.setStyle(STYLE_STROKE);
         preview.setLineWidth(1);
         preview.setAlpha(80);
-        Alchemy.canvas.guideShapes.add(preview);
-        Alchemy.canvas.redraw();
+        on = canvasNow();
+        on.guideShapes.add(preview);
+        on.redraw();
     }
 
     public void drag(MouseEvent e) {
@@ -48,14 +55,14 @@ public final class AlcStrokeRecorder implements AlcConstants {
             if (preview != null) {
                 preview.curveTo(p);
             }
-            Alchemy.canvas.redraw();
+            (on != null ? on : canvasNow()).redraw();
         }
     }
 
     /** Ends the stroke, removes the guide and returns its points (at least one). */
     public List<Point2D.Float> release(MouseEvent e) {
         if (preview != null) {
-            Alchemy.canvas.guideShapes.remove(preview);
+            (on != null ? on : canvasNow()).guideShapes.remove(preview);
             preview = null;
         }
         List<Point2D.Float> out = new ArrayList<Point2D.Float>(points);
@@ -109,7 +116,7 @@ public final class AlcStrokeRecorder implements AlcConstants {
         for (AlcShape s : gone) {
             set.put(s, Boolean.TRUE);
         }
-        java.util.Iterator<AlcShape> it = Alchemy.canvas.shapes.iterator();
+        java.util.Iterator<AlcShape> it = canvasNow().shapes.iterator();
         while (it.hasNext()) {
             if (set.containsKey(it.next())) {
                 it.remove();

@@ -325,7 +325,7 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
             g2.fillRect(0, 0, w, h);
             // Kinseam: live video behind the strokes, scaled to cover the canvas
             java.awt.image.BufferedImage live = liveBackground;
-            if (live == null && layerMode() && imageDisplay && image != null) {
+            if (live == null && layerMode() && imageDisplay && image != null && !(outputPass && imagePrivate)) {
                 // layer mode: the texture is not inside the stroke layer, paint it here
                 Point p = getImageLocation();
                 g2.drawImage(getImage(), (int) p.getX(), (int) p.getY(), null);
@@ -1760,7 +1760,24 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
      * Spout input and transparent Spout output, so neither needs its own render.
      */
     boolean layerMode() {
-        return liveBackground != null || AlcSpout.get().wantsCanvasLayer();
+        return liveBackground != null || AlcSpout.get().wantsCanvasLayer()
+                || (imagePrivate && imageDisplay && image != null);
+    }
+
+    // ---- Kinseam: the background image is for you (tracing, reference) - not sent to Spout
+    private static final java.util.prefs.Preferences IMG_PREFS = java.util.prefs.Preferences.userRoot().node("org/alchemy/backgroundImage");
+    private volatile boolean imagePrivate = IMG_PREFS.getBoolean("private", true);
+
+    boolean isImagePrivate() {
+        return imagePrivate;
+    }
+
+    void setImagePrivate(boolean on) {
+        imagePrivate = on;
+        IMG_PREFS.putBoolean("private", on);
+        AlcWindowMemory.flushSoon();
+        redraw(true);
+        repaint();
     }
 
     /** Identity of the current live video frame (changes with every new frame) */
