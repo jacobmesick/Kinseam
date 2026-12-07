@@ -128,4 +128,31 @@ public class AlcSubComboBox extends JPanel implements AlcConstants {
     public int getSelectedIndex() {
         return comboBox.getSelectedIndex();
     }
+
+    /** Kinseam: choose an item from another view (a picture grid...): same as picking it from the list by hand, an undo step */
+    public void selectByHand(final int index) {
+        final int before = comboBox.getSelectedIndex();
+        if (index == before || index < 0 || index >= comboBox.getItemCount()) {
+            return;
+        }
+        comboBox.setSelectedIndex(index);
+        final int after = comboBox.getSelectedIndex();
+        if (after != before && before >= 0 && !AlcHistory.isApplying()) {
+            AlcHistory.setting(title != null ? title : "List", new Runnable() {
+
+                public void run() {
+                    if (before < comboBox.getItemCount()) {
+                        comboBox.setSelectedIndex(before);
+                    }
+                }
+            }, new Runnable() {
+
+                public void run() {
+                    if (after < comboBox.getItemCount()) {
+                        comboBox.setSelectedIndex(after);
+                    }
+                }
+            });
+        }
+    }
 }

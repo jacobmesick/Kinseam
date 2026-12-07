@@ -9,6 +9,7 @@ import java.awt.RenderingHints;
 import java.awt.TexturePaint;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
+import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.awt.geom.Ellipse2D;
 import java.awt.geom.GeneralPath;
@@ -89,6 +90,7 @@ implements AlcConstants {
     private AlcToolBarSubSection subToolBarSection;
     private AlcSubComboBox opacityBox;
     private AlcSubComboBox colourBox;
+    private TextureGrid opacityGrid, colourGrid;
     private final List<String> boxFiles = new ArrayList<String>();
     private boolean fillingBoxes;
     private AlcClockTimer timer;
@@ -205,6 +207,10 @@ implements AlcConstants {
         this.colourTex = TextureFill.load(this.colourName);
     }
 
+    static String labelOf(String string) {
+        return label(string);
+    }
+
     private static String label(String string) {
         int n = string.lastIndexOf(46);
         String string2 = (n > 0 ? string.substring(0, n) : string).replace('-', ' ').replace('_', ' ');
@@ -239,6 +245,12 @@ implements AlcConstants {
         finally {
             this.fillingBoxes = false;
         }
+        if (this.opacityGrid != null) {
+            this.opacityGrid.revalidate();
+            this.opacityGrid.repaint();
+            this.colourGrid.revalidate();
+            this.colourGrid.repaint();
+        }
     }
 
         private String addTexture(Component component) {
@@ -248,6 +260,9 @@ implements AlcConstants {
         }
         AlcFolders.copyInto((File[])fileArray, (File)TextureFill.folder());
         String string = fileArray[fileArray.length - 1].getName();
+        for (File f : fileArray) {
+            TextureGrid.forget(f.getName());
+        }
         synchronized (CACHE) {
             CACHE.keySet().removeIf(k -> k.startsWith(string + "|"));
         }
@@ -333,8 +348,27 @@ implements AlcConstants {
         };
         this.opacityBox.getComboBox().addPopupMenuListener(popupMenuListener);
         this.colourBox.getComboBox().addPopupMenuListener(popupMenuListener);
+        // Kinseam: pictures instead of lists - the lists stay (hidden) for MIDI, songs, presets and undo
+        this.opacityGrid = new TextureGrid("Opacity", this.opacityBox, this.boxFiles, TextureFill.folder());
+        this.colourGrid = new TextureGrid("Colour", this.colourBox, this.boxFiles, TextureFill.folder());
+        MouseAdapter refresh = new MouseAdapter() {
+
+            @Override
+            public void mouseEntered(MouseEvent e) {
+                // files added to the folder outside Kinseam show up
+                if (TextureFill.textureFiles().size() != TextureFill.this.boxFiles.size()) {
+                    TextureFill.this.fillBoxes();
+                }
+            }
+        };
+        this.opacityGrid.addMouseListener(refresh);
+        this.colourGrid.addMouseListener(refresh);
+        this.opacityBox.setVisible(false);
+        this.colourBox.setVisible(false);
         this.subToolBarSection.add((Component)this.opacityBox);
         this.subToolBarSection.add((Component)this.colourBox);
+        this.subToolBarSection.add((Component)this.opacityGrid);
+        this.subToolBarSection.add((Component)this.colourGrid);
         this.subToolBarSection.add(AlcSubControls.toggle("Invert Opacity", "Swap the opacity texture's black and white", invertOpacity, new AlcSubControls.Setter() {
 
             public void set(int v) {
