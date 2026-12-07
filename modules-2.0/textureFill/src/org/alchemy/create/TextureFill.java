@@ -68,9 +68,11 @@ implements AlcConstants {
     private int highlight = PREFS.getInt("highlight", 25);
     private int darken = PREFS.getInt("darken", 50);
     private int drift = PREFS.getInt("drift", 20);
-    private static final Map<String, int[]> CACHE = new HashMap<String, int[]>();
-    private int[] opacityTex;
-    private int[] colourTex;
+    private static final Map<String, FillTexture> CACHE = new HashMap<String, FillTexture>();
+    private static boolean fitRepeats = PREFS.getBoolean("fitRepeats", true);
+    private static boolean blendSeams = PREFS.getBoolean("blendSeams", true);
+    private FillTexture opacityTex;
+    private FillTexture colourTex;
     private final List<Fill> fills = new ArrayList<Fill>();
     private final Map<Long, Tile> tiles = new HashMap<Long, Tile>();
     private final int[] alphaLut = new int[256];
@@ -156,40 +158,39 @@ implements AlcConstants {
         return arrayList;
     }
 
-        private static int[] load(String name) {
+    private static FillTexture load(String name) {
         if (name == null || name.length() == 0 || NONE.equals(name)) {
             return null;
         }
+        String key = name + "|" + fitRepeats + "|" + blendSeams;
         synchronized (CACHE) {
-            int[] cached = CACHE.get(name);
+            FillTexture cached = CACHE.get(key);
             if (cached != null) {
                 return cached;
             }
         }
         try {
-            BufferedImage read = ImageIO.read(new File(TextureFill.folder(), name));
-            if (read == null) {
+            FillTexture t = FillTexture.read(new File(TextureFill.folder(), name), fitRepeats, blendSeams);
+            if (t == null) {
                 return null;
             }
-            BufferedImage img = new BufferedImage(T, T, BufferedImage.TYPE_INT_RGB);
-            Graphics2D g = img.createGraphics();
-            g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
-            g.drawImage(read, 0, 0, T, T, null);
-            g.dispose();
-            int[] px = ((DataBufferInt) img.getRaster().getDataBuffer()).getData();
-            int[] grey = new int[T * T];
-            for (int k = 0; k < grey.length; ++k) {
-                int n = px[k];
-                grey[k] = (n >> 16 & 0xFF) * 77 + (n >> 8 & 0xFF) * 150 + (n & 0xFF) * 29 >> 8;
+            if (t.note.length() > 0) {
+                System.out.println("Texture Fill: " + name + " -" + " " + t.note);
             }
             synchronized (CACHE) {
-                CACHE.put(name, grey);
+                CACHE.put(key, t);
             }
-            return grey;
+            return t;
         } catch (Exception e) {
             System.err.println("Texture Fill: could not read " + name + " - " + e);
             return null;
         }
+    }
+
+    private void reloadTextures() {
+        this.opacityTex = TextureFill.load(this.opacityName);
+        this.colourTex = TextureFill.load(this.colourName);
+        this.redrawAll();
     }
 
     private void loadTextures() {
@@ -247,9 +248,8 @@ implements AlcConstants {
         }
         AlcFolders.copyInto((File[])fileArray, (File)TextureFill.folder());
         String string = fileArray[fileArray.length - 1].getName();
-        Map<String, int[]> map = CACHE;
-        synchronized (map) {
-            CACHE.remove(string);
+        synchronized (CACHE) {
+            CACHE.keySet().removeIf(k -> k.startsWith(string + "|"));
         }
         return string;
     }
@@ -349,6 +349,22 @@ implements AlcConstants {
                 invertColour = v == 1;
                 PREFS.putBoolean("invertColour", invertColour);
                 redrawAll();
+            }
+        }));
+        this.subToolBarSection.add(AlcSubControls.toggle("Fit Repeats", "A pattern that repeats is cut to a whole number of repeats, so the copies line up", fitRepeats, new AlcSubControls.Setter() {
+
+            public void set(int v) {
+                fitRepeats = v == 1;
+                PREFS.putBoolean("fitRepeats", fitRepeats);
+                reloadTextures();
+            }
+        }));
+        this.subToolBarSection.add(AlcSubControls.toggle("Blend Seams", "Where an image's edges don't match, they are blended so the joins don't show", blendSeams, new AlcSubControls.Setter() {
+
+            public void set(int v) {
+                blendSeams = v == 1;
+                PREFS.putBoolean("blendSeams", blendSeams);
+                reloadTextures();
             }
         }));
         this.subToolBarSection.add((Component)this.slider("Opacity Strength", "How much the opacity texture shows: 100% full texture, 0% solid fill", 0, 100, this.strength, "strength", new Store(){
@@ -640,10 +656,13 @@ implements AlcConstants {
             keys.add(tileKey(fill));
         }
         this.tiles.keySet().retainAll(keys);
-        int n = (int)Math.floor(this.colourX + this.colourWobble);
-        int n2 = (int)Math.floor(this.colourY + this.colourWobble * 0.6f);
-        int[] op = this.opacityTex;
-        int[] col = this.colourTex;
+        // the tile is drawn at the size it shows on screen (sharp at every size)
+        final int R = Math.max(64, Math.min(MAX_TILE, Math.round(tileSize)));
+        final FillTexture opT = this.opacityTex, colT = this.colourTex;
+        final Axis opX = opT == null ? null : new Axis(R, opStep, 0f), opY = opT == null ? null : new Axis(R, opStep, 0f);
+        final Axis colX = colT == null ? null : new Axis(R, colStep, this.colourX + this.colourWobble);
+        final Axis colY = colT == null ? null : new Axis(R, colStep, this.colourY + this.colourWobble * 0.6f);
+        Object op = opT, col = colT;
         boolean invO = invertOpacity && op != null, invC = invertColour;
         for (Long lk : keys) {
             Tile tile = this.tiles.get(lk);
@@ -684,28 +703,39 @@ implements AlcConstants {
                 this.gLut[0] = n5;
                 this.bLut[0] = n6;
             }
+            tile.size(R);
             BufferedImage bufferedImage = tile.img[1 - tile.front];
-            int[] out = ((DataBufferInt)bufferedImage.getRaster().getDataBuffer()).getData();
-            for (int i = 0; i < T; ++i) {
-                int row = i * T;
-                int opRow = (i * opStep & MASK) * T;
-                int colRow = (i * colStep + n2 & MASK) * T;
-                for (int j = 0; j < T; ++j) {
-                    int v = op == null ? 255 : op[opRow + (j * opStep & MASK)];
-                    if (invO) {
-                        v = 255 - v;
+            final int[] out = ((DataBufferInt)bufferedImage.getRaster().getDataBuffer()).getData();
+            final int[] aL = this.alphaLut.clone(), rL = this.rLut.clone(), gL = this.gLut.clone(), bL = this.bLut.clone();
+            final boolean invOp = invO;
+            final int[] opLv = opT == null ? null : opT.levels[opX.level];
+            final int[] colLv = colT == null ? null : colT.levels[colX.level];
+            org.alchemy.core.AlcParallel.forEach(R, new java.util.function.IntConsumer() {
+
+                public void accept(int i) {
+                    int row = i * R;
+                    for (int j = 0; j < R; ++j) {
+                        int v = opLv == null ? 255 : sample(opLv, opX, j, opY, i);
+                        if (invOp) {
+                            v = 255 - v;
+                        }
+                        int c = colLv == null ? 0 : sample(colLv, colX, j, colY, i);
+                        out[row + j] = aL[v] << 24 | rL[c] << 16 | gL[c] << 8 | bL[c];
                     }
-                    int c = col == null ? 0 : col[colRow + (j * colStep + n & MASK)];
-                    out[row + j] = this.alphaLut[v] << 24 | this.rLut[c] << 16 | this.gLut[c] << 8 | this.bLut[c];
                 }
-            }
+            });
             tile.front = 1 - tile.front;
         }
         float f7 = tileSize * this.bounceNow;
         for (Fill fill : this.fills) {
             Tile tile = this.tiles.get(tileKey(fill));
             if (tile == null) continue;
-            Rectangle2D.Float float_ = new Rectangle2D.Float(fill.cx + fill.jx - f7 / 2.0f, fill.cy + fill.jy - f7 / 2.0f, f7, f7);
+            float ax = fill.cx + fill.jx - f7 / 2.0f, ay = fill.cy + fill.jy - f7 / 2.0f;
+            if (this.bounceNow == 1.0f) {
+                ax = Math.round(ax);   // whole pixels: tile pixels land on screen pixels
+                ay = Math.round(ay);
+            }
+            Rectangle2D.Float float_ = new Rectangle2D.Float(ax, ay, f7, f7);
             fill.shape.setTexturePaint((Paint)new TexturePaint(tile.img[tile.front], float_));
         }
     }
@@ -745,10 +775,64 @@ implements AlcConstants {
     }
 
     private static final class Tile {
-        final BufferedImage[] img = new BufferedImage[]{new BufferedImage(512, 512, 2), new BufferedImage(512, 512, 2)};
+        BufferedImage[] img = new BufferedImage[]{new BufferedImage(512, 512, 2), new BufferedImage(512, 512, 2)};
         int front;
 
         private Tile() {
         }
+
+        void size(int r) {
+            if (img[0].getWidth() != r) {
+                img = new BufferedImage[]{new BufferedImage(r, r, 2), new BufferedImage(r, r, 2)};
+                front = 0;
+            }
+        }
+    }
+
+    /** Biggest tile drawn (px); bigger fills are drawn from it scaled up */
+    private static final int MAX_TILE = 1536;
+
+    /**
+     * Where each tile pixel (along one axis) reads from a texture: which size of the texture
+     * (the smaller copies when shrinking, so nothing is skipped), the two pixels either side
+     * and how far between them (0..256).
+     */
+    private static final class Axis {
+
+        final int level, size;
+        final int[] a, b, f;
+
+        Axis(int r, int repeats, float offset) {
+            float step = repeats * (float) FillTexture.T / r;   // texture pixels per tile pixel
+            int l = 0;
+            while (step > 1.5f && (FillTexture.T >> (l + 1)) >= 4) {
+                step /= 2f;
+                l++;
+            }
+            level = l;
+            size = FillTexture.T >> l;
+            a = new int[r];
+            b = new int[r];
+            f = new int[r];
+            float scale = (float) size * repeats / r;
+            float off = offset / (1 << l);
+            for (int i = 0; i < r; i++) {
+                float u = (i + 0.5f) * scale - 0.5f + off;
+                int u0 = (int) Math.floor(u);
+                a[i] = Math.floorMod(u0, size);
+                b[i] = Math.floorMod(u0 + 1, size);
+                f[i] = Math.round((u - u0) * 256);
+            }
+        }
+    }
+
+    private static int sample(int[] lv, Axis x, int j, Axis y, int i) {
+        int s = x.size;
+        int r0 = y.a[i] * s, r1 = y.b[i] * s;
+        int fx = x.f[j], fy = y.f[i];
+        int xa = x.a[j], xb = x.b[j];
+        int top = lv[r0 + xa] * (256 - fx) + lv[r0 + xb] * fx;
+        int bot = lv[r1 + xa] * (256 - fx) + lv[r1 + xb] * fx;
+        return (top * (256 - fy) + bot * fy + 32768) >> 16;
     }
 }
