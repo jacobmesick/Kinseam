@@ -24,6 +24,7 @@ New brushes for Kinseam. Build one with:
 | mirror | Affect | Original Mirror (Horizontal, Vertical, both = four-way) plus Kaleidoscope: 2-12 segments around the centre, Reflect inside each; Move sets the centre |
 | livingPulse | Affect | Every stroke drawn while it is on (any brush) breathes with the music: Swell, Kick, Wobble, Flicker, Stagger; baked by Freeze |
 | transientStamp | Create | Stamps shapes from the `shapes` folder (PDF paths, whole SVG files) on kick / snare / hat; Walk steps along the last stroke with the pen up; Fade for live use |
+| inchworm | Create | Evenly spaced copies of your line or shape (parallel lines / rings) roll out from its edge on the beat and pull back like an inchworm; Out/In/Both, Roll/Inchworm/Breathe, Hits or clock 1/1-1/16, Reach, Stagger, Level, Rest (up to 12 copies per side); Colours Solid / Steps / Along (two-colour gradient across every line and shape, Angle) / Both; fills roll out and contract back; baked by Freeze |
 
 ## Live -> Bake (Freeze)
 
