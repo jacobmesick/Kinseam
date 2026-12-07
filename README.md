@@ -41,6 +41,10 @@ crackle-glazed celadon tile ([logo files](docs/logo)). (Earlier builds of this f
   - **Particle Burst**: strokes made of particles that explode on every kick and pull back together
     (or burst once and scatter away)
   - **Glitter**: twinkling trails of four-point stars and specks that flash with the hi-hats
+  - **Inchworm**: evenly spaced copies of your line (parallel lines) or shape (rings around it) that roll out from
+    its edge on the beat and pull back, stretching and bunching like an inchworm; Out, In or Both sides; Roll, Inchworm
+    or Breathe motion on kicks or the tempo clock (1/1 to 1/16); solid fills roll out in fainter layers and contract back;
+    up to 12 copies per side; Colours: Solid, Steps, Along (each line and shape blends your two colours) or Both
   - **Circuit Trace**: loose drawing becomes straight horizontal, vertical and 45° runs with crisp corners,
     like circuit boards and subway maps; pressure sets thickness, parallel "bus" lines, end pads, an optional grid,
     random 45° doglegs and tiny part-like rectangles, and traces that pulse with the bass and shake on the beat
