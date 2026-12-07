@@ -151,6 +151,11 @@ public class AlcShape implements AlcConstants, Cloneable, Serializable {
     private final int startPoints = 5;
     /** Minimum distance until points are added */
     private final int minDistance = 5;
+
+    /** Kinseam: filled shapes keep close points (small shapes keep their form); lines skip them as before */
+    private double pointSpacing() {
+        return style == STYLE_FILL ? 1.5 : minDistance;
+    }
     /** Minimum distance until spine points are added */
     private final int minDistanceSpine = 3;
 
@@ -320,7 +325,7 @@ public class AlcShape implements AlcConstants, Cloneable, Serializable {
                     //System.out.println(p.x + " " + lastPt.x);
 
                     // Test to see if this point has moved far enough
-                    if (movement > minDistance) {
+                    if (movement > pointSpacing()) {
 
                         // New control point value
                         Point2D.Float pt = new Point2D.Float();
@@ -370,7 +375,7 @@ public class AlcShape implements AlcConstants, Cloneable, Serializable {
                 double movement = p.distance(lastPoint);
 
                 // Test to see if this point has moved far enough
-                if (movement > minDistance) {
+                if (movement > pointSpacing()) {
                     path.lineTo(p.x, p.y);
                     savePoints(p);
                 }

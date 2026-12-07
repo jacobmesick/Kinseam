@@ -528,56 +528,62 @@ implements AlcConstants {
             f += (float)list.get(i).distance(list.get(i - 1));
         }
         GeneralPath generalPath = new GeneralPath(1);
-        if (f < 6.0f) {
-            Point2D.Float float_ = list.get(0);
-            float f2 = (float)this.size / 2.0f;
-            generalPath.append(new Ellipse2D.Float(float_.x - f2, float_.y - f2, f2 * 2.0f, f2 * 2.0f), false);
+        // Kinseam: the shape as drawn - its own outline, straight between the points
+        float lw = Math.max(1f, canvas.getLineWidth());
+        if (f < 3.0f) {
+            // a tap: a dot the size of the line weight
+            Point2D.Float p0 = list.get(0);
+            generalPath.append(new Ellipse2D.Float(p0.x - lw / 2f, p0.y - lw / 2f, lw, lw), false);
             return generalPath;
         }
-        float f3 = (float)list.get(0).distance(list.get(list.size() - 1));
-        if (f3 < Math.max(40.0f, f * 0.2f)) {
-            List<Point2D.Float> list2 = AlcStrokeRecorder.resample(list, 3.0f);
-            for (int i = 0; i < list2.size(); ++i) {
-                Point2D.Float float_ = (Point2D.Float)list2.get(i);
+        List<Point2D.Float> pts = AlcStrokeRecorder.resample(list, 1.5f);
+        if (pts.size() < 2) {
+            pts = list;
+        }
+        double area = 0;
+        for (int i = 0; i < pts.size(); i++) {
+            Point2D.Float a = pts.get(i), b = pts.get((i + 1) % pts.size());
+            area += a.x * b.y - b.x * a.y;
+        }
+        area = Math.abs(area) / 2;
+        // a closed shape with real inside: fill it
+        if (area > Math.max(12.0, f * 0.6)) {
+            for (int i = 0; i < pts.size(); ++i) {
+                Point2D.Float p = pts.get(i);
                 if (i == 0) {
-                    generalPath.moveTo(float_.x, float_.y);
-                    continue;
+                    generalPath.moveTo(p.x, p.y);
+                } else {
+                    generalPath.lineTo(p.x, p.y);
                 }
-                generalPath.lineTo(float_.x, float_.y);
             }
             generalPath.closePath();
             return generalPath;
         }
-        List<Point2D.Float> list3 = AlcStrokeRecorder.resample(list, (float)Math.max(3.0f, (float)this.size / 8.0f));
+        // (almost) no inside - a straight line or a scribble back and forth: a line of the line weight
+        float half = lw / 2f;
+        List<Point2D.Float> list3 = pts;
         int n2 = list3.size();
-        if (n2 < 2) {
-            return null;
-        }
-        float f4 = (float)this.size / 2.0f;
         float[] fArray = new float[n2];
         float[] fArray2 = new float[n2];
         for (n = 0; n < n2; ++n) {
-            Point2D.Float float_ = (Point2D.Float)list3.get(Math.max(0, n - 1));
-            Point2D.Float float_2 = (Point2D.Float)list3.get(Math.min(n2 - 1, n + 1));
-            float f5 = float_2.x - float_.x;
-            float f6 = float_2.y - float_.y;
-            float f7 = (float)Math.sqrt(f5 * f5 + f6 * f6);
-            if (f7 < 0.001f) {
-                f7 = 1.0f;
-                f5 = 1.0f;
+            Point2D.Float a = list3.get(Math.max(0, n - 1));
+            Point2D.Float b = list3.get(Math.min(n2 - 1, n + 1));
+            float dx = b.x - a.x, dy = b.y - a.y;
+            float len = (float) Math.sqrt(dx * dx + dy * dy);
+            if (len < 0.001f) {
+                len = 1.0f;
+                dx = 1.0f;
             }
-            fArray[n] = -f6 / f7;
-            fArray2[n] = f5 / f7;
+            fArray[n] = -dy / len;
+            fArray2[n] = dx / len;
         }
-        generalPath.moveTo(((Point2D.Float)list3.get((int)0)).x + fArray[0] * f4, ((Point2D.Float)list3.get((int)0)).y + fArray2[0] * f4);
+        generalPath.moveTo(list3.get(0).x + fArray[0] * half, list3.get(0).y + fArray2[0] * half);
         for (n = 1; n < n2; ++n) {
-            generalPath.lineTo(((Point2D.Float)list3.get((int)n)).x + fArray[n] * f4, ((Point2D.Float)list3.get((int)n)).y + fArray2[n] * f4);
+            generalPath.lineTo(list3.get(n).x + fArray[n] * half, list3.get(n).y + fArray2[n] * half);
         }
-        TextureFill.cap(generalPath, (Point2D.Float)list3.get(n2 - 1), fArray[n2 - 1], fArray2[n2 - 1], f4);
         for (n = n2 - 1; n >= 0; --n) {
-            generalPath.lineTo(((Point2D.Float)list3.get((int)n)).x - fArray[n] * f4, ((Point2D.Float)list3.get((int)n)).y - fArray2[n] * f4);
+            generalPath.lineTo(list3.get(n).x - fArray[n] * half, list3.get(n).y - fArray2[n] * half);
         }
-        TextureFill.cap(generalPath, (Point2D.Float)list3.get(0), -fArray[0], -fArray2[0], f4);
         generalPath.closePath();
         return generalPath;
     }

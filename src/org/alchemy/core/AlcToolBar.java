@@ -1733,6 +1733,52 @@ public class AlcToolBar extends AlcAbstractToolBar implements AlcConstants{
         effectsButton.setup("Effects", "Effects on the graphics card: feedback trails, glow and blur, pumped by the music",
                 AlcUtil.getUrlPath("effects.png"));
         toolBar.add(effectsButton);
+        // Kinseam: shape mode - Freehand, Click Polygon, Straighten (G cycles)
+        final AlcPopupButton shapeButton = new AlcPopupButton("Shape", "How strokes are drawn: Freehand, Click Polygon (click the corners) or Straighten (straight edges) - G cycles", AlcUtil.getUrlPath("geometry.png"));
+        final AlcRadioButtonMenuItem[] shapeItems = new AlcRadioButtonMenuItem[AlcGeometry.NAMES.length];
+        ButtonGroup shapeGroup = new ButtonGroup();
+        String[] shapeTips = {"Draw as you move (as always)",
+            "Click each corner. Click the first corner to close, double-click or Enter to finish open, Backspace takes back a corner, Esc cancels",
+            "Draw roughly - the edges become straight when you lift the pen (hold Shift as you lift: edges snap to 15 degree steps)"};
+        for (int i = 0; i < AlcGeometry.NAMES.length; i++) {
+            final int m = i;
+            AlcRadioButtonMenuItem item = new AlcRadioButtonMenuItem(i, AlcGeometry.NAMES[i]);
+            item.setAction(new AbstractAction(AlcGeometry.NAMES[i]) {
+
+                public void actionPerformed(ActionEvent e) {
+                    AlcGeometry.setMode(m);
+                }
+            });
+            item.setToolTipText(shapeTips[i]);
+            item.setSelected(AlcGeometry.getMode() == i);
+            shapeGroup.add(item);
+            shapeButton.addItem(item);
+            shapeItems[i] = item;
+        }
+        AlcGeometry.onChange(new Runnable() {
+
+            public void run() {
+                shapeItems[AlcGeometry.getMode()].setSelected(true);
+            }
+        });
+        toolBar.add(shapeButton);
+        AlcToolHighlight.watch(shapeButton, new AlcToolHighlight.Test() {
+
+            public boolean get() {
+                return false;
+            }
+        }, new AlcToolHighlight.Test() {
+
+            public boolean get() {
+                return AlcGeometry.getMode() != AlcGeometry.FREEHAND;
+            }
+        });
+        Alchemy.shortcuts.setShortcut(null, KeyEvent.VK_G, "Shape mode (cycle)", new AbstractAction() {
+
+            public void actionPerformed(ActionEvent e) {
+                AlcGeometry.cycle();
+            }
+        });
         AlcToolHighlight.watch(effectsButton, new AlcToolHighlight.Test() {
 
             public boolean get() {

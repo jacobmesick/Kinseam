@@ -622,7 +622,7 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
 
     /** Set the pen location - set internally by mouse events */
     private void setPenLocation(MouseEvent event) {
-        if (sandbox || AlcSongs.get().isFeeding()) {
+        if (sandbox || AlcSongs.get().isFeeding() || AlcGeometry.replaying) {
             // a song is playing: the pen is where the recording says
             penLocation.x = event.getX();
             penLocation.y = event.getY();
@@ -2494,6 +2494,9 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
     //////////////////////////////////////////////////////////////
     public void mouseMoved(MouseEvent event) {
         setPenLocation(event);
+        if (!sandbox) {
+            AlcGeometry.moved(this, event);
+        }
         if (isAutoToggleToolBar()) {
             Alchemy.toolBar.toggleToolBar(event.getY());
             Alchemy.toolBar.toggleColorBar(event.getY());
@@ -2526,6 +2529,10 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
             if (sandboxModule != null) {
                 sandboxModule.mousePressed(event);
             }
+            return;
+        }
+        // Kinseam: Click Polygon / Straighten take the pen and give the brush a traced shape
+        if (AlcGeometry.pressed(this, event)) {
             return;
         }
         AlcAutoDraw.get().observe(event);
@@ -2678,6 +2685,9 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
             }
             return;
         }
+        if (AlcGeometry.released(this, event)) {
+            return;
+        }
         event = constrain(event);
         AlcAutoDraw.get().observe(event);
         AlcSongs.get().pen(event, 'R');
@@ -2708,6 +2718,9 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
             if (sandboxModule != null) {
                 sandboxModule.mouseDragged(event);
             }
+            return;
+        }
+        if (AlcGeometry.dragged(this, event)) {
             return;
         }
         event = constrain(event);
@@ -2746,6 +2759,9 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
     }
 
     public void penLevelEvent(PLevelEvent ev) {
+        if (AlcGeometry.replaying) {
+            return;   // a shape is being traced for the brush: the real pen waits
+        }
         // Kinseam: the mouse took over (see setPenLocation) and now the tablet pen is back
         if (penType == PEN_CURSOR && pm != null && pm.pen.getKind().getType() != PKind.Type.CURSOR) {
             setPenType();
