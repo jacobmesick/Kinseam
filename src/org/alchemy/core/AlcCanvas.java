@@ -1796,6 +1796,8 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
      * over the background and Spout sends its pixels directly, so nothing is drawn
      * twice. Rebuilt only when something changed. Returns null outside layer mode.
      */
+    private long strokeFrameLiveSig;
+
     java.awt.image.BufferedImage strokeFrame() {
         if (!layerMode() || drawUnder) {
             return null;
@@ -1822,9 +1824,13 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
             return base;
         }
         boolean resized = strokeFrame == null || strokeFrame.getWidth() != w || strokeFrame.getHeight() != h;
-        if (!resized && strokeFrameSerial == frameSerial) {
+        // Kinseam: rebuilt when the canvas changed OR the stroke being drawn grew (after Clear the
+        // canvas image stops changing while you draw, and the stroke froze until pen-up)
+        long liveSig = live ? liveSignature() : 0;
+        if (!resized && strokeFrameSerial == frameSerial && strokeFrameLiveSig == liveSig) {
             return strokeFrame;
         }
+        strokeFrameLiveSig = liveSig;
         if (resized) {
             strokeFrame = new java.awt.image.BufferedImage(w, h, java.awt.image.BufferedImage.TYPE_INT_ARGB_PRE);
             strokeFramePixels = ((java.awt.image.DataBufferInt) strokeFrame.getRaster().getDataBuffer()).getData();

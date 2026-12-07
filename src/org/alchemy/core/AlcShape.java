@@ -300,6 +300,7 @@ public class AlcShape implements AlcConstants, Cloneable, Serializable {
      * @param p Point to curve to
      */
     public void curveTo(Point2D.Float p) {
+        changes++;   // Kinseam: the stroke grew - renderers must not treat it as finished
         dots = null;
         if (lineSmoothing) {
 
@@ -353,6 +354,7 @@ public class AlcShape implements AlcConstants, Cloneable, Serializable {
      * @param p Point to draw a line to
      */
     public void lineTo(Point2D.Float p) {
+        changes++;   // Kinseam: the stroke grew - renderers must not treat it as finished
         dots = null;
         // Filter out repeats
         if (!p.equals(lastPoint)) {
@@ -445,6 +447,7 @@ public class AlcShape implements AlcConstants, Cloneable, Serializable {
      * @param connect   Connect the two paths together or not
      */
     public void append(GeneralPath newPath, boolean connect) {
+        changes++;
         dots = null;
         this.path.append(newPath, connect);
     }
@@ -466,6 +469,7 @@ public class AlcShape implements AlcConstants, Cloneable, Serializable {
      * @param p Point to draw a line to
      */
     public void moveTo(Point p) {
+        changes++;
         dots = null;
         path.moveTo(p.x, p.y);
     }
@@ -474,6 +478,7 @@ public class AlcShape implements AlcConstants, Cloneable, Serializable {
      * @param p Point to draw a line to
      */
     public void moveTo(Point2D.Float p) {
+        changes++;
         dots = null;
         path.moveTo(p.x, p.y);
     }
@@ -482,6 +487,7 @@ public class AlcShape implements AlcConstants, Cloneable, Serializable {
      *  Closes the current subpath by drawing a straight line back to the coordinates of the last moveTo
      */
     public void closePath() {
+        changes++;
         dots = null;
         path.closePath();
         pathClosed = true;
@@ -568,6 +574,7 @@ public class AlcShape implements AlcConstants, Cloneable, Serializable {
      * @param p
      */
     public void setPoint(Point2D.Float p) {
+        changes++;
         path = new GeneralPath(GeneralPath.WIND_NON_ZERO, 1000);
         path.moveTo(p.x, p.y);
         totalPoints = 1;
