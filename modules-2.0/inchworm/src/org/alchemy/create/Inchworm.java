@@ -22,7 +22,8 @@
  * main shape.
  * Colours use your two colours, Start (the colour square) and End (the second colour):
  *   Solid  - the stroke colour
- *   Steps  - each copy one step further from Start to End
+ *   Steps  - the stroke is Start, the last copy is End, the copies between step evenly
+ *            (e.g. green stroke, 3 in-between shades, blue 4th copy)
  *   Along  - every line and shape blends Start to End across itself (Angle sets the
  *            direction for shapes; lines blend from where you started to where you ended)
  *   Both   - Along, with each copy's blend shifted a step, so the colours ripple outward
@@ -73,7 +74,7 @@ public class Inchworm extends AlcModule implements AlcConstants {
     private int thin = 50;             // outline copies' width, % of the stroke's
     private int fade = 40;             // copies fainter outward, 0..100
     private boolean showMain = true;   // draw the stroke itself
-    private int colours = 0;           // SOLID, STEPS, ALONG, BOTH_COLOURS
+    private int colours = 1;           // SOLID, STEPS, ALONG, BOTH_COLOURS
     static final String[] COLOURS = {"Solid", "Steps", "Along", "Both"};
     private static final int SOLID = 0, STEPS = 1, ALONG = 2, BOTH_COLOURS = 3;
     private int angle = 90;            // gradient direction across shapes, degrees (90: top to bottom)
@@ -294,7 +295,7 @@ public class Inchworm extends AlcModule implements AlcConstants {
                 showMain = v == 1;
             }
         }));
-        subToolBarSection.add(combo("Colours", "Using Start (the colour square) and End (the second colour). Solid: the stroke colour. Steps: each copy a step from Start to End. Along: every line and shape blends Start to End. Both: Along, shifted a step per copy",
+        subToolBarSection.add(combo("Colours", "Using Start (the colour square) and End (the second colour). Solid: the stroke colour. Steps: the stroke is Start, the last copy is End, the copies between step evenly. Along: every line and shape blends Start to End. Both: Along, shifted a step per copy",
                 COLOURS, colours, new AlcSubControls.Setter() {
 
             public void set(int v) {
@@ -650,7 +651,7 @@ public class Inchworm extends AlcModule implements AlcConstants {
         float lv = levelAmount / 100f * level;
 
         // the stroke itself
-        s.main.setColor(s.base);
+        s.main.setColor(colours == STEPS ? blend(0) : s.base);
         s.main.setAlpha(showMain ? s.baseAlpha : 0);
         s.main.setPath(path(s, 0, 0));
         boolean along = colours == ALONG || colours == BOTH_COLOURS;
@@ -676,7 +677,7 @@ public class Inchworm extends AlcModule implements AlcConstants {
             }
             AlcShape c = s.echoes[k];
             c.setPath(path(s, side * d, d));
-            float t = n <= 1 ? 1f : (i - 1) / (float) (n - 1);
+            float t = i / (float) n;   // the stroke is step 0, the last copy step n
             Color col = colours == STEPS ? blend(t) : s.base;
             c.setColor(col);
             float a = 1f - fade / 100f * i / (n + 1f);
