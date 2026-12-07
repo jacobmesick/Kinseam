@@ -146,6 +146,7 @@ public final class AlcGpu implements AlcConstants {
         }
         AlcGpuFx.liveDrawnByGpu = false;
         canvas.stampLiveMirror();
+        final long sigNow = canvas.liveSignature();
         final AlcGpuFx.FxFrame fx = AlcGpuFx.active() ? AlcGpuFx.frame() : null;
         if (fx != null) {
             AlcGpuFx.startClock();   // keeps frames coming while the effects move (started once, here: never during start up)
@@ -196,6 +197,10 @@ public final class AlcGpu implements AlcConstants {
             if (ok) {
                 gpuFrames++;
                 AlcGpuFx.liveDrawnByGpu = fx != null && !transparent;
+                // the copy back hands over the frame before this one, except when copied straight away
+                AlcGpuFx.liveSig = deliveredPrevious ? prevSig : sigNow;
+                prevSig = sigNow;
+                AlcGpuFx.liveFrameAt = System.currentTimeMillis();
                 flushLater(canvas);
             }
             return ok;
@@ -225,6 +230,10 @@ public final class AlcGpu implements AlcConstants {
         }
         flush.restart();
     }
+
+    private static long prevSig = Long.MIN_VALUE;
+    /** The pixels just handed over are the previous frame's (async copy back) */
+    static volatile boolean deliveredPrevious;
 
     private static boolean fallback(String why) {
         cpuFrames++;
@@ -1069,6 +1078,7 @@ public final class AlcGpu implements AlcConstants {
             if (!async) {
                 glReadPixels(0, 0, w, h, GL_BGRA, GL_UNSIGNED_INT_8_8_8_8_REV, pixels);
                 pending = false;
+                deliveredPrevious = false;
                 return;
             }
             if (pbo[0] == 0 || pboW != w || pboH != h) {
@@ -1106,10 +1116,12 @@ public final class AlcGpu implements AlcConstants {
                     glUnmapBuffer(GL_PIXEL_PACK_BUFFER);
                 }
                 glBindBuffer(GL_PIXEL_PACK_BUFFER, 0);
+                deliveredPrevious = true;
             } else {
                 // the first frame of a run: nothing waiting yet, so copy this one straight away too
                 glBindBuffer(GL_PIXEL_PACK_BUFFER, 0);
                 glReadPixels(0, 0, w, h, GL_BGRA, GL_UNSIGNED_INT_8_8_8_8_REV, pixels);
+                deliveredPrevious = false;
             }
             glBindBuffer(GL_PIXEL_PACK_BUFFER, 0);
             pending = true;

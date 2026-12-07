@@ -54,6 +54,10 @@ public final class AlcGpuFx {
 
     /** Strokes being drawn went through the effects in the last frame (the screen must not add them again) */
     static volatile boolean liveDrawnByGpu;
+    /** Kinseam: which version of the strokes being drawn the picture on screen holds (see AlcCanvas.liveSignature) */
+    static volatile long liveSig = Long.MIN_VALUE;
+    /** When the card last handed over a picture */
+    static volatile long liveFrameAt;
 
     private static float pumpNow, flashNow, kAngle, splitAngle;
 

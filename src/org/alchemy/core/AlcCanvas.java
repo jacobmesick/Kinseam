@@ -355,8 +355,16 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
         if (sf == null && canvasImage != null && !drawUnder) {
             drawCanvasImage(g2);
         }
-        // Kinseam: with GPU effects on, the strokes being drawn are already in the picture
-        if (sf == null && redraw && !AlcGpuFx.liveDrawnByGpu) {
+        // Kinseam: with GPU effects on, the strokes being drawn are already in the picture -
+        // unless the picture is older than the stroke (no frame since the pen moved): then draw
+        // them here and ask the card for a new picture
+        // (a frame behind while new pictures keep coming is fine - that's the card keeping up)
+        boolean gpuHasLive = AlcGpuFx.liveDrawnByGpu && (AlcGpuFx.liveSig == liveSignature()
+                || System.currentTimeMillis() - AlcGpuFx.liveFrameAt < 60);
+        if (AlcGpuFx.liveDrawnByGpu && !gpuHasLive && sf == null) {
+            requestRedraw();
+        }
+        if (sf == null && redraw && !gpuHasLive) {
             // Draw the create, affect, and guide lists
             for (int j = 0; j < activeShapeList.length; j++) {
                 for (int i = 0; i < activeShapeList[j].size(); i++) {
@@ -408,6 +416,21 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
     //////////////////////////////////////////////////////////////
     // CANVAS FUNCTIONALITY
     //////////////////////////////////////////////////////////////
+    /** Kinseam: a fingerprint of the strokes being drawn right now - changes whenever one grows */
+    long liveSignature() {
+        long sig = 17;
+        for (int j = 0; j < activeShapeList.length; j++) {
+            java.util.List<?> list = activeShapeList[j];
+            sig = sig * 31 + list.size();
+            for (int i = 0; i < list.size(); i++) {
+                AlcShape s = (AlcShape) list.get(i);
+                sig = sig * 31 + System.identityHashCode(s);
+                sig = sig * 31 + s.changes;
+            }
+        }
+        return sig;
+    }
+
     /** Redraw the canvas */
     /** Kinseam: counts full redraws, so outputs (Spout) know shapes changed in place */
     volatile int fullRedraws = 0;

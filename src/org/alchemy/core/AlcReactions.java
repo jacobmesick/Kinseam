@@ -232,6 +232,7 @@ final class AlcReactions {
         int baseAlpha;
         Color lastColor;
         int lastAlpha;
+        int lastChanges;        // the shape's change count after our last touch
         float cx, cy;
         final float seed;
         Settings snap;          // Keep per stroke: the reactions it was drawn with
@@ -250,6 +251,8 @@ final class AlcReactions {
     private final IdentityHashMap<AlcShape, St> states = new IdentityHashMap<AlcShape, St>();
     private final IdentityHashMap<AlcShape, Boolean> known = new IdentityHashMap<AlcShape, Boolean>();
     private final IdentityHashMap<AlcShape, Boolean> frozen = new IdentityHashMap<AlcShape, Boolean>();
+    /** Strokes that appeared while the pen is down: still being drawn, left alone until it lifts */
+    private final IdentityHashMap<AlcShape, Boolean> drawing = new IdentityHashMap<AlcShape, Boolean>();
     private final Random random = new Random();
     private String lastBrush;
     private long lastFrame;
@@ -321,10 +324,19 @@ final class AlcReactions {
             listening = true;
         }
         IdentityHashMap<AlcShape, Boolean> onCanvas = new IdentityHashMap<AlcShape, Boolean>(c.shapes.size() * 2 + 16);
+        boolean penDown = c.isPenDown();
+        if (!penDown) {
+            drawing.clear();
+        }
         for (AlcShape s : c.shapes) {
             onCanvas.put(s, Boolean.TRUE);
-            if (known.put(s, Boolean.TRUE) == null && s.brush == null) {
-                s.brush = brush;
+            if (known.put(s, Boolean.TRUE) == null) {
+                if (s.brush == null) {
+                    s.brush = brush;
+                }
+                if (penDown) {
+                    drawing.put(s, Boolean.TRUE);   // a brush still adding to it: hands off till the pen lifts
+                }
             }
         }
         if (known.size() > onCanvas.size() * 2 + 500) {
@@ -369,7 +381,7 @@ final class AlcReactions {
         final ArrayList<AlcShape> workShapes = new ArrayList<AlcShape>();
         boolean changedAny = false;
         for (AlcShape s : c.shapes) {
-            if (s.brush == null || s.getPath() == null || frozen.containsKey(s)) {
+            if (s.brush == null || s.getPath() == null || frozen.containsKey(s) || drawing.containsKey(s)) {
                 continue;
             }
             Settings live = of(s.brush);
@@ -385,6 +397,7 @@ final class AlcReactions {
                 st.baseAlpha = s.getAlpha();
                 st.lastColor = s.getColor();
                 st.lastAlpha = s.getAlpha();
+                st.lastChanges = s.changes;
                 centre(st);
                 if (live.keep) {
                     st.snap = live.copy();
@@ -393,16 +406,21 @@ final class AlcReactions {
             }
             Settings set = live.keep && st.snap != null ? st.snap : live;
             // the brush moved or recoloured it itself: that is the new resting look
-            if (s.getPath() != st.lastPath) {
-                st.base = s.getPath();
-                st.lastPath = s.getPath();
-                centre(st);
-            }
-            if (s.getColor() != st.lastColor || s.getAlpha() != st.lastAlpha) {
-                st.baseColor = s.getColor();
-                st.baseAlpha = s.getAlpha();
-                st.lastColor = s.getColor();
-                st.lastAlpha = s.getAlpha();
+            if (s.changes != st.lastChanges) {
+                boolean colourMoved = s.getColor() != st.lastColor || s.getAlpha() != st.lastAlpha;
+                if (s.getPath() != st.lastPath || !colourMoved) {
+                    // a new outline, or points added to the same one in place
+                    st.base = s.getPath();
+                    st.lastPath = s.getPath();
+                    centre(st);
+                }
+                if (colourMoved) {
+                    st.baseColor = s.getColor();
+                    st.baseAlpha = s.getAlpha();
+                    st.lastColor = s.getColor();
+                    st.lastAlpha = s.getAlpha();
+                }
+                st.lastChanges = s.changes;
             }
             if (!set.any()) {
                 if (st.modified) {
@@ -438,6 +456,7 @@ final class AlcReactions {
             }
             st.lastColor = s.getColor();
             st.lastAlpha = s.getAlpha();
+            st.lastChanges = s.changes;
             st.modified = true;
             st.next = null;
             changedAny = true;
@@ -479,6 +498,7 @@ final class AlcReactions {
         }
         st.lastColor = s.getColor();
         st.lastAlpha = s.getAlpha();
+        st.lastChanges = s.changes;
         st.modified = false;
     }
 
