@@ -52,6 +52,8 @@ public class GradientTrail extends AlcModule implements AlcConstants {
         final java.awt.geom.GeneralPath[] base;
         final float seed = (float) (Math.random() * 6.283);
         float age = 0;
+        Color start, end;      // its own Start/End, kept when the colours change later
+        boolean rainbow;
         /** last colour and fade applied, so unchanged strokes are left alone */
         int lastRgb = -1, lastFade = -1;
 
@@ -563,7 +565,12 @@ public class GradientTrail extends AlcModule implements AlcConstants {
         for (Stroke s : trail) {
             s.age += 1;
         }
-        trail.add(0, new Stroke(made));
+        Stroke made0 = new Stroke(made);
+        followColours();
+        made0.start = startColor;
+        made0.end = endColor;
+        made0.rainbow = rainbow;
+        trail.add(0, made0);
         restyle();
     }
 
@@ -617,7 +624,7 @@ public class GradientTrail extends AlcModule implements AlcConstants {
                 continue;
             }
             float t = trailLength > 1 ? Math.min(1f, st.age / (trailLength - 1)) : 1f;
-            Color c = blend(t);
+            Color c = blend(st, t);
             if (shift > 0 && hueDrift != 0) {
                 c = rotate(c, hueDrift);
             }
@@ -663,7 +670,16 @@ public class GradientTrail extends AlcModule implements AlcConstants {
         }
     }
 
+    /** A stroke's own Start/End, captured when it was drawn */
+    private static Color blend(Stroke s, float t) {
+        return blend(s.start, s.end, s.rainbow, t);
+    }
+
     private Color blend(float t) {
+        return blend(startColor, endColor, rainbow, t);
+    }
+
+    private static Color blend(Color startColor, Color endColor, boolean rainbow, float t) {
         if (!rainbow) {
             return new Color(
                     Math.round(startColor.getRed() + (endColor.getRed() - startColor.getRed()) * t),

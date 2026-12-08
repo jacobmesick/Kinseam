@@ -93,6 +93,9 @@ public class Inchworm extends AlcModule implements AlcConstants {
         int style;
         float lineWidth;
         Color base;
+        Color start, end;              // its own Start/End, kept when the colours change later
+        boolean rainbow;
+        int colours;
         int baseAlpha;
         AlcShape main;
         AlcShape[] echoes;             // copy k has side sides[k] and number nums[k] (1 = nearest)
@@ -483,6 +486,11 @@ public class Inchworm extends AlcModule implements AlcConstants {
     private Stroke finish(Stroke s) {
         Color c = canvas.getColor();
         s.base = new Color(c.getRed(), c.getGreen(), c.getBlue());
+        followColours();
+        s.start = startColor;
+        s.end = endColor;
+        s.rainbow = rainbow;
+        s.colours = colours;
         s.style = canvas.getStyle();
         s.lineWidth = Math.max(1f, canvas.getLineWidth());
         s.copies = copies;
@@ -651,11 +659,11 @@ public class Inchworm extends AlcModule implements AlcConstants {
         float lv = levelAmount / 100f * level;
 
         // the stroke itself
-        s.main.setColor(colours == STEPS ? blend(0) : s.base);
+        s.main.setColor(s.colours == STEPS ? blend(s, 0) : s.base);
         s.main.setAlpha(showMain ? s.baseAlpha : 0);
         s.main.setPath(path(s, 0, 0));
-        boolean along = colours == ALONG || colours == BOTH_COLOURS;
-        paint(s, s.main, along ? blend(0) : null, blend(1), showMain ? s.baseAlpha : 0);
+        boolean along = s.colours == ALONG || s.colours == BOTH_COLOURS;
+        paint(s, s.main, along ? blend(s, 0) : null, blend(s, 1), showMain ? s.baseAlpha : 0);
 
         for (int k = 0; k < s.echoes.length; k++) {
             int i = s.nums[k], side = s.sides[k];
@@ -678,7 +686,7 @@ public class Inchworm extends AlcModule implements AlcConstants {
             AlcShape c = s.echoes[k];
             c.setPath(path(s, side * d, d));
             float t = i / (float) n;   // the stroke is step 0, the last copy step n
-            Color col = colours == STEPS ? blend(t) : s.base;
+            Color col = s.colours == STEPS ? blend(s, t) : s.base;
             c.setColor(col);
             float a = 1f - fade / 100f * i / (n + 1f);
             if (fill) {
@@ -688,12 +696,12 @@ public class Inchworm extends AlcModule implements AlcConstants {
             }
             int al = Math.max(0, Math.min(255, Math.round(s.baseAlpha * a)));
             c.setAlpha(al);
-            if (colours == ALONG) {
-                paint(s, c, blend(0), blend(1), al);
-            } else if (colours == BOTH_COLOURS) {
+            if (s.colours == ALONG) {
+                paint(s, c, blend(s, 0), blend(s, 1), al);
+            } else if (s.colours == BOTH_COLOURS) {
                 // each copy's blend starts a step further along, wrapping back to Start
                 float u = (i / (float) (n + 1));
-                paint(s, c, blend(u), blend(1 - u), al);
+                paint(s, c, blend(s, u), blend(s, 1 - u), al);
             } else {
                 paint(s, c, null, null, al);
             }
@@ -777,7 +785,11 @@ public class Inchworm extends AlcModule implements AlcConstants {
                 new Color(to.getRed(), to.getGreen(), to.getBlue(), alpha)));
     }
 
-    private Color blend(float t) {
+    private Color blend(Stroke s, float t) {
+        return blend(s.start, s.end, s.rainbow, t);
+    }
+
+    private static Color blend(Color startColor, Color endColor, boolean rainbow, float t) {
         if (!rainbow) {
             return new Color(
                     Math.round(startColor.getRed() + (endColor.getRed() - startColor.getRed()) * t),

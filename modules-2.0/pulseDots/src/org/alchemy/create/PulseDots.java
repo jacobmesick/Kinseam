@@ -79,6 +79,8 @@ public class PulseDots extends AlcModule implements AlcConstants {
         float phase = 0;               // how far the dots have travelled
         float age = 0;
         Color base;                    // colour when Trail is off
+        Color start, end;              // its own Start/End, kept when the colours change later
+        boolean rainbow;
         int baseAlpha;
         float[] dh, ds, db;            // per-dot colour variation
         float[] dr;                    // per-shape turn, so spinning shapes don't all line up
@@ -403,6 +405,10 @@ public class PulseDots extends AlcModule implements AlcConstants {
             return null;
         }
         Stroke s = new Stroke();
+        followColours();
+        s.start = startColor;
+        s.end = endColor;
+        s.rainbow = rainbow;
         s.xs = new float[n];
         s.ys = new float[n];
         s.cum = new float[n];
@@ -530,7 +536,7 @@ public class PulseDots extends AlcModule implements AlcConstants {
         float fade = 1f;
         if (trail) {
             float t = trailLength > 1 ? Math.min(1f, s.age / (trailLength - 1)) : 1f;
-            base = blend(t);
+            base = blend(s, t);
             fade = fadeLength > 0 ? Math.max(0f, Math.min(1f, (trailLength - s.age) / fadeLength)) : 1f;
         }
         float[] hsb = Color.RGBtoHSB(base.getRed(), base.getGreen(), base.getBlue(), null);
@@ -711,7 +717,16 @@ public class PulseDots extends AlcModule implements AlcConstants {
         return Math.max(0f, Math.min(1f, v));
     }
 
+    /** A stroke's own Start/End, captured when it was drawn */
+    private static Color blend(Stroke s, float t) {
+        return blend(s.start, s.end, s.rainbow, t);
+    }
+
     private Color blend(float t) {
+        return blend(startColor, endColor, rainbow, t);
+    }
+
+    private static Color blend(Color startColor, Color endColor, boolean rainbow, float t) {
         if (!rainbow) {
             return new Color(
                     Math.round(startColor.getRed() + (endColor.getRed() - startColor.getRed()) * t),
