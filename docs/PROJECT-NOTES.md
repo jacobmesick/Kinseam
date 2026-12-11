@@ -118,7 +118,7 @@ See [MCP.md](../MCP.md) for users.
 - **`org.alchemy.mcp.KinseamMcp`:** the stdio MCP server (JSON-RPC, protocol 2025-06-18,
   2025-03-26 and 2024-11-05). It forwards calls to the app. `start_kinseam` launches Kinseam with
   `-Dkinseam.mcp=true` and logs to `kinseam-log.txt` / `kinseam-err.txt`.
-- **`McpTools`:** the 34 tool schemas and descriptions.
+- **`McpTools`:** the 35 tool schemas and descriptions.
 - **`Json`:** a small JSON reader and writer with no libraries.
 - **`Setup`:** `install` / `uninstall` / `show`. It edits every Claude Desktop config it finds:
   - `%APPDATA%\Claude`
@@ -165,6 +165,21 @@ a quiet bar is the late fallback. 4 s of silence resets it. `tools/tests/.../Dro
 runs six synthetic tracks (fake-out kicks, kick-roll build, 6x quieter...) through the real
 engine; Sure lands 0.12-0.18 bar after the drop in all six, Fast 0.02 bar but fires early on the
 kick-roll build. Tuned only on synthetic audio so far.
+
+## Echo brushes (2026-12-11)
+
+`AlcEchoes` sits between `AlcCanvas` and the brush: the canvas's three pen calls go through
+`AlcEchoes.pen(PRESS/DRAG/RELEASE, e)`. The main brush runs first with echo-owned shapes hidden
+from `createShapes`. Then each echo slot gets the same event (offset by dx/dy) with
+`createShapes` narrowed to the shapes it owns (an `IdentityHashMap`) and `affectShapes` stashed,
+so `getCurrentCreateShape()` always finds its own last shape; new shapes are claimed afterwards
+and `canvas.echoBrush` tags them for `commitShapes`. Delays (1/16, 1/8, 1/4, 1/2 beat from
+`AlcAudioClock.getBpm()`) queue the events for a 4 ms Swing timer. `finishUndoGroup` is held by
+`afterStroke` until delayed echoes land, so a gesture is one undo step; a new press `flush()`es
+anything pending. A slot that throws is switched off rather than breaking drawing. Limits:
+affects that work while drawing (Mirror...) only follow the main brush; brushes that keep
+static per-stroke state could clash if the same brush is main and echo, so `module()` skips
+the current brush. Prefs `org/alchemy/echoes`; scenes store an `echoes=` line.
 
 ## Decisions
 

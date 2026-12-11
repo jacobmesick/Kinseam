@@ -34,7 +34,7 @@ For Claude Code, for example:
 claude mcp add kinseam -- "C:\Users\you\Kinseam\runtime\bin\java.exe" -cp "C:\Users\you\Kinseam\Kinseam.jar" org.alchemy.mcp.KinseamMcp --dir "C:\Users\you\Kinseam"
 ```
 
-## What Claude can do (34 tools)
+## What Claude can do (35 tools)
 
 | Area | Tools |
 |---|---|
@@ -45,7 +45,7 @@ claude mcp add kinseam -- "C:\Users\you\Kinseam\runtime\bin\java.exe" -cp "C:\Us
 | Drawing | `draw_stroke` (any points, with pressure and speed), `draw_shape` (line, circle, ellipse, rectangle, polygon, star, spiral, wave, zigzag, heart, infinity, scribble), `clear_canvas`, `undo`, `redo`, `freeze` |
 | Seeing | `screenshot` in three views: `output` (what Spout sends), `canvas` (as on your screen) or `window` (with the toolbars) |
 | Output | `spout` (on/off, transparent, 1920x1080, premultiply, fps), `effects` (on/off, presets, every setting), `canvas_size`, `background_image` |
-| Music | `audio_status` (level, BPM, beats, bands, brightness, change, spectrum), `modulation` (let a music source or tempo wave move any brush slider), `scenes` (save whole looks, morph between them over bars, or arm one for the next drop), `audio_setup` (input, genre preset, band ranges and sensitivity), `tempo` (tap, lock, resync) |
+| Music | `audio_status` (level, BPM, beats, bands, brightness, change, spectrum), `modulation` (let a music source or tempo wave move any brush slider), `scenes` (save whole looks, morph between them over bars, or arm one for the next drop), `echoes` (up to two extra brushes that draw with yours, live or a beat-synced delay behind), `audio_setup` (input, genre preset, band ranges and sensitivity), `tempo` (tap, lock, resync) |
 | Songs and files | `songs` (list, record, save, play, go, stop), `canvas_file` (save/open .kcanvas, export PNG) |
 | Everything else | `list_menu` and `run_menu` (any menu command), `midi_mappings` (list, map a control to a CC or note, unmap), `show_panel` (open any panel or puck) |
 

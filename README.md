@@ -187,6 +187,10 @@ The Alchemy API documentation can be found in the [javadocs folder](javadocs).
   goes there the moment the music drops - it follows the track's breakdowns and builds and catches the bass
   slamming back in. One shot: it disarms itself. *Sure* (default) waits for kick and bass together, about a
   quarter of a bar; *Fast drop* fires on the first hard kick (~40 ms) but a build that brings the kick back early can fool it
+- **Echo brushes** - Session > Echo Brushes...: one gesture draws with your brush plus up to two more. Each
+  echo can draw live with you or follow 1/16, 1/8, 1/4 or 1/2 beat behind (at the current BPM), shifted by an
+  offset. Each brush only ever touches its own strokes, the whole gesture is one Undo, and scenes save the
+  echo setup. Claude can set them too
 - **Presets** - toolbar > Presets: save / load brush settings, learn a MIDI pad per preset
 - **Auto** - redraws your last stroke every N kicks through the current brush, varied (right-click for options)
 - **Motion** - everything drawn slowly turns, zooms and drifts: a feedback tunnel (right-click for options)

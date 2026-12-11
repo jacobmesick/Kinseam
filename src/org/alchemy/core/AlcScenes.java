@@ -65,6 +65,8 @@ public final class AlcScenes {
         public int alpha = 255;
         /** control key -> value (slider number, true/false, or list choice) */
         public final Map<String, String> values = new LinkedHashMap<String, String>();
+        /** echo brushes: "on|off;brush,delay,dx,dy;brush,delay,dx,dy" (null in older files: echoes are left alone) */
+        public String echoes;
         /** slider key -> "source|depth|smooth" */
         public final Map<String, String> mods = new LinkedHashMap<String, String>();
     }
@@ -116,6 +118,9 @@ public final class AlcScenes {
             w.write("second_color=" + AlcControl.hex(s.second) + "\n");
             w.write("background=" + AlcControl.hex(s.background) + "\n");
             w.write("alpha=" + s.alpha + "\n");
+            if (s.echoes != null) {
+                w.write("echoes=" + s.echoes + "\n");
+            }
             for (Map.Entry<String, String> e : s.values.entrySet()) {
                 w.write("set " + e.getKey() + "=" + e.getValue() + "\n");
             }
@@ -160,6 +165,8 @@ public final class AlcScenes {
                     s.second = AlcControl.color(v);
                 } else if (k.equals("background")) {
                     s.background = AlcControl.color(v);
+                } else if (k.equals("echoes")) {
+                    s.echoes = v;
                 } else if (k.equals("alpha")) {
                     try {
                         s.alpha = Integer.parseInt(v);
@@ -207,6 +214,14 @@ public final class AlcScenes {
         s.alpha = c.getAlpha();
         s.second = c.getSecondColor();
         s.background = c.getBackgroundColor();
+        AlcEchoes ec = AlcEchoes.get();
+        StringBuilder echo = new StringBuilder(ec.isOn() ? "on" : "off");
+        for (int i = 0; i < AlcEchoes.SLOTS; i++) {
+            AlcEchoes.Slot sl = ec.slot(i);
+            echo.append(';').append(sl.brush.replace(",", " ").replace(";", " ")).append(',').append(sl.delay)
+                    .append(',').append(sl.dx).append(',').append(sl.dy);
+        }
+        s.echoes = echo.toString();
         for (Map.Entry<String, List<Component>> e : AlcControl.allControls().entrySet()) {
             String key = e.getKey();
             if (!inScope(key, s.brush, s.affects)) {
@@ -472,6 +487,21 @@ public final class AlcScenes {
                     } catch (RuntimeException ex) {
                         // a choice the brush no longer has: keep what's there
                     }
+                }
+                // echo brushes
+                if (s.echoes != null) {
+                    String[] parts = s.echoes.split(";", -1);
+                    AlcEchoes ec = AlcEchoes.get();
+                    for (int i = 0; i < AlcEchoes.SLOTS && i + 1 < parts.length; i++) {
+                        String[] f = parts[i + 1].split(",", -1);
+                        if (f.length == 4) {
+                            try {
+                                ec.set(i, f[0], Integer.parseInt(f[2].trim()), Integer.parseInt(f[3].trim()), Integer.parseInt(f[1].trim()));   // brush, dx, dy, delay
+                            } catch (NumberFormatException ignore) {
+                            }
+                        }
+                    }
+                    ec.setOn(parts[0].equals("on"));
                 }
                 // modulation: the scene's bindings on, others in its scope off
                 AlcModulation m = AlcModulation.get();

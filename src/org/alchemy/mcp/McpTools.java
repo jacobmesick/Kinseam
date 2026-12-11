@@ -156,6 +156,13 @@ public final class McpTools {
                 "{\"action\":{\"type\":\"string\",\"enum\":[\"list\",\"set\",\"remove\"]},\"key\":{\"type\":\"string\"},"
                 + "\"source\":{\"type\":\"string\"},\"depth\":{\"type\":\"integer\",\"minimum\":-100,\"maximum\":100},"
                 + "\"smooth\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":100}}", "action");
+        tool("echoes", "Echo brushes", false, false,
+                "Up to two extra brushes draw every stroke too (one gesture: Circuit Trace + Glitter + Smoke Drift). "
+                + "With no arguments, reports. on: true/false. slot 1 or 2 with brush (a brush name, or none), when (Live, 1/16, 1/8, "
+                + "1/4 or 1/2 beat later, like a delay pedal), dx/dy (offset in pixels). An echo of the current brush is skipped.",
+                "{\"on\":{\"type\":\"boolean\"},\"slot\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":2},"
+                + "\"brush\":{\"type\":\"string\"},\"when\":{\"type\":\"string\",\"enum\":[\"Live\",\"1/16\",\"1/8\",\"1/4\",\"1/2\"]},"
+                + "\"dx\":{\"type\":\"integer\"},\"dy\":{\"type\":\"integer\"}}");
         tool("scenes", "Scenes", false, false,
                 "Whole looks (brush, affects, colours, their settings, Reactions and modulation) saved as files in the Scenes folder. "
                 + "list: the scenes and what's happening. save: name - the look on screen now. go: name, optional bars (0 = at once; "

@@ -347,6 +347,8 @@ public final class AlcControl {
             return text(runMenu(str(a, "path", null)));
         } else if (tool.equals("midi_mappings")) {
             return text(midi(a));
+        } else if (tool.equals("echoes")) {
+            return text(echoes(a));
         } else if (tool.equals("scenes")) {
             return text(scenes(a));
         } else if (tool.equals("modulation")) {
@@ -745,6 +747,41 @@ public final class AlcControl {
     }
 
     // ------------------------------------------------------------ colours and pen
+
+    static Object echoes(Map<String, Object> a) {
+        AlcEchoes ec = AlcEchoes.get();
+        if (a.get("slot") != null) {
+            int i = (int) num(a, "slot", 1) - 1;
+            if (i < 0 || i >= AlcEchoes.SLOTS) {
+                throw new Oops("slot is 1 or 2");
+            }
+            AlcEchoes.Slot s = ec.slot(i);
+            String brush = a.get("brush") == null ? s.brush : str(a, "brush", "");
+            if (brush.length() > 0 && !brush.equalsIgnoreCase("none")) {
+                brush = Alchemy.plugins.creates[find(Alchemy.plugins.creates, brush, "brush")].getName();
+            } else {
+                brush = "";
+            }
+            int delay = s.delay;
+            if (a.get("when") != null) {
+                String w = str(a, "when", "Live");
+                delay = -1;
+                for (int k = 0; k < AlcEchoes.DELAY_NAMES.length; k++) {
+                    if (AlcEchoes.DELAY_NAMES[k].toLowerCase().startsWith(w.toLowerCase())) {
+                        delay = k;
+                    }
+                }
+                if (delay < 0) {
+                    throw new Oops("when is one of Live, 1/16, 1/8, 1/4, 1/2");
+                }
+            }
+            ec.set(i, brush, (int) num(a, "dx", s.dx), (int) num(a, "dy", s.dy), delay);
+        }
+        if (a.get("on") != null) {
+            ec.setOn(bool(a, "on", false));
+        }
+        return ec.describe();
+    }
 
     static Object scenes(Map<String, Object> a) throws Exception {
         String act = str(a, "action", "list");

@@ -179,7 +179,7 @@ risk 1). Two Create brushes can't share live pen events directly.
 
 **Build in two tiers:**
 
-1. **Echo brushes (v1, ~1–2 sessions).** Mark up to two extra brushes as *echoes*. On pen
+1. **Echo brushes (v1, ✅ done, built live: see PROJECT-NOTES).** Mark up to two extra brushes as *echoes*. On pen
    release, the stroke is replayed through each echo brush using the `AlcAutoDraw`
    dispatch path, with the brush switches done quietly (`AlcHistory.quietly` exists). The
    result is Circuit Trace + Glitter + Smoke from one gesture, and no brush changes.
@@ -271,7 +271,7 @@ a GPU shader pass in `AlcGpuFx` better than vector brushes.
 | 5 | ✅ **Mycelium** v1: growth, branching, seeking and joining tested; spores and the kick pulse need real audio | `modules-2.0/mycelium` | v1 done 2026-12-11 | Strokes that interact |
 | 6 | ✅ v1 **Scenes + bar-synced transitions** (Session > Scenes..., MIDI `scene:` pads, MCP `scenes`; still to do: Songs action, drop trigger) | new `AlcScenes`, reuses modulation's quiet apply, `AlcMidiMap` prefix | 2–3 | Performance arcs |
 | 7 | ✅ v1 **`AlcAudioSections`** (build/drop) → scene triggers (arm a scene for the next drop; tuned on synthetic tracks, needs real-music tuning) | new class, `AlcAudioClock`, `AlcScenes`, `AlcStatus` | 1–2 + show tuning | Visuals that follow song structure |
-| 8 | **Echo brushes** (stack v1) | `AlcAutoDraw` path, `AlcBrushPanel`, `AlcPresets` | 1–2 | Combinations from one gesture |
+| 8 | ✅ v1 **Echo brushes**: built live instead of replay-on-release (up to 2 echoes, live or 1/16–1/2 beat behind, offsets; Session > Echo Brushes..., MCP `echoes`, saved in scenes) | new `AlcEchoes`, `AlcCanvas` pen calls | done 2026-12-11 | Combinations from one gesture |
 | 9 | Set bundle, Topography, Moiré, Travel; stack v2 only if v1 earns it | | ongoing | |
 
 Why this order: 2 → 3 → 6 → 7 each reuse the previous step (signals feed modulation;

@@ -137,6 +137,8 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
     public ArrayList<AlcShape> shapes;
     /** Array list containing shapes currently in use by create modules */
     public ArrayList<AlcShape> createShapes;
+    /** Kinseam: set while an echo brush draws, so its shapes are tagged with its own name */
+    String echoBrush;
     /** Array list containing shapes currently in use by affect modules */
     public ArrayList<AlcShape> affectShapes;
     /** Array list containing shapes used as visual guides - not actual geometry */
@@ -786,6 +788,7 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
         AlcHistory.clearing(this);
         AlcSongs.get().cleared();
         AlcLayerLimit.get().cleared();
+        AlcEchoes.get().forget();
         shapes.clear();
         createShapes.clear();
         affectShapes.clear();
@@ -861,7 +864,7 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
             return;
         }
         // Kinseam Live Mirror: these strokes went through Mirror already (or it was off)
-        String brushName = Alchemy.plugins != null && Alchemy.plugins.currentCreate >= 0
+        String brushName = echoBrush != null ? echoBrush : Alchemy.plugins != null && Alchemy.plugins.currentCreate >= 0
                 ? Alchemy.plugins.creates[Alchemy.plugins.currentCreate].getName() : null;
         for (AlcShape s : createShapes) {
             s.mirrorChecked = true;
@@ -2587,10 +2590,11 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
                 restoreCursor();
                 
             }else{
+                AlcEchoes.get().flush();   // Kinseam: land any echo of the last gesture first
                 startUndoGroup();   
                 // Pass to the current create module
                 if (createEvents) {
-                    Alchemy.plugins.creates[Alchemy.plugins.currentCreate].mousePressed(event);
+                    AlcEchoes.get().pen(AlcEchoes.PRESS, event);   // the current brush, then any echo brushes
                 }
                 // Pass to all active affect modules
                 if (affectEvents) {
@@ -2713,7 +2717,7 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
         if (events) {
             // Pass to the current create module
             if (createEvents) {
-                Alchemy.plugins.creates[Alchemy.plugins.currentCreate].mouseReleased(event);
+                AlcEchoes.get().pen(AlcEchoes.RELEASE, event);   // the current brush, then any echo brushes
             }
             // Pass to all active affect modules
             if (affectEvents) {
@@ -2725,7 +2729,13 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
                     }
                 }
             }
-            finishUndoGroup();
+            // Kinseam: a delayed echo brush is still drawing this gesture - one undo step when it lands
+            AlcEchoes.get().afterStroke(new Runnable() {
+
+                public void run() {
+                    finishUndoGroup();
+                }
+            });
         }
     }
 
@@ -2751,7 +2761,7 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
         if (events) {
             // Pass to the current create module
             if (createEvents) {
-                Alchemy.plugins.creates[Alchemy.plugins.currentCreate].mouseDragged(event);
+                AlcEchoes.get().pen(AlcEchoes.DRAG, event);   // the current brush, then any echo brushes
             }
             // Pass to all active affect modules
             if (affectEvents) {

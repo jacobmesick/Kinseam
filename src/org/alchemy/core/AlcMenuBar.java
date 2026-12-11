@@ -489,6 +489,15 @@ class AlcMenuBar extends JMenuBar implements AlcConstants {
         });
         scenesItem.setup("Scenes...");
         sessionMenu.add(scenesItem);
+        // Kinseam: Echo Brushes - more brushes draw the same gesture
+        AlcMenuItem echoesItem = new AlcMenuItem(new AbstractAction() {
+
+            public void actionPerformed(ActionEvent e) {
+                AlcEchoesWindow.open();
+            }
+        });
+        echoesItem.setup("Echo Brushes...");
+        sessionMenu.add(echoesItem);
 
         sessionMenu.add(new JSeparator());
 
