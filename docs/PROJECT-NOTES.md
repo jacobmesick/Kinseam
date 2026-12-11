@@ -136,7 +136,9 @@ See [MCP.md](../MCP.md) for users.
 
 ## Counts (2026-12-07)
 
-33 brushes and 13 affects, plus Inchworm (added 2026-12-07 in a separate session).
+33 brushes and 13 affects, plus Inchworm (added 2026-12-07 in a separate session) and Vector Glitch
+(affect, 2026-12-11). Vector Glitch rebases onto a stroke whenever another brush changes its path
+(Circuit Trace keeps rebuilding live traces), so it must not treat a foreign setPath as "let go".
 
 ## Decisions
 

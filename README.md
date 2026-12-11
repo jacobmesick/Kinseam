@@ -63,6 +63,9 @@ computer can connect. The installer sets it up for Claude Desktop. See [MCP.md](
   - **Circuit Trace**: loose drawing becomes straight horizontal, vertical and 45° runs with crisp corners,
     like circuit boards and subway maps; pressure sets thickness, parallel "bus" lines, end pads, an optional grid,
     random 45° doglegs and tiny part-like rectangles, and traces that pulse with the bass and shake on the beat
+  - **Vector Glitch** (Affect): strokes drawn while it is on glitch on a hit - Tear (vertical rips), Slice
+    (sheared bands), Crunch (snapped to a pixel grid), Stutter (jumps) or Mix - on the snare, kick, hats, Change
+    or the clock; Amount, Size, Pieces and Hold. It glitches the vector lines, not pixels, so SVG export stays clean
 - **Celadon theme**: the interface uses the logo's colours (dark lacquer, celadon green, gold for anything
   switched on). Settings > Theme switches back to Alchemy's classic grey (applies on restart).
 - **Brushes panel** (*Create* button or **K**): every brush as an icon tile in a side window that snaps to the
