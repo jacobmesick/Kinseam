@@ -280,7 +280,7 @@ public final class AlcScenes {
     private AlcScenes() {
     }
 
-    /** true while a transition moves sliders, so it isn't recorded as a setting change */
+    /** true while a recall changes things, so Songs doesn't record each change (it records the recall) */
     static boolean isApplying() {
         return INSTANCE.applying;
     }
@@ -328,6 +328,8 @@ public final class AlcScenes {
      */
     public void go(String name, int bars, int switchAt, boolean onBar) throws Exception {
         Scene s = load(name);
+        // Songs: the recall goes in as one action (what it changes on the way is not recorded)
+        AlcSongs.get().scene(s.name, bars, switchAt, onBar);
         finish(false);   // a new recall takes over from one still moving
         target = s;
         this.bars = Math.max(0, bars);
@@ -335,9 +337,15 @@ public final class AlcScenes {
         switched = false;
         current = s.name;
         // load the scene's brush and affects first, so their sliders exist to glide
-        AlcControl.ensureLoaded(s.brush);
-        for (String a : s.affects) {
-            AlcControl.ensureLoaded(a);
+        // (loading switches to them and back: not something for Songs to record)
+        applying = true;
+        try {
+            AlcControl.ensureLoaded(s.brush);
+            for (String a : s.affects) {
+                AlcControl.ensureLoaded(a);
+            }
+        } finally {
+            applying = false;
         }
         AlcCanvas c = Alchemy.canvas;
         fromColor = c.getColor();
@@ -409,14 +417,18 @@ public final class AlcScenes {
     private void apply(float k) {
         applying = true;
         try {
-            for (Glide g : glides) {
-                int v = Math.round(g.from + (g.to - g.from) * k);
-                if (g.slider.getValue() != v) {
-                    g.slider.setValue(v);
-                }
-            }
+            applyNow(k);
         } finally {
             applying = false;
+        }
+    }
+
+    private void applyNow(float k) {
+        for (Glide g : glides) {
+            int v = Math.round(g.from + (g.to - g.from) * k);
+            if (g.slider.getValue() != v) {
+                g.slider.setValue(v);
+            }
         }
         Scene s = target;
         AlcCanvas c = Alchemy.canvas;
@@ -452,6 +464,16 @@ public final class AlcScenes {
     /** Brush, affects, toggles, lists and modulation: the parts that can't glide */
     private void doSwitch() {
         switched = true;
+        boolean was = applying;
+        applying = true;
+        try {
+            switchNow();
+        } finally {
+            applying = was;
+        }
+    }
+
+    private void switchNow() {
         final Scene s = target;
         final AlcPlugins p = Alchemy.plugins;
         AlcHistory.quietly(new Runnable() {

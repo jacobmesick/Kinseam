@@ -363,7 +363,7 @@ public final class AlcSongs {
     }
 
     private void add(char kind, String a, float x, float y, float p) {
-        if (recording == null || applying) {
+        if (recording == null || applying || AlcScenes.isApplying()) {
             return;
         }
         recording.acts.add(new Act(System.currentTimeMillis() - recStart, kind, a, x, y, p));
@@ -540,6 +540,15 @@ public final class AlcSongs {
         add('F', null, 0, 0, 0);
     }
 
+    /**
+     * A scene recall, as one action: name, bars, where things switch (0 start, 1 middle, 2 end)
+     * and whether it waits for the bar line. On playback the recall runs again, so the morph
+     * follows the tempo that is playing then.
+     */
+    void scene(String name, int bars, int switchAt, boolean onBar) {
+        add('N', name, bars, switchAt, onBar ? 1 : 0);
+    }
+
     // ------------------------------------------------------------ playback
 
     /** Get ready to play: starts at once, on the first sound, or on its OSC trigger */
@@ -591,11 +600,15 @@ public final class AlcSongs {
      * done at once (with its drawing if showDrawing, else only the settings).
      * Returns the index of the first action at or after t.
      */
+    /** true while seek() replays the song up to a point: scene recalls land at once */
+    private boolean seeking;
+
     private int seek(Song s, long t, boolean showDrawing) {
         AlcCanvas c = Alchemy.canvas;
         stopPlaying();
         playing = s;          // apply() reads the song's canvas size
         applying = true;
+        seeking = true;
         int i = 0;
         try {
             c.clear();
@@ -611,6 +624,7 @@ public final class AlcSongs {
             }
         } finally {
             applying = false;
+            seeking = false;
             playing = null;
         }
         c.redraw(true);
@@ -987,6 +1001,17 @@ public final class AlcSongs {
             case 'F':
                 AlcLive.get().freeze();
                 break;
+            case 'N':
+                try {
+                    if (seeking) {
+                        AlcScenes.get().go(a.a, 0, 0, false);
+                    } else {
+                        AlcScenes.get().go(a.a, Math.round(a.x), Math.round(a.y), a.p > 0.5f);
+                    }
+                } catch (Exception ex) {
+                    System.err.println("Kinseam Songs: scene " + a.a + ": " + ex.getMessage());
+                }
+                break;
             default:
         }
     }
@@ -1075,7 +1100,22 @@ public final class AlcSongs {
         }
     }
 
-    /** Brushes a song uses that this Kinseam doesn't have */
+    /** The scenes a song recalls, in order of first use */
+    public static String scenes(Song s) {
+        LinkedHashMap<String, Boolean> names = new LinkedHashMap<String, Boolean>();
+        for (Act a : s.acts) {
+            if (a.kind == 'N') {
+                names.put(a.a, Boolean.TRUE);
+            }
+        }
+        StringBuilder b = new StringBuilder();
+        for (String n : names.keySet()) {
+            b.append(b.length() == 0 ? "" : ", ").append(n);
+        }
+        return b.toString();
+    }
+
+    /** Brushes (and scenes) a song uses that this Kinseam doesn't have */
     public static List<String> missing(Song s) {
         List<String> out = new ArrayList<String>();
         Map<String, Boolean> have = new LinkedHashMap<String, Boolean>();
@@ -1088,6 +1128,9 @@ public final class AlcSongs {
         for (Act a : s.acts) {
             if ((a.kind == 'B' || a.kind == 'A') && !have.containsKey(AlcRenames.current(a.a)) && !out.contains(a.a)) {
                 out.add(a.a);
+            }
+            if (a.kind == 'N' && !AlcScenes.fileFor(a.a).isFile() && !out.contains("scene " + a.a)) {
+                out.add("scene " + a.a);
             }
         }
         return out;

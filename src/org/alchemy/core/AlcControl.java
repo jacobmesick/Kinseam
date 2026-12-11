@@ -1437,7 +1437,7 @@ public final class AlcControl {
                     }
                     List<String> miss = AlcSongs.missing(song);
                     return (st.equals("now") ? "Playing " : "Cued ") + "\"" + song.title + "\"" + (st.equals("now") ? "" : " - it starts " + AlcSongs.START_NAMES[s.getStartMode()].toLowerCase())
-                            + (miss.isEmpty() ? "" : ". Missing brushes: " + miss);
+                            + (miss.isEmpty() ? "" : ". Missing: " + miss);
                 }
             }
             throw new Oops("No song \"" + t + "\". Use action list.");

@@ -198,7 +198,11 @@ plain `key=value` lines. Recall: sliders and colours glide over N bars with smoo
 quietly (`AlcScenes.isApplying()` is checked next to `AlcModulation.isApplying()` in
 `watchForSongs`), and the brush, affects, lists, toggles and modulation switch at the start,
 middle or end. "Start on the next bar" waits for `AlcAudioClock.ticked(1)`. MIDI keys are
-`scene:<name>`. Not yet: Songs recording a recall as one action, and section (drop) triggers.
+`scene:<name>`. Songs record a recall as one action, `N` (name, then bars / switch point / on-bar in
+the x, y, p fields); `AlcScenes.isApplying()` now covers everything a recall changes (loading the
+brush and affects, colour glides, the switch), and `AlcSongs.add` drops anything recorded while it is
+true, so a recall never leaks brush, colour or affect actions into a song. Playback calls `go()` again;
+seeking (Play from playhead, Insert) lands recalls at once. Older Kinseam versions skip `N` lines.
 
 ## Drop detection (2026-12-11)
 

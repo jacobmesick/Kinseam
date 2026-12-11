@@ -114,10 +114,18 @@ final class AlcSongEditor extends JDialog {
         JButton undoB = new JButton("Undo");
         JButton save = new JButton("Save");
         JButton saveCopy = new JButton("Save as copy...");
+        JButton addScene = new JButton("Scene here...");
+        addScene.setToolTipText("Recall a saved scene at the playhead (Session > Scenes... to save one)");
+        addScene.addActionListener(new ActionListener() {
+
+            public void actionPerformed(ActionEvent e) {
+                addScene();
+            }
+        });
         JButton zoomIn = new JButton("+"), zoomOut = new JButton("-"), fit = new JButton("Fit");
         play.setToolTipText("Play from the playhead, with everything before it already drawn (Space)");
         stop.setToolTipText("Stop playing or recording");
-        delete.setToolTipText("Delete the strokes, Clears and Freezes that start in the selection (Delete key). "
+        delete.setToolTipText("Delete the strokes, Clears, Freezes and scene recalls that start in the selection (Delete key). "
                 + "Brush and setting changes are kept so what comes after still looks right.");
         closeGap.setToolTipText("Also pull everything after the selection earlier, so no silence is left");
         overdub.setToolTipText("The song plays from the playhead while you draw on top; what you draw is added in time");
@@ -207,6 +215,8 @@ final class AlcSongEditor extends JDialog {
         JPanel row2 = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 0));
         row2.add(delete);
         row2.add(closeGap);
+        row2.add(new JLabel("   "));
+        row2.add(addScene);
         row2.add(new JLabel("   "));
         row2.add(undoB);
         row2.add(new JLabel("   "));
@@ -356,6 +366,21 @@ final class AlcSongEditor extends JDialog {
                 case 'F':
                     mark(a.t, 'F', "Freeze");
                     break;
+                case 'N':
+                    // strokes after a recall use the scene's brush and colour
+                    try {
+                        AlcScenes.Scene sc = AlcScenes.load(a.a);
+                        if (sc.brush != null) {
+                            brush = sc.brush;
+                        }
+                        if (sc.color != null) {
+                            color = sc.color;
+                        }
+                    } catch (Exception ignore) {
+                        // a scene that isn't here: the timeline keeps what it had
+                    }
+                    mark(a.t, 'N', a.a + (a.x >= 1 ? " (" + Math.round(a.x) + (Math.round(a.x) == 1 ? " bar)" : " bars)") : ""));
+                    break;
                 case 'A': {
                     // only real switches: the start of a song lists every affect as off
                     boolean on = a.p > 0.5f;
@@ -429,7 +454,7 @@ final class AlcSongEditor extends JDialog {
         }
         for (int i = 0; i < song.acts.size(); i++) {
             AlcSongs.Act act = song.acts.get(i);
-            if ((act.kind == 'X' || act.kind == 'F') && act.t >= a && act.t <= b) {
+            if ((act.kind == 'X' || act.kind == 'F' || act.kind == 'N') && act.t >= a && act.t <= b) {
                 drop[i] = true;
                 n++;
             }
@@ -465,6 +490,55 @@ final class AlcSongEditor extends JDialog {
         selA = selB = -1;
         changed();
         status.setText(n == 0 ? "Closed the gap" : "Deleted " + n + (n == 1 ? " item" : " items") + (gap ? " and closed the gap" : ""));
+    }
+
+    /** Put a scene recall into the song at the playhead */
+    private void addScene() {
+        if (AlcSongs.get().isOverdubbing()) {
+            return;
+        }
+        List<String> names = AlcScenes.names();
+        if (names.isEmpty()) {
+            status.setText("No scenes yet: save one in Session > Scenes...");
+            return;
+        }
+        AlcScenes sc = AlcScenes.get();
+        javax.swing.JComboBox nameBox = new javax.swing.JComboBox(names.toArray());
+        String[] barNames = new String[AlcScenes.BAR_CHOICES.length];
+        int barSel = 0;
+        for (int i = 0; i < barNames.length; i++) {
+            int b = AlcScenes.BAR_CHOICES[i];
+            barNames[i] = b == 0 ? "At once" : b + (b == 1 ? " bar" : " bars");
+            if (b == sc.getDefaultBars()) {
+                barSel = i;
+            }
+        }
+        javax.swing.JComboBox barBox = new javax.swing.JComboBox(barNames);
+        barBox.setSelectedIndex(barSel);
+        javax.swing.JComboBox switchBox = new javax.swing.JComboBox(AlcScenes.SWITCH_NAMES);
+        switchBox.setSelectedIndex(sc.getDefaultSwitch());
+        JCheckBox onBar = new JCheckBox("Start on the next bar", sc.getDefaultOnBar());
+        JPanel p = new JPanel(new java.awt.GridLayout(0, 2, 6, 4));
+        p.add(new JLabel("Scene"));
+        p.add(nameBox);
+        p.add(new JLabel("Morph over"));
+        p.add(barBox);
+        p.add(new JLabel("Brush and affects switch at the"));
+        p.add(switchBox);
+        p.add(new JLabel(""));
+        p.add(onBar);
+        if (JOptionPane.showConfirmDialog(this, p, "Scene at " + time(playhead), JOptionPane.OK_CANCEL_OPTION,
+                JOptionPane.PLAIN_MESSAGE) != JOptionPane.OK_OPTION) {
+            return;
+        }
+        stopIfMine();
+        pushUndo();
+        List<AlcSongs.Act> one = new ArrayList<AlcSongs.Act>();
+        one.add(new AlcSongs.Act(playhead, 'N', String.valueOf(nameBox.getSelectedItem()),
+                AlcScenes.BAR_CHOICES[barBox.getSelectedIndex()], switchBox.getSelectedIndex(), onBar.isSelected() ? 1 : 0));
+        AlcSongs.merge(song, one);
+        changed();
+        status.setText("Scene " + nameBox.getSelectedItem() + " at " + time(playhead));
     }
 
     private void take(boolean ins) {
@@ -820,6 +894,13 @@ final class AlcSongEditor extends JDialog {
                         g.setColor(AlcTheme.SEAFOAM);
                         g.drawLine(x, RULER, x, H);
                         g.drawString("Freeze", x + 3, H - 6);
+                        break;
+                    case 'N':
+                        g.setColor(AlcTheme.COPPER);
+                        g.setStroke(new BasicStroke(2f));
+                        g.drawLine(x, RULER, x, H);
+                        g.setStroke(new BasicStroke(1f));
+                        g.drawString("Scene " + m.text, x + 4, MARKS_Y + 50);
                         break;
                     case 'B':
                         g.setColor(AlcTheme.GOLD);

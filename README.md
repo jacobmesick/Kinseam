@@ -205,7 +205,10 @@ The Alchemy API documentation can be found in the [javadocs folder](javadocs).
   **On the next drop**: arm a scene (in the Scenes window, on a MIDI pad or by asking Claude) and Kinseam
   goes there the moment the music drops - it follows the track's breakdowns and builds and catches the bass
   slamming back in. One shot: it disarms itself. *Sure* (default) waits for kick and bass together, about a
-  quarter of a bar; *Fast drop* fires on the first hard kick (~40 ms) but a build that brings the kick back early can fool it
+  quarter of a bar; *Fast drop* fires on the first hard kick (~40 ms) but a build that brings the kick back early can fool it.
+  **In songs**: a recall made while a song records goes in as one action, and plays back as the same morph (in time
+  with the tempo playing then). In the song editor, *Scene here...* puts a recall at the playhead; the timeline
+  shows it as a copper line, and Delete selection removes it like a Clear
 - **Echo brushes** - Session > Echo Brushes...: one gesture draws with your brush plus up to two more. Each
   echo can draw live with you or follow 1/16, 1/8, 1/4 or 1/2 beat behind (at the current BPM), shifted by an
   offset. Each brush only ever touches its own strokes, the whole gesture is one Undo, and scenes save the

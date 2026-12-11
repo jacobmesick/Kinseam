@@ -532,6 +532,10 @@ final class AlcSongsPanel extends JDialog {
         }
         List<String> missing = AlcSongs.missing(s);
         String t = "<html>Brushes: " + (s.brushes.length() == 0 ? "-" : s.brushes);
+        String scenes = AlcSongs.scenes(s);
+        if (scenes.length() > 0) {
+            t += "<br>Scenes: " + scenes;
+        }
         if (!missing.isEmpty()) {
             t += "<br><font color='#D0583F'>Not in this Kinseam: " + missing + "</font>";
         }
