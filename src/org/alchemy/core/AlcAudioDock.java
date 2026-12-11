@@ -614,7 +614,7 @@ final class AlcAudioDock extends JDialog implements AlcConstants {
                 p.setFocusable(false);
                 p.setMargin(new Insets(2, 8, 2, 8));
                 p.setSelected(mu.getListen() == i);
-                p.setToolTipText(i == 0 ? "Bass and kicks together" : "Move with the " + AlcMusic.LISTEN[i] + " band");
+                p.setToolTipText(AlcMusic.describe(i));
                 final int[] before = {mu.getListen()};
                 p.addMouseListener(new java.awt.event.MouseAdapter() {
 

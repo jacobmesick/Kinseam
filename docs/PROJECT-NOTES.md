@@ -57,6 +57,15 @@ Windows Java runtime, so nothing else needs installing. Releases are on the GitH
     were fixed for this on 2026-12-07.
 - **Reactions (AlcReactions):** 12 music reactions available to every brush, each with a
   "follow live" or "keep per stroke" option.
+- **Bright and Change (AlcAudioSpectrum, added 2026-12-11):** two more music sources.
+  - **Bright** (`getBrightness()`, `getCentroidHz()`): the spectral centroid, on a log scale
+    from 250 Hz (0) to 5 kHz (1). It holds its value in silence.
+  - **Change** (`getFlux()`): spectral flux from 40 Hz to 16 kHz, auto-gained. It rises in
+    about 20 ms and falls more slowly.
+  - Both follow the shared Smoothing setting, and are offered in Listens to, the Reactions
+    band lists and the MCP `audio_status` tool.
+  - **Rule:** `AlcMusic.LISTEN` is stored and compared by index. Only add new sources at
+    the end (use the `AlcMusic.BRIGHTNESS`-style constants, not bare numbers).
 - **Shape modes (AlcGeometry):** Freehand, Click Polygon and Straighten, set from the toolbar Shape
   button or G.
 - **Texture Fill:**

@@ -371,8 +371,24 @@ public final class AlcMusic {
 
     // ------------------------------------------------------------ settings (Audio panel > This brush)
 
-    /** What a brush can listen to: Beat = bass and kicks together (the default) */
-    public static final String[] LISTEN = {"Beat", "Level", "Bass", "Kick", "Snare", "Hat", "Highs"};
+    /**
+     * What a brush can listen to: Beat = bass and kicks together (the default).
+     * Kept by index in preferences and compared by number below and in AlcReactions:
+     * only ever add new ones at the end.
+     */
+    public static final String[] LISTEN = {"Beat", "Level", "Bass", "Kick", "Snare", "Hat", "Highs", "Bright", "Change"};
+    /** Index of each source in LISTEN */
+    public static final int BEAT = 0, LEVEL = 1, BASS = 2, KICK = 3, SNARE = 4, HAT = 5, HIGHS = 6, BRIGHTNESS = 7, CHANGE = 8;
+
+    /** One line about each source, for tooltips */
+    public static String describe(int i) {
+        switch (i) {
+            case BEAT: return "Bass and kicks together";
+            case BRIGHTNESS: return "How bright the sound is: low when dark and muffled, high when crisp and airy";
+            case CHANGE: return "How fast the sound is changing: low on held notes, high when busy or glitchy";
+            default: return i >= 0 && i < LISTEN.length ? "Move with the " + LISTEN[i] + " band" : "";
+        }
+    }
     private static final java.util.Map<AlcModule, AlcMusic> ALL = new java.util.WeakHashMap<AlcModule, AlcMusic>();
     private static final java.util.prefs.Preferences ROOT = java.util.prefs.Preferences.userRoot().node("org/alchemy/music");
     private java.util.prefs.Preferences prefs;
@@ -661,6 +677,8 @@ public final class AlcMusic {
             case 2: return audio.getBass();
             case 3: case 4: case 5: return kickPulse();
             case 6: return audio.getHigh();
+            case BRIGHTNESS: return audio.getBrightness();
+            case CHANGE: return audio.getFlux();
             default: return (1.5f * audio.getBass() + 1.2f * kickPulse()) / 2.7f;
         }
     }

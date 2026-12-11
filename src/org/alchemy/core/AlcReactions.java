@@ -357,12 +357,14 @@ final class AlcReactions {
         drive[4] = snareP;
         drive[5] = hatP;
         drive[6] = a.getHigh();
+        drive[AlcMusic.BRIGHTNESS] = a.getBrightness();
+        drive[AlcMusic.CHANGE] = a.getFlux();
         int k = a.getKickCount(), sn = a.getSnareCount(), h = a.getHatCount();
         boolean kHit = lastKick >= 0 && k != lastKick, sHit = lastSnare >= 0 && sn != lastSnare, hHit = lastHat >= 0 && h != lastHat;
         lastKick = k;
         lastSnare = sn;
         lastHat = h;
-        hit[0] = hit[1] = hit[2] = hit[3] = hit[6] = kHit;
+        hit[0] = hit[1] = hit[2] = hit[3] = hit[6] = hit[AlcMusic.BRIGHTNESS] = hit[AlcMusic.CHANGE] = kHit;
         hit[4] = sHit;
         hit[5] = hHit;
         wave = a.getWaveform(wave);

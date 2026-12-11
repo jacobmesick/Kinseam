@@ -171,6 +171,9 @@ final class AlcAudioSpectrum {
         }
         bandsOut = bands;
 
+        // 4b. Kinseam: brightness (spectral centroid) and change (spectral flux)
+        timbre(count, smoothing, autoGain, gate);
+
         // 5. Transients: spectral flux (rising energy) in the snare and hi-hat regions
         int hits = 0;
         // A snare/clap has a body (150-1500 Hz) as well as noise; a hi-hat is almost all top end.
@@ -195,6 +198,82 @@ final class AlcAudioSpectrum {
             pitch(wave);
         }
         return hits;
+    }
+
+    // ------------------------------------------------------------ brightness and change
+
+    /** Centroid and flux look at 40 Hz - 16 kHz (below is rumble, above is mostly hiss) */
+    static final float TIMBRE_LO_HZ = 40, TIMBRE_HI_HZ = 16000;
+    /** Brightness 0..1 is the centroid on a log scale from here (0) to here (1) */
+    static final float BRIGHT_LO_HZ = 250, BRIGHT_HI_HZ = 5000;
+
+    private volatile float centroidHz = 0, brightness = 0, change = 0;
+    private float centroidSmooth = 0, brightSmooth = 0, changeSmooth = 0, changePeak = 1e-4f;
+    private boolean centroidStarted = false;
+
+    /**
+     * Brightness: the spectral centroid, the "centre of mass" of the spectrum. Dark, muffled
+     * sound (a kick, a filtered pad) has it low; crisp, bright sound (hats, noise, an open
+     * filter) has it high. In silence it holds its last value - silence is not "dark".
+     * <p>
+     * Change: spectral flux over the whole range, how much the spectrum differs from the last
+     * block (rises only, log-compressed). A held chord is near 0; busy, glitchy or fast-moving
+     * sound is high. It jumps up quickly and settles back more slowly.
+     */
+    private void timbre(int count, int smoothing, boolean autoGain, float gate) {
+        int lo = Math.max(1, hzToBin(TIMBRE_LO_HZ)), hi = Math.min(BINS, hzToBin(TIMBRE_HI_HZ));
+        double num = 0, den = 0;
+        for (int i = lo; i < hi; i++) {
+            num += binToHz(i) * mag[i];
+            den += mag[i];
+        }
+        // seconds this block covers, for time constants that don't depend on the block size
+        float dt = Math.max(1, count) / rate;
+        if (gate > 0.5f && den > 1e-7) {
+            float c = (float) (num / den);
+            // smoothing 0..100 -> 60..460 ms: a setting of 50 follows changes in about a quarter second
+            float tau = 0.06f + smoothing * 0.004f;
+            // smoothed on the log (brightness) scale, the way we hear it: 250 -> 500 Hz is as
+            // big a step as 2.5 -> 5 kHz
+            float target = brightnessOf(c), logHz = (float) Math.log(Math.max(c, 1f));
+            if (!centroidStarted) {
+                brightSmooth = target;
+                centroidSmooth = logHz;
+                centroidStarted = true;
+            } else {
+                float k = alpha(dt, tau);
+                brightSmooth += (target - brightSmooth) * k;
+                centroidSmooth += (logHz - centroidSmooth) * k;
+            }
+            centroidHz = (float) Math.exp(centroidSmooth);
+            brightness = brightSmooth;
+        }
+
+        float f = flux(TIMBRE_LO_HZ, TIMBRE_HI_HZ) * gate;
+        float v;
+        if (autoGain) {
+            changePeak = Math.max(f, changePeak * 0.9995f);
+            v = f / Math.max(changePeak, 0.004f);
+        } else {
+            v = f * 8f;
+        }
+        v = clamp01(v);
+        // up in ~20 ms, down in 150..450 ms (with Smoothing)
+        float tau = v > changeSmooth ? 0.02f : 0.15f + smoothing * 0.003f;
+        changeSmooth += (v - changeSmooth) * alpha(dt, tau);
+        change = changeSmooth;
+    }
+
+    private static float alpha(float dt, float tau) {
+        return (float) (1 - Math.exp(-dt / tau));
+    }
+
+    /** 0..1 on a log scale between BRIGHT_LO_HZ and BRIGHT_HI_HZ */
+    static float brightnessOf(float hz) {
+        if (hz <= 0) {
+            return 0;
+        }
+        return clamp01((float) (Math.log(hz / BRIGHT_LO_HZ) / Math.log(BRIGHT_HI_HZ / BRIGHT_LO_HZ)));
     }
 
     private float flux(float loHz, float hiHz) {
@@ -348,6 +427,18 @@ final class AlcAudioSpectrum {
 
     float pitchConfidence() {
         return pitchConfidence;
+    }
+
+    float centroidHz() {
+        return centroidHz;
+    }
+
+    float brightness() {
+        return brightness;
+    }
+
+    float change() {
+        return change;
     }
 
     // ------------------------------------------------------------- Helpers

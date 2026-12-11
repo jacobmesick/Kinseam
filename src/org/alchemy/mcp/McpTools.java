@@ -110,7 +110,7 @@ public final class McpTools {
                 + "\"save_preset_as\":{\"type\":\"string\"},"
                 + "\"settings\":{\"type\":\"object\",\"additionalProperties\":{\"type\":\"number\"},\"description\":\"e.g. {\\\"Trails\\\": 80, \\\"Glow\\\": 60}\"}}");
         tool("audio_status", "Music input", true, false,
-                "The music Kinseam hears: input status, level, bass, highs, BPM (and whether it's locked or synced to Resolume), beat/kick/snare/hat counts, "
+                "The music Kinseam hears: input status, level, bass, highs, brightness (spectral centroid, 0 dark - 1 bright) and change (spectral flux, 0 steady - 1 busy), BPM (and whether it's locked or synced to Resolume), beat/kick/snare/hat counts, "
                 + "band levels, and optionally the spectrum.",
                 "{\"spectrum\":{\"type\":\"boolean\",\"description\":\"Include the frequency spectrum (32 bands)\"}}");
         tool("audio_setup", "Music input setup", false, false,

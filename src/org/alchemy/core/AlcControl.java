@@ -1182,6 +1182,9 @@ public final class AlcControl {
         m.put("raw_level", round(au.getRawLevel()));
         m.put("bass", round(au.getBass()));
         m.put("highs", round(au.getHigh()));
+        m.put("brightness", round(au.getBrightness()));
+        m.put("centroid_hz", Math.round(au.getCentroidHz()));
+        m.put("change", round(au.getFlux()));
         m.put("bpm", round(AlcAudioClock.get().getBpm()));
         m.put("bpm_locked", AlcAudioClock.get().isLocked());
         m.put("beat_of_bar", AlcAudioClock.get().beatOfBar());

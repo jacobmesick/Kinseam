@@ -261,6 +261,28 @@ public final class AlcAudio {
         return Math.max(0f, Math.min(1f, v));
     }
 
+    /**
+     * Kinseam: how bright the sound is, 0..1 - the spectral centroid on a log scale
+     * (0 = 250 Hz or lower: dark, muffled; 1 = 5 kHz or higher: crisp, airy). Works on any
+     * music, melody or not. Holds its last value in silence.
+     */
+    public float getBrightness() {
+        return spectrum.brightness();
+    }
+
+    /** Kinseam: the spectral centroid in Hz (the spectrum's "centre of mass"), 0 before any sound */
+    public float getCentroidHz() {
+        return spectrum.centroidHz();
+    }
+
+    /**
+     * Kinseam: how fast the sound is changing, 0..1 (spectral flux). Near 0 on a held chord or
+     * pad, high on busy, glitchy or fast-moving sound. Rises quickly, settles slowly.
+     */
+    public float getFlux() {
+        return spectrum.change();
+    }
+
     // ---------------------------------------------------------- Inputs
 
     private static AudioFormat format() {

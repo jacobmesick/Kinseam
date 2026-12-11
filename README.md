@@ -37,6 +37,9 @@ computer can connect. The installer sets it up for Claude Desktop. See [MCP.md](
 - **Shared audio engine** (*Audio* button): one input for every brush (e.g. a Voicemeeter bus
   carrying the DJ mix) with live meters, beat detection, sensitivity, beat gap, gain/auto-gain,
   bass range, smoothing and a BPM estimate. Modules read it through the `audio` field.
+  Besides the bands and drums, brushes and Reactions can listen to **Bright** (how bright
+  the sound is: dark and muffled to crisp and airy) and **Change** (how fast the sound is
+  changing: held notes to busy, glitchy passages).
 - **New brushes** in [`modules-2.0/`](modules-2.0):
   - **Pulse Dots**: dotted strokes whose dots march, jump on beats and swell with the bass
   - **Gradient Trail**: strokes age along a two-colour gradient and fade away, optionally in time with the BPM
