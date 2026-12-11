@@ -141,6 +141,23 @@ See [MCP.md](../MCP.md) for users.
 points sampled from other strokes at each release, so tips can seek them). Vector Glitch rebases onto a stroke whenever another brush changes its path
 (Circuit Trace keeps rebuilding live traces), so it must not treat a foreign setPath as "let go".
 
+## Topography (2026-12-11)
+
+Each stroke is a `Map`: gaussian splats along the stroke (sigma = Spread, weights make a long
+ridge about 1 high, a tap starts as a summit of 1) on a grid aligned to one shared lattice
+(cell from Detail). Base height = own + the own heights of overlapping maps + terrain (other
+brushes' strokes, sampled at each press, one fixed width for all maps so neighbours agree)
+times the land under it. Each lattice point belongs to the map with the highest own height
+(ties: older), so every cell is drawn once and lines meet across maps. Only the patch a new
+sample reaches is worked out again (dirty rectangles); each map keeps a list of the cells it
+draws and the points they need, so a frame costs about the land covered, not the stroke
+count. Per frame: v = base x (1 + rough x noise) x bass scale, marching squares at levels
+(q - phase) / (lines + 1); line q with q % 5 == 0 goes to the heavier shape. Phase (Flow,
+kick) and scale are shared by all maps. Undone maps are kept (marked absent) so Redo gives
+their land back. Freeze stops the motion; a frozen map still redraws when its land changes.
+Measured: 10 overlapping strokes, Detail 10, Flow and Rough 100: 9.7 ms a frame (59 fps);
+Detail 6: 6.2 ms.
+
 ## Scenes (2026-12-11)
 
 `AlcScenes` saves a look (brush, affects on, colours, every control of the brush, its

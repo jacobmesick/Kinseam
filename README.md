@@ -67,6 +67,11 @@ computer can connect. The installer sets it up for Claude Desktop. See [MCP.md](
     with a node, so separate strokes knit into one network; bass makes growth spurts, busy music forks more,
     hats release spores and a kick sends a pulse out along the network (Growth, Branching, Seek, Spread, Width,
     Spores, Pulse)
+  - **Topography**: the stroke becomes a ridge on a contour map, with a heavier index line every fifth line;
+    strokes that overlap join into one mountain range, other brushes' strokes lift the land they cross, and a
+    tap makes a summit. The bass swells the hills, a kick pushes the rings out a step, Flow lets new rings rise
+    at the ridge and roll downhill, and busy music roughens the ground (Lines, Spread, Rise, Flow, Pulse, Rough,
+    Terrain, Detail, Width)
   - **Vector Glitch** (Affect): strokes drawn while it is on glitch on a hit - Tear (vertical rips), Slice
     (sheared bands), Crunch (snapped to a pixel grid), Stutter (jumps) or Mix - on the snare, kick, hats, Change
     or the clock; Amount, Size, Pieces and Hold. It glitches the vector lines, not pixels, so SVG export stays clean

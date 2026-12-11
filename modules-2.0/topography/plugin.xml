@@ -1,0 +1,24 @@
+<?xml version="1.0" ?>
+<!DOCTYPE plugin PUBLIC "-//JPF//Java Plug-in Manifest 1.0" "http://jpf.sourceforge.net/plugin_1_0.dtd">
+
+<plugin id="org.alchemy.create.topography" version="1.0.0">
+
+    <requires>
+        <import plugin-id="org.alchemy.core"/>
+    </requires>
+
+    <runtime>
+        <library id="topography" path="/" type="code">
+            <export prefix="*" />
+        </library>
+        <library type="resources" path="data/" id="data" />
+    </runtime>
+
+    <extension plugin-id="org.alchemy.core" point-id="Create" id="topographyCreate">
+        <parameter id="class" value="org.alchemy.create.Topography"/>
+        <parameter id="name" value="Topography"/>
+        <parameter id="description" value="Strokes become ridges on a contour map; overlapping strokes join into one range and other strokes lift the land. The bass swells the hills, a kick pushes the rings out" />
+        <parameter id="icon" value="icon.png" />
+    </extension>
+
+</plugin>
