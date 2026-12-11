@@ -69,7 +69,8 @@ public class AlcSubSlider extends JPanel implements AlcConstants {
 
             @Override
             public void mousePressed(java.awt.event.MouseEvent e) {
-                before = slider.trueValue;
+                // Kinseam modulation: undo goes back to your own setting, not where the music had it
+                before = slider.getGhost() != Integer.MIN_VALUE ? slider.getGhost() : slider.trueValue;
             }
 
             @Override
@@ -113,6 +114,11 @@ public class AlcSubSlider extends JPanel implements AlcConstants {
      */
     public boolean getValueIsAdjusting() {
         return slider.mouseDown;
+    }
+
+    /** Kinseam modulation: show a value as a gold "home" tick (Integer.MIN_VALUE hides it) */
+    void setGhost(int value) {
+        slider.setGhost(value);
     }
 
     /**

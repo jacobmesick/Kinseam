@@ -407,7 +407,7 @@ public final class AlcSongs {
             return;
         }
         for (Component comp : sec.getControls()) {
-            String v = valueOf(comp);
+            String v = valueOf(m.getName(), comp);
             String k = controlKey(m.getName(), comp);
             if (v != null && k != null) {
                 add('K', k + "=" + v, 0, 0, 0);
@@ -427,9 +427,11 @@ public final class AlcSongs {
         return c instanceof AlcSubSlider ? 'S' : c instanceof JToggleButton ? 'T' : c instanceof AlcSubComboBox ? 'C' : 'X';
     }
 
-    private static String valueOf(Component c) {
+    private static String valueOf(String module, Component c) {
         if (c instanceof AlcSubSlider) {
-            return String.valueOf(((AlcSubSlider) c).getValue());
+            // Kinseam modulation: a modulated slider is kept at its home, not where the music had it
+            AlcSubSlider s = (AlcSubSlider) c;
+            return String.valueOf(AlcModulation.get().homeValue(module + "/" + s.getTitle(), s));
         }
         if (c instanceof JToggleButton) {
             return ((JToggleButton) c).isSelected() ? "1" : "0";
@@ -495,7 +497,7 @@ public final class AlcSongs {
         if (recording == null || applying) {
             return;
         }
-        String k = controlKey(module, c), v = valueOf(c);
+        String k = controlKey(module, c), v = valueOf(module, c);
         if (k != null && v != null) {
             add('K', k + "=" + v, 0, 0, 0);
         }

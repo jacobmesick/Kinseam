@@ -50,6 +50,20 @@ public class AlcSliderCustom extends JComponent implements MouseListener, MouseM
     protected transient ChangeEvent changeEvent;
     private AlcNumberDialog dialog;
     private String title;
+    /** Kinseam modulation: the home value, drawn as a gold tick (MIN_VALUE = none) */
+    private int ghost = Integer.MIN_VALUE;
+
+    /** The home tick's value, or Integer.MIN_VALUE when the slider isn't modulated */
+    int getGhost() {
+        return ghost;
+    }
+
+    void setGhost(int value) {
+        if (value != ghost) {
+            ghost = value;
+            repaint();
+        }
+    }
 
     AlcSliderCustom(String title, int width, int height, int min, int max, int initialSliderValue) {
         this.width = width;
@@ -117,6 +131,14 @@ public class AlcSliderCustom extends JComponent implements MouseListener, MouseM
         }
         //g2.setStroke(new BasicStroke(2, BasicStroke.CAP_BUTT, BasicStroke.JOIN_BEVEL));
         g2.drawLine(displayValue, 0, displayValue, height);
+        // Kinseam modulation: your own setting (home) as a gold tick with small notches
+        if (ghost != Integer.MIN_VALUE && scale > 0) {
+            int gx = Math.max(0, Math.min(width - 1, Math.round((width / scale) * (ghost - min))));
+            g2.setColor(AlcTheme.CELADON ? AlcTheme.GOLD : new Color(200, 150, 30));
+            g2.fillRect(gx - 1, 0, 2, height);
+            g2.fillRect(gx - 2, 0, 5, 2);
+            g2.fillRect(gx - 2, height - 2, 5, 2);
+        }
 
     }
 

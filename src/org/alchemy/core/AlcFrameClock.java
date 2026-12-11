@@ -160,6 +160,16 @@ public final class AlcFrameClock {
         long queued = submitted == 0 ? 0 : t0 - submitted;
         boolean log = AlcFrameLog.ON;
         long now = System.currentTimeMillis();
+        // 0. Kinseam modulation: the music moves modulated sliders, so the brushes' step sees them
+        long m0 = log ? System.nanoTime() : 0;
+        try {
+            AlcModulation.get().frame(now);
+        } catch (RuntimeException e) {
+            e.printStackTrace();
+        }
+        if (log) {
+            AlcFrameLog.part("modulation", System.nanoTime() - m0);
+        }
         // 1. animation
         for (AlcClockTimer t : timers) {
             if (now - t.last >= t.getDelay() - 3) {

@@ -66,6 +66,25 @@ Windows Java runtime, so nothing else needs installing. Releases are on the GitH
     band lists and the MCP `audio_status` tool.
   - **Rule:** `AlcMusic.LISTEN` is stored and compared by index. Only add new sources at
     the end (use the `AlcMusic.BRIGHTNESS`-style constants, not bare numbers).
+- **Modulation (AlcModulation, added 2026-12-11):** right-click any brush slider and choose
+  *Modulate...*. A source (any Listens-to source or a tempo Wave of 1 beat, 1 bar, 4 or 16 bars)
+  moves the slider around its **home** by up to Depth % of its range, with Smooth.
+  - It runs as frame-clock step 0, before the brushes' step. It costs nothing when no slider is
+    modulated, and about 0.05 ms per slider on the slow test box.
+  - Brushes read their sliders, so the slider itself moves. A gold tick (`AlcSliderCustom`
+    ghost) shows the home.
+  - Anything that moves a slider from outside (a hand drag, MIDI, a preset, a song, undo,
+    Claude) sets a new home. This is detected because the value differs from the last one
+    written.
+  - **Kept clean:** the moves are not recorded into Songs (`AlcToolBarSubSection.watchForSongs`
+    checks `AlcModulation.isApplying()`) and don't restart the preview. Song snapshots,
+    presets and undo all keep the home (`homeValue()`, the ghost).
+  - Bindings are kept by source *name* in Preferences `org/alchemy/modulation`, so new sources
+    never shift them. A binding to an unloaded brush waits until that brush is loaded.
+  - The MCP tool `modulation` lists, sets or removes bindings; `list_controls` shows
+    `modulated_by` and `home`.
+  - **Limits:** only sliders can be modulated (not toggles or lists). Brushes that read a slider
+    only for *new* strokes change only new strokes.
 - **Shape modes (AlcGeometry):** Freehand, Click Polygon and Straighten, set from the toolbar Shape
   button or G.
 - **Texture Fill:**
@@ -99,7 +118,7 @@ See [MCP.md](../MCP.md) for users.
 - **`org.alchemy.mcp.KinseamMcp`:** the stdio MCP server (JSON-RPC, protocol 2025-06-18,
   2025-03-26 and 2024-11-05). It forwards calls to the app. `start_kinseam` launches Kinseam with
   `-Dkinseam.mcp=true` and logs to `kinseam-log.txt` / `kinseam-err.txt`.
-- **`McpTools`:** the 32 tool schemas and descriptions.
+- **`McpTools`:** the 33 tool schemas and descriptions.
 - **`Json`:** a small JSON reader and writer with no libraries.
 - **`Setup`:** `install` / `uninstall` / `show`. It edits every Claude Desktop config it finds:
   - `%APPDATA%\Claude`

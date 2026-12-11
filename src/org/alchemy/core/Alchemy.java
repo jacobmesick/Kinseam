@@ -223,6 +223,7 @@ public class Alchemy implements AlcConstants {
                 AlcPaletteWindow.fillSwatchAtStart();
                 AlcHistory.ready();
                 AlcControl.startUp();
+                AlcModulation.get().start();
             }
         });
         // Kinseam: back to maximised / full screen if it was, and remember every move from now on

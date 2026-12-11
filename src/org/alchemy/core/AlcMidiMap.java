@@ -255,6 +255,10 @@ public final class AlcMidiMap {
             }
             Integer id = bindings.get(key);
             String midi = id == null ? "right-click to learn MIDI" : "MIDI " + AlcMidi.describe(id);
+            AlcModulation.Binding mb = AlcModulation.get().get(key);
+            if (mb != null) {
+                midi += "; moved by " + mb.source + " - the gold tick is your setting";
+            }
             j.setToolTipText(base.length() == 0 ? midi : base + "  (" + midi + ")");
             if (c instanceof AlcSubSlider) {
                 for (Component child : ((java.awt.Container) c).getComponents()) {
@@ -289,7 +293,46 @@ public final class AlcMidiMap {
             });
             menu.add(forget);
         }
+        // Kinseam modulation: sliders can be moved by the music
+        if (hasSlider(key)) {
+            menu.addSeparator();
+            final AlcModulation.Binding mb = AlcModulation.get().get(key);
+            JMenuItem mod = new JMenuItem(mb == null ? "Modulate..." : "Modulate... (now " + mb.source + ")");
+            mod.setToolTipText("Let the music move this slider around your setting");
+            mod.addActionListener(new ActionListener() {
+
+                public void actionPerformed(ActionEvent ev) {
+                    AlcSettingsWindow.modulate(key).open();
+                }
+            });
+            menu.add(mod);
+            if (mb != null) {
+                JMenuItem stop = new JMenuItem("Stop modulating");
+                stop.addActionListener(new ActionListener() {
+
+                    public void actionPerformed(ActionEvent ev) {
+                        AlcModulation.get().remove(key);
+                        refreshTips(key);
+                        toast(c, "Modulation off");
+                    }
+                });
+                menu.add(stop);
+            }
+        }
         menu.show(e.getComponent(), e.getX(), e.getY());
+    }
+
+    /** Kinseam modulation: is there a slider under this key? */
+    boolean hasSlider(String key) {
+        List<Component> l = components.get(key);
+        if (l != null) {
+            for (Component c : l) {
+                if (c instanceof AlcSubSlider) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     /** Wait for the next knob / fader / pad and bind it to the key. */
@@ -337,7 +380,7 @@ public final class AlcMidiMap {
         return bindings.get(key);
     }
 
-    private void refreshTips(String key) {
+    void refreshTips(String key) {
         List<Component> l = components.get(key);
         if (l != null) {
             for (Component c : l) {

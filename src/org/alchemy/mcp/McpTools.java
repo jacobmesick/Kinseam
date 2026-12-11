@@ -148,6 +148,14 @@ public final class McpTools {
                 "{\"action\":{\"type\":\"string\",\"enum\":[\"list\",\"map\",\"unmap\"]},\"key\":{\"type\":\"string\"},"
                 + "\"cc\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":127},\"note\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":127},"
                 + "\"channel\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":16,\"description\":\"0 = any\"}}", "action");
+        tool("modulation", "Modulation", false, false,
+                "Let the music move a brush slider around its own setting (the slider's home). list: every modulated slider and the sources. "
+                + "set: key (a slider from list_controls), source (Beat, Level, Bass, Kick, Snare, Hat, Highs, Bright, Change, or a tempo Wave), "
+                + "depth -100..100 (% of the slider's range; negative pushes down), smooth 0..100 (0 instant, 100 about half a second). "
+                + "remove: stop, the slider goes back to its home. Moves are not recorded into songs or presets.",
+                "{\"action\":{\"type\":\"string\",\"enum\":[\"list\",\"set\",\"remove\"]},\"key\":{\"type\":\"string\"},"
+                + "\"source\":{\"type\":\"string\"},\"depth\":{\"type\":\"integer\",\"minimum\":-100,\"maximum\":100},"
+                + "\"smooth\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":100}}", "action");
         tool("performance", "Performance", false, false,
                 "Frame rate, ms per frame, render scale, Spout sends, CPU cores, memory and garbage collection, the GPU renderer's state, "
                 + "and the performance mode (Laptop / Standard / Beast). Give mode to change it.",

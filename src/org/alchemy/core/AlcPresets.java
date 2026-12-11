@@ -89,7 +89,8 @@ public final class AlcPresets {
                 continue;
             }
             if (c instanceof AlcSubSlider) {
-                node.putInt("s:" + n, ((AlcSubSlider) c).getValue());
+                // Kinseam: a modulated slider keeps its home, not where the music had pushed it
+                node.putInt("s:" + n, AlcModulation.get().homeValue(m.getName() + "/" + n, (AlcSubSlider) c));
             } else if (c instanceof JToggleButton) {
                 node.putBoolean("t:" + n, ((JToggleButton) c).isSelected());
             }

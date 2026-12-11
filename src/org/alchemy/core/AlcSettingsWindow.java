@@ -28,6 +28,7 @@ import javax.swing.event.ChangeListener;
 final class AlcSettingsWindow extends JDialog {
 
     private final JPanel grid = new JPanel(new GridBagLayout());
+    private final JPanel buttons = new JPanel();
     private int row = 0;
 
     AlcSettingsWindow(String title, String help) {
@@ -44,9 +45,8 @@ final class AlcSettingsWindow extends JDialog {
                 setVisible(false);
             }
         });
-        JPanel b = new JPanel();
-        b.add(close);
-        root.add(b, BorderLayout.SOUTH);
+        buttons.add(close);
+        root.add(buttons, BorderLayout.SOUTH);
         setContentPane(root);
     }
 
@@ -89,6 +89,43 @@ final class AlcSettingsWindow extends JDialog {
         c.gridwidth = 3;
         c.anchor = GridBagConstraints.WEST;
         grid.add(b, c);
+    }
+
+    /** A list; the setter gets the chosen index */
+    void combo(String name, String[] items, int selected, String tip, final AlcSubControls.Setter setter) {
+        final javax.swing.JComboBox box = new javax.swing.JComboBox(items);
+        box.setSelectedIndex(selected);
+        box.setToolTipText(tip);
+        box.addActionListener(new ActionListener() {
+
+            public void actionPerformed(ActionEvent e) {
+                if (box.getSelectedIndex() >= 0) {
+                    setter.set(box.getSelectedIndex());
+                }
+            }
+        });
+        row(name, box);
+    }
+
+    /** Any component on its own row, with a name */
+    void row(String name, javax.swing.JComponent comp) {
+        GridBagConstraints c = new GridBagConstraints();
+        c.gridy = row++;
+        c.insets = new Insets(2, 0, 2, 8);
+        c.anchor = GridBagConstraints.WEST;
+        grid.add(new JLabel(name), c);
+        c.gridx = 1;
+        c.gridwidth = 2;
+        c.fill = GridBagConstraints.HORIZONTAL;
+        c.weightx = 1;
+        grid.add(comp, c);
+    }
+
+    /** An extra button before Close */
+    void button(String text, ActionListener action) {
+        JButton b = new JButton(text);
+        b.addActionListener(action);
+        buttons.add(b, buttons.getComponentCount() - 1);
     }
 
     void open() {
@@ -218,6 +255,85 @@ final class AlcSettingsWindow extends JDialog {
                 m.save();
             }
         });
+        return w;
+    }
+    /** Kinseam modulation: what moves one slider (right-click a slider, Modulate...) */
+    static AlcSettingsWindow modulate(final String key) {
+        final AlcModulation mod = AlcModulation.get();
+        final String[] sources = AlcModulation.sources();
+        AlcModulation.Binding b = mod.get(key);
+        int start = 0;
+        for (int i = 0; i < sources.length; i++) {
+            if (sources[i].equals(b != null ? b.source : "Bass")) {
+                start = i;
+            }
+        }
+        final int[] src = {start}, depth = {b != null ? b.depth : 40}, smooth = {b != null ? b.smooth : 30};
+        final Runnable apply = new Runnable() {
+
+            public void run() {
+                mod.set(key, sources[src[0]], depth[0], smooth[0]);
+                AlcMidiMap.get().refreshTips(key);
+            }
+        };
+        String name = key.replace("&", "&amp;").replace("<", "&lt;");
+        final AlcSettingsWindow w = new AlcSettingsWindow("Modulate",
+                "<b>" + name + "</b><br>"
+                + "The music moves this slider around your own setting (the gold tick).<br>"
+                + "Drag the slider, turn its MIDI knob or load a preset to change your setting;<br>"
+                + "the music keeps moving it from there. Not recorded into songs or presets.");
+        final javax.swing.JProgressBar meter = new javax.swing.JProgressBar(0, 100);
+        meter.setToolTipText("The source right now");
+        w.combo("Source", sources, start, AlcModulation.describe(sources[start]), new AlcSubControls.Setter() {
+
+            public void set(int v) {
+                src[0] = v;
+                apply.run();
+            }
+        });
+        w.row("Now", meter);
+        w.slider("Depth", " %", -100, 100, depth[0], new AlcSubControls.Setter() {
+
+            public void set(int v) {
+                depth[0] = v;
+                apply.run();
+            }
+        });
+        w.slider("Smooth", "", 0, 100, smooth[0], new AlcSubControls.Setter() {
+
+            public void set(int v) {
+                smooth[0] = v;
+                apply.run();
+            }
+        });
+        w.button("Stop modulating", new ActionListener() {
+
+            public void actionPerformed(ActionEvent e) {
+                mod.remove(key);
+                AlcMidiMap.get().refreshTips(key);
+                w.setVisible(false);
+            }
+        });
+        final javax.swing.Timer t = new javax.swing.Timer(50, new ActionListener() {
+
+            public void actionPerformed(ActionEvent e) {
+                meter.setValue(Math.round(100 * mod.signal(sources[src[0]], AlcAudio.get(), System.currentTimeMillis())));
+            }
+        });
+        w.addComponentListener(new java.awt.event.ComponentAdapter() {
+
+            @Override
+            public void componentShown(java.awt.event.ComponentEvent e) {
+                t.start();
+            }
+
+            @Override
+            public void componentHidden(java.awt.event.ComponentEvent e) {
+                t.stop();
+            }
+        });
+        // opening it starts the modulation, so you see it work straight away
+        apply.run();
         return w;
     }
 }

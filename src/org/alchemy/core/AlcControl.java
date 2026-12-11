@@ -347,6 +347,8 @@ public final class AlcControl {
             return text(runMenu(str(a, "path", null)));
         } else if (tool.equals("midi_mappings")) {
             return text(midi(a));
+        } else if (tool.equals("modulation")) {
+            return text(modulation(a));
         } else if (tool.equals("performance")) {
             return text(performance(a));
         } else if (tool.equals("read_log")) {
@@ -590,6 +592,11 @@ public final class AlcControl {
             m.put("value", s.getValue());
             m.put("min", s.getMin());
             m.put("max", s.getMax());
+            AlcModulation.Binding mb = AlcModulation.get().get(key);
+            if (mb != null) {
+                m.put("modulated_by", mb.source + ", depth " + mb.depth + "%, smooth " + mb.smooth);
+                m.put("home", AlcModulation.get().homeValue(key, s));
+            }
         } else if (c instanceof JToggleButton) {
             m.put("type", "toggle");
             m.put("value", ((JToggleButton) c).isSelected());
@@ -1498,6 +1505,42 @@ public final class AlcControl {
     }
 
     // ------------------------------------------------------------ MIDI, performance, logs
+
+    /** Kinseam modulation: list, set or remove what moves a slider */
+    static Object modulation(Map<String, Object> a) {
+        String act = str(a, "action", null);
+        AlcModulation mod = AlcModulation.get();
+        if (act.equals("set")) {
+            String key = str(a, "key", null);
+            Component c = control(key);
+            if (c == null) {
+                int slash = key.indexOf('/');
+                if (slash > 0) {
+                    ensureLoaded(resolveModuleName(key.substring(0, slash)));
+                    c = control(key);
+                }
+            }
+            if (!(c instanceof AlcSubSlider)) {
+                throw new Oops("No slider \"" + key + "\". Use list_controls (only sliders can be modulated).");
+            }
+            String src = str(a, "source", "Bass");
+            if (!java.util.Arrays.asList(AlcModulation.sources()).contains(src)) {
+                throw new Oops("No source \"" + src + "\". Sources: " + java.util.Arrays.toString(AlcModulation.sources()));
+            }
+            mod.set(key, src, (int) num(a, "depth", 40), (int) num(a, "smooth", 30));
+            AlcMidiMap.get().refreshTips(key);
+        } else if (act.equals("remove")) {
+            String key = str(a, "key", null);
+            mod.remove(key);
+            AlcMidiMap.get().refreshTips(key);
+        } else if (!act.equals("list")) {
+            throw new Oops("action is list, set or remove.");
+        }
+        Map<String, Object> m = new LinkedHashMap<String, Object>();
+        m.put("modulated", mod.describeAll());
+        m.put("sources", Json.arr((Object[]) AlcModulation.sources()));
+        return m;
+    }
 
     static Object midi(Map<String, Object> a) {
         String act = str(a, "action", null);
