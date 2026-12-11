@@ -63,6 +63,10 @@ computer can connect. The installer sets it up for Claude Desktop. See [MCP.md](
   - **Circuit Trace**: loose drawing becomes straight horizontal, vertical and 45° runs with crisp corners,
     like circuit boards and subway maps; pressure sets thickness, parallel "bus" lines, end pads, an optional grid,
     random 45° doglegs and tiny part-like rectangles, and traces that pulse with the bass and shake on the beat
+  - **Mycelium**: strokes grow fine hyphae that wander, fork and seek the other strokes nearby, joining them
+    with a node, so separate strokes knit into one network; bass makes growth spurts, busy music forks more,
+    hats release spores and a kick sends a pulse out along the network (Growth, Branching, Seek, Spread, Width,
+    Spores, Pulse)
   - **Vector Glitch** (Affect): strokes drawn while it is on glitch on a hit - Tear (vertical rips), Slice
     (sheared bands), Crunch (snapped to a pixel grid), Stutter (jumps) or Mix - on the snare, kick, hats, Change
     or the clock; Amount, Size, Pieces and Hold. It glitches the vector lines, not pixels, so SVG export stays clean

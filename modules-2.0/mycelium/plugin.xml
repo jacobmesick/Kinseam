@@ -1,0 +1,24 @@
+<?xml version="1.0" ?>
+<!DOCTYPE plugin PUBLIC "-//JPF//Java Plug-in Manifest 1.0" "http://jpf.sourceforge.net/plugin_1_0.dtd">
+
+<plugin id="org.alchemy.create.mycelium" version="1.0.0">
+
+    <requires>
+        <import plugin-id="org.alchemy.core"/>
+    </requires>
+
+    <runtime>
+        <library id="mycelium" path="/" type="code">
+            <export prefix="*" />
+        </library>
+        <library type="resources" path="data/" id="data" />
+    </runtime>
+
+    <extension plugin-id="org.alchemy.core" point-id="Create" id="myceliumCreate">
+        <parameter id="class" value="org.alchemy.create.Mycelium"/>
+        <parameter id="name" value="Mycelium"/>
+        <parameter id="description" value="Strokes grow hyphae that branch and seek the other strokes, knitting them into one network; spurts on the bass, spores on the hats, pulses on the kick" />
+        <parameter id="icon" value="icon.png" />
+    </extension>
+
+</plugin>

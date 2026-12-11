@@ -137,7 +137,8 @@ See [MCP.md](../MCP.md) for users.
 ## Counts (2026-12-07)
 
 33 brushes and 13 affects, plus Inchworm (added 2026-12-07 in a separate session) and Vector Glitch
-(affect, 2026-12-11). Vector Glitch rebases onto a stroke whenever another brush changes its path
+(affect, 2026-12-11) and Mycelium (brush, 2026-12-11; keeps a spatial grid of its own hyphae plus
+points sampled from other strokes at each release, so tips can seek them). Vector Glitch rebases onto a stroke whenever another brush changes its path
 (Circuit Trace keeps rebuilding live traces), so it must not treat a foreign setPath as "let go".
 
 ## Decisions

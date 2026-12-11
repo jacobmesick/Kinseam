@@ -65,7 +65,7 @@ flowchart TB
         B1[AlcReactions x12]:::exists
         B2[Affects: LivingPulse, Mirror,<br/>ChromaticAberration...]:::exists
         B3[AlcMotion, AlcGpuFx]:::exists
-        B4[New Affects: Vector Glitch,<br/>Travel, Erode]:::new
+        B4[New Affects: Vector Glitch done,<br/>Travel, Erode]:::new
     end
 
     subgraph COMP["Composition"]
@@ -240,7 +240,7 @@ New brushes are listed against the families they join, so the gaps show. ✅ = e
 | **Fluid / abstract** | ✅ Ink Bleed, Smoke Drift, Harmonic Smoke, Perlin Flow, Flow Field | **Topography**, Fluid Ribbon |
 | **Geometric / minimal** | ✅ Circuit Trace, Voronoi Shatter, Spin Shapes, Frequency Comb, Mirror/Kaleidoscope, Texture Fill | **Moiré**, Tessellation |
 | **Light** | ✅ Lightning, Glitter, Christmas Lights, Oscilloscope Ribbon, Gradient Trail, Harmonic Stipple | Light Painting |
-| **Glitch** | ✅ Chromatic Aberration (affect), Transient Stamp, GPU Feedback | **Vector Glitch** (affect, 3.3) |
+| **Glitch** | ✅ Chromatic Aberration (affect), Transient Stamp, GPU Feedback, Vector Glitch (affect) | |
 
 Already built, so dropped from the brainstorm's list: Oscilloscope Ribbon, Kaleidoscope,
 Watercolor (Ink Bleed), Chromatic Shift (Chromatic Aberration), branching lightning.
@@ -265,10 +265,10 @@ a GPU shader pass in `AlcGpuFx` better than vector brushes.
 |---|---|---|---|---|
 | 0 | ✅ Audit (this document + architecture) | docs only | done | |
 | 1 | **Performance baseline**: profile a show-like set, try generational ZGC (already planned) | `AlcFrameLog`, launcher flags | 1.5 | Headroom for everything after |
-| 2 | **Centroid + flux + `AlcSignals`** (append to LISTEN) | `AlcAudioSpectrum`, `AlcAudio`, `AlcMusic`, new `AlcSignals` | 1 | New sources appear in Reactions immediately |
-| 3 | **Modulation** with quiet apply and base values | new `AlcModulation`, `AlcFrameClock`, `AlcToolBarSubSection`, `AlcPresets`, `AlcMidiMap`, `AlcMidiPanel` | 2 | Any audio source on any slider, all brushes |
-| 4 | **Vector Glitch** + **Stroke budget/Hush** affects | new modules in `modules-2.0/` (+ `AlcLayerLimit`) | 2 | Glitch and minimal families, no core risk |
-| 5 | **Mycelium** | `modules-2.0/mycelium` | 2 | Strokes that interact |
+| 2 | ✅ **Centroid + flux** as *Bright* and *Change* (appended to LISTEN). `AlcSignals` not built yet: modulation reads the LISTEN names plus 4 clock waves directly | `AlcAudioSpectrum`, `AlcAudio`, `AlcMusic` | done 2026-12-11 | New sources appear in Reactions immediately |
+| 3 | ✅ **Modulation** with quiet apply and base values (right-click a slider: *Modulate...*; gold tick = your setting; MCP tool `modulation`) | new `AlcModulation`, `AlcFrameClock`, `AlcToolBarSubSection`, `AlcPresets`, `AlcMidiMap`, `AlcSettingsWindow` | done 2026-12-11 | Any audio source on any slider, all brushes |
+| 4 | ✅ **Vector Glitch** (Tear, Slice, Crunch, Stutter, Mix). **Stroke budget/Hush** still to do | `modules-2.0/vectorGlitch` | Vector Glitch done 2026-12-11 | Glitch and minimal families, no core risk |
+| 5 | ✅ **Mycelium** v1: growth, branching, seeking and joining tested; spores and the kick pulse need real audio | `modules-2.0/mycelium` | v1 done 2026-12-11 | Strokes that interact |
 | 6 | **Scenes + bar-synced transitions** | new `AlcScenes`, reuses modulation's quiet apply, `AlcMidiMap` prefix | 2–3 | Performance arcs |
 | 7 | **`AlcAudioSections`** (build/drop) → scene triggers | new class, `AlcAudioClock`, `AlcScenes`, `AlcStatus` | 1–2 + show tuning | Visuals that follow song structure |
 | 8 | **Echo brushes** (stack v1) | `AlcAutoDraw` path, `AlcBrushPanel`, `AlcPresets` | 1–2 | Combinations from one gesture |
@@ -281,7 +281,15 @@ something new to *play* with.
 
 ---
 
-## 6. Decisions to make (Jacob)
+## 6. Decisions (settled 2026-12-11)
+
+Jacob agreed with the recommendations. As built: 1 became the reverse - the slider moves
+(brushes read the slider) and the gold tick marks the base; 2 armed; 3 files; 4 `.kset`.
+Still unverified with real audio: Bright, Change, modulation and Vector Glitch's drum
+triggers need a check on the show PC (iTunes through a Voicemeeter bus).
+
+The original questions:
+
 
 1. **Modulated sliders visibly move?** Moving sliders show what's happening, but they're
    busy on screen. Alternative: a thin gold "ghost" marker shows the modulated value while
