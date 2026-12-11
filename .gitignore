@@ -1,3 +1,4 @@
 build/
 dist/
 *.class
+dist/Kinseam-Setup-*.exe

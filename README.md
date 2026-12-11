@@ -16,6 +16,12 @@ beautiful part. Alchemy chased gold too. Kinseam is an old instrument rebuilt pl
 its new seams left showing in gold. The logo is a K picked out in gold from the seams of a
 crackle-glazed celadon tile ([logo files](docs/logo)). (Earlier builds of this fork were called "Alchemy 2.0".)
 
+## Install (Windows)
+
+Download **Kinseam-Setup-*version*.exe** from the [Releases page](https://github.com/jacobmesick/Kinseam/releases)
+and run it. It includes Java and everything else Kinseam needs. Step-by-step instructions,
+updating, uninstalling and troubleshooting are in [INSTALL.md](INSTALL.md).
+
 ## What Kinseam adds to Alchemy
 
 - **Spout output** built in: the toolbar's *Spout* button sends the canvas live (as the source "Kinseam") to Resolume,
