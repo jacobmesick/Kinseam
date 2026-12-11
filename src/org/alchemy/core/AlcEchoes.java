@@ -78,6 +78,20 @@ public final class AlcEchoes {
     private Runnable pendingFinish;
 
     private AlcEchoes() {
+        read();
+    }
+
+    /** Kinseam sets: read the echo setup again after a set was opened */
+    void reload() {
+        flush();
+        read();
+        if (on) {
+            loadBrushes();
+        }
+        AlcEchoesWindow.refresh();
+    }
+
+    private void read() {
         on = PREFS.getBoolean("on", false);
         for (int i = 0; i < SLOTS; i++) {
             Slot s = new Slot();

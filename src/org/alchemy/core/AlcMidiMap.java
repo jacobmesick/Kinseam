@@ -376,6 +376,37 @@ public final class AlcMidiMap {
         sourcePrefs.remove(key);
     }
 
+    /** Kinseam sets: read the mappings again after a set was opened */
+    void reload() {
+        java.util.Set<String> touched = new java.util.HashSet<String>(bindings.keySet());
+        bindings.clear();
+        sources.clear();
+        try {
+            for (String k : prefs.keys()) {
+                int id = prefs.getInt(k, -1);
+                if (id >= 0) {
+                    bindings.put(k, id);
+                    touched.add(k);
+                }
+            }
+            for (String k : sourcePrefs.keys()) {
+                String v = sourcePrefs.get(k, "");
+                int bar = v.indexOf('|');
+                if (bar > 0) {
+                    sources.put(k, new Object[]{Integer.parseInt(v.substring(0, bar)), v.substring(bar + 1)});
+                }
+            }
+        } catch (Exception ex) {
+            System.err.println("Kinseam MIDI map: " + ex.getMessage());
+        }
+        for (String k : touched) {
+            refreshTips(k);
+        }
+        if (!bindings.isEmpty()) {
+            AlcMidi.get().use();
+        }
+    }
+
     public Integer getBinding(String key) {
         return bindings.get(key);
     }

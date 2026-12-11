@@ -161,6 +161,27 @@ public final class AlcModulation {
         ghosts(key, b);
     }
 
+    /** Kinseam sets: the saved bindings were replaced - put the old ones home, start the new ones */
+    void reload() {
+        Map<String, Binding> fresh = new java.util.LinkedHashMap<String, Binding>();
+        try {
+            for (String key : prefs.keys()) {
+                Binding b = parse(prefs.get(key, ""));
+                if (b != null) {
+                    fresh.put(key, b);
+                }
+            }
+        } catch (Exception ex) {
+        }
+        for (String key : new ArrayList<String>(bindings.keySet())) {
+            remove(key);
+        }
+        for (Map.Entry<String, Binding> en : fresh.entrySet()) {
+            Binding b = en.getValue();
+            set(en.getKey(), b.source, b.depth, b.smooth);
+        }
+    }
+
     /** Stop modulating a control: it goes back to its home */
     void remove(String key) {
         Binding b = bindings.remove(key);

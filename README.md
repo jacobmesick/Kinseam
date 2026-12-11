@@ -191,6 +191,10 @@ The Alchemy API documentation can be found in the [javadocs folder](javadocs).
   echo can draw live with you or follow 1/16, 1/8, 1/4 or 1/2 beat behind (at the current BPM), shifted by an
   offset. Each brush only ever touches its own strokes, the whole gesture is one Undo, and scenes save the
   echo setup. Claude can set them too
+- **Sets** - Session > Save Set... / Open Set...: the whole show in one `.kset` file - every song and scene, the MIDI
+  map, modulation, brush presets, Reactions, each brush's music settings and the echo brushes. Take it to another
+  computer or share it. Opening a set saves what you have first (Sets\Backups), so you can always go back.
+  *Replace mine* swaps your maps for the set's; *Add to mine* keeps yours and adds the set's
 - **Presets** - toolbar > Presets: save / load brush settings, learn a MIDI pad per preset
 - **Auto** - redraws your last stroke every N kicks through the current brush, varied (right-click for options)
 - **Motion** - everything drawn slowly turns, zooms and drifts: a feedback tunnel (right-click for options)

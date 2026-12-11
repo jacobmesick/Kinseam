@@ -204,6 +204,30 @@ final class AlcReactions {
         return c;
     }
 
+    /** Kinseam sets: read every brush's reactions again after a set was opened */
+    synchronized void reload() {
+        for (Map.Entry<String, Settings> en : settings.entrySet()) {
+            Preferences p = ROOT.node(nodeName(en.getKey()));
+            Settings s = en.getValue();
+            Controls c = controls.get(en.getKey());
+            for (int i = 0; i < N; i++) {
+                int a = Math.max(0, Math.min(100, p.getInt("a" + i, 0)));
+                int b = Math.max(0, Math.min(AlcMusic.LISTEN.length - 1, p.getInt("b" + i, 0)));
+                s.amount[i] = a;
+                s.band[i] = b;
+                if (c != null) {
+                    c.amount[i].setValue(a);
+                    c.band[i].setSelectedIndex(b);
+                }
+            }
+            s.keep = p.getBoolean("keep", false);
+            if (c != null && c.keep != null) {
+                c.keep.setSelected(s.keep);
+            }
+        }
+        changed();
+    }
+
     private synchronized void changed() {
         boolean on = false;
         for (Settings s : settings.values()) {

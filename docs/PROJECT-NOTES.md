@@ -118,7 +118,7 @@ See [MCP.md](../MCP.md) for users.
 - **`org.alchemy.mcp.KinseamMcp`:** the stdio MCP server (JSON-RPC, protocol 2025-06-18,
   2025-03-26 and 2024-11-05). It forwards calls to the app. `start_kinseam` launches Kinseam with
   `-Dkinseam.mcp=true` and logs to `kinseam-log.txt` / `kinseam-err.txt`.
-- **`McpTools`:** the 35 tool schemas and descriptions.
+- **`McpTools`:** the 36 tool schemas and descriptions.
 - **`Json`:** a small JSON reader and writer with no libraries.
 - **`Setup`:** `install` / `uninstall` / `show`. It edits every Claude Desktop config it finds:
   - `%APPDATA%\Claude`
@@ -180,6 +180,21 @@ anything pending. A slot that throws is switched off rather than breaking drawin
 affects that work while drawing (Mirror...) only follow the main brush; brushes that keep
 static per-stroke state could clash if the same brush is main and echo, so `module()` skips
 the current brush. Prefs `org/alchemy/echoes`; scenes store an `echoes=` line.
+
+## Sets (2026-12-11)
+
+`AlcSets` writes a `.kset` zip: `set.txt` (`Kinseam set 1`, name, date), `Songs/*.kinseam`,
+`Scenes/*.kscene` and `settings.txt`, one line per Preferences value (`node \t sub node \t
+key \t value`, backslash-escaped) for the nodes in `AlcSets.NODES` (midimap, midimap-source,
+modulation, presets, reactions, music, echoes, sections, scenes). Not included: audio device,
+bands, palettes, window places, Spout and GPU settings (machine or taste, not show).
+Opening reads only those nodes and only plain file names inside Songs/ and Scenes/ (no `..`,
+no sub folders), saves a backup set in `Sets/Backups` (the last 20 are kept), then writes.
+Replace empties the nodes' keys but never removes nodes, since `AlcEchoes`, `AlcMusic` and
+others keep `Preferences` objects. Then `reloadEverything()` calls `reload()` on the MIDI map,
+modulation (old bindings go home first), Reactions, every brush's `AlcMusic`, echoes and drop
+mode, and refreshes the Scenes and Echo windows. Songs and scenes are always added; a file
+with the same name is replaced (it is in the backup).
 
 ## Decisions
 

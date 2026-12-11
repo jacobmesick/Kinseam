@@ -156,6 +156,15 @@ public final class McpTools {
                 "{\"action\":{\"type\":\"string\",\"enum\":[\"list\",\"set\",\"remove\"]},\"key\":{\"type\":\"string\"},"
                 + "\"source\":{\"type\":\"string\"},\"depth\":{\"type\":\"integer\",\"minimum\":-100,\"maximum\":100},"
                 + "\"smooth\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":100}}", "action");
+        tool("sets", "Sets", false, false,
+                "A whole show in one .kset file in the Sets folder: every song, every scene, the MIDI map, modulation, brush presets, "
+                + "Reactions, each brush's music settings, echo brushes and the scene/drop defaults. list: the sets. show: name - what a set "
+                + "holds. save: name (overwrite true to replace). open: name (or a path), mode replace (default: the set's maps take the "
+                + "place of the current ones) or add (keep the current ones, the set wins on clashes). Songs and scenes are added either "
+                + "way. Opening first saves the current setup in Sets/Backups, so it can be opened again to undo. Ask before opening a set "
+                + "during a show.",
+                "{\"action\":{\"type\":\"string\",\"enum\":[\"list\",\"show\",\"save\",\"open\"]},\"name\":{\"type\":\"string\"},"
+                + "\"mode\":{\"type\":\"string\",\"enum\":[\"replace\",\"add\"]},\"overwrite\":{\"type\":\"boolean\"}}", "action");
         tool("echoes", "Echo brushes", false, false,
                 "Up to two extra brushes draw every stroke too (one gesture: Circuit Trace + Glitter + Smoke Drift). "
                 + "With no arguments, reports. on: true/false. slot 1 or 2 with brush (a brush name, or none), when (Live, 1/16, 1/8, "

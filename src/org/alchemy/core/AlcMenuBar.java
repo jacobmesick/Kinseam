@@ -498,6 +498,23 @@ class AlcMenuBar extends JMenuBar implements AlcConstants {
         });
         echoesItem.setup("Echo Brushes...");
         sessionMenu.add(echoesItem);
+        // Kinseam: Sets - the whole show in one file
+        AlcMenuItem saveSetItem = new AlcMenuItem(new AbstractAction() {
+
+            public void actionPerformed(ActionEvent e) {
+                AlcSetsWindow.save();
+            }
+        });
+        saveSetItem.setup("Save Set...");
+        sessionMenu.add(saveSetItem);
+        AlcMenuItem openSetItem = new AlcMenuItem(new AbstractAction() {
+
+            public void actionPerformed(ActionEvent e) {
+                AlcSetsWindow.open();
+            }
+        });
+        openSetItem.setup("Open Set...");
+        sessionMenu.add(openSetItem);
 
         sessionMenu.add(new JSeparator());
 

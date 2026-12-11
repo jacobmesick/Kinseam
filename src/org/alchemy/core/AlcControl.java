@@ -347,6 +347,8 @@ public final class AlcControl {
             return text(runMenu(str(a, "path", null)));
         } else if (tool.equals("midi_mappings")) {
             return text(midi(a));
+        } else if (tool.equals("sets")) {
+            return text(sets(a));
         } else if (tool.equals("echoes")) {
             return text(echoes(a));
         } else if (tool.equals("scenes")) {
@@ -747,6 +749,31 @@ public final class AlcControl {
     }
 
     // ------------------------------------------------------------ colours and pen
+
+    static Object sets(Map<String, Object> a) throws Exception {
+        String act = str(a, "action", "list");
+        if (act.equals("save")) {
+            String name = AlcSets.safe(str(a, "name", null));
+            java.io.File f = AlcSets.fileFor(name);
+            if (f.exists() && !bool(a, "overwrite", false)) {
+                throw new Oops("A set called " + name + " exists; pass overwrite true to replace it");
+            }
+            AlcSets.save(f, name);
+            return "Saved " + f.getPath() + ": " + AlcSets.read(f).summary();
+        } else if (act.equals("show")) {
+            AlcSets.Contents c = AlcSets.read(AlcSets.find(str(a, "name", null)));
+            return Json.obj("name", c.name, "saved", c.saved, "holds", c.summary(),
+                    "songs", new ArrayList<String>(c.songs.keySet()), "scenes", new ArrayList<String>(c.scenes.keySet()));
+        } else if (act.equals("open")) {
+            AlcSets.Contents c = AlcSets.read(AlcSets.find(str(a, "name", null)));
+            String mode = str(a, "mode", "replace");
+            java.io.File backup = AlcSets.open(c, !mode.toLowerCase().startsWith("a"));
+            return "Opened " + c.name + " (" + c.summary() + "). The previous setup was saved as " + backup.getPath();
+        } else if (!act.equals("list")) {
+            throw new Oops("action is list, show, save or open");
+        }
+        return Json.obj("folder", AlcSets.folder().getAbsolutePath(), "sets", AlcSets.names());
+    }
 
     static Object echoes(Map<String, Object> a) {
         AlcEchoes ec = AlcEchoes.get();

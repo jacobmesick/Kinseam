@@ -49,6 +49,13 @@ final class AlcScenesWindow extends JDialog {
         window.toFront();
     }
 
+    /** The scene list changed somewhere else (a set was opened) */
+    static void refreshIfOpen() {
+        if (window != null) {
+            window.refresh(null);
+        }
+    }
+
     private AlcScenesWindow() {
         super(Alchemy.window, "Scenes", false);
         final AlcScenes sc = AlcScenes.get();

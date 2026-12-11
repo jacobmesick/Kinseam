@@ -38,6 +38,20 @@ final class AlcEchoesWindow extends JDialog {
         window.toFront();
     }
 
+    /** Show the current setup (it was changed somewhere else) */
+    static void refresh() {
+        if (window != null) {
+            boolean vis = window.isVisible();
+            java.awt.Point at = window.getLocation();
+            window.dispose();
+            window = null;
+            if (vis) {
+                open();
+                window.setLocation(at);
+            }
+        }
+    }
+
     private AlcEchoesWindow() {
         super(Alchemy.window, "Echo Brushes", false);
         final AlcEchoes ec = AlcEchoes.get();

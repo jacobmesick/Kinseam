@@ -403,6 +403,37 @@ public final class AlcMusic {
         return m == null ? null : ALL.get(m);
     }
 
+    /** Kinseam sets: every brush reads its music settings again after a set was opened */
+    static void reloadAll() {
+        java.util.List<AlcMusic> all;
+        synchronized (AlcMusic.class) {
+            all = new java.util.ArrayList<AlcMusic>(ALL.values());
+        }
+        for (AlcMusic m : all) {
+            m.reload();
+        }
+    }
+
+    private void reload() {
+        if (prefs == null) {
+            return;
+        }
+        setOn(prefs.getBoolean("on", true));
+        setReact(prefs.getInt("react", 50));
+        setListen(Math.max(0, Math.min(LISTEN.length - 1, prefs.getInt("listen", 0))));
+        setSwell(prefs.getInt("swell", 50));
+        setRipple(prefs.getInt("ripple", 50));
+        setTiming(Math.max(0, Math.min(AlcAudioClock.DIVISIONS.length - 1, prefs.getInt("timing", 0))));
+        if (musicBtn != null) {
+            musicBtn.setSelected(on);
+            listenBox.setSelectedIndex(listen);
+            timingBox.setSelectedIndex(timing);
+            reactSlider.setValue(react);
+            swellSlider.setValue(swellAmt);
+            rippleSlider.setValue(rippleAmt);
+        }
+    }
+
     /** Called by the brush when it builds its settings: registers it and starts listening */
     public void addTo(AlcToolBarSubSection section) {
         if (AlcPreviewSandbox.current == null) {

@@ -218,7 +218,7 @@ state (`AlcKeep`), PDF/SVG/PNG export, and Spout to Resolume/OBS for video.
 
 **Build:**
 
-- **Set bundle** (~1 session): one folder or zip holding songs + scenes + MIDI map +
+- ✅ **Set bundle** (done 2026-12-11, `.kset`, see PROJECT-NOTES): one folder or zip holding songs + scenes + MIDI map +
   modulation map, so a whole show (or a shared toolkit for other VJs) travels as one item.
   It must not be called `.kinseam`, which is already Songs (audit risk 8). Suggestion:
   `.kset`.
@@ -272,7 +272,11 @@ a GPU shader pass in `AlcGpuFx` better than vector brushes.
 | 6 | ✅ v1 **Scenes + bar-synced transitions** (Session > Scenes..., MIDI `scene:` pads, MCP `scenes`; still to do: Songs action, drop trigger) | new `AlcScenes`, reuses modulation's quiet apply, `AlcMidiMap` prefix | 2–3 | Performance arcs |
 | 7 | ✅ v1 **`AlcAudioSections`** (build/drop) → scene triggers (arm a scene for the next drop; tuned on synthetic tracks, needs real-music tuning) | new class, `AlcAudioClock`, `AlcScenes`, `AlcStatus` | 1–2 + show tuning | Visuals that follow song structure |
 | 8 | ✅ v1 **Echo brushes**: built live instead of replay-on-release (up to 2 echoes, live or 1/16–1/2 beat behind, offsets; Session > Echo Brushes..., MCP `echoes`, saved in scenes) | new `AlcEchoes`, `AlcCanvas` pen calls | done 2026-12-11 | Combinations from one gesture |
-| 9 | Set bundle, Topography, Moiré, Travel; stack v2 only if v1 earns it | | ongoing | |
+| 9 | ✅ v1 **Set bundle** (`.kset`): songs + scenes + MIDI map + modulation + presets + Reactions + music settings + echoes in one file; Session > Save Set... / Open Set..., MCP `sets`; opening backs up first | new `AlcSets`, reload hooks in `AlcMidiMap`, `AlcModulation`, `AlcReactions`, `AlcMusic`, `AlcEchoes` | done 2026-12-11 | A show travels as one item |
+| 10 | **Topography** brush (contour lines that rise with the bass) | new module | 1–2 | Fluid family |
+| 11 | **Moiré** brush (interference from stacked line sets) | new module | 1–2 | Geometric family |
+| 12 | **Travel**, **Hush**, **Stroke budget** affects | new modules, `AlcLayerLimit` | 1–2 | Light and minimal behaviours |
+| 13 | Songs recording a scene recall as one action; live stacks (v2) only if echoes earn it | `AlcSongs`, `AlcScenes` | 1 + ? | |
 
 Why this order: 2 → 3 → 6 → 7 each reuse the previous step (signals feed modulation;
 modulation's quiet apply is what transitions use; transitions are what drops trigger).
