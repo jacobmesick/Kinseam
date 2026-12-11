@@ -402,6 +402,15 @@ public final class AlcMidiMap {
             if (!matches(key, channel, device)) {
                 continue;
             }
+            if (key.startsWith(AlcScenes.DROP_PREFIX)) {
+                if (value > 0 && prev == 0 || id < AlcMidi.CC && value > 0) {
+                    // press again to disarm
+                    String n = key.substring(AlcScenes.DROP_PREFIX.length());
+                    AlcAudioSections s = AlcAudioSections.get();
+                    s.arm(n.equals(s.getArmed()) ? null : n);
+                }
+                continue;
+            }
             if (key.startsWith(AlcScenes.MIDI_PREFIX)) {
                 if (value > 0 && prev == 0 || id < AlcMidi.CC && value > 0) {
                     AlcScenes.goFromMidi(key.substring(AlcScenes.MIDI_PREFIX.length()));

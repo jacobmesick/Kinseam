@@ -36,7 +36,9 @@ final class AlcScenesWindow extends JDialog {
     private static AlcScenesWindow window;
     private final DefaultListModel model = new DefaultListModel();
     private final JList list = new JList(model);
-    private final JLabel status = new JLabel(" ");
+    private final JLabel status = new JLabel(" "), section = new JLabel(" ");
+    private final JComboBox dropScene = new JComboBox();
+    private final javax.swing.JToggleButton arm = new javax.swing.JToggleButton("Arm");
 
     static void open() {
         if (window == null) {
@@ -106,6 +108,40 @@ final class AlcScenesWindow extends JDialog {
         how.add(new JLabel("Switch brush at"));
         how.add(sw);
         how.add(onBar);
+        how.add(new JLabel(""));
+
+        // the drop: one shot, armed by hand (or a MIDI pad)
+        final AlcAudioSections sections = AlcAudioSections.get();
+        dropScene.setToolTipText("The scene to go to, at once, on the next drop");
+        arm.setToolTipText("On the next drop the music makes, go to this scene at once. One shot: it disarms itself");
+        arm.addActionListener(new ActionListener() {
+
+            public void actionPerformed(ActionEvent e) {
+                Object o = dropScene.getSelectedItem();
+                sections.arm(arm.isSelected() && o != null ? String.valueOf(o) : null);
+            }
+        });
+        dropScene.addActionListener(new ActionListener() {
+
+            public void actionPerformed(ActionEvent e) {
+                if (arm.isSelected() && dropScene.getSelectedItem() != null) {
+                    sections.arm(String.valueOf(dropScene.getSelectedItem()));
+                }
+            }
+        });
+        final JCheckBox fast = new JCheckBox("Fast drop", sections.isFast());
+        fast.setToolTipText("<html>Off (Sure): waits for kick and bass together, about a quarter of a bar after the drop.<br>"
+                + "On (Fast): fires on the first hard kick, about 40 ms, but a build that brings the kick back early can fool it.</html>");
+        fast.addActionListener(new ActionListener() {
+
+            public void actionPerformed(ActionEvent e) {
+                sections.setFast(fast.isSelected());
+            }
+        });
+        how.add(new JLabel("On the next drop"));
+        how.add(dropScene);
+        how.add(arm);
+        how.add(fast);
 
         JPanel buttons = new JPanel(new GridLayout(0, 1, 4, 4));
         buttons.add(button("Go", "Go to the selected scene (double-click works too)", new Runnable() {
@@ -168,7 +204,10 @@ final class AlcScenesWindow extends JDialog {
         JPanel south = new JPanel(new BorderLayout(4, 6));
         south.add(how, BorderLayout.CENTER);
         JPanel st = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
-        st.add(status);
+        JPanel st2 = new JPanel(new GridLayout(0, 1, 0, 2));
+        st2.add(status);
+        st2.add(section);
+        st.add(st2);
         south.add(st, BorderLayout.SOUTH);
         main.add(south, BorderLayout.SOUTH);
         setContentPane(main);
@@ -179,6 +218,16 @@ final class AlcScenesWindow extends JDialog {
             public void actionPerformed(ActionEvent e) {
                 if (isVisible()) {
                     status.setText(sc.status());
+                    section.setText("Music: " + AlcAudioSections.get().status());
+                    boolean armed = AlcAudioSections.get().getArmed() != null;
+                    if (arm.isSelected() != armed) {
+                        arm.setSelected(armed);   // it fired (one shot), or a MIDI pad changed it
+                    }
+                    arm.setText(armed ? "Armed" : "Arm");
+                    String armedName = AlcAudioSections.get().getArmed();
+                    if (armedName != null && !armedName.equals(dropScene.getSelectedItem())) {
+                        dropScene.setSelectedItem(armedName);   // armed elsewhere (MIDI pad, Claude)
+                    }
                 }
             }
         }).start();
@@ -225,8 +274,14 @@ final class AlcScenesWindow extends JDialog {
     private void refresh(String select) {
         Object keep = select != null ? select : list.getSelectedValue();
         model.clear();
+        Object drop = dropScene.getSelectedItem();
+        dropScene.removeAllItems();
         for (String n : AlcScenes.names()) {
             model.addElement(n);
+            dropScene.addItem(n);
+        }
+        if (drop != null) {
+            dropScene.setSelectedItem(drop);
         }
         if (keep != null) {
             list.setSelectedValue(keep, true);

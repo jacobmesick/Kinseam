@@ -42,6 +42,8 @@ public final class AlcScenes {
 
     public static final String EXT = ".kscene";
     static final String MIDI_PREFIX = "scene:";
+    /** MIDI: arm this scene for the next drop */
+    static final String DROP_PREFIX = "dropscene:";
     public static final String[] SWITCH_NAMES = {"Start", "Middle", "End"};
     public static final int[] BAR_CHOICES = {0, 1, 2, 4, 8, 16};
     private static final Charset UTF8 = Charset.forName("UTF-8");
@@ -173,6 +175,7 @@ public final class AlcScenes {
 
     public static boolean delete(String name) {
         AlcMidiMap.get().unbind(MIDI_PREFIX + safe(name));
+        AlcMidiMap.get().unbind(DROP_PREFIX + safe(name));
         return fileFor(name).delete();
     }
 
@@ -520,6 +523,20 @@ public final class AlcScenes {
         });
     }
 
+    /** The drop detector fired with this scene armed: go there at once */
+    static void goOnDrop(final String name) {
+        javax.swing.SwingUtilities.invokeLater(new Runnable() {
+
+            public void run() {
+                try {
+                    INSTANCE.go(name, 0, 0, false);
+                } catch (Exception ex) {
+                    System.err.println("Scene " + name + ": " + ex.getMessage());
+                }
+            }
+        });
+    }
+
     public String status() {
         if (target == null) {
             return current == null ? "No scene recalled yet" : "Scene: " + current;
@@ -535,6 +552,7 @@ public final class AlcScenes {
         List<String> out = new ArrayList<String>();
         for (String n : names()) {
             out.add(MIDI_PREFIX + n);
+            out.add(DROP_PREFIX + n);
         }
         return out;
     }

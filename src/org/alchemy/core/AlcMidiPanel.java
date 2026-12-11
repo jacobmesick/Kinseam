@@ -507,6 +507,8 @@ final class AlcMidiPanel extends JPanel {
         if (k.startsWith(AlcPresets.MIDI_PREFIX)) {
             k = k.substring(AlcPresets.MIDI_PREFIX.length());
             pre = "Preset: ";
+        } else if (k.startsWith(AlcScenes.DROP_PREFIX)) {
+            return "Scene on the next drop: " + k.substring(AlcScenes.DROP_PREFIX.length());
         } else if (k.startsWith(AlcScenes.MIDI_PREFIX)) {
             return "Scene: " + k.substring(AlcScenes.MIDI_PREFIX.length());
         }

@@ -270,7 +270,7 @@ a GPU shader pass in `AlcGpuFx` better than vector brushes.
 | 4 | ✅ **Vector Glitch** (Tear, Slice, Crunch, Stutter, Mix). **Stroke budget/Hush** still to do | `modules-2.0/vectorGlitch` | Vector Glitch done 2026-12-11 | Glitch and minimal families, no core risk |
 | 5 | ✅ **Mycelium** v1: growth, branching, seeking and joining tested; spores and the kick pulse need real audio | `modules-2.0/mycelium` | v1 done 2026-12-11 | Strokes that interact |
 | 6 | ✅ v1 **Scenes + bar-synced transitions** (Session > Scenes..., MIDI `scene:` pads, MCP `scenes`; still to do: Songs action, drop trigger) | new `AlcScenes`, reuses modulation's quiet apply, `AlcMidiMap` prefix | 2–3 | Performance arcs |
-| 7 | **`AlcAudioSections`** (build/drop) → scene triggers | new class, `AlcAudioClock`, `AlcScenes`, `AlcStatus` | 1–2 + show tuning | Visuals that follow song structure |
+| 7 | ✅ v1 **`AlcAudioSections`** (build/drop) → scene triggers (arm a scene for the next drop; tuned on synthetic tracks, needs real-music tuning) | new class, `AlcAudioClock`, `AlcScenes`, `AlcStatus` | 1–2 + show tuning | Visuals that follow song structure |
 | 8 | **Echo brushes** (stack v1) | `AlcAutoDraw` path, `AlcBrushPanel`, `AlcPresets` | 1–2 | Combinations from one gesture |
 | 9 | Set bundle, Topography, Moiré, Travel; stack v2 only if v1 earns it | | ongoing | |
 

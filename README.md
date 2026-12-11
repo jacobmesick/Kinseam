@@ -182,7 +182,11 @@ The Alchemy API documentation can be found in the [javadocs folder](javadocs).
   moves the slider around your own setting, shown as a gold tick. Your setting still follows drags, MIDI and presets
 - **Scenes** - Session > Scenes...: save the whole look (brush, affects, colours, settings, modulation) and recall it
   live from the list, a MIDI pad or Claude. A recall can morph over 1-16 bars, starting on the next bar line:
-  sliders and colours glide, and the brush and switches change at the start, middle or end
+  sliders and colours glide, and the brush and switches change at the start, middle or end.
+  **On the next drop**: arm a scene (in the Scenes window, on a MIDI pad or by asking Claude) and Kinseam
+  goes there the moment the music drops - it follows the track's breakdowns and builds and catches the bass
+  slamming back in. One shot: it disarms itself. *Sure* (default) waits for kick and bass together, about a
+  quarter of a bar; *Fast drop* fires on the first hard kick (~40 ms) but a build that brings the kick back early can fool it
 - **Presets** - toolbar > Presets: save / load brush settings, learn a MIDI pad per preset
 - **Auto** - redraws your last stroke every N kicks through the current brush, varied (right-click for options)
 - **Motion** - everything drawn slowly turns, zooms and drifts: a feedback tunnel (right-click for options)

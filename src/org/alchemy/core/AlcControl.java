@@ -761,6 +761,17 @@ public final class AlcControl {
         } else if (act.equals("stop")) {
             sc.stop();
             return sc.status();
+        } else if (act.equals("arm")) {
+            String n = str(a, "name", null);
+            AlcScenes.load(n);   // must exist
+            AlcAudioSections.get().arm(n);
+            if (a.get("fast") != null) {
+                AlcAudioSections.get().setFast(bool(a, "fast", false));
+            }
+            return AlcAudioSections.get().status();
+        } else if (act.equals("disarm")) {
+            AlcAudioSections.get().arm(null);
+            return AlcAudioSections.get().status();
         } else if (act.equals("delete")) {
             String n = str(a, "name", null);
             return AlcScenes.delete(n) ? "Deleted " + n : "No scene called " + n;
@@ -773,7 +784,8 @@ public final class AlcControl {
                 list.add(n + ": unreadable (" + ex.getMessage() + ")");
             }
         }
-        return Json.obj("scenes", list, "now", sc.status(), "folder", AlcScenes.folder().getAbsolutePath());
+        return Json.obj("scenes", list, "now", sc.status(), "section", AlcAudioSections.get().status(),
+                "drop_mode", AlcAudioSections.get().isFast() ? "fast" : "sure", "folder", AlcScenes.folder().getAbsolutePath());
     }
 
     static Object setColors(Map<String, Object> a) {
@@ -1224,6 +1236,8 @@ public final class AlcControl {
         m.put("brightness", round(au.getBrightness()));
         m.put("centroid_hz", Math.round(au.getCentroidHz()));
         m.put("change", round(au.getFlux()));
+        m.put("section", AlcAudioSections.get().status());
+        m.put("drops", AlcAudioSections.get().getDropCount());
         m.put("bpm", round(AlcAudioClock.get().getBpm()));
         m.put("bpm_locked", AlcAudioClock.get().isLocked());
         m.put("beat_of_bar", AlcAudioClock.get().beatOfBar());

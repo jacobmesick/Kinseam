@@ -151,6 +151,21 @@ quietly (`AlcScenes.isApplying()` is checked next to `AlcModulation.isApplying()
 middle or end. "Start on the next bar" waits for `AlcAudioClock.ticked(1)`. MIDI keys are
 `scene:<name>`. Not yet: Songs recording a recall as one action, and section (drop) triggers.
 
+## Drop detection (2026-12-11)
+
+`AlcAudioSections` is fed every audio block from `AlcAudio.process` with the raw (pre-auto-gain)
+level, bass and highs, a kick flag and the bar position. Auto-gain is avoided on purpose: it
+turns a long breakdown back up. "Full" = 75th percentile of the last 16 bars, learned only
+outside breakdowns. Breakdown: a bar's bass under 0.38 of full. Build: level or highs climbing.
+Drop (Sure): the bass over the last beat back to 0.86 of full with a kick in it. Fast adds a
+40 ms path (bass envelope over the breakdown's hardest hit x1.3). Kick rolls are ignored using
+its own bass-onset detector (the kick detector's 180 ms gap merges sixteenths); after a kick
+build the drop must follow a sixteenth roll or a pause. A whole bar back to full straight after
+a quiet bar is the late fallback. 4 s of silence resets it. `tools/tests/.../DropCheck.java`
+runs six synthetic tracks (fake-out kicks, kick-roll build, 6x quieter...) through the real
+engine; Sure lands 0.12-0.18 bar after the drop in all six, Fast 0.02 bar but fires early on the
+kick-roll build. Tuned only on synthetic audio so far.
+
 ## Decisions
 
 - Performance: don't rewrite in Rust for now. Instead:

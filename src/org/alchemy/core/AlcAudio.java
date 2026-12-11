@@ -622,6 +622,10 @@ public final class AlcAudio {
             fireHit(KICK, strength);
         }
 
+        // Kinseam: song sections (breakdown, build, drop) follow the raw bands, before auto-gain
+        AlcAudioSections.get().feed(now, AlcAudioClock.get().msSinceTick(1), rms * gate, brms * gate, hrms * gate,
+                lastBeatTime == now, count / RATE * 1000f);
+
         // Engine v2: spectrum, bands, waveform, snare/hat transients, pitch
         int hits = spectrum.process(samples, count, now, g, sensitivity, smoothing, autoGain, BANDS);
         if ((hits & (1 << SNARE)) != 0) {

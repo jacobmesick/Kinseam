@@ -160,10 +160,13 @@ public final class McpTools {
                 "Whole looks (brush, affects, colours, their settings, Reactions and modulation) saved as files in the Scenes folder. "
                 + "list: the scenes and what's happening. save: name - the look on screen now. go: name, optional bars (0 = at once; "
                 + "otherwise sliders and colours glide over that many bars), switch_at (start, middle or end: when the brush, affects, "
-                + "lists and toggles change), on_bar (wait for the next bar line, default true). stop: stop a morph. delete: name.",
-                "{\"action\":{\"type\":\"string\",\"enum\":[\"list\",\"save\",\"go\",\"stop\",\"delete\"]},\"name\":{\"type\":\"string\"},"
+                + "lists and toggles change), on_bar (wait for the next bar line, default true). stop: stop a morph. delete: name. "
+                + "arm: name - go to that scene at once on the next drop the music makes (one shot; optional fast true = fire on the "
+                + "first hard kick, about 40 ms, but a build that brings the kick back early can fool it; default sure = waits for "
+                + "kick and bass, about a quarter of a bar). disarm. list also shows the song section (Full, Breakdown, Build, Drop).",
+                "{\"action\":{\"type\":\"string\",\"enum\":[\"list\",\"save\",\"go\",\"stop\",\"delete\",\"arm\",\"disarm\"]},\"name\":{\"type\":\"string\"},"
                 + "\"bars\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":64},\"switch_at\":{\"type\":\"string\",\"enum\":[\"start\",\"middle\",\"end\"]},"
-                + "\"on_bar\":{\"type\":\"boolean\"}}", "action");
+                + "\"on_bar\":{\"type\":\"boolean\"},\"fast\":{\"type\":\"boolean\"}}", "action");
         tool("performance", "Performance", false, false,
                 "Frame rate, ms per frame, render scale, Spout sends, CPU cores, memory and garbage collection, the GPU renderer's state, "
                 + "and the performance mode (Laptop / Standard / Beast). Give mode to change it.",
