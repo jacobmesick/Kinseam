@@ -236,7 +236,7 @@ public class AlcToolBarSubSection {
                         last = v;
                         // Kinseam: the music moving a modulated slider is not a setting change
                         // (not recorded into the song, and the preview needn't restart)
-                        if (AlcModulation.isApplying()) {
+                        if (AlcModulation.isApplying() || AlcScenes.isApplying()) {
                             return;
                         }
                         AlcSongs.get().control(name, comp);

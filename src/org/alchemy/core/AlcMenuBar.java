@@ -480,6 +480,16 @@ class AlcMenuBar extends JMenuBar implements AlcConstants {
         keepCanvasItem.setSelected(AlcCanvasStore.isKeepBetweenRestarts());
         sessionMenu.add(keepCanvasItem);
 
+        // Kinseam: Scenes - save the whole look, recall it (morphing over bars) live
+        AlcMenuItem scenesItem = new AlcMenuItem(new AbstractAction() {
+
+            public void actionPerformed(ActionEvent e) {
+                AlcScenesWindow.open();
+            }
+        });
+        scenesItem.setup("Scenes...");
+        sessionMenu.add(scenesItem);
+
         sessionMenu.add(new JSeparator());
 
         // Recording

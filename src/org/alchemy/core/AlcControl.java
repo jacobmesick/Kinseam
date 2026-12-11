@@ -347,6 +347,8 @@ public final class AlcControl {
             return text(runMenu(str(a, "path", null)));
         } else if (tool.equals("midi_mappings")) {
             return text(midi(a));
+        } else if (tool.equals("scenes")) {
+            return text(scenes(a));
         } else if (tool.equals("modulation")) {
             return text(modulation(a));
         } else if (tool.equals("performance")) {
@@ -743,6 +745,36 @@ public final class AlcControl {
     }
 
     // ------------------------------------------------------------ colours and pen
+
+    static Object scenes(Map<String, Object> a) throws Exception {
+        String act = str(a, "action", "list");
+        AlcScenes sc = AlcScenes.get();
+        if (act.equals("save")) {
+            AlcScenes.Scene s = AlcScenes.capture(str(a, "name", null));
+            AlcScenes.save(s);
+            return "Saved " + AlcScenes.describe(s);
+        } else if (act.equals("go")) {
+            String sw = str(a, "switch_at", AlcScenes.SWITCH_NAMES[sc.getDefaultSwitch()]).toLowerCase();
+            int at = sw.startsWith("s") ? 0 : sw.startsWith("e") ? 2 : 1;
+            sc.go(str(a, "name", null), (int) num(a, "bars", sc.getDefaultBars()), at, bool(a, "on_bar", sc.getDefaultOnBar()));
+            return sc.status();
+        } else if (act.equals("stop")) {
+            sc.stop();
+            return sc.status();
+        } else if (act.equals("delete")) {
+            String n = str(a, "name", null);
+            return AlcScenes.delete(n) ? "Deleted " + n : "No scene called " + n;
+        }
+        List<Object> list = new ArrayList<Object>();
+        for (String n : AlcScenes.names()) {
+            try {
+                list.add(AlcScenes.describe(AlcScenes.load(n)));
+            } catch (Exception ex) {
+                list.add(n + ": unreadable (" + ex.getMessage() + ")");
+            }
+        }
+        return Json.obj("scenes", list, "now", sc.status(), "folder", AlcScenes.folder().getAbsolutePath());
+    }
 
     static Object setColors(Map<String, Object> a) {
         AlcCanvas c = Alchemy.canvas;

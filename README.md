@@ -180,6 +180,9 @@ The Alchemy API documentation can be found in the [javadocs folder](javadocs).
 - **MIDI learn** - right-click any brush slider, toggle or button > Learn MIDI, then move a knob or press a pad
 - **Modulate** - right-click any brush slider > Modulate...: the music (Bass, Kick, Bright, Change...) or a tempo wave
   moves the slider around your own setting, shown as a gold tick. Your setting still follows drags, MIDI and presets
+- **Scenes** - Session > Scenes...: save the whole look (brush, affects, colours, settings, modulation) and recall it
+  live from the list, a MIDI pad or Claude. A recall can morph over 1-16 bars, starting on the next bar line:
+  sliders and colours glide, and the brush and switches change at the start, middle or end
 - **Presets** - toolbar > Presets: save / load brush settings, learn a MIDI pad per preset
 - **Auto** - redraws your last stroke every N kicks through the current brush, varied (right-click for options)
 - **Motion** - everything drawn slowly turns, zooms and drifts: a feedback tunnel (right-click for options)

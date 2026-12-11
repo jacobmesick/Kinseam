@@ -402,6 +402,12 @@ public final class AlcMidiMap {
             if (!matches(key, channel, device)) {
                 continue;
             }
+            if (key.startsWith(AlcScenes.MIDI_PREFIX)) {
+                if (value > 0 && prev == 0 || id < AlcMidi.CC && value > 0) {
+                    AlcScenes.goFromMidi(key.substring(AlcScenes.MIDI_PREFIX.length()));
+                }
+                continue;
+            }
             if (key.startsWith(AlcPresets.MIDI_PREFIX)) {
                 if (value > 0 && prev == 0 || id < AlcMidi.CC && value > 0) {
                     AlcPresets.loadFromKey(key.substring(AlcPresets.MIDI_PREFIX.length()));

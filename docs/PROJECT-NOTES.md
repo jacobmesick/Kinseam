@@ -118,7 +118,7 @@ See [MCP.md](../MCP.md) for users.
 - **`org.alchemy.mcp.KinseamMcp`:** the stdio MCP server (JSON-RPC, protocol 2025-06-18,
   2025-03-26 and 2024-11-05). It forwards calls to the app. `start_kinseam` launches Kinseam with
   `-Dkinseam.mcp=true` and logs to `kinseam-log.txt` / `kinseam-err.txt`.
-- **`McpTools`:** the 33 tool schemas and descriptions.
+- **`McpTools`:** the 34 tool schemas and descriptions.
 - **`Json`:** a small JSON reader and writer with no libraries.
 - **`Setup`:** `install` / `uninstall` / `show`. It edits every Claude Desktop config it finds:
   - `%APPDATA%\Claude`
@@ -140,6 +140,16 @@ See [MCP.md](../MCP.md) for users.
 (affect, 2026-12-11) and Mycelium (brush, 2026-12-11; keeps a spatial grid of its own hyphae plus
 points sampled from other strokes at each release, so tips can seek them). Vector Glitch rebases onto a stroke whenever another brush changes its path
 (Circuit Trace keeps rebuilding live traces), so it must not treat a foreign setPath as "let go".
+
+## Scenes (2026-12-11)
+
+`AlcScenes` saves a look (brush, affects on, colours, every control of the brush, its
+Reactions, the affects and Effects, plus modulation bindings in that scope) as `Scenes/<name>.kscene`,
+plain `key=value` lines. Recall: sliders and colours glide over N bars with smoothstep easing,
+quietly (`AlcScenes.isApplying()` is checked next to `AlcModulation.isApplying()` in
+`watchForSongs`), and the brush, affects, lists, toggles and modulation switch at the start,
+middle or end. "Start on the next bar" waits for `AlcAudioClock.ticked(1)`. MIDI keys are
+`scene:<name>`. Not yet: Songs recording a recall as one action, and section (drop) triggers.
 
 ## Decisions
 

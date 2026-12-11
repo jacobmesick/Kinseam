@@ -316,7 +316,9 @@ final class AlcMidiPanel extends JPanel {
         List<String> all = new ArrayList<String>();
         all.add(FREEZE);
         all.addAll(AlcMidiMap.get().knownControls());
-        for (String p : presetKeys()) {
+        List<String> pads = presetKeys();
+        pads.addAll(AlcScenes.midiKeys());
+        for (String p : pads) {
             if (!all.contains(p)) {
                 all.add(p);
             }
@@ -505,6 +507,8 @@ final class AlcMidiPanel extends JPanel {
         if (k.startsWith(AlcPresets.MIDI_PREFIX)) {
             k = k.substring(AlcPresets.MIDI_PREFIX.length());
             pre = "Preset: ";
+        } else if (k.startsWith(AlcScenes.MIDI_PREFIX)) {
+            return "Scene: " + k.substring(AlcScenes.MIDI_PREFIX.length());
         }
         return pre + k.replaceFirst("/", "  >  ");
     }
