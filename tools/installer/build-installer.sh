@@ -14,7 +14,8 @@ rsync -a --exclude include --exclude jmods --exclude lib/src.zip "$JDK/" "$P/run
 cp "$HERE/Start Kinseam.bat" "$P/"
 sed 's/$/\r/' "$ROOT/INSTALL.md" > "$P/INSTALL.txt"
 sed 's/$/\r/' "$ROOT/LICENSE.md" > "$P/LICENSE.txt"
-IFS=. read a b c <<< "$VERSION"
-makensis -V2 -DVERSION="$VERSION" -DVIVERSION="$a.${b:-0}.${c:-0}.0" -DPAYLOAD="$P" \
+sed 's/$/\r/' "$ROOT/MCP.md" > "$P/MCP.txt"
+IFS=. read a b c d <<< "$VERSION"
+makensis -V2 -DVERSION="$VERSION" -DVIVERSION="$a.${b:-0}.${c:-0}.${d:-0}" -DPAYLOAD="$P" \
   -DOUTFILE="$ROOT/dist/Kinseam-Setup-$VERSION.exe" "$HERE/kinseam.nsi"
 ls -la "$ROOT/dist/Kinseam-Setup-$VERSION.exe"

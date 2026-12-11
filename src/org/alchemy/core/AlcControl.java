@@ -1,0 +1,1681 @@
+/*
+ * Kinseam - a live drawing instrument, mended from Alchemy
+ * Copyright (C) 2026 the Kinseam contributors. GPL v3 or later (see LICENSE.md).
+ */
+package org.alchemy.core;
+
+import java.awt.Color;
+import java.awt.Component;
+import java.awt.Container;
+import java.awt.Graphics2D;
+import java.awt.Point;
+import java.awt.Rectangle;
+import java.awt.RenderingHints;
+import java.awt.event.MouseEvent;
+import java.awt.image.BufferedImage;
+import java.io.BufferedReader;
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.InputStreamReader;
+import java.io.OutputStreamWriter;
+import java.io.RandomAccessFile;
+import java.io.Writer;
+import java.net.InetAddress;
+import java.net.ServerSocket;
+import java.net.Socket;
+import java.nio.charset.Charset;
+import java.security.SecureRandom;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.prefs.Preferences;
+import javax.swing.AbstractButton;
+import javax.swing.JComboBox;
+import javax.swing.JMenu;
+import javax.swing.JMenuItem;
+import javax.swing.JToggleButton;
+import javax.swing.SwingUtilities;
+import org.alchemy.mcp.Json;
+
+/**
+ * Kinseam: lets Claude (or any MCP client) control Kinseam through the Kinseam MCP server
+ * (org.alchemy.mcp.KinseamMcp). Listens on 127.0.0.1 only, and every request must carry the key
+ * kept in the "mcp" folder beside Kinseam.jar, so only programs on this computer that can read
+ * that folder can use it. Off unless turned on (Help > Let Claude Control Kinseam), the
+ * installer's "Claude MCP" option, or -Dkinseam.mcp=true.
+ *
+ * Protocol: one JSON request per line {"token":..,"tool":..,"args":{..}}, one JSON reply per line
+ * {"content":[..],"isError":bool} (MCP tool-result shape).
+ */
+public final class AlcControl {
+
+    private static final Preferences PREFS = Preferences.userRoot().node("org/alchemy/mcp");
+    static final int DEFAULT_PORT = 47821;
+    private static ServerSocket server;
+    private static String token;
+    private static volatile boolean greeted;
+    private static final Charset UTF8 = Charset.forName("UTF-8");
+
+    private AlcControl() {
+    }
+
+    /** The folder holding the key and port (beside Kinseam.jar / the working folder) */
+    public static File folder() {
+        return new File(System.getProperty("user.dir"), "mcp");
+    }
+
+    public static boolean isEnabled() {
+        if (Boolean.getBoolean("kinseam.mcp")) {
+            return true;
+        }
+        // the installer's "Claude MCP" option leaves mcp/enabled; the menu's choice wins after that
+        return PREFS.getBoolean("enabled", new File(folder(), "enabled").exists());
+    }
+
+    public static boolean isRunning() {
+        return server != null && !server.isClosed();
+    }
+
+    public static void setEnabled(boolean on) {
+        PREFS.putBoolean("enabled", on);
+        if (on) {
+            start();
+        } else {
+            stop();
+        }
+    }
+
+    /** Called once Kinseam's window is up */
+    static void startUp() {
+        if (isEnabled()) {
+            start();
+        }
+    }
+
+    static synchronized void start() {
+        if (isRunning()) {
+            return;
+        }
+        try {
+            File dir = folder();
+            dir.mkdirs();
+            File keyFile = new File(dir, "token.txt");
+            token = keyFile.exists() ? new String(java.nio.file.Files.readAllBytes(keyFile.toPath()), UTF8).trim() : "";
+            if (token.length() < 32) {
+                byte[] b = new byte[24];
+                new SecureRandom().nextBytes(b);
+                StringBuilder sb = new StringBuilder();
+                for (byte x : b) {
+                    sb.append(String.format("%02x", x & 0xff));
+                }
+                token = sb.toString();
+                java.nio.file.Files.write(keyFile.toPath(), token.getBytes(UTF8));
+            }
+            int port = Integer.getInteger("kinseam.mcpPort", PREFS.getInt("port", DEFAULT_PORT));
+            InetAddress local = InetAddress.getByName("127.0.0.1");
+            try {
+                server = new ServerSocket(port, 8, local);
+            } catch (java.io.IOException busy) {
+                server = new ServerSocket(0, 8, local);   // another Kinseam has the usual port
+            }
+            java.nio.file.Files.write(new File(dir, "port.txt").toPath(), String.valueOf(server.getLocalPort()).getBytes(UTF8));
+            Thread t = new Thread(new Runnable() {
+
+                public void run() {
+                    acceptLoop();
+                }
+            }, "Kinseam MCP");
+            t.setDaemon(true);
+            t.start();
+            System.out.println("Kinseam MCP: listening on 127.0.0.1:" + server.getLocalPort());
+        } catch (Exception e) {
+            System.err.println("Kinseam MCP could not start: " + e);
+        }
+    }
+
+    static synchronized void stop() {
+        try {
+            if (server != null) {
+                server.close();
+            }
+        } catch (Exception ignore) {
+        }
+        server = null;
+        new File(folder(), "port.txt").delete();
+    }
+
+    private static void acceptLoop() {
+        ServerSocket s = server;
+        while (s != null && !s.isClosed()) {
+            try {
+                final Socket c = s.accept();
+                Thread t = new Thread(new Runnable() {
+
+                    public void run() {
+                        serve(c);
+                    }
+                }, "Kinseam MCP client");
+                t.setDaemon(true);
+                t.start();
+            } catch (Exception e) {
+                if (s.isClosed()) {
+                    return;
+                }
+            }
+        }
+    }
+
+    private static void serve(Socket c) {
+        try {
+            c.setSoTimeout(0);
+            BufferedReader in = new BufferedReader(new InputStreamReader(c.getInputStream(), UTF8));
+            Writer out = new OutputStreamWriter(c.getOutputStream(), UTF8);
+            String line;
+            while ((line = in.readLine()) != null) {
+                if (line.trim().length() == 0) {
+                    continue;
+                }
+                Map<String, Object> reply;
+                try {
+                    @SuppressWarnings("unchecked")
+                    Map<String, Object> req = (Map<String, Object>) Json.parse(line);
+                    if (!token.equals(req.get("token"))) {
+                        reply = error("Wrong key: the Kinseam MCP server and this Kinseam don't match. Restart Claude so it reads the key in " + folder());
+                    } else {
+                        @SuppressWarnings("unchecked")
+                        Map<String, Object> args = req.get("args") instanceof Map ? (Map<String, Object>) req.get("args") : new LinkedHashMap<String, Object>();
+                        reply = call(String.valueOf(req.get("tool")), args);
+                    }
+                } catch (Throwable t) {
+                    reply = error("Kinseam couldn't do that: " + t);
+                }
+                out.write(Json.write(reply));
+                out.write("\n");
+                out.flush();
+            }
+        } catch (Exception ignore) {
+        } finally {
+            try {
+                c.close();
+            } catch (Exception ignore) {
+            }
+        }
+    }
+
+    // ------------------------------------------------------------ results
+
+    static Map<String, Object> text(Object v) {
+        String s = v instanceof String ? (String) v : Json.pretty(v);
+        return Json.obj("content", Json.arr(Json.obj("type", "text", "text", s)), "isError", Boolean.FALSE);
+    }
+
+    static Map<String, Object> error(String msg) {
+        return Json.obj("content", Json.arr(Json.obj("type", "text", "text", msg)), "isError", Boolean.TRUE);
+    }
+
+    /** Thrown for a mistake in the request: becomes an error result */
+    static final class Oops extends RuntimeException {
+
+        Oops(String m) {
+            super(m);
+        }
+    }
+
+    // ------------------------------------------------------------ dispatch
+
+    /** Run a tool. Drawing runs here (it paces itself); everything else on the Swing thread. */
+    static Map<String, Object> call(final String tool, final Map<String, Object> a) throws Exception {
+        if (!greeted) {
+            greeted = true;
+            SwingUtilities.invokeLater(new Runnable() {
+
+                public void run() {
+                    if (Alchemy.window != null) {
+                        AlcMidiMap.toast(Alchemy.window.getContentPane(), "Claude is connected to Kinseam");
+                    }
+                }
+            });
+        }
+        try {
+            if (tool.equals("draw_stroke")) {
+                return drawStroke(a);
+            }
+            if (tool.equals("draw_shape")) {
+                return drawShape(a);
+            }
+            final Object[] box = new Object[1];
+            final Throwable[] err = new Throwable[1];
+            final java.util.concurrent.CountDownLatch done = new java.util.concurrent.CountDownLatch(1);
+            SwingUtilities.invokeLater(new Runnable() {
+
+                public void run() {
+                    try {
+                        box[0] = onSwing(tool, a);
+                    } catch (Throwable t) {
+                        err[0] = t;
+                    } finally {
+                        done.countDown();
+                    }
+                }
+            });
+            if (!done.await(60, java.util.concurrent.TimeUnit.SECONDS)) {
+                return error("Kinseam is busy: a window that needs an answer (a dialog) may be open on its screen. "
+                        + "Ask the person to close it; the command will finish then.");
+            }
+            if (err[0] != null) {
+                throw err[0] instanceof Exception ? (Exception) err[0] : new RuntimeException(err[0]);
+            }
+            @SuppressWarnings("unchecked")
+            Map<String, Object> r = (Map<String, Object>) box[0];
+            return r;
+        } catch (Oops o) {
+            return error(o.getMessage());
+        } catch (java.lang.reflect.InvocationTargetException e) {
+            Throwable t = e.getCause();
+            return error(t instanceof Oops ? t.getMessage() : "Kinseam couldn't do that: " + t);
+        }
+    }
+
+    private static Map<String, Object> onSwing(String tool, Map<String, Object> a) throws Exception {
+        if (tool.equals("kinseam_status")) {
+            return text(status());
+        } else if (tool.equals("list_brushes")) {
+            return text(brushes());
+        } else if (tool.equals("select_brush")) {
+            int i = find(Alchemy.plugins.creates, str(a, "name", null), "brush");
+            Alchemy.toolBar.selectCreate(i);
+            return text("Brush: " + Alchemy.plugins.creates[i].getName());
+        } else if (tool.equals("set_affect")) {
+            int i = find(Alchemy.plugins.affects, str(a, "name", null), "affect");
+            boolean on = bool(a, "on", true);
+            if (Alchemy.plugins.currentAffects[i] != on) {
+                Alchemy.toolBar.setAffect(i, on);
+            }
+            return text(Alchemy.plugins.affects[i].getName() + (Alchemy.plugins.currentAffects[i] ? " is on" : " is off"));
+        } else if (tool.equals("list_controls")) {
+            return text(controls(opt(a, "brush"), opt(a, "filter")));
+        } else if (tool.equals("set_control")) {
+            return text(setControl(str(a, "key", null), a.get("value")));
+        } else if (tool.equals("set_colors")) {
+            return text(setColors(a));
+        } else if (tool.equals("set_pen")) {
+            return text(setPen(a));
+        } else if (tool.equals("clear_canvas")) {
+            Alchemy.canvas.clear();
+            return text("Canvas cleared (Undo brings it back).");
+        } else if (tool.equals("undo") || tool.equals("redo")) {
+            int n = (int) num(a, "steps", 1);
+            int done = 0;
+            for (int k = 0; k < n; k++) {
+                if (tool.equals("undo") ? !AlcHistory.canUndo() : !AlcHistory.canRedo()) {
+                    break;
+                }
+                if (tool.equals("undo")) {
+                    AlcHistory.undo();
+                } else {
+                    AlcHistory.redo();
+                }
+                done++;
+            }
+            return text((tool.equals("undo") ? "Undid " : "Redid ") + done + " step" + (done == 1 ? "" : "s")
+                    + ". Can undo: " + AlcHistory.canUndo() + ", can redo: " + AlcHistory.canRedo());
+        } else if (tool.equals("freeze")) {
+            AlcLive.get().freeze();
+            return text("Frozen: the strokes keep their look and stop moving.");
+        } else if (tool.equals("screenshot")) {
+            return screenshot(a);
+        } else if (tool.equals("spout")) {
+            return text(spout(a));
+        } else if (tool.equals("effects")) {
+            return text(effects(a));
+        } else if (tool.equals("audio_status")) {
+            return text(audio(bool(a, "spectrum", false)));
+        } else if (tool.equals("audio_setup")) {
+            return text(audioSetup(a));
+        } else if (tool.equals("tempo")) {
+            return text(tempo(a));
+        } else if (tool.equals("songs")) {
+            return text(songs(a));
+        } else if (tool.equals("canvas_file")) {
+            return text(canvasFile(a));
+        } else if (tool.equals("brush_presets")) {
+            return text(presets(a));
+        } else if (tool.equals("list_menu")) {
+            return text(menu(opt(a, "filter")));
+        } else if (tool.equals("run_menu")) {
+            return text(runMenu(str(a, "path", null)));
+        } else if (tool.equals("midi_mappings")) {
+            return text(midi(a));
+        } else if (tool.equals("performance")) {
+            return text(performance(a));
+        } else if (tool.equals("read_log")) {
+            return text(readLog(str(a, "which", "log"), (int) num(a, "lines", 80)));
+        } else if (tool.equals("show_panel")) {
+            return text(showPanel(str(a, "panel", null), bool(a, "show", true)));
+        } else if (tool.equals("canvas_size")) {
+            return text(canvasSize(a));
+        } else if (tool.equals("background_image")) {
+            return text(background(a));
+        }
+        throw new Oops("Kinseam doesn't know the tool \"" + tool + "\" (an older Kinseam? update it with Help > Install update).");
+    }
+
+    // ------------------------------------------------------------ argument helpers
+
+    static String str(Map<String, Object> a, String k, String def) {
+        Object v = a.get(k);
+        if (v == null) {
+            if (def == null) {
+                throw new Oops("Missing \"" + k + "\".");
+            }
+            return def;
+        }
+        return String.valueOf(v);
+    }
+
+    /** An optional text argument, or null */
+    static String opt(Map<String, Object> a, String k) {
+        Object v = a.get(k);
+        return v == null || String.valueOf(v).trim().length() == 0 ? null : String.valueOf(v);
+    }
+
+    static double num(Map<String, Object> a, String k, double def) {
+        Object v = a.get(k);
+        if (v instanceof Number) {
+            return ((Number) v).doubleValue();
+        }
+        if (v instanceof String) {
+            try {
+                return Double.parseDouble(((String) v).trim());
+            } catch (NumberFormatException e) {
+                throw new Oops("\"" + k + "\" should be a number.");
+            }
+        }
+        return def;
+    }
+
+    static boolean bool(Map<String, Object> a, String k, boolean def) {
+        Object v = a.get(k);
+        if (v instanceof Boolean) {
+            return (Boolean) v;
+        }
+        if (v instanceof String) {
+            return v.equals("true") || v.equals("1") || ((String) v).equalsIgnoreCase("on");
+        }
+        if (v instanceof Number) {
+            return ((Number) v).doubleValue() != 0;
+        }
+        return def;
+    }
+
+    static String hex(Color c) {
+        return String.format("#%06X", c.getRGB() & 0xffffff);
+    }
+
+    static Color color(String s) {
+        String h = s.trim().replace("#", "");
+        try {
+            if (h.length() == 8) {
+                long v = Long.parseLong(h, 16);
+                return new Color((int) (v >> 8) & 0xffffff | (int) (v & 0xff) << 24, true);
+            }
+            return new Color(Integer.parseInt(h, 16));
+        } catch (NumberFormatException e) {
+            throw new Oops("\"" + s + "\" isn't a hex colour like #FF3300.");
+        }
+    }
+
+    /** A brush/affect by name: exact, then starts-with, then contains (case-insensitive) */
+    static int find(AlcModule[] mods, String name, String what) {
+        String n = AlcRenames.current(name).trim().toLowerCase();
+        for (int pass = 0; pass < 3; pass++) {
+            for (int i = 0; i < mods.length; i++) {
+                String m = mods[i].getName().toLowerCase();
+                if (pass == 0 ? m.equals(n) : pass == 1 ? m.startsWith(n) : m.contains(n)) {
+                    return i;
+                }
+            }
+        }
+        StringBuilder b = new StringBuilder();
+        for (AlcModule m : mods) {
+            b.append(b.length() > 0 ? ", " : "").append(m.getName());
+        }
+        throw new Oops("No " + what + " called \"" + name + "\". There are: " + b);
+    }
+
+    // ------------------------------------------------------------ status
+
+    static Map<String, Object> status() {
+        AlcCanvas c = Alchemy.canvas;
+        Map<String, Object> m = new LinkedHashMap<String, Object>();
+        m.put("running", true);
+        m.put("kinseam_folder", System.getProperty("user.dir"));
+        m.put("brush", Alchemy.plugins.creates[Alchemy.plugins.currentCreate].getName());
+        List<Object> on = new ArrayList<Object>();
+        for (int i = 0; i < Alchemy.plugins.affects.length; i++) {
+            if (Alchemy.plugins.currentAffects[i]) {
+                on.add(Alchemy.plugins.affects[i].getName());
+            }
+        }
+        m.put("affects_on", on);
+        m.put("color", hex(c.getColor()));
+        m.put("alpha", c.getAlpha());
+        m.put("second_color", hex(c.getSecondColor()));
+        m.put("background", hex(c.getBackgroundColor()));
+        m.put("line_width", c.getLineWidth());
+        m.put("style", c.getStyle() == AlcConstants.STYLE_FILL ? "fill" : "stroke");
+        m.put("draw", c.getDrawUnder() ? "under" : "over");
+        m.put("shape_mode", new String[]{"freehand", "polygon", "straighten"}[AlcGeometry.getMode()]);
+        m.put("canvas", c.getWidth() + "x" + c.getHeight() + (AlcCanvasSize.fixed() == null ? " (fit window)" : " (fixed)"));
+        m.put("strokes", c.shapes.size());
+        m.put("spout", AlcSpout.get().isOn() ? "on - " + AlcSpout.get().getStatus() : "off");
+        m.put("effects", AlcGpuFx.on ? "on (" + AlcGpuFx.currentPreset() + ")" : "off");
+        AlcAudio au = AlcAudio.get();
+        m.put("music", Json.obj("input", au.getStatus(), "level", round(au.getLevel()), "bpm", round(AlcAudioClock.get().getBpm()), "beats", au.getBeatCount()));
+        m.put("fps", round(AlcPerf.getRendersPerSecond()));
+        m.put("ms_per_frame", round(AlcPerf.getMsPerRender()));
+        m.put("can_undo", AlcHistory.canUndo());
+        m.put("can_redo", AlcHistory.canRedo());
+        AlcSongs s = AlcSongs.get();
+        m.put("song", s.isRecording() ? "recording" : s.isPlaying() ? "playing " + (s.getPlaying() == null ? "" : s.getPlaying().title) : s.isArmed() ? "armed" : "idle");
+        return m;
+    }
+
+    static double round(double v) {
+        return Math.round(v * 100) / 100.0;
+    }
+
+    static Map<String, Object> brushes() {
+        List<Object> br = new ArrayList<Object>();
+        for (int i = 0; i < Alchemy.plugins.creates.length; i++) {
+            br.add(Alchemy.plugins.creates[i].getName() + (i == Alchemy.plugins.currentCreate ? "  <- selected" : ""));
+        }
+        List<Object> af = new ArrayList<Object>();
+        for (int i = 0; i < Alchemy.plugins.affects.length; i++) {
+            af.add(Alchemy.plugins.affects[i].getName() + (Alchemy.plugins.currentAffects[i] ? "  (on)" : ""));
+        }
+        return Json.obj("brushes", br, "affects", af);
+    }
+
+    // ------------------------------------------------------------ controls
+
+    /** A brush's controls exist once it has been set up: select it once, then go back */
+    static void ensureLoaded(String moduleName) {
+        for (int i = 0; i < Alchemy.plugins.creates.length; i++) {
+            if (Alchemy.plugins.creates[i].getName().equalsIgnoreCase(moduleName) && !Alchemy.plugins.creates[i].getLoaded()) {
+                final int back = Alchemy.plugins.currentCreate;
+                final int ii = i;
+                AlcHistory.quietly(new Runnable() {
+
+                    public void run() {
+                        Alchemy.toolBar.selectCreate(ii);
+                        Alchemy.toolBar.selectCreate(back);
+                    }
+                });
+            }
+        }
+        for (int i = 0; i < Alchemy.plugins.affects.length; i++) {
+            if (Alchemy.plugins.affects[i].getName().equalsIgnoreCase(moduleName) && !Alchemy.plugins.affects[i].getLoaded()) {
+                final int ii = i;
+                AlcHistory.quietly(new Runnable() {
+
+                    public void run() {
+                        Alchemy.toolBar.setAffect(ii, true);
+                        Alchemy.toolBar.setAffect(ii, false);
+                    }
+                });
+            }
+        }
+    }
+
+    /** Every control by key: the MIDI map's, plus each brush section's (lists aren't MIDI-mappable) */
+    static Map<String, List<Component>> allControls() {
+        Map<String, List<Component>> all = new java.util.TreeMap<String, List<Component>>(AlcMidiMap.get().components());
+        for (AlcToolBarSubSection sec : AlcToolBarSubSection.all()) {
+            if (sec.getModule() == null) {
+                continue;
+            }
+            for (Component c : sec.getControls()) {
+                String n = AlcMidiMap.name(c);
+                if (n == null && c instanceof AlcSubComboBox) {
+                    n = ((AlcSubComboBox) c).getTitle();
+                }
+                if (n == null) {
+                    continue;
+                }
+                String key = sec.getModule().getName() + "/" + n;
+                List<Component> l = all.get(key);
+                if (l == null) {
+                    l = new ArrayList<Component>();
+                    all.put(key, l);
+                }
+                if (!l.contains(c)) {
+                    l.add(c);
+                }
+            }
+        }
+        return all;
+    }
+
+    /** The live component for a key (the one on screen if there are copies) */
+    static Component control(String key) {
+        Map<String, List<Component>> all = allControls();
+        List<Component> l = all.get(key);
+        if (l == null) {
+            for (Map.Entry<String, List<Component>> e : all.entrySet()) {
+                if (e.getKey().equalsIgnoreCase(key)) {
+                    l = e.getValue();
+                    break;
+                }
+            }
+        }
+        if (l == null || l.isEmpty()) {
+            return null;
+        }
+        for (Component c : l) {
+            if (c.isShowing()) {
+                return c;
+            }
+        }
+        return l.get(0);
+    }
+
+    static Map<String, Object> describe(String key, Component c) {
+        Map<String, Object> m = new LinkedHashMap<String, Object>();
+        m.put("key", key);
+        if (c instanceof AlcSubSlider) {
+            AlcSubSlider s = (AlcSubSlider) c;
+            m.put("type", "slider");
+            m.put("value", s.getValue());
+            m.put("min", s.getMin());
+            m.put("max", s.getMax());
+        } else if (c instanceof JToggleButton) {
+            m.put("type", "toggle");
+            m.put("value", ((JToggleButton) c).isSelected());
+        } else if (c instanceof AlcSubComboBox) {
+            JComboBox box = ((AlcSubComboBox) c).getComboBox();
+            m.put("type", "list");
+            m.put("value", String.valueOf(box.getSelectedItem()));
+            List<Object> opts = new ArrayList<Object>();
+            for (int i = 0; i < box.getItemCount(); i++) {
+                opts.add(String.valueOf(box.getItemAt(i)));
+            }
+            m.put("choices", opts);
+        } else if (c instanceof AbstractButton) {
+            m.put("type", "button");
+        } else {
+            m.put("type", c.getClass().getSimpleName());
+        }
+        if (c instanceof javax.swing.JComponent && ((javax.swing.JComponent) c).getToolTipText() != null) {
+            String tip = ((javax.swing.JComponent) c).getToolTipText().replaceAll("<[^>]*>", " ").replaceAll("\\s+", " ").trim();
+            if (tip.length() > 0) {
+                m.put("help", tip.length() > 200 ? tip.substring(0, 200) + "..." : tip);
+            }
+        }
+        Integer id = AlcMidiMap.get().getBinding(key);
+        if (id != null) {
+            m.put("midi", AlcMidi.describe(id));
+        }
+        return m;
+    }
+
+    static Object controls(String brush, String filter) {
+        if (brush != null) {
+            ensureLoaded(resolveModuleName(brush));
+            brush = resolveModuleName(brush);
+        }
+        List<Object> out = new ArrayList<Object>();
+        for (String key : allControls().keySet()) {
+            if (brush != null && !key.toLowerCase().startsWith(brush.toLowerCase() + "/")
+                    && !key.toLowerCase().startsWith(("Reactions " + brush).toLowerCase() + "/")) {
+                continue;
+            }
+            if (filter != null && !key.toLowerCase().contains(filter.toLowerCase())) {
+                continue;
+            }
+            Component c = control(key);
+            if (c != null) {
+                out.add(describe(key, c));
+            }
+        }
+        if (out.isEmpty()) {
+            return "No controls match. Brush controls appear once a brush has been loaded (give brush=...); "
+                    + "Effects controls once the Effects panel has been opened (show_panel effects).";
+        }
+        return out;
+    }
+
+    static String resolveModuleName(String name) {
+        try {
+            return Alchemy.plugins.creates[find(Alchemy.plugins.creates, name, "brush")].getName();
+        } catch (Oops o) {
+            try {
+                return Alchemy.plugins.affects[find(Alchemy.plugins.affects, name, "affect")].getName();
+            } catch (Oops o2) {
+                return name;   // Effects, Songs, Toolbar...
+            }
+        }
+    }
+
+    static Object setControl(String key, Object value) {
+        Component c = control(key);
+        if (c == null) {
+            int slash = key.indexOf('/');
+            if (slash > 0) {
+                ensureLoaded(resolveModuleName(key.substring(0, slash)));
+                c = control(key);
+            }
+        }
+        if (c == null) {
+            throw new Oops("No control \"" + key + "\". Use list_controls to see the keys.");
+        }
+        final Component comp = c;
+        String v = String.valueOf(value);
+        if (comp instanceof AlcSubSlider) {
+            AlcSubSlider s = (AlcSubSlider) comp;
+            int n;
+            try {
+                n = (int) Math.round(Double.parseDouble(v));
+            } catch (NumberFormatException e) {
+                throw new Oops(key + " is a slider: give a number from " + s.getMin() + " to " + s.getMax() + ".");
+            }
+            n = Math.max(s.getMin(), Math.min(s.getMax(), n));
+            int before = s.getValue();
+            s.setValue(n);
+            recordSlider(key, s, before, n);
+        } else if (comp instanceof JToggleButton) {
+            JToggleButton b = (JToggleButton) comp;
+            boolean want = v.equalsIgnoreCase("true") || v.equals("1") || v.equalsIgnoreCase("on") || v.equals("1.0");
+            if (b.isSelected() != want) {
+                b.doClick(0);
+            }
+        } else if (comp instanceof AlcSubComboBox) {
+            AlcSubComboBox box = (AlcSubComboBox) comp;
+            JComboBox jb = box.getComboBox();
+            int idx = -1;
+            for (int i = 0; i < jb.getItemCount(); i++) {
+                if (String.valueOf(jb.getItemAt(i)).equalsIgnoreCase(v.trim())) {
+                    idx = i;
+                }
+            }
+            if (idx < 0) {
+                try {
+                    idx = (int) Math.round(Double.parseDouble(v));
+                } catch (NumberFormatException ignore) {
+                }
+            }
+            if (idx < 0 || idx >= jb.getItemCount()) {
+                throw new Oops(key + " has no choice \"" + v + "\".");
+            }
+            box.selectByHand(idx);
+        } else if (comp instanceof AbstractButton) {
+            ((AbstractButton) comp).doClick(0);
+        } else {
+            throw new Oops(key + " can't be set from here.");
+        }
+        return describe(key, comp);
+    }
+
+    /** Sliders moved by hand record undo on release; record ours the same way */
+    private static void recordSlider(String key, final AlcSubSlider s, final int before, final int after) {
+        if (before == after) {
+            return;
+        }
+        AlcHistory.setting(key, new Runnable() {
+
+            public void run() {
+                s.setValue(before);
+            }
+        }, new Runnable() {
+
+            public void run() {
+                s.setValue(after);
+            }
+        });
+    }
+
+    // ------------------------------------------------------------ colours and pen
+
+    static Object setColors(Map<String, Object> a) {
+        AlcCanvas c = Alchemy.canvas;
+        if (bool(a, "swap", false)) {
+            Color one = c.getColor(), two = c.getSecondColor();
+            c.setColor(new Color(two.getRed(), two.getGreen(), two.getBlue(), one.getAlpha()));
+            c.setSecondColor(new Color(one.getRed(), one.getGreen(), one.getBlue()));
+        }
+        if (a.get("color") != null) {
+            Color col = color(str(a, "color", null));
+            c.setColor(col.getAlpha() == 255 && str(a, "color", "").replace("#", "").length() == 6
+                    ? new Color(col.getRed(), col.getGreen(), col.getBlue(), c.getAlpha()) : col);
+        }
+        if (a.get("second_color") != null) {
+            c.setSecondColor(color(str(a, "second_color", null)));
+        }
+        if (a.get("alpha") != null) {
+            c.setAlpha((int) Math.max(0, Math.min(255, num(a, "alpha", 255))));
+        }
+        if (a.get("background") != null) {
+            c.setBackgroundColor(color(str(a, "background", null)));
+        }
+        Alchemy.toolBar.refreshColorButton();
+        return Json.obj("color", hex(c.getColor()), "alpha", c.getAlpha(), "second_color", hex(c.getSecondColor()), "background", hex(c.getBackgroundColor()));
+    }
+
+    static Object setPen(Map<String, Object> a) {
+        AlcCanvas c = Alchemy.canvas;
+        if (a.get("line_width") != null) {
+            c.setLineWidth((float) num(a, "line_width", 1));
+        }
+        if (a.get("style") != null) {
+            boolean fill = str(a, "style", null).equalsIgnoreCase("fill");
+            if ((c.getStyle() == AlcConstants.STYLE_FILL) != fill) {
+                c.toggleStyle();
+            }
+        }
+        if (a.get("draw") != null) {
+            c.setDrawUnder(str(a, "draw", null).equalsIgnoreCase("under"));
+        }
+        if (a.get("shape_mode") != null) {
+            String m = str(a, "shape_mode", null).toLowerCase();
+            AlcGeometry.setMode(m.startsWith("poly") ? 1 : m.startsWith("straight") ? 2 : 0);
+        }
+        Alchemy.toolBar.refreshStroke();
+        return Json.obj("line_width", c.getLineWidth(), "style", c.getStyle() == AlcConstants.STYLE_FILL ? "fill" : "stroke",
+                "draw", c.getDrawUnder() ? "under" : "over", "shape_mode", new String[]{"freehand", "polygon", "straighten"}[AlcGeometry.getMode()]);
+    }
+
+    // ------------------------------------------------------------ drawing
+
+    private static final Object DRAW_LOCK = new Object();
+
+    static Map<String, Object> drawStroke(Map<String, Object> a) throws Exception {
+        Object p = a.get("points");
+        if (!(p instanceof List) || ((List) p).isEmpty()) {
+            throw new Oops("points should be a list like [[0.2,0.5],[0.8,0.5]].");
+        }
+        boolean pixels = "pixels".equals(a.get("units"));
+        float defP = (float) num(a, "pressure", 0.8);
+        List<float[]> pts = new ArrayList<float[]>();
+        for (Object o : (List) p) {
+            if (!(o instanceof List) || ((List) o).size() < 2) {
+                throw new Oops("Each point should be [x, y] or [x, y, pressure].");
+            }
+            List l = (List) o;
+            pts.add(new float[]{((Number) l.get(0)).floatValue(), ((Number) l.get(1)).floatValue(),
+                l.size() > 2 ? ((Number) l.get(2)).floatValue() : defP});
+        }
+        return stroke(pts, pixels, (int) num(a, "duration_ms", 800));
+    }
+
+    static Map<String, Object> drawShape(Map<String, Object> a) throws Exception {
+        String shape = str(a, "shape", null).toLowerCase();
+        final int[] wh = new int[2];
+        SwingUtilities.invokeAndWait(new Runnable() {
+
+            public void run() {
+                wh[0] = Alchemy.canvas.getWidth();
+                wh[1] = Alchemy.canvas.getHeight();
+            }
+        });
+        float aspect = wh[1] > 0 ? (float) wh[0] / wh[1] : 1.78f;
+        float cx = (float) num(a, "x", 0.5), cy = (float) num(a, "y", 0.5);
+        float r = (float) num(a, "size", 0.3);
+        float rx = r / aspect;   // the radius across, as a fraction of the width, so circles are round
+        float w = (float) num(a, "width", 0), h = (float) num(a, "height", 0);
+        double rot = Math.toRadians(num(a, "rotation", 0));
+        int sides = (int) num(a, "sides", shape.equals("star") ? 5 : 6);
+        double turns = num(a, "turns", shape.equals("spiral") ? 3 : 2);
+        float pr = (float) num(a, "pressure", 0.8);
+        List<float[]> pts = new ArrayList<float[]>();
+        if (shape.equals("line")) {
+            float half = (w > 0 ? w : rx * 2) / 2;
+            pts.add(new float[]{cx - half, cy});
+            pts.add(new float[]{cx + half, cy});
+        } else if (shape.equals("circle") || shape.equals("ellipse")) {
+            float ex = shape.equals("ellipse") && w > 0 ? w / 2 : rx, ey = shape.equals("ellipse") && h > 0 ? h / 2 : r;
+            for (int k = 0; k <= 96; k++) {
+                double t = 2 * Math.PI * k / 96;
+                pts.add(new float[]{cx + ex * (float) Math.cos(t), cy + ey * (float) Math.sin(t)});
+            }
+        } else if (shape.equals("rectangle")) {
+            float hw = (w > 0 ? w : rx * 2) / 2, hh = (h > 0 ? h : r * 2) / 2;
+            float[][] c = {{-hw, -hh}, {hw, -hh}, {hw, hh}, {-hw, hh}, {-hw, -hh}};
+            for (float[] q : c) {
+                pts.add(new float[]{cx + q[0], cy + q[1]});
+            }
+        } else if (shape.equals("polygon") || shape.equals("star")) {
+            int n = shape.equals("star") ? sides * 2 : sides;
+            for (int k = 0; k <= n; k++) {
+                double t = -Math.PI / 2 + 2 * Math.PI * k / n;
+                float rr = shape.equals("star") && k % 2 == 1 ? 0.45f : 1f;
+                pts.add(new float[]{cx + rx * rr * (float) Math.cos(t), cy + r * rr * (float) Math.sin(t)});
+            }
+        } else if (shape.equals("spiral")) {
+            int n = (int) (120 * turns);
+            for (int k = 0; k <= n; k++) {
+                double f = (double) k / n, t = 2 * Math.PI * turns * f;
+                pts.add(new float[]{cx + rx * (float) (f * Math.cos(t)), cy + r * (float) (f * Math.sin(t))});
+            }
+        } else if (shape.equals("wave") || shape.equals("zigzag")) {
+            float half = (w > 0 ? w : 0.8f) / 2, amp = h > 0 ? h / 2 : r / 2;
+            int n = shape.equals("wave") ? 200 : (int) Math.round(turns * 2);
+            for (int k = 0; k <= n; k++) {
+                double f = (double) k / n;
+                float y = shape.equals("wave") ? (float) Math.sin(2 * Math.PI * turns * f) : (k % 2 == 0 ? -1 : 1);
+                pts.add(new float[]{cx - half + 2 * half * (float) f, cy + amp * y});
+            }
+        } else if (shape.equals("heart")) {
+            for (int k = 0; k <= 120; k++) {
+                double t = 2 * Math.PI * k / 120;
+                double x = 16 * Math.pow(Math.sin(t), 3), y = 13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t);
+                pts.add(new float[]{cx + rx * (float) x / 17, cy - r * (float) y / 17});
+            }
+        } else if (shape.equals("infinity")) {
+            for (int k = 0; k <= 160; k++) {
+                double t = 2 * Math.PI * k / 160, d = 1 + Math.sin(t) * Math.sin(t);
+                pts.add(new float[]{cx + rx * 1.4f * (float) (Math.cos(t) / d), cy + r * (float) (Math.sin(t) * Math.cos(t) / d)});
+            }
+        } else if (shape.equals("scribble")) {
+            java.util.Random rnd = new java.util.Random((long) num(a, "seed", System.nanoTime()));
+            float x = cx, y = cy, vx = 0, vy = 0;
+            for (int k = 0; k < 160; k++) {
+                vx = vx * 0.85f + (rnd.nextFloat() - 0.5f) * rx * 0.12f;
+                vy = vy * 0.85f + (rnd.nextFloat() - 0.5f) * r * 0.12f;
+                x = Math.max(cx - rx, Math.min(cx + rx, x + vx));
+                y = Math.max(cy - r, Math.min(cy + r, y + vy));
+                pts.add(new float[]{x, y});
+            }
+        } else {
+            throw new Oops("Unknown shape \"" + shape + "\".");
+        }
+        if (rot != 0) {
+            for (float[] q : pts) {
+                double dx = (q[0] - cx) * aspect, dy = q[1] - cy;
+                q[0] = cx + (float) ((dx * Math.cos(rot) - dy * Math.sin(rot)) / aspect);
+                q[1] = cy + (float) (dx * Math.sin(rot) + dy * Math.cos(rot));
+            }
+        }
+        for (int k = 0; k < pts.size(); k++) {
+            float[] q = pts.get(k);
+            pts.set(k, new float[]{q[0], q[1], pr});
+        }
+        return stroke(pts, false, (int) num(a, "duration_ms", 1200));
+    }
+
+    /** Feed a pen stroke to the canvas: press, drags spaced in time, release (like a hand) */
+    static Map<String, Object> stroke(final List<float[]> raw, final boolean pixels, int durationMs) throws Exception {
+        synchronized (DRAW_LOCK) {
+            final int[] wh = new int[2];
+            final int[] modeBefore = {0};
+            final int[] before = new int[1];
+            SwingUtilities.invokeAndWait(new Runnable() {
+
+                public void run() {
+                    wh[0] = Alchemy.canvas.getWidth();
+                    wh[1] = Alchemy.canvas.getHeight();
+                    before[0] = Alchemy.canvas.shapes.size();
+                    modeBefore[0] = AlcGeometry.getMode();
+                    if (modeBefore[0] == 1) {
+                        AlcGeometry.setModeQuietly(0);   // corners by clicks makes no sense for a drawn stroke
+                    }
+                }
+            });
+            // resample by length, so the pen moves at an even speed
+            List<float[]> pts = new ArrayList<float[]>();
+            for (float[] q : raw) {
+                pts.add(new float[]{pixels ? q[0] : q[0] * wh[0], pixels ? q[1] : q[1] * wh[1], q[2]});
+            }
+            double total = 0;
+            for (int k = 1; k < pts.size(); k++) {
+                total += Math.hypot(pts.get(k)[0] - pts.get(k - 1)[0], pts.get(k)[1] - pts.get(k - 1)[1]);
+            }
+            int steps = Math.max(1, Math.min(4000, (int) Math.max(total / 3, durationMs / 8)));
+            List<float[]> path = new ArrayList<float[]>();
+            path.add(pts.get(0));
+            if (pts.size() > 1 && total > 0) {
+                int seg = 1;
+                double acc = 0;
+                for (int s = 1; s <= steps; s++) {
+                    double target = total * s / steps;
+                    while (seg < pts.size()) {
+                        float[] p0 = pts.get(seg - 1), p1 = pts.get(seg);
+                        double len = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]);
+                        if (acc + len >= target || seg == pts.size() - 1) {
+                            double f = len > 0 ? Math.min(1, (target - acc) / len) : 1;
+                            path.add(new float[]{(float) (p0[0] + f * (p1[0] - p0[0])), (float) (p0[1] + f * (p1[1] - p0[1])), (float) (p0[2] + f * (p1[2] - p0[2]))});
+                            break;
+                        }
+                        acc += len;
+                        seg++;
+                    }
+                }
+            }
+            long t0 = System.nanoTime();
+            try {
+                feed(MouseEvent.MOUSE_PRESSED, path.get(0));
+                for (int k = 1; k < path.size(); k++) {
+                    long due = t0 + (long) durationMs * 1000000L * k / path.size();
+                    long wait = (due - System.nanoTime()) / 1000000L;
+                    if (wait > 0) {
+                        Thread.sleep(wait);
+                    }
+                    feed(MouseEvent.MOUSE_DRAGGED, path.get(k));
+                }
+            } finally {
+                feed(MouseEvent.MOUSE_RELEASED, path.get(path.size() - 1));
+                final int[] after = new int[1];
+                SwingUtilities.invokeAndWait(new Runnable() {
+
+                    public void run() {
+                        if (modeBefore[0] == 1) {
+                            AlcGeometry.setModeQuietly(1);
+                        }
+                        after[0] = Alchemy.canvas.shapes.size();
+                    }
+                });
+                before[0] = after[0] - before[0];
+            }
+            return text("Drew a stroke with " + Alchemy.plugins.creates[Alchemy.plugins.currentCreate].getName()
+                    + " (" + path.size() + " points over " + durationMs + " ms). Strokes on the canvas: " + Alchemy.canvas.shapes.size() + ".");
+        }
+    }
+
+    private static void feed(final int id, final float[] p) throws Exception {
+        SwingUtilities.invokeAndWait(new Runnable() {
+
+            public void run() {
+                AlcSongs.get().feedExternal(id, Math.round(p[0]), Math.round(p[1]), Math.max(0f, Math.min(1f, p[2])));
+            }
+        });
+    }
+
+    // ------------------------------------------------------------ pictures
+
+    static BufferedImage outputImage() {
+        AlcCanvas c = Alchemy.canvas;
+        BufferedImage im = new BufferedImage(Math.max(1, c.getWidth()), Math.max(1, c.getHeight()), BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = im.createGraphics();
+        c.paintForOutput(g);
+        g.dispose();
+        return im;
+    }
+
+    /** The canvas as shown on this screen (with a background image kept off Spout) */
+    static BufferedImage canvasImage() {
+        AlcCanvas c = Alchemy.canvas;
+        BufferedImage im = new BufferedImage(Math.max(1, c.getWidth()), Math.max(1, c.getHeight()), BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = im.createGraphics();
+        c.paintComponent(g);
+        g.dispose();
+        return im;
+    }
+
+    /**
+     * The whole window, drawn by Kinseam itself (not copied off the screen, so it works when the
+     * window is covered, the screen is locked or the display sleeps).
+     */
+    static BufferedImage windowImage() {
+        java.awt.Window w = Alchemy.window;
+        BufferedImage im = new BufferedImage(Math.max(1, w.getWidth()), Math.max(1, w.getHeight()), BufferedImage.TYPE_INT_RGB);
+        Graphics2D g = im.createGraphics();
+        w.printAll(g);   // the canvas paints itself into this too (the toolbars sit over it)
+        g.dispose();
+        return im;
+    }
+
+    static Map<String, Object> screenshot(Map<String, Object> a) throws Exception {
+        String view = str(a, "view", "output");
+        BufferedImage im = view.equals("window") ? windowImage() : view.equals("canvas") ? canvasImage() : outputImage();
+        int maxW = (int) num(a, "max_width", 1280);
+        boolean png = "png".equals(a.get("format"));
+        int w = im.getWidth(), h = im.getHeight();
+        if (w > maxW) {
+            h = Math.max(1, h * maxW / w);
+            w = maxW;
+        }
+        BufferedImage out = new BufferedImage(w, h, png ? BufferedImage.TYPE_INT_ARGB : BufferedImage.TYPE_INT_RGB);
+        Graphics2D g = out.createGraphics();
+        g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+        g.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);
+        if (!png) {
+            g.setColor(Alchemy.canvas.getBackgroundColor());
+            g.fillRect(0, 0, w, h);
+        }
+        g.drawImage(im, 0, 0, w, h, null);
+        g.dispose();
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        if (png) {
+            javax.imageio.ImageIO.write(out, "png", bytes);
+        } else {
+            javax.imageio.ImageWriter wr = javax.imageio.ImageIO.getImageWritersByFormatName("jpeg").next();
+            javax.imageio.ImageWriteParam prm = wr.getDefaultWriteParam();
+            prm.setCompressionMode(javax.imageio.ImageWriteParam.MODE_EXPLICIT);
+            prm.setCompressionQuality(0.85f);
+            javax.imageio.stream.ImageOutputStream ios = javax.imageio.ImageIO.createImageOutputStream(bytes);
+            wr.setOutput(ios);
+            wr.write(null, new javax.imageio.IIOImage(out, null, null), prm);
+            ios.close();
+            wr.dispose();
+        }
+        String b64 = java.util.Base64.getEncoder().encodeToString(bytes.toByteArray());
+        return Json.obj("content", Json.arr(
+                Json.obj("type", "image", "data", b64, "mimeType", png ? "image/png" : "image/jpeg"),
+                Json.obj("type", "text", "text", "Kinseam " + view + " (" + im.getWidth() + "x" + im.getHeight() + ", shown at " + w + "x" + h + ")")),
+                "isError", Boolean.FALSE);
+    }
+
+    // ------------------------------------------------------------ output, effects, music
+
+    static Object spout(Map<String, Object> a) {
+        AlcSpout s = AlcSpout.get();
+        if (a.get("transparent") != null) {
+            s.setTransparent(bool(a, "transparent", false));
+        }
+        if (a.get("hd") != null) {
+            s.setHd(bool(a, "hd", false));
+        }
+        if (a.get("premultiply") != null) {
+            s.setPremultiply(bool(a, "premultiply", false));
+        }
+        if (a.get("fps") != null) {
+            s.setFps((int) num(a, "fps", 60));
+        }
+        if (a.get("on") != null) {
+            boolean on = bool(a, "on", false);
+            AbstractButton b = findButton(Alchemy.window, "Send the canvas live");
+            if (b != null) {
+                if (b.isSelected() != on) {
+                    b.doClick(0);   // the toolbar button, so it shows the right state
+                }
+            } else if (on) {
+                s.start();
+            } else {
+                s.stop();
+            }
+        }
+        return Json.obj("on", s.isOn(), "status", s.getStatus(), "transparent", s.isTransparent(), "hd_1920x1080", s.isHd(),
+                "premultiply", s.isPremultiply(), "fps", s.getFps(), "source_name", "Kinseam");
+    }
+
+    static AbstractButton findButton(Container root, String tipStart) {
+        if (root == null) {
+            return null;
+        }
+        for (Component c : root.getComponents()) {
+            if (c instanceof AbstractButton && ((AbstractButton) c).getToolTipText() != null
+                    && ((AbstractButton) c).getToolTipText().startsWith(tipStart)) {
+                return (AbstractButton) c;
+            }
+            if (c instanceof Container) {
+                AbstractButton b = findButton((Container) c, tipStart);
+                if (b != null) {
+                    return b;
+                }
+            }
+        }
+        return null;
+    }
+
+    @SuppressWarnings("unchecked")
+    static Object effects(Map<String, Object> a) {
+        if (a.get("preset") != null) {
+            String want = str(a, "preset", null);
+            String hit = null;
+            for (String n : AlcGpuFx.presetNames()) {
+                if (n.equalsIgnoreCase(want)) {
+                    hit = n;
+                }
+            }
+            if (hit == null) {
+                throw new Oops("No Effects preset \"" + want + "\". Presets: " + AlcGpuFx.presetNames());
+            }
+            AlcGpuFx.loadPreset(hit);
+        }
+        if (a.get("settings") instanceof Map) {
+            for (Map.Entry<String, Object> e : ((Map<String, Object>) a.get("settings")).entrySet()) {
+                String name = null;
+                for (String n : AlcGpuFx.settingNames()) {
+                    if (n.equalsIgnoreCase(e.getKey().trim())) {
+                        name = n;
+                    }
+                }
+                if (name == null) {
+                    throw new Oops("No Effects setting \"" + e.getKey() + "\". Settings: " + AlcGpuFx.settingNames());
+                }
+                AlcGpuFx.songSet('S', name, String.valueOf(Math.round(((Number) e.getValue()).doubleValue())));
+            }
+        }
+        if (a.get("on") != null) {
+            AlcGpuFx.songSet('T', "Effects On", bool(a, "on", false) ? "1" : "0");
+        }
+        if (a.get("save_preset_as") != null) {
+            AlcGpuFx.savePreset(str(a, "save_preset_as", null));
+        }
+        Map<String, Object> m = new LinkedHashMap<String, Object>();
+        m.put("on", AlcGpuFx.on);
+        m.put("preset", AlcGpuFx.currentPreset());
+        m.put("presets", AlcGpuFx.presetNames());
+        Map<String, Object> st = new LinkedHashMap<String, Object>();
+        for (String s : AlcGpuFx.songState()) {
+            int slash = s.indexOf(':'), eq = s.lastIndexOf('=');
+            if (slash > 0 && eq > slash && s.charAt(slash - 1) == 'S') {
+                st.put(s.substring(slash + 1, eq), Integer.valueOf(s.substring(eq + 1)));
+            }
+        }
+        m.put("settings", st);
+        m.put("gpu", plain(AlcGpu.status()));
+        return m;
+    }
+
+    static String plain(String html) {
+        return html == null ? null : html.replaceAll("<br\\s*/?>", " / ").replaceAll("<[^>]*>", "").replaceAll("\\s+", " ").trim();
+    }
+
+    static Object audio(boolean spectrum) {
+        AlcAudio au = AlcAudio.get();
+        au.use();
+        Map<String, Object> m = new LinkedHashMap<String, Object>();
+        m.put("input", au.getStatus());
+        m.put("running", au.isRunning());
+        m.put("level", round(au.getLevel()));
+        m.put("raw_level", round(au.getRawLevel()));
+        m.put("bass", round(au.getBass()));
+        m.put("highs", round(au.getHigh()));
+        m.put("bpm", round(AlcAudioClock.get().getBpm()));
+        m.put("bpm_locked", AlcAudioClock.get().isLocked());
+        m.put("beat_of_bar", AlcAudioClock.get().beatOfBar());
+        m.put("resolume_osc", AlcOscSync.get().isEnabled() ? AlcOscSync.get().getStatus() : "off");
+        m.put("beats", au.getBeatCount());
+        m.put("kicks", au.getKickCount());
+        m.put("snares", au.getSnareCount());
+        m.put("hats", au.getHatCount());
+        m.put("ms_since_beat", au.msSinceBeat() > 3600000L ? null : au.msSinceBeat());
+        Map<String, Object> bands = new LinkedHashMap<String, Object>();
+        for (int i = 0; i < au.getBandCount(); i++) {
+            bands.put(au.getBandName(i) + " (" + Math.round(au.getBandLowHz(i)) + "-" + Math.round(au.getBandHighHz(i)) + " Hz)", round(au.getBand(i)));
+        }
+        m.put("bands", bands);
+        if (spectrum) {
+            float[] sp = au.getSpectrum();
+            List<Object> l = new ArrayList<Object>();
+            if (sp != null && sp.length > 0) {
+                int n = 32;
+                for (int b = 0; b < n; b++) {
+                    // log-spaced bins
+                    int lo = (int) Math.floor(Math.pow(sp.length, (double) b / n)) - 1;
+                    int hi = Math.max(lo + 1, (int) Math.floor(Math.pow(sp.length, (double) (b + 1) / n)) - 1);
+                    float mx = 0;
+                    for (int k = Math.max(0, lo); k < Math.min(sp.length, hi); k++) {
+                        mx = Math.max(mx, sp[k]);
+                    }
+                    l.add(Json.obj("hz", Math.round(au.getSpectrumHz(Math.max(0, lo))), "level", round(mx)));
+                }
+            }
+            m.put("spectrum", l);
+        }
+        return m;
+    }
+
+    static Object audioSetup(Map<String, Object> a) {
+        AlcAudio au = AlcAudio.get();
+        AlcAudioBands bands = AlcAudioBands.get();
+        if (a.get("input") != null) {
+            String want = str(a, "input", null), hit = null;
+            for (String n : au.getInputNames()) {
+                if (n.equalsIgnoreCase(want) || (hit == null && n.toLowerCase().contains(want.toLowerCase()))) {
+                    hit = n;
+                }
+            }
+            if (hit == null) {
+                throw new Oops("No input \"" + want + "\". Inputs: " + au.getInputNames());
+            }
+            au.setInputName(hit);
+        }
+        if (a.get("genre_preset") != null) {
+            String want = str(a, "genre_preset", null), hit = null;
+            for (String n : bands.presetNames()) {
+                if (n.equalsIgnoreCase(want)) {
+                    hit = n;
+                }
+            }
+            if (hit == null) {
+                throw new Oops("No preset \"" + want + "\". Presets: " + bands.presetNames());
+            }
+            bands.applyPreset(hit);
+        }
+        if (a.get("smoothing") != null) {
+            bands.setSmoothing((int) num(a, "smoothing", 50));
+        }
+        if (a.get("band") != null) {
+            int i = java.util.Arrays.asList(AlcAudioBands.NAMES).indexOf(str(a, "band", null));
+            if (i < 0) {
+                throw new Oops("Bands are " + java.util.Arrays.toString(AlcAudioBands.NAMES));
+            }
+            AlcAudioBands.Band b = bands.bands[i];
+            if (a.get("low_hz") != null || a.get("high_hz") != null) {
+                bands.setRange(i, (float) num(a, "low_hz", b.lo), (float) num(a, "high_hz", b.hi));
+            }
+            if (a.get("sensitivity") != null) {
+                bands.setSensitivity(i, (int) num(a, "sensitivity", b.sensitivity));
+            }
+            if (a.get("gap_ms") != null) {
+                bands.setGap(i, (int) num(a, "gap_ms", b.gap));
+            }
+        }
+        Map<String, Object> bl = new LinkedHashMap<String, Object>();
+        for (int i = 0; i < AlcAudioBands.COUNT; i++) {
+            AlcAudioBands.Band b = bands.bands[i];
+            bl.put(AlcAudioBands.NAMES[i], AlcAudioBands.DRUM[i]
+                    ? Json.obj("range", AlcAudioBands.rangeText(b), "sensitivity", b.sensitivity, "gap_ms", b.gap)
+                    : Json.obj("range", AlcAudioBands.rangeText(b)));
+        }
+        return Json.obj("input", au.getInputName(), "inputs", au.getInputNames(), "genre_preset", bands.getPreset(),
+                "genre_presets", bands.presetNames(), "smoothing", bands.getSmoothing(), "bands", bl, "status", au.getStatus());
+    }
+
+    static Object tempo(Map<String, Object> a) {
+        AlcAudioClock clk = AlcAudioClock.get();
+        if (bool(a, "tap", false)) {
+            clk.tap();
+        }
+        if (a.get("lock") != null) {
+            clk.setLocked(bool(a, "lock", false));
+        }
+        if (bool(a, "resync", false)) {
+            clk.resync();
+        }
+        return Json.obj("bpm", round(clk.getBpm()), "locked", clk.isLocked(), "beat_of_bar", clk.beatOfBar());
+    }
+
+    // ------------------------------------------------------------ songs, files, presets
+
+    static Object songs(Map<String, Object> a) throws Exception {
+        String act = str(a, "action", null);
+        AlcSongs s = AlcSongs.get();
+        if (act.equals("record")) {
+            s.startRecording();
+            return "Recording a song. Play your set, then call songs with action stop_recording and a title.";
+        } else if (act.equals("stop_recording")) {
+            if (!s.isRecording()) {
+                throw new Oops("Not recording.");
+            }
+            AlcSongs.Song song = s.stopRecording();
+            song.title = str(a, "title", "Song " + new java.text.SimpleDateFormat("yyyy-MM-dd HH-mm").format(new java.util.Date()));
+            File f = AlcSongs.fileFor(song.title);
+            AlcSongs.save(song, f);
+            return "Saved \"" + song.title + "\" (" + song.lengthText() + ") to " + f;
+        } else if (act.equals("play")) {
+            String t = str(a, "title", null);
+            for (AlcSongs.Song song : AlcSongs.library()) {
+                if (song.title.equalsIgnoreCase(t)) {
+                    String st = str(a, "start", "now");
+                    s.setStartMode(st.equals("osc") ? 2 : st.equals("first_sound") ? 1 : 0);
+                    s.cue(song);
+                    if (st.equals("now")) {
+                        s.go();
+                    }
+                    List<String> miss = AlcSongs.missing(song);
+                    return (st.equals("now") ? "Playing " : "Cued ") + "\"" + song.title + "\"" + (st.equals("now") ? "" : " - it starts " + AlcSongs.START_NAMES[s.getStartMode()].toLowerCase())
+                            + (miss.isEmpty() ? "" : ". Missing brushes: " + miss);
+                }
+            }
+            throw new Oops("No song \"" + t + "\". Use action list.");
+        } else if (act.equals("go")) {
+            s.go();
+            return "Go.";
+        } else if (act.equals("stop")) {
+            s.stopPlaying();
+            return "Stopped.";
+        }
+        List<Object> l = new ArrayList<Object>();
+        for (AlcSongs.Song song : AlcSongs.library()) {
+            l.add(Json.obj("title", song.title, "length", song.lengthText(), "start_osc", song.osc));
+        }
+        return Json.obj("songs", l, "folder", AlcSongs.folder().getPath(), "state", s.isRecording() ? "recording" : s.isPlaying() ? "playing" : s.isArmed() ? "armed" : "idle");
+    }
+
+    static File inFolder(String path, File folder, String ext) {
+        File f = new File(path);
+        if (!f.isAbsolute()) {
+            f = new File(folder, path);
+        }
+        if (ext != null && !f.getName().toLowerCase().endsWith(ext)) {
+            f = new File(f.getPath() + ext);
+        }
+        return f;
+    }
+
+    static Object canvasFile(Map<String, Object> a) throws Exception {
+        String act = str(a, "action", null);
+        File folder = AlcCanvasStore.FOLDER;
+        folder.mkdirs();
+        String stamp = new java.text.SimpleDateFormat("yyyy-MM-dd HH-mm-ss").format(new java.util.Date());
+        if (act.equals("save")) {
+            File f = inFolder(str(a, "path", "Canvas " + stamp), folder, ".kcanvas");
+            AlcCanvasStore.save(f);
+            return "Saved the canvas (" + Alchemy.canvas.shapes.size() + " shapes) to " + f;
+        } else if (act.equals("open")) {
+            File f = inFolder(str(a, "path", null), folder, ".kcanvas");
+            if (!f.exists()) {
+                throw new Oops("No file " + f);
+            }
+            int n = AlcCanvasStore.open(f);
+            return "Added " + n + " strokes from " + f;
+        } else if (act.equals("export_image")) {
+            File f = inFolder(str(a, "path", "Kinseam " + stamp), folder, ".png");
+            BufferedImage im = "canvas".equals(a.get("view")) ? canvasImage() : outputImage();
+            f.getParentFile().mkdirs();
+            javax.imageio.ImageIO.write(im, "png", f);
+            return "Saved a " + im.getWidth() + "x" + im.getHeight() + " PNG to " + f;
+        }
+        List<Object> l = new ArrayList<Object>();
+        File[] fs = folder.listFiles();
+        if (fs != null) {
+            java.util.Arrays.sort(fs);
+            for (File f : fs) {
+                if (f.getName().endsWith(".kcanvas") || f.getName().endsWith(".png")) {
+                    l.add(f.getName());
+                }
+            }
+        }
+        return Json.obj("folder", folder.getPath(), "files", l);
+    }
+
+    static Object presets(Map<String, Object> a) {
+        String act = str(a, "action", null);
+        AlcModule m = a.get("brush") == null ? Alchemy.plugins.creates[Alchemy.plugins.currentCreate]
+                : Alchemy.plugins.creates[find(Alchemy.plugins.creates, str(a, "brush", null), "brush")];
+        ensureLoaded(m.getName());
+        if (act.equals("load") || act.equals("save") || act.equals("delete")) {
+            String name = str(a, "name", null);
+            if (act.equals("save")) {
+                AlcPresets.save(m, name);
+            } else {
+                boolean known = false;
+                for (String n : AlcPresets.names(m)) {
+                    if (n.equalsIgnoreCase(name)) {
+                        name = n;
+                        known = true;
+                    }
+                }
+                if (!known) {
+                    throw new Oops(m.getName() + " has no preset \"" + name + "\". Presets: " + java.util.Arrays.toString(AlcPresets.names(m)));
+                }
+                if (act.equals("load")) {
+                    AlcPresets.load(m, name);
+                } else {
+                    AlcPresets.delete(m, name);
+                }
+            }
+        }
+        return Json.obj("brush", m.getName(), "presets", java.util.Arrays.asList(AlcPresets.names(m)));
+    }
+
+    // ------------------------------------------------------------ menus
+
+    private static void walk(JMenuItem item, String path, Map<String, JMenuItem> out) {
+        String p = path.length() == 0 ? item.getText() : path + "/" + item.getText();
+        if (item instanceof JMenu) {
+            for (Component c : ((JMenu) item).getMenuComponents()) {
+                if (c instanceof JMenuItem) {
+                    walk((JMenuItem) c, p, out);
+                }
+            }
+        } else if (item.getText() != null && item.getText().length() > 0) {
+            out.put(p, item);
+        }
+    }
+
+    static Map<String, JMenuItem> menuItems() {
+        Map<String, JMenuItem> out = new LinkedHashMap<String, JMenuItem>();
+        for (int i = 0; i < Alchemy.menuBar.getMenuCount(); i++) {
+            JMenu m = Alchemy.menuBar.getMenu(i);
+            if (m != null) {
+                walk(m, "", out);
+            }
+        }
+        return out;
+    }
+
+    static Object menu(String filter) {
+        List<Object> l = new ArrayList<Object>();
+        for (Map.Entry<String, JMenuItem> e : menuItems().entrySet()) {
+            if (filter != null && !e.getKey().toLowerCase().contains(filter.toLowerCase())) {
+                continue;
+            }
+            JMenuItem it = e.getValue();
+            String s = e.getKey();
+            if (it instanceof javax.swing.JCheckBoxMenuItem || it instanceof javax.swing.JRadioButtonMenuItem) {
+                s += it.isSelected() ? "  [on]" : "  [off]";
+            }
+            if (!it.isEnabled()) {
+                s += "  (disabled)";
+            }
+            l.add(s);
+        }
+        return l;
+    }
+
+    static Object runMenu(String path) {
+        JMenuItem hit = null;
+        String key = path.trim();
+        for (Map.Entry<String, JMenuItem> e : menuItems().entrySet()) {
+            if (e.getKey().equalsIgnoreCase(key)) {
+                hit = e.getValue();
+                key = e.getKey();
+            }
+        }
+        if (hit == null) {
+            for (Map.Entry<String, JMenuItem> e : menuItems().entrySet()) {
+                if (e.getKey().toLowerCase().endsWith(key.toLowerCase())) {
+                    if (hit != null) {
+                        throw new Oops("\"" + path + "\" matches more than one command; give the whole path from list_menu.");
+                    }
+                    hit = e.getValue();
+                    key = e.getKey();
+                }
+            }
+        }
+        if (hit == null) {
+            throw new Oops("No menu command \"" + path + "\". Use list_menu.");
+        }
+        if (!hit.isEnabled()) {
+            throw new Oops("\"" + key + "\" is disabled right now.");
+        }
+        final JMenuItem item = hit;
+        // later, so a command that opens a dialog doesn't hold up the reply
+        SwingUtilities.invokeLater(new Runnable() {
+
+            public void run() {
+                item.doClick(0);
+            }
+        });
+        return "Ran " + key + ". If it opens a window or a file dialog, it is on screen now.";
+    }
+
+    // ------------------------------------------------------------ MIDI, performance, logs
+
+    static Object midi(Map<String, Object> a) {
+        String act = str(a, "action", null);
+        AlcMidiMap mm = AlcMidiMap.get();
+        if (act.equals("map")) {
+            String key = str(a, "key", null);
+            if (control(key) == null) {
+                throw new Oops("No control \"" + key + "\". Use list_controls.");
+            }
+            int id;
+            if (a.get("cc") != null) {
+                id = AlcMidi.CC + (int) num(a, "cc", 0);
+            } else if (a.get("note") != null) {
+                id = (int) num(a, "note", 0);
+            } else {
+                throw new Oops("Give cc or note.");
+            }
+            mm.bind(key, id, (int) num(a, "channel", 0), "");
+        } else if (act.equals("unmap")) {
+            mm.unbind(str(a, "key", null));
+        }
+        Map<String, Object> out = new LinkedHashMap<String, Object>();
+        for (Map.Entry<String, Integer> e : mm.allBindings().entrySet()) {
+            Object[] src = mm.getSource(e.getKey());
+            int ch = src[0] instanceof Number ? ((Number) src[0]).intValue() : 0;
+            out.put(e.getKey(), AlcMidi.describe(e.getValue()) + (ch > 0 ? " (channel " + ch + ")" : ""));
+        }
+        return Json.obj("mappings", out, "devices", AlcMidi.get().getDeviceNames(), "midi_status", AlcMidi.get().getStatus());
+    }
+
+    static Object performance(Map<String, Object> a) {
+        if (a.get("mode") != null) {
+            String want = str(a, "mode", null);
+            for (int i = 0; i < AlcPerfGuard.MODES.length; i++) {
+                if (AlcPerfGuard.MODES[i].equalsIgnoreCase(want)) {
+                    AlcPerfGuard.get().setMode(i);
+                }
+            }
+        }
+        Runtime rt = Runtime.getRuntime();
+        Map<String, Object> m = new LinkedHashMap<String, Object>();
+        m.put("fps", round(AlcPerf.getRendersPerSecond()));
+        m.put("ms_per_frame", round(AlcPerf.getMsPerRender()));
+        m.put("last_render_ms", Alchemy.canvas.getLastRenderMs());
+        m.put("clock_fps", round(AlcFrameClock.get().getFramesPerSecond()));
+        m.put("repaints_per_second", round(AlcPerf.getRepaintsPerSecond()));
+        m.put("spout_sends_per_second", round(AlcPerf.getSpoutSendsPerSecond()));
+        m.put("ms_per_spout_send", round(AlcPerf.getMsPerSpoutSend()));
+        m.put("render_scale", round(Alchemy.canvas.getRenderScale()));
+        m.put("mode", AlcPerfGuard.MODES[AlcPerfGuard.get().getMode()]);
+        m.put("auto_resolution", AlcPerfGuard.AUTO[AlcPerfGuard.get().getAuto()]);
+        m.put("strokes", Alchemy.canvas.shapes.size());
+        m.put("gpu", plain(AlcGpu.status()));
+        m.put("cpu_cores", rt.availableProcessors());
+        m.put("memory_used_mb", (rt.totalMemory() - rt.freeMemory()) / 1048576);
+        m.put("memory_max_mb", rt.maxMemory() / 1048576);
+        List<Object> gc = new ArrayList<Object>();
+        for (java.lang.management.GarbageCollectorMXBean b : java.lang.management.ManagementFactory.getGarbageCollectorMXBeans()) {
+            gc.add(b.getName() + ": " + b.getCollectionCount() + " runs, " + b.getCollectionTime() + " ms");
+        }
+        m.put("garbage_collection", gc);
+        m.put("java", System.getProperty("java.version") + " " + System.getProperty("java.vm.name"));
+        return m;
+    }
+
+    static String readLog(String which, int lines) throws Exception {
+        String name = which.equals("errors") ? "kinseam-err.txt" : which.equals("perf") ? "kinseam-perf.txt" : "kinseam-log.txt";
+        File f = new File(System.getProperty("user.dir"), name);
+        if (!f.exists()) {
+            return "No " + name + " in " + f.getParent() + " (it is written when Kinseam is started from Start Kinseam.bat or the installer's shortcut).";
+        }
+        RandomAccessFile r = new RandomAccessFile(f, "r");
+        try {
+            long len = r.length();
+            int want = Math.min((int) len, Math.max(4096, lines * 200));
+            byte[] b = new byte[want];
+            r.seek(len - want);
+            r.readFully(b);
+            String[] all = new String(b, UTF8).split("\r?\n");
+            StringBuilder sb = new StringBuilder(name + " (last " + Math.min(lines, all.length) + " lines):\n");
+            for (int i = Math.max(0, all.length - lines); i < all.length; i++) {
+                sb.append(all[i]).append('\n');
+            }
+            return sb.toString();
+        } finally {
+            r.close();
+        }
+    }
+
+    // ------------------------------------------------------------ panels, size, background
+
+    static Object showPanel(String panel, boolean show) throws Exception {
+        if (panel.equals("brushes")) {
+            java.lang.reflect.Method m = AlcToolBar.class.getDeclaredMethod("brushPanel");
+            m.setAccessible(true);
+            AlcBrushPanel bp = (AlcBrushPanel) m.invoke(Alchemy.toolBar);
+            if (show) {
+                bp.open();
+            } else {
+                bp.close();
+            }
+        } else if (panel.equals("audio")) {
+            AlcAudioDock d = ((AlcToolBar) Alchemy.toolBar).audioDock();
+            if (show) {
+                d.open();
+            } else {
+                d.close();
+            }
+        } else if (panel.equals("effects")) {
+            if (AlcGpuFx.isPanelVisible() != show) {
+                AlcGpuFx.togglePanel(Alchemy.window);
+            }
+        } else if (panel.equals("songs")) {
+            if (AlcSongsPanel.peek() == null || AlcSongsPanel.get().isVisible() != show) {
+                if (show || AlcSongsPanel.peek() != null) {
+                    AlcSongsPanel.get().toggle();
+                }
+            }
+        } else if (panel.equals("brush_puck") || panel.equals("color_puck")) {
+            AlcPuck.setShown(panel.equals("brush_puck") ? AlcPuck.BRUSH : AlcPuck.COLOR, show);
+            AlcMenuBar.refreshPuckItems();
+        } else if (!show) {
+            return "Close " + panel + " with its own close button.";
+        } else if (panel.equals("spout") || panel.equals("layers") || panel.equals("midi") || panel.equals("preferences") || panel.equals("shortcuts")) {
+            final String which = panel;
+            // later: some of these wait for the person to close them
+            SwingUtilities.invokeLater(new Runnable() {
+
+                public void run() {
+                    if (which.equals("spout")) {
+                        new AlcSpoutPanel(Alchemy.window).open();
+                    } else if (which.equals("layers")) {
+                        new AlcLayersPanel(Alchemy.window).open();
+                    } else if (which.equals("midi")) {
+                        Alchemy.shortcuts.showMidi();
+                    } else if (which.equals("preferences")) {
+                        Alchemy.preferences.showWindow();
+                    } else {
+                        Alchemy.shortcuts.showWindow();
+                    }
+                }
+            });
+        } else {
+            throw new Oops("No panel \"" + panel + "\".");
+        }
+        return (show ? "Opened " : "Closed ") + panel + ".";
+    }
+
+    static Object canvasSize(Map<String, Object> a) {
+        if (bool(a, "fit", false)) {
+            AlcCanvasSize.set(0, 0);
+        } else if (a.get("width") != null && a.get("height") != null) {
+            AlcCanvasSize.set((int) num(a, "width", 0), (int) num(a, "height", 0));
+        }
+        return Json.obj("canvas", Alchemy.canvas.getWidth() + "x" + Alchemy.canvas.getHeight(),
+                "setting", AlcCanvasSize.fixed() == null ? "fit window" : AlcCanvasSize.fixed().width + "x" + AlcCanvasSize.fixed().height);
+    }
+
+    static Object background(Map<String, Object> a) throws Exception {
+        AlcCanvas c = Alchemy.canvas;
+        if (a.get("path") != null) {
+            File f = new File(str(a, "path", null));
+            if (!f.exists()) {
+                throw new Oops("No file " + f);
+            }
+            java.awt.Image image = AlcUtil.getImage(f.toURI().toURL());
+            if (image == null) {
+                throw new Oops("Couldn't read the picture " + f);
+            }
+            Rectangle vr = c.getVisibleRect();
+            c.setImageLocation((vr.width - image.getWidth(null)) / 2, (vr.height - image.getHeight(null)) / 2);
+            c.setImageDisplay(true);
+            c.setImage(AlcUtil.getBufferedImage(image));
+        }
+        if (a.get("show") != null) {
+            c.setImageDisplay(bool(a, "show", true));
+        }
+        if (a.get("only_on_my_screen") != null) {
+            c.setImagePrivate(bool(a, "only_on_my_screen", true));
+        }
+        c.redraw();
+        return Json.obj("image_loaded", c.isImageSet(), "shown", c.isImageDisplayEnabled(), "only_on_my_screen", c.isImagePrivate());
+    }
+}

@@ -16,7 +16,7 @@ CP=$(for j in $LIBS $LWJGL lib/quaqua/quaqua.jar; do [ -f "$j" ] && printf '%s:'
 
 # 1. Compile the core (modules live in their own zips)
 if ! javac --release 8 -nowarn -encoding ISO-8859-1 -cp "$CP" -d "$OUT/classes" \
-    $(find src/org/alchemy/core src/org/alchemy/spout -name '*.java') > "$OUT/javac.log" 2>&1; then
+    $(find src/org/alchemy/core src/org/alchemy/spout src/org/alchemy/mcp -name '*.java') > "$OUT/javac.log" 2>&1; then
     grep -v 'Picked up' "$OUT/javac.log"; echo "BUILD FAILED"; exit 1
 fi
 

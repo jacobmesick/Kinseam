@@ -69,6 +69,12 @@ final class AlcGeometry {
         }
     }
 
+    /** Kinseam MCP: switch for a moment without a toast or saving it */
+    static void setModeQuietly(int m) {
+        cancel();
+        mode = Math.max(0, Math.min(2, m));
+    }
+
     static void cycle() {
         setMode((mode + 1) % 3);
     }

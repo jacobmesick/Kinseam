@@ -67,6 +67,45 @@ Windows Java runtime, so nothing else needs installing. Releases are on the GitH
 - **Brush preview sandbox:** code that draws during a preview must use the preview's canvas,
   not `Alchemy.canvas` (`AlcStrokeRecorder.canvasNow()`).
 
+## Kinseam MCP (added 2026-12-11)
+
+See [MCP.md](../MCP.md) for users.
+
+- **`AlcControl` (core):** the in-app server. It listens on 127.0.0.1 (port 47821, or any free
+  port) and writes `mcp/port.txt` and `mcp/token.txt`. The protocol is one JSON line per request:
+  `{token, tool, args}` returns `{content, isError}`.
+  - Tools run on the Swing thread with a 60 s limit. If a modal dialog blocks them, Claude gets a
+    "busy" error instead of hanging.
+  - Windows that may be modal (Spout, Layers, MIDI, Preferences, Shortcuts) and menu commands open
+    *later*, so they never block the reply.
+  - Drawing runs off the Swing thread and feeds pen events through `AlcSongs.feedExternal`
+    (pressure included), paced in time like a hand.
+  - Polygon shape mode is switched off quietly while drawing.
+  - **Controls:** every control key comes from the MIDI map's registry plus each brush section's
+    controls. Lists aren't MIDI-mappable, so they come from the sections. A brush's controls only
+    exist once it has been loaded; `ensureLoaded` selects it and goes back.
+  - **Screenshots:** drawn by Kinseam itself (`paintForOutput` for output, `paintComponent` for
+    canvas, `printAll` for window), never copied off the screen, so they work when the screen is
+    asleep or covered.
+- **`org.alchemy.mcp.KinseamMcp`:** the stdio MCP server (JSON-RPC, protocol 2025-06-18,
+  2025-03-26 and 2024-11-05). It forwards calls to the app. `start_kinseam` launches Kinseam with
+  `-Dkinseam.mcp=true` and logs to `kinseam-log.txt` / `kinseam-err.txt`.
+- **`McpTools`:** the 32 tool schemas and descriptions.
+- **`Json`:** a small JSON reader and writer with no libraries.
+- **`Setup`:** `install` / `uninstall` / `show`. It edits every Claude Desktop config it finds:
+  - `%APPDATA%\Claude`
+  - `%LOCALAPPDATA%\Claude-Data\*`, which is where Jacob's PC keeps it
+  - MSIX Packages
+  - macOS and Linux paths
+
+  It keeps a `.kinseam-backup` copy beside each config and writes the `mcp/enabled` flag.
+- **Turning it on:** the menu (Help > Let Claude Control Kinseam) sets the
+  `org/alchemy/mcp enabled` preference. The default is on if the `mcp/enabled` flag exists.
+- **Installer:** the "Claude MCP" component runs `Setup install`; the uninstaller runs
+  `Setup uninstall`.
+- **Sources:** keep them ASCII. They are compiled as ISO-8859-1, so a literal non-ASCII character
+  breaks; use `(char) 0xFEFF`-style codes instead.
+
 ## Counts (2026-12-07)
 
 33 brushes and 13 affects, plus Inchworm (added 2026-12-07 in a separate session).
@@ -82,9 +121,6 @@ Windows Java runtime, so nothing else needs installing. Releases are on the GitH
 
 ## To-do list (with rough sizes)
 
-- **Kinseam MCP inside Kinseam:** local only and off by default. Would let Claude draw, change
-  brushes and settings, take screenshots, read logs, and check Spout and MIDI on the real PC.
-  About 1 session, plus half a session for the Spout/MIDI checks.
 - **Right-click to change the second colour:** about half a session.
 - **Performance profiling and ZGC:** about 1.5 sessions.
 - **Auto-recordings as a watchable animation:** 1–2 sessions.

@@ -76,6 +76,7 @@ Section "Kinseam (required)" SecMain
   File "${PAYLOAD}\Start Kinseam.bat"
   File "${PAYLOAD}\INSTALL.txt"
   File "${PAYLOAD}\LICENSE.txt"
+  File "${PAYLOAD}\MCP.txt"
   File /r "${PAYLOAD}\lib"
   File /r "${PAYLOAD}\modules"
   File /r "${PAYLOAD}\shapes"
@@ -105,6 +106,13 @@ Section "Kinseam (required)" SecMain
   WriteRegDWORD HKCU "${UNINST_KEY}" "EstimatedSize" "$0"
 SectionEnd
 
+Section "Claude MCP (let Claude use Kinseam)" SecMcp
+  ; adds the Kinseam MCP server to Claude Desktop's settings and turns on Help > Let Claude Control Kinseam
+  DetailPrint "Connecting Kinseam to Claude Desktop..."
+  nsExec::ExecToLog '"$INSTDIR\runtime\bin\java.exe" -cp "$INSTDIR\Kinseam.jar" org.alchemy.mcp.Setup install --dir "$INSTDIR"'
+  Pop $0
+SectionEnd
+
 Section "Desktop shortcut" SecDesktop
   SetOutPath "$INSTDIR"
   CreateShortcut "$DESKTOP\Kinseam.lnk" "$INSTDIR\runtime\bin\javaw.exe" "${JAVA_ARGS}" "$INSTDIR\Kinseam.ico" 0 SW_SHOWNORMAL "" "Kinseam - live drawing for visuals"
@@ -112,13 +120,20 @@ SectionEnd
 
 LangString DESC_Main ${LANG_ENGLISH} "Kinseam, its brushes, shapes and textures, and the Java runtime it runs on."
 LangString DESC_Desktop ${LANG_ENGLISH} "Put a Kinseam shortcut on the desktop."
+LangString DESC_Mcp ${LANG_ENGLISH} "Lets Claude (the Claude desktop app) see and drive Kinseam: brushes, colours, drawing, effects, Spout, songs. Only programs on this computer can connect. Restart Claude Desktop after installing."
 !insertmacro MUI_FUNCTION_DESCRIPTION_BEGIN
   !insertmacro MUI_DESCRIPTION_TEXT ${SecMain} $(DESC_Main)
   !insertmacro MUI_DESCRIPTION_TEXT ${SecDesktop} $(DESC_Desktop)
+  !insertmacro MUI_DESCRIPTION_TEXT ${SecMcp} $(DESC_Mcp)
 !insertmacro MUI_FUNCTION_DESCRIPTION_END
 
 ; Removes the program only: Canvases, Songs, recordings and anything else you made stay.
 Section "Uninstall"
+  ; take the Kinseam MCP out of Claude Desktop's settings (while the bundled Java is still here)
+  IfFileExists "$INSTDIR\runtime\bin\java.exe" 0 +3
+    nsExec::ExecToLog '"$INSTDIR\runtime\bin\java.exe" -cp "$INSTDIR\Kinseam.jar" org.alchemy.mcp.Setup uninstall --dir "$INSTDIR"'
+    Pop $0
+  RMDir /r "$INSTDIR\mcp"
   Delete "$SMPROGRAMS\Kinseam.lnk"
   Delete "$DESKTOP\Kinseam.lnk"
   RMDir /r "$INSTDIR\runtime"
@@ -131,6 +146,7 @@ Section "Uninstall"
   Delete "$INSTDIR\Start Kinseam.bat"
   Delete "$INSTDIR\INSTALL.txt"
   Delete "$INSTDIR\LICENSE.txt"
+  Delete "$INSTDIR\MCP.txt"
   Delete "$INSTDIR\Uninstall Kinseam.exe"
   RMDir "$INSTDIR\update"
   RMDir "$INSTDIR\Canvases"

@@ -15,7 +15,9 @@ including its own copy of Java, so there is nothing else to download.
      and updates in its own folder, so choose a folder you can write to. Avoid
      `C:\Program Files`.
    - Administrator rights aren't needed.
-4. Leave **Start Kinseam** ticked and click **Finish**.
+4. On the **Components** page, leave **Claude MCP** ticked if you use the Claude desktop app. It
+   lets Claude see and drive Kinseam (see [MCP.md](MCP.md)); restart Claude Desktop afterwards.
+5. Leave **Start Kinseam** ticked and click **Finish**.
 
 The installer adds a **Kinseam** shortcut to the Start menu and, optionally, the desktop.
 

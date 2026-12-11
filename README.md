@@ -22,6 +22,12 @@ Download **Kinseam-Setup-*version*.exe** from the [Releases page](https://github
 and run it. It includes Java and everything else Kinseam needs. Step-by-step instructions,
 updating, uninstalling and troubleshooting are in [INSTALL.md](INSTALL.md).
 
+## Claude can use Kinseam (MCP)
+
+Kinseam has a built-in MCP server. With it, Claude can pick brushes, draw, change any setting, run
+the effects, Spout and songs, read the music, and look at the result. Only programs on this
+computer can connect. The installer sets it up for Claude Desktop. See [MCP.md](MCP.md).
+
 ## What Kinseam adds to Alchemy
 
 - **Spout output** built in: the toolbar's *Spout* button sends the canvas live (as the source "Kinseam") to Resolume,

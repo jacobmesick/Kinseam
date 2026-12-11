@@ -1,0 +1,70 @@
+# Kinseam MCP: let Claude use Kinseam
+
+Kinseam includes an **MCP server**. MCP (Model Context Protocol) is how AI apps such as Claude
+connect to other programs. Through it, Claude can see Kinseam and drive it. It can pick brushes,
+set colours, draw strokes and shapes, change any brush setting, run the screen effects, Spout and
+songs, read the music input, and take screenshots to check its work.
+
+Use it to sketch ideas with Claude, set up looks before a show, build MIDI mappings, test brushes,
+or ask Claude why the frame rate dipped.
+
+## Turning it on
+
+**With the installer:** leave **Claude MCP** ticked (it is ticked by default). It adds Kinseam to
+Claude Desktop's settings. Restart Claude Desktop afterwards and Kinseam appears among its
+connectors.
+
+**On an existing Kinseam folder:** run this once from the Kinseam folder, then restart Claude Desktop:
+
+```
+runtime\bin\java.exe -cp Kinseam.jar org.alchemy.mcp.Setup install
+```
+
+If your Kinseam folder has no `runtime` folder, use the `java` that runs Kinseam.
+
+**In Kinseam:** **Help > Let Claude Control Kinseam (MCP)** turns the connection on or off at any
+time. The installer's Claude MCP option turns it on. When Claude opens Kinseam itself (the
+`start_kinseam` tool), the connection is always on.
+
+**Claude Code and other MCP apps:** run the server with
+`java -cp <Kinseam folder>\Kinseam.jar org.alchemy.mcp.KinseamMcp --dir <Kinseam folder>`.
+For Claude Code, for example:
+
+```
+claude mcp add kinseam -- "C:\Users\you\Kinseam\runtime\bin\java.exe" -cp "C:\Users\you\Kinseam\Kinseam.jar" org.alchemy.mcp.KinseamMcp --dir "C:\Users\you\Kinseam"
+```
+
+## What Claude can do (32 tools)
+
+| Area | Tools |
+|---|---|
+| Status | `kinseam_status`, `start_kinseam`, `performance`, `read_log` |
+| Brushes | `list_brushes`, `select_brush`, `set_affect`, `brush_presets` |
+| Every setting | `list_controls`, `set_control`: every slider, toggle and list in every brush, the audio Reactions, the screen Effects, the toolbar and the Songs pads |
+| Colour and pen | `set_colors` (colour, second colour, background, alpha, swap), `set_pen` (line weight, Fill/Stroke, Over/Under, shape mode) |
+| Drawing | `draw_stroke` (any points, with pressure and speed), `draw_shape` (line, circle, ellipse, rectangle, polygon, star, spiral, wave, zigzag, heart, infinity, scribble), `clear_canvas`, `undo`, `redo`, `freeze` |
+| Seeing | `screenshot` in three views: `output` (what Spout sends), `canvas` (as on your screen) or `window` (with the toolbars) |
+| Output | `spout` (on/off, transparent, 1920x1080, premultiply, fps), `effects` (on/off, presets, every setting), `canvas_size`, `background_image` |
+| Music | `audio_status` (level, BPM, beats, bands, spectrum), `audio_setup` (input, genre preset, band ranges and sensitivity), `tempo` (tap, lock, resync) |
+| Songs and files | `songs` (list, record, save, play, go, stop), `canvas_file` (save/open .kcanvas, export PNG) |
+| Everything else | `list_menu` and `run_menu` (any menu command), `midi_mappings` (list, map a control to a CC or note, unmap), `show_panel` (open any panel or puck) |
+
+Everything Claude changes can be undone with Undo, the same as a change made by hand.
+
+## Safety
+
+- Only programs on **this computer** can connect: Kinseam listens on 127.0.0.1, never on the
+  network. Each request must also carry a key, which Kinseam keeps in the `mcp` folder inside the
+  Kinseam folder.
+- Claude is told that Kinseam may be in use for a live show, and to ask before clearing the canvas,
+  turning Spout off, or making big changes while music is playing.
+- To turn the connection off, untick **Help > Let Claude Control Kinseam**. Uninstalling also
+  removes Kinseam from Claude Desktop's settings.
+
+## Troubleshooting
+
+- **Claude says Kinseam isn't reachable:** Kinseam is closed, or **Help > Let Claude Control
+  Kinseam** is off. Ask Claude to start Kinseam, or turn the option on.
+- **Kinseam doesn't appear in Claude Desktop:** restart Claude Desktop. To check where the entry
+  went, run `java -cp Kinseam.jar org.alchemy.mcp.Setup show` from the Kinseam folder.
+- **"Wrong key":** restart Claude Desktop so it reads the current key.

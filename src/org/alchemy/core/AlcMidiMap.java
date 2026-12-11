@@ -65,6 +65,11 @@ public final class AlcMidiMap {
         return new java.util.TreeMap<String, Integer>(bindings);
     }
 
+    /** Kinseam MCP: every live control by key */
+    Map<String, List<Component>> components() {
+        return components;
+    }
+
     /** The controls Kinseam knows right now (brush controls appear once a brush has been used) */
     public java.util.Set<String> knownControls() {
         return new java.util.TreeSet<String>(components.keySet());

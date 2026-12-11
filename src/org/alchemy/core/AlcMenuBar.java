@@ -912,6 +912,21 @@ class AlcMenuBar extends JMenuBar implements AlcConstants {
         restartKinseamItem.setup("Restart Kinseam");
         helpMenu.add(restartKinseamItem);
         helpMenu.add(new JSeparator());
+        // Kinseam: let Claude control Kinseam through the Kinseam MCP server (this computer only)
+        final AlcCheckBoxMenuItem mcpItem = new AlcCheckBoxMenuItem();
+        mcpItem.setAction(new AbstractAction() {
+
+            public void actionPerformed(ActionEvent e) {
+                AlcControl.setEnabled(mcpItem.isSelected());
+                AlcMidiMap.toast(Alchemy.window.getContentPane(), mcpItem.isSelected()
+                        ? "Claude can control Kinseam (this computer only)" : "Claude can no longer control Kinseam");
+            }
+        });
+        mcpItem.setup("Let Claude Control Kinseam (MCP)");
+        mcpItem.setToolTipText("On: Claude (through the Kinseam MCP server) can see and drive Kinseam - brushes, colours, drawing, effects, Spout. Only programs on this computer can connect.");
+        mcpItem.setSelected(AlcControl.isEnabled());
+        helpMenu.add(mcpItem);
+        helpMenu.add(new JSeparator());
 
 
         // Link to the Alchemy Website                

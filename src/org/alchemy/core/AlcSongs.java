@@ -989,6 +989,11 @@ public final class AlcSongs {
         }
     }
 
+    /** Kinseam MCP: a pen event from Claude, fed like a song's (with pressure) */
+    void feedExternal(int id, int x, int y, float pressure) {
+        feedPen(id, x, y, pressure, AlcConstants.PEN_CURSOR);
+    }
+
     private void feedPen(int id, int x, int y, float pressure, int type) {
         AlcCanvas c = Alchemy.canvas;
         int mods = id == MouseEvent.MOUSE_RELEASED ? 0 : InputEvent.BUTTON1_DOWN_MASK;

@@ -236,6 +236,11 @@ public final class AlcGpuFx {
 
     private static String current = PREFS.get("preset", "");
 
+    /** Kinseam MCP: the settings' names (Trails, Zoom...) */
+    static java.util.List<String> settingNames() {
+        return new java.util.ArrayList<String>(KEY_OF.keySet());
+    }
+
     static String currentPreset() {
         return current;
     }

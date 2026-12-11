@@ -1,0 +1,173 @@
+/*
+ * Kinseam - a live drawing instrument, mended from Alchemy
+ * Copyright (C) 2026 the Kinseam contributors. GPL v3 or later (see LICENSE.md).
+ */
+package org.alchemy.mcp;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+
+/** The tools Kinseam offers over MCP: names, descriptions and input schemas. */
+public final class McpTools {
+
+    private McpTools() {
+    }
+
+    private static final List<Object> TOOLS = new ArrayList<Object>();
+
+    private static void tool(String name, String title, boolean readOnly, boolean destructive, String description, String props, String... required) {
+        Map<String, Object> schema = Json.obj("type", "object", "properties", Json.parse(props == null ? "{}" : props));
+        if (required.length > 0) {
+            schema.put("required", Json.arr((Object[]) required));
+        }
+        schema.put("additionalProperties", Boolean.FALSE);
+        TOOLS.add(Json.obj("name", name, "title", title, "description", description, "inputSchema", schema,
+                "annotations", Json.obj("title", title, "readOnlyHint", readOnly, "destructiveHint", destructive, "openWorldHint", Boolean.FALSE)));
+    }
+
+    private static final String HEX = "\"type\":\"string\",\"pattern\":\"^#?[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?$\"";
+
+    static {
+        tool("kinseam_status", "Kinseam status", true, false,
+                "What Kinseam is doing right now: whether it is running, the current brush and affects, both colours, "
+                + "background, line weight, Fill/Stroke style, Over/Under, shape mode, canvas size and stroke count, Spout output, "
+                + "screen effects, music input (level, BPM, beats), frame rate, undo/redo, and song recording or playback. "
+                + "Call this first; if Kinseam is not running, call start_kinseam.", null);
+        tool("start_kinseam", "Start Kinseam", false, false,
+                "Open Kinseam on this computer (with the Claude connection turned on) and wait until it is ready. "
+                + "Does nothing if it is already running.", null);
+        tool("list_brushes", "List brushes and affects", true, false,
+                "Every brush (Create) and affect (modifier) Kinseam has, with which brush is selected and which affects are on.", null);
+        tool("select_brush", "Select a brush", false, false,
+                "Switch to a brush by name (case doesn't matter, partial names work, e.g. \"inch\" for Inchworm).",
+                "{\"name\":{\"type\":\"string\",\"description\":\"Brush name\"}}", "name");
+        tool("set_affect", "Turn an affect on or off", false, false,
+                "Turn an affect (Mirror, Repeat, Displace, Gradient, Chromatic Aberration, Living Pulse...) on or off. Affects change the strokes of every brush.",
+                "{\"name\":{\"type\":\"string\"},\"on\":{\"type\":\"boolean\"}}", "name", "on");
+        tool("list_controls", "List controls", true, false,
+                "Every setting Kinseam can change - brush sliders, toggles and lists, audio Reactions, screen Effects, toolbar and Songs pads - "
+                + "with its key, type, current value, range or choices, and MIDI mapping. Keys look like \"Inchworm/Copies\". "
+                + "Give brush to list one brush's controls (it is loaded if it hasn't been used yet), or filter to search keys.",
+                "{\"brush\":{\"type\":\"string\",\"description\":\"Only this brush or affect (loads it if needed)\"},"
+                + "\"filter\":{\"type\":\"string\",\"description\":\"Only keys containing this text\"}}");
+        tool("set_control", "Change a control", false, false,
+                "Set any control from list_controls by its key: a number for a slider, true/false for a toggle, "
+                + "a choice's name or index for a list, or anything to press a button. Undo works on it like a hand change.",
+                "{\"key\":{\"type\":\"string\"},\"value\":{\"description\":\"Number, true/false, or a choice name/index\"}}", "key", "value");
+        tool("set_colors", "Set colours", false, false,
+                "Set the drawing colour (also Start for two-colour brushes), the second colour (End), the background, the colour's alpha, or swap the two colours. Colours are hex like #FF3300.",
+                "{\"color\":{" + HEX + "},\"second_color\":{" + HEX + "},\"background\":{" + HEX + "},"
+                + "\"alpha\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":255},\"swap\":{\"type\":\"boolean\"}}");
+        tool("set_pen", "Set pen options", false, false,
+                "Line weight, Fill or Stroke style, draw Over or Under existing strokes, and the shape mode (freehand, polygon = click corners, straighten = freehand turned into straight edges).",
+                "{\"line_width\":{\"type\":\"number\",\"minimum\":0.1,\"maximum\":200},"
+                + "\"style\":{\"type\":\"string\",\"enum\":[\"fill\",\"stroke\"]},"
+                + "\"draw\":{\"type\":\"string\",\"enum\":[\"over\",\"under\"]},"
+                + "\"shape_mode\":{\"type\":\"string\",\"enum\":[\"freehand\",\"polygon\",\"straighten\"]}}");
+        tool("draw_stroke", "Draw a stroke", false, false,
+                "Draw one pen stroke with the current brush through the given points, as if drawn by hand over duration_ms "
+                + "(animated brushes react to the speed). Points are [x, y] or [x, y, pressure]; x and y are fractions of the canvas "
+                + "(0,0 top-left to 1,1 bottom-right) unless units is \"pixels\". Pressure is 0..1.",
+                "{\"points\":{\"type\":\"array\",\"minItems\":1,\"items\":{\"type\":\"array\",\"items\":{\"type\":\"number\"},\"minItems\":2,\"maxItems\":3}},"
+                + "\"units\":{\"type\":\"string\",\"enum\":[\"fraction\",\"pixels\"]},"
+                + "\"duration_ms\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":60000,\"description\":\"Default 800\"},"
+                + "\"pressure\":{\"type\":\"number\",\"minimum\":0,\"maximum\":1,\"description\":\"For points without their own; default 0.8\"}}", "points");
+        tool("draw_shape", "Draw a shape", false, false,
+                "Draw a ready-made shape as one stroke with the current brush: line, circle, ellipse, rectangle, polygon, star, spiral, wave, zigzag, heart, infinity or scribble. "
+                + "x/y is the centre (fractions of the canvas, default 0.5), size is the radius as a fraction of the canvas height (default 0.3).",
+                "{\"shape\":{\"type\":\"string\",\"enum\":[\"line\",\"circle\",\"ellipse\",\"rectangle\",\"polygon\",\"star\",\"spiral\",\"wave\",\"zigzag\",\"heart\",\"infinity\",\"scribble\"]},"
+                + "\"x\":{\"type\":\"number\"},\"y\":{\"type\":\"number\"},\"size\":{\"type\":\"number\"},"
+                + "\"width\":{\"type\":\"number\",\"description\":\"rectangle/ellipse/wave/zigzag/line width as a fraction of the canvas width\"},"
+                + "\"height\":{\"type\":\"number\",\"description\":\"rectangle/ellipse height as a fraction of the canvas height\"},"
+                + "\"sides\":{\"type\":\"integer\",\"minimum\":3,\"maximum\":64,\"description\":\"polygon sides or star points\"},"
+                + "\"turns\":{\"type\":\"number\",\"description\":\"spiral turns or wave cycles\"},"
+                + "\"rotation\":{\"type\":\"number\",\"description\":\"degrees\"},"
+                + "\"seed\":{\"type\":\"integer\",\"description\":\"scribble randomness\"},"
+                + "\"duration_ms\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":60000},\"pressure\":{\"type\":\"number\",\"minimum\":0,\"maximum\":1}}", "shape");
+        tool("clear_canvas", "Clear the canvas", false, true,
+                "Clear every stroke (Undo brings them back).", null);
+        tool("undo", "Undo", false, false, "Undo the last steps (strokes, colours, settings, brush changes...).",
+                "{\"steps\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":100}}");
+        tool("redo", "Redo", false, false, "Redo steps that were undone.",
+                "{\"steps\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":100}}");
+        tool("freeze", "Freeze moving strokes", false, false,
+                "Freeze: animated strokes keep their current look and stop moving (same as Enter / the Freeze MIDI pad).", null);
+        tool("screenshot", "See Kinseam", true, false,
+                "A picture of Kinseam. view: \"output\" = exactly what Spout sends to Resolume (default), \"canvas\" = the canvas as shown on screen, "
+                + "\"window\" = the whole Kinseam window with toolbars and panels.",
+                "{\"view\":{\"type\":\"string\",\"enum\":[\"output\",\"canvas\",\"window\"]},"
+                + "\"max_width\":{\"type\":\"integer\",\"minimum\":64,\"maximum\":3840,\"description\":\"Default 1280\"},"
+                + "\"format\":{\"type\":\"string\",\"enum\":[\"jpeg\",\"png\"]}}");
+        tool("spout", "Spout output", false, false,
+                "Turn the Spout output to Resolume on or off and set its options; returns the Spout status. With no arguments, just reports.",
+                "{\"on\":{\"type\":\"boolean\"},\"transparent\":{\"type\":\"boolean\"},\"hd\":{\"type\":\"boolean\",\"description\":\"fixed 1920x1080\"},"
+                + "\"premultiply\":{\"type\":\"boolean\"},\"fps\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":240}}");
+        tool("effects", "Screen effects", false, false,
+                "The GPU screen Effects (trails, zoom, spin, drift, hue, glow, blur, pump, kaleidoscope, split, pixel, edges, strobe): "
+                + "turn them on or off, load or save a preset, or change settings by name. Returns every setting and the preset names.",
+                "{\"on\":{\"type\":\"boolean\"},\"preset\":{\"type\":\"string\",\"description\":\"Load this preset\"},"
+                + "\"save_preset_as\":{\"type\":\"string\"},"
+                + "\"settings\":{\"type\":\"object\",\"additionalProperties\":{\"type\":\"number\"},\"description\":\"e.g. {\\\"Trails\\\": 80, \\\"Glow\\\": 60}\"}}");
+        tool("audio_status", "Music input", true, false,
+                "The music Kinseam hears: input status, level, bass, highs, BPM (and whether it's locked or synced to Resolume), beat/kick/snare/hat counts, "
+                + "band levels, and optionally the spectrum.",
+                "{\"spectrum\":{\"type\":\"boolean\",\"description\":\"Include the frequency spectrum (32 bands)\"}}");
+        tool("audio_setup", "Music input setup", false, false,
+                "Choose the music input (sound card / loopback / Voicemeeter bus), the genre preset for the frequency bands "
+                + "(e.g. dubstep, techno, rock, R&B, rap), smoothing, or one band's range, sensitivity and gap. Returns the inputs, presets and every band.",
+                "{\"input\":{\"type\":\"string\"},\"genre_preset\":{\"type\":\"string\"},\"smoothing\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":100},"
+                + "\"band\":{\"type\":\"string\",\"enum\":[\"Bass\",\"Kick\",\"Snare\",\"Hat\",\"Highs\"]},"
+                + "\"low_hz\":{\"type\":\"number\"},\"high_hz\":{\"type\":\"number\"},"
+                + "\"sensitivity\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":100},\"gap_ms\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":2000}}");
+        tool("tempo", "Tempo", false, false, "Tap the tempo, lock or unlock the BPM, or resync the bar to now.",
+                "{\"tap\":{\"type\":\"boolean\"},\"lock\":{\"type\":\"boolean\"},\"resync\":{\"type\":\"boolean\"}}");
+        tool("songs", "Songs (recorded performances)", false, false,
+                "Recorded performances that play back in time with a song. action: list, record (start recording), "
+                + "stop_recording (saves as title), play (cue a song by title; start = now / first_sound / osc), go, stop.",
+                "{\"action\":{\"type\":\"string\",\"enum\":[\"list\",\"record\",\"stop_recording\",\"play\",\"go\",\"stop\"]},"
+                + "\"title\":{\"type\":\"string\"},\"start\":{\"type\":\"string\",\"enum\":[\"now\",\"first_sound\",\"osc\"]}}", "action");
+        tool("canvas_file", "Save, open or export", false, false,
+                "save: write the canvas's strokes to a .kcanvas file. open: add a .kcanvas file's strokes to the canvas. "
+                + "export_image: save a PNG of the output (or canvas). Paths without a folder go in Kinseam's Canvases folder. "
+                + "list: the saved canvases.",
+                "{\"action\":{\"type\":\"string\",\"enum\":[\"save\",\"open\",\"export_image\",\"list\"]},"
+                + "\"path\":{\"type\":\"string\"},\"view\":{\"type\":\"string\",\"enum\":[\"output\",\"canvas\"]}}", "action");
+        tool("brush_presets", "Brush presets", false, false,
+                "A brush's saved presets: list, load, save (the brush's current settings) or delete. Defaults to the current brush.",
+                "{\"action\":{\"type\":\"string\",\"enum\":[\"list\",\"load\",\"save\",\"delete\"]},\"brush\":{\"type\":\"string\"},\"name\":{\"type\":\"string\"}}", "action");
+        tool("list_menu", "List menu commands", true, false,
+                "Every menu command in Kinseam's menu bar as a path like \"View/Background Image: Only on My Screen\", with whether it is on (for checkboxes) and enabled.",
+                "{\"filter\":{\"type\":\"string\"}}");
+        tool("run_menu", "Run a menu command", false, false,
+                "Run a menu command by its path from list_menu (case doesn't matter). Commands that open a window or a file dialog "
+                + "open it on screen for the person to finish.",
+                "{\"path\":{\"type\":\"string\"}}", "path");
+        tool("midi_mappings", "MIDI mappings", false, false,
+                "list: every control mapped to a MIDI knob or pad. map: map a control key (from list_controls) to a CC or note. unmap: remove a mapping.",
+                "{\"action\":{\"type\":\"string\",\"enum\":[\"list\",\"map\",\"unmap\"]},\"key\":{\"type\":\"string\"},"
+                + "\"cc\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":127},\"note\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":127},"
+                + "\"channel\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":16,\"description\":\"0 = any\"}}", "action");
+        tool("performance", "Performance", false, false,
+                "Frame rate, ms per frame, render scale, Spout sends, CPU cores, memory and garbage collection, the GPU renderer's state, "
+                + "and the performance mode (Laptop / Standard / Beast). Give mode to change it.",
+                "{\"mode\":{\"type\":\"string\",\"enum\":[\"Laptop\",\"Standard\",\"Beast\"]}}");
+        tool("read_log", "Read Kinseam's logs", true, false,
+                "The end of a Kinseam log file: log (kinseam-log.txt), errors (kinseam-err.txt) or perf (kinseam-perf.txt, the frame report).",
+                "{\"which\":{\"type\":\"string\",\"enum\":[\"log\",\"errors\",\"perf\"]},\"lines\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":2000}}");
+        tool("show_panel", "Show or hide a panel", false, false,
+                "Open or close a Kinseam panel or puck: brushes, audio, effects, songs, spout, layers (Visual Performance), midi, preferences, shortcuts, brush_puck, color_puck.",
+                "{\"panel\":{\"type\":\"string\",\"enum\":[\"brushes\",\"audio\",\"effects\",\"songs\",\"spout\",\"layers\",\"midi\",\"preferences\",\"shortcuts\",\"brush_puck\",\"color_puck\"]},"
+                + "\"show\":{\"type\":\"boolean\",\"description\":\"Default true\"}}", "panel");
+        tool("canvas_size", "Canvas size", false, false,
+                "Set a fixed canvas size in pixels (e.g. 1920x1080), or fit = true to fill the window. With no arguments, reports the size.",
+                "{\"width\":{\"type\":\"integer\",\"minimum\":64,\"maximum\":8192},\"height\":{\"type\":\"integer\",\"minimum\":64,\"maximum\":8192},\"fit\":{\"type\":\"boolean\"}}");
+        tool("background_image", "Background image", false, false,
+                "Load an image file as the background (for tracing), show or hide it, or keep it on this screen only (not sent to Spout).",
+                "{\"path\":{\"type\":\"string\"},\"show\":{\"type\":\"boolean\"},\"only_on_my_screen\":{\"type\":\"boolean\"}}");
+    }
+
+    public static List<Object> all() {
+        return TOOLS;
+    }
+}
