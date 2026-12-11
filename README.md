@@ -81,6 +81,14 @@ computer can connect. The installer sets it up for Claude Desktop. See [MCP.md](
   - **Vector Glitch** (Affect): strokes drawn while it is on glitch on a hit - Tear (vertical rips), Slice
     (sheared bands), Crunch (snapped to a pixel grid), Stutter (jumps) or Mix - on the snare, kick, hats, Change
     or the clock; Amount, Size, Pieces and Hold. It glitches the vector lines, not pixels, so SVG export stays clean
+  - **Travel** (Affect): strokes drawn while it is on (any brush) get a bright light that runs along them on
+    the kick, snare, hats, every beat, every 1/8 or every bar; Forward, Back or Both ways; White, stroke colour
+    or second colour; Amount, Speed, Tail and Size. Drawn as one extra shape per stroke, so it exports and undoes
+  - **Hush** (Affect): when the music thins out (quiet parts, breakdowns or both), every stroke on the canvas
+    turns grey and dims, and the colour comes back when the music does; Grey, Dim, Ease and When (how quiet
+    counts). Turning it off gives every stroke its colour back exactly
+  - **Stroke Budget** (Affect): only the last N gestures stay (1-60); older ones dissolve over a set time
+    instead of popping out, at once, on the beat or on the bar. Strokes drawn before it was switched on are kept
 - **Celadon theme**: the interface uses the logo's colours (dark lacquer, celadon green, gold for anything
   switched on). Settings > Theme switches back to Alchemy's classic grey (applies on restart).
 - **Brushes panel** (*Create* button or **K**): every brush as an icon tile in a side window that snaps to the

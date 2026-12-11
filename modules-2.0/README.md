@@ -27,6 +27,9 @@ New brushes for Kinseam. Build one with:
 | topography | Create | Contour lines around the stroke's ridge; overlapping strokes merge into one range with no seams, other strokes lift the land; bass swells, kick pushes rings out, Flow rolls rings downhill, Change roughens |
 | mycelium | Create | Hyphae grow from the stroke, fork and seek nearby strokes (any brush), joining them into one network; bass spurts, Change forks, hat spores, kick pulse |
 | vectorGlitch | Affect | Strokes drawn while it is on (any brush) glitch on a hit: Tear (vertical rips), Slice (sheared bands), Crunch (snapped to a pixel grid), Stutter (jumps), Mix; triggered by snare, kick, hat, Change or the clock; stacks with live brushes like Circuit Trace |
+| travel | Affect | A light runs along every stroke drawn while it is on (any brush) on kick, snare, hat, beat, 1/8 or bar; Forward/Back/Both, White/stroke/second colour, Amount, Speed, Tail, Size |
+| hush | Affect | When the music thins (quiet parts, breakdowns or both) every stroke greys and dims, and comes back with the music; Grey, Dim, Ease, When |
+| strokeBudget | Affect | Keeps the last N gestures (1-60); older ones dissolve over Dissolve ms, at once, on the beat or on the bar |
 | transientStamp | Create | Stamps shapes from the `shapes` folder (PDF paths, whole SVG files) on kick / snare / hat; Walk steps along the last stroke with the pen up; Fade for live use |
 | inchworm | Create | Evenly spaced copies of your line or shape (parallel lines / rings) roll out from its edge on the beat and pull back like an inchworm; Out/In/Both, Roll/Inchworm/Breathe, Hits or clock 1/1-1/16, Reach, Stagger, Level, Rest (up to 12 copies per side); Colours Solid / Steps / Along (two-colour gradient across every line and shape, Angle) / Both; fills roll out and contract back; baked by Freeze |
 

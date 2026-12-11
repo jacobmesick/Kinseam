@@ -1,0 +1,24 @@
+<?xml version="1.0" ?>
+<!DOCTYPE plugin PUBLIC "-//JPF//Java Plug-in Manifest 1.0" "http://jpf.sourceforge.net/plugin_1_0.dtd">
+
+<plugin id="org.alchemy.affect.strokeBudget" version="1.0.0">
+
+    <requires>
+        <import plugin-id="org.alchemy.core"/>
+    </requires>
+
+    <runtime>
+        <library id="strokeBudget" path="/" type="code">
+            <export prefix="*" />
+        </library>
+        <library type="resources" path="data/" id="data" />
+    </runtime>
+
+    <extension plugin-id="org.alchemy.core" point-id="Affect" id="strokeBudgetAffect">
+        <parameter id="class" value="org.alchemy.affect.StrokeBudget"/>
+        <parameter id="name" value="Stroke Budget"/>
+        <parameter id="description" value="Only the last few strokes stay: the oldest dissolves (on the beat if you like) when you draw a new one" />
+        <parameter id="icon" value="icon.png" />
+    </extension>
+
+</plugin>

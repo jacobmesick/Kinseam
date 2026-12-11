@@ -172,6 +172,24 @@ as much. Follow starts one gap out from the spine, where the distance grid is to
 Six bands move at once; older ones keep their last look. Measured: 3 big bands 8.7 ms a
 frame (60 fps); 9 bands, 6 moving, 8.7 ms with the canvas at 75%.
 
+## Travel, Hush, Stroke Budget (2026-12-11)
+
+`AlcTint` lets several things change a stroke's look at once: it keeps each stroke's own colour
+and alpha (the base) and applies fade (alpha x f) and hush (mix toward its own grey, alpha x
+(1 - dim)) on top, so Hush and Stroke Budget multiply instead of fighting. If something else
+changes the colour (a live brush), that becomes the new base; with nothing applied the stroke
+gets its base back exactly. `AlcLayerLimit.removeShapes(map)` removes shapes from all three
+canvas lists with the undo groups fixed, and is what Layer Limit and Stroke Budget use.
+Gotcha: Affects hear mousePressed/Released after the brush, so at an affect's press the new
+stroke is already in `createShapes`; to tell old strokes from new, snapshot `canvas.shapes`
+only. Travel and Stroke Budget adopt a gesture's shapes 200 ms after release (live brushes add
+shapes late). Travel draws one light shape per stroke into `affectShapes` (it undoes with the
+gesture) and rebuilds its sub-path each frame from the flattened stroke (re-flattened if the
+stroke's path changes); with draw-under the light sits under its stroke. Hush follows the level
+against a slow reference (20 s decay) plus `AlcAudioSections` breakdowns; it does nothing below a
+reference of 0.03, so silence never greys the canvas. Stroke Budget only removes with the pen up.
+Not yet: Hush "stillness" (pausing live brushes), and Hush has only been checked without music.
+
 ## Scenes (2026-12-11)
 
 `AlcScenes` saves a look (brush, affects on, colours, every control of the brush, its

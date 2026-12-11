@@ -183,7 +183,19 @@ public final class AlcLayerLimit {
             }
             strokes.remove(0);
         }
+        removeShapes(gone);
+        changed();
+    }
+
+    /**
+     * Kinseam: take shapes off the canvas for good (Stroke Budget, the stroke limit), keeping
+     * Undo's bookkeeping right. Swing thread, pen up.
+     */
+    public static void removeShapes(java.util.Map<AlcShape, Boolean> gone) {
         AlcCanvas c = Alchemy.canvas;
+        if (c == null || gone.isEmpty()) {
+            return;
+        }
         // indexes being removed from the committed list, for the undo bookkeeping
         List<Integer> removedIdx = new ArrayList<Integer>();
         for (int i = 0; i < c.shapes.size(); i++) {
@@ -195,11 +207,13 @@ public final class AlcLayerLimit {
         removeFrom(c.createShapes, gone);
         removeFrom(c.affectShapes, gone);
         fixUndo(c, removedIdx);
+        for (AlcShape s : gone.keySet()) {
+            AlcTint.release(s);
+        }
         c.redraw(true);
-        changed();
     }
 
-    private static void removeFrom(List<AlcShape> list, IdentityHashMap<AlcShape, Boolean> gone) {
+    private static void removeFrom(List<AlcShape> list, java.util.Map<AlcShape, Boolean> gone) {
         for (int i = list.size() - 1; i >= 0; i--) {
             if (gone.containsKey(list.get(i))) {
                 list.remove(i);

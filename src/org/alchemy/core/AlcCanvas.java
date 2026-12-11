@@ -789,6 +789,7 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
         AlcSongs.get().cleared();
         AlcLayerLimit.get().cleared();
         AlcEchoes.get().forget();
+        AlcTint.forgetAll();
         shapes.clear();
         createShapes.clear();
         affectShapes.clear();

@@ -65,7 +65,7 @@ flowchart TB
         B1[AlcReactions x12]:::exists
         B2[Affects: LivingPulse, Mirror,<br/>ChromaticAberration...]:::exists
         B3[AlcMotion, AlcGpuFx]:::exists
-        B4[New Affects: Vector Glitch done,<br/>Travel, Erode]:::new
+        B4[New Affects: Vector Glitch, Travel,<br/>Hush, Budget done; Erode]:::new
     end
 
     subgraph COMP["Composition"]
@@ -267,7 +267,7 @@ a GPU shader pass in `AlcGpuFx` better than vector brushes.
 | 1 | **Performance baseline**: profile a show-like set, try generational ZGC (already planned) | `AlcFrameLog`, launcher flags | 1.5 | Headroom for everything after |
 | 2 | ✅ **Centroid + flux** as *Bright* and *Change* (appended to LISTEN). `AlcSignals` not built yet: modulation reads the LISTEN names plus 4 clock waves directly | `AlcAudioSpectrum`, `AlcAudio`, `AlcMusic` | done 2026-12-11 | New sources appear in Reactions immediately |
 | 3 | ✅ **Modulation** with quiet apply and base values (right-click a slider: *Modulate...*; gold tick = your setting; MCP tool `modulation`) | new `AlcModulation`, `AlcFrameClock`, `AlcToolBarSubSection`, `AlcPresets`, `AlcMidiMap`, `AlcSettingsWindow` | done 2026-12-11 | Any audio source on any slider, all brushes |
-| 4 | ✅ **Vector Glitch** (Tear, Slice, Crunch, Stutter, Mix). **Stroke budget/Hush** still to do | `modules-2.0/vectorGlitch` | Vector Glitch done 2026-12-11 | Glitch and minimal families, no core risk |
+| 4 | ✅ **Vector Glitch** (Tear, Slice, Crunch, Stutter, Mix). Stroke budget/Hush done in phase 12 | `modules-2.0/vectorGlitch` | Vector Glitch done 2026-12-11 | Glitch and minimal families, no core risk |
 | 5 | ✅ **Mycelium** v1: growth, branching, seeking and joining tested; spores and the kick pulse need real audio | `modules-2.0/mycelium` | v1 done 2026-12-11 | Strokes that interact |
 | 6 | ✅ v1 **Scenes + bar-synced transitions** (Session > Scenes..., MIDI `scene:` pads, MCP `scenes`; still to do: Songs action, drop trigger) | new `AlcScenes`, reuses modulation's quiet apply, `AlcMidiMap` prefix | 2–3 | Performance arcs |
 | 7 | ✅ v1 **`AlcAudioSections`** (build/drop) → scene triggers (arm a scene for the next drop; tuned on synthetic tracks, needs real-music tuning) | new class, `AlcAudioClock`, `AlcScenes`, `AlcStatus` | 1–2 + show tuning | Visuals that follow song structure |
@@ -275,7 +275,7 @@ a GPU shader pass in `AlcGpuFx` better than vector brushes.
 | 9 | ✅ v1 **Set bundle** (`.kset`): songs + scenes + MIDI map + modulation + presets + Reactions + music settings + echoes in one file; Session > Save Set... / Open Set..., MCP `sets`; opening backs up first | new `AlcSets`, reload hooks in `AlcMidiMap`, `AlcModulation`, `AlcReactions`, `AlcMusic`, `AlcEchoes` | done 2026-12-11 | A show travels as one item |
 | 10 | ✅ v1 **Topography** (contour map; strokes merge into one range, other strokes lift the land; bass Rise, kick Pulse, Flow, Rough; audio parts need real music) | `modules-2.0/topography` | done 2026-12-11 | Fluid family, strokes that interact |
 | 11 | ✅ v1 **Moiré** (Lines, Rings, Follow; top set moved by Drift, bass, kick, Change; audio parts need real music) | `modules-2.0/moire` | done 2026-12-11 | Geometric family |
-| 12 | **Travel**, **Hush**, **Stroke budget** affects | new modules, `AlcLayerLimit` | 1–2 | Light and minimal behaviours |
+| 12 | ✅ v1 **Travel**, **Hush**, **Stroke budget** affects (shared `AlcTint` so fades and greys stack; Hush needs real-music tuning; stillness not done) | `modules-2.0/travel`, `hush`, `strokeBudget`, new `AlcTint`, `AlcLayerLimit.removeShapes` | done 2026-12-11 | Light and minimal behaviours |
 | 13 | Songs recording a scene recall as one action; live stacks (v2) only if echoes earn it | `AlcSongs`, `AlcScenes` | 1 + ? | |
 
 Why this order: 2 → 3 → 6 → 7 each reuse the previous step (signals feed modulation;

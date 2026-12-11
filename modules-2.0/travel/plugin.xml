@@ -1,0 +1,24 @@
+<?xml version="1.0" ?>
+<!DOCTYPE plugin PUBLIC "-//JPF//Java Plug-in Manifest 1.0" "http://jpf.sourceforge.net/plugin_1_0.dtd">
+
+<plugin id="org.alchemy.affect.travel" version="1.0.0">
+
+    <requires>
+        <import plugin-id="org.alchemy.core"/>
+    </requires>
+
+    <runtime>
+        <library id="travel" path="/" type="code">
+            <export prefix="*" />
+        </library>
+        <library type="resources" path="data/" id="data" />
+    </runtime>
+
+    <extension plugin-id="org.alchemy.core" point-id="Affect" id="travelAffect">
+        <parameter id="class" value="org.alchemy.affect.Travel"/>
+        <parameter id="name" value="Travel"/>
+        <parameter id="description" value="A bright light runs along every stroke on the beat - forward, back or both ways" />
+        <parameter id="icon" value="icon.png" />
+    </extension>
+
+</plugin>
