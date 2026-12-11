@@ -72,6 +72,12 @@ computer can connect. The installer sets it up for Claude Desktop. See [MCP.md](
     tap makes a summit. The bass swells the hills, a kick pushes the rings out a step, Flow lets new rings rise
     at the ridge and roll downhill, and busy music roughens the ground (Lines, Spread, Rise, Flow, Pulse, Rough,
     Terrain, Detail, Width)
+  - **Moire**: the stroke is a band of fine lines with a second, nearly identical set laid on top; where they
+    cross, big interference waves appear, and a tiny move of the top set sweeps them through the band, so even
+    quiet music moves it a lot. Patterns: Lines, Rings (offset ring sets: the classic fringes) and Follow (lines
+    that trace the stroke, with beat bands rolling outward). The bass turns or shifts the top set, a kick snaps
+    its scale, busy music makes it shimmer and Drift moves it on its own (Pattern, Size, Spacing, Angle, Drift,
+    Bass, Kick, Shimmer, Weight)
   - **Vector Glitch** (Affect): strokes drawn while it is on glitch on a hit - Tear (vertical rips), Slice
     (sheared bands), Crunch (snapped to a pixel grid), Stutter (jumps) or Mix - on the snare, kick, hats, Change
     or the clock; Amount, Size, Pieces and Hold. It glitches the vector lines, not pixels, so SVG export stays clean

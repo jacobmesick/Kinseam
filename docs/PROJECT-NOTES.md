@@ -158,6 +158,20 @@ their land back. Freeze stops the motion; a frozen map still redraws when its la
 Measured: 10 overlapping strokes, Detail 10, Flow and Rough 100: 9.7 ms a frame (59 fps);
 Detail 6: 6.2 ms.
 
+## Moire (2026-12-11)
+
+Each stroke is a `Band`: a distance-to-stroke grid (samples every 3 px) on a grid of 4-10 px
+(spacing x 1.3: straight lines trace exactly on any grid, so coarse is fine). The bottom set
+is the contour lines (at whole numbers + 0.5) of a field - Lines: distance across the
+stroke's main direction; Rings: distance from its middle; Follow: distance to the stroke -
+traced once per change. The top set is the same field seen through a small move, every frame
+(Lines turn about the middle, Rings shift their centre, Follow stretches its spacing and rolls).
+Pieces are clipped exactly at the band's edge using the distance grid, and drawn as filled
+thin strips (one winding, so overlaps join): stroked pieces each got round caps and cost twice
+as much. Follow starts one gap out from the spine, where the distance grid is too coarse.
+Six bands move at once; older ones keep their last look. Measured: 3 big bands 8.7 ms a
+frame (60 fps); 9 bands, 6 moving, 8.7 ms with the canvas at 75%.
+
 ## Scenes (2026-12-11)
 
 `AlcScenes` saves a look (brush, affects on, colours, every control of the brush, its

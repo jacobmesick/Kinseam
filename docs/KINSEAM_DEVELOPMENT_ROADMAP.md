@@ -238,7 +238,7 @@ New brushes are listed against the families they join, so the gaps show. ✅ = e
 |---|---|---|
 | **Organic** | ✅ Kintsugi, Inchworm, Voronoi Weave, Storm Clouds | **Mycelium**, Frost, Roots |
 | **Fluid / abstract** | ✅ Ink Bleed, Smoke Drift, Harmonic Smoke, Perlin Flow, Flow Field, Topography | Fluid Ribbon |
-| **Geometric / minimal** | ✅ Circuit Trace, Voronoi Shatter, Spin Shapes, Frequency Comb, Mirror/Kaleidoscope, Texture Fill | **Moiré**, Tessellation |
+| **Geometric / minimal** | ✅ Circuit Trace, Voronoi Shatter, Spin Shapes, Frequency Comb, Mirror/Kaleidoscope, Texture Fill, Moiré | Tessellation |
 | **Light** | ✅ Lightning, Glitter, Christmas Lights, Oscilloscope Ribbon, Gradient Trail, Harmonic Stipple | Light Painting |
 | **Glitch** | ✅ Chromatic Aberration (affect), Transient Stamp, GPU Feedback, Vector Glitch (affect) | |
 
@@ -274,7 +274,7 @@ a GPU shader pass in `AlcGpuFx` better than vector brushes.
 | 8 | ✅ v1 **Echo brushes**: built live instead of replay-on-release (up to 2 echoes, live or 1/16–1/2 beat behind, offsets; Session > Echo Brushes..., MCP `echoes`, saved in scenes) | new `AlcEchoes`, `AlcCanvas` pen calls | done 2026-12-11 | Combinations from one gesture |
 | 9 | ✅ v1 **Set bundle** (`.kset`): songs + scenes + MIDI map + modulation + presets + Reactions + music settings + echoes in one file; Session > Save Set... / Open Set..., MCP `sets`; opening backs up first | new `AlcSets`, reload hooks in `AlcMidiMap`, `AlcModulation`, `AlcReactions`, `AlcMusic`, `AlcEchoes` | done 2026-12-11 | A show travels as one item |
 | 10 | ✅ v1 **Topography** (contour map; strokes merge into one range, other strokes lift the land; bass Rise, kick Pulse, Flow, Rough; audio parts need real music) | `modules-2.0/topography` | done 2026-12-11 | Fluid family, strokes that interact |
-| 11 | **Moiré** brush (interference from stacked line sets) | new module | 1–2 | Geometric family |
+| 11 | ✅ v1 **Moiré** (Lines, Rings, Follow; top set moved by Drift, bass, kick, Change; audio parts need real music) | `modules-2.0/moire` | done 2026-12-11 | Geometric family |
 | 12 | **Travel**, **Hush**, **Stroke budget** affects | new modules, `AlcLayerLimit` | 1–2 | Light and minimal behaviours |
 | 13 | Songs recording a scene recall as one action; live stacks (v2) only if echoes earn it | `AlcSongs`, `AlcScenes` | 1 + ? | |
 
