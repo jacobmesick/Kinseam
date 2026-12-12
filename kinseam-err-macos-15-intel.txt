@@ -1,184 +1,134 @@
-Mac OS X Adapter could not talk to EAWT:
-java.lang.IllegalAccessException: class org.alchemy.core.OSXAdapter cannot access class com.apple.eawt.Application (in module java.desktop) because module java.desktop does not export com.apple.eawt to unnamed module @1a052a00
-	at java.base/jdk.internal.reflect.Reflection.newIllegalAccessException(Unknown Source)
-	at java.base/java.lang.reflect.AccessibleObject.checkAccess(Unknown Source)
-	at java.base/java.lang.reflect.Constructor.newInstanceWithCaller(Unknown Source)
-	at java.base/java.lang.reflect.Constructor.newInstance(Unknown Source)
-	at org.alchemy.core.OSXAdapter.setHandler(OSXAdapter.java:133)
-	at org.alchemy.core.OSXAdapter.setQuitHandler(OSXAdapter.java:71)
-	at org.alchemy.core.AlcWindow.registerForMacOSXEvents(AlcWindow.java:670)
-	at org.alchemy.core.AlcWindow.<init>(AlcWindow.java:65)
-	at org.alchemy.core.Alchemy.<init>(Alchemy.java:155)
-	at org.alchemy.core.Alchemy.main(Alchemy.java:310)
-Mac OS X Adapter could not talk to EAWT:
-java.lang.IllegalAccessException: class org.alchemy.core.OSXAdapter cannot access class com.apple.eawt.Application (in module java.desktop) because module java.desktop does not export com.apple.eawt to unnamed module @1a052a00
-	at java.base/jdk.internal.reflect.Reflection.newIllegalAccessException(Unknown Source)
-	at java.base/java.lang.reflect.AccessibleObject.checkAccess(Unknown Source)
-	at java.base/java.lang.reflect.Constructor.newInstanceWithCaller(Unknown Source)
-	at java.base/java.lang.reflect.Constructor.newInstance(Unknown Source)
-	at org.alchemy.core.OSXAdapter.setHandler(OSXAdapter.java:133)
-	at org.alchemy.core.OSXAdapter.setAboutHandler(OSXAdapter.java:78)
-	at org.alchemy.core.AlcWindow.registerForMacOSXEvents(AlcWindow.java:671)
-	at org.alchemy.core.AlcWindow.<init>(AlcWindow.java:65)
-	at org.alchemy.core.Alchemy.<init>(Alchemy.java:155)
-	at org.alchemy.core.Alchemy.main(Alchemy.java:310)
-OSXAdapter could not access the About Menu
-java.lang.NullPointerException: Cannot invoke "Object.getClass()" because "org.alchemy.core.OSXAdapter.macOSXApplication" is null
-	at org.alchemy.core.OSXAdapter.setAboutHandler(OSXAdapter.java:83)
-	at org.alchemy.core.AlcWindow.registerForMacOSXEvents(AlcWindow.java:671)
-	at org.alchemy.core.AlcWindow.<init>(AlcWindow.java:65)
-	at org.alchemy.core.Alchemy.<init>(Alchemy.java:155)
-	at org.alchemy.core.Alchemy.main(Alchemy.java:310)
-Mac OS X Adapter could not talk to EAWT:
-java.lang.IllegalAccessException: class org.alchemy.core.OSXAdapter cannot access class com.apple.eawt.Application (in module java.desktop) because module java.desktop does not export com.apple.eawt to unnamed module @1a052a00
-	at java.base/jdk.internal.reflect.Reflection.newIllegalAccessException(Unknown Source)
-	at java.base/java.lang.reflect.AccessibleObject.checkAccess(Unknown Source)
-	at java.base/java.lang.reflect.Constructor.newInstanceWithCaller(Unknown Source)
-	at java.base/java.lang.reflect.Constructor.newInstance(Unknown Source)
-	at org.alchemy.core.OSXAdapter.setHandler(OSXAdapter.java:133)
-	at org.alchemy.core.OSXAdapter.setPreferencesHandler(OSXAdapter.java:95)
-	at org.alchemy.core.AlcWindow.registerForMacOSXEvents(AlcWindow.java:672)
-	at org.alchemy.core.AlcWindow.<init>(AlcWindow.java:65)
-	at org.alchemy.core.Alchemy.<init>(Alchemy.java:155)
-	at org.alchemy.core.Alchemy.main(Alchemy.java:310)
-OSXAdapter could not access the About Menu
-java.lang.NullPointerException: Cannot invoke "Object.getClass()" because "org.alchemy.core.OSXAdapter.macOSXApplication" is null
-	at org.alchemy.core.OSXAdapter.setPreferencesHandler(OSXAdapter.java:100)
-	at org.alchemy.core.AlcWindow.registerForMacOSXEvents(AlcWindow.java:672)
-	at org.alchemy.core.AlcWindow.<init>(AlcWindow.java:65)
-	at org.alchemy.core.Alchemy.<init>(Alchemy.java:155)
-	at org.alchemy.core.Alchemy.main(Alchemy.java:310)
-Dec 12, 2026 5:47:26 PM org.java.plugin.registry.xml.ManifestParser <init>
-INFO: got SAX parser factory - com.sun.org.apache.xerces.internal.jaxp.SAXParserFactoryImpl@45b4c3a9
-Dec 12, 2026 5:47:26 PM org.java.plugin.registry.xml.PluginRegistryImpl configure
+Dec 12, 2026 6:00:54 PM org.java.plugin.registry.xml.ManifestParser <init>
+INFO: got SAX parser factory - com.sun.org.apache.xerces.internal.jaxp.SAXParserFactoryImpl@5609159b
+Dec 12, 2026 6:00:54 PM org.java.plugin.registry.xml.PluginRegistryImpl configure
 INFO: configured, stopOnError=false, isValidating=true
-Dec 12, 2026 5:47:26 PM org.java.plugin.registry.xml.PluginRegistryImpl register
+Dec 12, 2026 6:00:55 PM org.java.plugin.registry.xml.PluginRegistryImpl register
 INFO: plug-in and fragment descriptors registered - 60
-Dec 12, 2026 5:47:26 PM org.java.plugin.standard.StandardPluginManager activatePlugin
+Dec 12, 2026 6:00:55 PM org.java.plugin.standard.StandardPluginManager activatePlugin
 INFO: plug-in started - org.alchemy.core@1.0.5 (active/total: 1 of 60)
-Dec 12, 2026 5:47:26 PM org.java.plugin.standard.StandardPluginManager activatePlugin
+Dec 12, 2026 6:00:55 PM org.java.plugin.standard.StandardPluginManager activatePlugin
 INFO: plug-in started - org.alchemy.affect.hush@1.0.0 (active/total: 2 of 60)
-Dec 12, 2026 5:47:26 PM org.java.plugin.standard.StandardPluginManager activatePlugin
+Dec 12, 2026 6:00:55 PM org.java.plugin.standard.StandardPluginManager activatePlugin
 INFO: plug-in started - org.alchemy.affect.colorSwitcher@1.0.5 (active/total: 3 of 60)
-Dec 12, 2026 5:47:26 PM org.java.plugin.standard.StandardPluginManager activatePlugin
+Dec 12, 2026 6:00:55 PM org.java.plugin.standard.StandardPluginManager activatePlugin
 INFO: plug-in started - org.alchemy.affect.shapeSwap@1.0.0 (active/total: 4 of 60)
-Dec 12, 2026 5:47:26 PM org.java.plugin.standard.StandardPluginManager activatePlugin
+Dec 12, 2026 6:00:55 PM org.java.plugin.standard.StandardPluginManager activatePlugin
 INFO: plug-in started - org.alchemy.affect.micExpand@1.0.7 (active/total: 5 of 60)
-Dec 12, 2026 5:47:26 PM org.java.plugin.standard.StandardPluginManager activatePlugin
+Dec 12, 2026 6:00:55 PM org.java.plugin.standard.StandardPluginManager activatePlugin
 INFO: plug-in started - org.alchemy.affect.repeat@1.0.6 (active/total: 6 of 60)
-Dec 12, 2026 5:47:26 PM org.java.plugin.standard.StandardPluginManager activatePlugin
+Dec 12, 2026 6:00:55 PM org.java.plugin.standard.StandardPluginManager activatePlugin
 INFO: plug-in started - org.alchemy.affect.mirror@2.0.0 (active/total: 7 of 60)
-Dec 12, 2026 5:47:26 PM org.java.plugin.standard.StandardPluginManager activatePlugin
+Dec 12, 2026 6:00:55 PM org.java.plugin.standard.StandardPluginManager activatePlugin
 INFO: plug-in started - org.alchemy.affect.vectorGlitch@1.0.0 (active/total: 8 of 60)
-Dec 12, 2026 5:47:26 PM org.java.plugin.standard.StandardPluginManager activatePlugin
+Dec 12, 2026 6:00:55 PM org.java.plugin.standard.StandardPluginManager activatePlugin
 INFO: plug-in started - org.alchemy.affect.random@1.0.6 (active/total: 9 of 60)
-Dec 12, 2026 5:47:26 PM org.java.plugin.standard.StandardPluginManager activatePlugin
+Dec 12, 2026 6:00:55 PM org.java.plugin.standard.StandardPluginManager activatePlugin
 INFO: plug-in started - org.alchemy.affect.blindness@1.0.6 (active/total: 10 of 60)
-Dec 12, 2026 5:47:26 PM org.java.plugin.standard.StandardPluginManager activatePlugin
+Dec 12, 2026 6:00:55 PM org.java.plugin.standard.StandardPluginManager activatePlugin
 INFO: plug-in started - org.alchemy.affect.gradient@1.0.1 (active/total: 11 of 60)
-Dec 12, 2026 5:47:26 PM org.java.plugin.standard.StandardPluginManager activatePlugin
+Dec 12, 2026 6:00:55 PM org.java.plugin.standard.StandardPluginManager activatePlugin
 INFO: plug-in started - org.alchemy.affect.strokeBudget@1.0.0 (active/total: 12 of 60)
-Dec 12, 2026 5:47:26 PM org.java.plugin.standard.StandardPluginManager activatePlugin
+Dec 12, 2026 6:00:55 PM org.java.plugin.standard.StandardPluginManager activatePlugin
 INFO: plug-in started - org.alchemy.affect.livingPulse@1.0.0 (active/total: 13 of 60)
-Dec 12, 2026 5:47:26 PM org.java.plugin.standard.StandardPluginManager activatePlugin
+Dec 12, 2026 6:00:55 PM org.java.plugin.standard.StandardPluginManager activatePlugin
 INFO: plug-in started - org.alchemy.affect.limit@1.0.0 (active/total: 14 of 60)
-Dec 12, 2026 5:47:26 PM org.java.plugin.standard.StandardPluginManager activatePlugin
+Dec 12, 2026 6:00:55 PM org.java.plugin.standard.StandardPluginManager activatePlugin
 INFO: plug-in started - org.alchemy.affect.smooth@1.0.0 (active/total: 15 of 60)
-Dec 12, 2026 5:47:26 PM org.java.plugin.standard.StandardPluginManager activatePlugin
+Dec 12, 2026 6:00:55 PM org.java.plugin.standard.StandardPluginManager activatePlugin
 INFO: plug-in started - org.alchemy.affect.travel@1.0.0 (active/total: 16 of 60)
-Dec 12, 2026 5:47:26 PM org.java.plugin.standard.StandardPluginManager activatePlugin
+Dec 12, 2026 6:00:55 PM org.java.plugin.standard.StandardPluginManager activatePlugin
 INFO: plug-in started - org.alchemy.affect.displace@1.0.5 (active/total: 17 of 60)
-Dec 12, 2026 5:47:26 PM org.java.plugin.standard.StandardPluginManager activatePlugin
+Dec 12, 2026 6:00:55 PM org.java.plugin.standard.StandardPluginManager activatePlugin
 INFO: plug-in started - org.alchemy.affect.chromaticAberration@1.0.0 (active/total: 18 of 60)
-Dec 12, 2026 5:47:26 PM org.java.plugin.standard.StandardPluginManager activatePlugin
+Dec 12, 2026 6:00:55 PM org.java.plugin.standard.StandardPluginManager activatePlugin
 INFO: plug-in started - org.alchemy.create.pulseDots@1.0.0 (active/total: 19 of 60)
-Dec 12, 2026 5:47:26 PM org.java.plugin.standard.StandardPluginManager activatePlugin
+Dec 12, 2026 6:00:55 PM org.java.plugin.standard.StandardPluginManager activatePlugin
 INFO: plug-in started - org.alchemy.create.kintsugi@1.0.0 (active/total: 20 of 60)
-Dec 12, 2026 5:47:26 PM org.java.plugin.standard.StandardPluginManager activatePlugin
+Dec 12, 2026 6:00:55 PM org.java.plugin.standard.StandardPluginManager activatePlugin
 INFO: plug-in started - org.alchemy.create.flowField@1.0.0 (active/total: 21 of 60)
-Dec 12, 2026 5:47:26 PM org.java.plugin.standard.StandardPluginManager activatePlugin
+Dec 12, 2026 6:00:55 PM org.java.plugin.standard.StandardPluginManager activatePlugin
 INFO: plug-in started - org.alchemy.create.xShapes@1.0.5 (active/total: 22 of 60)
-Dec 12, 2026 5:47:26 PM org.java.plugin.standard.StandardPluginManager activatePlugin
+Dec 12, 2026 6:00:55 PM org.java.plugin.standard.StandardPluginManager activatePlugin
 INFO: plug-in started - org.alchemy.create.pressureShapes@1.0.1 (active/total: 23 of 60)
-Dec 12, 2026 5:47:26 PM org.java.plugin.standard.StandardPluginManager activatePlugin
+Dec 12, 2026 6:00:55 PM org.java.plugin.standard.StandardPluginManager activatePlugin
 INFO: plug-in started - org.alchemy.create.micShapes@1.0.6 (active/total: 24 of 60)
-Dec 12, 2026 5:47:26 PM org.java.plugin.standard.StandardPluginManager activatePlugin
+Dec 12, 2026 6:00:55 PM org.java.plugin.standard.StandardPluginManager activatePlugin
 INFO: plug-in started - org.alchemy.create.topography@1.0.0 (active/total: 25 of 60)
-Dec 12, 2026 5:47:26 PM org.java.plugin.standard.StandardPluginManager activatePlugin
+Dec 12, 2026 6:00:55 PM org.java.plugin.standard.StandardPluginManager activatePlugin
 INFO: plug-in started - org.alchemy.create.glitter@1.0.0 (active/total: 26 of 60)
-Dec 12, 2026 5:47:26 PM org.java.plugin.standard.StandardPluginManager activatePlugin
+Dec 12, 2026 6:00:55 PM org.java.plugin.standard.StandardPluginManager activatePlugin
 INFO: plug-in started - org.alchemy.create.voronoiWeave@1.0.0 (active/total: 27 of 60)
-Dec 12, 2026 5:47:26 PM org.java.plugin.standard.StandardPluginManager activatePlugin
+Dec 12, 2026 6:00:55 PM org.java.plugin.standard.StandardPluginManager activatePlugin
 INFO: plug-in started - org.alchemy.create.roots@1.0.0 (active/total: 28 of 60)
-Dec 12, 2026 5:47:26 PM org.java.plugin.standard.StandardPluginManager activatePlugin
+Dec 12, 2026 6:00:55 PM org.java.plugin.standard.StandardPluginManager activatePlugin
 INFO: plug-in started - org.alchemy.create.tessellation@1.0.0 (active/total: 29 of 60)
-Dec 12, 2026 5:47:26 PM org.java.plugin.standard.StandardPluginManager activatePlugin
+Dec 12, 2026 6:00:55 PM org.java.plugin.standard.StandardPluginManager activatePlugin
 INFO: plug-in started - org.alchemy.create.transientStamp@1.0.0 (active/total: 30 of 60)
-Dec 12, 2026 5:47:26 PM org.java.plugin.standard.StandardPluginManager activatePlugin
+Dec 12, 2026 6:00:55 PM org.java.plugin.standard.StandardPluginManager activatePlugin
 INFO: plug-in started - org.alchemy.create.scrawlShapes@1.0.4 (active/total: 31 of 60)
-Dec 12, 2026 5:47:26 PM org.java.plugin.standard.StandardPluginManager activatePlugin
+Dec 12, 2026 6:00:55 PM org.java.plugin.standard.StandardPluginManager activatePlugin
 INFO: plug-in started - org.alchemy.create.inchworm@1.0.0 (active/total: 32 of 60)
-Dec 12, 2026 5:47:26 PM org.java.plugin.standard.StandardPluginManager activatePlugin
+Dec 12, 2026 6:00:55 PM org.java.plugin.standard.StandardPluginManager activatePlugin
 INFO: plug-in started - org.alchemy.create.splatterShapes@1.0.0 (active/total: 33 of 60)
-Dec 12, 2026 5:47:26 PM org.java.plugin.standard.StandardPluginManager activatePlugin
+Dec 12, 2026 6:00:55 PM org.java.plugin.standard.StandardPluginManager activatePlugin
 INFO: plug-in started - org.alchemy.create.moire@1.0.0 (active/total: 34 of 60)
-Dec 12, 2026 5:47:26 PM org.java.plugin.standard.StandardPluginManager activatePlugin
+Dec 12, 2026 6:00:55 PM org.java.plugin.standard.StandardPluginManager activatePlugin
 INFO: plug-in started - org.alchemy.create.oscilloscopeRibbon@1.0.0 (active/total: 35 of 60)
-Dec 12, 2026 5:47:26 PM org.java.plugin.standard.StandardPluginManager activatePlugin
+Dec 12, 2026 6:00:55 PM org.java.plugin.standard.StandardPluginManager activatePlugin
 INFO: plug-in started - org.alchemy.create.detachShapes@1.0.4 (active/total: 36 of 60)
-Dec 12, 2026 5:47:26 PM org.java.plugin.standard.StandardPluginManager activatePlugin
+Dec 12, 2026 6:00:55 PM org.java.plugin.standard.StandardPluginManager activatePlugin
 INFO: plug-in started - org.alchemy.create.christmasLights@1.0.0 (active/total: 37 of 60)
-Dec 12, 2026 5:47:26 PM org.java.plugin.standard.StandardPluginManager activatePlugin
+Dec 12, 2026 6:00:55 PM org.java.plugin.standard.StandardPluginManager activatePlugin
 INFO: plug-in started - org.alchemy.create.particleBurst@1.0.0 (active/total: 38 of 60)
-Dec 12, 2026 5:47:26 PM org.java.plugin.standard.StandardPluginManager activatePlugin
+Dec 12, 2026 6:00:55 PM org.java.plugin.standard.StandardPluginManager activatePlugin
 INFO: plug-in started - org.alchemy.create.midiBrush@1.0.0 (active/total: 39 of 60)
-Dec 12, 2026 5:47:26 PM org.java.plugin.standard.StandardPluginManager activatePlugin
+Dec 12, 2026 6:00:55 PM org.java.plugin.standard.StandardPluginManager activatePlugin
 INFO: plug-in started - org.alchemy.create.harmonicSmoke@1.0.0 (active/total: 40 of 60)
-Dec 12, 2026 5:47:26 PM org.java.plugin.standard.StandardPluginManager activatePlugin
+Dec 12, 2026 6:00:55 PM org.java.plugin.standard.StandardPluginManager activatePlugin
 INFO: plug-in started - org.alchemy.create.voronoiShatter@1.0.0 (active/total: 41 of 60)
-Dec 12, 2026 5:47:26 PM org.java.plugin.standard.StandardPluginManager activatePlugin
+Dec 12, 2026 6:00:55 PM org.java.plugin.standard.StandardPluginManager activatePlugin
 INFO: plug-in started - org.alchemy.create.perlinFlow@1.0.0 (active/total: 42 of 60)
-Dec 12, 2026 5:47:26 PM org.java.plugin.standard.StandardPluginManager activatePlugin
+Dec 12, 2026 6:00:55 PM org.java.plugin.standard.StandardPluginManager activatePlugin
 INFO: plug-in started - org.alchemy.create.frequencyComb@1.0.0 (active/total: 43 of 60)
-Dec 12, 2026 5:47:26 PM org.java.plugin.standard.StandardPluginManager activatePlugin
+Dec 12, 2026 6:00:55 PM org.java.plugin.standard.StandardPluginManager activatePlugin
 INFO: plug-in started - org.alchemy.create.smokeDrift@1.0.0 (active/total: 44 of 60)
-Dec 12, 2026 5:47:26 PM org.java.plugin.standard.StandardPluginManager activatePlugin
+Dec 12, 2026 6:00:55 PM org.java.plugin.standard.StandardPluginManager activatePlugin
 INFO: plug-in started - org.alchemy.create.textureFill@1.0.0 (active/total: 45 of 60)
-Dec 12, 2026 5:47:26 PM org.java.plugin.standard.StandardPluginManager activatePlugin
+Dec 12, 2026 6:00:55 PM org.java.plugin.standard.StandardPluginManager activatePlugin
 INFO: plug-in started - org.alchemy.create.circuitTrace@1.0.0 (active/total: 46 of 60)
-Dec 12, 2026 5:47:26 PM org.java.plugin.standard.StandardPluginManager activatePlugin
+Dec 12, 2026 6:00:55 PM org.java.plugin.standard.StandardPluginManager activatePlugin
 INFO: plug-in started - org.alchemy.create.lightPainting@1.0.0 (active/total: 47 of 60)
-Dec 12, 2026 5:47:26 PM org.java.plugin.standard.StandardPluginManager activatePlugin
+Dec 12, 2026 6:00:55 PM org.java.plugin.standard.StandardPluginManager activatePlugin
 INFO: plug-in started - org.alchemy.create.harmonicStipple@1.0.0 (active/total: 48 of 60)
-Dec 12, 2026 5:47:26 PM org.java.plugin.standard.StandardPluginManager activatePlugin
+Dec 12, 2026 6:00:55 PM org.java.plugin.standard.StandardPluginManager activatePlugin
 INFO: plug-in started - org.alchemy.create.gradientTrail@1.0.0 (active/total: 49 of 60)
-Dec 12, 2026 5:47:26 PM org.java.plugin.standard.StandardPluginManager activatePlugin
+Dec 12, 2026 6:00:55 PM org.java.plugin.standard.StandardPluginManager activatePlugin
 INFO: plug-in started - org.alchemy.create.inkBleed@1.0.0 (active/total: 50 of 60)
-Dec 12, 2026 5:47:26 PM org.java.plugin.standard.StandardPluginManager activatePlugin
+Dec 12, 2026 6:00:55 PM org.java.plugin.standard.StandardPluginManager activatePlugin
 INFO: plug-in started - org.alchemy.create.typeShapes@1.0.9 (active/total: 51 of 60)
-Dec 12, 2026 5:47:26 PM org.java.plugin.standard.StandardPluginManager activatePlugin
+Dec 12, 2026 6:00:55 PM org.java.plugin.standard.StandardPluginManager activatePlugin
 INFO: plug-in started - org.alchemy.create.shapes@1.0.11 (active/total: 52 of 60)
-Dec 12, 2026 5:47:26 PM org.java.plugin.standard.StandardPluginManager activatePlugin
+Dec 12, 2026 6:00:55 PM org.java.plugin.standard.StandardPluginManager activatePlugin
 INFO: plug-in started - org.alchemy.create.ribbonShapes@1.0.0 (active/total: 53 of 60)
-Dec 12, 2026 5:47:26 PM org.java.plugin.standard.StandardPluginManager activatePlugin
+Dec 12, 2026 6:00:55 PM org.java.plugin.standard.StandardPluginManager activatePlugin
 INFO: plug-in started - org.alchemy.create.silkRibbon@1.0.0 (active/total: 54 of 60)
-Dec 12, 2026 5:47:26 PM org.java.plugin.standard.StandardPluginManager activatePlugin
+Dec 12, 2026 6:00:55 PM org.java.plugin.standard.StandardPluginManager activatePlugin
 INFO: plug-in started - org.alchemy.create.lightning@1.0.0 (active/total: 55 of 60)
-Dec 12, 2026 5:47:26 PM org.java.plugin.standard.StandardPluginManager activatePlugin
+Dec 12, 2026 6:00:55 PM org.java.plugin.standard.StandardPluginManager activatePlugin
 INFO: plug-in started - org.alchemy.create.spinShapes@1.0.0 (active/total: 56 of 60)
-Dec 12, 2026 5:47:26 PM org.java.plugin.standard.StandardPluginManager activatePlugin
+Dec 12, 2026 6:00:55 PM org.java.plugin.standard.StandardPluginManager activatePlugin
 INFO: plug-in started - org.alchemy.create.speedShapes@1.0.5 (active/total: 57 of 60)
-Dec 12, 2026 5:47:26 PM org.java.plugin.standard.StandardPluginManager activatePlugin
+Dec 12, 2026 6:00:55 PM org.java.plugin.standard.StandardPluginManager activatePlugin
 INFO: plug-in started - org.alchemy.create.frost@1.0.0 (active/total: 58 of 60)
-Dec 12, 2026 5:47:26 PM org.java.plugin.standard.StandardPluginManager activatePlugin
+Dec 12, 2026 6:00:55 PM org.java.plugin.standard.StandardPluginManager activatePlugin
 INFO: plug-in started - org.alchemy.create.mycelium@1.0.0 (active/total: 59 of 60)
-Dec 12, 2026 5:47:26 PM org.java.plugin.standard.StandardPluginManager activatePlugin
+Dec 12, 2026 6:00:55 PM org.java.plugin.standard.StandardPluginManager activatePlugin
 INFO: plug-in started - org.alchemy.create.stormClouds@1.0.0 (active/total: 60 of 60)
-Dec 12, 2026 5:47:26 PM jpen.provider.NativeLibraryLoader$4 run
+Dec 12, 2026 6:00:55 PM jpen.provider.NativeLibraryLoader$4 run
 INFO: loading JPen 2-100213 JNI library: jpen-2-3 ...
-Dec 12, 2026 5:47:26 PM jpen.provider.NativeLibraryLoader$4 logOnFail
+Dec 12, 2026 6:00:55 PM jpen.provider.NativeLibraryLoader$4 logOnFail
 INFO: jpen-2-3 couldn't be loaded
-Dec 12, 2026 5:47:26 PM jpen.provider.NativeLibraryLoader load
+Dec 12, 2026 6:00:55 PM jpen.provider.NativeLibraryLoader load
 INFO: no suitable JNI library found
 WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
 WARNING: sun.misc.Unsafe::objectFieldOffset has been called by org.lwjgl.system.MemoryUtil (file:/Users/runner/work/_temp/k/Kinseam.jar)
