@@ -1488,6 +1488,15 @@ public final class AlcControl {
             f.getParentFile().mkdirs();
             javax.imageio.ImageIO.write(im, "png", f);
             return "Saved a " + im.getWidth() + "x" + im.getHeight() + " PNG to " + f;
+        } else if (act.equals("export_vector")) {
+            boolean pdf = "pdf".equals(str(a, "format", "svg"));
+            File f = inFolder(str(a, "path", "Kinseam " + stamp), folder, pdf ? ".pdf" : ".svg");
+            f.getParentFile().mkdirs();
+            boolean ok = pdf ? Alchemy.session.saveSinglePdf(f) : Alchemy.session.saveSVG(f);
+            if (!ok) {
+                throw new Oops("Couldn't write " + f);
+            }
+            return "Saved the strokes as " + (pdf ? "PDF" : "SVG") + " to " + f;
         }
         List<Object> l = new ArrayList<Object>();
         File[] fs = folder.listFiles();
