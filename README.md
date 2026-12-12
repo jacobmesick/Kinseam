@@ -32,6 +32,7 @@ First-open steps are in [INSTALL.md](INSTALL.md#installing-kinseam-on-a-mac).
 ## New to Kinseam?
 
 Read **[the Kinseam Manual](docs/MANUAL.md)**: from your first stroke to a full show, with pictures.
+Or try the little [web demo](web/) in a browser first.
 
 ## Claude can use Kinseam (MCP)
 

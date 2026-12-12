@@ -496,7 +496,11 @@ Scripts: the scratchpad's `perf/bench.sh` + `load.py` (not in the repo; easy to 
   source behind the canvas, like Spout input on Windows), signing and notarising the app (needs an
   Apple Developer account), Claude Desktop setup from an installer on the Mac (by hand for now),
   pen tablets on the Mac, in-app updates on the Mac.
-- **Web version:** a demo is 2–4 sessions; a full rebuild is 15–25.
+- **Web version:** a first demo 2026-12-12 in `web/` (one page, plain JavaScript and Canvas 2D:
+  Silk Ribbon, Glitter and Pulse Dots look-alikes, two colours, Motion, Freeze, microphone or
+  file input with the five bands and a kick detector; test `tools/tests/web_demo.js` in headless
+  Chromium). Next steps if it grows: publish it on GitHub Pages, port more brushes, move drawing
+  to WebGL/WebGPU, then MIDI (Web MIDI) and scenes. A full rebuild is still 15–25 sessions.
 - **Kinseam Player:** done 2026-12-12 as Session > Player... (see "Player" above). Still open:
   playing a recording in sync with the DJ's recorded mix, and live stream sync. Design proposal
   (not started, needs Jacob's pick): `docs/superpowers/specs/2026-12-12-mix-sync-design.md` -
