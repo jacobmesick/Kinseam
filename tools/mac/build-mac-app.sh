@@ -26,7 +26,8 @@ if [ ! -f "$JRE_CACHE/$JRE_FILE" ]; then
   URL="https://github.com/adoptium/temurin25-binaries/releases/download/$JRE_TAG/$JRE_FILE"
   curl -fsSL -o "$JRE_CACHE/$JRE_FILE.part" "$URL"
   curl -fsSL -o "$JRE_CACHE/$JRE_FILE.sha256.txt" "$URL.sha256.txt"
-  (cd "$JRE_CACHE" && mv "$JRE_FILE.part" "$JRE_FILE" && sha256sum -c "$JRE_FILE.sha256.txt") \
+  SHA="sha256sum"; command -v sha256sum >/dev/null || SHA="shasum -a 256"   # macOS has shasum
+  (cd "$JRE_CACHE" && mv "$JRE_FILE.part" "$JRE_FILE" && $SHA -c "$JRE_FILE.sha256.txt") \
     || { rm -f "$JRE_CACHE/$JRE_FILE"; echo "Java download did not match its checksum"; exit 1; }
 fi
 

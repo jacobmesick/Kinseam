@@ -1,0 +1,70 @@
+name: mac-app
+# Builds the Mac zips on real Macs, opens Kinseam.app and runs its Self-Test.
+# Reports go to the claude/mac-port-ci branch (selftest-<runner>.txt, kinseam-err-<runner>.txt).
+on:
+  push:
+    branches: [claude/mac-port]
+    paths: ['src/**', 'src-java22/**', 'tools/mac/**', 'tools/build-classic-modules.sh', 'modules/**', 'modules-2.0/**', 'lib/**', 'build.sh', 'build-module.sh', '.github/workflows/mac-app.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  app:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-15
+            arch: arm64
+            zip: apple-silicon
+          - os: macos-15-intel
+            arch: x64
+            zip: intel
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '25'
+      - name: Build Kinseam and its modules
+        run: |
+          pip3 install --quiet --break-system-packages pillow || pip3 install --quiet pillow
+          ./build.sh
+          mkdir -p $RUNNER_TEMP/src/modules
+          # the classic brushes (modules/ + src/org/alchemy/create|affect), then modules-2.0, as in the Windows installer
+          tools/build-classic-modules.sh $RUNNER_TEMP/src/modules
+          for d in modules-2.0/*/; do
+            if [ -f "$d/plugin.xml" ]; then ./build-module.sh "$d" $RUNNER_TEMP/src/modules; fi
+          done
+          ls $RUNNER_TEMP/src/modules | wc -l
+          cp -R shapes textures $RUNNER_TEMP/src/
+      - name: Build the Mac app
+        run: tools/mac/build-mac-app.sh $RUNNER_TEMP/src ${{ matrix.arch }} ci
+      - name: Check the zip
+        run: python3 tools/tests/mac_bundle.py dist/Kinseam-ci-mac-${{ matrix.zip }}.zip
+      - name: Open the app and run the Self-Test
+        run: |
+          mkdir -p $RUNNER_TEMP/app && cd $RUNNER_TEMP/app
+          unzip -q $GITHUB_WORKSPACE/dist/Kinseam-ci-mac-${{ matrix.zip }}.zip
+          export KINSEAM_HOME=$RUNNER_TEMP/k
+          ( sleep 180; pkill -f kinseam.selfTestExit ) &
+          set +e
+          Kinseam.app/Contents/MacOS/Kinseam -Dkinseam.selfTestExit=true
+          code=$?
+          echo "exit code $code"
+          cat $KINSEAM_HOME/kinseam-selftest.txt || true
+          [ $code = 0 ]
+      - name: Publish the reports to the claude/mac-port-ci branch
+        if: always()
+        run: |
+          K=$RUNNER_TEMP/k; R=${{ matrix.os }}
+          git clone -q --depth 1 -b claude/mac-port-ci "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" $RUNNER_TEMP/ci
+          cp $K/kinseam-selftest.txt $RUNNER_TEMP/ci/selftest-$R.txt || echo "no report" > $RUNNER_TEMP/ci/selftest-$R.txt
+          cp $K/kinseam-err.txt $RUNNER_TEMP/ci/kinseam-err-$R.txt || true
+          cp $K/kinseam-log.txt $RUNNER_TEMP/ci/kinseam-log-$R.txt || true
+          echo "app built from ${GITHUB_SHA}" > $RUNNER_TEMP/ci/APP-SOURCE-$R.txt
+          cd $RUNNER_TEMP/ci
+          git config user.name "github-actions"; git config user.email "github-actions@users.noreply.github.com"
+          git add -A && git commit -q -m "Mac app self-test on $R from ${GITHUB_SHA}"
+          for i in 1 2 3 4; do git push -q origin HEAD:claude/mac-port-ci && break; git pull -q --rebase origin claude/mac-port-ci; done
