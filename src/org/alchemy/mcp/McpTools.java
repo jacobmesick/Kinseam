@@ -102,7 +102,9 @@ public final class McpTools {
         tool("spout", "Spout / Syphon output", false, false,
                 "Turn the live output to Resolume on or off and set its options: Spout on Windows, Syphon on the Mac ('output' in the result says which). Returns the status. With no arguments, just reports.",
                 "{\"on\":{\"type\":\"boolean\"},\"transparent\":{\"type\":\"boolean\"},\"hd\":{\"type\":\"boolean\",\"description\":\"fixed 1920x1080\"},"
-                + "\"premultiply\":{\"type\":\"boolean\"},\"fps\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":240}}");
+                + "\"premultiply\":{\"type\":\"boolean\"},\"fps\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":240},"
+                + "\"flip\":{\"type\":\"boolean\",\"description\":\"Mac (Syphon) only: turn the picture over for a client that shows it upside down\"},"
+                + "\"ndi\":{\"type\":\"boolean\",\"description\":\"Also send the picture over NDI (needs NDI Tools); ndi_status says how it went\"}}");
         tool("effects", "Screen effects", false, false,
                 "The GPU screen Effects (trails, zoom, spin, drift, hue, glow, blur, pump, kaleidoscope, split, pixel, edges, strobe): "
                 + "turn them on or off, load or save a preset, or change settings by name. Returns every setting and the preset names.",

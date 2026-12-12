@@ -33,6 +33,8 @@ class AlcSpoutPanel extends JDialog {
 
     private final AlcSpout spout = AlcSpout.get();
     private final JLabel status = new JLabel(" ");
+    private final JLabel ndiStatus = new JLabel(" ");
+    private JCheckBox ndiBox;
     private final Timer refresh;
 
     AlcSpoutPanel(java.awt.Frame owner) {
@@ -96,6 +98,45 @@ class AlcSpoutPanel extends JDialog {
         status.setFont(status.getFont().deriveFont(Font.PLAIN, 11f));
         c.gridy = row++;
         p.add(status, c);
+
+        if (Alchemy.OS == AlcConstants.OS_MAC) {
+            final JCheckBox flip = new JCheckBox("Flip vertically (if Resolume shows Kinseam upside down)", spout.isFlip());
+            flip.addActionListener(new ActionListener() {
+
+                public void actionPerformed(ActionEvent e) {
+                    spout.setFlip(flip.isSelected());
+                }
+            });
+            c.gridy = row++;
+            p.add(flip, c);
+        }
+
+        // ---------------- Kinseam: NDI, a second output (network, or apps that take NDI)
+        final AlcNdi ndi = AlcNdi.get();
+        c.gridy = row++;
+        p.add(new javax.swing.JSeparator(), c);
+        ndiBox = new JCheckBox("Also send NDI - to other computers, or apps that take NDI", ndi.isOn());
+        ndiBox.setToolTipText("Sends the same picture over NDI as \"<this computer> (" + AlcSpout.SENDER_NAME
+                + ")\". Uses some processor time while on. Needs the free NDI Tools (ndi.video).");
+        ndiBox.addActionListener(new ActionListener() {
+
+            public void actionPerformed(ActionEvent e) {
+                if (!ndi.setOn(ndiBox.isSelected())) {
+                    ndiBox.setSelected(false);
+                }
+                ndiStatus.setText("NDI: " + ndi.getStatus());
+            }
+        });
+        c.gridy = row++;
+        p.add(ndiBox, c);
+        ndiStatus.setFont(ndiStatus.getFont().deriveFont(Font.PLAIN, 11f));
+        c.gridy = row++;
+        p.add(ndiStatus, c);
+        javax.swing.JLabel tm = new javax.swing.JLabel("NDI\u00AE is a registered trademark of Vizrt NDI AB.");
+        tm.setFont(tm.getFont().deriveFont(Font.PLAIN, 10f));
+        tm.setForeground(java.awt.Color.GRAY);
+        c.gridy = row++;
+        p.add(tm, c);
 
         // Spout input is Windows-only for now (Syphon input on the Mac comes later)
         if (Alchemy.OS != AlcConstants.OS_MAC) {
@@ -192,6 +233,8 @@ class AlcSpoutPanel extends JDialog {
 
             public void actionPerformed(ActionEvent e) {
                 status.setText(AlcSpout.outputName() + ": " + spout.getStatus());
+                ndiStatus.setText("NDI: " + AlcNdi.get().getStatus());
+                ndiBox.setSelected(AlcNdi.get().isOn());
             }
         });
         addWindowListener(new WindowAdapter() {

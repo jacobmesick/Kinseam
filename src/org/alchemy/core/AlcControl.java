@@ -1267,6 +1267,12 @@ public final class AlcControl {
         if (a.get("fps") != null) {
             s.setFps((int) num(a, "fps", 60));
         }
+        if (a.get("flip") != null) {
+            s.setFlip(bool(a, "flip", false));
+        }
+        if (a.get("ndi") != null) {
+            AlcNdi.get().setOn(bool(a, "ndi", false));
+        }
         if (a.get("on") != null) {
             boolean on = bool(a, "on", false);
             AbstractButton b = findButton(Alchemy.window, "Send the canvas live");
@@ -1281,7 +1287,8 @@ public final class AlcControl {
             }
         }
         return Json.obj("on", s.isOn(), "status", s.getStatus(), "transparent", s.isTransparent(), "hd_1920x1080", s.isHd(),
-                "premultiply", s.isPremultiply(), "fps", s.getFps(), "source_name", "Kinseam", "output", AlcSpout.outputName());
+                "premultiply", s.isPremultiply(), "fps", s.getFps(), "source_name", "Kinseam", "output", AlcSpout.outputName(),
+                "flip", s.isFlip(), "ndi", AlcNdi.get().isOn(), "ndi_status", AlcNdi.get().getStatus(), "frames_flowing", s.isPumping());
     }
 
     static AbstractButton findButton(Container root, String tipStart) {

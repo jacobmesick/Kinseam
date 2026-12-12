@@ -74,11 +74,18 @@ public final class AlcSpout {
         return ndi != null;
     }
 
+    /** True while frames are being prepared for an output (Spout/Syphon or NDI) */
+    public boolean isPumping() {
+        return timer != null || clocked;
+    }
+
     private final Preferences prefs = Preferences.userRoot().node("org/alchemy/spout");
     private int fps;
     private boolean transparent;
     private boolean hd;
     private boolean premultiply;
+    /** Syphon only: turn the picture over for a client that shows it upside down */
+    private boolean flip;
 
     private long sender = 0;
     private Timer timer;
@@ -114,6 +121,7 @@ public final class AlcSpout {
         transparent = prefs.getBoolean("transparent", true);   // Kinseam: send only the drawing unless told otherwise (as Alchemy 2.0 did)
         hd = prefs.getBoolean("hd", false);
         premultiply = prefs.getBoolean("premultiply", true);
+        flip = prefs.getBoolean("flip", false);
         Runtime.getRuntime().addShutdownHook(new Thread() {
 
             @Override
@@ -165,6 +173,9 @@ public final class AlcSpout {
         if (sender == 0) {
             status = platformCreateError();
             return false;
+        }
+        if (mac() && !DRY_RUN && flip) {
+            SyphonBridge.setFlip(sender, true);
         }
         updatePump();
         status = "Sending \"" + SENDER_NAME + "\"";
@@ -313,6 +324,18 @@ public final class AlcSpout {
     public void setHd(boolean on) {
         hd = on;
         prefs.putBoolean("hd", on);
+    }
+
+    public boolean isFlip() {
+        return flip;
+    }
+
+    public void setFlip(boolean on) {
+        flip = on;
+        prefs.putBoolean("flip", on);
+        if (sender != 0 && mac() && !DRY_RUN) {
+            SyphonBridge.setFlip(sender, on);
+        }
     }
 
     public boolean isPremultiply() {

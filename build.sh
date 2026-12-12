@@ -20,6 +20,12 @@ if ! javac --release 8 -nowarn -encoding ISO-8859-1 -cp "$CP" -d "$OUT/classes" 
     grep -v 'Picked up' "$OUT/javac.log"; echo "BUILD FAILED"; exit 1
 fi
 
+# 1b. NDI output: Java 22+ code (foreign-function API), compiled on its own so the core stays Java 8
+if ! javac --release 22 -nowarn -encoding ISO-8859-1 -cp "$OUT/classes" -d "$OUT/classes" \
+    $(find src-java22 -name '*.java') > "$OUT/javac22.log" 2>&1; then
+    grep -v 'Picked up' "$OUT/javac22.log"; echo "BUILD FAILED (src-java22 needs a JDK 22 or newer)"; exit 1
+fi
+
 # 2. Resources: translations and images
 cp src/org/alchemy/core/*.properties "$OUT/classes/org/alchemy/core/"
 mkdir -p "$OUT/classes/org/alchemy/data" && cp -r src/org/alchemy/data/. "$OUT/classes/org/alchemy/data/"
