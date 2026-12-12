@@ -1,0 +1,10 @@
+name: mac
+on:
+  push:
+    branches: [claude/mac-port]
+  workflow_dispatch:
+jobs:
+  probe:
+    runs-on: macos-14
+    steps:
+      - run: uname -a; sw_vers; system_profiler SPDisplaysDataType | head -20
