@@ -64,6 +64,9 @@ public final class SyphonBridge {
 
     public static native void rename(long handle, String serverName);
 
+    /** Turn the picture upside down for clients that show it the wrong way up */
+    public static native void setFlip(long handle, boolean flip);
+
     public static native void release(long handle);
 
     /** The last error, in plain words (empty if none) */

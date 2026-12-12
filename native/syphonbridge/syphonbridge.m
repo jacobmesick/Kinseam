@@ -3,6 +3,11 @@
 // we publish them as a Syphon server. Metal when the Mac has a Metal device, otherwise an
 // OpenGL server on our own windowless context. Part of Kinseam. GPL v3.
 //
+// Orientation: Syphon's IOSurfaces follow OpenGL, the convention every OpenGL server and
+// client has used since Syphon began (bottom row first in memory). Our pixels arrive top row
+// first, so both paths publish flipped: the Metal server then looks exactly like an OpenGL
+// one to every client.
+//
 // Syphon discovery runs on distributed notifications that arrive on the main run loop, so
 // servers are created, renamed and released on the main thread (AppKit's, which AWT runs).
 // Frames are published from the calling thread.
@@ -42,6 +47,8 @@ static void onMain(dispatch_block_t b) {
 @property (assign) GLuint glTex;
 @property (assign) int w;
 @property (assign) int h;
+/** The person's "flip vertically" switch (for a client that shows the picture upside down) */
+@property (assign) BOOL flip;
 @end
 
 @implementation KinseamSyphon
@@ -133,7 +140,7 @@ int sb_send(long handle, const uint32_t *argb, int w, int h) {
             }
             [s.texture replaceRegion:MTLRegionMake2D(0, 0, w, h) mipmapLevel:0 withBytes:argb bytesPerRow:(NSUInteger) w * 4];
             id<MTLCommandBuffer> cb = [s.queue commandBuffer];
-            [s.metal publishFrameTexture:s.texture onCommandBuffer:cb imageRegion:NSMakeRect(0, 0, w, h) flipped:NO];
+            [s.metal publishFrameTexture:s.texture onCommandBuffer:cb imageRegion:NSMakeRect(0, 0, w, h) flipped:!s.flip];
             [cb commit];
             [cb waitUntilCompleted];   // the texture is rewritten next frame
             return 1;
@@ -160,7 +167,7 @@ int sb_send(long handle, const uint32_t *argb, int w, int h) {
             glBindTexture(GL_TEXTURE_2D, 0);
             // our rows run top-down, OpenGL's bottom-up: publish flipped
             [s.gl publishFrameTexture:tex textureTarget:GL_TEXTURE_2D imageRegion:NSMakeRect(0, 0, w, h)
-                    textureDimensions:NSMakeSize(w, h) flipped:YES];
+                    textureDimensions:NSMakeSize(w, h) flipped:!s.flip];
             glFlush();
             GLenum err = glGetError();
             CGLSetCurrentContext(prev);
@@ -172,6 +179,12 @@ int sb_send(long handle, const uint32_t *argb, int w, int h) {
         }
         setError(@"Syphon server is closed");
         return 0;
+    }
+}
+
+void sb_set_flip(long handle, int flip) {
+    if (handle != 0) {
+        ((__bridge KinseamSyphon *) (void *) handle).flip = flip != 0;
     }
 }
 
@@ -275,6 +288,10 @@ JNIEXPORT void JNICALL Java_org_alchemy_spout_SyphonBridge_rename(JNIEnv *env, j
 
 JNIEXPORT void JNICALL Java_org_alchemy_spout_SyphonBridge_release(JNIEnv *env, jclass cls, jlong handle) {
     sb_release((long) handle);
+}
+
+JNIEXPORT void JNICALL Java_org_alchemy_spout_SyphonBridge_setFlip(JNIEnv *env, jclass cls, jlong handle, jboolean flip) {
+    sb_set_flip((long) handle, flip == JNI_TRUE);
 }
 
 JNIEXPORT jstring JNICALL Java_org_alchemy_spout_SyphonBridge_lastError(JNIEnv *env, jclass cls) {

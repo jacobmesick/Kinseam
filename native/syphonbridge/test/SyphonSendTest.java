@@ -1,7 +1,8 @@
 import org.alchemy.spout.SyphonBridge;
 
 /** CI helper: publishes a 64x32 test frame as Syphon server "KinseamTest" for 25 s
- *  (pixel (10,5) = 0xFF3366CC, the rest transparent), with AWT running as in Kinseam. */
+ *  (pixel (10,5) = 0xFF3366CC, the rest transparent), with AWT running as in Kinseam.
+ *  Argument "flip": the person's Flip vertically switch is on. */
 public class SyphonSendTest {
     public static void main(String[] args) throws Exception {
         java.awt.Toolkit.getDefaultToolkit();   // starts AppKit's main loop, as Kinseam's window does
@@ -18,7 +19,10 @@ public class SyphonSendTest {
             System.out.println("SEND FAIL create: " + SyphonBridge.lastError());
             System.exit(1);
         }
-        System.out.println("SEND started mode=" + SyphonBridge.mode(h[0]));
+        if (args.length > 0 && args[0].equals("flip")) {
+            SyphonBridge.setFlip(h[0], true);
+        }
+        System.out.println("SEND started mode=" + SyphonBridge.mode(h[0]) + (args.length > 0 ? " " + args[0] : ""));
         int w = 64, ht = 32;
         int[] px = new int[w * ht];
         px[5 * w + 10] = 0xFF3366CC;

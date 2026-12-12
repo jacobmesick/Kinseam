@@ -1,8 +1,11 @@
 // roundtrip - Syphon client used by CI to check libsyphonbridge.dylib.
-// Usage: roundtrip <server-name> <metal|opengl>
+// Usage: roundtrip <server-name> <metal|opengl> <up|down>
 // Finds the named server (within 10 s), receives one frame (within 5 s) and checks
-// that it is 64x32 with pixel (10,5) = ARGB 0xFF3366CC (top-left origin) and
-// pixel (40,20) transparent. Prints "ROUNDTRIP OK ..." or "ROUNDTRIP FAIL ...".
+// that it is 64x32 with the test pixel ARGB 0xFF3366CC at (10,5) seen upright ("up", top-left
+// origin in the client's own convention) or at (10,26) ("down"), and pixel (40,20) transparent.
+// Prints "ROUNDTRIP OK ..." or "ROUNDTRIP FAIL ...".
+// Syphon's IOSurfaces follow OpenGL: an OpenGL client sees an upright server "up" and the raw
+// Metal client sees it "down" (Metal apps flip it themselves).
 #import <Foundation/Foundation.h>
 #import <Metal/Metal.h>
 #import <OpenGL/OpenGL.h>
@@ -13,6 +16,8 @@ static int fail(NSString *why) { printf("ROUNDTRIP FAIL %s\n", why.UTF8String); 
 
 static BOOL near(int a, int b) { return abs(a - b) <= 2; }
 
+static int testRow = 5;
+
 // px: BGRA bytes, top-left origin, w*4 stride
 static int check(const unsigned char *px, int w, int h, const char *mode) {
     long lit = 0; int fx = -1, fy = -1;
@@ -22,10 +27,10 @@ static int check(const unsigned char *px, int w, int h, const char *mode) {
     }
     printf("client=%s size=%dx%d non-empty pixels=%ld first at (%d,%d)\n", mode, w, h, lit, fx, fy);
     if (w != 64 || h != 32) return fail([NSString stringWithFormat:@"size %dx%d, wanted 64x32", w, h]);
-    const unsigned char *p = px + (5 * w + 10) * 4;
+    const unsigned char *p = px + (testRow * w + 10) * 4;
     if (!(near(p[0], 0xCC) && near(p[1], 0x66) && near(p[2], 0x33) && p[3] == 0xFF))
-        return fail([NSString stringWithFormat:@"pixel (10,5) = B%02X G%02X R%02X A%02X, wanted B CC G 66 R 33 A FF",
-                     p[0], p[1], p[2], p[3]]);
+        return fail([NSString stringWithFormat:@"pixel (10,%d) = B%02X G%02X R%02X A%02X, wanted B CC G 66 R 33 A FF",
+                     testRow, p[0], p[1], p[2], p[3]]);
     const unsigned char *q = px + (20 * w + 40) * 4;
     if (q[3] != 0) return fail([NSString stringWithFormat:@"pixel (40,20) alpha %02X, wanted 00", q[3]]);
     printf("ROUNDTRIP OK client=%s size=%dx%d\n", mode, w, h);
@@ -34,7 +39,8 @@ static int check(const unsigned char *px, int w, int h, const char *mode) {
 
 int main(int argc, const char *argv[]) {
     @autoreleasepool {
-        if (argc < 3) return fail(@"usage: roundtrip <name> <metal|opengl>");
+        if (argc < 4) return fail(@"usage: roundtrip <name> <metal|opengl> <up|down>");
+        testRow = strcmp(argv[3], "down") == 0 ? 32 - 1 - 5 : 5;
         NSString *name = [NSString stringWithUTF8String:argv[1]];
         BOOL metal = strcmp(argv[2], "metal") == 0;
         NSDictionary *desc = nil;
