@@ -40,8 +40,9 @@ final class FrostMath {
     }
 
     /**
-     * Plan a needle and its branches: at two points along it, a pair of branches at +-60
-     * degrees, shorter and thinner, down to maxDepth levels. Stops at cap needles.
+     * Plan a needle and its branches: pairs of branches at +-60 degrees (two pairs on the
+     * main needle, one on the others), shorter and thinner, down to maxDepth levels. Stops
+     * at cap needles.
      */
     static void plan(List<Needle> out, Random r, double x, double y, double angle, double len, double halfW,
             int maxDepth, double start, int cap) {
@@ -68,7 +69,9 @@ final class FrostMath {
         if (depth >= maxDepth) {
             return;
         }
-        double[] at = {0.3 + r.nextDouble() * 0.1, 0.6 + r.nextDouble() * 0.1};
+        // the main needle branches at two points, every other needle at one
+        double[] at = depth == 0 ? new double[]{0.3 + r.nextDouble() * 0.1, 0.6 + r.nextDouble() * 0.1}
+                : new double[]{0.4 + r.nextDouble() * 0.15};
         for (double f : at) {
             double bx = x + Math.cos(angle) * len * f, by = y + Math.sin(angle) * len * f;
             for (int side = -1; side <= 1; side += 2) {

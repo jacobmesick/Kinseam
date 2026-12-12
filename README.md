@@ -84,6 +84,11 @@ computer can connect. The installer sets it up for Claude Desktop. See [MCP.md](
     A kick surges the flow and swells the band, the bass makes it breathe, busy music stirs the phase and hats
     make a few strands flare. When the music stops it slows to a gentle drift and stays where it is (Colours,
     Strands, Width, Phase, Weave, Flow, Kick, Bass, Sparkle)
+  - **Frost**: ice crystals grow out of the stroke - needles on a six-fold lattice, branching at 60 degrees,
+    joined along the stroke like frost along a crack; a tap grows a snowflake. The bass and busy music make it
+    grow in spurts, hats twinkle glints on the needle tips and a kick flashes a burst of them. Frost forms in
+    stillness: in silence it keeps growing slowly until it is complete, then holds still (Colours - Ice by
+    default -, Reach, Density, Branches, Grow, Bass, Glint, Shimmer)
   - **Vector Glitch** (Affect): strokes drawn while it is on glitch on a hit - Tear (vertical rips), Slice
     (sheared bands), Crunch (snapped to a pixel grid), Stutter (jumps) or Mix - on the snare, kick, hats, Change
     or the clock; Amount, Size, Pieces and Hold. It glitches the vector lines, not pixels, so SVG export stays clean

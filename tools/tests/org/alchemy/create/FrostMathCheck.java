@@ -33,10 +33,11 @@ public class FrostMathCheck {
         need(t.length == 3, "a needle is a triangle");
         need(Math.abs(t[2][0] - 60) < 1e-9 && Math.abs(t[2][1] - 20) < 1e-9, "tip at the length");
         need(Math.abs(Math.abs(t[0][1] - t[1][1]) - 4) < 1e-9 && Math.abs(t[0][0] - 10) < 1e-9, "base is 2 x half width");
-        // planning: one main needle, two levels of branches = 1 + 4 + 16
+        // planning: one main needle, two levels of branches = 1 + 4 + 8 (the main branches at
+        // two points, every other needle at one)
         List<FrostMath.Needle> out = new ArrayList<FrostMath.Needle>();
         FrostMath.plan(out, new Random(7), 100, 100, sixty, 80, 1.6, 2, 0, 800);
-        need(out.size() == 21, "main + 4 + 16 needles: " + out.size());
+        need(out.size() == 13, "main + 4 + 8 needles: " + out.size());
         FrostMath.Needle main = out.get(0);
         need(main.depth == 0 && main.start == 0, "main first, starting at once");
         int kids = 0;
@@ -56,11 +57,11 @@ public class FrostMathCheck {
         // seeded: the same plan twice
         List<FrostMath.Needle> again = new ArrayList<FrostMath.Needle>();
         FrostMath.plan(again, new Random(7), 100, 100, sixty, 80, 1.6, 2, 0, 800);
-        need(again.get(20).maxLen == out.get(20).maxLen && again.get(13).angle == out.get(13).angle, "same seed, same frost");
+        need(again.get(12).maxLen == out.get(12).maxLen && again.get(11).angle == out.get(11).angle, "same seed, same frost");
         // the cap
         List<FrostMath.Needle> capped = new ArrayList<FrostMath.Needle>();
-        FrostMath.plan(capped, new Random(7), 0, 0, 0, 80, 1.6, 3, 0, 30);
-        need(capped.size() == 30, "plan stops at the cap: " + capped.size());
+        FrostMath.plan(capped, new Random(7), 0, 0, 0, 80, 1.6, 3, 0, 20);
+        need(capped.size() == 20, "plan stops at the cap: " + capped.size());
         // growth
         need(FrostMath.grown(main, -5) == 0 && FrostMath.grown(main, main.maxLen + 10) == main.maxLen
                 && Math.abs(FrostMath.grown(main, 12) - 12) < 1e-9, "growth clamps to 0..length");

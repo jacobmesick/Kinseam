@@ -20,6 +20,7 @@ New brushes for Kinseam. Build one with:
 | perlinFlow | Create | Streamlines through drifting Perlin currents; Drift with the music, kicks swing the field, bass lengthens lines |
 | harmonicStipple | Create | Stippled shading that builds with the music: bass big dots, mids medium, hats fine grain that twinkles |
 | chromaticAberration | Affect | Strokes from any brush split into two coloured ghosts with the level and snares; colours follow pitch (or red/cyan) |
+| frost | Create | Ice crystals grow out of the stroke on a six-fold lattice (a tap grows a snowflake); bass and Change grow it in spurts, hats and kicks glint on the tips; keeps forming slowly in silence |
 | frequencyComb | Create | A live spectrum analyser bent along your stroke (bass to treble); Teeth or filled Skyline, Mirror, Tilt; baked by Freeze |
 | mirror | Affect | Original Mirror (Horizontal, Vertical, both = four-way) plus Kaleidoscope: 2-12 segments around the centre, Reflect inside each; Move sets the centre |
 | livingPulse | Affect | Every stroke drawn while it is on (any brush) breathes with the music: Swell, Kick, Wobble, Flicker, Stagger; baked by Freeze |
