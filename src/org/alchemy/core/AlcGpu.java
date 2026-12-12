@@ -58,7 +58,19 @@ public final class AlcGpu implements AlcConstants {
 
     private static final Preferences PREFS = Preferences.userRoot().node("org/alchemy/gpu");
     /** Off until switched on in Performance */
-    private static volatile boolean wanted = PREFS.getBoolean("enabled", false);
+    private static volatile boolean wanted = startWanted();
+
+    /** The saved switch, unless -Dkinseam.gpu=true or false says otherwise (used by tests). */
+    private static boolean startWanted() {
+        String o = System.getProperty("kinseam.gpu");
+        if ("true".equalsIgnoreCase(o)) {
+            return true;
+        }
+        if ("false".equalsIgnoreCase(o)) {
+            return false;
+        }
+        return PREFS.getBoolean("enabled", false);
+    }
     /** Smoothing samples asked for (the card may offer fewer) */
     private static volatile int samplesWanted = PREFS.getInt("samples", 8);
     /** Set when the graphics card cannot be used at all this run */
@@ -308,6 +320,47 @@ public final class AlcGpu implements AlcConstants {
         }
 
         private Engine() {
+            if (Alchemy.OS == OS_MAC) {
+                macContext();
+            } else {
+                glfwContext();
+            }
+            setUp();
+        }
+
+        /**
+         * On the Mac a GLFW window must live on the main thread, which AWT owns.
+         * A bare CGL context needs no window and works from this engine's own thread.
+         */
+        private void macContext() {
+            org.lwjgl.PointerBuffer pix = org.lwjgl.PointerBuffer.allocateDirect(1);
+            int[] count = new int[1];
+            int[] attrs = {
+                org.lwjgl.opengl.CGL.kCGLPFAOpenGLProfile, org.lwjgl.opengl.CGL.kCGLOGLPVersion_3_2_Core,
+                org.lwjgl.opengl.CGL.kCGLPFAColorSize, 24,
+                org.lwjgl.opengl.CGL.kCGLPFAAlphaSize, 8,
+                org.lwjgl.opengl.CGL.kCGLPFAAllowOfflineRenderers,
+                org.lwjgl.opengl.CGL.kCGLPFAAccelerated,
+                0};
+            int err = org.lwjgl.opengl.CGL.CGLChoosePixelFormat(attrs, pix, count);
+            if (err != org.lwjgl.opengl.CGL.kCGLNoError || pix.get(0) == MemoryUtil.NULL) {
+                // try again without asking for a hardware renderer
+                attrs[attrs.length - 2] = 0;
+                err = org.lwjgl.opengl.CGL.CGLChoosePixelFormat(attrs, pix, count);
+            }
+            if (err != org.lwjgl.opengl.CGL.kCGLNoError || pix.get(0) == MemoryUtil.NULL) {
+                throw new IllegalStateException("this Mac has no OpenGL 3.2 (CGL error " + err + ")");
+            }
+            org.lwjgl.PointerBuffer ctx = org.lwjgl.PointerBuffer.allocateDirect(1);
+            err = org.lwjgl.opengl.CGL.CGLCreateContext(pix.get(0), MemoryUtil.NULL, ctx);
+            org.lwjgl.opengl.CGL.CGLDestroyPixelFormat(pix.get(0));
+            if (err != org.lwjgl.opengl.CGL.kCGLNoError || ctx.get(0) == MemoryUtil.NULL) {
+                throw new IllegalStateException("OpenGL could not start (CGL error " + err + ")");
+            }
+            org.lwjgl.opengl.CGL.CGLSetCurrentContext(ctx.get(0));
+        }
+
+        private void glfwContext() {
             GLFW.glfwSetErrorCallback(new org.lwjgl.glfw.GLFWErrorCallback() {
 
                 public void invoke(int error, long description) {
@@ -328,6 +381,9 @@ public final class AlcGpu implements AlcConstants {
                 throw new IllegalStateException("this graphics card has no OpenGL 3.3");
             }
             GLFW.glfwMakeContextCurrent(window);
+        }
+
+        private void setUp() {
             GL.createCapabilities();
             maxSamples = glGetInteger(GL_MAX_SAMPLES);
             buildProgram();

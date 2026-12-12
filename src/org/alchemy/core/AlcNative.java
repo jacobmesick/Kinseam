@@ -26,8 +26,21 @@ package org.alchemy.core;
 public class AlcNative {
 
     
-    static{ System.loadLibrary("AlcNative"); }
-	
+    private static Boolean loaded;
+
+    /** True when the old Mac helper library is there (it is not shipped; full screen works without it). */
+    static synchronized boolean available() {
+        if (loaded == null) {
+            try {
+                System.loadLibrary("AlcNative");
+                loaded = Boolean.TRUE;
+            } catch (Throwable t) {
+                loaded = Boolean.FALSE;
+            }
+        }
+        return loaded.booleanValue();
+    }
+
     public static native void setMenubarVisible(boolean arg);
 
 }

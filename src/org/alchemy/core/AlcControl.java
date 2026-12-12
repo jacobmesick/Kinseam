@@ -1274,13 +1274,9 @@ public final class AlcControl {
             AlcNdi.get().setOn(bool(a, "ndi", false));
         }
         if (a.get("on") != null) {
-            boolean on = bool(a, "on", false);
-            AbstractButton b = findButton(Alchemy.window, "Send the canvas live");
-            if (b != null) {
-                if (b.isSelected() != on) {
-                    b.doClick(0);   // the toolbar button, so it shows the right state
-                }
-            } else if (on) {
+            // Start/stop directly (the toolbar button and the Player's pad follow AlcSpout's listener).
+            // Clicking the button would show a warning dialog on failure and hold this call.
+            if (bool(a, "on", false)) {
                 s.start();
             } else {
                 s.stop();

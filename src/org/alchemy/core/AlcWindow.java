@@ -257,7 +257,7 @@ public class AlcWindow extends JFrame implements AlcConstants, WindowStateListen
                 //setAlwaysOnTop(false);
 
                 // Turn off the menubar if this is OSX and it is the primary monitor
-                if (Alchemy.OS == OS_MAC && bounds.x == 0 && bounds.y == 0) {
+                if (Alchemy.OS == OS_MAC && bounds.x == 0 && bounds.y == 0 && AlcNative.available()) {
                     AlcNative.setMenubarVisible(true);
                 }
 
@@ -311,7 +311,7 @@ public class AlcWindow extends JFrame implements AlcConstants, WindowStateListen
                     this.dispose();
 
                     // Turn off the menubar if on OSX and this is the primary monitor
-                    if (Alchemy.OS == OS_MAC && bounds.x == 0 && bounds.y == 0) {
+                    if (Alchemy.OS == OS_MAC && bounds.x == 0 && bounds.y == 0 && AlcNative.available()) {
                         AlcNative.setMenubarVisible(false);
                     }
 

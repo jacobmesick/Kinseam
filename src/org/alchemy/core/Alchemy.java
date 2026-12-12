@@ -275,7 +275,8 @@ public class Alchemy implements AlcConstants {
                 System.setProperty("apple.laf.useScreenMenuBar", "true");
                 //System.setProperty("apple.awt.draggableWindowBackground", "true");
                 //System.setProperty("com.apple.mrj.application.growbox.intrudes","false");
-                UIManager.setLookAndFeel("ch.randelshofer.quaqua.QuaquaLookAndFeel");
+                // The Mac's own look (Aqua). Quaqua is long gone and is not shipped.
+                UIManager.setLookAndFeel(UIManager.getSystemLookAndFeelClassName());
 
                 String css = "<head>" +
                         "<style type=\"text/css\">" +
