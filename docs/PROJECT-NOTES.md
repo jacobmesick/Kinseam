@@ -487,7 +487,9 @@ Scripts: the scratchpad's `perf/bench.sh` + `load.py` (not in the repo; easy to 
 - **Right-click to change the second colour:** done 2026-12-12 (see "Two colours" above).
 - **Performance profiling and ZGC:** done 2026-12-12 (see "Performance profiling and ZGC" above).
   Left: the Mac CDS trim, profiling the GPU renderer on a Windows machine with a graphics card.
-- **Full beginner manual:** 3–4 sessions.
+- **Full beginner manual:** first full draft 2026-12-12, `docs/MANUAL.md` (16 chapters) with
+  screenshots in `docs/manual/` (taken on the Linux test box: no Spout button there). Left: Windows
+  and Mac screenshots (Spout/Syphon buttons and options), a picture per brush, a printable PDF.
 - **Motion button:** done 2026-12-12 (see "Motion v2" above). Ideas left: per-style MIDI pads, Motion
   as a modulation target.
 - **Mac port:** done 2026-12-12 (see "Mac and NDI" above). Still open: Syphon *input* (a Syphon

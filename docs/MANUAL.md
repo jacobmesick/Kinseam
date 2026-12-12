@@ -1,0 +1,373 @@
+# The Kinseam Manual
+
+*For people who have never used Kinseam (or Alchemy) before.*
+
+Kinseam is a drawing instrument for live visuals. You draw with a pen or mouse, and the strokes
+come alive with the music: they pulse on the kick, shimmer with the hi-hats, swell with the bass.
+The picture goes out live to Resolume, OBS or a projector. You can also save shows, play back
+what you drew in time with a song, and let Claude help.
+
+This manual starts with your first stroke and ends with a full show. Read the first four chapters
+in order; after that, jump to whatever you need.
+
+1. [Install and first start](#1-install-and-first-start)
+2. [The window](#2-the-window)
+3. [Your first drawing](#3-your-first-drawing)
+4. [Colours](#4-colours)
+5. [Brushes and Affects](#5-brushes-and-affects)
+6. [Letting Kinseam hear the music](#6-letting-kinseam-hear-the-music)
+7. [Making the picture move](#7-making-the-picture-move)
+8. [Sending the picture out (Spout, Syphon, NDI)](#8-sending-the-picture-out)
+9. [A MIDI controller](#9-a-midi-controller)
+10. [Getting ready for a show](#10-getting-ready-for-a-show)
+11. [Saving, exporting and the session tools](#11-saving-exporting-and-the-session-tools)
+12. [Claude](#12-claude)
+13. [Keeping it fast](#13-keeping-it-fast)
+14. [When something goes wrong](#14-when-something-goes-wrong)
+15. [Keyboard shortcuts](#15-keyboard-shortcuts)
+16. [Words used in Kinseam](#16-words-used-in-kinseam)
+
+---
+
+## 1. Install and first start
+
+- **Windows:** download `Kinseam-Setup-<version>.exe` from the
+  [Releases page](https://github.com/jacobmesick/Kinseam/releases) and run it. It brings its own
+  Java, so there is nothing else to install. Start Kinseam from the Start menu or the desktop icon.
+- **Mac:** download the `.dmg` for your Mac (*apple-silicon* for M1 and later, *intel* for older
+  Macs), open it and drag **Kinseam** onto **Applications**. The first time, right-click Kinseam
+  and choose **Open** (it isn't signed by Apple yet).
+
+Step-by-step pictures, updating and uninstalling are in [INSTALL.md](../INSTALL.md).
+
+The first time a new version starts on the Mac, it runs a **Self-Test** to check the graphics card,
+Syphon, the music input and MIDI. On Windows you can run it any time from
+**Help > Kinseam Self-Test...**.
+
+## 2. The window
+
+![The Kinseam window](manual/main.png)
+
+From left to right:
+
+- **The Audio panel** (left). What Kinseam hears: the music input, the tempo and the five
+  frequency bands (Bass, Kick, Snare, Hat, Highs). More in [chapter 6](#6-letting-kinseam-hear-the-music).
+  Close it with the **Audio** button when you need the room.
+- **The toolbar** (top). From left to right: **Audio**, **Freeze**, **Performance**, **Effects**,
+  **Shape**, **Auto**, **Motion**, **Songs**, **Spout** (or **Syphon** on the Mac) and **Clear**.
+  Above it, a small read-out shows the BPM, frames per second, how long a frame takes, how many
+  strokes there are and how much memory is in use. Press **Space** to hide or show the toolbars,
+  and **Tab** to swap the toolbar for the colour bar.
+- **The canvas** (middle). This is the picture that goes out to Resolume. Its size is under
+  **View > Canvas Size**; *Fit Window* fills the window, or pick 1920 x 1080 to match a projector.
+- **The colour bar** (bottom). Your colour, your second colour and the palette. More in
+  [chapter 4](#4-colours).
+- **The Brushes panel** (right). Every brush as a picture. Click one to draw with it. Under it,
+  **Preview** plays the brush on a loop, **Stroke** has Style, Over and Line Weight, and
+  **Properties** holds the brush's own settings. Press **K** to open or close it.
+
+Almost every button has a tooltip: rest the mouse on it to see what it does. Many have options
+on a **right-click**.
+
+## 3. Your first drawing
+
+1. Click a brush in the Brushes panel. *Silk Ribbon* or *Glitter* are good first choices.
+2. Draw on the canvas: press, drag, let go. That is one **stroke**.
+3. Draw a few more. Try drawing fast and slow: many brushes react to your speed.
+4. Made a mistake? **Ctrl+Z** (Cmd+Z on the Mac) undoes it. **Ctrl+Shift+Z** or **Ctrl+Y**
+   redoes it. Undo remembers strokes, colours, brush changes and every slider you moved.
+5. Start again with **Clear** (or **Ctrl+Backspace**).
+
+A few things to try straight away:
+
+- **Line Weight** (in the Brushes panel, or **[** and **]**) makes lines thinner or thicker.
+- **Style** (**S**) switches between outlines and filled shapes.
+- **Over** (**D**) draws new strokes over the old ones, or under them.
+- **Shape** (**G** cycles it): *Freehand*, *Click Polygon* (click the corners) or *Straighten* (your stroke becomes straight edges).
+- With a pen tablet, press harder for thicker lines (Windows; pen tablets aren't supported on
+  the Mac yet).
+
+## 4. Colours
+
+![The colour bar](manual/colour-bar.png)
+
+At the left of the colour bar:
+
+- **The colour square** is the colour you draw with. **Click** it for the colour drop-down: click
+  any colour to draw with it. The two small buttons at the top right of the drop-down are the
+  **eye dropper** (pick a colour from anywhere on the screen, also the **I** key) and the full
+  **colour selector**. **Right-click** the colour square for colours close to the one you have.
+- **The second colour** is the small square next to it. Brushes that blend two colours
+  (Gradient Trail, Silk Ribbon, Inchworm and others with *Start* and *End*) use the colour
+  square as the start and the second colour as the end.
+  - **Click it, or press W**, to swap the two colours.
+  - **Right-click any colour in the colour drop-down** (control-click on the Mac) to make it
+    the second colour, without changing the colour you draw with.
+  - Right-click the second colour itself to choose it in a colour chooser.
+- **+** adds your colour to the palette strip; **x** removes the selected one.
+- **The palette strip** is your row of saved colours. Click one to draw with it. The arrows at
+  each end scroll through it. On a number pad, **0-9** pick palette colours, **+** and **-** step
+  through them, and **\*** and **/** make it less or more see-through.
+- **The Colour Palette window** (**View > Colour Palette...**) holds whole palettes you can name
+  and save. Click a colour to draw with it, Shift-click to make it the background, drag to
+  reorder. Right-click a colour for *Use as second colour*, *Change colour...*, *Replace with
+  current colour*, *Set as background* and *Remove*.
+- **X** sets your colour to the background colour: a quick eraser.
+
+## 5. Brushes and Affects
+
+A **brush** decides what a stroke becomes. Kinseam comes with dozens. A few to start with:
+
+| Brush | What it does |
+|---|---|
+| Silk Ribbon | A band of fine strands that sway like silk, colour flowing down them |
+| Glitter | Trails of stars and specks that flash with the hi-hats |
+| Pulse Dots | Dotted strokes whose dots march, jump on beats and swell with the bass |
+| Gradient Trail | Strokes age along your two colours and fade away |
+| Circuit Trace | Loose drawing becomes straight circuit-board runs with crisp corners |
+| Frost | Ice crystals grow out of the stroke |
+| Light Painting | A long-exposure photo of a moving light |
+| Smoke Drift | Charcoal strokes that turn to smoke and curl apart |
+| Particle Burst | Particles that explode on every kick and pull back together |
+
+The [README](../README.md#what-kinseam-adds-to-alchemy) describes every one.
+
+- **Choosing:** click a tile in the Brushes panel, press its number key (**1** to **0**, then
+  **Alt+1** and so on; see **Settings > Keyboard Shortcuts...**), or right-click the **Create**
+  button for a list.
+- **Settings:** each brush's sliders, lists and switches are under **Properties**. Change them
+  while you draw. Right-click any slider to *Learn MIDI* or *Modulate* it (chapters 6 and 9).
+- **Presets** (in the Brushes panel) save a brush's settings under a name, so you can get back to
+  a look you like.
+
+An **Affect** changes the strokes of every brush. Turn them on with Ctrl and their number key
+(listed in **Settings > Keyboard Shortcuts...**) or from the old brush list (right-click the
+**Create** button):
+
+- **Mirror** draws every stroke again, mirrored.
+- **Vector Glitch** tears and slices strokes on a hit.
+- **Travel** sends a bright light running along each stroke on the beat.
+- **Hush** greys and dims everything when the music goes quiet, and brings the colour back when it
+  returns.
+- **Stroke Budget** keeps only your last few gestures; older ones dissolve.
+
+## 6. Letting Kinseam hear the music
+
+![The Audio panel](manual/audio-panel.png)
+
+Kinseam listens to one music input, and every brush hears it.
+
+1. Open the **Audio** panel (toolbar > **Audio**).
+2. Under **Input**, pick the device that carries the music:
+   - **At a DJ show on Windows:** a line-in from the mixer, or a virtual cable such as a
+     Voicemeeter bus carrying the DJ's mix.
+   - **On a laptop playing music:** a loopback / "Stereo Mix" input (Windows). On the Mac, a
+     loopback app such as BlackHole.
+3. Play music. The **Level** meter should move. If it stays flat, the input is wrong or silent.
+   **Gain** makes a quiet input louder; leave **Auto-gain** on so quiet and loud tracks both fill
+   the meter.
+
+**Tempo.** Kinseam guesses the BPM from the kicks. To be exact:
+
+- **Tap** along with the beat (two or more taps set and lock the tempo).
+- **Lock** keeps the tempo where it is.
+- **Resync** says "this is the 1": the bar starts now.
+- **Tempo from OSC** takes the tempo from Resolume (or another app) over OSC, port 7001.
+
+**Spectrum and bands.** The spectrum shows the sound from low (left) to high (right). The five
+coloured bars are the bands that brushes listen to. Pick a **Preset** for the kind of music
+(dubstep, techno, rock, R&B, rap...), or click a band and drag its ends to move it.
+
+**How brushes use the music.** Each brush has its own **Music settings...** (in Properties): which
+band moves which part of the brush and how strongly. Two more sources you'll see: **Bright** (how
+crisp or muffled the sound is) and **Change** (how fast the sound is changing).
+
+**Modulate** any slider: right-click it > **Modulate...** and pick a source (Bass, Kick,
+Bright, Change, or a tempo wave). The music then moves that slider around your own setting,
+which is shown as a gold tick.
+
+## 7. Making the picture move
+
+![Motion options](manual/motion-options.png)
+
+- **Freeze** (**Enter**) bakes live strokes into still shapes. Frozen strokes are cheap to
+  draw, so freeze often during a long set.
+- **Auto** redraws your last stroke every few kicks, a little different each time. Right-click it
+  for how often and how much it varies.
+- **Motion** slowly moves everything already drawn. Right-click it for the options above:
+  - **Style:** *Together* (the whole picture turns and zooms as one: zoom in for a tunnel, out
+    for a vortex), *Each stroke* (every stroke turns and grows where it is), *Scatter* (strokes
+    fly out from the centre) or *Whirlpool* (strokes near the centre spin faster, like water down
+    a drain).
+  - **Breathe:** the zoom eases in, then back out, every 1, 2, 4 or 8 bars, in time with the tempo.
+  - **Centre:** what it all moves around: the middle, your newest stroke, or the pen.
+  - **Spin**, **Zoom**, **Drift X/Y:** how fast. **Music** and **Kick push:** how much the music
+    and each kick speed it up.
+  - Strokes a live brush is still animating are left alone. Freeze stops Motion too (you can turn
+    that off).
+- **Effects** run on the graphics card, over the whole picture:
+
+  ![Effects](manual/effects.png)
+
+  Feedback **Trails**, **Zoom**, **Spin**, **Drift** and **Hue Shift**; **Glow** and **Blur**;
+  **Kaleidoscope**, **RGB Split**, **Pixelate**, **Edge Glow** and **Strobe**; and **Pump**, which
+  pushes it all with the music. **Look 1-8** are quick presets; **Morph** glides between them.
+  Effects need *Draw with: Graphics card* in the Performance window.
+- **Echo Brushes** (**Session > Echo Brushes...**): one gesture draws with your brush plus up to
+  two more, live or a beat-synced delay behind (1/16 to 1/2 beat), shifted by an offset.
+
+## 8. Sending the picture out
+
+- **Windows - Spout:** click **Spout** in the toolbar. In Resolume, TouchDesigner or OBS (with
+  its Spout plugin), choose the source **Kinseam**. Right-click **Spout** for options:
+  transparent background, premultiplied alpha, a fixed 1920 x 1080 size and the frame rate.
+  **Input** shows another app's Spout output behind your drawing.
+- **Mac - Syphon:** click **Syphon**. In Resolume, **Sources > Syphon > Kinseam**. If an app shows
+  it upside down, tick **Flip vertically** in the Syphon options.
+- **NDI (Windows and Mac):** for another computer on the network, install the free NDI Tools from
+  [ndi.video](https://ndi.video), then tick **Also send NDI** in the Spout / Syphon options. The
+  source is called "*your computer* (Kinseam)".
+
+Toolbars, guides and the recording light are never sent, only the canvas.
+
+**Transparent output:** with a transparent background, only your strokes reach Resolume, so you
+can lay them over other video.
+
+## 9. A MIDI controller
+
+1. Plug the controller in **before** starting Kinseam.
+2. Right-click any slider, switch or button > **Learn MIDI**, then move a knob or press a pad.
+   That's it: the knob now moves the slider.
+3. **Settings > MIDI Controls...** (and the MIDI tab of **Settings > Keyboard Shortcuts...**)
+   show your mappings.
+
+Pads can also pick brushes and presets, recall Scenes, play Player songs, Freeze, swap colours
+and more. Learn them the same way, from a right-click.
+
+## 10. Getting ready for a show
+
+![Scenes](manual/scenes.png)
+
+- **Scenes** (**Session > Scenes...**) save a whole look: brush, affects, colours, settings,
+  modulation, echo brushes and Motion. Recall one from the list, a MIDI pad or Claude.
+  - **Morph** glides sliders and colours over 1-16 bars, starting on the next bar.
+  - **Switch brush at** the start, middle or end of the morph.
+  - **On the next drop:** **Arm** a scene, and Kinseam switches to it the moment the music drops
+    (once, then it disarms). *Fast drop* fires on the first hard kick; the default waits for kick
+    and bass together.
+- **Songs** (toolbar): **record** what you draw while a song plays, then **play it back** in
+  time with the song later. A song can start on the first sound it hears, or from OSC.
+- **Player** (**Session > Player...**): your set list. Put songs in order, learn a MIDI pad for
+  each, and press it to play. *Auto-play* runs the next one; *Clear between songs* cuts on the
+  beat or fades over 1, 2 or 4 bars.
+- **Sets** (**Session > Save Set...** / **Open Set...**): the whole show in one `.kset` file: every
+  song and scene, the MIDI map, modulation, presets, Reactions, each brush's music settings, the
+  echo brushes, the Player and Motion. Take it to another computer (Windows or Mac). Opening a set
+  backs up what you had first, in `Sets/Backups`.
+
+A good routine before a gig: make a scene for each part of the night, learn a pad for each, then
+**Save Set**.
+
+## 11. Saving, exporting and the session tools
+
+- **Session > Save Canvas (editable strokes)...** / **Open Canvas...** keep the strokes so you can
+  carry on later. **Keep Canvas Between Restarts** reopens your last picture by itself.
+- **File > Export...** (**Ctrl+E**) saves the picture as an image, PDF or SVG.
+- **Session > Save Page** (**Ctrl+S**) adds the canvas to the session PDF; **Save Page & Clear**
+  (**Ctrl+D**) does that and starts fresh. **Auto Record** saves a page every 30 seconds (or the
+  interval you pick); **Auto Clear Canvas** clears after each one.
+- **Switch > Switch Vector / Switch Bitmap** opens the picture in another drawing app (set it in
+  **Switch > Set ... Application**).
+- **Edit > Copy** copies the canvas; **Flip Horizontal / Vertical** flip it.
+- **View > Fullscreen** (**Ctrl+F**) for drawing on a second screen, and **Transparent
+  Fullscreen** (**Ctrl+T**) to draw over your desktop.
+
+## 12. Claude
+
+Kinseam has a built-in MCP server, so Claude (in Claude Desktop) can pick brushes, draw, change
+settings, run effects and Motion, record and play songs, read the music, and look at the result.
+Ask things like *"set up a slow whirlpool that breathes every 4 bars"* or *"make three scenes for
+a techno set and learn pads 1-3 for them"*.
+
+- The Windows installer sets it up. On the Mac, see [MCP.md](../MCP.md).
+- Only programs on your own computer can connect.
+- Turn it off with **Help > Let Claude Control Kinseam (MCP)**.
+
+## 13. Keeping it fast
+
+Every stroke on the canvas is redrawn every frame, so the frame rate drops as the picture fills
+up. The read-out above the toolbar shows it: **FPS** and **ms** per frame. To keep it smooth:
+
+- **Freeze** (**Enter**) often: frozen strokes are cached and cost almost nothing.
+- **Performance** (toolbar) shows where the time goes and sets the stroke limit, the render scale
+  and the mode (*Laptop*, *Standard* or *Beast*). On Windows with a graphics card, choose
+  *Draw with: Graphics card*.
+- **Stroke Budget** (an Affect) keeps only your last strokes.
+- Kinseam runs on its own Java with a low-pause memory collector, so garbage collection never
+  freezes a frame (it stops for well under a millisecond).
+
+## 14. When something goes wrong
+
+- **Help > Kinseam Self-Test...** checks the graphics card, Spout or Syphon, NDI, the music
+  input and MIDI, and lists recent errors. Click **Copy** and paste the report in a message.
+- **No sound reaction:** the Audio panel's Level meter must move. Pick another input, raise the
+  gain, and check that the music actually reaches that input.
+- **Resolume doesn't see Kinseam:** is the Spout / Syphon button on? Restart Resolume if the
+  source is still missing.
+- **Slow:** see [chapter 13](#13-keeping-it-fast).
+- **Kinseam won't start (Windows):** run `Start Kinseam.bat` in the Kinseam folder, then look at
+  `kinseam-err.txt` next to it.
+- **Help > Restart Kinseam** restarts it; with **Session > Keep Canvas Between Restarts** on, your
+  picture comes back.
+- More in [INSTALL.md](../INSTALL.md).
+
+## 15. Keyboard shortcuts
+
+On the Mac, read **Cmd** for **Ctrl**. You can change any of them in **Settings > Keyboard
+Shortcuts...** (the **MIDI** tab there lists your MIDI mappings).
+
+| Key | Does |
+|---|---|
+| Ctrl+Z / Ctrl+Shift+Z or Ctrl+Y | Undo / Redo |
+| Ctrl+Backspace | Clear the canvas |
+| Enter | Freeze |
+| Space | Hide or show the toolbars |
+| Tab | Swap the toolbar and the colour bar |
+| K | Open or close the Brushes panel |
+| 1 ... 0, Alt+1 ... | Pick a brush |
+| Ctrl+1 ... | Turn an Affect on or off |
+| S | Style: outline or filled |
+| D | Over or under |
+| [ and ] | Line weight down / up |
+| G | Shape mode: Freehand, Click Polygon, Straighten |
+| W | Swap the two colours |
+| I | Eye dropper |
+| X | Colour = background colour (erase) |
+| H | Show or hide the cursor |
+| Z | Zoom |
+| Number pad 0-9 | Pick a palette colour |
+| Number pad + / - | Next / previous palette colour |
+| Number pad * and / | Less / more see-through |
+| Ctrl+N | New |
+| Ctrl+E | Export |
+| Ctrl+S / Ctrl+D | Save page / Save page and clear |
+| Ctrl+R | Auto Record on or off |
+| Ctrl+F / Ctrl+T | Fullscreen / Transparent fullscreen |
+| Ctrl+L | Load a background image |
+| Ctrl+C | Copy the canvas |
+| Ctrl+; and Ctrl+' | Flip horizontal / vertical |
+| Ctrl+O | Options |
+
+## 16. Words used in Kinseam
+
+- **Stroke:** one press-drag-release of the pen. A brush may turn one stroke into many shapes.
+- **Brush:** decides what a stroke becomes. (The original Alchemy called these *Create* modules.)
+- **Affect:** changes the strokes of every brush (Mirror, Travel, Hush...).
+- **Live stroke:** a stroke its brush is still animating. **Freeze** makes it still.
+- **Band:** a slice of the sound (Bass, Kick, Snare, Hat, Highs) that brushes listen to.
+- **Modulate:** let the music move a slider around your setting.
+- **Scene:** a saved look. **Morph:** gliding from one scene to the next.
+- **Song:** a recording of your drawing, played back in time with the music.
+- **Set:** your whole show in one file.
+- **Spout / Syphon / NDI:** ways to send the live picture to other apps (Windows / Mac / network).
+- **MCP:** how Claude talks to Kinseam.

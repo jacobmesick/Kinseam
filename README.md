@@ -29,6 +29,10 @@ Download **Kinseam-*version*-mac-apple-silicon.dmg** (M1 and later) or **-mac-in
 Applications. It includes Java. It sends to Resolume over **Syphon**. Needs macOS 12 or newer.
 First-open steps are in [INSTALL.md](INSTALL.md#installing-kinseam-on-a-mac).
 
+## New to Kinseam?
+
+Read **[the Kinseam Manual](docs/MANUAL.md)**: from your first stroke to a full show, with pictures.
+
 ## Claude can use Kinseam (MCP)
 
 Kinseam has a built-in MCP server. With it, Claude can pick brushes, draw, change any setting, run
