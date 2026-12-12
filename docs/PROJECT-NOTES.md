@@ -172,6 +172,28 @@ as much. Follow starts one gap out from the spine, where the distance grid is to
 Six bands move at once; older ones keep their last look. Measured: 3 big bands 8.7 ms a
 frame (60 fps); 9 bands, 6 moving, 8.7 ms with the canvas at 75%.
 
+## Silk Ribbon (2026-12-12)
+
+Each stroke is a `Ribbon` of strands (default 30) laid across a spine resampled every 8 px.
+Every frame each strand's centre line is offset by its place across the band plus a sway
+(`SilkMath.sway`; Phase mixes a shared wave with each strand's own timing). An `AlcShape`
+takes one linear `GradientPaint`, so colour flowing down a strand needs pieces: up to 12
+per strand, each with a gradient between the palette colours at its two ends. Strands of
+similar colour (sorted by colour offset) share one shape per piece, 8 groups, each strand
+a filled thin strip (stroked pieces with round caps cost twice as much, as in Moire). SVG
+and PDF exports keep the gradients. Colours: Spectrum, Your two colours, or any palette
+(new `AlcPalettes` reads the Colour Palette window's palettes and tells listeners when they
+change); each ribbon keeps the palette it was drawn with, a deleted palette falls back to
+your two colours. Lists now save by name: Songs record `@name` (old index songs still
+play), Presets save `c:<title>`, and sets carry the palettes. Music: a kick surges the flow
+and swells the band, bass widens, Change stirs the phase, hats flare a few strands; after a
+second of silence everything eases to 6% speed (never stops, never fades). Rendering is the
+cost (update is under 10%), so a crowded canvas shares 480 shapes and 200 strands across
+all live ribbons (at least 3 groups and 10 strands each). Measured on the CPU path at
+render scale 1: 1 ribbon 2.7 ms, 4 ribbons 8.0 ms, 8 ribbons 9.9 ms (55 fps), 12 ribbons
+10.1 ms (55 fps); one ribbon under Kaleidoscope 6 is 20 ms (mirrored copies are not
+counted). Audio parts need real music to tune.
+
 ## Travel, Hush, Stroke Budget (2026-12-11)
 
 `AlcTint` lets several things change a stroke's look at once: it keeps each stroke's own colour

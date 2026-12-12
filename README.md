@@ -78,6 +78,12 @@ computer can connect. The installer sets it up for Claude Desktop. See [MCP.md](
     that trace the stroke, with beat bands rolling outward). The bass turns or shifts the top set, a kick snaps
     its scale, busy music makes it shimmer and Drift moves it on its own (Pattern, Size, Spacing, Angle, Drift,
     Bass, Kick, Shimmer, Weight)
+  - **Silk Ribbon**: the stroke becomes a band of fine strands that sway like silk, with colour flowing down
+    every strand. Phase lets the strands drift apart and cross; Weave gives each strand its own colour, like
+    woven threads. Colours come from Spectrum, Your two colours, or any palette in the Colour Palette window.
+    A kick surges the flow and swells the band, the bass makes it breathe, busy music stirs the phase and hats
+    make a few strands flare. When the music stops it slows to a gentle drift and stays where it is (Colours,
+    Strands, Width, Phase, Weave, Flow, Kick, Bass, Sparkle)
   - **Vector Glitch** (Affect): strokes drawn while it is on glitch on a hit - Tear (vertical rips), Slice
     (sheared bands), Crunch (snapped to a pixel grid), Stutter (jumps) or Mix - on the snare, kick, hats, Change
     or the clock; Amount, Size, Pieces and Hold. It glitches the vector lines, not pixels, so SVG export stays clean
