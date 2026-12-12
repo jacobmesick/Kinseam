@@ -1,0 +1,24 @@
+<?xml version="1.0" ?>
+<!DOCTYPE plugin PUBLIC "-//JPF//Java Plug-in Manifest 1.0" "http://jpf.sourceforge.net/plugin_1_0.dtd">
+
+<plugin id="org.alchemy.create.lightPainting" version="1.0.0">
+
+    <requires>
+        <import plugin-id="org.alchemy.core"/>
+    </requires>
+
+    <runtime>
+        <library id="lightPainting" path="/" type="code">
+            <export prefix="*" />
+        </library>
+        <library type="resources" path="data/" id="data" />
+    </runtime>
+
+    <extension plugin-id="org.alchemy.core" point-id="Create" id="lightPaintingCreate">
+        <parameter id="class" value="org.alchemy.create.LightPainting"/>
+        <parameter id="name" value="Light Painting"/>
+        <parameter id="description" value="A long-exposure light trail: white-hot core, soft coloured halos; hats throw steel-wool sparks, kicks strobe it, bass blooms the glow" />
+        <parameter id="icon" value="icon.png" />
+    </extension>
+
+</plugin>

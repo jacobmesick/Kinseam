@@ -239,7 +239,7 @@ New brushes are listed against the families they join, so the gaps show. ✅ = e
 | **Organic** | ✅ Kintsugi, Inchworm, Voronoi Weave, Storm Clouds | **Mycelium**, Frost, Roots |
 | **Fluid / abstract** | ✅ Ink Bleed, Smoke Drift, Harmonic Smoke, Perlin Flow, Flow Field, Topography, Silk Ribbon | |
 | **Geometric / minimal** | ✅ Circuit Trace, Voronoi Shatter, Spin Shapes, Frequency Comb, Mirror/Kaleidoscope, Texture Fill, Moiré, Tessellation | |
-| **Light** | ✅ Lightning, Glitter, Christmas Lights, Oscilloscope Ribbon, Gradient Trail, Harmonic Stipple | Light Painting |
+| **Light** | ✅ Lightning, Glitter, Christmas Lights, Oscilloscope Ribbon, Gradient Trail, Harmonic Stipple, Light Painting | |
 | **Glitch** | ✅ Chromatic Aberration (affect), Transient Stamp, GPU Feedback, Vector Glitch (affect) | |
 
 Already built, so dropped from the brainstorm's list: Oscilloscope Ribbon, Kaleidoscope,
@@ -279,6 +279,7 @@ a GPU shader pass in `AlcGpuFx` better than vector brushes.
 | 13 | ✅ v1 **Songs record a scene recall as one action** (plays back as the same morph; song editor *Scene here...*, copper marks). Live stacks (v2) **deferred**: decide after echo brushes have been played at a show | `AlcSongs`, `AlcScenes`, `AlcSongEditor` | done 2026-12-11 | Performance arcs in songs |
 | 14 | ✅ v1 **Silk Ribbon** (strands in pieces with flowing gradients; Phase, Weave, palettes from the Colour Palette window; kick, bass, Change, hats; slow drift in silence). Lists saved by name in Songs and Presets, palettes travel in sets | `modules-2.0/silkRibbon`, new `AlcPalettes`, `AlcSongs`, `AlcPresets`, `AlcSets` | done 2026-12-12 | Fluid family, audio ribbons |
 | 15 | ✅ v1 **Tessellation** (Triangles, Squares, Hexagons, Diamonds; kick wave turns tiles over, bass Swell, hat Sparkle, Mix, Flow; ripple in silence) | `modules-2.0/tessellation` | done 2026-12-12 | Geometric family |
+| 16 | ✅ v1 **Light Painting** (glowing trail: core + halos; hat Sparks, kick Strobe, bass Bloom, Change Flicker; breathes in silence) | `modules-2.0/lightPainting` | done 2026-12-12 | Light family |
 
 Why this order: 2 → 3 → 6 → 7 each reuse the previous step (signals feed modulation;
 modulation's quiet apply is what transitions use; transitions are what drops trigger).
