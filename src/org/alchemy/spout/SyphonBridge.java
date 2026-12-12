@@ -17,11 +17,12 @@ public final class SyphonBridge {
     private SyphonBridge() {
     }
 
-    /** Load libsyphonbridge.dylib: -Dkinseam.syphonLib, then lib/ next to Kinseam, then java.library.path. */
-    public static synchronized boolean load() {
-        if (loaded) {
-            return true;
-        }
+    /**
+     * Where to look, in order: -Dkinseam.syphonLib, lib/ next to Kinseam, java.library.path, then the
+     * lib folder inside Kinseam.app next to the Java that runs Kinseam (when it was started without
+     * the app's launcher, e.g. by Claude's start_kinseam).
+     */
+    static List<String> candidates() {
         List<String> candidates = new ArrayList<String>();
         String prop = System.getProperty("kinseam.syphonLib");
         if (prop != null && prop.length() > 0) {
@@ -34,6 +35,22 @@ public final class SyphonBridge {
                 candidates.add(new File(dir, LIB).getAbsolutePath());
             }
         }
+        // Kinseam.app/Contents/runtime/Contents/Home -> Kinseam.app/Contents/Resources/Kinseam/lib
+        File home = new File(System.getProperty("java.home", "."));
+        File contents = home.getParentFile() == null || home.getParentFile().getParentFile() == null ? null
+                : home.getParentFile().getParentFile().getParentFile();
+        if (contents != null) {
+            candidates.add(new File(contents, "Resources" + File.separator + "Kinseam" + File.separator + "lib" + File.separator + LIB).getPath());
+        }
+        return candidates;
+    }
+
+    /** Load libsyphonbridge.dylib from the first of candidates() that loads. */
+    public static synchronized boolean load() {
+        if (loaded) {
+            return true;
+        }
+        List<String> candidates = candidates();
         for (String path : candidates) {
             if (new File(path).isFile()) {
                 try {

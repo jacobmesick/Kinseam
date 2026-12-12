@@ -56,12 +56,13 @@ jobs:
       - name: Publish the bridge to the claude/mac-port-ci branch
         if: matrix.os == 'macos-15'
         run: |
-          mkdir -p $RUNNER_TEMP/ci/lib
+          # add to the branch (the mac-app workflow keeps its self-test reports there too)
+          git clone -q --depth 1 -b claude/mac-port-ci "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" $RUNNER_TEMP/ci
+          rm -rf $RUNNER_TEMP/ci/lib && mkdir -p $RUNNER_TEMP/ci/lib
           cp -R lib/libsyphonbridge.dylib lib/Syphon.framework $RUNNER_TEMP/ci/lib/
           cp native/syphonbridge/rt-*.log native/syphonbridge/send-*.log $RUNNER_TEMP/ci/
           echo "built from ${GITHUB_SHA}" > $RUNNER_TEMP/ci/SOURCE.txt
           cd $RUNNER_TEMP/ci
-          git init -q -b claude/mac-port-ci
           git config user.name "github-actions"; git config user.email "github-actions@users.noreply.github.com"
           git add -A && git commit -q -m "Syphon bridge built from ${GITHUB_SHA}"
-          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" HEAD:claude/mac-port-ci
+          for i in 1 2 3 4; do git push -q origin HEAD:claude/mac-port-ci && break; git pull -q --rebase origin claude/mac-port-ci; done
