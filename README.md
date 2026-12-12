@@ -235,6 +235,13 @@ The Alchemy API documentation can be found in the [javadocs folder](javadocs).
   **In songs**: a recall made while a song records goes in as one action, and plays back as the same morph (in time
   with the tempo playing then). In the song editor, *Scene here...* puts a recall at the playhead; the timeline
   shows it as a copper line, and Delete selection removes it like a Clear
+- **Player** - Session > Player...: play recorded songs for the audience, from MIDI pads. Arrange the songs in
+  the order you want (drag, or Up/Down) and right-click a song to learn a pad for it; pressing it plays the song.
+  When a song ends the picture stays, unless *Auto-play* starts the next one (*Loop* goes back to the top;
+  right-click a song to skip it). With *Clear between songs* on, a change waits for the next bar line, then
+  either cuts there (*Cut on the beat*) or fades the old picture out over 1, 2 or 4 bars while the next song
+  draws (*Fade*). Next, Stop (the picture stays), Clear, Auto-play and Spout each take a MIDI pad too, and
+  *Spout options...* opens the same options as the toolbar. The order and switches travel in Sets
 - **Echo brushes** - Session > Echo Brushes...: one gesture draws with your brush plus up to two more. Each
   echo can draw live with you or follow 1/16, 1/8, 1/4 or 1/2 beat behind (at the current BPM), shifted by an
   offset. Each brush only ever touches its own strokes, the whole gesture is one Undo, and scenes save the

@@ -50,6 +50,15 @@ public class AlcToolBar extends AlcAbstractToolBar implements AlcConstants{
     private AlcToolBarMain mainToolBar;
     /** Kinseam settings panels */
     private AlcSpoutPanel spoutPanel;
+
+    /** The Spout options window (the toolbar button's right-click, the Player's button) */
+    void openSpoutOptions() {
+        if (spoutPanel == null) {
+            spoutPanel = new AlcSpoutPanel(Alchemy.window);
+        }
+        spoutPanel.open();
+    }
+
     private AlcAudioPanel audioPanel;
     private AlcLayersPanel layersPanel;
     private AlcSettingsWindow autoWindow, motionWindow;
@@ -1626,11 +1635,14 @@ public class AlcToolBar extends AlcAbstractToolBar implements AlcConstants{
             @Override
             public void mousePressed(java.awt.event.MouseEvent e) {
                 if (javax.swing.SwingUtilities.isRightMouseButton(e)) {
-                    if (spoutPanel == null) {
-                        spoutPanel = new AlcSpoutPanel(Alchemy.window);
-                    }
-                    spoutPanel.open();
+                    openSpoutOptions();
                 }
+            }
+        });
+        AlcSpout.get().addListener(new Runnable() {
+
+            public void run() {
+                spoutButton.setSelected(AlcSpout.get().isOn());   // started or stopped elsewhere (the Player)
             }
         });
         toolBar.add(spoutButton);
@@ -1915,6 +1927,7 @@ public class AlcToolBar extends AlcAbstractToolBar implements AlcConstants{
 
             public void run() {
                 AlcSongsPanel.get();   // ready for MIDI pads before it is opened
+                AlcPlayer.get();       // the Player's pads too
             }
         });
 

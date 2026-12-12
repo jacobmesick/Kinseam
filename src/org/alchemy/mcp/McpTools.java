@@ -185,6 +185,18 @@ public final class McpTools {
                 "{\"action\":{\"type\":\"string\",\"enum\":[\"list\",\"save\",\"go\",\"stop\",\"delete\",\"arm\",\"disarm\"]},\"name\":{\"type\":\"string\"},"
                 + "\"bars\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":64},\"switch_at\":{\"type\":\"string\",\"enum\":[\"start\",\"middle\",\"end\"]},"
                 + "\"on_bar\":{\"type\":\"boolean\"},\"fast\":{\"type\":\"boolean\"}}", "action");
+        tool("player", "Player", false, false,
+                "The Player plays recorded Songs for an audience, in an order the VJ arranges. list (default): the order (file, title, "
+                + "length, skipped, MIDI pad), what is playing, what is next, the switches and the status. play: file - at once on an "
+                + "empty canvas or with clear_between off, otherwise on the next bar line, cutting or fading the old picture out. next, "
+                + "stop (the picture stays), clear (on the next bar). set: auto_play, clear_between, style (fade or cut), fade_bars "
+                + "(1, 2 or 4), loop, skip with file (pass over it in auto-play). move: from, to (indexes in the order). show: open "
+                + "(show true) or close the Player window.",
+                "{\"action\":{\"type\":\"string\",\"enum\":[\"list\",\"play\",\"next\",\"stop\",\"clear\",\"set\",\"move\",\"show\"]},"
+                + "\"file\":{\"type\":\"string\"},\"auto_play\":{\"type\":\"boolean\"},\"clear_between\":{\"type\":\"boolean\"},"
+                + "\"style\":{\"type\":\"string\",\"enum\":[\"fade\",\"cut\"]},\"fade_bars\":{\"type\":\"integer\",\"enum\":[1,2,4]},"
+                + "\"loop\":{\"type\":\"boolean\"},\"skip\":{\"type\":\"boolean\"},\"from\":{\"type\":\"integer\"},"
+                + "\"to\":{\"type\":\"integer\"},\"show\":{\"type\":\"boolean\"}}");
         tool("performance", "Performance", false, false,
                 "Frame rate, ms per frame, render scale, Spout sends, CPU cores, memory and garbage collection, the GPU renderer's state, "
                 + "and the performance mode (Laptop / Standard / Beast). Give mode to change it.",
@@ -193,8 +205,8 @@ public final class McpTools {
                 "The end of a Kinseam log file: log (kinseam-log.txt), errors (kinseam-err.txt) or perf (kinseam-perf.txt, the frame report).",
                 "{\"which\":{\"type\":\"string\",\"enum\":[\"log\",\"errors\",\"perf\"]},\"lines\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":2000}}");
         tool("show_panel", "Show or hide a panel", false, false,
-                "Open or close a Kinseam panel or puck: brushes, audio, effects, songs, spout, layers (Visual Performance), midi, preferences, shortcuts, brush_puck, color_puck.",
-                "{\"panel\":{\"type\":\"string\",\"enum\":[\"brushes\",\"audio\",\"effects\",\"songs\",\"spout\",\"layers\",\"midi\",\"preferences\",\"shortcuts\",\"brush_puck\",\"color_puck\"]},"
+                "Open or close a Kinseam panel or puck: brushes, audio, effects, songs, player, spout, layers (Visual Performance), midi, preferences, shortcuts, brush_puck, color_puck.",
+                "{\"panel\":{\"type\":\"string\",\"enum\":[\"brushes\",\"audio\",\"effects\",\"songs\",\"player\",\"spout\",\"layers\",\"midi\",\"preferences\",\"shortcuts\",\"brush_puck\",\"color_puck\"]},"
                 + "\"show\":{\"type\":\"boolean\",\"description\":\"Default true\"}}", "panel");
         tool("canvas_size", "Canvas size", false, false,
                 "Set a fixed canvas size in pixels (e.g. 1920x1080), or fit = true to fill the window. With no arguments, reports the size.",

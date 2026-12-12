@@ -610,6 +610,40 @@ public final class AlcSongs {
         changed();
     }
 
+    /**
+     * Play a song now, whatever the start mode, for an owner (the Player): at its end onEnd
+     * runs instead of the Songs window's auto-next. False (nothing changes) while recording.
+     */
+    public boolean cueNow(Song s, Object owner, Runnable onEnd) {
+        if (s == null || recording != null) {
+            return false;
+        }
+        stopPlaying();
+        playing = s;
+        playIndex = 0;
+        armed = false;
+        quietSince = 0;
+        begin();
+        playOwner = owner;
+        playOnEnd = onEnd;
+        clock.start();
+        changed();
+        return true;
+    }
+
+    /** Who started the playing song with cueNow, or null */
+    public Object getOwner() {
+        return playing == null ? null : playOwner;
+    }
+
+    /** ms left in the playing song (0 if none, or waiting to start) */
+    public long remaining() {
+        return playing == null || armed ? 0 : Math.max(0, playing.length - songT);
+    }
+
+    private Object playOwner;
+    private Runnable playOnEnd;
+
     /** Start now, whatever the start mode (the Go button / pad) */
     public void go() {
         if (playing != null && armed) {
@@ -832,6 +866,8 @@ public final class AlcSongs {
         playing = null;
         armed = false;
         noStretch = false;
+        playOwner = null;
+        playOnEnd = null;
         clock.stop();
         changed();
     }
@@ -942,8 +978,14 @@ public final class AlcSongs {
         }
         if (playIndex >= acts.size() && !penDownInPlayback) {
             boolean editing = noStretch;
+            Object owner = playOwner;
+            Runnable end = playOnEnd;
             stopPlaying();
-            if (!editing && autoNext && onFinished != null) {
+            if (owner != null) {
+                if (end != null) {
+                    end.run();   // the Player's song: the Player decides what comes next
+                }
+            } else if (!editing && autoNext && onFinished != null) {
                 onFinished.run();
             }
         }

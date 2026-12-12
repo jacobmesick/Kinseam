@@ -95,6 +95,19 @@ public final class AlcSpout {
         return sender != 0;
     }
 
+    private final java.util.List<Runnable> listeners = new java.util.concurrent.CopyOnWriteArrayList<Runnable>();
+
+    /** Told after Spout starts or stops (the toolbar button and the Player's switch follow it) */
+    public void addListener(Runnable r) {
+        listeners.add(r);
+    }
+
+    private void fire() {
+        for (Runnable r : listeners) {
+            r.run();
+        }
+    }
+
     public String getStatus() {
         return status;
     }
@@ -135,6 +148,7 @@ public final class AlcSpout {
         }
         layerModeChanged();
         status = "Sending \"" + SENDER_NAME + "\"";
+        fire();
         return true;
     }
 
@@ -156,6 +170,7 @@ public final class AlcSpout {
             sender = 0;
         }
         status = "Off";
+        fire();
     }
 
     public int getFps() {

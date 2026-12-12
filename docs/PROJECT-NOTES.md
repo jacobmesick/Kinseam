@@ -172,6 +172,45 @@ as much. Follow starts one gap out from the spine, where the distance grid is to
 Six bands move at once; older ones keep their last look. Measured: 3 big bands 8.7 ms a
 frame (60 fps); 9 bands, 6 moving, 8.7 ms with the canvas at 75%.
 
+## Player (2026-12-12)
+
+Session > Player... plays recorded Songs for an audience; built for a VJ who runs a night from
+one small window and a MIDI controller. `AlcPlayer` (core, Swing thread) is the engine;
+`AlcPlayerWindow` only shows it; `AlcPlayerList` holds the order logic (headless check
+`tools/tests/org/alchemy/core/PlayerListCheck.java`).
+
+- **Order:** song file names (without `.kinseam`) in the Preferences node `org/alchemy/player`
+  (`order`, `skipped`, one per line), brought up to date with the Songs folder whenever it is
+  read: songs that are gone leave the order, new ones join at the bottom. The node is in
+  `AlcSets.NODES`, so the order and switches (`autoPlay`, `clearBetween`, `style` fade/cut,
+  `fadeBars` 1/2/4, `loop`) travel in Sets; `reloadEverything` calls `AlcPlayer.reload()`.
+- **Pads:** `Player/Play <file>` for each song (hidden buttons, like the Songs window's own
+  `Songs/Play <name>` pads, which still play without clearing) and `Player/Next`, `Stop`,
+  `Clear`, `Auto-play`, `Spout` (the window's own buttons). All registered at startup from
+  `AlcToolBar`, next to `AlcSongsPanel.get()`.
+- **Playing:** `AlcSongs.cueNow(song, owner, onEnd)` plays at once whatever the Songs start mode,
+  and refuses while Songs is recording (the Player can never end a take). At a song's end the
+  owner's `onEnd` runs instead of the Songs window's auto-next; `cue()` and `stopPlaying()`
+  clear the owner, so a song started from the Songs window never triggers the Player's
+  auto-play and the other way round.
+- **Clear between:** on an empty canvas, or with it off, a song starts at once. Otherwise the
+  choice waits for the next bar line (`AlcAudioClock.ticked(1, ...)` polled every 4 ms; a newer
+  press replaces it). Cut: `canvas.clear()` then play. Fade: the strokes on the canvas at that
+  moment fade through `AlcTint.fade` over `fadeBars x periodMs(1)` while the next song draws,
+  then go with `AlcLayerLimit.removeShapes` and one undo step ("Player clear", undo puts them
+  back underneath). A new fade first removes what the last one left; strokes cleared or undone
+  by hand drop out of the fade. The Clear pad stops the song and clears on the bar (a cut when
+  Clear between is off).
+- **Spout:** `AlcSpout.addListener` tells the toolbar button and the Player's switch when Spout
+  starts or stops, so they stay in step; *Spout options...* opens the toolbar's options window.
+- **Tests** (scratchpad `player1.py`, demo drum loop, three generated test songs, fresh start;
+  `player2a/b.py` around a restart): 33 checks - order and arranging, pads before the window
+  opens, the picture stays, Cut lands within ~15 ms of a bar line, Fade (35-46% one bar into
+  two, gone after, one undo brings it back), auto-play with skip, loop, next/stop/clear,
+  ownership with the Songs window, a new fade during a fade, toolbar Clear during a fade, a
+  missing song, everything skipped, Spout in step both ways, menu and window; restart and a Set
+  round trip keep the order and switches.
+
 ## Roots (2026-12-12)
 
 The whole root system is planned while the pen moves (`RootMath.plan`, seeded per stroke): a
@@ -351,13 +390,12 @@ with the same name is replaced (it is in the backup).
 
 - **Right-click to change the second colour:** about half a session.
 - **Performance profiling and ZGC:** about 1.5 sessions.
-- **Auto-recordings as a watchable animation:** 1–2 sessions.
 - **Full beginner manual:** 3–4 sessions.
 - **Motion button:** make it do more.
 - **Mac port:** 3–5 sessions, using Syphon instead of Spout.
 - **Web version:** a demo is 2–4 sessions; a full rebuild is 15–25.
-- **Kinseam Player:** a self-playing mini Kinseam that plays recorded sessions in sync with
-  the DJ's recording. 2–3 sessions, plus 1 for live stream sync.
+- **Kinseam Player:** done 2026-12-12 as Session > Player... (see "Player" above). Still open:
+  playing a recording in sync with the DJ's recorded mix, and live stream sync.
 
 Offered, not yet asked for:
 - Limit how many strokes react at once.

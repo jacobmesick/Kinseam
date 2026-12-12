@@ -353,6 +353,8 @@ public final class AlcControl {
             return text(echoes(a));
         } else if (tool.equals("scenes")) {
             return text(scenes(a));
+        } else if (tool.equals("player")) {
+            return text(player(a));
         } else if (tool.equals("modulation")) {
             return text(modulation(a));
         } else if (tool.equals("performance")) {
@@ -808,6 +810,75 @@ public final class AlcControl {
             ec.setOn(bool(a, "on", false));
         }
         return ec.describe();
+    }
+
+    /** The Player: songs in an order, played from pads, auto-play, clear between songs */
+    static Object player(Map<String, Object> a) throws Exception {
+        AlcPlayer p = AlcPlayer.get();
+        String act = str(a, "action", "list");
+        if (act.equals("play")) {
+            String f = str(a, "file", null);
+            if (f == null) {
+                throw new Oops("play needs file (a song's file name, from list)");
+            }
+            p.play(f);
+        } else if (act.equals("next")) {
+            p.next();
+        } else if (act.equals("stop")) {
+            p.stop();
+        } else if (act.equals("clear")) {
+            p.clear();
+        } else if (act.equals("move")) {
+            p.move((int) num(a, "from", -1), (int) num(a, "to", -1));
+        } else if (act.equals("set")) {
+            if (a.get("auto_play") != null) {
+                p.setAutoPlay(bool(a, "auto_play", false));
+            }
+            if (a.get("clear_between") != null) {
+                p.setClearBetween(bool(a, "clear_between", true));
+            }
+            if (a.get("style") != null) {
+                p.setStyle(str(a, "style", AlcPlayer.STYLE_FADE));
+            }
+            if (a.get("fade_bars") != null) {
+                p.setFadeBars((int) num(a, "fade_bars", 2));
+            }
+            if (a.get("loop") != null) {
+                p.setLoop(bool(a, "loop", false));
+            }
+            if (a.get("skip") != null) {
+                String f = str(a, "file", null);
+                if (f == null) {
+                    throw new Oops("skip needs file");
+                }
+                p.setSkipped(f, bool(a, "skip", false));
+            }
+        } else if (act.equals("show")) {
+            if (bool(a, "show", true)) {
+                AlcPlayerWindow.open();
+            } else {
+                AlcPlayerWindow.close();
+            }
+        } else if (!act.equals("list")) {
+            throw new Oops("Unknown action \"" + act + "\": list, play, next, stop, clear, set, move or show.");
+        }
+        Map<String, AlcSongs.Song> songs = new java.util.HashMap<String, AlcSongs.Song>();
+        for (AlcSongs.Song s : AlcSongs.library()) {
+            String n = s.file.getName();
+            songs.put(n.substring(0, n.length() - AlcSongs.EXT.length()), s);
+        }
+        List<Object> order = new ArrayList<Object>();
+        java.util.Set<String> skipped = p.skipped();
+        for (String f : p.order()) {
+            AlcSongs.Song s = songs.get(f);
+            Integer id = AlcMidiMap.get().getBinding(AlcPlayer.padKey(f));
+            order.add(Json.obj("file", f, "title", s == null ? f : s.title, "length", s == null ? "" : s.lengthText(),
+                    "skipped", skipped.contains(f), "pad", id == null ? "" : AlcMidi.describe(id)));
+        }
+        return Json.obj("order", order, "playing", p.playing(), "next", p.upNext(), "waiting", p.waiting(), "fading", p.fading(),
+                "status", p.status(), "auto_play", p.isAutoPlay(), "clear_between", p.isClearBetween(), "style", p.getStyle(),
+                "fade_bars", p.getFadeBars(), "loop", p.isLoop(), "bar_ms", Math.round(AlcAudioClock.get().periodMs(1)),
+                "last_switch_bar_ms", p.lastSwitchBarMs(), "window_open", AlcPlayerWindow.isOpen(), "folder_reads", AlcPlayer.folderReads);
     }
 
     static Object scenes(Map<String, Object> a) throws Exception {
@@ -1777,6 +1848,12 @@ public final class AlcControl {
                 if (show || AlcSongsPanel.peek() != null) {
                     AlcSongsPanel.get().toggle();
                 }
+            }
+        } else if (panel.equals("player")) {
+            if (show) {
+                AlcPlayerWindow.open();
+            } else {
+                AlcPlayerWindow.close();
             }
         } else if (panel.equals("brush_puck") || panel.equals("color_puck")) {
             AlcPuck.setShown(panel.equals("brush_puck") ? AlcPuck.BRUSH : AlcPuck.COLOR, show);
