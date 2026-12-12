@@ -44,7 +44,7 @@ public final class AlcSets {
     static final String MAGIC = "Kinseam set 1";
     /** the settings nodes a set holds, under org/alchemy */
     static final String[] NODES = {"midimap", "midimap-source", "modulation", "presets", "reactions",
-        "music", "echoes", "sections", "scenes"};
+        "music", "echoes", "sections", "scenes", "palettes"};
     private static final long MAX_ENTRY = 256L << 20;   // 256 MB: songs can be long
     private static final int KEEP_BACKUPS = 20;
 
@@ -414,6 +414,7 @@ public final class AlcSets {
         AlcEchoes.get().reload();
         AlcAudioSections.get().setFast(Preferences.userRoot().node("org/alchemy/sections").getBoolean("fast", false));
         AlcScenesWindow.refreshIfOpen();
+        AlcPalettes.changed();   // brushes with a Colours list (Silk Ribbon) refresh it
     }
 
     private static void prune() {
