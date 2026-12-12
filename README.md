@@ -24,9 +24,9 @@ updating, uninstalling and troubleshooting are in [INSTALL.md](INSTALL.md).
 
 ## Install (Mac)
 
-Download **Kinseam-*version*-mac-apple-silicon.zip** (M1 and later) or **-mac-intel.zip** from the
-[Releases page](https://github.com/jacobmesick/Kinseam/releases), unzip it and drag **Kinseam.app**
-to Applications. It includes Java. It sends to Resolume over **Syphon**. Needs macOS 12 or newer.
+Download **Kinseam-*version*-mac-apple-silicon.dmg** (M1 and later) or **-mac-intel.dmg** from the
+[Releases page](https://github.com/jacobmesick/Kinseam/releases), open it and drag **Kinseam** onto
+Applications. It includes Java. It sends to Resolume over **Syphon**. Needs macOS 12 or newer.
 First-open steps are in [INSTALL.md](INSTALL.md#installing-kinseam-on-a-mac).
 
 ## Claude can use Kinseam (MCP)

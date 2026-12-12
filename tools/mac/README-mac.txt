@@ -3,11 +3,12 @@ KINSEAM FOR THE MAC
 
 Which download?
   Apple menu > About This Mac. If it says "Chip: Apple M1/M2/M3/M4..." use the
-  "mac-apple-silicon" zip. If it says "Processor: ... Intel" use "mac-intel".
+  "mac-apple-silicon" download. If it says "Processor: ... Intel" use "mac-intel".
   Needs macOS 12 (Monterey) or newer. Java is included - nothing else to install.
 
 Install
-  1. Double-click the zip. Drag Kinseam.app into Applications.
+  1. Open the .dmg and drag Kinseam onto the Applications folder in its window.
+     (From the zip: double-click it, then drag Kinseam.app into Applications.)
   2. The first time, macOS says it cannot check the app for malicious software
      (it is not from the App Store). Click Done, then open
      System Settings > Privacy & Security, scroll down and click "Open Anyway"
@@ -36,6 +37,9 @@ Your files
   Songs, Scenes, Sets, logs and your own modules, shapes and textures live in
   the "Kinseam" folder in your home folder (Finder > Go > Home). A new version
   of the app replaces Kinseam's own files there and leaves yours alone.
+  From a Windows PC: copy its Songs, Scenes, Canvases and Sets folders (and any
+  modules, shapes or textures you added) into that folder. For MIDI mappings,
+  presets and Reactions, save a Set on the PC and open it on the Mac.
 
 Something not working?
   Help > Kinseam Self-Test... checks the graphics card, Syphon, NDI, the music

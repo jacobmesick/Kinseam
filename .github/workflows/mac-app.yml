@@ -8,6 +8,8 @@ on:
   workflow_dispatch:
 permissions:
   contents: write
+env:
+  RELEASE: "2026.12.12.2"
 jobs:
   app:
     strategy:
@@ -40,13 +42,15 @@ jobs:
           ls $RUNNER_TEMP/src/modules | wc -l
           cp -R shapes textures $RUNNER_TEMP/src/
       - name: Build the Mac app
-        run: tools/mac/build-mac-app.sh $RUNNER_TEMP/src ${{ matrix.arch }} ci
+        run: tools/mac/build-mac-app.sh $RUNNER_TEMP/src ${{ matrix.arch }} $RELEASE
       - name: Check the zip
-        run: python3 tools/tests/mac_bundle.py dist/Kinseam-ci-mac-${{ matrix.zip }}.zip
+        run: python3 tools/tests/mac_bundle.py dist/Kinseam-$RELEASE-mac-${{ matrix.zip }}.zip
+      - name: Make the installer (.dmg)
+        run: tools/mac/make-dmg.sh ${{ matrix.arch }} $RELEASE
       - name: Open the app and run the Self-Test
         run: |
           mkdir -p $RUNNER_TEMP/app && cd $RUNNER_TEMP/app
-          unzip -q $GITHUB_WORKSPACE/dist/Kinseam-ci-mac-${{ matrix.zip }}.zip
+          unzip -q $GITHUB_WORKSPACE/dist/Kinseam-$RELEASE-mac-${{ matrix.zip }}.zip
           export KINSEAM_HOME=$RUNNER_TEMP/k
           ( sleep 180; pkill -f kinseam.selfTestExit ) &
           set +e
@@ -64,6 +68,8 @@ jobs:
           cp $K/kinseam-err.txt $RUNNER_TEMP/ci/kinseam-err-$R.txt || true
           cp $K/kinseam-log.txt $RUNNER_TEMP/ci/kinseam-log-$R.txt || true
           echo "app built from ${GITHUB_SHA}" > $RUNNER_TEMP/ci/APP-SOURCE-$R.txt
+          mkdir -p $RUNNER_TEMP/ci/release && rm -f $RUNNER_TEMP/ci/release/*-mac-${{ matrix.zip }}.*
+          cp dist/Kinseam-$RELEASE-mac-${{ matrix.zip }}.dmg $RUNNER_TEMP/ci/release/ || true
           cd $RUNNER_TEMP/ci
           git config user.name "github-actions"; git config user.email "github-actions@users.noreply.github.com"
           git add -A && git commit -q -m "Mac app self-test on $R from ${GITHUB_SHA}"

@@ -74,14 +74,17 @@ there is nothing else to install.
 
 Open the **Apple menu > About This Mac**.
 
-- **Chip: Apple M1, M2, M3, M4...** → download **Kinseam-*version*-mac-apple-silicon.zip**.
-- **Processor: ... Intel ...** → download **Kinseam-*version*-mac-intel.zip**.
+- **Chip: Apple M1, M2, M3, M4...** → download **Kinseam-*version*-mac-apple-silicon.dmg**.
+- **Processor: ... Intel ...** → download **Kinseam-*version*-mac-intel.dmg**.
 
-Both are on the [Releases page](https://github.com/jacobmesick/Kinseam/releases).
+Both are on the [Releases page](https://github.com/jacobmesick/Kinseam/releases). (There are
+also `.zip` versions of each, with the same app inside, if a `.dmg` won't open.)
 
 ## Install
 
-1. Double-click the zip to unpack it. Drag **Kinseam.app** into **Applications**.
+1. Double-click the `.dmg`. In the window that opens, drag **Kinseam** onto the **Applications**
+   folder. Then eject the "Kinseam" disk in Finder's sidebar. (With the zip instead: double-click it
+   and drag **Kinseam.app** into **Applications**.)
 2. Open Kinseam. The first time, macOS says it can't check the app, because it isn't from the
    App Store or signed by Apple. Click **Done**. Then open **System Settings > Privacy &
    Security**, scroll down, click **Open Anyway** next to Kinseam, and confirm. On macOS 12 to 14
@@ -93,8 +96,13 @@ Both are on the [Releases page](https://github.com/jacobmesick/Kinseam/releases)
 
 Kinseam keeps your songs, scenes, sets, logs and your own modules, shapes and textures in the
 **Kinseam** folder in your home folder (**Finder > Go > Home**). A new version of the app
-replaces Kinseam's own files there and leaves yours alone. To update, download the new zip and
-replace **Kinseam.app** in Applications.
+replaces Kinseam's own files there and leaves yours alone. To update, download the new `.dmg`
+and drag Kinseam onto Applications again (choose **Replace**).
+
+**Bringing your work from Windows:** copy the `Songs`, `Scenes`, `Canvases` and `Sets` folders,
+and any modules, shapes or textures you added yourself, from the Kinseam folder on the PC into
+the Kinseam folder in your Mac's home folder (quit Kinseam first). To bring your MIDI mappings,
+presets and Reactions too, save a Set on the PC (**Session > Save Set...**) and open it on the Mac.
 
 ## Into Resolume (Syphon)
 
@@ -116,7 +124,7 @@ appears as **"<computer name> (Kinseam)"**. NDI® is a registered trademark of V
 - Pen tablets aren't supported yet. The mouse and trackpad draw. MIDI works as on Windows.
 - The MCP server works, but the installer step that sets up Claude Desktop is Windows only.
   See [MCP.md](MCP.md) to set it up by hand.
-- **Help > Install update and restart** is Windows only. On the Mac, download the new zip.
+- **Help > Install update and restart** is Windows only. On the Mac, download the new `.dmg`.
 
 ## Something not working?
 
