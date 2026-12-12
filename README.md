@@ -296,4 +296,5 @@ The Spout bridge (`lib/spoutbridge.dll`) is built from `native/spoutbridge` with
 - Strokes that have stopped changing are cached; each frame only redraws what is still moving
 - Freeze helps: frozen strokes go into the cache
 - Spout transparent output reuses the canvas's stroke layer, and unchanged frames are not resent
-- Java 17/21 is recommended over 8 (faster anti-aliasing renderer); the installer picks it if present
+- Kinseam runs on its own Java 25 with the low-pause ZGC collector (pauses under 1 ms instead of up to
+  ~25 ms with the default), capped softly at 768 MB

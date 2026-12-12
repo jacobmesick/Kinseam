@@ -437,11 +437,47 @@ Saved in Preferences `org/alchemy/motion` (also in Sets, node `motion`), in Scen
 leave Motion alone), and the MCP `motion` tool. Tests: `MotionCheck` (maths, Breathe, the line),
 `tools/tests/motion.sh` (MCP, Scatter moves the picture, scenes keep it).
 
+## Performance profiling and ZGC (2026-12-12)
+
+Measured on the Linux test box (4 cores, no GPU, so "Drawing on the processor"): a show-like load
+driven through MCP for 2 minutes (Gradient Trail, Silk Ribbon, Pulse Shapes, Inchworm in turn,
+one spiral stroke at a time, Effects on with Trails/Glow/Spin), recorded with Java Flight Recorder.
+Scripts: the scratchpad's `perf/bench.sh` + `load.py` (not in the repo; easy to rebuild from this).
+
+| | longest pause | P99 pause | frame at ~4,600 shapes | memory |
+|---|---|---|---|---|
+| G1 (Java's default) | 26.8 ms | 11.8 ms | 45 ms | 60-200 MB |
+| ZGC, `-XX:SoftMaxHeapSize=768m` | 0.15 ms | 0.1 ms | 44 ms | 300-700 MB |
+| ZGC, no cap | 0.02 ms | 0.02 ms | 43 ms | up to 2.9 GB |
+
+- **Decision: ZGC with a 768 MB soft cap** in every launcher that runs Kinseam's own Java 25
+  (installer shortcuts and first start, `Start Kinseam.bat`, the Mac launcher, `start_kinseam` from
+  MCP when it uses the bundled runtime or Java 21+). A fallback to an unknown system Java keeps the
+  default collector, since old Javas refuse `-XX:+UseZGC`. Test: `tools/tests/launch_flags.sh`.
+  Existing Windows shortcuts keep the old arguments until Kinseam is reinstalled (an in-app update
+  doesn't rewrite shortcuts; `Start Kinseam.bat` is updated with it).
+- **Where the time goes** (CPU, processor drawing): about 60% is Java2D's Marlin rasteriser filling
+  and stroking shapes, so frame time grows with the number of shapes on the canvas (6 ms at 300,
+  45 ms at 4,600). The collector doesn't change that. What helps: Freeze, Layers (fewer live
+  strokes), Stroke Budget, a lower render scale, or the GPU renderer where there is one.
+- **Allocation hot spots**: SilkRibbon.update and PulseDots.updateStroke build new paths every frame
+  (27% of allocation), GradientPaint contexts (13%, Java2D), `AlcShape.drawBounds` (8%, bounds of
+  every shape every frame). With ZGC these cost no pauses. Caching drawBounds was considered and
+  left: brushes and Motion change paths in place, and stale bounds would hide strokes.
+- 4% of CPU is Java2D looking up its fill routine (`MaskFill.locatePrim`) each time the paint
+  changes between a colour and a gradient - not ours to fix.
+- **Mac download size**: the Apple-silicon Temurin JRE carries four CDS archives
+  (`lib/server/classes*.jsa`, 60 MB unpacked, ~14 MB zipped); the Intel one has none. With ZGC
+  only `classes_nocoops.jsa` is used (ZGC has no compressed oops), so the other three could go.
+  Not done: the runtime is a signed bundle, so deleting files means re-signing it (`codesign
+  --force --sign -`) on a Mac, and it needs testing on an Apple-silicon Mac (GitHub's arm runners
+  weren't picking up jobs).
+
 ## Decisions
 
 - Performance: don't rewrite in Rust for now. Instead:
   1. Profile a show-like set (about 1 session).
-  2. Try Java's low-pause memory collector, generational ZGC (about half a session).
+  2. Try Java's low-pause memory collector, generational ZGC (about half a session). Done 2026-12-12: on.
   3. Only then move the heaviest brush maths or Spout to native code (2–4 sessions).
 - A Rust and wgpu rebuild (25–40 sessions) only makes sense if the Mac and web versions
   become a priority.
@@ -449,7 +485,8 @@ leave Motion alone), and the MCP `motion` tool. Tests: `MotionCheck` (maths, Bre
 ## To-do list (with rough sizes)
 
 - **Right-click to change the second colour:** done 2026-12-12 (see "Two colours" above).
-- **Performance profiling and ZGC:** about 1.5 sessions.
+- **Performance profiling and ZGC:** done 2026-12-12 (see "Performance profiling and ZGC" above).
+  Left: the Mac CDS trim, profiling the GPU renderer on a Windows machine with a graphics card.
 - **Full beginner manual:** 3–4 sessions.
 - **Motion button:** done 2026-12-12 (see "Motion v2" above). Ideas left: per-style MIDI pads, Motion
   as a modulation target.

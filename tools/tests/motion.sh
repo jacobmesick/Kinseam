@@ -28,22 +28,21 @@ bad = kmcp.call('motion', style='Spiral')
 need(bad.get('isError') and 'Together' in bad['content'][0]['text'], 'an unknown style is an error naming the styles')
 bad = kmcp.call('motion', breathe=3)
 need(bad.get('isError'), 'breathe 3 is an error')
-# Scatter pushes a stroke away from the middle: a dot right of centre moves right
+# Scatter moves what is drawn. Circuit Trace leaves still strokes (Motion leaves strokes a live brush animates alone).
 kmcp.text('clear_canvas')
-kmcp.text('select_brush', name='Shapes')
-kmcp.text('draw_stroke', points=[[0.70, 0.48], [0.72, 0.50], [0.70, 0.52]], duration_ms=200)
-time.sleep(0.5)
-def right_edge():
-    import base64, io, struct, zlib
-    shot = kmcp.call('screenshot')
-    img = [c for c in shot['content'] if c['type'] == 'image'][0]['data']
-    return base64.b64decode(img)
-a = right_edge()
+kmcp.text('select_brush', name='Circuit Trace')
+kmcp.text('draw_shape', shape='circle', x=0.7, y=0.5, size=0.1)
+def shot():
+    r = kmcp.call('screenshot')
+    return [c for c in r['content'] if c['type'] == 'image'][0]['data']
+time.sleep(1.0)
+a = shot(); time.sleep(1.0); a2 = shot()
+need(a == a2, 'the circle keeps still while Motion is off')
 kmcp.obj('motion', on=True)
-time.sleep(2.0)
+time.sleep(1.5)
 kmcp.obj('motion', on=False)
-b = right_edge()
-need(a != b, 'Scatter moves what is drawn (the screenshot changed)')
+b = shot()
+need(a2 != b, 'Scatter moves what is drawn (the screenshot changed)')
 # Scenes keep Motion
 kmcp.obj('motion', style='Whirlpool', breathe=2, centre='Pen')
 kmcp.text('scenes', action='save', name='ZZ motion test'); time.sleep(0.5)

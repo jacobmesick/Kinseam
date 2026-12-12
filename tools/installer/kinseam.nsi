@@ -14,7 +14,7 @@ SetCompressorDictSize 64
 !endif
 !define APP "Kinseam"
 !define UNINST_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\Kinseam"
-!define JAVA_ARGS "--enable-native-access=ALL-UNNAMED -Djava.library.path=lib -jar Kinseam.jar"
+!define JAVA_ARGS "--enable-native-access=ALL-UNNAMED -XX:+UseZGC -XX:SoftMaxHeapSize=768m -Djava.library.path=lib -jar Kinseam.jar"
 
 Name "${APP}"
 OutFile "${OUTFILE}"

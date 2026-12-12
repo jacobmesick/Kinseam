@@ -42,7 +42,7 @@ for a in "$@"; do
     case "$a" in -D*|-X*) ;; *) set -- "$@" "$a" ;; esac
 done
 shift $n
-exec "$JAVA" --enable-native-access=ALL-UNNAMED \
+exec "$JAVA" --enable-native-access=ALL-UNNAMED -XX:+UseZGC -XX:SoftMaxHeapSize=768m \
     -Xdock:name=Kinseam -Xdock:icon="$HERE/Contents/Resources/kinseam.icns" \
     -Djava.library.path="$RES/lib" \
     -Dkinseam.syphonLib="$RES/lib/libsyphonbridge.dylib" \
