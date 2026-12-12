@@ -172,6 +172,25 @@ as much. Follow starts one gap out from the spine, where the distance grid is to
 Six bands move at once; older ones keep their last look. Measured: 3 big bands 8.7 ms a
 frame (60 fps); 9 bands, 6 moving, 8.7 ms with the canvas at 75%.
 
+## Roots (2026-12-12)
+
+The whole root system is planned while the pen moves (`RootMath.plan`, seeded per stroke): a
+seed every 30-90 px (Density) drops a main root roughly straight down, 75-110% of Depth long
+(times pen pressure). A root is a path of 5 px steps: each step turns by a gaussian (Wiggle)
+and is pulled towards straight down (0.07 a step for main roots, half that for branches, so
+they spread before they turn down). Main roots branch 1-3 times, deeper roots 0-2, at 15-80%
+of their length, each branch thinner and shorter; a branch starts growing when its parent's
+tip passes its base. Roots are tapered filled outlines, one colour by depth. All shapes are
+made with the stroke (one undo step); a growth clock (px) reveals them and a full-grown root is
+never touched again. A fine rhizome along the stroke is drawn with the pen, under the roots,
+so the stroke reads as one plant. Growth runs at 8-68 px/s (Grow), up to about twice that with
+the bass and Change, 0.3x in silence. Sap: one shape per main root and first branch, made on
+release so it sits on top; a kick starts a pulse at the stroke that travels 260-600 px/s
+(faster with Change) as a bright stretch of each root, up to 4 pulses a stroke; in silence a
+slow 140 px/s pulse every 2.5 s. Sap 0 = none. 300 roots a stroke at most. Measured on the CPU
+path at render scale 1 while growing, demo drum loop: 1 stroke 0.8 ms, 8 strokes 3.2 ms, 12
+strokes (1300 shapes) 5.0 ms, 59-60 fps; one stroke under Kaleidoscope 6 1.2 ms. Silence: 6300
+px still moving a second, bounds grew 8% over 4 s (roots keep reaching down slowly).
 ## Frost (2026-12-12)
 
 The whole crystal is planned while the pen moves (`FrostMath.plan`, seeded per stroke): a seed
