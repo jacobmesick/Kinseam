@@ -172,6 +172,21 @@ as much. Follow starts one gap out from the spine, where the distance grid is to
 Six bands move at once; older ones keep their last look. Measured: 3 big bands 8.7 ms a
 frame (60 fps); 9 bands, 6 moving, 8.7 ms with the canvas at 75%.
 
+## Frost (2026-12-12)
+
+The whole crystal is planned while the pen moves (`FrostMath.plan`, seeded per stroke): a seed
+every 20-75 px (Density) sends a needle out to each side, snapped to a multiple of 60 degrees,
+plus one along the stroke to the next seed, so the frost joins up. The main needle branches in
+pairs at +-60 degrees at two points, every other needle at one (13 needles an arm at Branches
+2). A tap grows six arms. All the needle shapes (thin triangles, one colour by depth) are made
+with the stroke, empty, so the crystal undoes as one step; a growth clock (px) reveals them -
+each needle starts when its parent reaches its base. A full-grown needle is never touched
+again, so finished frost costs almost nothing. Growth runs at 2-18 px/s (Grow), up to about
+twice that with the bass and Change, and a third in silence (frost forms in stillness).
+Glints: a pool of 24 four-point stars per stroke, made on release so they sit on top. 800
+needles a stroke at most (a very long stroke's end stays bare). Measured on the CPU path at
+render scale 1 while growing, demo drum loop: 1 stroke 1.3 ms, 8 strokes 6.1 ms, 12 strokes
+(7200 shapes) 7.5 ms, 58-60 fps; one stroke under Kaleidoscope 6 5.9 ms.
 ## Light Painting (2026-12-12)
 
 Each stroke is a `Trail`: the spine (every 6 px) drawn as five layers of filled strips with a

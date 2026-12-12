@@ -236,7 +236,7 @@ New brushes are listed against the families they join, so the gaps show. ✅ = e
 
 | Family | Already have | New (priority order) |
 |---|---|---|
-| **Organic** | ✅ Kintsugi, Inchworm, Voronoi Weave, Storm Clouds | **Mycelium**, Frost, Roots |
+| **Organic** | ✅ Kintsugi, Inchworm, Voronoi Weave, Storm Clouds, Mycelium, Frost | Roots |
 | **Fluid / abstract** | ✅ Ink Bleed, Smoke Drift, Harmonic Smoke, Perlin Flow, Flow Field, Topography, Silk Ribbon | |
 | **Geometric / minimal** | ✅ Circuit Trace, Voronoi Shatter, Spin Shapes, Frequency Comb, Mirror/Kaleidoscope, Texture Fill, Moiré, Tessellation | |
 | **Light** | ✅ Lightning, Glitter, Christmas Lights, Oscilloscope Ribbon, Gradient Trail, Harmonic Stipple, Light Painting | |
@@ -280,6 +280,7 @@ a GPU shader pass in `AlcGpuFx` better than vector brushes.
 | 14 | ✅ v1 **Silk Ribbon** (strands in pieces with flowing gradients; Phase, Weave, palettes from the Colour Palette window; kick, bass, Change, hats; slow drift in silence). Lists saved by name in Songs and Presets, palettes travel in sets | `modules-2.0/silkRibbon`, new `AlcPalettes`, `AlcSongs`, `AlcPresets`, `AlcSets` | done 2026-12-12 | Fluid family, audio ribbons |
 | 15 | ✅ v1 **Tessellation** (Triangles, Squares, Hexagons, Diamonds; kick wave turns tiles over, bass Swell, hat Sparkle, Mix, Flow; ripple in silence) | `modules-2.0/tessellation` | done 2026-12-12 | Geometric family |
 | 16 | ✅ v1 **Light Painting** (glowing trail: core + halos; hat Sparks, kick Strobe, bass Bloom, Change Flicker; breathes in silence) | `modules-2.0/lightPainting` | done 2026-12-12 | Light family |
+| 17 | ✅ v1 **Frost** (six-fold needles grow from the stroke, tap = snowflake; bass/Change growth spurts, hat Glint, kick Shimmer; grows slowly in silence) | `modules-2.0/frost` | done 2026-12-12 | Organic family |
 
 Why this order: 2 → 3 → 6 → 7 each reuse the previous step (signals feed modulation;
 modulation's quiet apply is what transitions use; transitions are what drops trigger).
