@@ -221,6 +221,7 @@ public final class AlcPlayer {
 
     /** Song file names (without .kinseam) in the Songs folder */
     static List<String> folder() {
+        folderReads++;
         List<String> out = new ArrayList<String>();
         File[] fs = AlcSongs.folder().listFiles();
         if (fs != null) {
@@ -237,7 +238,15 @@ public final class AlcPlayer {
 
     /** The order, brought up to date with the Songs folder (and saved) */
     public List<String> order() {
-        List<String> now = AlcPlayerList.arrange(order, folder());
+        // the window asks many times a frame: read the folder only when it changed (or once a second)
+        File dir = AlcSongs.folder();
+        long mod = dir.lastModified(), t = System.currentTimeMillis();
+        if (folderCache == null || mod != folderMod || t - folderAt > 1000) {
+            folderCache = folder();
+            folderMod = mod;
+            folderAt = t;
+        }
+        List<String> now = AlcPlayerList.arrange(order, folderCache);
         if (!now.equals(order)) {
             order = now;
             saveOrder();
@@ -285,6 +294,12 @@ public final class AlcPlayer {
         saveOrder();
         changed();
     }
+
+    private List<String> folderCache;
+    private long folderMod, folderAt;
+
+    /** How often the Songs folder was read (the tests check the window doesn't read it every frame) */
+    static int folderReads;
 
     static String padKey(String file) {
         return MODULE + "/Play " + file;

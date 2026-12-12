@@ -878,7 +878,7 @@ public final class AlcControl {
         return Json.obj("order", order, "playing", p.playing(), "next", p.upNext(), "waiting", p.waiting(), "fading", p.fading(),
                 "status", p.status(), "auto_play", p.isAutoPlay(), "clear_between", p.isClearBetween(), "style", p.getStyle(),
                 "fade_bars", p.getFadeBars(), "loop", p.isLoop(), "bar_ms", Math.round(AlcAudioClock.get().periodMs(1)),
-                "last_switch_bar_ms", p.lastSwitchBarMs(), "window_open", AlcPlayerWindow.isOpen());
+                "last_switch_bar_ms", p.lastSwitchBarMs(), "window_open", AlcPlayerWindow.isOpen(), "folder_reads", AlcPlayer.folderReads);
     }
 
     static Object scenes(Map<String, Object> a) throws Exception {
