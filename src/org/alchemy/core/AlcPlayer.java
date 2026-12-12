@@ -119,6 +119,29 @@ public final class AlcPlayer {
                 setAutoPlay(autoPlayButton.isSelected());
             }
         });
+        spoutButton.setSelected(AlcSpout.get().isOn());
+        spoutButton.addActionListener(new ActionListener() {
+
+            public void actionPerformed(ActionEvent e) {
+                AlcSpout sp = AlcSpout.get();
+                if (spoutButton.isSelected()) {
+                    if (!sp.start()) {
+                        spoutButton.setSelected(false);
+                        note = "Spout could not start: " + sp.getStatus();
+                        changed();
+                    }
+                } else {
+                    sp.stop();
+                }
+            }
+        });
+        AlcSpout.get().addListener(new Runnable() {
+
+            public void run() {
+                spoutButton.setSelected(AlcSpout.get().isOn());
+                changed();
+            }
+        });
         AlcMidiMap m = AlcMidiMap.get();
         for (javax.swing.AbstractButton b : new javax.swing.AbstractButton[]{nextButton, stopButton, clearButton, autoPlayButton, spoutButton}) {
             m.register(MODULE, b);
@@ -498,6 +521,13 @@ public final class AlcPlayer {
             m.put(s, Boolean.TRUE);
         }
         AlcLayerLimit.removeShapes(m);
+    }
+
+    /** The Spout options window (the same one as the toolbar's) */
+    void openSpoutOptions() {
+        if (Alchemy.toolBar instanceof AlcToolBar) {
+            ((AlcToolBar) Alchemy.toolBar).openSpoutOptions();
+        }
     }
 
     // ------------------------------------------------------------ status
