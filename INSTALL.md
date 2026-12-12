@@ -1,5 +1,7 @@
 # Installing Kinseam on Windows
 
+(On a Mac? See [Installing Kinseam on a Mac](#installing-kinseam-on-a-mac) below.)
+
 Kinseam runs on 64-bit Windows 10 or 11. The installer includes everything Kinseam needs,
 including its own copy of Java, so there is nothing else to download.
 
@@ -41,6 +43,11 @@ so delete the folder yourself if you no longer want them.
 - **Spout (Resolume, TouchDesigner, OBS):** click the toolbar's **Spout** button. Kinseam
   appears as the Spout source **"Kinseam"**. Spout support is built in, so nothing else needs
   installing.
+- **NDI (other computers, or apps that take NDI):** install the free **NDI Tools** from
+  [ndi.video](https://ndi.video). Then open the Spout options (right-click **Spout**, or the
+  Player's **Spout options...**) and tick **Also send NDI**. Kinseam appears as the NDI source
+  **"<computer name> (Kinseam)"**. NDI can run with or without Spout. NDI® is a registered
+  trademark of Vizrt NDI AB.
 - **Pen tablet:** pressure works through your tablet driver (Wacom, XP-Pen, Huion and others).
   Install the tablet maker's driver, and in its settings turn on Windows Ink or WinTab.
 - **MIDI controllers:** plug in the controller before starting Kinseam. Right-click a
@@ -55,3 +62,65 @@ so delete the folder yourself if you no longer want them.
 - **Graphics are slow or glitchy:** update your graphics driver from NVIDIA, AMD or Intel.
 - **Resolume doesn't see the Spout source:** make sure Kinseam's **Spout** button is on. Then pick
   **Kinseam** from Resolume's Sources list. If it's missing, restart Resolume.
+- **Something else isn't working:** choose **Help > Kinseam Self-Test...**. It checks the graphics
+  card, Spout, NDI, the music input and MIDI. Click **Copy** and paste the report in a message.
+
+# Installing Kinseam on a Mac
+
+Kinseam runs on macOS 12 (Monterey) or newer. Each download includes its own copy of Java, so
+there is nothing else to install.
+
+## Which download?
+
+Open the **Apple menu > About This Mac**.
+
+- **Chip: Apple M1, M2, M3, M4...** → download **Kinseam-*version*-mac-apple-silicon.zip**.
+- **Processor: ... Intel ...** → download **Kinseam-*version*-mac-intel.zip**.
+
+Both are on the [Releases page](https://github.com/jacobmesick/Kinseam/releases).
+
+## Install
+
+1. Double-click the zip to unpack it. Drag **Kinseam.app** into **Applications**.
+2. Open Kinseam. The first time, macOS says it can't check the app, because it isn't from the
+   App Store or signed by Apple. Click **Done**. Then open **System Settings > Privacy &
+   Security**, scroll down, click **Open Anyway** next to Kinseam, and confirm. On macOS 12 to 14
+   you can instead right-click **Kinseam.app > Open > Open**. You only do this once.
+   - If macOS says the app **"is damaged"**, open **Terminal** and type
+     `xattr -dr com.apple.quarantine /Applications/Kinseam.app`, then open Kinseam again.
+3. When Kinseam asks to use the **microphone**, click **Allow**. Kinseam listens to the music to
+   move the drawing. To change this later: **System Settings > Privacy & Security > Microphone**.
+
+Kinseam keeps your songs, scenes, sets, logs and your own modules, shapes and textures in the
+**Kinseam** folder in your home folder (**Finder > Go > Home**). A new version of the app
+replaces Kinseam's own files there and leaves yours alone. To update, download the new zip and
+replace **Kinseam.app** in Applications.
+
+## Into Resolume (Syphon)
+
+1. In Kinseam, click the toolbar's **Syphon** button (or the Player's **Syphon** pad).
+2. In Resolume, open the **Sources** panel > **Syphon** and drag **Kinseam** onto a clip.
+
+Right-click **Syphon** (or the Player's **Syphon options...**) for the options: transparent
+background, premultiplied alpha, fixed 1920x1080, frame rate, and **Flip vertically** if another
+app shows Kinseam upside down.
+
+## NDI
+
+For other computers, or apps that take NDI: install the free **NDI Tools** from
+[ndi.video](https://ndi.video), then tick **Also send NDI** in the Syphon options. Kinseam
+appears as **"<computer name> (Kinseam)"**. NDI® is a registered trademark of Vizrt NDI AB.
+
+## On the Mac, for now
+
+- Pen tablets aren't supported yet. The mouse and trackpad draw. MIDI works as on Windows.
+- The MCP server works, but the installer step that sets up Claude Desktop is Windows only.
+  See [MCP.md](MCP.md) to set it up by hand.
+- **Help > Install update and restart** is Windows only. On the Mac, download the new zip.
+
+## Something not working?
+
+Choose **Help > Kinseam Self-Test...** (it also runs by itself the first time a new version
+starts). It checks the graphics card, Syphon, NDI, the music input and MIDI. Click **Copy** and
+paste the report in a message. The logs are `kinseam-log.txt` and `kinseam-err.txt` in the
+Kinseam folder in your home folder.

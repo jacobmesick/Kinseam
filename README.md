@@ -22,6 +22,13 @@ Download **Kinseam-Setup-*version*.exe** from the [Releases page](https://github
 and run it. It includes Java and everything else Kinseam needs. Step-by-step instructions,
 updating, uninstalling and troubleshooting are in [INSTALL.md](INSTALL.md).
 
+## Install (Mac)
+
+Download **Kinseam-*version*-mac-apple-silicon.zip** (M1 and later) or **-mac-intel.zip** from the
+[Releases page](https://github.com/jacobmesick/Kinseam/releases), unzip it and drag **Kinseam.app**
+to Applications. It includes Java. It sends to Resolume over **Syphon**. Needs macOS 12 or newer.
+First-open steps are in [INSTALL.md](INSTALL.md#installing-kinseam-on-a-mac).
+
 ## Claude can use Kinseam (MCP)
 
 Kinseam has a built-in MCP server. With it, Claude can pick brushes, draw, change any setting, run
@@ -117,6 +124,13 @@ computer can connect. The installer sets it up for Claude Desktop. See [MCP.md](
     instead of popping out, at once, on the beat or on the bar. Strokes drawn before it was switched on are kept
 - **Celadon theme**: the interface uses the logo's colours (dark lacquer, celadon green, gold for anything
   switched on). Settings > Theme switches back to Alchemy's classic grey (applies on restart).
+- **Mac version** with **Syphon output** (toolbar *Syphon* button, source "Kinseam" in Resolume's
+  Sources > Syphon), Metal or OpenGL, with a *Flip vertically* switch for apps that read it upside down.
+- **NDI output** on Windows and the Mac: *Also send NDI* in the Spout / Syphon options sends the same
+  picture to other computers or NDI apps, as "<computer> (Kinseam)". Needs the free NDI Tools from
+  [ndi.video](https://ndi.video). NDI® is a registered trademark of Vizrt NDI AB.
+- **Help > Kinseam Self-Test...**: one report of what works on this computer (graphics card, Spout or
+  Syphon, NDI, music input, MIDI, recent errors) to copy and send.
 - **Brushes panel** (*Create* button or **K**): every brush as an icon tile in a side window that snaps to the
   right of the main window (250 px to start, resizable - the tiles keep their size and wrap). The *Properties* box
   under it shows the selected brush's settings. Right-click *Create* for the old brush list. Each tile is a
@@ -128,7 +142,7 @@ computer can connect. The installer sets it up for Claude Desktop. See [MCP.md](
 
 ## Building
 
-Requires a JDK (8 or newer, compiled for Java 8).
+Requires a JDK 22 or newer (Kinseam runs on Java 25).
 
     ./build.sh                                  # -> dist/Kinseam.jar (runnable, libraries bundled)
     ./build-module.sh modules-2.0/pulseDots out # -> out/org.alchemy.create.pulseDots-1.0.0.zip
@@ -137,6 +151,16 @@ Run from a folder that contains `modules/` (module zips) and `lib/` (native DLLs
 tablet libraries and `spoutbridge.dll` for Spout):
 
     javaw -Djava.library.path=lib -jar Kinseam.jar
+
+A JDK 22 or newer is needed for the NDI part (`src-java22`, Java's foreign-function API); the rest
+is still compiled for Java 8.
+
+The Mac downloads are built on any computer with
+`tools/mac/build-mac-app.sh <folder with modules, shapes, textures> <arm64|x64> <version>`.
+The Syphon bridge (`native/syphonbridge`, a JNI wrapper around the
+[Syphon framework](https://github.com/Syphon/Syphon-Framework)) is compiled on GitHub's Mac
+runners (`.github/workflows/mac.yml`); the built `lib/libsyphonbridge.dylib` and
+`lib/Syphon.framework` are in the repo. Syphon's licence is in `lib/Syphon-License.txt`.
 
 The Spout bridge is a small JNI wrapper around the official
 [Spout SDK](https://github.com/leadedge/Spout2) (SpoutDX sender); Java side in

@@ -172,6 +172,46 @@ as much. Follow starts one gap out from the spine, where the distance grid is to
 Six bands move at once; older ones keep their last look. Measured: 3 big bands 8.7 ms a
 frame (60 fps); 9 bands, 6 moving, 8.7 ms with the canvas at 75%.
 
+## Mac and NDI (2026-12-12)
+
+Kinseam runs on the Mac (Apple silicon and Intel, macOS 12+) and sends to Resolume over Syphon;
+on both systems it can also send NDI. Design: `docs/superpowers/specs/2026-12-12-mac-port-design.md`.
+
+- **One frame, many outputs:** `AlcSpout` still prepares each frame. Its send goes to NDI (if on)
+  and then to the platform sender: Spout on Windows (`SpoutBridge`), Syphon on the Mac
+  (`SyphonBridge`). The pump runs while either is on (`AlcSpout.shouldPump`). Labels come from
+  `AlcSpout.outputName()` ("Syphon" or "Spout"); MIDI keys stay "Spout" so mappings carry over
+  (`AlcMidiMap.NAME_PROPERTY`).
+- **Syphon:** `native/syphonbridge/syphonbridge.m`, a JNI library around Syphon.framework. Metal
+  server when there is a Metal device, else OpenGL (CGL core profile). Servers are made on the
+  main thread. Both publish OpenGL-oriented frames; *Flip vertically* (pref `flip`, Mac only)
+  turns them over. Ships as `lib/libsyphonbridge.dylib` (universal) + `lib/Syphon.framework`.
+- **Rebuilding the dylib:** push a change under `native/syphonbridge/` to `claude/mac-port` (or
+  run the `mac` workflow by hand). GitHub's `macos-15` and `macos-15-intel` runners build it, run
+  six Metal/OpenGL round trips, and force-push the result to the `claude/mac-port-ci` branch.
+  Copy `lib/` from there (`git archive FETCH_HEAD lib | tar -x`).
+- **NDI:** `src-java22/org/alchemy/ndi/NdiFfm.java` calls the NDI library through Java 22's
+  foreign-function API (compiled `--release 22`); `AlcNdi` (Java 8) reaches it by reflection. Not
+  bundled: it finds the installed NDI Tools runtime (`NDI_RUNTIME_DIR_V6`/`V5` on Windows,
+  `/usr/local/lib`, `/Library/NDI SDK for Apple`... on the Mac; `-Dkinseam.ndiLib` overrides).
+  Sends asynchronously, straight alpha, BGRX when opaque. Off at every start.
+  Builds now need JDK 22+.
+- **Mac app:** `tools/mac/build-mac-app.sh <folder> <arm64|x64> <version>` makes the zip on any
+  computer (Temurin 25 JRE inside, Info.plist, icon from `make-icns.py`, `README-mac.txt`). The
+  launcher (`tools/mac/launcher.sh`) runs Kinseam from `~/Kinseam` and never writes in the app; a
+  new VERSION replaces the shipped jar and modules and adds missing shapes/textures. The classic
+  brushes are built by `tools/build-classic-modules.sh`.
+- **Mac start-up:** system look (no Quaqua), the old `AlcNative` menu-bar helper only if present,
+  JPen guarded (mouse still draws), OpenGL through a bare CGL context (`AlcGpu.Engine.macContext`;
+  GLFW would need the main thread). `-Dkinseam.gpu=true|false` overrides the switch for tests.
+- **Self-test:** `AlcSelfTest` (Help > Kinseam Self-Test..., MCP `read_log which=selftest`,
+  `-Dkinseam.selfTestExit=true` for CI). Runs once on each new version on the Mac. The version is
+  stamped by `build.sh` into `org/alchemy/data/version.txt`.
+- **CI on real Macs:** the `mac-app` workflow builds the zip on both runners, opens the app with
+  the self-test and puts `selftest-<runner>.txt` and the logs on `claude/mac-port-ci`.
+- **Tests (Linux):** `tools/tests/output.sh`, `ndi.sh`, `mac_fallback.sh` (pretend Mac),
+  `selftest.sh`, `mac_launcher.sh`, `mac_bundle.py <zip>`.
+
 ## Player (2026-12-12)
 
 Session > Player... plays recorded Songs for an audience; built for a VJ who runs a night from
@@ -392,7 +432,10 @@ with the same name is replaced (it is in the backup).
 - **Performance profiling and ZGC:** about 1.5 sessions.
 - **Full beginner manual:** 3–4 sessions.
 - **Motion button:** make it do more.
-- **Mac port:** 3–5 sessions, using Syphon instead of Spout.
+- **Mac port:** done 2026-12-12 (see "Mac and NDI" above). Still open: Syphon *input* (a Syphon
+  source behind the canvas, like Spout input on Windows), signing and notarising the app (needs an
+  Apple Developer account), Claude Desktop setup from an installer on the Mac (by hand for now),
+  pen tablets on the Mac, in-app updates on the Mac.
 - **Web version:** a demo is 2–4 sessions; a full rebuild is 15–25.
 - **Kinseam Player:** done 2026-12-12 as Session > Player... (see "Player" above). Still open:
   playing a recording in sync with the DJ's recorded mix, and live stream sync.

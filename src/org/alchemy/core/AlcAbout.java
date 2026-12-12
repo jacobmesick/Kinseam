@@ -63,7 +63,11 @@ class AlcAbout extends Window implements AlcConstants {
 
         g.setFont(FONT_SMALL);
         g.setColor(Color.white);
-        g.drawString(Alchemy.bundle.getString("version.string"), 360, 277);
+        g.drawString(AlcSelfTest.version(), 360, 277);
+        // Kinseam can send NDI; the attribution NDI's licence asks for
+        g.setFont(FONT_SMALLER);
+        g.setColor(new Color(150, 150, 150));
+        g.drawString("NDI\u00AE is a registered trademark of Vizrt NDI AB", 300, 360);
 
     }
 }
