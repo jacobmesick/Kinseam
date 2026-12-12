@@ -107,9 +107,9 @@ Jacob picked 1.
 ### Playing, clearing and the bar
 
 - **Play a song** (row pad, double-click, Next, auto-play):
-  - Nothing on the canvas from a Player song, or Clear between is off: the old song stops
-    and the new one starts now (with Clear off, it draws over the picture: his choice).
-  - Clear between is on and the canvas has a picture: wait for the next bar line. Then
+  - The canvas is empty, or Clear between is off: the old song stops and the new one starts
+    now (with Clear off, it draws over the picture: his choice).
+  - Clear between is on and the canvas has a picture (from a song or drawn by hand): wait for the next bar line. Then
     - *Cut on the beat*: clear the canvas and start the new song at that moment.
     - *Fade*: start the new song at that moment and fade everything that was on the canvas
       at that moment out over 1, 2 or 4 bars (`AlcTint.fade`), then remove those strokes.
