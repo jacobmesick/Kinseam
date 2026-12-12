@@ -29,7 +29,9 @@ Density, Branches, Thickness, Wiggle, Grow, Bass, Sap.
 
 ## How
 
-One body shape per root (tapered outline, one colour by depth) and one sap shape per main
+A fine rhizome along the stroke, drawn with the pen and under the roots, so the stroke reads as
+one plant (added after the first look: without it the roots read as separate tufts). One body
+shape per root (tapered outline, one colour by depth) and one sap shape per main
 root and first branch (a bright stretch of the root, moved along it). 300 roots a stroke at
 most. Undo/redo (parked list), freeze stops growth and sap, clear.
 

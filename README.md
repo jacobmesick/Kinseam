@@ -84,6 +84,11 @@ computer can connect. The installer sets it up for Claude Desktop. See [MCP.md](
     A kick surges the flow and swells the band, the bass makes it breathe, busy music stirs the phase and hats
     make a few strands flare. When the music stops it slows to a gentle drift and stays where it is (Colours,
     Strands, Width, Phase, Weave, Flow, Kick, Bass, Sparkle)
+  - **Roots**: roots grow down from the stroke - a fine rhizome follows the pen and roots drop from it,
+    wandering as gravity pulls them and branching to the sides; a tap grows a tuft. A kick sends a glow of sap
+    from the stroke down every root to its tips, the bass makes them grow in spurts and busy music makes the
+    sap brighter and faster. In silence they keep growing slowly and the sap beats like a slow heart (Colours -
+    Earth by default -, Depth, Density, Branches, Thickness, Wiggle, Grow, Bass, Sap)
   - **Vector Glitch** (Affect): strokes drawn while it is on glitch on a hit - Tear (vertical rips), Slice
     (sheared bands), Crunch (snapped to a pixel grid), Stutter (jumps) or Mix - on the snare, kick, hats, Change
     or the clock; Amount, Size, Pieces and Hold. It glitches the vector lines, not pixels, so SVG export stays clean
