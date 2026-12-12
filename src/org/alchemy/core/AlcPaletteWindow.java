@@ -253,17 +253,7 @@ final class AlcPaletteWindow extends JDialog {
     }
 
     private static List<String> names() {
-        List<String> out = new ArrayList<String>();
-        try {
-            for (String k : PREFS.keys()) {
-                if (!k.startsWith("~")) {
-                    out.add(k);
-                }
-            }
-        } catch (Exception e) {
-        }
-        Collections.sort(out, String.CASE_INSENSITIVE_ORDER);
-        return out;
+        return AlcPalettes.names();
     }
 
     private void load(String n) {
@@ -274,15 +264,7 @@ final class AlcPaletteWindow extends JDialog {
         }
         name = n;
         colours.clear();
-        for (String hex : data.split(",")) {
-            hex = hex.trim();
-            if (hex.startsWith("#") && hex.length() == 7) {
-                try {
-                    colours.add(new Color(Integer.parseInt(hex.substring(1), 16)));
-                } catch (NumberFormatException e) {
-                }
-            }
-        }
+        colours.addAll(AlcPalettes.parse(data));
         PREFS.put("~current", name);
         flush();
         refreshChooser();
@@ -315,6 +297,7 @@ final class AlcPaletteWindow extends JDialog {
             PREFS.flush();
         } catch (Exception e) {
         }
+        AlcPalettes.changed();   // brushes that use palettes refresh their lists
     }
 
     private void refreshChooser() {
