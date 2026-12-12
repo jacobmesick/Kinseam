@@ -10,6 +10,7 @@ permissions:
   contents: write
 env:
   RELEASE: "2026.12.12.2"
+  KINSEAM_VERSION: "2026.12.12.2"
 jobs:
   app:
     strategy:
