@@ -204,8 +204,9 @@ public final class McpTools {
                 + "and the performance mode (Laptop / Standard / Beast). Give mode to change it.",
                 "{\"mode\":{\"type\":\"string\",\"enum\":[\"Laptop\",\"Standard\",\"Beast\"]}}");
         tool("read_log", "Read Kinseam's logs", true, false,
-                "The end of a Kinseam log file: log (kinseam-log.txt), errors (kinseam-err.txt) or perf (kinseam-perf.txt, the frame report).",
-                "{\"which\":{\"type\":\"string\",\"enum\":[\"log\",\"errors\",\"perf\"]},\"lines\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":2000}}");
+                "The end of a Kinseam log file: log (kinseam-log.txt), errors (kinseam-err.txt) or perf (kinseam-perf.txt, the frame report). "
+                + "selftest runs the Kinseam Self-Test now and returns its report (graphics card, Spout/Syphon, NDI, music input, MIDI, recent errors).",
+                "{\"which\":{\"type\":\"string\",\"enum\":[\"log\",\"errors\",\"perf\",\"selftest\"]},\"lines\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":2000}}");
         tool("show_panel", "Show or hide a panel", false, false,
                 "Open or close a Kinseam panel or puck: brushes, audio, effects, songs, player, spout, layers (Visual Performance), midi, preferences, shortcuts, brush_puck, color_puck.",
                 "{\"panel\":{\"type\":\"string\",\"enum\":[\"brushes\",\"audio\",\"effects\",\"songs\",\"player\",\"spout\",\"layers\",\"midi\",\"preferences\",\"shortcuts\",\"brush_puck\",\"color_puck\"]},"

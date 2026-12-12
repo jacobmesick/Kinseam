@@ -29,6 +29,9 @@ fi
 # 2. Resources: translations and images
 cp src/org/alchemy/core/*.properties "$OUT/classes/org/alchemy/core/"
 mkdir -p "$OUT/classes/org/alchemy/data" && cp -r src/org/alchemy/data/. "$OUT/classes/org/alchemy/data/"
+# Version shown by the self-test (and used to run it once per new version on the Mac)
+printf '%s\n' "${KINSEAM_VERSION:-$(date -u +%Y.%m.%d)-$(git rev-parse --short HEAD 2>/dev/null || echo dev)}" \
+    > "$OUT/classes/org/alchemy/data/version.txt"
 
 # 3. Fat jar: libraries first, then our classes on top
 for j in $LIBS; do [ -f "$j" ] && (cd "$OUT/fat" && unzip -qo "../../$j" -x 'META-INF/*'); done

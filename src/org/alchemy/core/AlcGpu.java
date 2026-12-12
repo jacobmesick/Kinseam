@@ -225,6 +225,29 @@ public final class AlcGpu implements AlcConstants {
         }
     }
 
+    /**
+     * For the self-test: start OpenGL if it has not started (even with the switch off) and say how it went.
+     * @return "OK renderer" or "FALLBACK reason"
+     */
+    static String probe() {
+        if (failure == null && rendererName == null) {
+            try {
+                executor().submit(new Callable<Boolean>() {
+
+                    public Boolean call() throws Exception {
+                        Engine.get();
+                        return Boolean.TRUE;
+                    }
+                }).get(20, java.util.concurrent.TimeUnit.SECONDS);
+            } catch (Throwable t) {
+                Throwable c = t.getCause() != null ? t.getCause() : t;
+                failure = c.getClass().getSimpleName() + (c.getMessage() != null ? ": " + c.getMessage() : "");
+                System.err.println("Kinseam GPU: switching to the processor - " + failure);
+            }
+        }
+        return failure != null ? "FALLBACK " + failure + " - drawing on the processor" : "OK " + rendererName;
+    }
+
     /** When no frame follows soon, draw one more with a direct copy so the last change shows */
     private static void flushLater(final AlcCanvas canvas) {
         if (flush == null) {

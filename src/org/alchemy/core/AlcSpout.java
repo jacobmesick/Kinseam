@@ -278,6 +278,30 @@ public final class AlcSpout {
         }
     }
 
+    /**
+     * For the self-test: make and release a test sender "Kinseam Self-Test".
+     * @return "OK mode", "FAIL reason", or "n/a" where there is no Spout or Syphon (Linux)
+     */
+    static String probePlatform() {
+        if (!mac() && Alchemy.OS != AlcConstants.OS_WINDOWS) {
+            return "n/a";
+        }
+        try {
+            if (!platformLoad()) {
+                return "FAIL " + platformLoadError();
+            }
+            long h = platformCreate("Kinseam Self-Test");
+            if (h == 0) {
+                return "FAIL " + platformCreateError();
+            }
+            String mode = mac() ? SyphonBridge.mode(h) : "DirectX 11";
+            platformRelease(h);
+            return "OK " + mode;
+        } catch (Throwable t) {
+            return "FAIL " + t;
+        }
+    }
+
     public int getFps() {
         return fps;
     }

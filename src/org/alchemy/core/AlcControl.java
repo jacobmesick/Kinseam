@@ -360,6 +360,9 @@ public final class AlcControl {
         } else if (tool.equals("performance")) {
             return text(performance(a));
         } else if (tool.equals("read_log")) {
+            if (str(a, "which", "log").equals("selftest")) {
+                return text(AlcSelfTest.run());
+            }
             return text(readLog(str(a, "which", "log"), (int) num(a, "lines", 80)));
         } else if (tool.equals("show_panel")) {
             return text(showPanel(str(a, "panel", null), bool(a, "show", true)));

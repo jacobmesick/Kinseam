@@ -122,6 +122,15 @@ public final class AlcNdi implements AlcSpout.NdiSink {
         }
     }
 
+    /** For the self-test: "OK", "NOT INSTALLED" or "FAIL reason" (loads NDI if it is not loaded yet) */
+    synchronized String probe() {
+        String why = load();
+        if (why == null) {
+            return "OK";
+        }
+        return why.equals(NOT_INSTALLED) ? "NOT INSTALLED" : "FAIL " + why;
+    }
+
     /** Find NdiFfm and an NDI library; null when ready, else the reason in plain words */
     private String load() {
         if (mSend != null) {
