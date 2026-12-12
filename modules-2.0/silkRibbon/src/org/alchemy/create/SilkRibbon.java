@@ -58,9 +58,10 @@ public class SilkRibbon extends AlcModule implements AlcConstants {
     private static final double BANDS = 1.6;      // palette cycles along a strand
     private static final int GROUPS = 8;          // strands of similar colour share one shape per piece
     private static final int MIN_GROUPS = 3;      // the fewest colour groups a ribbon goes down to
-    private static final int SHAPE_BUDGET = 480;
+    private static final int SHAPE_BUDGET = 480;  // shapes for all live ribbons before they share fewer groups
     private static final int STRAND_BUDGET = 180; // strands for all live ribbons before each draws fewer
-    private static final int MIN_STRANDS = 10;  // shapes for all live ribbons before they share fewer groups
+    private static final int MIN_STRANDS = 10;    // the fewest strands a ribbon draws
+    private static final int PARKED = 32;         // undone ribbons kept, so a redo brings them back moving
 
     /** One stroke's ribbon */
     private final class Ribbon {
@@ -96,6 +97,7 @@ public class SilkRibbon extends AlcModule implements AlcConstants {
 
     private Ribbon drawing;
     private final List<Ribbon> live = new ArrayList<Ribbon>();
+    private final List<Ribbon> parked = new ArrayList<Ribbon>();   // undone or cleared, newest last
     private double swayT, flowPos;
     private long lastFrame;
     // the music
@@ -123,6 +125,7 @@ public class SilkRibbon extends AlcModule implements AlcConstants {
 
             public void freeze() {
                 live.clear();
+                parked.clear();
             }
         });
         AlcPalettes.addListener(new Runnable() {
@@ -148,7 +151,20 @@ public class SilkRibbon extends AlcModule implements AlcConstants {
 
     @Override
     protected void cleared() {
+        park(live);   // an undone Clear brings them back
         live.clear();
+    }
+
+    /** Keep ribbons that left the canvas, so a redo can bring them back moving */
+    private void park(List<Ribbon> rs) {
+        for (Ribbon r : rs) {
+            if (r.pieceCount > 0 && r != drawing) {
+                parked.add(r);
+            }
+        }
+        while (parked.size() > PARKED) {
+            parked.remove(0);
+        }
     }
 
     // ---------------------------------------------------------------- UI
@@ -297,10 +313,18 @@ public class SilkRibbon extends AlcModule implements AlcConstants {
         listen(now, (float) dt);
         swayT += dt * quiet;
         flowPos += dt * flow / 100.0 * 0.6 * (1 + kick / 100.0 * 2 * kickEnv) * quiet;
-        if (live.isEmpty()) {
+        if (live.isEmpty() && parked.isEmpty()) {
             return;
         }
         IdentityHashMap<AlcShape, Boolean> on = AlcStrokeRecorder.onCanvas();
+        // redone (or an undone Clear): back on the canvas, so back to moving
+        for (Iterator<Ribbon> pi = parked.iterator(); pi.hasNext();) {
+            Ribbon r = pi.next();
+            if (on.containsKey(r.pieces[0][0])) {
+                pi.remove();
+                live.add(r);
+            }
+        }
         Iterator<Ribbon> it = live.iterator();
         boolean any = false;
         while (it.hasNext()) {
@@ -310,6 +334,9 @@ public class SilkRibbon extends AlcModule implements AlcConstants {
             }
             if (r.pieceCount == 0 || !on.containsKey(r.pieces[0][0])) {
                 it.remove();   // undone or cleared
+                if (r.pieceCount > 0) {
+                    park(java.util.Collections.singletonList(r));
+                }
                 continue;
             }
             update(r);
