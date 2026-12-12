@@ -1,0 +1,4 @@
+found SyphonSendTest / KinseamTest
+opengl client: valid=1 renderer=Apple Software Renderer
+client=opengl size=64x32 non-empty pixels=1 first at (10,5)
+ROUNDTRIP OK client=opengl size=64x32

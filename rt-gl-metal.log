@@ -1,0 +1,3 @@
+found SyphonSendTest / KinseamTest
+client=metal size=64x32 non-empty pixels=1 first at (10,26)
+ROUNDTRIP OK client=metal size=64x32
