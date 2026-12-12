@@ -187,6 +187,38 @@ Glints: a pool of 24 four-point stars per stroke, made on release so they sit on
 needles a stroke at most (a very long stroke's end stays bare). Measured on the CPU path at
 render scale 1 while growing, demo drum loop: 1 stroke 1.3 ms, 8 strokes 6.1 ms, 12 strokes
 (7200 shapes) 7.5 ms, 58-60 fps; one stroke under Kaleidoscope 6 5.9 ms.
+## Light Painting (2026-12-12)
+
+Each stroke is a `Trail`: the spine (every 6 px) drawn as five layers of filled strips with a
+`GradientPaint` per piece, as in Silk Ribbon: three outer halos (half widths 0.5, 0.33, 0.2 x
+Width, alpha 0.06-0.18 x Glow), an inner halo and a near-white core. Every joint of
+translucent pieces shows a faint seam, so the outer halos use a third as many pieces as the
+core (up to 24); the inner halo and core strobe (every other piece dims on a kick) while the
+outer glow lingers. Pieces are made as the pen moves, so on release the trail's shapes are put
+back in layer order (sparks, outer glow ... core) where the first one was, leaving echo
+brushes' shapes alone. Sparks: a pool of 40 thin filled quads per stroke, made with the stroke
+(so they undo with it) and reused oldest first; a spark is a streak along its velocity under
+gravity (520 px/s^2), fading over 0.45-1 s. Fill area is the cost (Width 10 is 30% cheaper
+than 40), so with more than 8 live trails the faint outermost halo goes empty and the core uses
+fewer, longer pieces (192 for all). Measured on the CPU path at render scale 1, demo drum loop:
+1 trail 1.9 ms, 8 trails 8.2 ms, 12 trails 8.2-8.8 ms (56-57 fps); one trail under
+Kaleidoscope 6 10.8 ms. Silence: the glow breathes (386 px changed in 1 s).
+## Tessellation (2026-12-12)
+
+Each stroke is a `Band` of tiles from one tiling, kept as a lattice of cells (i, j) split
+into 1-3 tiles (`TessMath`: Triangles 2 per rhombic cell, Squares 1, Hexagons 1, Diamonds 3
+rhombi per hexagon). The grid is anchored at the stroke's first point and turned by Angle.
+As the pen moves, the cells around the new samples are tried; a tile is added when its
+centre is within half the band width (times pressure) of the stroke. Tiles are first met at
+the moving tip, near the band's edge, so existing tiles also settle further in as the stroke
+passes (their edge value and arc length update): without that, tiles along the middle drew
+at half size. Each tile is one filled convex polygon with one colour, rebuilt every frame
+around its centre: scale = gap x edge falloff x bass swell x a slow ripple, and a turning
+tile is squashed across the grid's x axis (|cos|) and changes face halfway. A kick starts a
+wave on every band (1800 px/s from the stroke's start); Flip is the share of tiles it turns.
+1500 tiles a stroke at most. Measured on the CPU path, render scale 1, demo drum loop: 1
+stroke 1.5 ms, 8 strokes 5.3 ms, 12 strokes (3500 tiles) 7.2 ms, all 59-60 fps; one stroke
+under Kaleidoscope 6 5.5 ms. Silence: still moving, bounds moved 0.1%.
 
 ## Silk Ribbon (2026-12-12)
 
