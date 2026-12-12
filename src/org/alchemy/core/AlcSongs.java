@@ -437,9 +437,45 @@ public final class AlcSongs {
             return ((JToggleButton) c).isSelected() ? "1" : "0";
         }
         if (c instanceof AlcSubComboBox) {
-            return String.valueOf(((AlcSubComboBox) c).getSelectedIndex());
+            return listValue((AlcSubComboBox) c);
         }
         return null;
+    }
+
+    /** A list choice as songs keep it: by name ("@Sunset"), so new items can't shift it */
+    static String listValue(AlcSubComboBox c) {
+        return "@" + String.valueOf(c.getComboBox().getSelectedItem());
+    }
+
+    /**
+     * Apply a song's list value: "@name" picks that item; a plain number is the index
+     * older songs kept. Returns false (and changes nothing) if there's no such item.
+     */
+    static boolean applyListValue(JComboBox box, String v) {
+        v = v.trim();
+        if (v.startsWith("@")) {
+            String name = v.substring(1);
+            for (int i = 0; i < box.getItemCount(); i++) {
+                if (String.valueOf(box.getItemAt(i)).equals(name)) {
+                    if (box.getSelectedIndex() != i) {
+                        box.setSelectedIndex(i);
+                    }
+                    return true;
+                }
+            }
+            return false;
+        }
+        try {
+            int i = Integer.parseInt(v);
+            if (i >= 0 && i < box.getItemCount()) {
+                if (box.getSelectedIndex() != i) {
+                    box.setSelectedIndex(i);
+                }
+                return true;
+            }
+        } catch (NumberFormatException ignore) {
+        }
+        return false;
     }
 
     // hooks: the canvas, toolbar and controls report what happens
@@ -1050,7 +1086,10 @@ public final class AlcSongs {
 
     /** "Module/K:Name=value" */
     static void setControl(String spec) {
-        int eq = spec.lastIndexOf('=');
+        int eq = spec.indexOf("=@");   // a list kept by name (the name may hold '=')
+        if (eq < 0) {
+            eq = spec.lastIndexOf('=');
+        }
         int slash = spec.indexOf('/');
         if (eq < 0 || slash < 0) {
             return;
@@ -1075,6 +1114,10 @@ public final class AlcSongs {
                 String k = controlKey(module, comp);
                 if (k == null || !k.equals(module + "/" + kind + ":" + name)) {
                     continue;
+                }
+                if (comp instanceof AlcSubComboBox) {
+                    applyListValue(((AlcSubComboBox) comp).getComboBox(), value);
+                    return;
                 }
                 try {
                     int v = Integer.parseInt(value.trim());
