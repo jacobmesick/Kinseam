@@ -48,6 +48,12 @@ jobs:
         run: python3 tools/tests/mac_bundle.py dist/Kinseam-$RELEASE-mac-${{ matrix.zip }}.zip
       - name: Make the installer (.dmg)
         run: tools/mac/make-dmg.sh ${{ matrix.arch }} $RELEASE
+      - name: Also make the Apple silicon installer here (GitHub's Apple silicon Macs are often busy)
+        if: matrix.arch == 'x64'
+        run: |
+          tools/mac/build-mac-app.sh $RUNNER_TEMP/src arm64 $RELEASE
+          python3 tools/tests/mac_bundle.py dist/Kinseam-$RELEASE-mac-apple-silicon.zip
+          tools/mac/make-dmg.sh arm64 $RELEASE
       - name: Open the app and run the Self-Test
         run: |
           mkdir -p $RUNNER_TEMP/app && cd $RUNNER_TEMP/app
@@ -70,8 +76,8 @@ jobs:
           cp $K/kinseam-err.txt $RUNNER_TEMP/ci/kinseam-err-$R.txt || true
           cp $K/kinseam-log.txt $RUNNER_TEMP/ci/kinseam-log-$R.txt || true
           echo "app built from ${GITHUB_SHA}" > $RUNNER_TEMP/ci/APP-SOURCE-$R.txt
-          mkdir -p $RUNNER_TEMP/ci/release && rm -f $RUNNER_TEMP/ci/release/*-mac-${{ matrix.zip }}.*
-          cp dist/Kinseam-$RELEASE-mac-${{ matrix.zip }}.dmg $RUNNER_TEMP/ci/release/ || true
+          mkdir -p $RUNNER_TEMP/ci/release
+          cp dist/Kinseam-$RELEASE-mac-*.dmg $RUNNER_TEMP/ci/release/ || true
           cd $RUNNER_TEMP/ci
           git config user.name "github-actions"; git config user.email "github-actions@users.noreply.github.com"
           git add -A && git commit -q -m "Mac app self-test on $R from ${GITHUB_SHA}"
