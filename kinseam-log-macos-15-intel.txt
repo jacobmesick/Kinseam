@@ -1,0 +1,67 @@
+org.alchemy.affect.hush
+org.alchemy.affect.colorSwitcher
+org.alchemy.affect.shapeSwap
+org.alchemy.affect.micExpand
+org.alchemy.affect.repeat
+org.alchemy.affect.mirror
+org.alchemy.affect.vectorGlitch
+org.alchemy.affect.random
+org.alchemy.affect.blindness
+org.alchemy.affect.gradient
+org.alchemy.affect.strokeBudget
+org.alchemy.affect.livingPulse
+org.alchemy.affect.limit
+org.alchemy.affect.smooth
+org.alchemy.affect.travel
+org.alchemy.affect.displace
+org.alchemy.affect.chromaticAberration
+org.alchemy.create.pulseDots
+org.alchemy.create.kintsugi
+org.alchemy.create.flowField
+org.alchemy.create.xShapes
+org.alchemy.create.pressureShapes
+org.alchemy.create.micShapes
+org.alchemy.create.topography
+org.alchemy.create.glitter
+org.alchemy.create.voronoiWeave
+org.alchemy.create.roots
+org.alchemy.create.tessellation
+org.alchemy.create.transientStamp
+org.alchemy.create.scrawlShapes
+org.alchemy.create.inchworm
+org.alchemy.create.splatterShapes
+org.alchemy.create.moire
+org.alchemy.create.oscilloscopeRibbon
+org.alchemy.create.detachShapes
+org.alchemy.create.christmasLights
+org.alchemy.create.particleBurst
+org.alchemy.create.midiBrush
+org.alchemy.create.harmonicSmoke
+org.alchemy.create.voronoiShatter
+org.alchemy.create.perlinFlow
+org.alchemy.create.frequencyComb
+org.alchemy.create.smokeDrift
+org.alchemy.create.textureFill
+org.alchemy.create.circuitTrace
+org.alchemy.create.lightPainting
+org.alchemy.create.harmonicStipple
+org.alchemy.create.gradientTrail
+org.alchemy.create.inkBleed
+org.alchemy.create.typeShapes
+org.alchemy.create.shapes
+org.alchemy.create.ribbonShapes
+org.alchemy.create.silkRibbon
+org.alchemy.create.lightning
+org.alchemy.create.spinShapes
+org.alchemy.create.speedShapes
+org.alchemy.create.frost
+org.alchemy.create.mycelium
+org.alchemy.create.stormClouds
+Number of Plugins: 59
+Java Version: 25.0.5.1
+Platform: Mac OS X
+OS Version: 15.8.3
+Architecture: x86_64
+Language: en
+Country: US
+Kinseam GPU: Apple Software Renderer / 4.1 APPLE-21.1.1 / max samples 16
