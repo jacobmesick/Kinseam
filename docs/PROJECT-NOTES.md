@@ -188,6 +188,22 @@ than 40), so with more than 8 live trails the faint outermost halo goes empty an
 fewer, longer pieces (192 for all). Measured on the CPU path at render scale 1, demo drum loop:
 1 trail 1.9 ms, 8 trails 8.2 ms, 12 trails 8.2-8.8 ms (56-57 fps); one trail under
 Kaleidoscope 6 10.8 ms. Silence: the glow breathes (386 px changed in 1 s).
+## Tessellation (2026-12-12)
+
+Each stroke is a `Band` of tiles from one tiling, kept as a lattice of cells (i, j) split
+into 1-3 tiles (`TessMath`: Triangles 2 per rhombic cell, Squares 1, Hexagons 1, Diamonds 3
+rhombi per hexagon). The grid is anchored at the stroke's first point and turned by Angle.
+As the pen moves, the cells around the new samples are tried; a tile is added when its
+centre is within half the band width (times pressure) of the stroke. Tiles are first met at
+the moving tip, near the band's edge, so existing tiles also settle further in as the stroke
+passes (their edge value and arc length update): without that, tiles along the middle drew
+at half size. Each tile is one filled convex polygon with one colour, rebuilt every frame
+around its centre: scale = gap x edge falloff x bass swell x a slow ripple, and a turning
+tile is squashed across the grid's x axis (|cos|) and changes face halfway. A kick starts a
+wave on every band (1800 px/s from the stroke's start); Flip is the share of tiles it turns.
+1500 tiles a stroke at most. Measured on the CPU path, render scale 1, demo drum loop: 1
+stroke 1.5 ms, 8 strokes 5.3 ms, 12 strokes (3500 tiles) 7.2 ms, all 59-60 fps; one stroke
+under Kaleidoscope 6 5.5 ms. Silence: still moving, bounds moved 0.1%.
 
 ## Silk Ribbon (2026-12-12)
 
