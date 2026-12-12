@@ -1,0 +1,74 @@
+/*
+ * SyphonBridge - Java side of libsyphonbridge.dylib (Syphon server for the Mac).
+ * The Mac twin of SpoutBridge's sender half. Part of Kinseam (http://al.chemy.org). GPL v3.
+ */
+package org.alchemy.spout;
+
+import java.io.File;
+import java.util.ArrayList;
+import java.util.List;
+
+public final class SyphonBridge {
+
+    public static final String LIB = "libsyphonbridge.dylib";
+    private static boolean loaded = false;
+    private static String loadError = null;
+
+    private SyphonBridge() {
+    }
+
+    /** Load libsyphonbridge.dylib: -Dkinseam.syphonLib, then lib/ next to Kinseam, then java.library.path. */
+    public static synchronized boolean load() {
+        if (loaded) {
+            return true;
+        }
+        List<String> candidates = new ArrayList<String>();
+        String prop = System.getProperty("kinseam.syphonLib");
+        if (prop != null && prop.length() > 0) {
+            candidates.add(prop);
+        }
+        candidates.add(new File("lib", LIB).getAbsolutePath());
+        String lp = System.getProperty("java.library.path", "");
+        for (String dir : lp.split(File.pathSeparator)) {
+            if (dir.length() > 0) {
+                candidates.add(new File(dir, LIB).getAbsolutePath());
+            }
+        }
+        for (String path : candidates) {
+            if (new File(path).isFile()) {
+                try {
+                    System.load(path);
+                    loaded = true;
+                    loadError = null;
+                    return true;
+                } catch (Throwable t) {
+                    loadError = "Syphon could not load: " + t.getMessage();
+                }
+            }
+        }
+        if (loadError == null) {
+            loadError = LIB + " not found in Kinseam's lib folder";
+        }
+        return false;
+    }
+
+    public static String getLoadError() {
+        return loadError;
+    }
+
+    /** Create a Syphon server; returns a handle, or 0 (see lastError) if neither Metal nor OpenGL could start. */
+    public static native long create(String serverName);
+
+    /** Publish ARGB pixels (top row first). False if the frame could not be sent (see lastError). */
+    public static native boolean send(long handle, int[] argb, int width, int height);
+
+    public static native void rename(long handle, String serverName);
+
+    public static native void release(long handle);
+
+    /** The last error, in plain words (empty if none) */
+    public static native String lastError();
+
+    /** "metal" or "opengl": how this server publishes */
+    public static native String mode(long handle);
+}

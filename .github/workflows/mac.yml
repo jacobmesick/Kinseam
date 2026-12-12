@@ -2,13 +2,56 @@ name: mac
 on:
   push:
     branches: [claude/mac-port]
+    paths: ['native/syphonbridge/**', '.github/workflows/mac.yml', 'src/org/alchemy/spout/SyphonBridge.java']
   workflow_dispatch:
 jobs:
-  probe:
+  syphon:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-latest, macos-15, macos-13, macos-15-intel]
+        os: [macos-15, macos-15-intel]
     runs-on: ${{ matrix.os }}
     steps:
-      - run: uname -a; sw_vers; system_profiler SPDisplaysDataType | head -20
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+      - name: Build the Syphon bridge
+        run: native/syphonbridge/build.sh
+      - name: Check the build
+        run: |
+          file lib/libsyphonbridge.dylib
+          lipo -archs lib/libsyphonbridge.dylib
+          otool -L lib/libsyphonbridge.dylib
+      - name: Compile the Java sender test
+        run: |
+          mkdir -p native/syphonbridge/build/classes
+          javac -d native/syphonbridge/build/classes src/org/alchemy/spout/SyphonBridge.java native/syphonbridge/test/SyphonSendTest.java
+      - name: Round trip (Metal server)
+        run: |
+          cd native/syphonbridge
+          java --enable-native-access=ALL-UNNAMED -Dkinseam.syphonLib=$GITHUB_WORKSPACE/lib/libsyphonbridge.dylib -cp build/classes SyphonSendTest > send.log 2>&1 &
+          sleep 4
+          ./build/roundtrip KinseamTest metal | tee rt-metal.log
+          ./build/roundtrip KinseamTest opengl | tee rt-metal-glclient.log
+          wait; cat send.log
+          grep -q "ROUNDTRIP OK" rt-metal.log && grep -q "ROUNDTRIP OK" rt-metal-glclient.log && grep -q "mode=metal" send.log
+      - name: Round trip (OpenGL fallback server)
+        run: |
+          cd native/syphonbridge
+          SYPHONBRIDGE_FORCE_GL=1 java --enable-native-access=ALL-UNNAMED -Dkinseam.syphonLib=$GITHUB_WORKSPACE/lib/libsyphonbridge.dylib -cp build/classes SyphonSendTest > send-gl.log 2>&1 &
+          sleep 4
+          ./build/roundtrip KinseamTest opengl | tee rt-gl.log
+          wait; cat send-gl.log
+          grep -q "ROUNDTRIP OK" rt-gl.log && grep -q "mode=opengl" send-gl.log
+      - name: Pack the bridge
+        if: matrix.os == 'macos-15'
+        run: |
+          mkdir -p out && cp -R lib/libsyphonbridge.dylib lib/Syphon.framework out/
+          (cd out && zip -qry ../syphonbridge.zip .)
+      - uses: actions/upload-artifact@v4
+        if: matrix.os == 'macos-15'
+        with:
+          name: syphonbridge
+          path: syphonbridge.zip
