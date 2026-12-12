@@ -99,8 +99,8 @@ public final class McpTools {
                 "{\"view\":{\"type\":\"string\",\"enum\":[\"output\",\"canvas\",\"window\"]},"
                 + "\"max_width\":{\"type\":\"integer\",\"minimum\":64,\"maximum\":3840,\"description\":\"Default 1280\"},"
                 + "\"format\":{\"type\":\"string\",\"enum\":[\"jpeg\",\"png\"]}}");
-        tool("spout", "Spout output", false, false,
-                "Turn the Spout output to Resolume on or off and set its options; returns the Spout status. With no arguments, just reports.",
+        tool("spout", "Spout / Syphon output", false, false,
+                "Turn the live output to Resolume on or off and set its options: Spout on Windows, Syphon on the Mac ('output' in the result says which). Returns the status. With no arguments, just reports.",
                 "{\"on\":{\"type\":\"boolean\"},\"transparent\":{\"type\":\"boolean\"},\"hd\":{\"type\":\"boolean\",\"description\":\"fixed 1920x1080\"},"
                 + "\"premultiply\":{\"type\":\"boolean\"},\"fps\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":240}}");
         tool("effects", "Screen effects", false, false,

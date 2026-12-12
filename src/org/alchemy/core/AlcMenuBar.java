@@ -406,7 +406,7 @@ class AlcMenuBar extends JMenuBar implements AlcConstants {
             }
         });
         privateImageItem.setup("Background Image: Only on My Screen");
-        privateImageItem.setToolTipText("On: the background image is just for you (tracing, reference) - Spout sends your strokes without it");
+        privateImageItem.setToolTipText("On: the background image is just for you (tracing, reference) - " + AlcSpout.outputName() + " sends your strokes without it");
         privateImageItem.setState(Alchemy.canvas == null || Alchemy.canvas.isImagePrivate());
 
 

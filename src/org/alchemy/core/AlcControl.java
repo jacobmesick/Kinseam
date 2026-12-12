@@ -1281,7 +1281,7 @@ public final class AlcControl {
             }
         }
         return Json.obj("on", s.isOn(), "status", s.getStatus(), "transparent", s.isTransparent(), "hd_1920x1080", s.isHd(),
-                "premultiply", s.isPremultiply(), "fps", s.getFps(), "source_name", "Kinseam");
+                "premultiply", s.isPremultiply(), "fps", s.getFps(), "source_name", "Kinseam", "output", AlcSpout.outputName());
     }
 
     static AbstractButton findButton(Container root, String tipStart) {

@@ -22,6 +22,7 @@ import java.util.List;
 import java.util.prefs.Preferences;
 import javax.swing.Timer;
 import org.alchemy.spout.SpoutBridge;
+import org.alchemy.spout.SyphonBridge;
 
 /**
  * Spout output built into Kinseam: publishes the canvas as the Spout
@@ -35,6 +36,42 @@ public final class AlcSpout {
 
     public static AlcSpout get() {
         return INSTANCE;
+    }
+
+    /** What the platform output is called: Syphon on the Mac, Spout elsewhere */
+    public static String outputName() {
+        return Alchemy.OS == AlcConstants.OS_MAC ? "Syphon" : "Spout";
+    }
+
+    /** The frame pump runs while the platform output (Spout/Syphon) or NDI is on */
+    static boolean shouldPump(boolean platformOn, boolean ndiOn) {
+        return platformOn || ndiOn;
+    }
+
+    /** MIDI pads are keyed by their label: a pad labelled "Syphon" keeps the key "Spout",
+     *  so MIDI maps and Sets move between Windows and the Mac. */
+    static void keepMidiName(javax.swing.AbstractButton b) {
+        if (!"Spout".equals(b.getText())) {
+            b.putClientProperty(AlcMidiMap.NAME_PROPERTY, "Spout");
+        }
+    }
+
+    /** A second output fed the same frames (NDI). */
+    public interface NdiSink {
+
+        boolean send(int[] argb, int w, int h, int fps);
+    }
+
+    private volatile NdiSink ndi;
+
+    /** Start (non-null) or stop (null) feeding frames to NDI; the pump follows. */
+    void setNdiSink(NdiSink sink) {
+        ndi = sink;
+        updatePump();
+    }
+
+    boolean isNdiFed() {
+        return ndi != null;
     }
 
     private final Preferences prefs = Preferences.userRoot().node("org/alchemy/spout");
@@ -82,7 +119,7 @@ public final class AlcSpout {
             @Override
             public void run() {
                 if (sender != 0 && !DRY_RUN) {
-                    SpoutBridge.release(sender);
+                    platformRelease(sender);
                     sender = 0;
                 }
             }
@@ -119,16 +156,34 @@ public final class AlcSpout {
         }
         if (DRY_RUN) {
             sender = -1;   // testing without Spout: everything but the native send
-        } else if (!SpoutBridge.load()) {
-            status = SpoutBridge.getLoadError();
+        } else if (!platformLoad()) {
+            status = platformLoadError();
             return false;
         } else {
-            sender = SpoutBridge.create(SENDER_NAME);
+            sender = platformCreate(SENDER_NAME);
         }
         if (sender == 0) {
-            status = "Could not start DirectX 11";
+            status = platformCreateError();
             return false;
         }
+        updatePump();
+        status = "Sending \"" + SENDER_NAME + "\"";
+        fire();
+        return true;
+    }
+
+    /** Run the frame pump (timer or frame clock) exactly while an output wants frames */
+    private void updatePump() {
+        boolean want = shouldPump(sender != 0, ndi != null);
+        boolean running = timer != null || clocked;
+        if (want && !running) {
+            startPump();
+        } else if (!want && running) {
+            stopPump();
+        }
+    }
+
+    private void startPump() {
         committed = null;
         committedCount = -1;
         if (AlcFrameClock.DISABLED) {
@@ -147,12 +202,9 @@ public final class AlcSpout {
             AlcFrameClock.get().setOutputOn(true);
         }
         layerModeChanged();
-        status = "Sending \"" + SENDER_NAME + "\"";
-        fire();
-        return true;
     }
 
-    public void stop() {
+    private void stopPump() {
         if (clocked) {
             clocked = false;
             AlcFrameClock.get().setOutputOn(false);
@@ -163,14 +215,56 @@ public final class AlcSpout {
             timer = null;
             layerModeChanged();
         }
+    }
+
+    public void stop() {
         if (sender != 0) {
             if (!DRY_RUN) {
-                SpoutBridge.release(sender);
+                platformRelease(sender);
             }
             sender = 0;
         }
+        updatePump();
         status = "Off";
         fire();
+    }
+
+    // ===================================================== Platform sender
+
+    private static boolean mac() {
+        return Alchemy.OS == AlcConstants.OS_MAC;
+    }
+
+    private static boolean platformLoad() {
+        return mac() ? SyphonBridge.load() : SpoutBridge.load();
+    }
+
+    private static String platformLoadError() {
+        return mac() ? SyphonBridge.getLoadError() : SpoutBridge.getLoadError();
+    }
+
+    private static long platformCreate(String name) {
+        return mac() ? SyphonBridge.create(name) : SpoutBridge.create(name);
+    }
+
+    private static String platformCreateError() {
+        if (mac()) {
+            String e = SyphonBridge.lastError();
+            return e == null || e.length() == 0 ? "Syphon could not start" : e;
+        }
+        return "Could not start DirectX 11";
+    }
+
+    private static boolean platformSend(long h, int[] px, int w, int ht) {
+        return mac() ? SyphonBridge.send(h, px, w, ht) : SpoutBridge.send(h, px, w, ht);
+    }
+
+    private static void platformRelease(long h) {
+        if (mac()) {
+            SyphonBridge.release(h);
+        } else {
+            SpoutBridge.release(h);
+        }
     }
 
     public int getFps() {
@@ -236,7 +330,7 @@ public final class AlcSpout {
     private void sendFrame() {
         AlcCanvas canvas = Alchemy.canvas;
         int cw = canvas.getWidth(), ch = canvas.getHeight();
-        if (sender == 0 || cw <= 0 || ch <= 0) {
+        if (!shouldPump(sender != 0, ndi != null) || cw <= 0 || ch <= 0) {
             return;
         }
         // Nothing changed since the last frame? Don't redraw / resend it (keep-alive every second)
@@ -269,7 +363,7 @@ public final class AlcSpout {
             BufferedImage sf = canvas.strokeFrame();
             if (sf != null && premultiply && sf.getWidth() == ow && sf.getHeight() == oh) {
                 int[] px = ((DataBufferInt) sf.getRaster().getDataBuffer()).getData();
-                report(nativeSend(sender, px, ow, oh), ow, oh, t0);
+                report(output(px, ow, oh), ow, oh, t0);
                 return;
             }
         }
@@ -312,19 +406,31 @@ public final class AlcSpout {
                 pixels[i] |= 0xFF000000;
             }
         }
-        report(nativeSend(sender, pixels, ow, oh), ow, oh, t0);
+        report(output(pixels, ow, oh), ow, oh, t0);
     }
 
     /** -Dkinseam.spoutDryRun=true: run the whole output path without Spout (for profiling on any OS) */
     private static final boolean DRY_RUN = Boolean.getBoolean("kinseam.spoutDryRun");
 
     private static boolean nativeSend(long sender, int[] px, int w, int h) {
-        return DRY_RUN || SpoutBridge.send(sender, px, w, h);
+        return DRY_RUN || platformSend(sender, px, w, h);
+    }
+
+    /** Send one frame to every output that is on; the result is the platform output's */
+    private boolean output(int[] px, int w, int h) {
+        NdiSink n = ndi;
+        if (n != null) {
+            n.send(px, w, h, fps);
+        }
+        return sender == 0 || nativeSend(sender, px, w, h);
     }
 
     private void report(boolean ok, int ow, int oh, long t0) {
-        if (!ok) {
-            status = "Send failed";
+        if (sender == 0) {
+            // only NDI is on: the platform output stays "Off"
+        } else if (!ok) {
+            String why = mac() && !DRY_RUN ? SyphonBridge.lastError() : null;
+            status = why == null || why.length() == 0 ? "Send failed" : "Send failed: " + why;
         } else {
             status = "Sending \"" + SENDER_NAME + "\" " + ow + "x" + oh;
         }

@@ -164,7 +164,13 @@ public final class AlcMidiMap {
         return name == null ? null : module + "/" + name;
     }
 
+    /** Client property: the name a control is mapped under when its label differs by platform */
+    static final String NAME_PROPERTY = "kinseam.midiName";
+
     static String name(Component c) {
+        if (c instanceof javax.swing.JComponent && ((javax.swing.JComponent) c).getClientProperty(NAME_PROPERTY) != null) {
+            return ((javax.swing.JComponent) c).getClientProperty(NAME_PROPERTY).toString();
+        }
         if (c instanceof AlcSubSlider) {
             return ((AlcSubSlider) c).getTitle();
         }

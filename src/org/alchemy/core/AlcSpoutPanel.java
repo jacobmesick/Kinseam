@@ -36,7 +36,7 @@ class AlcSpoutPanel extends JDialog {
     private final Timer refresh;
 
     AlcSpoutPanel(java.awt.Frame owner) {
-        super(owner, "Spout", false);
+        super(owner, AlcSpout.outputName(), false);
         AlcWindowMemory.remember(this, "spout");
         setResizable(false);
         JPanel p = new JPanel(new GridBagLayout());
@@ -97,98 +97,101 @@ class AlcSpoutPanel extends JDialog {
         c.gridy = row++;
         p.add(status, c);
 
-        // ---------------- Kinseam: Spout input (draw over live video)
-        final AlcSpoutIn in = AlcSpoutIn.get();
-        c.gridy = row++;
-        p.add(new javax.swing.JSeparator(), c);
-        c.gridy = row++;
-        javax.swing.JLabel inTitle = new javax.swing.JLabel("Input - draw over live video from another app");
-        inTitle.setFont(inTitle.getFont().deriveFont(Font.BOLD));
-        p.add(inTitle, c);
-        final javax.swing.JComboBox<String> senders = new javax.swing.JComboBox<String>();
-        senders.setEditable(true);
-        senders.setPrototypeDisplayValue("Resolume Arena output - long name");
-        final Runnable fill = new Runnable() {
+        // Spout input is Windows-only for now (Syphon input on the Mac comes later)
+        if (Alchemy.OS != AlcConstants.OS_MAC) {
+            // ---------------- Kinseam: Spout input (draw over live video)
+            final AlcSpoutIn in = AlcSpoutIn.get();
+            c.gridy = row++;
+            p.add(new javax.swing.JSeparator(), c);
+            c.gridy = row++;
+            javax.swing.JLabel inTitle = new javax.swing.JLabel("Input - draw over live video from another app");
+            inTitle.setFont(inTitle.getFont().deriveFont(Font.BOLD));
+            p.add(inTitle, c);
+            final javax.swing.JComboBox<String> senders = new javax.swing.JComboBox<String>();
+            senders.setEditable(true);
+            senders.setPrototypeDisplayValue("Resolume Arena output - long name");
+            final Runnable fill = new Runnable() {
 
-            public void run() {
-                String keep = in.getSenderWanted();
-                senders.removeAllItems();
-                senders.addItem("(active sender)");
-                for (String n : in.listSenders()) {
-                    if (n != null && n.length() > 0) {
-                        senders.addItem(n);
+                public void run() {
+                    String keep = in.getSenderWanted();
+                    senders.removeAllItems();
+                    senders.addItem("(active sender)");
+                    for (String n : in.listSenders()) {
+                        if (n != null && n.length() > 0) {
+                            senders.addItem(n);
+                        }
+                    }
+                    senders.setSelectedItem(keep.length() == 0 ? "(active sender)" : keep);
+                }
+            };
+            fill.run();
+            senders.addActionListener(new ActionListener() {
+
+                public void actionPerformed(ActionEvent e) {
+                    Object o = senders.getSelectedItem();
+                    String n = o == null || "(active sender)".equals(o) ? "" : o.toString().trim();
+                    if (!n.equals(in.getSenderWanted())) {
+                        in.setSender(n);
                     }
                 }
-                senders.setSelectedItem(keep.length() == 0 ? "(active sender)" : keep);
-            }
-        };
-        fill.run();
-        senders.addActionListener(new ActionListener() {
+            });
+            javax.swing.JButton refreshList = new javax.swing.JButton("Refresh");
+            refreshList.addActionListener(new ActionListener() {
 
-            public void actionPerformed(ActionEvent e) {
-                Object o = senders.getSelectedItem();
-                String n = o == null || "(active sender)".equals(o) ? "" : o.toString().trim();
-                if (!n.equals(in.getSenderWanted())) {
-                    in.setSender(n);
+                public void actionPerformed(ActionEvent e) {
+                    fill.run();
                 }
-            }
-        });
-        javax.swing.JButton refreshList = new javax.swing.JButton("Refresh");
-        refreshList.addActionListener(new ActionListener() {
+            });
+            JPanel senderRow = new JPanel(new BorderLayout(6, 0));
+            senderRow.add(new javax.swing.JLabel("Sender"), BorderLayout.WEST);
+            senderRow.add(senders, BorderLayout.CENTER);
+            senderRow.add(refreshList, BorderLayout.EAST);
+            final JCheckBox receive = new JCheckBox("Show this sender behind the canvas", in.isRunning());
+            receive.addActionListener(new ActionListener() {
 
-            public void actionPerformed(ActionEvent e) {
-                fill.run();
-            }
-        });
-        JPanel senderRow = new JPanel(new BorderLayout(6, 0));
-        senderRow.add(new javax.swing.JLabel("Sender"), BorderLayout.WEST);
-        senderRow.add(senders, BorderLayout.CENTER);
-        senderRow.add(refreshList, BorderLayout.EAST);
-        final JCheckBox receive = new JCheckBox("Show this sender behind the canvas", in.isRunning());
-        receive.addActionListener(new ActionListener() {
-
-            public void actionPerformed(ActionEvent e) {
-                if (receive.isSelected()) {
-                    if (AlcSpout.SENDER_NAME.equalsIgnoreCase(in.getSenderWanted())) {
-                        javax.swing.JOptionPane.showMessageDialog(AlcSpoutPanel.this,
-                                "That is Kinseam's own output - receiving it makes a video feedback loop.\n"
-                                + "It can look wild; turn Transparent on above to stop it growing.",
-                                "Spout input", javax.swing.JOptionPane.INFORMATION_MESSAGE);
+                public void actionPerformed(ActionEvent e) {
+                    if (receive.isSelected()) {
+                        if (AlcSpout.SENDER_NAME.equalsIgnoreCase(in.getSenderWanted())) {
+                            javax.swing.JOptionPane.showMessageDialog(AlcSpoutPanel.this,
+                                    "That is Kinseam's own output - receiving it makes a video feedback loop.\n"
+                                    + "It can look wild; turn Transparent on above to stop it growing.",
+                                    "Spout input", javax.swing.JOptionPane.INFORMATION_MESSAGE);
+                        }
+                        if (!in.start()) {
+                            receive.setSelected(false);
+                        }
+                    } else {
+                        in.stop();
                     }
-                    if (!in.start()) {
-                        receive.setSelected(false);
-                    }
-                } else {
-                    in.stop();
                 }
-            }
-        });
-        c.gridy = row++;
-        p.add(receive, c);
-        c.gridy = row++;
-        c.fill = GridBagConstraints.HORIZONTAL;
-        p.add(senderRow, c);
-        c.fill = GridBagConstraints.NONE;
-        final javax.swing.JLabel inStatus = new javax.swing.JLabel(" ");
-        inStatus.setFont(inStatus.getFont().deriveFont(Font.PLAIN, 11f));
-        c.gridy = row++;
-        p.add(inStatus, c);
-        new Timer(300, new ActionListener() {
+            });
+            c.gridy = row++;
+            p.add(receive, c);
+            c.gridy = row++;
+            c.fill = GridBagConstraints.HORIZONTAL;
+            p.add(senderRow, c);
+            c.fill = GridBagConstraints.NONE;
+            final javax.swing.JLabel inStatus = new javax.swing.JLabel(" ");
+            inStatus.setFont(inStatus.getFont().deriveFont(Font.PLAIN, 11f));
+            c.gridy = row++;
+            p.add(inStatus, c);
+            new Timer(300, new ActionListener() {
 
-            public void actionPerformed(ActionEvent e) {
-                if (isVisible()) {
-                    inStatus.setText("Input: " + in.getStatus());
-                    receive.setSelected(in.isRunning());
+                public void actionPerformed(ActionEvent e) {
+                    if (isVisible()) {
+                        inStatus.setText("Input: " + in.getStatus());
+                        receive.setSelected(in.isRunning());
+                    }
                 }
-            }
-        }).start();
+            }).start();
+        }
 
         getContentPane().add(p);
         pack();
         refresh = new Timer(250, new ActionListener() {
 
             public void actionPerformed(ActionEvent e) {
-                status.setText("Spout: " + spout.getStatus());
+                status.setText(AlcSpout.outputName() + ": " + spout.getStatus());
             }
         });
         addWindowListener(new WindowAdapter() {

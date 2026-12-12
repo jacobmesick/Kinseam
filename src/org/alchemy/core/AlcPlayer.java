@@ -70,7 +70,7 @@ public final class AlcPlayer {
     final JButton stopButton = new JButton("Stop");
     final JButton clearButton = new JButton("Clear");
     final JToggleButton autoPlayButton = new JToggleButton("Auto-play");
-    final JToggleButton spoutButton = new JToggleButton("Spout");
+    final JToggleButton spoutButton = new JToggleButton(AlcSpout.outputName());
     private final Map<String, JButton> pads = new HashMap<String, JButton>();
     private final List<Runnable> listeners = new CopyOnWriteArrayList<Runnable>();
     boolean windowOpen;
@@ -94,7 +94,8 @@ public final class AlcPlayer {
         stopButton.setToolTipText("Stop the song; the picture stays");
         clearButton.setToolTipText("Stop the song and clear the screen on the next bar (Fade or Cut, as set)");
         autoPlayButton.setToolTipText("When a song ends, play the next one");
-        spoutButton.setToolTipText("Send the canvas to Resolume over Spout (same as the toolbar's Spout button)");
+        spoutButton.setToolTipText("Send the canvas to Resolume over " + AlcSpout.outputName() + " (same as the toolbar's " + AlcSpout.outputName() + " button)");
+        AlcSpout.keepMidiName(spoutButton);
         nextButton.addActionListener(new ActionListener() {
 
             public void actionPerformed(ActionEvent e) {
@@ -127,7 +128,7 @@ public final class AlcPlayer {
                 if (spoutButton.isSelected()) {
                     if (!sp.start()) {
                         spoutButton.setSelected(false);
-                        note = "Spout could not start: " + sp.getStatus();
+                        note = AlcSpout.outputName() + " could not start: " + sp.getStatus();
                         changed();
                     }
                 } else {
