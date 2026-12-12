@@ -59,7 +59,7 @@ public class SilkRibbon extends AlcModule implements AlcConstants {
     private static final int GROUPS = 8;          // strands of similar colour share one shape per piece
     private static final int MIN_GROUPS = 3;      // the fewest colour groups a ribbon goes down to
     private static final int SHAPE_BUDGET = 480;
-    private static final int STRAND_BUDGET = 200; // strands for all live ribbons before each draws fewer
+    private static final int STRAND_BUDGET = 180; // strands for all live ribbons before each draws fewer
     private static final int MIN_STRANDS = 10;  // shapes for all live ribbons before they share fewer groups
 
     /** One stroke's ribbon */

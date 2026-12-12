@@ -188,10 +188,10 @@ your two colours. Lists now save by name: Songs record `@name` (old index songs 
 play), Presets save `c:<title>`, and sets carry the palettes. Music: a kick surges the flow
 and swells the band, bass widens, Change stirs the phase, hats flare a few strands; after a
 second of silence everything eases to 6% speed (never stops, never fades). Rendering is the
-cost (update is under 10%), so a crowded canvas shares 480 shapes and 200 strands across
+cost (update is under 10%), so a crowded canvas shares 480 shapes and 180 strands across
 all live ribbons (at least 3 groups and 10 strands each). Measured on the CPU path at
-render scale 1: 1 ribbon 2.7 ms, 4 ribbons 8.0 ms, 8 ribbons 9.9 ms (55 fps), 12 ribbons
-10.1 ms (55 fps); one ribbon under Kaleidoscope 6 is 20 ms (mirrored copies are not
+render scale 1: 1 ribbon 2.7 ms, 4 ribbons 8.0 ms, 8 ribbons 9.2-9.5 ms (57 fps), 12
+ribbons 9.7 ms (57 fps); one ribbon under Kaleidoscope 6 is 20 ms (mirrored copies are not
 counted). Audio parts need real music to tune.
 
 ## Travel, Hush, Stroke Budget (2026-12-11)
