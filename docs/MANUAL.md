@@ -233,6 +233,11 @@ Toolbars, guides and the recording light are never sent, only the canvas.
 **Transparent output:** with a transparent background, only your strokes reach Resolume, so you
 can lay them over other video.
 
+**Streaming a set (Twitch, YouTube Live):** bring Kinseam into **OBS** with Spout (Windows, OBS's
+Spout2 plugin), Syphon (Mac) or NDI, next to the DJ's audio. If the picture runs ahead of or
+behind the sound, set **OBS > Audio Mixer > Advanced Audio Properties > Sync Offset** on the
+audio source (a positive number delays the sound).
+
 ## 9. A MIDI controller
 
 1. Plug the controller in **before** starting Kinseam.

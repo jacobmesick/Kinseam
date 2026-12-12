@@ -498,7 +498,10 @@ Scripts: the scratchpad's `perf/bench.sh` + `load.py` (not in the repo; easy to 
   pen tablets on the Mac, in-app updates on the Mac.
 - **Web version:** a demo is 2–4 sessions; a full rebuild is 15–25.
 - **Kinseam Player:** done 2026-12-12 as Session > Player... (see "Player" above). Still open:
-  playing a recording in sync with the DJ's recorded mix, and live stream sync.
+  playing a recording in sync with the DJ's recorded mix, and live stream sync. Design proposal
+  (not started, needs Jacob's pick): `docs/superpowers/specs/2026-12-12-mix-sync-design.md` -
+  render a video of the set against the mix file (recommended), live alignment by fingerprint,
+  or OBS sync offset for streams (documented in the manual).
 
 Offered, not yet asked for:
 - Limit how many strokes react at once.
