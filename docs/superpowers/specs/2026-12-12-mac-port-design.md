@@ -94,8 +94,9 @@ User-facing words come from one helper (`AlcSpout.outputName()` -> "Spout" or
 Player's pad label, the menu and status text.
 
 NDI can be on while the Spout/Syphon switch is off; the frame pump runs while
-either is on. The NDI switch, like the others, is saved in preferences and
-travels in Sets.
+either is on. The NDI switch is saved in the same preferences node as the
+other output options (`org/alchemy/spout`, key `ndi`). Like them, it does not
+travel in Sets (output settings belong to the machine, not the show).
 
 ### 2. NDI through Java's foreign-function API
 
