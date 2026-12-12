@@ -33,17 +33,30 @@ class AlcTwoColour extends JComponent {
 
             @Override
             public void mousePressed(MouseEvent e) {
-                if (SwingUtilities.isRightMouseButton(e) || e.isControlDown()) {
-                    Color c = JColorChooser.showDialog(AlcTwoColour.this, "Second colour",
-                            new Color(second.getRed(), second.getGreen(), second.getBlue()));
-                    if (c != null) {
-                        setSecond(c);
-                    }
+                if (isSecondClick(e) || e.isControlDown()) {
+                    chooseSecond(AlcTwoColour.this);
                 } else if (SwingUtilities.isLeftMouseButton(e)) {
                     swap();
                 }
             }
         });
+    }
+
+    /** Right-click everywhere, and control-click too on the Mac (its usual right-click) */
+    static boolean isSecondClick(MouseEvent e) {
+        return isSecondClick(e, Alchemy.OS == AlcConstants.OS_MAC);
+    }
+
+    static boolean isSecondClick(MouseEvent e, boolean mac) {
+        return SwingUtilities.isRightMouseButton(e) || (mac && e.isControlDown());
+    }
+
+    /** Opens a colour chooser for the second colour */
+    static void chooseSecond(Component over) {
+        Color c = JColorChooser.showDialog(over, "Second colour", second());
+        if (c != null) {
+            setSecond(c);
+        }
     }
 
     static boolean isShown() {

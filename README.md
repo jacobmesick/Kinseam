@@ -122,6 +122,10 @@ computer can connect. The installer sets it up for Claude Desktop. See [MCP.md](
     counts). Turning it off gives every stroke its colour back exactly
   - **Stroke Budget** (Affect): only the last N gestures stay (1-60); older ones dissolve over a set time
     instead of popping out, at once, on the beat or on the bar. Strokes drawn before it was switched on are kept
+- **Two colours**: the small square next to the colour square is your second colour (the End colour for brushes
+  with Start/End). Click it or press **W** to swap the two. Right-click any colour in the colour drop-down (or
+  control-click on the Mac) to make it the second colour; in the Colour Palette window, right-click a colour >
+  *Use as second colour*.
 - **Celadon theme**: the interface uses the logo's colours (dark lacquer, celadon green, gold for anything
   switched on). Settings > Theme switches back to Alchemy's classic grey (applies on restart).
 - **Mac version** with **Syphon output** (toolbar *Syphon* button, source "Kinseam" in Resolume's

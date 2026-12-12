@@ -72,6 +72,9 @@ class AlcColorPicker extends JMenuItem implements MouseListener, AlcConstants {
     AlcColorPicker(AlcPopupInterface parent, boolean background) {
         setup(parent,0);
         this.background = background;
+        if (!background) {
+            setToolTipText("Click a colour to draw with it - right-click to make it the second colour");
+        }
     }
 
     private void setup(AlcPopupInterface parent, int type) {
@@ -315,7 +318,16 @@ class AlcColorPicker extends JMenuItem implements MouseListener, AlcConstants {
         // Launch color Selector
         } else if (e.getX() >= 491 && e.getY() <= 20) {
 
-            startColorSelector();
+            if (!background && AlcTwoColour.isSecondClick(e)) {
+                AlcTwoColour.chooseSecond(this);
+            } else {
+                startColorSelector();
+            }
+
+        // Kinseam: right-click a colour to make it the second colour
+        } else if (!background && AlcTwoColour.isSecondClick(e)) {
+
+            AlcTwoColour.setSecond(this.getColor(e.getX(), e.getY()));
 
         } else {
 

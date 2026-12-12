@@ -51,7 +51,10 @@ Windows Java runtime, so nothing else needs installing. Releases are on the GitH
   flips, brush choice, affects, Style, Over, Line Weight and every slider, toggle or list
   changed by hand. Changes within 1.2 s merge into one step.
 - **Two colours (AlcTwoColour):** W swaps them. Brushes with Start/End use colour 1 as Start and
-  colour 2 as End.
+  colour 2 as End. Right-click (control-click on the Mac, `AlcTwoColour.isSecondClick`) a colour in the
+  colour drop-down sets colour 2; right-click its selector button picks colour 2 in a chooser. The
+  background drop-down ignores this. Palette window: right-click > Use as second colour.
+  Test: `TwoColourCheck` (in output.sh).
   - **Rule:** an animated brush must store Start/End on each stroke when it's drawn and never
     recolour old strokes from the live colours. Inchworm, Pulse Shapes and Gradient Trail
     were fixed for this on 2026-12-07.
@@ -428,7 +431,7 @@ with the same name is replaced (it is in the backup).
 
 ## To-do list (with rough sizes)
 
-- **Right-click to change the second colour:** about half a session.
+- **Right-click to change the second colour:** done 2026-12-12 (see "Two colours" above).
 - **Performance profiling and ZGC:** about 1.5 sessions.
 - **Full beginner manual:** 3–4 sessions.
 - **Motion button:** make it do more.

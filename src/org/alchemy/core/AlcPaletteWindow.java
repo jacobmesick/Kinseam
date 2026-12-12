@@ -387,6 +387,12 @@ final class AlcPaletteWindow extends JDialog {
 
     private void edit(final int index, Component on, int x, int y) {
         JPopupMenu m = new JPopupMenu();
+        m.add(item("Use as second colour", new Runnable() {
+
+            public void run() {
+                AlcTwoColour.setSecond(colours.get(index));
+            }
+        }));
         m.add(item("Change colour...", new Runnable() {
 
             public void run() {
