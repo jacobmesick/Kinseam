@@ -129,10 +129,12 @@ public final class McpTools {
                 + "\"title\":{\"type\":\"string\"},\"start\":{\"type\":\"string\",\"enum\":[\"now\",\"first_sound\",\"osc\"]}}", "action");
         tool("canvas_file", "Save, open or export", false, false,
                 "save: write the canvas's strokes to a .kcanvas file. open: add a .kcanvas file's strokes to the canvas. "
-                + "export_image: save a PNG of the output (or canvas). Paths without a folder go in Kinseam's Canvases folder. "
+                + "export_image: save a PNG of the output (or canvas). export_vector: save the strokes as SVG (or PDF with format pdf). "
+                + "Paths without a folder go in Kinseam's Canvases folder. "
                 + "list: the saved canvases.",
-                "{\"action\":{\"type\":\"string\",\"enum\":[\"save\",\"open\",\"export_image\",\"list\"]},"
-                + "\"path\":{\"type\":\"string\"},\"view\":{\"type\":\"string\",\"enum\":[\"output\",\"canvas\"]}}", "action");
+                "{\"action\":{\"type\":\"string\",\"enum\":[\"save\",\"open\",\"export_image\",\"export_vector\",\"list\"]},"
+                + "\"path\":{\"type\":\"string\"},\"view\":{\"type\":\"string\",\"enum\":[\"output\",\"canvas\"]},"
+                + "\"format\":{\"type\":\"string\",\"enum\":[\"svg\",\"pdf\"]}}", "action");
         tool("brush_presets", "Brush presets", false, false,
                 "A brush's saved presets: list, load, save (the brush's current settings) or delete. Defaults to the current brush.",
                 "{\"action\":{\"type\":\"string\",\"enum\":[\"list\",\"load\",\"save\",\"delete\"]},\"brush\":{\"type\":\"string\"},\"name\":{\"type\":\"string\"}}", "action");

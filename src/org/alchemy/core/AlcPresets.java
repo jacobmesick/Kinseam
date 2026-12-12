@@ -84,6 +84,12 @@ public final class AlcPresets {
         } catch (Exception ex) {
         }
         for (Component c : sec.getControls()) {
+            if (c instanceof AlcSubComboBox) {
+                // lists are kept by the item's name, so new items can't shift them
+                AlcSubComboBox box = (AlcSubComboBox) c;
+                node.put("c:" + box.getTitle(), String.valueOf(box.getComboBox().getSelectedItem()));
+                continue;
+            }
             String n = AlcMidiMap.name(c);
             if (n == null) {
                 continue;
@@ -108,6 +114,13 @@ public final class AlcPresets {
         }
         Preferences node = ROOT.node(safe(m.getName())).node(safe(name));
         for (Component c : sec.getControls()) {
+            if (c instanceof AlcSubComboBox) {
+                String v = node.get("c:" + ((AlcSubComboBox) c).getTitle(), null);
+                if (v != null) {
+                    AlcSongs.applyListValue(((AlcSubComboBox) c).getComboBox(), "@" + v);
+                }
+                continue;
+            }
             String n = AlcMidiMap.name(c);
             if (n == null) {
                 continue;

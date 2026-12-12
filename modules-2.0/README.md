@@ -24,6 +24,7 @@ New brushes for Kinseam. Build one with:
 | mirror | Affect | Original Mirror (Horizontal, Vertical, both = four-way) plus Kaleidoscope: 2-12 segments around the centre, Reflect inside each; Move sets the centre |
 | livingPulse | Affect | Every stroke drawn while it is on (any brush) breathes with the music: Swell, Kick, Wobble, Flicker, Stagger; baked by Freeze |
 | moire | Create | A band of fine lines with a second set on top, turned (Lines), offset (Rings) or stretched (Follow); interference waves sweep with Drift, bass, kick and Change |
+| silkRibbon | Create | A band of swaying strands with colour flowing down each one; Phase lets them drift apart, Weave gives each its own colour; colours from Spectrum, your two colours or a Colour Palette palette; kick surges, bass breathes, Change stirs, hats sparkle; slows to a drift in silence |
 | topography | Create | Contour lines around the stroke's ridge; overlapping strokes merge into one range with no seams, other strokes lift the land; bass swells, kick pushes rings out, Flow rolls rings downhill, Change roughens |
 | mycelium | Create | Hyphae grow from the stroke, fork and seek nearby strokes (any brush), joining them into one network; bass spurts, Change forks, hat spores, kick pulse |
 | vectorGlitch | Affect | Strokes drawn while it is on (any brush) glitch on a hit: Tear (vertical rips), Slice (sheared bands), Crunch (snapped to a pixel grid), Stutter (jumps), Mix; triggered by snare, kick, hat, Change or the clock; stacks with live brushes like Circuit Trace |
