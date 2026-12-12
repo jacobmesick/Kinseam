@@ -20,7 +20,7 @@ EOF
 chmod +x "$WORK/java"
 # every path, size and modification time, plus file checksums (chmod changes none of these)
 snap() { (cd "$APP" && find . -printf '%p %s %T@\n' | sort; find . -type f -exec md5sum {} + | sort); }
-launch() { snap > "$WORK/before.txt"; chmod -R a-w "$APP"; HOME="$WORK/home" KINSEAM_JAVA="$WORK/java" STUB_OUT="$WORK/stub.txt" "$APP/Contents/MacOS/Kinseam" -Dx=1; local c=$?; chmod -R u+w "$APP"; snap > "$WORK/after.txt"; return $c; }
+launch() { snap > "$WORK/before.txt"; chmod -R a-w "$APP"; HOME="$WORK/home" KINSEAM_JAVA="$WORK/java" STUB_OUT="$WORK/stub.txt" "$APP/Contents/MacOS/Kinseam" -Dx=1 song.kinseam; local c=$?; chmod -R u+w "$APP"; snap > "$WORK/after.txt"; return $c; }
 
 launch; need $? "launcher runs from a read-only bundle"
 for f in Kinseam.jar VERSION modules/a.zip shapes/s.svg textures/t.png; do
@@ -31,6 +31,9 @@ grep -qx -- "-Dkinseam.syphonLib=$RES/lib/libsyphonbridge.dylib" "$WORK/stub.txt
 grep -qx -- "-Djava.library.path=$RES/lib" "$WORK/stub.txt"; need $? "library path is the bundle's lib"
 grep -qx -- "Kinseam.jar" "$WORK/stub.txt"; need $? "runs the data folder's Kinseam.jar"
 grep -qx -- "-Dx=1" "$WORK/stub.txt"; need $? "passes its own arguments on"
+d=$(grep -nx -- "-Dx=1" "$WORK/stub.txt" | cut -d: -f1); j=$(grep -nx -- "-jar" "$WORK/stub.txt" | cut -d: -f1)
+[ -n "$d" ] && [ -n "$j" ] && [ "$d" -lt "$j" ]; need $? "Java options (-D) go before -jar, so Java reads them"
+grep -qx -- "song.kinseam" "$WORK/stub.txt" && [ "$(tail -1 "$WORK/stub.txt")" = "song.kinseam" ]; need $? "other arguments go to Kinseam, after the jar"
 cmp -s "$WORK/before.txt" "$WORK/after.txt"; need $? "nothing written inside the bundle"
 
 # the user's own things, then a new version

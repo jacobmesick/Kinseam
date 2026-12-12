@@ -31,8 +31,19 @@ if [ "$(cat "$DATA/VERSION" 2>/dev/null)" != "$(cat "$RES/VERSION" 2>/dev/null)"
 fi
 
 cd "$DATA" || exit 1
+# Java options given to the app (-D..., -X...) must come before -jar; anything else goes to Kinseam.
+# (POSIX sh has no arrays, so the arguments are rebuilt in place: Java options, -jar Kinseam.jar, the rest.)
+n=$#
+for a in "$@"; do case "$a" in -D*|-X*) set -- "$@" "$a" ;; esac; done
+set -- "$@" -jar Kinseam.jar
+i=0
+for a in "$@"; do
+    i=$((i + 1)); [ $i -le $n ] || break
+    case "$a" in -D*|-X*) ;; *) set -- "$@" "$a" ;; esac
+done
+shift $n
 exec "$JAVA" --enable-native-access=ALL-UNNAMED \
     -Xdock:name=Kinseam -Xdock:icon="$HERE/Contents/Resources/kinseam.icns" \
     -Djava.library.path="$RES/lib" \
     -Dkinseam.syphonLib="$RES/lib/libsyphonbridge.dylib" \
-    -jar Kinseam.jar "$@" >>kinseam-log.txt 2>>kinseam-err.txt
+    "$@" >>kinseam-log.txt 2>>kinseam-err.txt

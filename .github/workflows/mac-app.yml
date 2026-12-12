@@ -59,6 +59,7 @@ jobs:
           code=$?
           echo "exit code $code"
           cat $KINSEAM_HOME/kinseam-selftest.txt || true
+          if grep -E "Mac application menu could not|UnsatisfiedLinkError|Exception in thread" $KINSEAM_HOME/kinseam-err.txt; then echo "errors in kinseam-err.txt"; exit 1; fi
           [ $code = 0 ]
       - name: Publish the reports to the claude/mac-port-ci branch
         if: always()
