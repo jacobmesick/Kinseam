@@ -1849,6 +1849,12 @@ public final class AlcControl {
                     AlcSongsPanel.get().toggle();
                 }
             }
+        } else if (panel.equals("player")) {
+            if (show) {
+                AlcPlayerWindow.open();
+            } else {
+                AlcPlayerWindow.close();
+            }
         } else if (panel.equals("brush_puck") || panel.equals("color_puck")) {
             AlcPuck.setShown(panel.equals("brush_puck") ? AlcPuck.BRUSH : AlcPuck.COLOR, show);
             AlcMenuBar.refreshPuckItems();

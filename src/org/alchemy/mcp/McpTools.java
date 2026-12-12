@@ -205,8 +205,8 @@ public final class McpTools {
                 "The end of a Kinseam log file: log (kinseam-log.txt), errors (kinseam-err.txt) or perf (kinseam-perf.txt, the frame report).",
                 "{\"which\":{\"type\":\"string\",\"enum\":[\"log\",\"errors\",\"perf\"]},\"lines\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":2000}}");
         tool("show_panel", "Show or hide a panel", false, false,
-                "Open or close a Kinseam panel or puck: brushes, audio, effects, songs, spout, layers (Visual Performance), midi, preferences, shortcuts, brush_puck, color_puck.",
-                "{\"panel\":{\"type\":\"string\",\"enum\":[\"brushes\",\"audio\",\"effects\",\"songs\",\"spout\",\"layers\",\"midi\",\"preferences\",\"shortcuts\",\"brush_puck\",\"color_puck\"]},"
+                "Open or close a Kinseam panel or puck: brushes, audio, effects, songs, player, spout, layers (Visual Performance), midi, preferences, shortcuts, brush_puck, color_puck.",
+                "{\"panel\":{\"type\":\"string\",\"enum\":[\"brushes\",\"audio\",\"effects\",\"songs\",\"player\",\"spout\",\"layers\",\"midi\",\"preferences\",\"shortcuts\",\"brush_puck\",\"color_puck\"]},"
                 + "\"show\":{\"type\":\"boolean\",\"description\":\"Default true\"}}", "panel");
         tool("canvas_size", "Canvas size", false, false,
                 "Set a fixed canvas size in pixels (e.g. 1920x1080), or fit = true to fill the window. With no arguments, reports the size.",
