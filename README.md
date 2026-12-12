@@ -84,6 +84,21 @@ computer can connect. The installer sets it up for Claude Desktop. See [MCP.md](
     A kick surges the flow and swells the band, the bass makes it breathe, busy music stirs the phase and hats
     make a few strands flare. When the music stops it slows to a gentle drift and stays where it is (Colours,
     Strands, Width, Phase, Weave, Flow, Kick, Bass, Sparkle)
+  - **Tessellation**: the stroke lays down a band of tiles - Triangles, Squares, Hexagons or Diamonds (each
+    hexagon split in three, like tumbling blocks); tiles near the band's edge are smaller, so the edge is soft.
+    A kick sends a wave along the stroke that turns the tiles over like cards to show their other colour, the
+    bass swells them into the gaps, hats make a few flash and the colours flow along through your palette. In
+    silence it slows to a gentle ripple (Colours, Tiles, Size, Width, Angle, Gap, Mix, Flow, Flip, Swell, Sparkle)
+  - **Light Painting**: a long-exposure photo of a moving light. The stroke becomes a glowing trail - a thin,
+    nearly white core inside soft coloured halos - whose colour drifts along it. Hats throw steel-wool sparks
+    that streak, arc down and fade; a kick strobes the trail into dashes while the outer glow lingers; the
+    bass blooms the glow and busy music makes it flicker. In silence the glow breathes slowly (Colours, Width,
+    Glow, Flow, Bloom, Sparks, Strobe, Flicker)
+  - **Frost**: ice crystals grow out of the stroke - needles on a six-fold lattice, branching at 60 degrees,
+    joined along the stroke like frost along a crack; a tap grows a snowflake. The bass and busy music make it
+    grow in spurts, hats twinkle glints on the needle tips and a kick flashes a burst of them. Frost forms in
+    stillness: in silence it keeps growing slowly until it is complete, then holds still (Colours - Ice by
+    default -, Reach, Density, Branches, Grow, Bass, Glint, Shimmer)
   - **Roots**: roots grow down from the stroke - a fine rhizome follows the pen and roots drop from it,
     wandering as gravity pulls them and branching to the sides; a tap grows a tuft. A kick sends a glow of sap
     from the stroke down every root to its tips, the bass makes them grow in spurts and busy music makes the

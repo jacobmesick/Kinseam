@@ -12,6 +12,7 @@ New brushes for Kinseam. Build one with:
 | oscilloscopeRibbon | Create | The live waveform rides along your stroke (Sync like a scope trigger); Ribbon fill; Feedback leaves drifting, fading echoes; baked by Freeze |
 | pulseDots | Create | Dotted strokes whose dots march, jump and swell with the music (uses the shared audio engine) |
 | kintsugi | Create | Cracks mended with gold: jagged tapered seams with branches and a shadow; Grow (jumps on kick/snare), Shine with the hats; baked by Freeze |
+| lightPainting | Create | A long-exposure light trail: white-hot core in soft coloured halos; hats throw steel-wool sparks, kicks strobe it into dashes, bass blooms, Change flickers; breathes in silence |
 | lightning | Create | Forking lightning strikes along your stroke (or down from the top on a click) on kick/snare/hat; Chaos, Forks, Fade, Flicker re-strikes, Hold, Electric colours + Halo; baked by Freeze |
 | voronoiShatter | Create | Draw a loop: it becomes Voronoi shards that burst outward on kicks and spring back (or Scatter); Cells, Focus, Gap, Spin, Outline; baked by Freeze |
 | voronoiWeave | Create | A living Voronoi cell mesh along your stroke that wobbles with the music and jolts on kicks; Web or filled cells, Nuclei; baked by Freeze |
@@ -20,11 +21,13 @@ New brushes for Kinseam. Build one with:
 | perlinFlow | Create | Streamlines through drifting Perlin currents; Drift with the music, kicks swing the field, bass lengthens lines |
 | harmonicStipple | Create | Stippled shading that builds with the music: bass big dots, mids medium, hats fine grain that twinkles |
 | chromaticAberration | Affect | Strokes from any brush split into two coloured ghosts with the level and snares; colours follow pitch (or red/cyan) |
+| frost | Create | Ice crystals grow out of the stroke on a six-fold lattice (a tap grows a snowflake); bass and Change grow it in spurts, hats and kicks glint on the tips; keeps forming slowly in silence |
 | frequencyComb | Create | A live spectrum analyser bent along your stroke (bass to treble); Teeth or filled Skyline, Mirror, Tilt; baked by Freeze |
 | mirror | Affect | Original Mirror (Horizontal, Vertical, both = four-way) plus Kaleidoscope: 2-12 segments around the centre, Reflect inside each; Move sets the centre |
 | livingPulse | Affect | Every stroke drawn while it is on (any brush) breathes with the music: Swell, Kick, Wobble, Flicker, Stagger; baked by Freeze |
 | moire | Create | A band of fine lines with a second set on top, turned (Lines), offset (Rings) or stretched (Follow); interference waves sweep with Drift, bass, kick and Change |
 | silkRibbon | Create | A band of swaying strands with colour flowing down each one; Phase lets them drift apart, Weave gives each its own colour; colours from Spectrum, your two colours or a Colour Palette palette; kick surges, bass breathes, Change stirs, hats sparkle; slows to a drift in silence |
+| tessellation | Create | A band of tiles along the stroke (Triangles, Squares, Hexagons, Diamonds); kicks send a wave that turns tiles over like cards, bass swells them, hats flash, colours flow through Spectrum, your two colours or a palette; ripples gently in silence |
 | roots | Create | Roots grow down from the stroke, wander and branch; a kick sends glowing sap down every root, the bass grows them in spurts, Change brightens the sap; slow growth and a sap heartbeat in silence |
 | topography | Create | Contour lines around the stroke's ridge; overlapping strokes merge into one range with no seams, other strokes lift the land; bass swells, kick pushes rings out, Flow rolls rings downhill, Change roughens |
 | mycelium | Create | Hyphae grow from the stroke, fork and seek nearby strokes (any brush), joining them into one network; bass spurts, Change forks, hat spores, kick pulse |
