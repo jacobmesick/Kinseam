@@ -44,7 +44,7 @@ public final class AlcSets {
     static final String MAGIC = "Kinseam set 1";
     /** the settings nodes a set holds, under org/alchemy */
     static final String[] NODES = {"midimap", "midimap-source", "modulation", "presets", "reactions",
-        "music", "echoes", "sections", "scenes", "palettes", "player"};
+        "music", "echoes", "sections", "scenes", "palettes", "player", "motion"};
     private static final long MAX_ENTRY = 256L << 20;   // 256 MB: songs can be long
     private static final int KEEP_BACKUPS = 20;
 
@@ -155,6 +155,9 @@ public final class AlcSets {
             b.append(", Reactions for ").append(plural(subNodes("reactions"), "brush", "brushes"));
             if (count("echoes") > 0) {
                 b.append(", echo brushes");
+            }
+            if (count("motion") > 0) {
+                b.append(", Motion settings");
             }
             return b.toString();
         }
@@ -412,6 +415,7 @@ public final class AlcSets {
         AlcReactions.get().reload();
         AlcMusic.reloadAll();
         AlcEchoes.get().reload();
+        AlcMotion.get().reload();
         AlcAudioSections.get().setFast(Preferences.userRoot().node("org/alchemy/sections").getBoolean("fast", false));
         AlcScenesWindow.refreshIfOpen();
         AlcPlayer.get().reload();

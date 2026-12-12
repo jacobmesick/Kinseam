@@ -420,6 +420,23 @@ modulation (old bindings go home first), Reactions, every brush's `AlcMusic`, ec
 mode, and refreshes the Scenes and Echo windows. Songs and scenes are always added; a file
 with the same name is replaced (it is in the backup).
 
+## Motion v2 (2026-12-12)
+
+Toolbar > Motion (right-click for options), `AlcMotion` + `AlcMotionMath` (the maths, testable
+without a window). Styles: **Together** (the old behaviour, one transform for every stroke),
+**Each stroke** (each turns and zooms around its own middle), **Scatter** (strokes pushed out along
+their line from the centre by `factor - 1`, no growing; Spin turns them around it), **Whirlpool**
+(the turn is weighted `r / (d + r/4)`, r = half the canvas diagonal, d = the stroke's distance from
+the centre). Every style keeps each stroke rigid with one `AffineTransform`, so brushes that hold
+on to their path still see it (the "a brush replaced it, so it's live" check is unchanged).
+**Breathe** (0, 1, 2, 4, 8 bars) multiplies Zoom by `cos(pi * beats / (4 * bars))` with
+`AlcAudioClock.beatsNow()`, so it eases in, rests, then eases out in time with the tempo.
+**Centre**: Middle, Last stroke (the middle of the newest stroke when it appeared), or Pen.
+Saved in Preferences `org/alchemy/motion` (also in Sets, node `motion`), in Scenes as
+`motion=on;style;spin;zoom;driftX;driftY;music;kick;breathe;centre` (older scenes without it
+leave Motion alone), and the MCP `motion` tool. Tests: `MotionCheck` (maths, Breathe, the line),
+`tools/tests/motion.sh` (MCP, Scatter moves the picture, scenes keep it).
+
 ## Decisions
 
 - Performance: don't rewrite in Rust for now. Instead:
@@ -434,7 +451,8 @@ with the same name is replaced (it is in the backup).
 - **Right-click to change the second colour:** done 2026-12-12 (see "Two colours" above).
 - **Performance profiling and ZGC:** about 1.5 sessions.
 - **Full beginner manual:** 3–4 sessions.
-- **Motion button:** make it do more.
+- **Motion button:** done 2026-12-12 (see "Motion v2" above). Ideas left: per-style MIDI pads, Motion
+  as a modulation target.
 - **Mac port:** done 2026-12-12 (see "Mac and NDI" above). Still open: Syphon *input* (a Syphon
   source behind the canvas, like Spout input on Windows), signing and notarising the app (needs an
   Apple Developer account), Claude Desktop setup from an installer on the Mac (by hand for now),

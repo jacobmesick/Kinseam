@@ -275,12 +275,16 @@ The Alchemy API documentation can be found in the [javadocs folder](javadocs).
   offset. Each brush only ever touches its own strokes, the whole gesture is one Undo, and scenes save the
   echo setup. Claude can set them too
 - **Sets** - Session > Save Set... / Open Set...: the whole show in one `.kset` file - every song and scene, the MIDI
-  map, modulation, brush presets, Reactions, each brush's music settings and the echo brushes. Take it to another
+  map, modulation, brush presets, Reactions, each brush's music settings, the echo brushes and Motion. Take it to another
   computer or share it. Opening a set saves what you have first (Sets\Backups), so you can always go back.
   *Replace mine* swaps your maps for the set's; *Add to mine* keeps yours and adds the set's
 - **Presets** - toolbar > Presets: save / load brush settings, learn a MIDI pad per preset
 - **Auto** - redraws your last stroke every N kicks through the current brush, varied (right-click for options)
-- **Motion** - everything drawn slowly turns, zooms and drifts: a feedback tunnel (right-click for options)
+- **Motion** - everything drawn slowly turns, zooms and drifts: a feedback tunnel (right-click for options).
+  Styles: *Together* (the whole drawing as one), *Each stroke* (each turns and grows in place), *Scatter* (strokes
+  fly out from the centre) and *Whirlpool* (strokes near the centre spin faster). *Breathe* eases the zoom in and
+  back out every 1-8 bars with the tempo; *Centre* is the middle, your newest stroke or the pen. Scenes and Sets
+  keep the Motion settings, and Claude can set them (`motion` tool)
 - **Spout input** - right-click Spout > Input: show another app's Spout output (Resolume, Blender...) behind the canvas
 - **Freeze** (Enter / MIDI) bakes live strokes; **Layers** keeps only the newest 35-350 strokes
 

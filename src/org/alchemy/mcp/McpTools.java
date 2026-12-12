@@ -176,8 +176,20 @@ public final class McpTools {
                 "{\"on\":{\"type\":\"boolean\"},\"slot\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":2},"
                 + "\"brush\":{\"type\":\"string\"},\"when\":{\"type\":\"string\",\"enum\":[\"Live\",\"1/16\",\"1/8\",\"1/4\",\"1/2\"]},"
                 + "\"dx\":{\"type\":\"integer\"},\"dy\":{\"type\":\"integer\"}}");
+        tool("motion", "Motion", false, false,
+                "Motion slowly moves everything already drawn. With no arguments, reports. on: true/false. "
+                + "style: Together (the whole drawing turns and zooms - a tunnel or vortex), Each stroke (each turns and grows in place), "
+                + "Scatter (strokes fly out from the centre), Whirlpool (strokes near the centre turn faster). "
+                + "spin, zoom, drift_x, drift_y -100..100; music and kick 0..100 (how much the music and kicks speed it up); "
+                + "breathe 0 (off), 1, 2, 4 or 8 bars (the zoom eases in and out with the tempo); centre: Middle, Last stroke or Pen.",
+                "{\"on\":{\"type\":\"boolean\"},\"style\":{\"type\":\"string\",\"enum\":[\"Together\",\"Each stroke\",\"Scatter\",\"Whirlpool\"]},"
+                + "\"spin\":{\"type\":\"integer\",\"minimum\":-100,\"maximum\":100},\"zoom\":{\"type\":\"integer\",\"minimum\":-100,\"maximum\":100},"
+                + "\"drift_x\":{\"type\":\"integer\",\"minimum\":-100,\"maximum\":100},\"drift_y\":{\"type\":\"integer\",\"minimum\":-100,\"maximum\":100},"
+                + "\"music\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":100},\"kick\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":100},"
+                + "\"breathe\":{\"type\":\"integer\",\"enum\":[0,1,2,4,8]},"
+                + "\"centre\":{\"type\":\"string\",\"enum\":[\"Middle\",\"Last stroke\",\"Pen\"]}}");
         tool("scenes", "Scenes", false, false,
-                "Whole looks (brush, affects, colours, their settings, Reactions and modulation) saved as files in the Scenes folder. "
+                "Whole looks (brush, affects, colours, their settings, Reactions, modulation, echoes and Motion) saved as files in the Scenes folder. "
                 + "list: the scenes and what's happening. save: name - the look on screen now. go: name, optional bars (0 = at once; "
                 + "otherwise sliders and colours glide over that many bars), switch_at (start, middle or end: when the brush, affects, "
                 + "lists and toggles change), on_bar (wait for the next bar line, default true). stop: stop a morph. delete: name. "

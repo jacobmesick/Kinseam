@@ -40,6 +40,10 @@ public final class AlcMotion {
     private final Preferences prefs = Preferences.userRoot().node("org/alchemy/motion");
     private boolean enabled = false;
     int spin, zoom, driftX, driftY, react, kick;
+    /** AlcMotionMath style, Breathe in bars (0 off), and what it moves around */
+    int style, breathe, centreMode;
+    /** the middle of the newest stroke, when it was drawn (centre "Last stroke") */
+    private Point2D.Float lastStroke;
     boolean freezeStops, cull;
     private Timer timer;
     private long lastFrame;
@@ -50,14 +54,7 @@ public final class AlcMotion {
     private Runnable onChange;
 
     private AlcMotion() {
-        spin = prefs.getInt("spin", 5);
-        zoom = prefs.getInt("zoom", 5);
-        driftX = prefs.getInt("driftX", 0);
-        driftY = prefs.getInt("driftY", 0);
-        react = prefs.getInt("react", 50);
-        kick = prefs.getInt("kick", 30);
-        freezeStops = prefs.getBoolean("freezeStops", true);
-        cull = prefs.getBoolean("cull", true);
+        load();
         AlcLive.get().addListener(new AlcLive.Listener() {
 
             public void freeze() {
@@ -68,6 +65,28 @@ public final class AlcMotion {
         });
     }
 
+    private void load() {
+        spin = prefs.getInt("spin", 5);
+        zoom = prefs.getInt("zoom", 5);
+        driftX = prefs.getInt("driftX", 0);
+        driftY = prefs.getInt("driftY", 0);
+        react = prefs.getInt("react", 50);
+        kick = prefs.getInt("kick", 30);
+        style = AlcMotionMath.clamp(prefs.getInt("style", AlcMotionMath.TOGETHER), 0, AlcMotionMath.STYLES.length - 1);
+        breathe = AlcMotionMath.clamp(prefs.getInt("breathe", 0), 0, 8);
+        centreMode = AlcMotionMath.clamp(prefs.getInt("centre", AlcMotionMath.CENTRE_MIDDLE), 0, AlcMotionMath.CENTRES.length - 1);
+        freezeStops = prefs.getBoolean("freezeStops", true);
+        cull = prefs.getBoolean("cull", true);
+    }
+
+    /** A set was opened: take its Motion settings (on/off stays as it is) */
+    void reload() {
+        load();
+        if (onChange != null) {
+            onChange.run();
+        }
+    }
+
     void save() {
         prefs.putInt("spin", spin);
         prefs.putInt("zoom", zoom);
@@ -75,6 +94,9 @@ public final class AlcMotion {
         prefs.putInt("driftY", driftY);
         prefs.putInt("react", react);
         prefs.putInt("kick", kick);
+        prefs.putInt("style", style);
+        prefs.putInt("breathe", breathe);
+        prefs.putInt("centre", centreMode);
         prefs.putBoolean("freezeStops", freezeStops);
         prefs.putBoolean("cull", cull);
     }
@@ -129,21 +151,21 @@ public final class AlcMotion {
         // music makes it faster: 1x when quiet, up to 1 + 2*react when loud, plus kick pushes
         float boost = 1f + (react / 100f) * 2f * audio.getLevel() + (kick / 100f) * 4f * kickBump;
         double angle = Math.toRadians(spin * 0.25 * dt * boost);          // spin 100 = 25 deg/s
-        // zoom 100 = x1.5 per second (before the music boost); negative zooms out
-        double perSecond = zoom >= 0 ? 1 + zoom / 200.0 : 1 / (1 - zoom / 200.0);
+        // zoom 100 = x1.5 per second (before the music boost); negative zooms out; Breathe swings it in and out
+        double z = zoom * AlcMotionMath.breathe(AlcAudioClock.get().beatsNow(), breathe);
+        double perSecond = z >= 0 ? 1 + z / 200.0 : 1 / (1 - z / 200.0);
         double factor = Math.pow(perSecond, dt * boost);
         float dx = driftX * 0.8f * dt * boost, dy = driftY * 0.8f * dt * boost;
         if (angle == 0 && factor == 1 && dx == 0 && dy == 0) {
             return;
         }
         Point2D.Float centre = centre(c);
-        AffineTransform t = new AffineTransform();
-        t.translate(centre.x + dx, centre.y + dy);
-        t.rotate(angle);
-        t.scale(factor, factor);
-        t.translate(-centre.x, -centre.y);
-
         java.awt.Dimension size = c.getSize();
+        Rectangle2D view = new Rectangle2D.Double(0, 0, size.width, size.height);
+        // Together moves every stroke the same way: one transform for all
+        AffineTransform together = style == AlcMotionMath.TOGETHER
+                ? AlcMotionMath.transform(AlcMotionMath.TOGETHER, centre, view, view, angle, factor, dx, dy) : null;
+
         Rectangle2D keep = new Rectangle2D.Double(-size.width * 3, -size.height * 3, size.width * 7, size.height * 7);
         IdentityHashMap<AlcShape, GeneralPath> next = new IdentityHashMap<AlcShape, GeneralPath>();
         List<AlcShape> gone = new ArrayList<AlcShape>();
@@ -160,9 +182,13 @@ public final class AlcMotion {
             }
             // new shapes wait one frame, to see whether a brush animates them
             if (before == null && !seen.isEmpty()) {
+                Rectangle2D nb = p.getBounds2D();
+                lastStroke = new Point2D.Float((float) nb.getCenterX(), (float) nb.getCenterY());
                 next.put(s, p);
                 continue;
             }
+            AffineTransform t = together != null ? together
+                    : AlcMotionMath.transform(style, centre, p.getBounds2D(), view, angle, factor, dx, dy);
             p.transform(t);
             if (s.hasSpine()) {
                 for (Point2D.Float q : s.getSpine()) {
@@ -193,7 +219,51 @@ public final class AlcMotion {
     }
 
     private Point2D.Float centre(AlcCanvas c) {
+        if (centreMode == AlcMotionMath.CENTRE_LAST && lastStroke != null) {
+            return lastStroke;
+        }
+        if (centreMode == AlcMotionMath.CENTRE_PEN) {
+            Point2D.Float pen = c.getPenLocation();
+            if (pen != null) {
+                return new Point2D.Float(pen.x, pen.y);
+            }
+        }
         java.awt.Dimension size = c.getSize();
         return new Point2D.Float(size.width / 2f, size.height / 2f);
+    }
+
+    /** Everything, as one line for Scenes and the MCP tool */
+    AlcMotionMath.Settings settings() {
+        AlcMotionMath.Settings s = new AlcMotionMath.Settings();
+        s.on = enabled;
+        s.style = style;
+        s.spin = spin;
+        s.zoom = zoom;
+        s.driftX = driftX;
+        s.driftY = driftY;
+        s.react = react;
+        s.kick = kick;
+        s.breathe = breathe;
+        s.centre = centreMode;
+        return s;
+    }
+
+    /** Take every setting from s (and turn Motion on or off to match), then save */
+    void apply(AlcMotionMath.Settings s) {
+        style = s.style;
+        spin = s.spin;
+        zoom = s.zoom;
+        driftX = s.driftX;
+        driftY = s.driftY;
+        react = s.react;
+        kick = s.kick;
+        breathe = s.breathe;
+        centreMode = s.centre;
+        save();
+        if (s.on != enabled) {
+            setEnabled(s.on);
+        } else if (onChange != null) {
+            onChange.run();
+        }
     }
 }

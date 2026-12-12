@@ -351,6 +351,8 @@ public final class AlcControl {
             return text(sets(a));
         } else if (tool.equals("echoes")) {
             return text(echoes(a));
+        } else if (tool.equals("motion")) {
+            return text(motion(a));
         } else if (tool.equals("scenes")) {
             return text(scenes(a));
         } else if (tool.equals("player")) {
@@ -813,6 +815,63 @@ public final class AlcControl {
             ec.setOn(bool(a, "on", false));
         }
         return ec.describe();
+    }
+
+    /** Motion: style, speeds, Breathe and centre; reports every setting */
+    static Object motion(Map<String, Object> a) {
+        AlcMotion mo = AlcMotion.get();
+        AlcMotionMath.Settings s = mo.settings();
+        if (a.get("style") != null) {
+            s.style = pick(AlcMotionMath.STYLES, str(a, "style", ""), "style");
+        }
+        if (a.get("centre") != null) {
+            s.centre = pick(AlcMotionMath.CENTRES, str(a, "centre", ""), "centre");
+        }
+        s.spin = AlcMotionMath.clamp((int) num(a, "spin", s.spin), -100, 100);
+        s.zoom = AlcMotionMath.clamp((int) num(a, "zoom", s.zoom), -100, 100);
+        s.driftX = AlcMotionMath.clamp((int) num(a, "drift_x", s.driftX), -100, 100);
+        s.driftY = AlcMotionMath.clamp((int) num(a, "drift_y", s.driftY), -100, 100);
+        s.react = AlcMotionMath.clamp((int) num(a, "music", s.react), 0, 100);
+        s.kick = AlcMotionMath.clamp((int) num(a, "kick", s.kick), 0, 100);
+        if (a.get("breathe") != null) {
+            int b = (int) num(a, "breathe", 0);
+            if (java.util.Arrays.binarySearch(AlcMotionMath.BREATHE_BARS, b) < 0) {
+                throw new Oops("breathe is 0 (off), 1, 2, 4 or 8 bars");
+            }
+            s.breathe = b;
+        }
+        if (a.get("on") != null) {
+            s.on = bool(a, "on", false);
+        }
+        mo.apply(s);
+        s = mo.settings();
+        Map<String, Object> r = new LinkedHashMap<String, Object>();
+        r.put("on", s.on);
+        r.put("style", AlcMotionMath.STYLES[s.style]);
+        r.put("spin", s.spin);
+        r.put("zoom", s.zoom);
+        r.put("drift_x", s.driftX);
+        r.put("drift_y", s.driftY);
+        r.put("music", s.react);
+        r.put("kick", s.kick);
+        r.put("breathe", s.breathe);
+        r.put("centre", AlcMotionMath.CENTRES[s.centre]);
+        return r;
+    }
+
+    /** index of name in names (case ignored, a start is enough) */
+    private static int pick(String[] names, String name, String what) {
+        for (int i = 0; i < names.length; i++) {
+            if (names[i].equalsIgnoreCase(name)) {
+                return i;
+            }
+        }
+        for (int i = 0; i < names.length; i++) {
+            if (name.length() > 0 && names[i].toLowerCase().startsWith(name.toLowerCase())) {
+                return i;
+            }
+        }
+        throw new Oops(what + " is one of " + java.util.Arrays.toString(names));
     }
 
     /** The Player: songs in an order, played from pads, auto-play, clear between songs */

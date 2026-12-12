@@ -1884,6 +1884,11 @@ public class AlcToolBar extends AlcAbstractToolBar implements AlcConstants{
 
             public void run() {
                 motionButton.setSelected(AlcMotion.get().isEnabled());
+                // settings changed from a scene or MCP: build the options window afresh next time
+                if (motionWindow != null && !motionWindow.isVisible()) {
+                    motionWindow.dispose();
+                    motionWindow = null;
+                }
             }
         });
         toolBar.add(motionButton);
