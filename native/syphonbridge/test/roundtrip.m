@@ -15,6 +15,12 @@ static BOOL near(int a, int b) { return abs(a - b) <= 2; }
 
 // px: BGRA bytes, top-left origin, w*4 stride
 static int check(const unsigned char *px, int w, int h, const char *mode) {
+    long lit = 0; int fx = -1, fy = -1;
+    for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) {
+        const unsigned char *a = px + ((size_t)y * w + x) * 4;
+        if (a[0] | a[1] | a[2] | a[3]) { lit++; if (fx < 0) { fx = x; fy = y; } }
+    }
+    printf("client=%s size=%dx%d non-empty pixels=%ld first at (%d,%d)\n", mode, w, h, lit, fx, fy);
     if (w != 64 || h != 32) return fail([NSString stringWithFormat:@"size %dx%d, wanted 64x32", w, h]);
     const unsigned char *p = px + (5 * w + 10) * 4;
     if (!(near(p[0], 0xCC) && near(p[1], 0x66) && near(p[2], 0x33) && p[3] == 0xFF))
@@ -82,8 +88,9 @@ int main(int argc, const char *argv[]) {
             SyphonOpenGLImage *img = nil;
             for (int i = 0; i < 100 && img == nil; i++) {
                 CFRunLoopRunInMode(kCFRunLoopDefaultMode, 0.05, false);
-                if (c.hasNewFrame || i > 10) img = [c newFrameImage];
+                if (c.hasNewFrame || i > 40) img = [c newFrameImage];
             }
+            printf("opengl client: valid=%d renderer=%s\n", c.isValid, (const char *)glGetString(GL_RENDERER));
             if (img == nil) return fail(@"no frame received (opengl client)");
             int w = (int)img.textureSize.width, h = (int)img.textureSize.height;
             GLuint fbo; glGenFramebuffers(1, &fbo);
@@ -97,6 +104,13 @@ int main(int argc, const char *argv[]) {
             for (int y = 0; y < h; y++)
                 memcpy((unsigned char *)td.mutableBytes + (size_t)y * w * 4, (const unsigned char *)gl.bytes + (size_t)(h - 1 - y) * w * 4, (size_t)w * 4);
             int r = check(td.bytes, w, h, "opengl");
+            if (r != 0) {
+                NSMutableData *gt = [NSMutableData dataWithLength:(NSUInteger)w * h * 4];
+                glBindTexture(GL_TEXTURE_RECTANGLE, img.textureName);
+                glGetTexImage(GL_TEXTURE_RECTANGLE, 0, GL_BGRA, GL_UNSIGNED_INT_8_8_8_8_REV, gt.mutableBytes);
+                printf("glGetTexImage (bottom-up) error=%u:\n", glGetError());
+                check(gt.bytes, w, h, "opengl-gettex");
+            }
             [c stop];
             return r;
         }
