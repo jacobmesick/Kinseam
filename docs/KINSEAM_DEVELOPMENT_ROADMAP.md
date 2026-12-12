@@ -225,8 +225,9 @@ state (`AlcKeep`), PDF/SVG/PNG export, and Spout to Resolume/OBS for video.
 - **Seeds** are opt-in per brush (new brushes from day one; old ones only when touched for
   other reasons). Songs replays a *performance*, not identical pixels, and that's fine:
   it's a feature.
-- Already on the to-do list: "Auto-recordings as a watchable animation" and the "Kinseam
-  Player". Both build on Songs.
+- ✅ **Kinseam Player** (done 2026-12-12, phase 19): recorded songs played for the audience from
+  MIDI pads, in an arranged order, with auto-play, loop and a clear between songs (Fade over bars or
+  Cut on the beat). Still open: syncing a recording with a DJ's recorded mix or a live stream.
 
 ---
 
@@ -282,6 +283,7 @@ a GPU shader pass in `AlcGpuFx` better than vector brushes.
 | 16 | ✅ v1 **Light Painting** (glowing trail: core + halos; hat Sparks, kick Strobe, bass Bloom, Change Flicker; breathes in silence) | `modules-2.0/lightPainting` | done 2026-12-12 | Light family |
 | 17 | ✅ v1 **Frost** (six-fold needles grow from the stroke, tap = snowflake; bass/Change growth spurts, hat Glint, kick Shimmer; grows slowly in silence) | `modules-2.0/frost` | done 2026-12-12 | Organic family |
 | 18 | ✅ v1 **Roots** (roots drop from a rhizome along the stroke, wander and branch, tap = tuft; kick Sap pulse, bass/Change growth spurts, Change brightens the sap; slow growth and sap heartbeat in silence) | `modules-2.0/roots` | done 2026-12-12 | Organic family |
+| 19 | ✅ v1 **Player** (Session > Player...: songs in an arranged order on MIDI pads; picture stays at the end; Auto-play, Loop, skip; Clear between on the bar: Fade 1/2/4 bars or Cut on the beat; Next/Stop/Clear/Spout pads; in Sets; MCP `player`) | new `AlcPlayer`, `AlcPlayerWindow`, `AlcPlayerList`; `AlcSongs.cueNow`, `AlcSpout` listeners | done 2026-12-12 | Watchable recordings for a VJ |
 
 Why this order: 2 → 3 → 6 → 7 each reuse the previous step (signals feed modulation;
 modulation's quiet apply is what transitions use; transitions are what drops trigger).
