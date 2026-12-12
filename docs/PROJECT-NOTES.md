@@ -172,6 +172,23 @@ as much. Follow starts one gap out from the spine, where the distance grid is to
 Six bands move at once; older ones keep their last look. Measured: 3 big bands 8.7 ms a
 frame (60 fps); 9 bands, 6 moving, 8.7 ms with the canvas at 75%.
 
+## Light Painting (2026-12-12)
+
+Each stroke is a `Trail`: the spine (every 6 px) drawn as five layers of filled strips with a
+`GradientPaint` per piece, as in Silk Ribbon: three outer halos (half widths 0.5, 0.33, 0.2 x
+Width, alpha 0.06-0.18 x Glow), an inner halo and a near-white core. Every joint of
+translucent pieces shows a faint seam, so the outer halos use a third as many pieces as the
+core (up to 24); the inner halo and core strobe (every other piece dims on a kick) while the
+outer glow lingers. Pieces are made as the pen moves, so on release the trail's shapes are put
+back in layer order (sparks, outer glow ... core) where the first one was, leaving echo
+brushes' shapes alone. Sparks: a pool of 40 thin filled quads per stroke, made with the stroke
+(so they undo with it) and reused oldest first; a spark is a streak along its velocity under
+gravity (520 px/s^2), fading over 0.45-1 s. Fill area is the cost (Width 10 is 30% cheaper
+than 40), so with more than 8 live trails the faint outermost halo goes empty and the core uses
+fewer, longer pieces (192 for all). Measured on the CPU path at render scale 1, demo drum loop:
+1 trail 1.9 ms, 8 trails 8.2 ms, 12 trails 8.2-8.8 ms (56-57 fps); one trail under
+Kaleidoscope 6 10.8 ms. Silence: the glow breathes (386 px changed in 1 s).
+
 ## Silk Ribbon (2026-12-12)
 
 Each stroke is a `Ribbon` of strands (default 30) laid across a spine resampled every 8 px.

@@ -12,6 +12,7 @@ New brushes for Kinseam. Build one with:
 | oscilloscopeRibbon | Create | The live waveform rides along your stroke (Sync like a scope trigger); Ribbon fill; Feedback leaves drifting, fading echoes; baked by Freeze |
 | pulseDots | Create | Dotted strokes whose dots march, jump and swell with the music (uses the shared audio engine) |
 | kintsugi | Create | Cracks mended with gold: jagged tapered seams with branches and a shadow; Grow (jumps on kick/snare), Shine with the hats; baked by Freeze |
+| lightPainting | Create | A long-exposure light trail: white-hot core in soft coloured halos; hats throw steel-wool sparks, kicks strobe it into dashes, bass blooms, Change flickers; breathes in silence |
 | lightning | Create | Forking lightning strikes along your stroke (or down from the top on a click) on kick/snare/hat; Chaos, Forks, Fade, Flicker re-strikes, Hold, Electric colours + Halo; baked by Freeze |
 | voronoiShatter | Create | Draw a loop: it becomes Voronoi shards that burst outward on kicks and spring back (or Scatter); Cells, Focus, Gap, Spin, Outline; baked by Freeze |
 | voronoiWeave | Create | A living Voronoi cell mesh along your stroke that wobbles with the music and jolts on kicks; Web or filled cells, Nuclei; baked by Freeze |

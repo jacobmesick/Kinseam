@@ -84,6 +84,11 @@ computer can connect. The installer sets it up for Claude Desktop. See [MCP.md](
     A kick surges the flow and swells the band, the bass makes it breathe, busy music stirs the phase and hats
     make a few strands flare. When the music stops it slows to a gentle drift and stays where it is (Colours,
     Strands, Width, Phase, Weave, Flow, Kick, Bass, Sparkle)
+  - **Light Painting**: a long-exposure photo of a moving light. The stroke becomes a glowing trail - a thin,
+    nearly white core inside soft coloured halos - whose colour drifts along it. Hats throw steel-wool sparks
+    that streak, arc down and fade; a kick strobes the trail into dashes while the outer glow lingers; the
+    bass blooms the glow and busy music makes it flicker. In silence the glow breathes slowly (Colours, Width,
+    Glow, Flow, Bloom, Sparks, Strobe, Flicker)
   - **Vector Glitch** (Affect): strokes drawn while it is on glitch on a hit - Tear (vertical rips), Slice
     (sheared bands), Crunch (snapped to a pixel grid), Stutter (jumps) or Mix - on the snare, kick, hats, Change
     or the clock; Amount, Size, Pieces and Hold. It glitches the vector lines, not pixels, so SVG export stays clean
