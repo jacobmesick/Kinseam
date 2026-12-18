@@ -49,7 +49,7 @@ public final class AlcRecipes {
                 + "wire = L1.size <- Hat, straight, 1 .. 1.8, live, decay 150\n"
                 + "wire = L1.size <- Random, straight, 0.5 .. 1.3, ink\n");
         BUILT_IN.put("Ink Brush", "name = Ink Brush\npath.smooth = 30\npath.jitter = 1\npath.taper = 60\n"
-                + "layer = ribbon\nL1.width = 8\n"
+                + "layer = ribbon\nL1.width = 12\n"
                 + "wire = L1.width <- Speed, invert, 0.3 .. 1.4, ink\n"
                 + "wire = L1.width <- Pressure, straight, 0.4 .. 1.2, ink\n");
         BUILT_IN.put("Garland", "name = Garland\npath.smooth = 50\npath.wave = 10\npath.wavelength = 60\n"

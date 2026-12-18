@@ -309,7 +309,7 @@ public final class AlcModulation {
         return (float) (0.5 - 0.5 * Math.cos(2 * Math.PI * phase));
     }
 
-    private void countBars() {
+    void countBars() {
         long ms = AlcAudioClock.get().msSinceTick(1);
         if (lastBarMs >= 0 && ms < lastBarMs) {
             barCount++;

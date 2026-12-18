@@ -36,6 +36,60 @@ public final class AlcLab {
         return AlcRecipe.indexOf(PEN, source) >= 0;
     }
 
+    /** Every source, in the order the Lab lists them */
+    public static String[] sources() {
+        String[] m = AlcModulation.sources();
+        java.util.List<String> l = new java.util.ArrayList<String>();
+        java.util.Collections.addAll(l, PEN);
+        java.util.Collections.addAll(l, m);
+        java.util.Collections.addAll(l, SECTIONS);
+        java.util.Collections.addAll(l, TIME);
+        java.util.Collections.addAll(l, CHANCE);
+        return l.toArray(new String[0]);
+    }
+
+    /** One line about a source, for tooltips */
+    public static String describe(String source) {
+        if ("Pressure".equals(source)) {
+            return "How hard you press the pen (a mouse counts as full)";
+        } else if ("Speed".equals(source)) {
+            return "How fast you drew that part of the stroke";
+        } else if ("Tilt".equals(source)) {
+            return "How far the pen leans (pen tablets that report it)";
+        } else if ("Along".equals(source)) {
+            return "0 where the stroke starts, 1 where it ends";
+        } else if ("Random".equals(source)) {
+            return "A different amount for every mark (Live: changes all the time)";
+        } else if ("Noise".equals(source)) {
+            return "Drifts smoothly along the stroke (Live: and in time)";
+        } else if ("Age".equals(source)) {
+            return "Rises from 0 to 1 over the stroke's first 8 seconds";
+        } else if ("Build".equals(source)) {
+            return "Rises through a build-up in the song";
+        } else if ("Drop".equals(source)) {
+            return "1 while the song is in a drop";
+        } else if ("Breakdown".equals(source)) {
+            return "1 while the song is in a breakdown";
+        }
+        return AlcModulation.describe(source);
+    }
+
+    /** A music source now, 0..1 (0 for pen, time and chance sources, or unknown names) */
+    public static float music(String source, long now) {
+        AlcAudioSections sec = AlcAudioSections.get();
+        if ("Build".equals(source)) {
+            return sec.getSection() == AlcAudioSections.BUILD ? Math.min(1f, 0.25f + 0.125f * sec.getSectionBars()) : 0;
+        } else if ("Drop".equals(source)) {
+            return sec.getSection() == AlcAudioSections.DROP ? 1 : 0;
+        } else if ("Breakdown".equals(source)) {
+            return sec.getSection() == AlcAudioSections.BREAKDOWN ? 1 : 0;
+        }
+        AlcModulation m = AlcModulation.get();
+        m.countBars();
+        float v = m.signal(source, AlcAudio.get(), now);
+        return v > 0 ? Math.min(1, v) : 0;
+    }
+
     // ---------------------------------------------------------------- wires
 
     /** A wire's shape applied to an input 0..1 (clamped; NaN reads as 0) */
