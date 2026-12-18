@@ -3006,9 +3006,14 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
                     Paint paint = currentShape.getPaint();
                     // Kinseam blend modes (the PDF gets its own blend state instead)
                     java.awt.Composite savedComposite = null;
-                    if (currentShape.blend != BLEND_NORMAL && cb == null && AlcParallel.onImage(g2)) {
+                    boolean pdfBlend = false;
+                    if (currentShape.blend != BLEND_NORMAL && cb == null
+                            && (AlcParallel.onImage(g2) || g2 instanceof org.apache.batik.svggen.SVGGraphics2D)) {
+                        // pictures blend through AlcBlend; the SVG writer turns it into mix-blend-mode
                         savedComposite = g2.getComposite();
                         g2.setComposite(AlcBlend.composite(currentShape.blend));
+                    } else if (currentShape.blend != BLEND_NORMAL && cb != null) {
+                        pdfBlend = setPdfBlend(cb, AlcBlend.PDF[currentShape.blend]);
                     }
 
                     
@@ -3055,7 +3060,19 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
                     if (savedComposite != null) {
                         g2.setComposite(savedComposite);
                     }
+                    if (pdfBlend) {
+                        setPdfBlend(cb, "Normal");
+                    }
                 }
+        }
+
+        /** Kinseam: set the PDF's blend mode for what is drawn next. A graphics state is set
+         *  rather than saved and restored, so the PDF writer's idea of the current colour holds. */
+        private boolean setPdfBlend(PdfContentByte cb, String mode) {
+            PdfGState gs = new PdfGState();
+            gs.setBlendMode(new com.lowagie.text.pdf.PdfName(mode));
+            cb.setGState(gs);
+            return true;
         }
 
         /** Kinseam: guides, as drawn at the end of a full paint */

@@ -71,6 +71,16 @@ public final class AlcBlend implements Composite, AlcConstants {
         return blend > 0 && blend < ALL.length ? ALL[blend] : AlphaComposite.SrcOver;
     }
 
+    /** CSS mix-blend-mode names, for SVG export (Add is CSS's plus-lighter) */
+    public static final String[] CSS = {"normal", "plus-lighter", "screen", "multiply", "lighten", "darken", "difference"};
+    /** PDF blend mode names (PDF has no Add: Screen is the nearest) */
+    public static final String[] PDF = {"Normal", "Screen", "Screen", "Multiply", "Lighten", "Darken", "Difference"};
+
+    /** This composite's mode */
+    public int getMode() {
+        return mode;
+    }
+
     /** Can the graphics card's blend unit do this mode exactly? */
     public static boolean onCard(int blend) {
         return blend >= BLEND_NORMAL && blend <= BLEND_MULTIPLY;
