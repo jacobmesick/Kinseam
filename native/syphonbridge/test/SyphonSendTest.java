@@ -1,6 +1,6 @@
 import org.alchemy.spout.SyphonBridge;
 
-/** CI helper: publishes a 64x32 test frame as Syphon server "KinseamTest" for 25 s
+/** CI helper: publishes a 64x32 test frame as Syphon server "KinseamTest" for 40 s
  *  (pixel (10,5) = 0xFF3366CC, the rest transparent), with AWT running as in Kinseam.
  *  Argument "flip": the person's Flip vertically switch is on. */
 public class SyphonSendTest {
@@ -26,7 +26,7 @@ public class SyphonSendTest {
         int w = 64, ht = 32;
         int[] px = new int[w * ht];
         px[5 * w + 10] = 0xFF3366CC;
-        long end = System.currentTimeMillis() + 25000;
+        long end = System.currentTimeMillis() + 40000;
         int sent = 0;
         while (System.currentTimeMillis() < end) {
             if (!SyphonBridge.send(h[0], px, w, ht)) {

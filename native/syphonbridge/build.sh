@@ -17,7 +17,7 @@ rm -rf "$LIB/Syphon.framework"
 cp -R build/Release/Syphon.framework "$LIB/"
 JH=${JAVA_HOME:-$(/usr/libexec/java_home)}
 CF="-arch arm64 -arch x86_64 -mmacosx-version-min=12.0 -fobjc-arc -O2 -F$LIB"
-FW="-framework Syphon -framework Metal -framework OpenGL -framework Foundation -framework IOSurface"
+FW="-framework Syphon -framework Metal -framework OpenGL -framework Foundation -framework AppKit -framework IOSurface"
 clang $CF -dynamiclib -I"$JH/include" -I"$JH/include/darwin" $FW \
   -Wl,-rpath,@loader_path -install_name @rpath/libsyphonbridge.dylib \
   syphonbridge.m -o "$LIB/libsyphonbridge.dylib"

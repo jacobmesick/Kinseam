@@ -1,8 +1,8 @@
 name: mac
 on:
   push:
-    branches: [claude/mac-port]
-    paths: ['native/syphonbridge/**', '.github/workflows/mac.yml', 'src/org/alchemy/spout/SyphonBridge.java']
+    branches: [claude/mac-port, claude/round2]
+    paths: ['native/syphonbridge/**', '.github/workflows/mac.yml', 'src/org/alchemy/spout/SyphonBridge.java', 'src/org/alchemy/core/AlcSpoutIn.java']
   workflow_dispatch:
 permissions:
   contents: write
@@ -29,7 +29,7 @@ jobs:
       - name: Compile the Java sender test
         run: |
           mkdir -p native/syphonbridge/build/classes
-          javac -d native/syphonbridge/build/classes src/org/alchemy/spout/SyphonBridge.java native/syphonbridge/test/SyphonSendTest.java
+          javac -d native/syphonbridge/build/classes src/org/alchemy/spout/SyphonBridge.java native/syphonbridge/test/SyphonSendTest.java native/syphonbridge/test/SyphonReceiveTest.java
       - name: Round trips
         run: |
           cd native/syphonbridge
@@ -37,19 +37,27 @@ jobs:
             sfx=$1; envs=$2; arg=$3; shift 3
             env $envs java --enable-native-access=ALL-UNNAMED -Dkinseam.syphonLib=$GITHUB_WORKSPACE/lib/libsyphonbridge.dylib -cp build/classes SyphonSendTest $arg > send-$sfx.log 2>&1 &
             sleep 4
-            for p in "$@"; do m=${p%:*}; o=${p#*:}; ./build/roundtrip KinseamTest $m $o > rt-$sfx-$m.log 2>&1 || true; echo "== server $sfx, client $m, expect $o"; cat rt-$sfx-$m.log; done
+            for p in "$@"; do m=${p%:*}; o=${p#*:}
+              if [ $m = kinseam ]; then
+                java --enable-native-access=ALL-UNNAMED -Dkinseam.syphonLib=$GITHUB_WORKSPACE/lib/libsyphonbridge.dylib -cp build/classes SyphonReceiveTest $o > rt-$sfx-$m.log 2>&1 || true
+              else
+                ./build/roundtrip KinseamTest $m $o > rt-$sfx-$m.log 2>&1 || true
+              fi
+              echo "== server $sfx, client $m, expect $o"; cat rt-$sfx-$m.log; done
             wait; echo "== sender $sfx"; cat send-$sfx.log
           }
           # Kinseam must look like any OpenGL Syphon server: upright to OpenGL clients, raw (down) to the Metal client
-          run metal "X=1" none opengl:up metal:down
-          run gl "SYPHONBRIDGE_FORCE_GL=1" none opengl:up metal:down
+          run metal "X=1" none opengl:up metal:down kinseam:up
+          run gl "SYPHONBRIDGE_FORCE_GL=1" none opengl:up metal:down kinseam:up
           # the person's Flip vertically switch turns it over
-          run flip "X=1" flip opengl:down metal:up
+          run flip "X=1" flip opengl:down metal:up kinseam:down
+          # Kinseam's own Syphon input (SyphonReceiveTest) must see what an OpenGL client sees
       - name: Check the round trips
         run: |
           cd native/syphonbridge
           ok=1
           for f in rt-metal-opengl rt-metal-metal rt-gl-opengl rt-gl-metal rt-flip-opengl rt-flip-metal; do grep -q "ROUNDTRIP OK" $f.log && echo "PASS $f" || { echo "FAIL $f"; ok=0; }; done
+          for f in rt-metal-kinseam rt-gl-kinseam rt-flip-kinseam; do grep -q "RECEIVE OK" $f.log && echo "PASS $f" || { echo "FAIL $f"; ok=0; }; done
           grep -q "mode=metal" send-metal.log && echo "PASS sender metal" || { echo "FAIL sender metal"; ok=0; }
           grep -q "mode=opengl" send-gl.log && echo "PASS sender opengl" || { echo "FAIL sender opengl"; ok=0; }
           [ $ok = 1 ]

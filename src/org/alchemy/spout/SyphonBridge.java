@@ -91,4 +91,27 @@ public final class SyphonBridge {
 
     /** "metal" or "opengl": how this server publishes */
     public static native String mode(long handle);
+
+    // ---------------- Syphon input (a client): the same shape as SpoutBridge's receiver
+
+    /** Start receiving from the server called name ("" = the first one found); 0 if there is no Metal device. */
+    public static native long rxCreate(String serverName);
+
+    /**
+     * Read the newest frame as ARGB (top row first) into argb.
+     * @return 0 no server, 1 new frame, 2 size changed (read rxWidth/rxHeight and call again), 3 no new frame
+     */
+    public static native int rxReceive(long handle, int[] argb, int width, int height);
+
+    public static native int rxWidth(long handle);
+
+    public static native int rxHeight(long handle);
+
+    /** "App - Name" of the server being received, or "" */
+    public static native String rxSenderName(long handle);
+
+    /** Syphon servers running now, as "App - Name" */
+    public static native String[] servers();
+
+    public static native void rxRelease(long handle);
 }

@@ -138,9 +138,9 @@ class AlcSpoutPanel extends JDialog {
         c.gridy = row++;
         p.add(tm, c);
 
-        // Spout input is Windows-only for now (Syphon input on the Mac comes later)
-        if (Alchemy.OS != AlcConstants.OS_MAC) {
-            // ---------------- Kinseam: Spout input (draw over live video)
+        // Spout input on Windows, Syphon input on the Mac (Linux has neither, but the list stays empty)
+        {
+            // ---------------- Kinseam: Spout/Syphon input (draw over live video)
             final AlcSpoutIn in = AlcSpoutIn.get();
             c.gridy = row++;
             p.add(new javax.swing.JSeparator(), c);
@@ -192,11 +192,12 @@ class AlcSpoutPanel extends JDialog {
 
                 public void actionPerformed(ActionEvent e) {
                     if (receive.isSelected()) {
-                        if (AlcSpout.SENDER_NAME.equalsIgnoreCase(in.getSenderWanted())) {
+                        if (AlcSpout.SENDER_NAME.equalsIgnoreCase(in.getSenderWanted())
+                                || in.getSenderWanted().toLowerCase().startsWith(AlcSpout.SENDER_NAME.toLowerCase() + " - ")) {
                             javax.swing.JOptionPane.showMessageDialog(AlcSpoutPanel.this,
                                     "That is Kinseam's own output - receiving it makes a video feedback loop.\n"
                                     + "It can look wild; turn Transparent on above to stop it growing.",
-                                    "Spout input", javax.swing.JOptionPane.INFORMATION_MESSAGE);
+                                    AlcSpoutIn.word() + " input", javax.swing.JOptionPane.INFORMATION_MESSAGE);
                         }
                         if (!in.start()) {
                             receive.setSelected(false);

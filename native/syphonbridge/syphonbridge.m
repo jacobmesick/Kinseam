@@ -12,6 +12,7 @@
 // servers are created, renamed and released on the main thread (AppKit's, which AWT runs).
 // Frames are published from the calling thread.
 
+#import <AppKit/AppKit.h>
 #import <Foundation/Foundation.h>
 #import <Metal/Metal.h>
 #import <OpenGL/OpenGL.h>
@@ -246,6 +247,175 @@ const char *sb_last_error(void) {
     }
 }
 
+// ------------------------------------------------------------------ client (Syphon input)
+// The Mac twin of spoutbridge.dll's receiver: find a Syphon server by name, read its frames
+// back into ARGB ints (top row first) for Kinseam to show behind the canvas. Metal only:
+// every Mac that runs macOS 12 has a Metal device.
+
+@interface KinseamSyphonIn : NSObject
+@property (copy) NSString *wanted;          // "" = the first server found
+@property (strong) id<MTLDevice> device;
+@property (strong) id<MTLCommandQueue> queue;
+@property (strong) SyphonMetalClient *client;
+@property (copy) NSString *connected;       // "App - Name" of the server we receive
+@property (strong) id<MTLTexture> pending;  // a frame held back while Java resizes its buffer
+@property (strong) id<MTLBuffer> buffer;
+@property (assign) int w;
+@property (assign) int h;
+@end
+
+@implementation KinseamSyphonIn
+@end
+
+static NSString *serverLabel(NSDictionary *d) {
+    NSString *app = d[SyphonServerDescriptionAppNameKey] ?: @"";
+    NSString *name = d[SyphonServerDescriptionNameKey] ?: @"";
+    if (name.length == 0) {
+        return app;
+    }
+    if (app.length == 0) {
+        return name;
+    }
+    return [NSString stringWithFormat:@"%@ - %@", app, name];
+}
+
+/** Does this server answer to what the person typed or picked? ("" = any) */
+static BOOL serverMatches(NSDictionary *d, NSString *wanted) {
+    if (wanted.length == 0) {
+        return YES;
+    }
+    NSString *app = d[SyphonServerDescriptionAppNameKey] ?: @"";
+    NSString *name = d[SyphonServerDescriptionNameKey] ?: @"";
+    return [serverLabel(d) caseInsensitiveCompare:wanted] == NSOrderedSame
+        || (name.length > 0 && [name caseInsensitiveCompare:wanted] == NSOrderedSame)
+        || [app caseInsensitiveCompare:wanted] == NSOrderedSame;
+}
+
+static NSArray *serverList(void) {
+    __block NSArray *all = nil;
+    onMain(^{
+        all = [[SyphonServerDirectory sharedDirectory].servers copy];
+    });
+    return all ?: @[];
+}
+
+long sbr_create(const char *wanted) {
+    @autoreleasepool {
+        id<MTLDevice> dev = MTLCreateSystemDefaultDevice();
+        if (dev == nil) {
+            setError(@"Syphon input needs a Metal device");
+            return 0;
+        }
+        KinseamSyphonIn *r = [KinseamSyphonIn new];
+        r.wanted = [NSString stringWithUTF8String:wanted ? wanted : ""];
+        r.device = dev;
+        r.queue = [dev newCommandQueue];
+        r.connected = @"";
+        [SyphonServerDirectory sharedDirectory];   // start listening for servers now
+        setError(@"");
+        return (long) CFBridgingRetain(r);
+    }
+}
+
+/** 0 no server, 1 new frame in out, 2 size changed (read width/height, call again), 3 no new frame */
+int sbr_receive(long handle, uint32_t *out, int w, int h) {
+    if (handle == 0) {
+        return 0;
+    }
+    @autoreleasepool {
+        KinseamSyphonIn *r = (__bridge KinseamSyphonIn *) (void *) handle;
+        if (r.client == nil || !r.client.isValid) {
+            [r.client stop];
+            r.client = nil;
+            r.connected = @"";
+            NSDictionary *found = nil;
+            // "" = the first server that is not Kinseam's own output (that would be a feedback loop)
+            NSString *me = [NSRunningApplication currentApplication].localizedName ?: [NSProcessInfo processInfo].processName;
+            for (NSDictionary *d in serverList()) {
+                if (r.wanted.length == 0 && [d[SyphonServerDescriptionAppNameKey] isEqual:me]) {
+                    continue;
+                }
+                if (serverMatches(d, r.wanted)) {
+                    found = d;
+                    break;
+                }
+            }
+            if (found == nil) {
+                return 0;
+            }
+            __block SyphonMetalClient *c = nil;
+            id<MTLDevice> dev = r.device;
+            onMain(^{
+                c = [[SyphonMetalClient alloc] initWithServerDescription:found device:dev options:nil newFrameHandler:nil];
+            });
+            if (c == nil) {
+                return 0;
+            }
+            r.client = c;
+            r.connected = serverLabel(found);
+        }
+        id<MTLTexture> t = r.pending;
+        r.pending = nil;
+        if (t == nil) {
+            if (!r.client.hasNewFrame) {
+                return 3;
+            }
+            t = [r.client newFrameImage];
+        }
+        if (t == nil) {
+            return 3;
+        }
+        int tw = (int) t.width, th = (int) t.height;
+        if (tw != w || th != h || out == NULL) {
+            r.w = tw;
+            r.h = th;
+            r.pending = t;
+            return 2;
+        }
+        NSUInteger bytes = (NSUInteger) tw * th * 4;
+        if (r.buffer == nil || r.buffer.length < bytes) {
+            r.buffer = [r.device newBufferWithLength:bytes options:MTLResourceStorageModeShared];
+        }
+        id<MTLCommandBuffer> cb = [r.queue commandBuffer];
+        id<MTLBlitCommandEncoder> bl = [cb blitCommandEncoder];
+        [bl copyFromTexture:t sourceSlice:0 sourceLevel:0 sourceOrigin:MTLOriginMake(0, 0, 0) sourceSize:MTLSizeMake(tw, th, 1)
+                   toBuffer:r.buffer destinationOffset:0 destinationBytesPerRow:(NSUInteger) tw * 4 destinationBytesPerImage:bytes];
+        [bl endEncoding];
+        [cb commit];
+        [cb waitUntilCompleted];
+        // Syphon surfaces are bottom row first (OpenGL's way); Java wants the top row first.
+        // BGRA bytes are Java ARGB ints on a little-endian Mac.
+        const uint8_t *src = (const uint8_t *) r.buffer.contents;
+        for (int y = 0; y < th; y++) {
+            memcpy(out + (size_t) y * tw, src + (size_t) (th - 1 - y) * tw * 4, (size_t) tw * 4);
+        }
+        return 1;
+    }
+}
+
+int sbr_width(long handle) {
+    return handle == 0 ? 0 : ((__bridge KinseamSyphonIn *) (void *) handle).w;
+}
+
+int sbr_height(long handle) {
+    return handle == 0 ? 0 : ((__bridge KinseamSyphonIn *) (void *) handle).h;
+}
+
+void sbr_release(long handle) {
+    if (handle == 0) {
+        return;
+    }
+    @autoreleasepool {
+        KinseamSyphonIn *r = (KinseamSyphonIn *) CFBridgingRelease((void *) handle);
+        SyphonMetalClient *c = r.client;
+        r.client = nil;
+        r.pending = nil;
+        onMain(^{
+            [c stop];
+        });
+    }
+}
+
 // ------------------------------------------------------------------ JNI (org.alchemy.spout.SyphonBridge)
 
 static char *utf(JNIEnv *env, jstring s) {
@@ -300,4 +470,60 @@ JNIEXPORT jstring JNICALL Java_org_alchemy_spout_SyphonBridge_lastError(JNIEnv *
 
 JNIEXPORT jstring JNICALL Java_org_alchemy_spout_SyphonBridge_mode(JNIEnv *env, jclass cls, jlong handle) {
     return (*env)->NewStringUTF(env, sb_mode((long) handle));
+}
+
+JNIEXPORT jlong JNICALL Java_org_alchemy_spout_SyphonBridge_rxCreate(JNIEnv *env, jclass cls, jstring name) {
+    char *n = utf(env, name);
+    long h = sbr_create(n);
+    free(n);
+    return (jlong) h;
+}
+
+JNIEXPORT jint JNICALL Java_org_alchemy_spout_SyphonBridge_rxReceive(JNIEnv *env, jclass cls, jlong handle, jintArray px, jint w, jint h) {
+    if (px == NULL || w <= 0 || h <= 0 || (*env)->GetArrayLength(env, px) < w * h) {
+        return sbr_receive((long) handle, NULL, 0, 0);
+    }
+    jint *data = (*env)->GetIntArrayElements(env, px, NULL);
+    if (data == NULL) {
+        return 3;
+    }
+    int r = sbr_receive((long) handle, (uint32_t *) data, w, h);
+    (*env)->ReleaseIntArrayElements(env, px, data, r == 1 ? 0 : JNI_ABORT);
+    return r;
+}
+
+JNIEXPORT jint JNICALL Java_org_alchemy_spout_SyphonBridge_rxWidth(JNIEnv *env, jclass cls, jlong handle) {
+    return sbr_width((long) handle);
+}
+
+JNIEXPORT jint JNICALL Java_org_alchemy_spout_SyphonBridge_rxHeight(JNIEnv *env, jclass cls, jlong handle) {
+    return sbr_height((long) handle);
+}
+
+JNIEXPORT jstring JNICALL Java_org_alchemy_spout_SyphonBridge_rxSenderName(JNIEnv *env, jclass cls, jlong handle) {
+    if (handle == 0) {
+        return (*env)->NewStringUTF(env, "");
+    }
+    @autoreleasepool {
+        NSString *n = ((__bridge KinseamSyphonIn *) (void *) handle).connected ?: @"";
+        return (*env)->NewStringUTF(env, n.UTF8String);
+    }
+}
+
+JNIEXPORT jobjectArray JNICALL Java_org_alchemy_spout_SyphonBridge_servers(JNIEnv *env, jclass cls) {
+    @autoreleasepool {
+        NSArray *all = serverList();
+        jclass str = (*env)->FindClass(env, "java/lang/String");
+        jobjectArray a = (*env)->NewObjectArray(env, (jsize) all.count, str, NULL);
+        for (NSUInteger i = 0; i < all.count; i++) {
+            jstring js = (*env)->NewStringUTF(env, serverLabel(all[i]).UTF8String);
+            (*env)->SetObjectArrayElement(env, a, (jsize) i, js);
+            (*env)->DeleteLocalRef(env, js);
+        }
+        return a;
+    }
+}
+
+JNIEXPORT void JNICALL Java_org_alchemy_spout_SyphonBridge_rxRelease(JNIEnv *env, jclass cls, jlong handle) {
+    sbr_release((long) handle);
 }
