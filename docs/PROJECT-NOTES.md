@@ -332,7 +332,7 @@ Design: `docs/superpowers/specs/2026-12-18-brush-lab-design.md` (vector only: a 
 content - points with pressure, speed, tilt and time, a seed, colours, Ink samples and a copy of
 the recipe from pen-down - and Live wires are applied each frame, never baked). Plan:
 `docs/superpowers/plans/2026-12-18-brush-lab.md`. Core: `AlcRecipe` (model + text format; parse
-never throws, clamps, drops a 5th layer and a 3rd wire per setting), `AlcRecipes` (six built-ins
+never throws, clamps, drops a 5th layer and a 3rd wire per setting), `AlcRecipes` (seven built-ins
 + `Brushes/*.brush`, a file overrides the built-in of its name; current recipe; the Lab's unsaved
 working copy, used by the next stroke), `AlcLab` (wire shapes, `mult = from + (to-from)*shape(f)`,
 hit envelope, value noise, path smooth/jitter/wave, taper, ribbon/lines/marks/stamps geometry;
@@ -346,6 +346,29 @@ the length settings; Reaction scales Live music/time/chance wires (`1 + (mult-1)
 Undo/Clear/Freeze like Vine. One brush with a Recipe list rather than one brush per recipe:
 brushes are plugins indexed by position across MIDI maps, presets, Songs and Scenes. Measured:
 a dozen Neon Lines strokes 60 fps on the CPU path in Xvfb (tools/tests/brushlab.sh).
+
+## Swath and blend modes (2026-12-18)
+
+Design: `docs/superpowers/specs/2026-12-18-swath-and-blend-design.md`; plan:
+`docs/superpowers/plans/2026-12-18-swath-and-blend.md`. **Swath**: recipe setting `tint` (0..100,
+colour rule `tint`: marks use 8 slot colours `AlcLab.mix(c1, c2, k/7)`, slot `AlcLab.tintSlot`;
+ribbon/lines take one colour at the middle value), stamps `bar` and `square` in
+`AlcStamps.labShapes()` (not `builtIn()`, so the Stamps brush is unchanged), size max 300, built-in
+recipe Swath (Ink wires on Level for size and tint, plus small Live ones). **Blend**:
+`AlcConstants.BLEND_*` 0..6, `AlcShape.blend` (taken from the static `AlcShape.newBlend`, set by the
+canvas at pen-down - reading `Alchemy.canvas` from AlcShape breaks headless use), `AlcBlend` (a Java2D
+`Composite`, W3C maths with the backdrop alpha, fast path for int ARGB pictures). Honoured in
+`paintShapes` / `AlcParallel.drawShape` only on pictures (`onImage`: a custom Composite on the XRender
+screen surface throws "not implemented yet"); a blended stroke in progress is composed off screen
+(`liveBlendFrame`); blended shapes never go into run sprites. `AlcGpu`: Add/Screen/Multiply via
+`glBlendFunc` on premultiplied colour, batches split at blend changes; Lighten/Darken/Difference (and
+Multiply on a transparent layer) fall back with "a blend mode". PDF: a `PdfGState` blend set and
+reset to Normal (not save/restore: PdfGraphics2D caches the current colour); Add -> Screen. SVG: a
+Batik extension handler marks blended elements, then `AlcSession.styleBlends` moves the mark into
+`style` as `mix-blend-mode` after running `SVGCSSStyler` by hand (it rewrites style). Batik bug:
+`SVGCustomComposite.toSVG` returns null the first time it meets a composite, so `saveSVG` meets each
+blend once first. Saved as pref "Blend" (like "Alpha"); Songs record 'M'. Transparency lock
+(`AlphaLocked`) now defaults on and is saved. Tests: `BlendCheck`, `tools/tests/blend.sh` (GPU=1 too).
 
 ## Vine (2026-12-18, round 3)
 

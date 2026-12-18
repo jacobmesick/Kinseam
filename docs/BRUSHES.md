@@ -53,3 +53,11 @@ Every brush drawing the same three strokes (a wave, a circle and a spiral) in th
 | Storm Clouds |
 |---|
 | ![Storm Clouds](manual/brushes/storm-clouds.jpg) |
+
+## Brush Lab recipes
+
+Swath, with **Blend: Add** on a dark background (three slow strokes with the demo music).
+
+| Swath |
+|---|
+| ![Swath](manual/brushes/swath.jpg) |

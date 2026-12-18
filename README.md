@@ -119,7 +119,9 @@ computer can connect. The installer sets it up for Claude Desktop. See [MCP.md](
     from the pen (pressure, speed, tilt, along the stroke), the music (bass, kick, hats, the tempo waves,
     build, drop, breakdown...), time or chance. **Ink** wires are decided as you draw; **Live** wires
     keep moving the stroke with the music. Recipes are small text files in the `Brushes` folder, easy
-    to share. Six come built in: Ribbon, Neon Lines, Dot Trail, Confetti, Ink Brush, Garland (Recipe,
+    to share. Seven come built in: Ribbon, Neon Lines, Dot Trail, Confetti, Ink Brush, Garland, and
+    **Swath** - a band of bars drawn by the music as you draw, small and in your first colour where it is
+    quiet, big and in your second colour where it is loud (the **Tint** colour rule) (Recipe,
     Size, Reaction)
   - **Harmonic Lattice**: the stroke lays down a lattice of points (Triangles or Squares) joined by
     strings, and every string vibrates in a standing wave pinned at its ends. The note being played picks
@@ -166,6 +168,10 @@ computer can connect. The installer sets it up for Claude Desktop. See [MCP.md](
     little more off (Life, Crumble, Thin, Kick). Over the last quarter a stroke fades, then leaves the canvas.
     *Everything* erodes what is already drawn too: a slow way to clear the canvas. Turning it off gives back
     every stroke that hasn't gone, whole. Strokes a brush still animates only fade until frozen
+- **Blend modes** for every brush (*Blend*, next to the transparency slider): Normal, Add, Screen, Multiply,
+  Lighten, Darken, Difference. Each stroke keeps the blend it was drawn with, through undo, saved canvases,
+  Songs and SVG / PDF export. Add and Screen make crossing strokes glow on black. The transparency lock now
+  starts on, so picking a colour keeps your transparency.
 - **Two colours**: the small square next to the colour square is your second colour (the End colour for brushes
   with Start/End). Click it or press **W** to swap the two. Right-click any colour in the colour drop-down (or
   control-click on the Mac) to make it the second colour; in the Colour Palette window, right-click a colour >

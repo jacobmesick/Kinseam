@@ -58,5 +58,9 @@ for i in range(0, len(rows), 3):
     md.append('|' + '---|' * len(group))
     md.append('| ' + ' | '.join('![%s](manual/brushes/%s)' % (n, f) for n, f in group) + ' |')
     md.append('')
+# recipes shot by hand (kept when the brushes are shot again)
+md += ['## Brush Lab recipes', '',
+       'Swath, with **Blend: Add** on a dark background (three slow strokes with the demo music).', '',
+       '| Swath |', '|---|', '| ![Swath](manual/brushes/swath.jpg) |', '']
 open(os.path.join('docs', 'BRUSHES.md'), 'w').write('\n'.join(md))
 print('wrote %d brushes' % len(rows))

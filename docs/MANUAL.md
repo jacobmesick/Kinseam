@@ -132,6 +132,40 @@ At the left of the colour bar:
   reorder. Right-click a colour for *Use as second colour*, *Change colour...*, *Replace with
   current colour*, *Set as background* and *Remove*.
 - **X** sets your colour to the background colour: a quick eraser.
+- **The transparency slider** (left of the colour square) makes what you draw more or less
+  see-through. The **lock** beside it starts on: picking a colour from the palette, the swatches
+  or the drop-down, swapping colours, or switching to the pen's eraser keeps your transparency.
+  Turn the lock off if you want each palette colour to bring its own transparency. (The Brush Lab
+  takes transparency from its recipe's **Opacity** instead.)
+- **Blend** (the box next to the transparency slider; it shows *Normal* at first) is how your next strokes mix with what is under
+  them. Each stroke keeps the blend it was drawn with, so you can change it between strokes.
+  Changing colour never changes it. See *Blend modes* below.
+
+### Blend modes
+
+Blend works with every brush and is kept with each stroke: in undo and redo, in saved canvases,
+in Songs, and in SVG and PDF exports.
+
+| Blend | What it does | On black | On white |
+|---|---|---|---|
+| **Normal** | Lays the stroke over what is under it | As drawn | As drawn |
+| **Add** | Adds light: overlaps glow brighter | Overlaps glow towards white | Disappears (white is already full) |
+| **Screen** | Brightens like two projectors on one wall | Softer glow than Add | Disappears |
+| **Multiply** | Darkens like inks on paper | Disappears | Overlaps darken like ink |
+| **Lighten** | Keeps whichever is lighter | As drawn | Disappears |
+| **Darken** | Keeps whichever is darker | Disappears | As drawn |
+| **Difference** | Subtracts: overlaps turn to opposite colours | As drawn | Inverts the colour |
+
+- For a DJ set on a black background, **Add** and **Screen** are the ones to reach for: crossing
+  strokes and Swath recipes glow where they overlap.
+- With the graphics card drawing (*Draw with: Graphics card* in the **Performance** window),
+  Normal, Add, Screen and Multiply stay on the card. While any **Lighten**, **Darken** or
+  **Difference** stroke is on the canvas, the processor draws instead: slower, and with no screen
+  effects (Trails, Glow). The Performance window says "a blend mode" when this happens.
+- With screen effects on, blended strokes mix with each other but sit on the background as Normal
+  would. On black this looks the same.
+- PDF has no Add, so an Add stroke is written to PDF as Screen. SVG writes Add as `plus-lighter`,
+  which browsers show as Add.
 
 ## 5. Brushes and Affects
 
@@ -166,7 +200,7 @@ The [README](../README.md#what-kinseam-adds-to-alchemy) describes every one, and
 
 ### Making your own brushes: the Brush Lab
 
-Pick the **Brush Lab** brush and choose a **Recipe** (six come built in), or press **Edit...** (also
+Pick the **Brush Lab** brush and choose a **Recipe** (seven come built in), or press **Edit...** (also
 **Session > Brush Lab...**) to open the Brush Lab window and make your own. Keep the window open and
 draw on the canvas: every change is used by your next stroke.
 
@@ -174,8 +208,12 @@ draw on the canvas: every change is used by your next stroke.
   and **Wave length**, **Taper** (thin ends).
 - **Layers** (up to four) are what the stroke lays down: a **ribbon**, **lines** (1-8 side by
   side), **dots**, or **stamps** (a star, circle, triangle, diamond, spark, or any SVG or PDF you
-  added with *Add Shapes*). Each layer has a **Colour** rule: *mine*, *second*, *across* (centre to
-  edge, or your two colours in turn), *along* (start to end), *spectrum* or a *palette*.
+  added with *Add Shapes*, plus a **bar** and a **square** that make blocky swaths). Each layer has
+  a **Colour** rule: *mine*, *second*, *across* (centre to edge, or your two colours in turn),
+  *along* (start to end), *spectrum*, a *palette*, or *tint*.
+- **Tint** places the colour between your first colour (0) and your second colour (100). Wire
+  Tint to the music and the colour follows it: quiet parts in your first colour, loud parts in
+  your second.
 - **+ wire** ties a setting to something that moves it: the pen (**Pressure**, **Speed**, **Tilt**,
   **Along** the stroke), the music (**Bass**, **Kick**, **Hat**, **Level**, the tempo **Waves**,
   **Build**, **Drop**, **Breakdown**...), **Age**, or chance (**Random**, **Noise**). The wire
@@ -189,6 +227,10 @@ draw on the canvas: every change is used by your next stroke.
   your version; **Delete** brings the original back.
 - On the brush itself, **Size** scales the whole recipe and **Reaction** turns all its Live wires
   up or down (0 holds every stroke still). Both work with MIDI, Modulation, presets and Scenes.
+
+**Swath** (built in) draws the music as you draw: a band of bars that is small and in your first
+colour where the music is quiet, and big and in your second colour where it is loud, with a
+little breathing after it is drawn. Try it with **Blend > Add** on black.
 
 Everything the Brush Lab draws is vector shapes, so it exports cleanly to SVG and PDF.
 
