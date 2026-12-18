@@ -424,10 +424,26 @@ public final class AlcParallel implements AlcConstants {
 
     /** One stroke, exactly as the canvas draws it */
     static void drawShape(Graphics2D g, AlcShape s) {
+        // Kinseam blend modes: a stroke that is not Normal mixes with what is under it
+        if (s.blend != BLEND_NORMAL) {
+            java.awt.Composite saved = g.getComposite();
+            g.setComposite(AlcBlend.composite(s.blend));
+            try {
+                drawPlain(g, s);
+            } finally {
+                g.setComposite(saved);
+            }
+            return;
+        }
         // Kinseam fast dots: stamp pre-drawn dots instead of filling thousands of tiny outlines
         if (s.dots != null && s.style != STYLE_STROKE && AlcDotSprites.draw(g, s)) {
             return;
         }
+        drawPlain(g, s);
+    }
+
+    /** The path (and its mirrored copies) with the Graphics' current composite */
+    private static void drawPlain(Graphics2D g, AlcShape s) {
         g.setPaint(s.getPaint());
         if (s.style == STYLE_STROKE) {
             g.setStroke(new BasicStroke(s.lineWidth, BasicStroke.CAP_ROUND, BasicStroke.JOIN_BEVEL));

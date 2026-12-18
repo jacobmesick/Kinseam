@@ -122,6 +122,11 @@ public class AlcShape implements AlcConstants, Cloneable, Serializable {
     Color color;
     /** Alpha of this shape */
     int alpha = 255;
+    /** Kinseam: how this stroke mixes with what is under it (AlcConstants.BLEND_*), taken from the
+     *  canvas when the shape is made, like its transparency */
+    int blend = newBlend;
+    /** Kinseam: the canvas's blend mode for new strokes (kept here so making a shape needs no canvas) */
+    static volatile int newBlend = 0;
     /** Style of this shape - (1) LINE or (2) SOLID FILL */
     int style;
     /** The Gradient of this shape (if available) */
@@ -673,6 +678,20 @@ public class AlcShape implements AlcConstants, Cloneable, Serializable {
         }
     }
 
+    /** Kinseam: the blend mode (AlcConstants.BLEND_*) */
+    public int getBlend() {
+        return blend;
+    }
+
+    /** Kinseam: set the blend mode (AlcConstants.BLEND_*; anything else is Normal) */
+    public void setBlend(int blend) {
+        blend = blend < 0 || blend > BLEND_DIFFERENCE ? 0 : blend;
+        if (blend != this.blend) {
+            changes++;
+            this.blend = blend;
+        }
+    }
+
     /**
      * Get the alpha (transparency) value of this shape
      * @return Alpha value
@@ -968,6 +987,7 @@ public class AlcShape implements AlcConstants, Cloneable, Serializable {
     /** Clone other attributes of this shape */
     private void cloneAttributes(AlcShape tempShape) {
         tempShape.setAlpha(this.alpha);
+        tempShape.setBlend(this.blend);
         tempShape.setStyle(this.style);
         tempShape.setLineWidth(this.lineWidth);
         tempShape.setTotalPoints(this.totalPoints);

@@ -55,6 +55,8 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
 //    private Color color;
     /** Global Shape Foreground Alpha */
     private int alpha = 255;
+    /** Kinseam: the blend mode for new strokes */
+    private int blend = BLEND_NORMAL;
     private boolean alphaLocked = false;
     
     // The current color is stored here.  An array is used so that
@@ -226,6 +228,12 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
         currentColorSet.set(currentColorIndex, new Color(Alchemy.preferences.color));
         // Kinseam: start with the last colour's transparency too
         this.alpha = AlcPreferences.prefs != null ? Math.max(0, Math.min(255, AlcPreferences.prefs.getInt("Alpha", 255))) : 255;
+        // Kinseam: and the last blend mode (shown on the toolbar)
+        int savedBlend = AlcPreferences.prefs != null ? AlcPreferences.prefs.getInt("Blend", BLEND_NORMAL) : BLEND_NORMAL;
+        this.blend = savedBlend >= 0 && savedBlend < AlcBlend.KEYS.length ? savedBlend : BLEND_NORMAL;
+        if (!sandbox) {
+            AlcShape.newBlend = this.blend;
+        }
 
         this.autoToggleToolBar = !Alchemy.preferences.paletteAttached;
         this.undoDepth = Alchemy.preferences.undoDepth;
@@ -1319,6 +1327,27 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
             Alchemy.toolBar.refreshTransparencySlider();
     }
 
+    /** Kinseam: the blend mode new strokes are drawn with (AlcConstants.BLEND_*) */
+    public int getBlend() {
+        return blend;
+    }
+
+    /** Kinseam: set the blend mode new strokes are drawn with; strokes already drawn keep theirs */
+    public void setBlend(int blend) {
+        blend = blend < 0 || blend >= AlcBlend.KEYS.length ? BLEND_NORMAL : blend;
+        this.blend = blend;
+        if (sandbox) {
+            return;
+        }
+        AlcShape.newBlend = blend;
+        if (AlcPreferences.prefs != null) {
+            AlcPreferences.prefs.putInt("Blend", blend);
+        }
+        if (Alchemy.toolBar != null) {
+            Alchemy.toolBar.refreshBlend();
+        }
+    }
+
     /** Returns the state of alpha lock */
     public boolean isAlphaLocked(){
         return alphaLocked;
@@ -2232,9 +2261,10 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
             int i = baseCount;
             while (i < n) {
                 AlcShape sh = shapes.get(i);
-                if (isStable(sh)) {
+                if (isStable(sh) && sh.blend == BLEND_NORMAL) {
+                    // (a blended stroke mixes with what is under it: never cached on a see-through picture)
                     int j = i + 1;
-                    while (j < n && isStable(shapes.get(j))) {
+                    while (j < n && isStable(shapes.get(j)) && shapes.get(j).blend == BLEND_NORMAL) {
                         j++;
                     }
                     AlcParallel.Sprite sp = j - i >= MIN_RUN ? runSprite(i, j, w, h, rs) : null;
@@ -2923,6 +2953,12 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
                 for (int i = from; i < to; i++) {
                     AlcShape currentShape = (AlcShape) list.get(i);
                     Paint paint = currentShape.getPaint();
+                    // Kinseam blend modes (the PDF gets its own blend state instead)
+                    java.awt.Composite savedComposite = null;
+                    if (currentShape.blend != BLEND_NORMAL && cb == null) {
+                        savedComposite = g2.getComposite();
+                        g2.setComposite(AlcBlend.composite(currentShape.blend));
+                    }
 
                     
                     // LINE
@@ -2964,6 +3000,9 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
                             }
                             g2.setTransform(saved);
                         }
+                    }
+                    if (savedComposite != null) {
+                        g2.setComposite(savedComposite);
                     }
                 }
         }

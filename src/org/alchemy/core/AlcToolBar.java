@@ -2547,4 +2547,8 @@ public class AlcToolBar extends AlcAbstractToolBar implements AlcConstants{
             colorBarKeyedOn = true;
         }
     }
+
+    /** Kinseam: show the canvas's blend mode (the Blend choice is added with the toolbar control) */
+    void refreshBlend() {
+    }
 }

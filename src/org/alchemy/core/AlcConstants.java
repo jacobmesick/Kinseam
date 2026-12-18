@@ -87,7 +87,17 @@ public interface AlcConstants {
     /** Shape Style: Both (3) - Only used with the PDF Renderer */
     static final int STYLE_BOTH = 3;
     /** Shape Style: Clip (4) - Only used with the PDF Renderer */
-    static final int STYLE_CLIP = 4;    //
+    static final int STYLE_CLIP = 4;
+    //////////////////////////////////////////////////////////////
+    // KINSEAM BLEND MODES (how a stroke mixes with what is under it)
+    //////////////////////////////////////////////////////////////
+    static final int BLEND_NORMAL = 0;
+    static final int BLEND_ADD = 1;
+    static final int BLEND_SCREEN = 2;
+    static final int BLEND_MULTIPLY = 3;
+    static final int BLEND_LIGHTEN = 4;
+    static final int BLEND_DARKEN = 5;
+    static final int BLEND_DIFFERENCE = 6;    //
     //////////////////////////////////////////////////////////////
     // MODULE TYPES
     //////////////////////////////////////////////////////////////

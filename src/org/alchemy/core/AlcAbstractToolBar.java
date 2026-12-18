@@ -117,6 +117,10 @@ public abstract class AlcAbstractToolBar extends JPanel implements AlcConstants 
     void refreshColorButton() {
     }
 
+    /** Kinseam: show the canvas's blend mode */
+    void refreshBlend() {
+    }
+
     void refreshTransparencySlider() {
     }
 
