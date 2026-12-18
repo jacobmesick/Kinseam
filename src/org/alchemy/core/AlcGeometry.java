@@ -29,16 +29,22 @@ import java.util.prefs.Preferences;
  * (hold Shift as you lift to snap the edges to 15 degree steps). A stroke ending near its start
  * closes.
  *
- * Either way the finished shape is then "traced" for the brush: it gets a press, drags along the
+ * Curve, Circle, Ellipse and Arc - see AlcShapeGesture.
+ *
+ * Every way, the finished shape is then "traced" for the brush: it gets a press, drags along the
  * straight edges and a release, exactly as if you had drawn it by hand - so every brush, affect,
  * undo, songs and recording work as usual.
  */
 final class AlcGeometry {
 
     static final int FREEHAND = 0, POLYGON = 1, STRAIGHTEN = 2;
-    static final String[] NAMES = {"Freehand", "Click Polygon", "Straighten"};
+    static final String[] NAMES = {"Freehand", "Click Polygon", "Straighten", "Curve", "Circle", "Ellipse", "Arc"};
+    /** the same, as MCP calls them */
+    static final String[] KEYS = {"freehand", "polygon", "straighten", "curve", "circle", "ellipse", "arc"};
     private static final Preferences PREFS = Preferences.userRoot().node("org/alchemy/geometry");
-    private static int mode = Math.max(0, Math.min(2, PREFS.getInt("mode", FREEHAND)));
+    private static int mode = Math.max(0, Math.min(NAMES.length - 1, PREFS.getInt("mode", FREEHAND)));
+    /** Curve, Circle, Ellipse, Arc: the shape being placed */
+    private static AlcShapeGesture gesture;
     /** The shape is being traced for the brush: events pass straight through */
     static volatile boolean replaying;
 
@@ -58,7 +64,7 @@ final class AlcGeometry {
 
     static void setMode(int m) {
         cancel();
-        mode = Math.max(0, Math.min(2, m));
+        mode = Math.max(0, Math.min(NAMES.length - 1, m));
         PREFS.putInt("mode", mode);
         AlcWindowMemory.flushSoon();
         if (onChange != null) {
@@ -72,11 +78,27 @@ final class AlcGeometry {
     /** Kinseam MCP: switch for a moment without a toast or saving it */
     static void setModeQuietly(int m) {
         cancel();
-        mode = Math.max(0, Math.min(2, m));
+        mode = Math.max(0, Math.min(NAMES.length - 1, m));
+    }
+
+    /** A mode whose shape is placed with clicks (a drawn stroke can't be one) */
+    static boolean clicky(int m) {
+        return m == POLYGON || m == AlcShapeGesture.CURVE || m == AlcShapeGesture.ARC;
+    }
+
+    /** The MCP name of a mode, or -1 */
+    static int modeFor(String key) {
+        String k = key == null ? "" : key.toLowerCase();
+        for (int i = 0; i < KEYS.length; i++) {
+            if (k.startsWith(KEYS[i].substring(0, Math.min(4, KEYS[i].length())))) {
+                return i;
+            }
+        }
+        return -1;
     }
 
     static void cycle() {
-        setMode((mode + 1) % 3);
+        setMode((mode + 1) % NAMES.length);
     }
 
     static void onChange(Runnable r) {
@@ -96,6 +118,14 @@ final class AlcGeometry {
             return false;
         }
         Point2D.Float p = new Point2D.Float(e.getX(), e.getY());
+        if (mode >= AlcShapeGesture.CURVE) {
+            if (gesture == null || gesture.kind != mode || gesture.finished()) {
+                gesture = new AlcShapeGesture(mode);
+            }
+            gesture.press(p.x, p.y, e.getClickCount(), javax.swing.SwingUtilities.isRightMouseButton(e), e.isShiftDown());
+            follow(c, p);
+            return true;
+        }
         if (mode == STRAIGHTEN) {
             pts.clear();
             pts.add(p);
@@ -139,6 +169,13 @@ final class AlcGeometry {
             return false;
         }
         Point2D.Float p = new Point2D.Float(e.getX(), e.getY());
+        if (mode >= AlcShapeGesture.CURVE) {
+            if (gesture != null) {
+                gesture.drag(p.x, p.y, e.isShiftDown());
+                follow(c, p);
+            }
+            return true;
+        }
         if (mode == STRAIGHTEN) {
             if (!pts.isEmpty() && p.distance(pts.get(pts.size() - 1)) >= 1.5) {
                 pts.add(p);
@@ -154,6 +191,24 @@ final class AlcGeometry {
     static boolean released(AlcCanvas c, MouseEvent e) {
         if (!live(c)) {
             return false;
+        }
+        if (mode >= AlcShapeGesture.CURVE) {
+            if (gesture != null) {
+                Point2D.Float p = new Point2D.Float(e.getX(), e.getY());
+                boolean was = gesture.active();
+                gesture.release(p.x, p.y, e.isShiftDown());
+                if (was && !gesture.active() && !gesture.finished()) {
+                    // a tap: the brush gets it as a tap
+                    gesture = null;
+                    clearGuide(c);
+                    List<Point2D.Float> one = new ArrayList<Point2D.Float>();
+                    one.add(p);
+                    trace(c, one, false);
+                    return true;
+                }
+                follow(c, p);
+            }
+            return true;
         }
         if (mode == STRAIGHTEN) {
             if (pts.size() < 2) {
@@ -176,9 +231,37 @@ final class AlcGeometry {
     }
 
     static void moved(AlcCanvas c, MouseEvent e) {
+        if (mode >= AlcShapeGesture.CURVE && gesture != null && gesture.active() && !replaying) {
+            gesture.move(e.getX(), e.getY());
+            follow(c, null);
+            return;
+        }
         if (mode == POLYGON && polygonOpen && !replaying) {
             cursor = new Point2D.Float(e.getX(), e.getY());
             showGuide(c, true);
+        }
+    }
+
+    // ------------------------------------------------------------ Curve, Circle, Ellipse, Arc
+
+    /** After an event: show the guide while placing; trace the shape once it is done */
+    private static void follow(AlcCanvas c, Point2D.Float p) {
+        AlcShapeGesture g = gesture;
+        if (g == null) {
+            return;
+        }
+        if (g.finished()) {
+            gesture = null;
+            clearGuide(c);
+            stopKeys();
+            trace(c, g.points(), g.closed());
+        } else if (g.active()) {
+            listenForKeys(c);
+            setGuide(c, g.guide());
+        } else {
+            gesture = null;
+            clearGuide(c);
+            stopKeys();
         }
     }
 
@@ -205,6 +288,10 @@ final class AlcGeometry {
                 path.append(new java.awt.geom.Rectangle2D.Float(p.x - r, p.y - r, r * 2, r * 2), false);
             }
         }
+        setGuide(c, path);
+    }
+
+    private static void setGuide(AlcCanvas c, GeneralPath path) {
         if (guide == null) {
             guide = new AlcShape(path, new Color(0xDDB65C), 220, AlcConstants.STYLE_STROKE, 1.5f);
             c.guideShapes.add(guide);
@@ -242,9 +329,14 @@ final class AlcGeometry {
         polygonOpen = false;
         pts.clear();
         cursor = null;
+        gesture = null;
         if (Alchemy.canvas != null) {
             clearGuide(Alchemy.canvas);
         }
+        stopKeys();
+    }
+
+    private static void stopKeys() {
         if (keys != null) {
             KeyboardFocusManager.getCurrentKeyboardFocusManager().removeKeyEventDispatcher(keys);
             keys = null;
@@ -258,7 +350,26 @@ final class AlcGeometry {
         keys = new KeyEventDispatcher() {
 
             public boolean dispatchKeyEvent(KeyEvent e) {
-                if (!polygonOpen || e.getID() != KeyEvent.KEY_PRESSED) {
+                if (e.getID() != KeyEvent.KEY_PRESSED) {
+                    return false;
+                }
+                AlcShapeGesture g = gesture;
+                if (g != null && g.active()) {
+                    if (e.getKeyCode() == KeyEvent.VK_ESCAPE) {
+                        cancel();
+                        return true;
+                    }
+                    if (e.getKeyCode() == KeyEvent.VK_ENTER && g.enter(e.isShiftDown())) {
+                        follow(c, null);
+                        return true;
+                    }
+                    if (e.getKeyCode() == KeyEvent.VK_BACK_SPACE && !e.isControlDown() && g.backspace()) {
+                        follow(c, null);
+                        return true;
+                    }
+                    return false;
+                }
+                if (!polygonOpen) {
                     return false;
                 }
                 if (e.getKeyCode() == KeyEvent.VK_ESCAPE) {

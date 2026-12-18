@@ -483,9 +483,15 @@ public final class AlcControl {
         m.put("line_width", c.getLineWidth());
         m.put("style", c.getStyle() == AlcConstants.STYLE_FILL ? "fill" : "stroke");
         m.put("draw", c.getDrawUnder() ? "under" : "over");
-        m.put("shape_mode", new String[]{"freehand", "polygon", "straighten"}[AlcGeometry.getMode()]);
+        m.put("shape_mode", AlcGeometry.KEYS[AlcGeometry.getMode()]);
         m.put("canvas", c.getWidth() + "x" + c.getHeight() + (AlcCanvasSize.fixed() == null ? " (fit window)" : " (fixed)"));
         m.put("strokes", c.shapes.size());
+        try {
+            java.awt.Point o = c.getLocationOnScreen();
+            m.put("canvas_on_screen", Json.obj("x", o.x, "y", o.y));
+        } catch (Exception e) {
+            // not on screen
+        }
         m.put("spout", AlcSpout.get().isOn() ? "on - " + AlcSpout.get().getStatus() : "off");
         m.put("effects", AlcGpuFx.on ? "on (" + AlcGpuFx.currentPreset() + ")" : "off");
         AlcAudio au = AlcAudio.get();
@@ -1028,11 +1034,11 @@ public final class AlcControl {
         }
         if (a.get("shape_mode") != null) {
             String m = str(a, "shape_mode", null).toLowerCase();
-            AlcGeometry.setMode(m.startsWith("poly") ? 1 : m.startsWith("straight") ? 2 : 0);
+            AlcGeometry.setMode(Math.max(0, AlcGeometry.modeFor(m)));
         }
         Alchemy.toolBar.refreshStroke();
         return Json.obj("line_width", c.getLineWidth(), "style", c.getStyle() == AlcConstants.STYLE_FILL ? "fill" : "stroke",
-                "draw", c.getDrawUnder() ? "under" : "over", "shape_mode", new String[]{"freehand", "polygon", "straighten"}[AlcGeometry.getMode()]);
+                "draw", c.getDrawUnder() ? "under" : "over", "shape_mode", AlcGeometry.KEYS[AlcGeometry.getMode()]);
     }
 
     // ------------------------------------------------------------ drawing
@@ -1166,7 +1172,7 @@ public final class AlcControl {
                     wh[1] = Alchemy.canvas.getHeight();
                     before[0] = Alchemy.canvas.shapes.size();
                     modeBefore[0] = AlcGeometry.getMode();
-                    if (modeBefore[0] == 1) {
+                    if (AlcGeometry.clicky(modeBefore[0])) {
                         AlcGeometry.setModeQuietly(0);   // corners by clicks makes no sense for a drawn stroke
                     }
                 }
@@ -1218,8 +1224,8 @@ public final class AlcControl {
                 SwingUtilities.invokeAndWait(new Runnable() {
 
                     public void run() {
-                        if (modeBefore[0] == 1) {
-                            AlcGeometry.setModeQuietly(1);
+                        if (AlcGeometry.clicky(modeBefore[0])) {
+                            AlcGeometry.setModeQuietly(modeBefore[0]);
                         }
                         after[0] = Alchemy.canvas.shapes.size();
                     }

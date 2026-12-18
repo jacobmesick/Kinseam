@@ -92,7 +92,17 @@ A few things to try straight away:
 - **Line Weight** (in the Brushes panel, or **[** and **]**) makes lines thinner or thicker.
 - **Style** (**S**) switches between outlines and filled shapes.
 - **Over** (**D**) draws new strokes over the old ones, or under them.
-- **Shape** (**G** cycles it): *Freehand*, *Click Polygon* (click the corners) or *Straighten* (your stroke becomes straight edges).
+- **Shape** (**G** cycles it): how your pen makes a stroke. Whatever you make is drawn with the
+  brush you have, so an animated brush comes alive on a circle or a curve too.
+  - *Freehand*: as you move, as always.
+  - *Click Polygon*: click the corners.
+  - *Straighten*: your stroke becomes straight edges.
+  - *Curve*: click to place points. Press and drag to bend the curve through a point, like a pen
+    tool. Click the first point to close it; double-click, right-click or **Enter** finishes it
+    open. **Backspace** takes back a point and **Esc** throws it away.
+  - *Circle*: press at the centre and drag out the radius.
+  - *Ellipse*: drag a box from corner to corner. Hold **Shift** for a circle.
+  - *Arc*: drag from one end to the other, then move the pen to bend it and click.
 - With a pen tablet, press harder for thicker lines (Windows; pen tablets aren't supported on
   the Mac yet).
 
@@ -408,7 +418,7 @@ Shortcuts...** (the **MIDI** tab there lists your MIDI mappings).
 | S | Style: outline or filled |
 | D | Over or under |
 | [ and ] | Line weight down / up |
-| G | Shape mode: Freehand, Click Polygon, Straighten |
+| G | Shape mode: Freehand, Click Polygon, Straighten, Curve, Circle, Ellipse, Arc |
 | O | Stroke Outline (only on your screen): Off, Recent, All |
 | W | Swap the two colours |
 | I | Eye dropper |

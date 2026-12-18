@@ -89,7 +89,12 @@ Windows Java runtime, so nothing else needs installing. Releases are on the GitH
   - **Limits:** only sliders can be modulated (not toggles or lists). Brushes that read a slider
     only for *new* strokes change only new strokes.
 - **Shape modes (AlcGeometry):** Freehand, Click Polygon and Straighten, set from the toolbar Shape
-  button or G.
+  button or G. Round 3 added Curve, Circle, Ellipse and Arc (`AlcShapeGesture`: a pure gesture class
+  - press/drag/release/keys in, a guide and the finished points out - tested headless by
+  ShapeGestureCheck and with a real mouse by tools/tests/shapes.sh through java.awt.Robot). The
+  points are traced for the brush like the other modes. Curve handles are a point's way out; the
+  way in is the mirror, so dragging a middle point makes an S, as in a pen tool. MCP strokes are
+  fed as a song and always draw freehand; the new modes are only for the person's own pen.
 - **Texture Fill:**
   - Picture grids for choosing textures.
   - Fit Repeats and Blend Seams for custom patterns.

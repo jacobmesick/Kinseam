@@ -60,11 +60,13 @@ public final class McpTools {
                 "{\"color\":{" + HEX + "},\"second_color\":{" + HEX + "},\"background\":{" + HEX + "},"
                 + "\"alpha\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":255},\"swap\":{\"type\":\"boolean\"}}");
         tool("set_pen", "Set pen options", false, false,
-                "Line weight, Fill or Stroke style, draw Over or Under existing strokes, and the shape mode (freehand, polygon = click corners, straighten = freehand turned into straight edges).",
+                "Line weight, Fill or Stroke style, draw Over or Under existing strokes, and the shape mode (freehand, polygon = click corners, straighten = freehand turned into straight edges, "
+                + "curve = click points and drag to bend, circle = drag from the centre, ellipse = drag a box, arc = drag end to end then click the bend). "
+                + "The shape modes apply to the person's pen; draw_stroke and draw_shape always draw freehand.",
                 "{\"line_width\":{\"type\":\"number\",\"minimum\":0.1,\"maximum\":200},"
                 + "\"style\":{\"type\":\"string\",\"enum\":[\"fill\",\"stroke\"]},"
                 + "\"draw\":{\"type\":\"string\",\"enum\":[\"over\",\"under\"]},"
-                + "\"shape_mode\":{\"type\":\"string\",\"enum\":[\"freehand\",\"polygon\",\"straighten\"]}}");
+                + "\"shape_mode\":{\"type\":\"string\",\"enum\":[\"freehand\",\"polygon\",\"straighten\",\"curve\",\"circle\",\"ellipse\",\"arc\"]}}");
         tool("draw_stroke", "Draw a stroke", false, false,
                 "Draw one pen stroke with the current brush through the given points, as if drawn by hand over duration_ms "
                 + "(animated brushes react to the speed). Points are [x, y] or [x, y, pressure]; x and y are fractions of the canvas "

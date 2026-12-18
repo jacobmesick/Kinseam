@@ -1745,13 +1745,17 @@ public class AlcToolBar extends AlcAbstractToolBar implements AlcConstants{
         effectsButton.setup("Effects", "Effects on the graphics card: feedback trails, glow and blur, pumped by the music",
                 AlcUtil.getUrlPath("effects.png"));
         toolBar.add(effectsButton);
-        // Kinseam: shape mode - Freehand, Click Polygon, Straighten (G cycles)
-        final AlcPopupButton shapeButton = new AlcPopupButton("Shape", "How strokes are drawn: Freehand, Click Polygon (click the corners) or Straighten (straight edges) - G cycles", AlcUtil.getUrlPath("geometry.png"));
+        // Kinseam: shape mode - Freehand, Click Polygon, Straighten, Curve, Circle, Ellipse, Arc (G cycles)
+        final AlcPopupButton shapeButton = new AlcPopupButton("Shape", "How strokes are drawn: Freehand, Click Polygon (click the corners), Straighten (straight edges), Curve, Circle, Ellipse or Arc - G cycles", AlcUtil.getUrlPath("geometry.png"));
         final AlcRadioButtonMenuItem[] shapeItems = new AlcRadioButtonMenuItem[AlcGeometry.NAMES.length];
         ButtonGroup shapeGroup = new ButtonGroup();
         String[] shapeTips = {"Draw as you move (as always)",
             "Click each corner. Click the first corner to close, double-click or Enter to finish open, Backspace takes back a corner, Esc cancels",
-            "Draw roughly - the edges become straight when you lift the pen (hold Shift as you lift: edges snap to 15 degree steps)"};
+            "Draw roughly - the edges become straight when you lift the pen (hold Shift as you lift: edges snap to 15 degree steps)",
+            "Click to place points; press and drag to bend the curve through a point. Click the first point to close, double-click, right-click or Enter to finish open, Backspace takes back a point, Esc cancels",
+            "Press at the centre and drag out the radius",
+            "Drag a box from corner to corner (hold Shift for a circle)",
+            "Drag from one end to the other, then move the pen to bend it and click. Esc cancels"};
         for (int i = 0; i < AlcGeometry.NAMES.length; i++) {
             final int m = i;
             AlcRadioButtonMenuItem item = new AlcRadioButtonMenuItem(i, AlcGeometry.NAMES[i]);
