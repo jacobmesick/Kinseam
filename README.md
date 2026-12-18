@@ -107,6 +107,13 @@ computer can connect. The installer sets it up for Claude Desktop. See [MCP.md](
     the stroke from flower to flower. Gold rims and a gold heart give a kintsugi look; Spiral moves the
     petals onto a sunflower's golden spiral, the inner rings turning faster like a vortex (Colours, Size,
     Spacing, Petals, Rings, Open, React, Spin, Spiral, Gold)
+  - **Harmonic Lattice**: the stroke lays down a lattice of points (Triangles or Squares) joined by
+    strings, and every string vibrates in a standing wave pinned at its ends. The note being played picks
+    the harmonic - a low note bows each string once, a high note makes several humps (with no clear note
+    the brightness of the sound stands in). A kick plucks the strings along the grid and a snare the
+    cross strings, each pluck rippling down the stroke; hats make points sparkle and the bass swells them.
+    The Notes colours tint it with the colour of the note. In silence the strings hum slowly (Colours,
+    Grid, Size, Width, Thickness, Harmonics, React, Pluck, Hum, Points)
   - **Light Painting**: a long-exposure photo of a moving light. The stroke becomes a glowing trail - a thin,
     nearly white core inside soft coloured halos - whose colour drifts along it. Hats throw steel-wool sparks
     that streak, arc down and fade; a kick strobes the trail into dashes while the outer glow lingers; the

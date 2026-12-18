@@ -343,6 +343,31 @@ music, 11 flowers of 21 petals a stroke: 1 stroke 2.2 ms, 4 strokes 5.7 ms, 8 st
 ms, 12 strokes 7.6 ms, all 60 fps. Silence: still turning and swaying slowly. Audio
 response checked with PreviewGen's fake 124 BPM beat only; tune with real music.
 
+## Harmonic Lattice (2026-12-18)
+
+Each stroke is a `Lattice` of points on a triangle or square grid anchored at the stroke's
+first point (`LatticeMath.node`, `range` over the box around each new piece of stroke). A
+point joins when it is within half the Width (x pressure) of a pen sample, takes that
+sample's arc length, and is joined to the lattice neighbours already there (3 string
+directions on triangles, 2 on squares; 900 points a stroke at most). A string is a thin
+filled strip (`LatticeMath.string`; a still one is one quad) swung sideways by amplitude x
+`mode(t, n)`, a standing wave pinned at both ends, blending two whole harmonics when n is
+between them. n = 1 + note x (Harmonics - 1), where note is `getPitchNormalized` when the
+pitch tracker is sure (confidence over 0.4) and `getBrightness` otherwise, eased over a
+quarter second; the strings vibrate faster for higher n. Amplitude = 0.3 x Size x (0.08
+idle + React x (0.45 x level + 0.9 x Pluck x pluck)), where a kick plucks direction 0
+(along the grid) and a snare the others, starting at the stroke's start and travelling
+1500 px/s, decaying over 380 ms. Strings share 8 shapes per stroke, one per colour band
+along the stroke (480 px per palette cycle, drifting slowly); points one shape (swell with
+the bass), hat sparkles one (4% of points per hat). Notes colours: your two colours mixed
+75% towards the hue of the note's pitch class (C red round to B), easing back over 2 s
+without a clear note. Measured on the CPU path at render scale 1, 640x360, no music, 12
+overlapping 120 px bands: 1 stroke 1.4 ms, 4 strokes 4.2 ms, 8 strokes 7.4-8.2 ms (60 fps),
+12 strokes 10.8-11.6 ms (44 fps). Pieces per string = 3 x ceil(n) + 3 (from 4 x + 4: 12
+strokes went 11.1 to 8.7-11 ms; Marlin's scanline work is most of it). Silence: hums and
+moves. Pitch and Notes colours untested with real music (PreviewGen's fake beat has no
+pitch).
+
 ## Silk Ribbon (2026-12-12)
 
 Each stroke is a `Ribbon` of strands (default 30) laid across a spine resampled every 8 px.
@@ -530,8 +555,8 @@ Scripts: the scratchpad's `perf/bench.sh` + `load.py` (not in the repo; easy to 
   or OBS sync offset for streams (documented in the manual).
   2026-12-18: Jacob picked streaming (OBS offset). Offered, no answer yet: a "react late by N ms"
   setting so Kinseam can wait for a delayed stream instead.
-- **New brushes from Jacob's list (2026-12-18):** Frequency Bloom done (see above). Next offered:
-  Harmonic Lattice, then Waveform Calligraphy. Vortex was folded into Bloom's Spiral.
+- **New brushes from Jacob's list (2026-12-18):** Frequency Bloom and Harmonic Lattice
+  done (see above). Next offered: Waveform Calligraphy. Vortex was folded into Bloom's Spiral.
 
 Offered, not yet asked for:
 - Limit how many strokes react at once.
