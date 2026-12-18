@@ -238,8 +238,17 @@ can lay them over other video.
 
 **Streaming a set (Twitch, YouTube Live):** bring Kinseam into **OBS** with Spout (Windows, OBS's
 Spout2 plugin), Syphon (Mac) or NDI, next to the DJ's audio. If the picture runs ahead of or
-behind the sound, set **OBS > Audio Mixer > Advanced Audio Properties > Sync Offset** on the
-audio source (a positive number delays the sound).
+behind the sound, there are two fixes:
+
+- **The picture reacts too early** (the beat hits on screen before it is heard on the stream):
+  in Kinseam's Audio panel, raise **React late**. Kinseam holds the music back that long before
+  reacting, up to 2 seconds. Your own drawing still appears at once; only the music's effects
+  come later. Changing it gives a moment of silence while the delay fills.
+- **The picture reacts too late:** delay the sound instead, with **OBS > Audio Mixer > Advanced
+  Audio Properties > Sync Offset** on the audio source (a positive number delays the sound).
+
+To find the number, watch the stream (not OBS's preview) on a phone and line a kick up with a
+flash, changing it in steps of 50 ms.
 
 ## 9. A MIDI controller
 

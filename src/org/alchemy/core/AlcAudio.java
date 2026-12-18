@@ -79,6 +79,10 @@ public final class AlcAudio {
     private static final AlcAudioBands BANDS = AlcAudioBands.get();
     private Thread thread;
     private volatile boolean running;
+    /** Kinseam: React late - the sound is held back this long before Kinseam listens to it */
+    public static final int MAX_REACT_LATE_MS = 2000;
+    private final AlcAudioDelay delayLine = new AlcAudioDelay(AlcAudioDelay.samples(MAX_REACT_LATE_MS, RATE));
+    private int reactLateMs;
 
     private AlcAudio() {
         inputName = prefs.get("input", null);
@@ -88,6 +92,8 @@ public final class AlcAudio {
         autoGain = prefs.getBoolean("autoGain", true);
         bassHz = prefs.getInt("bassHz", 140);
         smoothing = prefs.getInt("smoothing", 40);
+        reactLateMs = clamp(prefs.getInt("reactLate", 0), 0, MAX_REACT_LATE_MS);
+        delayLine.setDelay(AlcAudioDelay.samples(reactLateMs, RATE));
     }
 
     // ================================================================ API
@@ -358,6 +364,21 @@ public final class AlcAudio {
         prefs.putBoolean("autoGain", on);
     }
 
+    /** Kinseam: how late (ms) every reaction to the music comes, for a stream that lags the sound */
+    public int getReactLate() {
+        return reactLateMs;
+    }
+
+    public void setReactLate(int ms) {
+        ms = clamp(ms, 0, MAX_REACT_LATE_MS);
+        if (ms == reactLateMs) {
+            return;
+        }
+        reactLateMs = ms;
+        prefs.putInt("reactLate", ms);
+        delayLine.setDelay(AlcAudioDelay.samples(ms, RATE));
+    }
+
     public int getBassHz() {
         return Math.round(BANDS.bands[AlcAudioBands.BASS].hi);
     }
@@ -488,7 +509,7 @@ public final class AlcAudio {
                 } catch (InterruptedException ex) {
                 }
             }
-            process(buf, 512, System.currentTimeMillis());
+            process(delayLine.apply(buf, 512), 512, System.currentTimeMillis());
         }
     }
 
@@ -509,7 +530,7 @@ public final class AlcAudio {
                 for (int i = 0; i < count; i++) {
                     samples[i] = ((buf[2 * i + 1] << 8) | (buf[2 * i] & 0xff)) / 32768f;
                 }
-                process(samples, count, System.currentTimeMillis());
+                process(delayLine.apply(samples, count), count, System.currentTimeMillis());
             }
         } catch (Exception ex) {
             status = "Input unavailable: " + name;

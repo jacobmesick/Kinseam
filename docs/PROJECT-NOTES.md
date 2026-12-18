@@ -573,8 +573,11 @@ Scripts: the scratchpad's `perf/bench.sh` + `load.py` (not in the repo; easy to 
   (not started, needs Jacob's pick): `docs/superpowers/specs/2026-12-12-mix-sync-design.md` -
   render a video of the set against the mix file (recommended), live alignment by fingerprint,
   or OBS sync offset for streams (documented in the manual).
-  2026-12-18: Jacob picked streaming (OBS offset). Offered, no answer yet: a "react late by N ms"
-  setting so Kinseam can wait for a delayed stream instead.
+  2026-12-18: Jacob picked streaming (OBS offset), and React late is done: Audio panel slider
+  0-2000 ms (remembered), MCP `audio_setup react_late_ms`. `AlcAudioDelay` holds the raw samples
+  back in front of `process`, so beats, bands, waveform and pitch all shift together; a new
+  delay starts from silence. Drawing is not delayed. Test: `tools/tests/react_late.sh` (demo
+  drum loop: at 1500 ms the next kick came 1.51 s later) and `AudioDelayCheck`.
 - **New brushes from Jacob's list (2026-12-18):** Frequency Bloom, Harmonic Lattice and
   Waveform Calligraphy done (see above). All three need a pass with real music. Vortex was folded into Bloom's Spiral.
 

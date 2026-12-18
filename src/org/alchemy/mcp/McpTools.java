@@ -117,8 +117,10 @@ public final class McpTools {
                 "{\"spectrum\":{\"type\":\"boolean\",\"description\":\"Include the frequency spectrum (32 bands)\"}}");
         tool("audio_setup", "Music input setup", false, false,
                 "Choose the music input (sound card / loopback / Voicemeeter bus), the genre preset for the frequency bands "
-                + "(e.g. dubstep, techno, rock, R&B, rap), smoothing, or one band's range, sensitivity and gap. Returns the inputs, presets and every band.",
+                + "(e.g. dubstep, techno, rock, R&B, rap), smoothing, react_late_ms (hold the music back before reacting, for a stream "
+                + "whose sound runs late; 0-2000), or one band's range, sensitivity and gap. Returns the inputs, presets and every band.",
                 "{\"input\":{\"type\":\"string\"},\"genre_preset\":{\"type\":\"string\"},\"smoothing\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":100},"
+                + "\"react_late_ms\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":2000},"
                 + "\"band\":{\"type\":\"string\",\"enum\":[\"Bass\",\"Kick\",\"Snare\",\"Hat\",\"Highs\"]},"
                 + "\"low_hz\":{\"type\":\"number\"},\"high_hz\":{\"type\":\"number\"},"
                 + "\"sensitivity\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":100},\"gap_ms\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":2000}}");

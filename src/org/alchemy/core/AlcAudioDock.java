@@ -68,6 +68,13 @@ final class AlcAudioDock extends JDialog implements AlcConstants {
     private boolean docked = PREFS.getBoolean("docked", true);
     private boolean placing;
 
+    private final JLabel lateLabel;
+    private final JSlider late;
+
+    private static String lateText(int ms) {
+        return ms == 0 ? "React late: off" : "React late: " + ms + " ms";
+    }
+
     AlcAudioDock(Frame owner) {
         super(owner, "Audio", false);
         setDefaultCloseOperation(HIDE_ON_CLOSE);
@@ -121,6 +128,24 @@ final class AlcAudioDock extends JDialog implements AlcConstants {
             }
         });
         input.add(left(auto));
+        // Kinseam: React late, for a stream whose sound reaches viewers later than Kinseam hears it
+        input.add(gap(6));
+        lateLabel = dim(lateText(audio.getReactLate()));
+        input.add(left(lateLabel));
+        late = slider(0, AlcAudio.MAX_REACT_LATE_MS, audio.getReactLate());
+        late.setToolTipText("Streaming: hold the music back this long before reacting, so the picture moves in time "
+                + "with a stream whose sound runs late. Your drawing still shows at once. 0: react at once");
+        late.addChangeListener(new ChangeListener() {
+
+            public void stateChanged(ChangeEvent e) {
+                int ms = late.getValue() / 10 * 10;
+                lateLabel.setText(lateText(ms));
+                if (!late.getValueIsAdjusting()) {
+                    audio.setReactLate(ms);   // a new delay starts from silence: set it once, on release
+                }
+            }
+        });
+        input.add(full(late));
         input.add(gap(4));
         input.add(left(dim("Level")));
         input.add(full(new Meter()));
@@ -518,6 +543,11 @@ final class AlcAudioDock extends JDialog implements AlcConstants {
     }
 
     private void tick() {
+        // React late can also be set over MCP: keep the slider in step (not while it is dragged)
+        if (!late.getValueIsAdjusting() && late.getValue() / 10 * 10 != audio.getReactLate()) {
+            late.setValue(audio.getReactLate());
+            lateLabel.setText(lateText(audio.getReactLate()));
+        }
         float bpm = audio.getBpm();
         boolean on = audio.isRunning();
         boolean fromOsc = AlcOscSync.get().getBpm() > 0;

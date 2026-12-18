@@ -60,9 +60,10 @@ latency, and it's solved where the stream is mixed:
 - Send Kinseam into **OBS** with Spout (Windows; OBS's Spout2 plugin), Syphon (Mac) or NDI.
 - If the picture runs ahead of or behind the sound, set **OBS > Audio Mixer > Advanced Audio
   Properties > Sync Offset** on the audio source (positive = delay the sound).
-- Kinseam can't know the stream's audio latency, so no code is needed now. Optional later: a
-  "react late by N ms" setting, if the DJ's audio reaches Kinseam earlier than the audience.
-- Size: documentation only (added to the manual).
+- Kinseam can't know the stream's audio latency, so the number is set by hand. For a picture
+  that reacts too early, **React late** (Audio panel, 0-2000 ms; built 2026-12-18 at Jacob's
+  pick) holds the music back before Kinseam reacts.
+- Size: the manual (chapter 8) plus the React late setting.
 
 ## Recommendation
 

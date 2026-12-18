@@ -1503,6 +1503,9 @@ public final class AlcControl {
         if (a.get("smoothing") != null) {
             bands.setSmoothing((int) num(a, "smoothing", 50));
         }
+        if (a.get("react_late_ms") != null) {
+            au.setReactLate((int) num(a, "react_late_ms", 0));
+        }
         if (a.get("band") != null) {
             int i = java.util.Arrays.asList(AlcAudioBands.NAMES).indexOf(str(a, "band", null));
             if (i < 0) {
@@ -1527,7 +1530,8 @@ public final class AlcControl {
                     : Json.obj("range", AlcAudioBands.rangeText(b)));
         }
         return Json.obj("input", au.getInputName(), "inputs", au.getInputNames(), "genre_preset", bands.getPreset(),
-                "genre_presets", bands.presetNames(), "smoothing", bands.getSmoothing(), "bands", bl, "status", au.getStatus());
+                "genre_presets", bands.presetNames(), "smoothing", bands.getSmoothing(), "react_late_ms", au.getReactLate(),
+                "bands", bl, "status", au.getStatus());
     }
 
     static Object tempo(Map<String, Object> a) {
