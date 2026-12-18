@@ -1,0 +1,15 @@
+/* The printed Kinseam manual (tools/manual/make-pdf.sh) */
+@page { size: A4; margin: 16mm 15mm 18mm 15mm; }
+body { font-family: "DejaVu Sans", "Helvetica Neue", Arial, sans-serif; font-size: 10pt; line-height: 1.45; color: #1a1a22; max-width: none; margin: 0; padding: 0; }
+h1 { font-size: 22pt; margin: 0 0 6pt; page-break-before: always; }
+h1:first-of-type { page-break-before: avoid; }
+h2 { font-size: 14pt; margin: 18pt 0 6pt; padding-bottom: 2pt; border-bottom: 1px solid #c9c9d6; page-break-after: avoid; }
+h3 { font-size: 11pt; margin: 12pt 0 4pt; page-break-after: avoid; }
+p, li { orphans: 3; widows: 3; }
+img { max-width: 100%; page-break-inside: avoid; }
+table { border-collapse: collapse; width: 100%; margin: 6pt 0; page-break-inside: avoid; font-size: 9pt; }
+th, td { border: 1px solid #d5d5e0; padding: 3pt 5pt; vertical-align: top; text-align: left; }
+th { background: #f0f0f5; }
+code { font-family: "DejaVu Sans Mono", Menlo, monospace; font-size: 8.5pt; background: #f2f2f6; padding: 0 2px; }
+a { color: #2b4fbf; text-decoration: none; }
+.gallery td, .gallery th { text-align: center; }

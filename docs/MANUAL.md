@@ -7,6 +7,8 @@ come alive with the music: they pulse on the kick, shimmer with the hi-hats, swe
 The picture goes out live to Resolume, OBS or a projector. You can also save shows, play back
 what you drew in time with a song, and let Claude help.
 
+There is a [printable PDF](Kinseam-Manual.pdf) of this manual, and a [picture of every brush](BRUSHES.md).
+
 This manual starts with your first stroke and ends with a full show. Read the first four chapters
 in order; after that, jump to whatever you need.
 
@@ -133,7 +135,7 @@ A **brush** decides what a stroke becomes. Kinseam comes with dozens. A few to s
 | Smoke Drift | Charcoal strokes that turn to smoke and curl apart |
 | Particle Burst | Particles that explode on every kick and pull back together |
 
-The [README](../README.md#what-kinseam-adds-to-alchemy) describes every one.
+The [README](../README.md#what-kinseam-adds-to-alchemy) describes every one, and [BRUSHES.md](BRUSHES.md) shows a picture of each.
 
 - **Choosing:** click a tile in the Brushes panel, press its number key (**1** to **0**, then
   **Alt+1** and so on; see **Settings > Keyboard Shortcuts...**), or right-click the **Create**
@@ -234,7 +236,9 @@ which is shown as a gold tick.
   transparent background, premultiplied alpha, a fixed 1920 x 1080 size and the frame rate.
   **Input** shows another app's Spout output behind your drawing.
 - **Mac - Syphon:** click **Syphon**. In Resolume, **Sources > Syphon > Kinseam**. If an app shows
-  it upside down, tick **Flip vertically** in the Syphon options.
+  it upside down, tick **Flip vertically** in the Syphon options. **Input** shows another app's
+  Syphon output (Resolume, VDMX, a camera app...) behind your drawing: pick it under **Sender**
+  and tick **Show this sender behind the canvas**.
 - **NDI (Windows and Mac):** for another computer on the network, install the free NDI Tools from
   [ndi.video](https://ndi.video), then tick **Also send NDI** in the Spout / Syphon options. The
   source is called "*your computer* (Kinseam)".

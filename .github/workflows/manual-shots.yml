@@ -1,0 +1,96 @@
+name: manual-shots
+# The manual's pictures of the window on real Windows and Mac machines (the Spout / Syphon
+# button and options look different there). Kinseam is built once on Linux; each machine runs
+# it with the demo music and tools/manual/shots.py. The pictures go to the claude/mac-port-ci
+# branch under manual/, to be copied into docs/manual/.
+on:
+  push:
+    branches: [claude/round2]
+    paths: ['tools/manual/**', '.github/workflows/manual-shots.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '25'
+      - name: Build Kinseam into a folder it can run from
+        run: |
+          pip3 install --quiet pillow
+          ./build.sh
+          R=$RUNNER_TEMP/run; mkdir -p $R/modules
+          tools/build-classic-modules.sh $R/modules
+          for d in modules-2.0/*/; do
+            if [ -f "$d/plugin.xml" ]; then ./build-module.sh "$d" $R/modules; fi
+          done
+          cp -R shapes textures lib $R/
+          cp dist/Kinseam.jar $R/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kinseam-run
+          path: ${{ runner.temp }}/run
+  shots:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            tag: windows
+          - os: macos-15-intel
+            tag: mac
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '25'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          name: kinseam-run
+          path: ${{ runner.temp }}/run
+      - name: Take the pictures
+        run: |
+          pip install --quiet pillow
+          mkdir -p dist && cp "$RUNNER_TEMP/run/Kinseam.jar" dist/
+          export KINSEAM_DIR="$RUNNER_TEMP/run" JAVA=java PY=python
+          tools/manual/start.sh
+          sleep 5
+          python tools/manual/shots.py ${{ matrix.tag }}
+      - name: Logs
+        if: always()
+        run: tail -40 "$RUNNER_TEMP/run/manual-run.log" || true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: shots-${{ matrix.tag }}
+          path: docs/manual/*-${{ matrix.tag }}.png
+  publish:
+    needs: shots
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: shots-*
+          merge-multiple: true
+          path: shots
+      - name: Publish to the claude/mac-port-ci branch
+        run: |
+          git clone -q --depth 1 -b claude/mac-port-ci "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" ci
+          mkdir -p ci/manual && cp shots/*.png ci/manual/
+          echo "manual pictures from ${GITHUB_SHA}" > ci/manual/SOURCE.txt
+          cd ci
+          git config user.name "github-actions"; git config user.email "github-actions@users.noreply.github.com"
+          git add -A && git commit -q -m "Manual pictures from ${GITHUB_SHA}"
+          for i in 1 2 3 4; do git push -q origin HEAD:claude/mac-port-ci && break; git pull -q --rebase origin claude/mac-port-ci; done

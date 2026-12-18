@@ -1272,9 +1272,43 @@ public final class AlcControl {
         return im;
     }
 
+    /**
+     * Kinseam: an open panel window (Spout/Syphon options, Effects...), painted like windowImage().
+     * The one whose title contains title (any case), else the last one opened; null if none is open.
+     */
+    static BufferedImage panelImage(String title) {
+        java.awt.Window pick = null;
+        for (java.awt.Window w : java.awt.Window.getWindows()) {
+            if (w == Alchemy.window || !w.isShowing() || w.getWidth() < 40 || w.getHeight() < 40) {
+                continue;
+            }
+            String t = w instanceof java.awt.Dialog ? ((java.awt.Dialog) w).getTitle()
+                    : w instanceof java.awt.Frame ? ((java.awt.Frame) w).getTitle() : "";
+            if (title == null || title.length() == 0 || (t != null && t.toLowerCase().contains(title.toLowerCase()))) {
+                pick = w;   // getWindows() lists them oldest first
+            }
+        }
+        if (pick == null) {
+            return null;
+        }
+        BufferedImage im = new BufferedImage(pick.getWidth(), pick.getHeight(), BufferedImage.TYPE_INT_RGB);
+        Graphics2D g = im.createGraphics();
+        pick.printAll(g);
+        g.dispose();
+        return im;
+    }
+
     static Map<String, Object> screenshot(Map<String, Object> a) throws Exception {
         String view = str(a, "view", "output");
-        BufferedImage im = view.equals("window") ? windowImage() : view.equals("canvas") ? canvasImage() : outputImage();
+        BufferedImage im;
+        if (view.equals("panel")) {
+            im = panelImage(str(a, "title", ""));
+            if (im == null) {
+                throw new IllegalArgumentException("no panel window is open - open one with show_panel first");
+            }
+        } else {
+            im = view.equals("window") ? windowImage() : view.equals("canvas") ? canvasImage() : outputImage();
+        }
         int maxW = (int) num(a, "max_width", 1280);
         boolean png = "png".equals(a.get("format"));
         int w = im.getWidth(), h = im.getHeight();

@@ -95,8 +95,9 @@ public final class McpTools {
                 "Freeze: animated strokes keep their current look and stop moving (same as Enter / the Freeze MIDI pad).", null);
         tool("screenshot", "See Kinseam", true, false,
                 "A picture of Kinseam. view: \"output\" = exactly what Spout sends to Resolume (default), \"canvas\" = the canvas as shown on screen, "
-                + "\"window\" = the whole Kinseam window with toolbars and panels.",
-                "{\"view\":{\"type\":\"string\",\"enum\":[\"output\",\"canvas\",\"window\"]},"
+                + "\"window\" = the whole Kinseam window with toolbars and panels, \"panel\" = an open panel window (show_panel first; title picks one).",
+                "{\"view\":{\"type\":\"string\",\"enum\":[\"output\",\"canvas\",\"window\",\"panel\"]},"
+                + "\"title\":{\"type\":\"string\",\"description\":\"view panel: part of the panel window's title\"},"
                 + "\"max_width\":{\"type\":\"integer\",\"minimum\":64,\"maximum\":3840,\"description\":\"Default 1280\"},"
                 + "\"format\":{\"type\":\"string\",\"enum\":[\"jpeg\",\"png\"]}}");
         tool("spout", "Spout / Syphon output", false, false,

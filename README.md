@@ -31,7 +31,7 @@ First-open steps are in [INSTALL.md](INSTALL.md#installing-kinseam-on-a-mac).
 
 ## New to Kinseam?
 
-Read **[the Kinseam Manual](docs/MANUAL.md)**: from your first stroke to a full show, with pictures.
+Read **[the Kinseam Manual](docs/MANUAL.md)**: from your first stroke to a full show, with pictures. Also as a [printable PDF](docs/Kinseam-Manual.pdf), and [every brush in pictures](docs/BRUSHES.md).
 Or try the little [web demo](web/) in a browser first.
 
 ## Claude can use Kinseam (MCP)
@@ -317,7 +317,7 @@ The Alchemy API documentation can be found in the [javadocs folder](javadocs).
   keep the Motion settings, and Claude can set them (`motion` tool). Every Motion setting is a control
   (`Motion/Spin`, `Motion/Style`...): right-click it in the options to learn MIDI or let the music move it
   (Modulate...). A pad per style (*Motion/Together*, *Motion/Scatter*...) picks the style and starts Motion
-- **Spout input** - right-click Spout > Input: show another app's Spout output (Resolume, Blender...) behind the canvas
+- **Spout / Syphon input** - right-click Spout (Syphon on the Mac) > Input: show another app's Spout or Syphon output (Resolume, Blender, VDMX...) behind the canvas
 - **Freeze** (Enter / MIDI) bakes live strokes; **Layers** keeps only the newest 35-350 strokes
 
 The Spout bridge (`lib/spoutbridge.dll`) is built from `native/spoutbridge` with MinGW and the Spout2 SDK.

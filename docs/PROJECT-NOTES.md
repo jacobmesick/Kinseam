@@ -588,8 +588,7 @@ Scripts: the scratchpad's `perf/bench.sh` + `load.py` (not in the repo; easy to 
   (`AlcMidiMap.menuFor`). Prefs and a scene's `motion=` line take a modulated slider's home; scenes
   keep `Motion/...` values and modulation. Modulation runs on the frame clock, so it only moves
   Motion while Motion is on. Test: `tools/tests/motion_controls.sh`.
-- **Mac port:** done 2026-12-12 (see "Mac and NDI" above). Still open: Syphon *input* (a Syphon
-  source behind the canvas, like Spout input on Windows), signing and notarising the app (needs an
+- **Mac port:** done 2026-12-12 (see "Mac and NDI" above). Still open: signing and notarising the app (needs an
   Apple Developer account), Claude Desktop setup from an installer on the Mac (by hand for now),
   pen tablets on the Mac.
   In-app updates on the Mac (2026-12-18): `AlcUpdater` writes `update/install-and-restart.sh` on the Mac
@@ -621,3 +620,28 @@ Offered, not yet asked for:
 - Limit how many strokes react at once.
 - Pen timing diagnostics.
 - Colour images in Texture Fill keeping their own colours.
+
+## Syphon input on the Mac (2026-12-18)
+
+`libsyphonbridge` has a client too (`sbr_*`, JNI `SyphonBridge.rxCreate/rxReceive/rxWidth/rxHeight/
+rxSenderName/servers/rxRelease`), the same shape as Spout's receiver: `rxReceive` returns 0 no
+server, 1 frame, 2 size changed (the frame is held back and handed over on the next call), 3 nothing
+new. Metal only (every Mac on macOS 12 has Metal): `SyphonMetalClient.newFrameImage` is blitted to a
+shared buffer and its rows reversed (Syphon surfaces are bottom row first). Servers are listed as
+"App - Name"; a wanted name matches that, the name alone or the app alone; "" takes the first server
+that is not this app's own (no feedback loop). Directory and client creation run on the main thread.
+`AlcSpoutIn` picks Syphon or Spout by OS; the Spout/Syphon window shows the Input section everywhere.
+CI (`mac.yml`, also on claude/round2): `SyphonReceiveTest` receives the Java sender for Metal, OpenGL
+and flipped servers and checks size and the test pixel. The dylib in `lib/` comes from
+claude/mac-port-ci after that run.
+
+## Manual extras (2026-12-18)
+
+- `tools/manual/brush_gallery.py` (with `start.sh`): every brush draws a wave, a circle and a spiral;
+  pictures in `docs/manual/brushes/`, table in `docs/BRUSHES.md`.
+- `tools/manual/shots.py <tag>`: the window and the Spout/Syphon options window, painted by Kinseam
+  (MCP `screenshot` view `window`, and the new view `panel` with `title`). `manual-shots.yml` runs it
+  on GitHub's Windows and Mac machines and puts `manual/*.png` on claude/mac-port-ci.
+- `tools/manual/make-pdf.sh`: `docs/Kinseam-Manual.pdf` from MANUAL.md + BRUSHES.md (pandoc, then
+  Playwright's Chromium; style in `manual.css`). Re-run it after changing the manual.
+
