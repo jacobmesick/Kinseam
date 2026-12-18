@@ -68,6 +68,13 @@ From left to right:
   **Preview** plays the brush on a loop, **Stroke** has Style, Over and Line Weight, and
   **Properties** holds the brush's own settings. Press **K** to open or close it.
 
+On Windows and on the Mac it looks like this (the fourth button is **Spout** on Windows and
+**Syphon** on the Mac):
+
+| Windows | Mac |
+|---|---|
+| ![Kinseam on Windows](manual/main-windows.png) | ![Kinseam on the Mac](manual/main-mac.png) |
+
 Almost every button has a tooltip: rest the mouse on it to see what it does. Many have options
 on a **right-click**.
 
@@ -242,6 +249,10 @@ which is shown as a gold tick.
 - **NDI (Windows and Mac):** for another computer on the network, install the free NDI Tools from
   [ndi.video](https://ndi.video), then tick **Also send NDI** in the Spout / Syphon options. The
   source is called "*your computer* (Kinseam)".
+
+| Spout options (Windows) | Syphon options (Mac) |
+|---|---|
+| ![Spout options](manual/output-windows.png) | ![Syphon options](manual/output-mac.png) |
 
 Toolbars, guides and the recording light are never sent, only the canvas.
 
