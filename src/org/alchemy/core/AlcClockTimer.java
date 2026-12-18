@@ -23,6 +23,9 @@ public class AlcClockTimer extends Timer {
     /** When the clock last fired this timer (ms) */
     long last = 0;
 
+    /** Kinseam stillness: what this timer animates (AlcStill), worked out on first use */
+    private int kind = -1;
+
     /** Kinseam live preview: the sandbox this timer's brush runs in, or null */
     private final AlcPreviewSandbox sandbox;
 
@@ -86,6 +89,15 @@ public class AlcClockTimer extends Timer {
     @Override
     public boolean isRunning() {
         return AlcFrameClock.DISABLED ? super.isRunning() : AlcFrameClock.get().has(this);
+    }
+
+    /** What this timer animates, for AlcStill: a brush, Motion, or something else */
+    int kind() {
+        if (kind < 0) {
+            java.awt.event.ActionListener[] l = getActionListeners();
+            kind = sandbox != null || l.length == 0 ? AlcStill.NONE : AlcStill.kind(l[0].getClass().getName());
+        }
+        return kind;
     }
 
     void fireNow(long when) {

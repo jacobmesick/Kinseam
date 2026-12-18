@@ -172,6 +172,9 @@ public final class AlcFrameClock {
         }
         // 1. animation
         for (AlcClockTimer t : timers) {
+            if (AlcStill.held(t)) {
+                continue;   // Kinseam stillness (Hush): this brush holds where it is
+            }
             if (now - t.last >= t.getDelay() - 3) {
                 t.last = now;
                 if (!t.isRepeats()) {

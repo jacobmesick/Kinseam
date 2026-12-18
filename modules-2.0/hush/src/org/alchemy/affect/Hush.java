@@ -24,7 +24,8 @@ import org.alchemy.core.*;
  * colour comes back with the music. The change eases in and out (Ease). With no music at all
  * nothing is hushed, so the canvas doesn't go grey at home.
  * Colours go through AlcTint, so Stroke Budget's fades and the brushes' own colour changes
- * still work on top.
+ * still work on top. Still also holds the live brushes (and Motion, if chosen) where they are
+ * while it is hushed (AlcStill); drawing still works, and they move again with the music.
  */
 public class Hush extends AlcModule implements AlcConstants {
 
@@ -36,6 +37,8 @@ public class Hush extends AlcModule implements AlcConstants {
     private int dim = 40;      // % of the brightness (alpha) that goes
     private int ease = 20;     // tenths of a second
     private int when = 50;     // how quiet counts as quiet
+    private int still = AlcStill.OFF;
+    private boolean holding;
 
     private float hush, applied = -1, lvl, ref;
     private int lastCount = -1;
@@ -75,6 +78,7 @@ public class Hush extends AlcModule implements AlcConstants {
     @Override
     protected void deselect() {
         timer.stop();
+        hold(false);
         hush = 0;
         apply(0, true);
         applied = -1;
@@ -120,6 +124,22 @@ public class Hush extends AlcModule implements AlcConstants {
             }
         });
         subToolBarSection.add(f);
+        final AlcSubComboBox st = new AlcSubComboBox("Still");
+        for (String n : AlcStill.LEVELS) {
+            st.addItem(n);
+        }
+        st.setSelectedIndex(still);
+        st.setToolTipText("While it is hushed, the live brushes (and Motion) stop moving and hold where they are");
+        st.addActionListener(new ActionListener() {
+
+            public void actionPerformed(ActionEvent e) {
+                still = Math.max(0, st.getSelectedIndex());
+                if (holding) {
+                    AlcStill.set(still);
+                }
+            }
+        });
+        subToolBarSection.add(st);
         subToolBarSection.add(slider("Grey", "How much colour goes when it hushes, %", 0, 100, grey, new IntSetter() {
 
             public void set(int v) {
@@ -168,6 +188,17 @@ public class Hush extends AlcModule implements AlcConstants {
             hush = 0;
         }
         apply(hush, false);
+        // stillness: hold once it is more than half hushed, let go a little below that
+        if (!holding && hush > 0.5f) {
+            hold(true);
+        } else if (holding && hush < 0.35f) {
+            hold(false);
+        }
+    }
+
+    private void hold(boolean on) {
+        holding = on;
+        AlcStill.set(on ? still : AlcStill.OFF);
     }
 
     /** Tint every stroke when the hush has moved enough (or new strokes appeared) */

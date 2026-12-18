@@ -151,7 +151,8 @@ An **Affect** changes the strokes of every brush. Turn them on with Ctrl and the
 - **Vector Glitch** tears and slices strokes on a hit.
 - **Travel** sends a bright light running along each stroke on the beat.
 - **Hush** greys and dims everything when the music goes quiet, and brings the colour back when it
-  returns.
+  returns. Set its **Still** to *Brushes* (or *Brushes and Motion*) and the picture also stops
+  moving in the quiet, then comes back to life with the music. You can still draw while it holds.
 - **Stroke Budget** keeps only your last few gestures; older ones dissolve.
 - **Erode** wears strokes away over a number of bars (**Life**): bites grow from the edges, lines
   break up, each kick chips some off, then they fade and go. Set **Erode** to *Everything* to wear

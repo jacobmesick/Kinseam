@@ -426,7 +426,16 @@ gesture) and rebuilds its sub-path each frame from the flattened stroke (re-flat
 stroke's path changes); with draw-under the light sits under its stroke. Hush follows the level
 against a slow reference (20 s decay) plus `AlcAudioSections` breakdowns; it does nothing below a
 reference of 0.03, so silence never greys the canvas. Stroke Budget only removes with the pen up.
-Not yet: Hush "stillness" (pausing live brushes), and Hush has only been checked without music.
+Hush has only been checked with the demo loop, not real music.
+
+Hush **Still** (2026-12-18): `AlcStill` holds animation timers in `AlcFrameClock.tick` (skipped,
+`last` untouched, so they fire as soon as they are let go). A timer's kind comes from its first
+listener's class (as `AlcFrameLog.nameOf` does): `org.alchemy.create.*` and `AlcMusic` are brushes,
+`AlcMotion` is Motion, everything else (affects, canvas, output) keeps running; preview-sandbox
+timers are never held. Nothing is held while the pen is down. Hush holds once its hush passes 0.5
+and lets go below 0.35, and always on deselect. Brushes that step by real time jump to "now" when let
+go. Not with `-Dkinseam.noFrameClock=true`. Tests: `StillCheck`, `tools/tests/still.sh` on the demo
+loop with breaks (`-Dalchemy.audioDemoBreak=8,8`: 8 s of loop, 8 s at 2 %).
 
 ## Erode (2026-12-18)
 

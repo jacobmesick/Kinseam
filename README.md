@@ -143,7 +143,8 @@ computer can connect. The installer sets it up for Claude Desktop. See [MCP.md](
     or second colour; Amount, Speed, Tail and Size. Drawn as one extra shape per stroke, so it exports and undoes
   - **Hush** (Affect): when the music thins out (quiet parts, breakdowns or both), every stroke on the canvas
     turns grey and dims, and the colour comes back when the music does; Grey, Dim, Ease and When (how quiet
-    counts). Turning it off gives every stroke its colour back exactly
+    counts). **Still** also holds the live brushes (or the brushes and Motion) where they are while it is hushed,
+    and lets them move again with the music; you can still draw. Turning it off gives every stroke its colour back exactly
   - **Stroke Budget** (Affect): only the last N gestures stay (1-60); older ones dissolve over a set time
     instead of popping out, at once, on the beat or on the bar. Strokes drawn before it was switched on are kept
   - **Erode** (Affect): strokes wear away over 1-32 bars in time with the tempo. Bites grow from a filled

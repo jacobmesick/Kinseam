@@ -488,6 +488,17 @@ public final class AlcAudio {
         double[] notes = {220, 330, 440, 262};
         double p1 = 0, p2 = 0;
         long start = System.currentTimeMillis();
+        // -Dalchemy.audioDemoBreak=8,6 : 8 s of the loop, then 6 s almost silent, again and again (for testing Hush)
+        double breakOn = 0, breakOff = 0;
+        String br = System.getProperty("alchemy.audioDemoBreak");
+        if (br != null && br.indexOf(',') > 0) {
+            try {
+                breakOn = Double.parseDouble(br.substring(0, br.indexOf(',')).trim());
+                breakOff = Double.parseDouble(br.substring(br.indexOf(',') + 1).trim());
+            } catch (NumberFormatException ex) {
+                breakOn = 0;
+            }
+        }
         while (running) {
             for (int i = 0; i < 512; i++, t += 1 / RATE) {
                 double pb = t % beat;
@@ -500,6 +511,9 @@ public final class AlcAudio {
                 double hat = Math.exp(-(t % (beat / 2)) * 120) * h2 * 0.5;
                 double note = notes[(int) (t / (beat * 4)) % 4];
                 buf[i] = (float) (0.55 * kick + 0.35 * snare + 0.12 * hat + 0.18 * Math.sin(2 * Math.PI * note * t));
+                if (breakOn > 0 && t % (breakOn + breakOff) >= breakOn) {
+                    buf[i] *= 0.02f;
+                }
             }
             long due = start + (long) (t * 1000);
             long wait = due - System.currentTimeMillis();
