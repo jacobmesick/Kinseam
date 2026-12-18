@@ -1,0 +1,256 @@
+/*
+ *  This file is part of the Alchemy project - http://al.chemy.org
+ *  Kinseam fork - Brush Lab
+ *
+ *  This program is free software: you can redistribute it and/or modify
+ *  it under the terms of the GNU General Public License as published by
+ *  the Free Software Foundation, either version 3 of the License, or
+ *  (at your option) any later version.
+ */
+package org.alchemy.core;
+
+import java.awt.geom.AffineTransform;
+import java.awt.geom.Ellipse2D;
+import java.awt.geom.GeneralPath;
+
+/**
+ * Brush Lab maths: how a wire shapes its input, how hits decay, how the path is smoothed,
+ * shaken and waved, and the vector marks laid along it (ribbons, lines, dots, stamps).
+ * Everything here is plain geometry; the music sources are read in {@link #music}.
+ */
+public final class AlcLab {
+
+    /** Pen sources: part of what you drew, the same Ink or Live */
+    public static final String[] PEN = {"Pressure", "Speed", "Tilt", "Along"};
+    /** Chance: Random is fixed per mark; Noise drifts along the stroke (and in time when Live) */
+    public static final String[] CHANCE = {"Random", "Noise"};
+    /** Time: Age rises from 0 to 1 over the stroke's first 8 seconds */
+    public static final String[] TIME = {"Age"};
+    /** The song sections, 0..1 */
+    public static final String[] SECTIONS = {"Build", "Drop", "Breakdown"};
+
+    private AlcLab() {
+    }
+
+    public static boolean isPen(String source) {
+        return AlcRecipe.indexOf(PEN, source) >= 0;
+    }
+
+    // ---------------------------------------------------------------- wires
+
+    /** A wire's shape applied to an input 0..1 (clamped; NaN reads as 0) */
+    public static float shape(String shape, float f) {
+        if (!(f > 0)) {
+            f = 0;
+        } else if (f > 1) {
+            f = 1;
+        }
+        if ("ease in".equals(shape)) {
+            return f * f;
+        } else if ("ease out".equals(shape)) {
+            return 1 - (1 - f) * (1 - f);
+        } else if ("smooth".equals(shape)) {
+            return f * f * (3 - 2 * f);
+        } else if ("step".equals(shape)) {
+            return f >= 0.5f ? 1 : 0;
+        } else if ("invert".equals(shape)) {
+            return 1 - f;
+        }
+        return f;
+    }
+
+    /** What a wire multiplies its setting by, for input f */
+    public static float mult(AlcRecipe.Wire w, float f) {
+        return w.from + (w.to - w.from) * shape(w.shape, f);
+    }
+
+    /** Hits: rise at once, fall away over decayMs */
+    public static float envelope(float prev, float target, double dtMs, int decayMs) {
+        if (target >= prev || decayMs <= 0) {
+            return target;
+        }
+        return (float) (target + (prev - target) * Math.exp(-dtMs / decayMs));
+    }
+
+    /** Smooth value noise in -1..1, by position, repeatable per seed */
+    public static float noise(long seed, double x) {
+        double fl = Math.floor(x);
+        long k = (long) fl;
+        double t = x - fl;
+        t = t * t * (3 - 2 * t);
+        return (float) (hash(seed, k) + (hash(seed, k + 1) - hash(seed, k)) * t);
+    }
+
+    static double hash(long seed, long k) {
+        long h = seed * 0x9E3779B97F4A7C15L + k * 0xC2B2AE3D27D4EB4FL;
+        h ^= h >>> 31;
+        h *= 0x94D049BB133111EBL;
+        h ^= h >>> 29;
+        return ((h >>> 11) / (double) (1L << 53)) * 2 - 1;
+    }
+
+    // ---------------------------------------------------------------- path
+
+    /** Distance along the path at each point */
+    public static float[] arc(float[] xs, float[] ys, int n) {
+        float[] a = new float[Math.max(1, n)];
+        for (int i = 1; i < n; i++) {
+            a[i] = a[i - 1] + (float) Math.hypot(xs[i] - xs[i - 1], ys[i] - ys[i - 1]);
+        }
+        return a;
+    }
+
+    /**
+     * The path after Smooth (0..100), then Jitter and Wave (pixels, per point) across it.
+     * The two ends stay where you put them.
+     */
+    public static float[][] modifyPath(float[] xs, float[] ys, int n, float smooth, float[] jitter, float[] wave, float wavelength, long seed) {
+        float[] x = java.util.Arrays.copyOf(xs, n), y = java.util.Arrays.copyOf(ys, n);
+        int r = Math.round(Math.max(0, Math.min(100, smooth)) / 100f * 12);
+        if (r > 0 && n > 2) {
+            float[] sx = new float[n], sy = new float[n];
+            for (int i = 0; i < n; i++) {
+                int k = Math.min(r, Math.min(i, n - 1 - i));
+                float tx = 0, ty = 0;
+                for (int j = i - k; j <= i + k; j++) {
+                    tx += xs[j];
+                    ty += ys[j];
+                }
+                sx[i] = tx / (2 * k + 1);
+                sy[i] = ty / (2 * k + 1);
+            }
+            x = sx;
+            y = sy;
+        }
+        boolean any = false;
+        for (int i = 0; i < n; i++) {
+            any |= jitter[i] != 0 || wave[i] != 0;
+        }
+        if (!any || n < 2) {
+            return new float[][]{x, y};
+        }
+        float[] a = arc(x, y, n);
+        float[] ox = new float[n], oy = new float[n];
+        double wl = Math.max(1, wavelength);
+        for (int i = 0; i < n; i++) {
+            int j = Math.min(i + 1, n - 1), k = Math.max(0, i - 1);
+            double ang = Math.atan2(y[j] - y[k], x[j] - x[k]);
+            double off = wave[i] * Math.sin(2 * Math.PI * a[i] / wl) + jitter[i] * noise(seed, a[i] / 24.0);
+            ox[i] = (float) (x[i] - Math.sin(ang) * off);
+            oy[i] = (float) (y[i] + Math.cos(ang) * off);
+        }
+        return new float[][]{ox, oy};
+    }
+
+    /** Width factor at a place along the stroke (0..1) for Taper (0..100) */
+    public static float taper(float along, float taper) {
+        float t = Math.max(0, Math.min(100, taper)) / 200f;
+        if (t <= 0) {
+            return 1;
+        }
+        float f = Math.min(1, Math.min(along, 1 - along) / t);
+        f = Math.max(0, f);
+        return f * f * (3 - 2 * f);
+    }
+
+    /** x, y and the path's angle at a distance along it */
+    public static float[] at(float[] xs, float[] ys, float[] arc, int n, float s) {
+        if (n < 2) {
+            return new float[]{xs[0], ys[0], 0};
+        }
+        int lo = 0, hi = n - 1;
+        while (lo < hi - 1) {
+            int mid = (lo + hi) >>> 1;
+            if (arc[mid] <= s) {
+                lo = mid;
+            } else {
+                hi = mid;
+            }
+        }
+        float l = arc[lo + 1] - arc[lo];
+        float t = l <= 0 ? 0 : Math.max(0, Math.min(1, (s - arc[lo]) / l));
+        return new float[]{xs[lo] + (xs[lo + 1] - xs[lo]) * t, ys[lo] + (ys[lo + 1] - ys[lo]) * t,
+            (float) Math.atan2(ys[lo + 1] - ys[lo], xs[lo + 1] - xs[lo])};
+    }
+
+    // ---------------------------------------------------------------- marks
+
+    /** A filled band along the path, halfWidth per point; one point makes a dot */
+    public static void ribbon(GeneralPath out, float[] xs, float[] ys, int n, float[] half) {
+        if (n < 1) {
+            return;
+        }
+        if (n == 1) {
+            dot(out, xs[0], ys[0], half[0]);
+            return;
+        }
+        float[] lx = new float[n], ly = new float[n], rx = new float[n], ry = new float[n];
+        for (int i = 0; i < n; i++) {
+            int j = Math.min(i + 1, n - 1), k = Math.max(0, i - 1);
+            double a = Math.atan2(ys[j] - ys[k], xs[j] - xs[k]);
+            float h = Math.max(0, half[i]);
+            float sx = (float) Math.sin(a) * h, cy = (float) Math.cos(a) * h;
+            lx[i] = xs[i] - sx;
+            ly[i] = ys[i] + cy;
+            rx[i] = xs[i] + sx;
+            ry[i] = ys[i] - cy;
+        }
+        out.moveTo(lx[0], ly[0]);
+        for (int i = 1; i < n; i++) {
+            out.lineTo(lx[i], ly[i]);
+        }
+        for (int i = n - 1; i >= 0; i--) {
+            out.lineTo(rx[i], ry[i]);
+        }
+        out.closePath();
+    }
+
+    /** count thin ribbons side by side, gap apart, centred on the path; line i into out[i] */
+    public static void lines(GeneralPath[] out, float[] xs, float[] ys, int n, int count, float gap, float[] half) {
+        for (int i = 0; i < count && i < out.length; i++) {
+            float d = (i - (count - 1) / 2f) * gap;
+            float[][] o = offset(xs, ys, n, d);
+            ribbon(out[i], o[0], o[1], n, half);
+        }
+    }
+
+    /** The path moved sideways by d (positive = to the right of travel, down for left-to-right) */
+    static float[][] offset(float[] xs, float[] ys, int n, float d) {
+        float[] ox = new float[n], oy = new float[n];
+        for (int i = 0; i < n; i++) {
+            int j = Math.min(i + 1, n - 1), k = Math.max(0, i - 1);
+            double a = n < 2 ? 0 : Math.atan2(ys[j] - ys[k], xs[j] - xs[k]);
+            ox[i] = (float) (xs[i] - Math.sin(a) * d);
+            oy[i] = (float) (ys[i] + Math.cos(a) * d);
+        }
+        return new float[][]{ox, oy};
+    }
+
+    /** Places for marks every spacing px from the start (arc positions into outS); how many */
+    public static int marks(float[] xs, float[] ys, int n, float spacing, float[] outS, int max) {
+        if (n < 1 || max < 1) {
+            return 0;
+        }
+        float[] a = arc(xs, ys, n);
+        float total = a[n - 1], sp = Math.max(0.5f, spacing);
+        int c = 0;
+        for (float s = 0; s <= total + 0.001f && c < max && c < outS.length; s += sp) {
+            outS[c++] = s;
+        }
+        return c;
+    }
+
+    public static void dot(GeneralPath out, float x, float y, float r) {
+        r = Math.max(0.25f, r);
+        out.append(new Ellipse2D.Float(x - r, y - r, 2 * r, 2 * r), false);
+    }
+
+    /** A unit shape (about 1 across, centred on 0,0) scaled to size, turned and placed */
+    public static void stamp(GeneralPath out, GeneralPath unit, float x, float y, float size, float angle) {
+        AffineTransform t = new AffineTransform();
+        t.translate(x, y);
+        t.rotate(angle);
+        t.scale(size, size);
+        out.append(unit.getPathIterator(t), false);
+    }
+}

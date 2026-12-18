@@ -1,0 +1,114 @@
+package org.alchemy.core;
+
+import java.awt.geom.GeneralPath;
+import java.awt.geom.Rectangle2D;
+
+/** Brush Lab maths: wire shapes, decay, path modifiers and mark geometry. */
+public class LabMathCheck {
+
+    static int fails;
+
+    static void need(boolean ok, String what) {
+        System.out.println((ok ? "ok   " : "FAIL ") + what);
+        if (!ok) {
+            fails++;
+        }
+    }
+
+    static boolean near(double a, double b, double tol) {
+        return Math.abs(a - b) <= tol;
+    }
+
+    public static void main(String[] args) {
+        need(AlcLab.shape("straight", 0.5f) == 0.5f, "straight");
+        need(AlcLab.shape("ease in", 0.5f) == 0.25f, "ease in");
+        need(AlcLab.shape("ease out", 0.5f) == 0.75f, "ease out");
+        need(AlcLab.shape("smooth", 0.5f) == 0.5f && AlcLab.shape("smooth", 1) == 1, "smooth");
+        need(AlcLab.shape("step", 0.4f) == 0 && AlcLab.shape("step", 0.6f) == 1, "step");
+        need(AlcLab.shape("invert", 0.2f) == 0.8f, "invert");
+        need(AlcLab.shape("straight", 7) == 1 && AlcLab.shape("straight", -1) == 0, "clamped 0..1");
+        need(AlcLab.shape("straight", Float.NaN) == 0, "NaN -> 0");
+
+        AlcRecipe.Wire w = new AlcRecipe.Wire("L1.width", "Bass");
+        w.from = 0.5f;
+        w.to = 2;
+        need(AlcLab.mult(w, 0) == 0.5f && AlcLab.mult(w, 1) == 2 && AlcLab.mult(w, 0.5f) == 1.25f, "mult from..to");
+        w.to = -1;
+        need(AlcLab.mult(w, 1) == -1, "negative to");
+
+        need(AlcLab.envelope(0.1f, 0.9f, 16, 200) == 0.9f, "envelope rises at once");
+        float e = AlcLab.envelope(1, 0, 200 * Math.log(2), 200);
+        need(near(e, 0.5, 0.01), "envelope halves at decay*ln2: " + e);
+        need(AlcLab.envelope(1, 0, 16, 0) == 0, "no decay -> follows");
+
+        int n = 51;
+        float[] xs = new float[n], ys = new float[n], zero = new float[n], ten = new float[n];
+        for (int i = 0; i < n; i++) {
+            xs[i] = i * 2;
+            ys[i] = 100;
+            ten[i] = 10;
+        }
+        float[][] p = AlcLab.modifyPath(xs, ys, n, 0, zero, zero, 80, 1);
+        boolean same = true;
+        for (int i = 0; i < n; i++) {
+            same &= p[0][i] == xs[i] && p[1][i] == ys[i];
+        }
+        need(same, "no modifiers -> same path");
+        p = AlcLab.modifyPath(xs, ys, n, 0, zero, ten, 80, 1);
+        float maxOff = 0;
+        for (int i = 0; i < n; i++) {
+            maxOff = Math.max(maxOff, Math.abs(p[1][i] - 100));
+        }
+        need(near(maxOff, 10, 0.5), "wave 10 swings ~10 px: " + maxOff);
+        p = AlcLab.modifyPath(xs, ys, n, 0, ten, zero, 80, 1);
+        float[][] q = AlcLab.modifyPath(xs, ys, n, 0, ten, zero, 80, 1);
+        boolean moved = false, repeat = true;
+        for (int i = 0; i < n; i++) {
+            moved |= Math.abs(p[1][i] - 100) > 0.5;
+            repeat &= p[1][i] == q[1][i];
+        }
+        need(moved && repeat, "jitter moves the path, the same each time for one seed");
+        float[] wob = ys.clone();
+        for (int i = 0; i < n; i++) {
+            wob[i] = 100 + (i % 2 == 0 ? 6 : -6);
+        }
+        p = AlcLab.modifyPath(xs, wob, n, 100, zero, zero, 80, 1);
+        need(Math.abs(p[1][25] - 100) < 2 && p[1][0] == wob[0] && p[1][n - 1] == wob[n - 1], "smooth flattens wobbles, ends stay");
+
+        need(AlcLab.taper(0, 50) == 0 && AlcLab.taper(1, 50) == 0 && AlcLab.taper(0.5f, 50) == 1, "taper 50: ends 0, middle 1");
+        need(AlcLab.taper(0, 0) == 1, "taper 0: no change");
+
+        GeneralPath g = new GeneralPath();
+        float[] five = new float[n];
+        java.util.Arrays.fill(five, 5);
+        AlcLab.ribbon(g, xs, ys, n, five);
+        Rectangle2D b = g.getBounds2D();
+        need(near(b.getHeight(), 10, 0.01) && near(b.getWidth(), 100, 0.01), "ribbon 10 high, 100 long: " + b);
+
+        GeneralPath[] lines = {new GeneralPath(), new GeneralPath(), new GeneralPath()};
+        float[] one = new float[n];
+        java.util.Arrays.fill(one, 1);
+        AlcLab.lines(lines, xs, ys, n, 3, 6, one);
+        need(near(lines[0].getBounds2D().getCenterY(), 94, 0.01) && near(lines[1].getBounds2D().getCenterY(), 100, 0.01)
+                && near(lines[2].getBounds2D().getCenterY(), 106, 0.01), "3 lines, gap 6: -6, 0, +6");
+
+        float[] s = new float[100];
+        need(AlcLab.marks(xs, ys, n, 10, s, 100) == 11 && s[10] == 100, "11 marks every 10 px on 100 px");
+        need(AlcLab.marks(xs, ys, n, 10, s, 4) == 4, "marks capped");
+        float[] at = AlcLab.at(xs, ys, AlcLab.arc(xs, ys, n), n, 31);
+        need(near(at[0], 31, 0.01) && near(at[1], 100, 0.01) && near(at[2], 0, 0.01), "at(31)");
+
+        GeneralPath d = new GeneralPath();
+        AlcLab.ribbon(d, new float[]{5}, new float[]{5}, 1, new float[]{3});
+        need(near(d.getBounds2D().getWidth(), 6, 0.01), "one point -> a dot");
+        need(AlcLab.marks(new float[]{5}, new float[]{5}, 1, 10, s, 100) == 1, "one point -> one mark");
+        AlcLab.modifyPath(new float[]{5}, new float[]{5}, 1, 50, new float[]{3}, new float[]{3}, 80, 1);
+
+        GeneralPath st = new GeneralPath();
+        AlcLab.stamp(st, new GeneralPath(new java.awt.geom.Rectangle2D.Double(-0.5, -0.5, 1, 1)), 50, 60, 20, 0);
+        need(near(st.getBounds2D().getCenterX(), 50, 0.01) && near(st.getBounds2D().getWidth(), 20, 0.01), "stamp placed and sized");
+
+        System.out.println(fails == 0 ? "LabMathCheck OK" : "LabMathCheck FAILED " + fails);
+        System.exit(fails == 0 ? 0 : 1);
+    }
+}
