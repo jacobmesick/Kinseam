@@ -35,8 +35,8 @@ public final class AlcRecipe {
 
     public static final int MAX_LAYERS = 4, MAX_WIRES = 2;
     public static final String[] TYPES = {"ribbon", "lines", "dots", "stamps"};
-    public static final String[] COLOURS = {"mine", "second", "across", "along", "spectrum"};
-    public static final String[] STAMPS = {"star", "circle", "triangle", "diamond", "spark"};
+    public static final String[] COLOURS = {"mine", "second", "across", "along", "spectrum", "tint"};
+    public static final String[] STAMPS = {"star", "circle", "triangle", "diamond", "spark", "bar", "square"};
     public static final String[] SHAPES = {"straight", "ease in", "ease out", "smooth", "step", "invert"};
     static final String[] PATH_KEYS = {"smooth", "jitter", "wave", "wavelength", "taper"};
 
@@ -71,9 +71,10 @@ public final class AlcRecipe {
         r("count", 1, 8, 3, "Lines", "How many lines side by side");
         r("gap", 1, 40, 6, "Gap", "Space between the lines");
         r("spacing", 2, 200, 14, "Spacing", "Space between marks along the stroke");
-        r("size", 0.5f, 80, 6, "Size", "How big each mark is");
+        r("size", 0.5f, 300, 6, "Size", "How big each mark is");
         r("scatter", 0, 60, 0, "Scatter", "Throws marks off the line, in pixels");
         r("spin", 0, 360, 0, "Spin", "Turns each mark by up to this many degrees");
+        r("tint", 0, 100, 0, "Tint", "Where the colour sits between your first colour (0) and second colour (100)");
         r("opacity", 0, 255, 255, "Opacity", "How solid the layer is");
     }
 
@@ -96,13 +97,13 @@ public final class AlcRecipe {
         if ("path".equals(type)) {
             return PATH_KEYS.clone();
         } else if ("lines".equals(type)) {
-            return new String[]{"count", "gap", "width", "opacity"};
+            return new String[]{"count", "gap", "width", "tint", "opacity"};
         } else if ("dots".equals(type)) {
-            return new String[]{"spacing", "size", "scatter", "opacity"};
+            return new String[]{"spacing", "size", "scatter", "tint", "opacity"};
         } else if ("stamps".equals(type)) {
-            return new String[]{"spacing", "size", "scatter", "spin", "opacity"};
+            return new String[]{"spacing", "size", "scatter", "spin", "tint", "opacity"};
         }
-        return new String[]{"width", "opacity"};
+        return new String[]{"width", "tint", "opacity"};
     }
 
     /** One layer of marks */

@@ -94,6 +94,52 @@ public class RecipeCheck {
         need(!"Stale".equals(AlcRecipes.current()) && AlcRecipes.forDrawing() != null && !"Stale".equals(AlcRecipes.forDrawing().name),
                 "deleting the recipe in use falls back to another");
 
+        // Swath round: Tint, bar and square stamps, the Swath built-in
+        AlcRecipe.Range tr = AlcRecipe.range("L1.tint");
+        need(tr != null && tr.min == 0 && tr.max == 100 && tr.def == 0, "Tint is a 0..100 setting, default 0");
+        for (String t : AlcRecipe.TYPES) {
+            need(java.util.Arrays.asList(AlcRecipe.keysFor(t)).contains("tint"), t + " layers have Tint");
+        }
+        need(AlcRecipe.range("size").max >= 300, "marks can be 300 big");
+        AlcRecipe tb = AlcRecipe.parse("layer = stamps\nL1.shape = bar\nL1.colour = tint\nL1.tint = 100\n");
+        tb = AlcRecipe.parse(tb.write());
+        need("bar".equals(tb.layers[0].shape) && "tint".equals(tb.layers[0].colour) && tb.get("L1.tint") == 100,
+                "bar, the tint rule and Tint survive write and read");
+        need("square".equals(AlcRecipe.parse("layer = stamps\nL1.shape = square\n").layers[0].shape), "square is a stamp");
+        java.util.List<java.awt.geom.GeneralPath> units = AlcStamps.labShapes();
+        need(units.size() == AlcRecipe.STAMPS.length, "one built-in shape per stamp name");
+        java.awt.geom.Rectangle2D bb = units.get(AlcRecipe.indexOf(AlcRecipe.STAMPS, "bar")).getBounds2D();
+        need(Math.abs(bb.getWidth() - 1 / 3.0) < 1e-6 && Math.abs(bb.getHeight() - 1) < 1e-6
+                && Math.abs(bb.getCenterX()) < 1e-6 && Math.abs(bb.getCenterY()) < 1e-6, "bar is 1/3 along by 1 across, centred: " + bb);
+        bb = units.get(AlcRecipe.indexOf(AlcRecipe.STAMPS, "square")).getBounds2D();
+        need(Math.abs(bb.getWidth() - 1) < 1e-6 && Math.abs(bb.getHeight() - 1) < 1e-6 && Math.abs(bb.getCenterX()) < 1e-6,
+                "square is 1 by 1, centred");
+        AlcRecipe sw = AlcRecipes.get("Swath");
+        need(sw != null && AlcRecipes.isBuiltIn("Swath"), "Swath is a built-in");
+        if (sw != null) {
+            need(sw.layers.length == 1 && "stamps".equals(sw.layers[0].type) && "bar".equals(sw.layers[0].shape)
+                    && "tint".equals(sw.layers[0].colour), "Swath: one layer of bars coloured by Tint");
+            need(sw.get("L1.size") == 120 && sw.get("L1.tint") == 100, "Swath size 120, Tint 100");
+            for (String k : new String[]{"L1.size", "L1.tint"}) {
+                java.util.List<AlcRecipe.Wire> ws = sw.wiresFor(k);
+                boolean ink = false, liv = false, level = ws.size() == 2;
+                for (AlcRecipe.Wire ww : ws) {
+                    ink |= !ww.live;
+                    liv |= ww.live;
+                    level &= "Level".equals(ww.source);
+                }
+                need(ink && liv && level, k + ": Level drawn in, and Level breathing");
+            }
+        }
+        // the six built-ins from before read the same (only new Tint lines are added)
+        String[] old = new String(Files.readAllBytes(new File("tools/tests/org/alchemy/core/recipe-builtins-v1.txt").toPath()),
+                "ISO-8859-1").split("====\n");
+        String[] six = {"Ribbon", "Neon Lines", "Dot Trail", "Confetti", "Ink Brush", "Garland"};
+        for (int i = 0; i < six.length; i++) {
+            String now = AlcRecipe.parse(old[i]).write().replaceAll("(?m)^L\\d\\.tint = 0\n", "");
+            need(now.equals(old[i]), six[i] + " reads the same as before");
+        }
+
         System.out.println(fails == 0 ? "RecipeCheck OK" : "RecipeCheck FAILED " + fails);
         System.exit(fails == 0 ? 0 : 1);
     }

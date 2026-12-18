@@ -1,0 +1,100 @@
+# Kinseam Brush Lab recipe
+name = Ribbon
+path.smooth = 20
+path.jitter = 0
+path.wave = 0
+path.wavelength = 80
+path.taper = 30
+layer = ribbon
+L1.colour = mine
+L1.width = 12
+L1.opacity = 255
+wire = L1.width <- Pressure, ease out, 0.3 .. 1.2, ink
+wire = L1.width <- Beat, straight, 1 .. 1.6, live, decay 250
+====
+# Kinseam Brush Lab recipe
+name = Neon Lines
+path.smooth = 40
+path.jitter = 0
+path.wave = 12
+path.wavelength = 120
+path.taper = 0
+layer = lines
+L1.colour = across
+L1.count = 5
+L1.gap = 6
+L1.width = 2
+L1.opacity = 255
+wire = path.wave <- Bass, straight, 0 .. 1.5, live, decay 200
+wire = L1.gap <- Highs, smooth, 0.8 .. 1.6, live, decay 300
+====
+# Kinseam Brush Lab recipe
+name = Dot Trail
+path.smooth = 30
+path.jitter = 0
+path.wave = 0
+path.wavelength = 80
+path.taper = 0
+layer = dots
+L1.colour = along
+L1.spacing = 14
+L1.size = 5
+L1.scatter = 4
+L1.opacity = 255
+wire = L1.size <- Kick, straight, 1 .. 2.5, live, decay 200
+wire = L1.scatter <- Random, straight, 0 .. 1.5, ink
+====
+# Kinseam Brush Lab recipe
+name = Confetti
+path.smooth = 0
+path.jitter = 0
+path.wave = 0
+path.wavelength = 80
+path.taper = 0
+layer = stamps
+L1.colour = spectrum
+L1.shape = star
+L1.spacing = 20
+L1.size = 10
+L1.scatter = 24
+L1.spin = 360
+L1.opacity = 255
+wire = L1.size <- Hat, straight, 1 .. 1.8, live, decay 150
+wire = L1.size <- Random, straight, 0.5 .. 1.3, ink
+====
+# Kinseam Brush Lab recipe
+name = Ink Brush
+path.smooth = 30
+path.jitter = 1
+path.wave = 0
+path.wavelength = 80
+path.taper = 60
+layer = ribbon
+L1.colour = mine
+L1.width = 12
+L1.opacity = 255
+wire = L1.width <- Speed, invert, 0.3 .. 1.4, ink
+wire = L1.width <- Pressure, straight, 0.4 .. 1.2, ink
+====
+# Kinseam Brush Lab recipe
+name = Garland
+path.smooth = 50
+path.jitter = 0
+path.wave = 10
+path.wavelength = 60
+path.taper = 0
+layer = ribbon
+L1.colour = second
+L1.width = 2
+L1.opacity = 255
+layer = stamps
+L2.colour = across
+L2.shape = diamond
+L2.spacing = 26
+L2.size = 9
+L2.scatter = 0
+L2.spin = 0
+L2.opacity = 255
+wire = L2.size <- Wave 1 beat, smooth, 0.7 .. 1.3, live
+wire = path.wave <- Level, straight, 0.5 .. 1.5, live, decay 400
+====

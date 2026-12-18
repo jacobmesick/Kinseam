@@ -200,6 +200,15 @@ public final class AlcStamps {
         return l;
     }
 
+    /** The Brush Lab's shapes, in AlcRecipe.STAMPS order: the built-ins, then bar and square */
+    public static List<GeneralPath> labShapes() {
+        List<GeneralPath> l = builtIn();
+        // bar: thin along the stroke (x), long across it (y) - overlapping bars build a swath
+        l.add(new GeneralPath(new java.awt.geom.Rectangle2D.Double(-1 / 6.0, -0.5, 1 / 3.0, 1)));
+        l.add(new GeneralPath(new java.awt.geom.Rectangle2D.Double(-0.5, -0.5, 1, 1)));
+        return l;
+    }
+
     private static GeneralPath star(int points, double outer, double inner) {
         GeneralPath p = new GeneralPath();
         for (int i = 0; i < points * 2; i++) {

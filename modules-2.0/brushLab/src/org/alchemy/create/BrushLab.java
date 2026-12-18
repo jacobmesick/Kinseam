@@ -456,7 +456,7 @@ public class BrushLab extends AlcModule implements AlcConstants {
         if (shape.startsWith("file:")) {
             l = AlcStamps.get(shape.substring(5));
         } else {
-            l = AlcStamps.builtIn();
+            l = AlcStamps.labShapes();
             int i = Math.max(0, AlcRecipe.indexOf(AlcRecipe.STAMPS, shape));
             l = l.subList(Math.min(i, l.size() - 1), Math.min(i, l.size() - 1) + 1);
         }
