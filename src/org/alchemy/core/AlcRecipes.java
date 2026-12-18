@@ -1,0 +1,212 @@
+/*
+ *  This file is part of the Alchemy project - http://al.chemy.org
+ *  Kinseam fork - Brush Lab
+ *
+ *  This program is free software: you can redistribute it and/or modify
+ *  it under the terms of the GNU General Public License as published by
+ *  the Free Software Foundation, either version 3 of the License, or
+ *  (at your option) any later version.
+ */
+package org.alchemy.core;
+
+import java.io.File;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.CopyOnWriteArrayList;
+
+/**
+ * The Brush Lab's recipes: six built in, plus every .brush file in the Brushes folder (a file
+ * with a built-in's name replaces it). Also which recipe the brush draws with, and the Lab
+ * window's unsaved working copy.
+ */
+public final class AlcRecipes {
+
+    private static final Map<String, String> BUILT_IN = new LinkedHashMap<String, String>();
+    private static final List<Runnable> LISTENERS = new CopyOnWriteArrayList<Runnable>();
+    private static String current = "Ribbon";
+    private static AlcRecipe working;
+
+    static {
+        BUILT_IN.put("Ribbon", "name = Ribbon\npath.taper = 30\npath.smooth = 20\n"
+                + "layer = ribbon\nL1.width = 12\n"
+                + "wire = L1.width <- Pressure, ease out, 0.3 .. 1.2, ink\n"
+                + "wire = L1.width <- Beat, straight, 1 .. 1.6, live, decay 250\n");
+        BUILT_IN.put("Neon Lines", "name = Neon Lines\npath.smooth = 40\npath.wave = 12\npath.wavelength = 120\n"
+                + "layer = lines\nL1.count = 5\nL1.gap = 6\nL1.width = 2\nL1.colour = across\n"
+                + "wire = path.wave <- Bass, straight, 0 .. 1.5, live, decay 200\n"
+                + "wire = L1.gap <- Highs, smooth, 0.8 .. 1.6, live, decay 300\n");
+        BUILT_IN.put("Dot Trail", "name = Dot Trail\npath.smooth = 30\n"
+                + "layer = dots\nL1.spacing = 14\nL1.size = 5\nL1.scatter = 4\nL1.colour = along\n"
+                + "wire = L1.size <- Kick, straight, 1 .. 2.5, live, decay 200\n"
+                + "wire = L1.scatter <- Random, straight, 0 .. 1.5, ink\n");
+        BUILT_IN.put("Confetti", "name = Confetti\n"
+                + "layer = stamps\nL1.shape = star\nL1.spacing = 20\nL1.size = 10\nL1.scatter = 24\nL1.spin = 360\nL1.colour = spectrum\n"
+                + "wire = L1.size <- Hat, straight, 1 .. 1.8, live, decay 150\n"
+                + "wire = L1.size <- Random, straight, 0.5 .. 1.3, ink\n");
+        BUILT_IN.put("Ink Brush", "name = Ink Brush\npath.smooth = 30\npath.jitter = 1\npath.taper = 60\n"
+                + "layer = ribbon\nL1.width = 8\n"
+                + "wire = L1.width <- Speed, invert, 0.3 .. 1.4, ink\n"
+                + "wire = L1.width <- Pressure, straight, 0.4 .. 1.2, ink\n");
+        BUILT_IN.put("Garland", "name = Garland\npath.smooth = 50\npath.wave = 10\npath.wavelength = 60\n"
+                + "layer = ribbon\nL1.width = 2\nL1.colour = second\n"
+                + "layer = stamps\nL2.shape = diamond\nL2.spacing = 26\nL2.size = 9\nL2.colour = across\n"
+                + "wire = L2.size <- Wave 1 beat, smooth, 0.7 .. 1.3, live\n"
+                + "wire = path.wave <- Level, straight, 0.5 .. 1.5, live, decay 400\n");
+    }
+
+    private AlcRecipes() {
+    }
+
+    public static File folder() {
+        return new File(System.getProperty("kinseam.brushesDir", "Brushes"));
+    }
+
+    private static File fileFor(String name) {
+        return new File(folder(), safe(name) + ".brush");
+    }
+
+    static String safe(String name) {
+        String s = name.replaceAll("[\\\\/:*?\"<>|\\p{Cntrl}]", "-").trim();
+        if (s.length() > 60) {
+            s = s.substring(0, 60);
+        }
+        return s.length() == 0 ? "Untitled" : s;
+    }
+
+    private static List<File> files() {
+        File[] fs = folder().listFiles();
+        List<File> out = new ArrayList<File>();
+        if (fs != null) {
+            for (File f : fs) {
+                if (f.isFile() && f.getName().toLowerCase(java.util.Locale.ROOT).endsWith(".brush")) {
+                    out.add(f);
+                }
+            }
+        }
+        return out;
+    }
+
+    private static String stem(File f) {
+        String n = f.getName();
+        return n.substring(0, n.length() - ".brush".length());
+    }
+
+    /** Built-ins first (in order), then the files, A to Z */
+    public static List<String> names() {
+        List<String> out = new ArrayList<String>(BUILT_IN.keySet());
+        List<String> mine = new ArrayList<String>();
+        for (File f : files()) {
+            String n = stem(f);
+            if (!out.contains(n) && !mine.contains(n)) {
+                mine.add(n);
+            }
+        }
+        Collections.sort(mine, String.CASE_INSENSITIVE_ORDER);
+        out.addAll(mine);
+        return out;
+    }
+
+    public static boolean isBuiltIn(String name) {
+        return BUILT_IN.containsKey(name) && !fileFor(name).isFile();
+    }
+
+    /** Is there a built-in of this name (even if a file replaces it)? */
+    public static boolean hasBuiltIn(String name) {
+        return BUILT_IN.containsKey(name);
+    }
+
+    /** A copy of the recipe (safe to change), or null if there's none of that name */
+    public static AlcRecipe get(String name) {
+        if (name == null) {
+            return null;
+        }
+        File f = fileFor(name);
+        if (f.isFile()) {
+            try {
+                AlcRecipe r = AlcRecipe.parse(new String(Files.readAllBytes(f.toPath()), StandardCharsets.UTF_8));
+                r.name = name;
+                return r;
+            } catch (Exception ex) {
+                System.err.println("Brush Lab: couldn't read " + f + " - " + ex);
+            }
+        }
+        String t = BUILT_IN.get(name);
+        return t == null ? null : AlcRecipe.parse(t);
+    }
+
+    public static void save(AlcRecipe r) throws java.io.IOException {
+        r.name = safe(r.name);
+        File dir = folder();
+        if (!dir.isDirectory() && !dir.mkdirs()) {
+            throw new java.io.IOException("Couldn't make the folder " + dir);
+        }
+        Files.write(fileFor(r.name).toPath(), r.write().getBytes(StandardCharsets.UTF_8));
+        changed();
+    }
+
+    /** Delete a saved recipe (a built-in comes back if the file replaced one) */
+    public static boolean delete(String name) {
+        File f = fileFor(name);
+        boolean ok = f.isFile() && f.delete();
+        if (ok) {
+            if (name.equals(current) && !BUILT_IN.containsKey(name)) {
+                current = names().get(0);
+            }
+            changed();
+        }
+        return ok;
+    }
+
+    /** The recipe the brush draws with */
+    public static String current() {
+        return current;
+    }
+
+    public static void setCurrent(String name) {
+        if (name != null && !name.equals(current) && names().contains(name)) {
+            current = name;
+            if (working != null && !working.name.equals(name)) {
+                working = null;
+            }
+            changed();
+        }
+    }
+
+    /** The Lab window's unsaved copy of the current recipe (null when there is none) */
+    public static void setWorking(AlcRecipe r) {
+        working = r;
+        changed();
+    }
+
+    /** What a new stroke draws with: the Lab's unsaved copy if it has one, else the saved recipe */
+    public static AlcRecipe forDrawing() {
+        if (working != null && working.name.equals(current)) {
+            return working.copy();
+        }
+        AlcRecipe r = get(current);
+        if (r == null) {
+            current = names().get(0);
+            r = get(current);
+        }
+        return r;
+    }
+
+    public static void addListener(Runnable r) {
+        LISTENERS.add(r);
+    }
+
+    static void changed() {
+        for (Runnable r : LISTENERS) {
+            try {
+                r.run();
+            } catch (RuntimeException ex) {
+                ex.printStackTrace();
+            }
+        }
+    }
+}
