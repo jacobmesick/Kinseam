@@ -154,6 +154,17 @@ public final class McpTools {
         tool("brush_presets", "Brush presets", false, false,
                 "A brush's saved presets: list, load, save (the brush's current settings) or delete. Defaults to the current brush.",
                 "{\"action\":{\"type\":\"string\",\"enum\":[\"list\",\"load\",\"save\",\"delete\"]},\"brush\":{\"type\":\"string\"},\"name\":{\"type\":\"string\"}}", "action");
+        tool("brush_lab", "Brush Lab recipes", false, false,
+                "Recipes for the Brush Lab brush (vector layers: ribbon, lines, dots, stamps; wires tie settings to the pen, the music, time or chance). "
+                + "list: every recipe. get: a recipe's text. save: write a recipe from text (name overrides the text's name). delete: a saved recipe "
+                + "(built-ins can't be deleted). use: select the Brush Lab brush with that recipe. open: show the Brush Lab window. "
+                + "Recipe text, one setting per line: name = X; path.smooth|jitter|wave|wavelength|taper = n; layer = ribbon|lines|dots|stamps (starts L1, L2... up to 4); "
+                + "Ln.colour = mine|second|across|along|spectrum|palette:<name>; Ln.shape = star|circle|triangle|diamond|spark|file:<shapes file> (stamps); "
+                + "Ln.width|count|gap|spacing|size|scatter|spin|opacity = n; wire = <setting> <- <source>, <straight|ease in|ease out|smooth|step|invert>, <from> .. <to>, <ink|live>[, decay <ms>] "
+                + "(two wires per setting; the wire multiplies the setting by from..to as the source goes 0..1). Sources: Pressure, Speed, Tilt, Along, "
+                + "Beat, Level, Bass, Kick, Snare, Hat, Highs, Bright, Change, Wave 1 beat, Wave 1 bar, Wave 4 bars, Wave 16 bars, Build, Drop, Breakdown, Age, Random, Noise.",
+                "{\"action\":{\"type\":\"string\",\"enum\":[\"list\",\"get\",\"save\",\"delete\",\"use\",\"open\"]},\"name\":{\"type\":\"string\"},"
+                + "\"text\":{\"type\":\"string\",\"description\":\"Recipe text (save)\"}}", "action");
         tool("list_menu", "List menu commands", true, false,
                 "Every menu command in Kinseam's menu bar as a path like \"View/Background Image: Only on My Screen\", with whether it is on (for checkboxes) and enabled.",
                 "{\"filter\":{\"type\":\"string\"}}");

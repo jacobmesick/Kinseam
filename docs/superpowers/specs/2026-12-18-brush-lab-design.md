@@ -3,7 +3,8 @@
 Status: **draft 2, nothing built.** Jacob's ruling (Dec 18): **strictly vector (SVG) as much as
 we can, because vector keeps the content apart from the musical reactivity.** Inkwire (Jacob's
 Black Ink node patcher) was reviewed: its ideas carry over, its pixel-shader output does not.
-Jacob (Dec 18): **list for v1, name "Brush Lab"**. Design approved.
+Jacob (Dec 18): **list for v1, name "Brush Lab"**. Design approved. **v1 built** (plan:
+`docs/superpowers/plans/2026-12-18-brush-lab.md`); one brush with a Recipe list for now (see the plan's Ruling R1).
 
 ## 1. What we learned from Black Ink (public sources only)
 

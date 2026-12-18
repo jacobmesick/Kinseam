@@ -326,6 +326,27 @@ wave on every band (1800 px/s from the stroke's start); Flip is the share of til
 stroke 1.5 ms, 8 strokes 5.3 ms, 12 strokes (3500 tiles) 7.2 ms, all 59-60 fps; one stroke
 under Kaleidoscope 6 5.5 ms. Silence: still moving, bounds moved 0.1%.
 
+## Brush Lab (2026-12-18)
+
+Design: `docs/superpowers/specs/2026-12-18-brush-lab-design.md` (vector only: a stroke keeps its
+content - points with pressure, speed, tilt and time, a seed, colours, Ink samples and a copy of
+the recipe from pen-down - and Live wires are applied each frame, never baked). Plan:
+`docs/superpowers/plans/2026-12-18-brush-lab.md`. Core: `AlcRecipe` (model + text format; parse
+never throws, clamps, drops a 5th layer and a 3rd wire per setting), `AlcRecipes` (six built-ins
++ `Brushes/*.brush`, a file overrides the built-in of its name; current recipe; the Lab's unsaved
+working copy, used by the next stroke), `AlcLab` (wire shapes, `mult = from + (to-from)*shape(f)`,
+hit envelope, value noise, path smooth/jitter/wave, taper, ribbon/lines/marks/stamps geometry;
+`music()` reads `AlcModulation.signal` + sections), `AlcBrushLabWindow` (Session > Brush Lab...),
+MCP `brush_lab` (list/get/save/delete/use/open). Module `modules-2.0/brushLab`: points every
+2 px (4000 a stroke), per layer 8 shape slots (lines, or colour steps for marks), 1500 marks a
+layer, a frame budget of 30000 marks across strokes (strokes past it keep last frame's shapes,
+the start rotates each frame); settings that vary along the stroke (width, size, scatter,
+jitter, wave) take per-point wires, the others are read at the stroke's middle. Size scales
+the length settings; Reaction scales Live music/time/chance wires (`1 + (mult-1)*Reaction`).
+Undo/Clear/Freeze like Vine. One brush with a Recipe list rather than one brush per recipe:
+brushes are plugins indexed by position across MIDI maps, presets, Songs and Scenes. Measured:
+a dozen Neon Lines strokes 60 fps on the CPU path in Xvfb (tools/tests/brushlab.sh).
+
 ## Vine (2026-12-18, round 3)
 
 `modules-2.0/vine`. The stroke is resampled to a point every 3 px (4000 a stroke at most) with

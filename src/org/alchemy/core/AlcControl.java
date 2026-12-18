@@ -341,6 +341,8 @@ public final class AlcControl {
             return text(canvasFile(a));
         } else if (tool.equals("brush_presets")) {
             return text(presets(a));
+        } else if (tool.equals("brush_lab")) {
+            return text(brushLab(a));
         } else if (tool.equals("list_menu")) {
             return text(menu(opt(a, "filter")));
         } else if (tool.equals("run_menu")) {
@@ -379,6 +381,50 @@ public final class AlcControl {
     }
 
     // ------------------------------------------------------------ argument helpers
+
+    /** brush_lab: the Brush Lab brush's recipes */
+    private static String brushLab(Map<String, Object> a) throws Exception {
+        String action = str(a, "action", null), name = opt(a, "name");
+        if (action.equals("list")) {
+            StringBuilder b = new StringBuilder("Brush Lab recipes (current: " + AlcRecipes.current() + "):");
+            for (String n : AlcRecipes.names()) {
+                b.append("\n- ").append(n).append(AlcRecipes.isBuiltIn(n) ? " (built in)" : AlcRecipes.hasBuiltIn(n) ? " (your version of a built-in)" : "");
+            }
+            return b.toString();
+        } else if (action.equals("open")) {
+            AlcBrushLabWindow.open();
+            return "Opened the Brush Lab window on " + AlcRecipes.current() + ".";
+        } else if (action.equals("save")) {
+            AlcRecipe r = AlcRecipe.parse(str(a, "text", null));
+            if (name != null) {
+                r.name = name;
+            }
+            AlcRecipes.save(r);
+            return "Saved " + r.name + " (" + r.layers.length + (r.layers.length == 1 ? " layer, " : " layers, ") + r.wires.size()
+                    + (r.wires.size() == 1 ? " wire)" : " wires)") + " to " + new java.io.File(AlcRecipes.folder(), r.name + ".brush").getPath() + ".";
+        }
+        if (name == null) {
+            throw new Oops("Missing \"name\".");
+        }
+        if (!AlcRecipes.names().contains(name)) {
+            throw new Oops("There's no recipe called " + name + ". brush_lab list shows them.");
+        }
+        if (action.equals("get")) {
+            return AlcRecipes.get(name).write();
+        } else if (action.equals("delete")) {
+            if (AlcRecipes.isBuiltIn(name)) {
+                throw new Oops(name + " is built in and can't be deleted.");
+            }
+            AlcRecipes.delete(name);
+            return "Deleted " + name + (AlcRecipes.hasBuiltIn(name) ? " (the built-in " + name + " is back)." : ".");
+        } else if (action.equals("use")) {
+            int i = find(Alchemy.plugins.creates, "Brush Lab", "brush");
+            Alchemy.toolBar.selectCreate(i);
+            AlcRecipes.setCurrent(name);
+            return "Brush: Brush Lab, recipe " + name + ".";
+        }
+        throw new Oops("Unknown action " + action + ": use list, get, save, delete, use or open.");
+    }
 
     static String str(Map<String, Object> a, String k, String def) {
         Object v = a.get(k);

@@ -242,6 +242,7 @@ New brushes are listed against the families they join, so the gaps show. ✅ = e
 | **Geometric / minimal** | ✅ Circuit Trace, Voronoi Shatter, Spin Shapes, Frequency Comb, Mirror/Kaleidoscope, Texture Fill, Moiré, Tessellation, Harmonic Lattice | |
 | **Light** | ✅ Lightning, Glitter, Christmas Lights, Oscilloscope Ribbon, Gradient Trail, Harmonic Stipple, Light Painting | |
 | **Glitch** | ✅ Chromatic Aberration (affect), Transient Stamp, GPU Feedback, Vector Glitch (affect) | |
+| **Make your own** | ✅ Brush Lab v1 (recipes: layers of ribbons, lines, dots, stamps; wires from pen, music, time, chance) | Brush Lab v2: Copies and Sparks layers, stamps you draw, formulas, a node view of the wires, recipes as their own brushes in the list |
 
 Already built, so dropped from the brainstorm's list: Oscilloscope Ribbon, Kaleidoscope,
 Watercolor (Ink Bleed), Chromatic Shift (Chromatic Aberration), branching lightning.

@@ -112,6 +112,15 @@ computer can connect. The installer sets it up for Claude Desktop. See [MCP.md](
     On a drop, petals (and with a high Shed, some leaves) come off and drift down, then grow back. In a
     breakdown it droops a little; in silence it wilts, leaves hanging and turning brown, and comes back to
     life with the music (Colours, Size, Leaves, Flowers, Grow, Shed, Wilt)
+  - **Brush Lab**: draws with a recipe you make yourself in the Brush Lab window (**Session > Brush
+    Lab...** or the brush's **Edit...**). A recipe is up to four layers of vector marks along the stroke
+    (a ribbon, 1-8 lines, dots, or stamps of any shape, including SVGs from the shapes folder), a path
+    that can be smoothed, shaken, waved and tapered, and colour rules. Any setting can have two **wires**
+    from the pen (pressure, speed, tilt, along the stroke), the music (bass, kick, hats, the tempo waves,
+    build, drop, breakdown...), time or chance. **Ink** wires are decided as you draw; **Live** wires
+    keep moving the stroke with the music. Recipes are small text files in the `Brushes` folder, easy
+    to share. Six come built in: Ribbon, Neon Lines, Dot Trail, Confetti, Ink Brush, Garland (Recipe,
+    Size, Reaction)
   - **Harmonic Lattice**: the stroke lays down a lattice of points (Triangles or Squares) joined by
     strings, and every string vibrates in a standing wave pinned at its ends. The note being played picks
     the harmonic - a low note bows each string once, a high note makes several humps (with no clear note

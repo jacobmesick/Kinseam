@@ -14,38 +14,42 @@ Every brush drawing the same three strokes (a wave, a circle and a spiral) in th
 |---|---|---|
 | ![Roots](manual/brushes/roots.jpg) | ![Tessellation](manual/brushes/tessellation.jpg) | ![Transient Stamp](manual/brushes/transient-stamp.jpg) |
 
-| Inchworm | Moire | Oscilloscope Ribbon |
+| Inchworm | Brush Lab | Moire |
 |---|---|---|
-| ![Inchworm](manual/brushes/inchworm.jpg) | ![Moire](manual/brushes/moire.jpg) | ![Oscilloscope Ribbon](manual/brushes/oscilloscope-ribbon.jpg) |
+| ![Inchworm](manual/brushes/inchworm.jpg) | ![Brush Lab](manual/brushes/brush-lab.jpg) | ![Moire](manual/brushes/moire.jpg) |
 
-| Waveform Calligraphy | Particle Burst | Christmas Lights |
+| Oscilloscope Ribbon | Waveform Calligraphy | Particle Burst |
 |---|---|---|
-| ![Waveform Calligraphy](manual/brushes/waveform-calligraphy.jpg) | ![Particle Burst](manual/brushes/particle-burst.jpg) | ![Christmas Lights](manual/brushes/christmas-lights.jpg) |
+| ![Oscilloscope Ribbon](manual/brushes/oscilloscope-ribbon.jpg) | ![Waveform Calligraphy](manual/brushes/waveform-calligraphy.jpg) | ![Particle Burst](manual/brushes/particle-burst.jpg) |
 
-| MIDI Brush | Harmonic Smoke | Voronoi Shatter |
+| Christmas Lights | MIDI Brush | Harmonic Smoke |
 |---|---|---|
-| ![MIDI Brush](manual/brushes/midi-brush.jpg) | ![Harmonic Smoke](manual/brushes/harmonic-smoke.jpg) | ![Voronoi Shatter](manual/brushes/voronoi-shatter.jpg) |
+| ![Christmas Lights](manual/brushes/christmas-lights.jpg) | ![MIDI Brush](manual/brushes/midi-brush.jpg) | ![Harmonic Smoke](manual/brushes/harmonic-smoke.jpg) |
 
-| Perlin Flow | Frequency Comb | Smoke Drift |
+| Voronoi Shatter | Perlin Flow | Frequency Comb |
 |---|---|---|
-| ![Perlin Flow](manual/brushes/perlin-flow.jpg) | ![Frequency Comb](manual/brushes/frequency-comb.jpg) | ![Smoke Drift](manual/brushes/smoke-drift.jpg) |
+| ![Voronoi Shatter](manual/brushes/voronoi-shatter.jpg) | ![Perlin Flow](manual/brushes/perlin-flow.jpg) | ![Frequency Comb](manual/brushes/frequency-comb.jpg) |
 
-| Texture Fill | Circuit Trace | Light Painting |
+| Smoke Drift | Texture Fill | Circuit Trace |
 |---|---|---|
-| ![Texture Fill](manual/brushes/texture-fill.jpg) | ![Circuit Trace](manual/brushes/circuit-trace.jpg) | ![Light Painting](manual/brushes/light-painting.jpg) |
+| ![Smoke Drift](manual/brushes/smoke-drift.jpg) | ![Texture Fill](manual/brushes/texture-fill.jpg) | ![Circuit Trace](manual/brushes/circuit-trace.jpg) |
 
-| Stipple and Grain | Gradient Trail | Ink Bleed |
+| Light Painting | Stipple and Grain | Gradient Trail |
 |---|---|---|
-| ![Stipple and Grain](manual/brushes/stipple-and-grain.jpg) | ![Gradient Trail](manual/brushes/gradient-trail.jpg) | ![Ink Bleed](manual/brushes/ink-bleed.jpg) |
+| ![Light Painting](manual/brushes/light-painting.jpg) | ![Stipple and Grain](manual/brushes/stipple-and-grain.jpg) | ![Gradient Trail](manual/brushes/gradient-trail.jpg) |
 
-| Silk Ribbon | Harmonic Lattice | Lightning |
+| Ink Bleed | Silk Ribbon | Harmonic Lattice |
 |---|---|---|
-| ![Silk Ribbon](manual/brushes/silk-ribbon.jpg) | ![Harmonic Lattice](manual/brushes/harmonic-lattice.jpg) | ![Lightning](manual/brushes/lightning.jpg) |
+| ![Ink Bleed](manual/brushes/ink-bleed.jpg) | ![Silk Ribbon](manual/brushes/silk-ribbon.jpg) | ![Harmonic Lattice](manual/brushes/harmonic-lattice.jpg) |
 
-| Frequency Bloom | Spin Shapes | Vine |
+| Lightning | Frequency Bloom | Spin Shapes |
 |---|---|---|
-| ![Frequency Bloom](manual/brushes/frequency-bloom.jpg) | ![Spin Shapes](manual/brushes/spin-shapes.jpg) | ![Vine](manual/brushes/vine.jpg) |
+| ![Lightning](manual/brushes/lightning.jpg) | ![Frequency Bloom](manual/brushes/frequency-bloom.jpg) | ![Spin Shapes](manual/brushes/spin-shapes.jpg) |
 
-| Frost | Mycelium | Storm Clouds |
+| Vine | Frost | Mycelium |
 |---|---|---|
-| ![Frost](manual/brushes/frost.jpg) | ![Mycelium](manual/brushes/mycelium.jpg) | ![Storm Clouds](manual/brushes/storm-clouds.jpg) |
+| ![Vine](manual/brushes/vine.jpg) | ![Frost](manual/brushes/frost.jpg) | ![Mycelium](manual/brushes/mycelium.jpg) |
+
+| Storm Clouds |
+|---|
+| ![Storm Clouds](manual/brushes/storm-clouds.jpg) |

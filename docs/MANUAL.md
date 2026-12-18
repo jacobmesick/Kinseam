@@ -147,6 +147,7 @@ A **brush** decides what a stroke becomes. Kinseam comes with dozens. A few to s
 | Frost | Ice crystals grow out of the stroke |
 | Frequency Bloom | Flowers whose rings of petals open with the bass, mids and highs |
 | Vine | A vine grows along the stroke; flowers open as the music builds, petals fall on the drop, it wilts in silence |
+| Brush Lab | Draws with a recipe you make yourself (see *Making your own brushes* below) |
 | Harmonic Lattice | A lattice of strings that vibrate in the harmonic of the note being played |
 | Waveform Calligraphy | Broad-nib ink that records the music into its edges as you write |
 | Light Painting | A long-exposure photo of a moving light |
@@ -162,6 +163,34 @@ The [README](../README.md#what-kinseam-adds-to-alchemy) describes every one, and
   while you draw. Right-click any slider to *Learn MIDI* or *Modulate* it (chapters 6 and 9).
 - **Presets** (in the Brushes panel) save a brush's settings under a name, so you can get back to
   a look you like.
+
+### Making your own brushes: the Brush Lab
+
+Pick the **Brush Lab** brush and choose a **Recipe** (six come built in), or press **Edit...** (also
+**Session > Brush Lab...**) to open the Brush Lab window and make your own. Keep the window open and
+draw on the canvas: every change is used by your next stroke.
+
+- **Path** shapes the line before anything goes on it: **Smooth**, **Jitter** (a shake), **Wave**
+  and **Wave length**, **Taper** (thin ends).
+- **Layers** (up to four) are what the stroke lays down: a **ribbon**, **lines** (1-8 side by
+  side), **dots**, or **stamps** (a star, circle, triangle, diamond, spark, or any SVG or PDF you
+  added with *Add Shapes*). Each layer has a **Colour** rule: *mine*, *second*, *across* (centre to
+  edge, or your two colours in turn), *along* (start to end), *spectrum* or a *palette*.
+- **+ wire** ties a setting to something that moves it: the pen (**Pressure**, **Speed**, **Tilt**,
+  **Along** the stroke), the music (**Bass**, **Kick**, **Hat**, **Level**, the tempo **Waves**,
+  **Build**, **Drop**, **Breakdown**...), **Age**, or chance (**Random**, **Noise**). The wire
+  multiplies the setting by a number between **x** (input at 0) and **to** (input at 1). Two wires
+  per setting at most.
+- A wire that is **Live** keeps moving the stroke with the music after you draw; one that isn't
+  (**Ink**) is decided as you draw and then stays. **fall ms** makes a hit (a kick) fall away
+  smoothly.
+- **Save** keeps the recipe as a small text file in the **Brushes** folder, next to Songs and
+  Scenes. Send the file to a friend and it shows up in their Recipe list. Saving a built-in keeps
+  your version; **Delete** brings the original back.
+- On the brush itself, **Size** scales the whole recipe and **Reaction** turns all its Live wires
+  up or down (0 holds every stroke still). Both work with MIDI, Modulation, presets and Scenes.
+
+Everything the Brush Lab draws is vector shapes, so it exports cleanly to SVG and PDF.
 
 An **Affect** changes the strokes of every brush. Turn them on with Ctrl and their number key
 (listed in **Settings > Keyboard Shortcuts...**) or from the old brush list (right-click the
@@ -366,7 +395,8 @@ Mac install it with Homebrew (`brew install ffmpeg`).
 Kinseam has a built-in MCP server, so Claude (in Claude Desktop) can pick brushes, draw, change
 settings, run effects and Motion, record and play songs, read the music, and look at the result.
 Ask things like *"set up a slow whirlpool that breathes every 4 bars"* or *"make three scenes for
-a techno set and learn pads 1-3 for them"*.
+a techno set and learn pads 1-3 for them"*. Claude can also write Brush Lab recipes: *"make me a
+Brush Lab brush of three neon lines that spread apart on the hats"*.
 
 - The Windows installer sets it up. On the Mac, see [MCP.md](../MCP.md).
 - Only programs on your own computer can connect.
