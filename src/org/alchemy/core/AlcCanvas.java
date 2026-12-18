@@ -262,9 +262,15 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
         vectorCanvas = new VectorCanvas();
 
         if (!sandbox) {
-            pm = new PenManager(this);
-            pm.pen.addListener(this);
-            pm.pen.setFrequencyLater(200);
+            // Pen tablets are optional: without the JPen library for this system the mouse still draws.
+            try {
+                pm = new PenManager(this);
+                pm.pen.addListener(this);
+                pm.pen.setFrequencyLater(200);
+            } catch (Throwable t) {
+                pm = null;
+                System.err.println("Kinseam: no pen tablet support here (" + t + "); the mouse still draws");
+            }
         }
 
         this.setCursor(CURSOR_CROSS);

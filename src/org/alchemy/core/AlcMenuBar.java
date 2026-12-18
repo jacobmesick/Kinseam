@@ -406,7 +406,7 @@ class AlcMenuBar extends JMenuBar implements AlcConstants {
             }
         });
         privateImageItem.setup("Background Image: Only on My Screen");
-        privateImageItem.setToolTipText("On: the background image is just for you (tracing, reference) - Spout sends your strokes without it");
+        privateImageItem.setToolTipText("On: the background image is just for you (tracing, reference) - " + AlcSpout.outputName() + " sends your strokes without it");
         privateImageItem.setState(Alchemy.canvas == null || Alchemy.canvas.isImagePrivate());
 
 
@@ -948,6 +948,16 @@ class AlcMenuBar extends JMenuBar implements AlcConstants {
         updateItem.setup("Install update and restart...");
         updateItem.setToolTipText("Install the new files in Kinseam's update folder: Kinseam closes, updates and opens again");
         helpMenu.add(updateItem);
+        // Kinseam: what works on this computer, in one report to copy and send
+        AlcMenuItem selfTestItem = new AlcMenuItem(new AbstractAction() {
+
+            public void actionPerformed(ActionEvent e) {
+                AlcSelfTest.showDialog();
+            }
+        });
+        selfTestItem.setup("Kinseam Self-Test...");
+        selfTestItem.setToolTipText("Check the graphics card, Spout or Syphon, NDI, music input and MIDI, and show a report to copy and send");
+        helpMenu.add(selfTestItem);
         AlcMenuItem restartKinseamItem = new AlcMenuItem(new AbstractAction() {
 
             public void actionPerformed(ActionEvent e) {

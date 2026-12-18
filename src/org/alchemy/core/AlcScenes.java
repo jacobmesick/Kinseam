@@ -67,6 +67,8 @@ public final class AlcScenes {
         public final Map<String, String> values = new LinkedHashMap<String, String>();
         /** echo brushes: "on|off;brush,delay,dx,dy;brush,delay,dx,dy" (null in older files: echoes are left alone) */
         public String echoes;
+        /** Motion: AlcMotionMath.Settings line (null in older files: Motion is left alone) */
+        public String motion;
         /** slider key -> "source|depth|smooth" */
         public final Map<String, String> mods = new LinkedHashMap<String, String>();
     }
@@ -121,6 +123,9 @@ public final class AlcScenes {
             if (s.echoes != null) {
                 w.write("echoes=" + s.echoes + "\n");
             }
+            if (s.motion != null) {
+                w.write("motion=" + s.motion + "\n");
+            }
             for (Map.Entry<String, String> e : s.values.entrySet()) {
                 w.write("set " + e.getKey() + "=" + e.getValue() + "\n");
             }
@@ -167,6 +172,8 @@ public final class AlcScenes {
                     s.background = AlcControl.color(v);
                 } else if (k.equals("echoes")) {
                     s.echoes = v;
+                } else if (k.equals("motion")) {
+                    s.motion = v;
                 } else if (k.equals("alpha")) {
                     try {
                         s.alpha = Integer.parseInt(v);
@@ -222,6 +229,7 @@ public final class AlcScenes {
                     .append(',').append(sl.dx).append(',').append(sl.dy);
         }
         s.echoes = echo.toString();
+        s.motion = AlcMotion.get().settings().toString();
         for (Map.Entry<String, List<Component>> e : AlcControl.allControls().entrySet()) {
             String key = e.getKey();
             if (!inScope(key, s.brush, s.affects)) {
@@ -524,6 +532,11 @@ public final class AlcScenes {
                         }
                     }
                     ec.setOn(parts[0].equals("on"));
+                }
+                // motion
+                AlcMotionMath.Settings ms = AlcMotionMath.Settings.parse(s.motion);
+                if (ms != null) {
+                    AlcMotion.get().apply(ms);
                 }
                 // modulation: the scene's bindings on, others in its scope off
                 AlcModulation m = AlcModulation.get();

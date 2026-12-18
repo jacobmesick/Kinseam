@@ -351,6 +351,8 @@ public final class AlcControl {
             return text(sets(a));
         } else if (tool.equals("echoes")) {
             return text(echoes(a));
+        } else if (tool.equals("motion")) {
+            return text(motion(a));
         } else if (tool.equals("scenes")) {
             return text(scenes(a));
         } else if (tool.equals("player")) {
@@ -360,6 +362,9 @@ public final class AlcControl {
         } else if (tool.equals("performance")) {
             return text(performance(a));
         } else if (tool.equals("read_log")) {
+            if (str(a, "which", "log").equals("selftest")) {
+                return text(AlcSelfTest.run());
+            }
             return text(readLog(str(a, "which", "log"), (int) num(a, "lines", 80)));
         } else if (tool.equals("show_panel")) {
             return text(showPanel(str(a, "panel", null), bool(a, "show", true)));
@@ -810,6 +815,63 @@ public final class AlcControl {
             ec.setOn(bool(a, "on", false));
         }
         return ec.describe();
+    }
+
+    /** Motion: style, speeds, Breathe and centre; reports every setting */
+    static Object motion(Map<String, Object> a) {
+        AlcMotion mo = AlcMotion.get();
+        AlcMotionMath.Settings s = mo.settings();
+        if (a.get("style") != null) {
+            s.style = pick(AlcMotionMath.STYLES, str(a, "style", ""), "style");
+        }
+        if (a.get("centre") != null) {
+            s.centre = pick(AlcMotionMath.CENTRES, str(a, "centre", ""), "centre");
+        }
+        s.spin = AlcMotionMath.clamp((int) num(a, "spin", s.spin), -100, 100);
+        s.zoom = AlcMotionMath.clamp((int) num(a, "zoom", s.zoom), -100, 100);
+        s.driftX = AlcMotionMath.clamp((int) num(a, "drift_x", s.driftX), -100, 100);
+        s.driftY = AlcMotionMath.clamp((int) num(a, "drift_y", s.driftY), -100, 100);
+        s.react = AlcMotionMath.clamp((int) num(a, "music", s.react), 0, 100);
+        s.kick = AlcMotionMath.clamp((int) num(a, "kick", s.kick), 0, 100);
+        if (a.get("breathe") != null) {
+            int b = (int) num(a, "breathe", 0);
+            if (java.util.Arrays.binarySearch(AlcMotionMath.BREATHE_BARS, b) < 0) {
+                throw new Oops("breathe is 0 (off), 1, 2, 4 or 8 bars");
+            }
+            s.breathe = b;
+        }
+        if (a.get("on") != null) {
+            s.on = bool(a, "on", false);
+        }
+        mo.apply(s);
+        s = mo.settings();
+        Map<String, Object> r = new LinkedHashMap<String, Object>();
+        r.put("on", s.on);
+        r.put("style", AlcMotionMath.STYLES[s.style]);
+        r.put("spin", s.spin);
+        r.put("zoom", s.zoom);
+        r.put("drift_x", s.driftX);
+        r.put("drift_y", s.driftY);
+        r.put("music", s.react);
+        r.put("kick", s.kick);
+        r.put("breathe", s.breathe);
+        r.put("centre", AlcMotionMath.CENTRES[s.centre]);
+        return r;
+    }
+
+    /** index of name in names (case ignored, a start is enough) */
+    private static int pick(String[] names, String name, String what) {
+        for (int i = 0; i < names.length; i++) {
+            if (names[i].equalsIgnoreCase(name)) {
+                return i;
+            }
+        }
+        for (int i = 0; i < names.length; i++) {
+            if (name.length() > 0 && names[i].toLowerCase().startsWith(name.toLowerCase())) {
+                return i;
+            }
+        }
+        throw new Oops(what + " is one of " + java.util.Arrays.toString(names));
     }
 
     /** The Player: songs in an order, played from pads, auto-play, clear between songs */
@@ -1267,21 +1329,24 @@ public final class AlcControl {
         if (a.get("fps") != null) {
             s.setFps((int) num(a, "fps", 60));
         }
+        if (a.get("flip") != null) {
+            s.setFlip(bool(a, "flip", false));
+        }
+        if (a.get("ndi") != null) {
+            AlcNdi.get().setOn(bool(a, "ndi", false));
+        }
         if (a.get("on") != null) {
-            boolean on = bool(a, "on", false);
-            AbstractButton b = findButton(Alchemy.window, "Send the canvas live");
-            if (b != null) {
-                if (b.isSelected() != on) {
-                    b.doClick(0);   // the toolbar button, so it shows the right state
-                }
-            } else if (on) {
+            // Start/stop directly (the toolbar button and the Player's pad follow AlcSpout's listener).
+            // Clicking the button would show a warning dialog on failure and hold this call.
+            if (bool(a, "on", false)) {
                 s.start();
             } else {
                 s.stop();
             }
         }
         return Json.obj("on", s.isOn(), "status", s.getStatus(), "transparent", s.isTransparent(), "hd_1920x1080", s.isHd(),
-                "premultiply", s.isPremultiply(), "fps", s.getFps(), "source_name", "Kinseam");
+                "premultiply", s.isPremultiply(), "fps", s.getFps(), "source_name", "Kinseam", "output", AlcSpout.outputName(),
+                "flip", s.isFlip(), "ndi", AlcNdi.get().isOn(), "ndi_status", AlcNdi.get().getStatus(), "frames_flowing", s.isPumping());
     }
 
     static AbstractButton findButton(Container root, String tipStart) {
@@ -1438,6 +1503,9 @@ public final class AlcControl {
         if (a.get("smoothing") != null) {
             bands.setSmoothing((int) num(a, "smoothing", 50));
         }
+        if (a.get("react_late_ms") != null) {
+            au.setReactLate((int) num(a, "react_late_ms", 0));
+        }
         if (a.get("band") != null) {
             int i = java.util.Arrays.asList(AlcAudioBands.NAMES).indexOf(str(a, "band", null));
             if (i < 0) {
@@ -1462,7 +1530,8 @@ public final class AlcControl {
                     : Json.obj("range", AlcAudioBands.rangeText(b)));
         }
         return Json.obj("input", au.getInputName(), "inputs", au.getInputNames(), "genre_preset", bands.getPreset(),
-                "genre_presets", bands.presetNames(), "smoothing", bands.getSmoothing(), "bands", bl, "status", au.getStatus());
+                "genre_presets", bands.presetNames(), "smoothing", bands.getSmoothing(), "react_late_ms", au.getReactLate(),
+                "bands", bl, "status", au.getStatus());
     }
 
     static Object tempo(Map<String, Object> a) {

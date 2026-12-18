@@ -180,8 +180,8 @@ final class AlcPlayerWindow extends JDialog {
         side.add(down);
 
         // the pads and Spout
-        JButton spoutOptions = new JButton("Spout options...");
-        spoutOptions.setToolTipText("Transparent, premultiplied alpha, 1920x1080, frame rate - the same options as the toolbar's Spout button");
+        JButton spoutOptions = new JButton(AlcSpout.outputName() + " options...");
+        spoutOptions.setToolTipText("Transparent, premultiplied alpha, 1920x1080, frame rate, NDI - the same options as the toolbar's " + AlcSpout.outputName() + " button");
         spoutOptions.addActionListener(new ActionListener() {
 
             public void actionPerformed(ActionEvent e) {

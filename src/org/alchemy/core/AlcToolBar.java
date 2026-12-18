@@ -1619,7 +1619,7 @@ public class AlcToolBar extends AlcAbstractToolBar implements AlcConstants{
                     if (!spout.start()) {
                         spoutButton.setSelected(false);
                         javax.swing.JOptionPane.showMessageDialog(Alchemy.window,
-                                "Spout could not start: " + spout.getStatus(), "Spout",
+                                AlcSpout.outputName() + " could not start: " + spout.getStatus(), AlcSpout.outputName(),
                                 javax.swing.JOptionPane.WARNING_MESSAGE);
                     }
                 } else {
@@ -1628,7 +1628,7 @@ public class AlcToolBar extends AlcAbstractToolBar implements AlcConstants{
             }
         };
         spoutButton.setAction(spoutAction);
-        spoutButton.setup("Spout", "Send the canvas live to Resolume and other Spout apps (right-click for options)",
+        spoutButton.setup(AlcSpout.outputName(), "Send the canvas live to Resolume and other " + AlcSpout.outputName() + " apps (right-click for options)",
                 AlcUtil.getUrlPath("spout.png"));
         spoutButton.addMouseListener(new java.awt.event.MouseAdapter() {
 
@@ -1884,6 +1884,11 @@ public class AlcToolBar extends AlcAbstractToolBar implements AlcConstants{
 
             public void run() {
                 motionButton.setSelected(AlcMotion.get().isEnabled());
+                // settings changed from a scene or MCP: build the options window afresh next time
+                if (motionWindow != null && !motionWindow.isVisible()) {
+                    motionWindow.dispose();
+                    motionWindow = null;
+                }
             }
         });
         toolBar.add(motionButton);
@@ -2203,7 +2208,7 @@ public class AlcToolBar extends AlcAbstractToolBar implements AlcConstants{
     }
 
     private void refreshSubToolBar() {
-        // Remove everythingœ
+        // Remove everything...
         subToolBar.removeAll();
 
         // If there is a create section add that first - or, with the Brushes panel open,

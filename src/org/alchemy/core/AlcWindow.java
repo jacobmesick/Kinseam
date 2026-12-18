@@ -257,7 +257,7 @@ public class AlcWindow extends JFrame implements AlcConstants, WindowStateListen
                 //setAlwaysOnTop(false);
 
                 // Turn off the menubar if this is OSX and it is the primary monitor
-                if (Alchemy.OS == OS_MAC && bounds.x == 0 && bounds.y == 0) {
+                if (Alchemy.OS == OS_MAC && bounds.x == 0 && bounds.y == 0 && AlcNative.available()) {
                     AlcNative.setMenubarVisible(true);
                 }
 
@@ -311,7 +311,7 @@ public class AlcWindow extends JFrame implements AlcConstants, WindowStateListen
                     this.dispose();
 
                     // Turn off the menubar if on OSX and this is the primary monitor
-                    if (Alchemy.OS == OS_MAC && bounds.x == 0 && bounds.y == 0) {
+                    if (Alchemy.OS == OS_MAC && bounds.x == 0 && bounds.y == 0 && AlcNative.available()) {
                         AlcNative.setMenubarVisible(false);
                     }
 
@@ -662,20 +662,52 @@ public class AlcWindow extends JFrame implements AlcConstants, WindowStateListen
      * See OSXAdapter.java to see how this is done without directly referencing any Apple APIs
      */
     private void registerForMacOSXEvents() {
-        if (Alchemy.OS == OS_MAC) {
-            try {
-                // Generate and register the OSXAdapter, passing it a hash of all the methods we wish to
-                // use as delegates for various com.apple.eawt.ApplicationListener methods
-                //OSXAdapter.setQuitHandler(this, getClass().getDeclaredMethod("quit", (Class[]) null));
-                OSXAdapter.setQuitHandler(this, getClass().getDeclaredMethod("exitAlchemy", (Class[]) null));
-                OSXAdapter.setAboutHandler(this, getClass().getDeclaredMethod("showAbout", (Class[]) null));
-                OSXAdapter.setPreferencesHandler(this, getClass().getDeclaredMethod("showPreferences", (Class[]) null));
-            //OSXAdapter.setFileHandler(this, getClass().getDeclaredMethod("loadFile", new Class[]{String.class}));
-            } catch (Exception e) {
-                System.err.println("Error while loading the OSXAdapter:");
-                e.printStackTrace();
-            }
+        if (Alchemy.OS != OS_MAC) {
+            return;
         }
+        // Java 9+ java.awt.Desktop handlers (the old com.apple.eawt API is closed off in Java 17+).
+        // Reached by reflection because the core is compiled for Java 8.
+        try {
+            Object desktop = Class.forName("java.awt.Desktop").getMethod("getDesktop").invoke(null);
+            macHandler(desktop, "setAboutHandler", "java.awt.desktop.AboutHandler");
+            macHandler(desktop, "setPreferencesHandler", "java.awt.desktop.PreferencesHandler");
+            macHandler(desktop, "setQuitHandler", "java.awt.desktop.QuitHandler");
+        } catch (Throwable t) {
+            System.err.println("Kinseam: the Mac application menu could not be set up: " + t);
+        }
+    }
+
+    /** Point one of the Mac application menu's items (About, Settings, Quit) at Kinseam */
+    private void macHandler(Object desktop, String setter, String type) throws Exception {
+        Class<?> iface = Class.forName(type);
+        Object handler = java.lang.reflect.Proxy.newProxyInstance(iface.getClassLoader(), new Class<?>[]{iface},
+                new java.lang.reflect.InvocationHandler() {
+
+                    public Object invoke(Object proxy, java.lang.reflect.Method m, Object[] args) throws Throwable {
+                        String n = m.getName();
+                        if (n.equals("handleAbout")) {
+                            showAbout();
+                        } else if (n.equals("handlePreferences")) {
+                            showPreferences();
+                        } else if (n.equals("handleQuitRequestWith")) {
+                            // args[1] is the QuitResponse: Kinseam asks about saving; quit only if it says so
+                            Object response = args[1];
+                            if (exitAlchemy()) {
+                                response.getClass().getMethod("performQuit").invoke(response);
+                            } else {
+                                response.getClass().getMethod("cancelQuit").invoke(response);
+                            }
+                        } else if (n.equals("hashCode")) {
+                            return System.identityHashCode(proxy);
+                        } else if (n.equals("equals")) {
+                            return proxy == args[0];
+                        } else if (n.equals("toString")) {
+                            return "Kinseam " + setter;
+                        }
+                        return null;
+                    }
+                });
+        desktop.getClass().getMethod(setter, iface).invoke(desktop, handler);
     }
 
     /**

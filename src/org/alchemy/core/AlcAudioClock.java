@@ -149,6 +149,12 @@ public final class AlcAudioClock {
         return BEATS[Math.max(1, Math.min(BEATS.length - 1, division))] * 60000.0 / getBpm();
     }
 
+    /** Beats since the grid's first bar line, with the fraction (Motion's Breathe eases over it) */
+    public double beatsNow() {
+        double beat = 60000.0 / getBpm();
+        return ((System.currentTimeMillis() - anchor) + anchorBeat * beat) / beat;
+    }
+
     /** Which beat of the bar it is now, 1..4 */
     public int beatOfBar() {
         double beat = 60000.0 / getBpm();

@@ -198,7 +198,46 @@ final class AlcSettingsWindow extends JDialog {
         AlcSettingsWindow w = new AlcSettingsWindow("Motion",
                 "Everything already drawn slowly turns, zooms and drifts. Older strokes<br>"
                 + "have moved further, so zoom in for a tunnel, out for a vortex.<br>"
+                + "Style: all together, each stroke on its own, scatter or whirlpool.<br>"
                 + "Strokes a live brush is animating are left alone.");
+        StringBuilder tip = new StringBuilder("<html>");
+        for (int i = 0; i < AlcMotionMath.STYLES.length; i++) {
+            tip.append(i > 0 ? "<br>" : "").append("<b>").append(AlcMotionMath.STYLES[i]).append("</b>: ")
+                    .append(AlcMotionMath.STYLE_TIPS[i]);
+        }
+        w.combo("Style", AlcMotionMath.STYLES, m.style, tip.toString(), new AlcSubControls.Setter() {
+
+            public void set(int v) {
+                m.style = v;
+                m.save();
+            }
+        });
+        String[] bars = new String[AlcMotionMath.BREATHE_BARS.length];
+        int at = 0;
+        for (int i = 0; i < bars.length; i++) {
+            int n = AlcMotionMath.BREATHE_BARS[i];
+            bars[i] = n == 0 ? "Off" : n == 1 ? "Every bar" : "Every " + n + " bars";
+            if (n == m.breathe) {
+                at = i;
+            }
+        }
+        w.combo("Breathe", bars, at, "Zoom eases in, then back out, in time with the tempo (Zoom sets how far)",
+                new AlcSubControls.Setter() {
+
+            public void set(int v) {
+                m.breathe = AlcMotionMath.BREATHE_BARS[v];
+                m.save();
+            }
+        });
+        w.combo("Centre", AlcMotionMath.CENTRES, m.centreMode,
+                "What it all moves around: the middle of the canvas, your newest stroke, or wherever the pen is",
+                new AlcSubControls.Setter() {
+
+            public void set(int v) {
+                m.centreMode = v;
+                m.save();
+            }
+        });
         w.slider("Spin", "", -100, 100, m.spin, new AlcSubControls.Setter() {
 
             public void set(int v) {

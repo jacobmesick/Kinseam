@@ -1,0 +1,24 @@
+<?xml version="1.0" ?>
+<!DOCTYPE plugin PUBLIC "-//JPF//Java Plug-in Manifest 1.0" "http://jpf.sourceforge.net/plugin_1_0.dtd">
+
+<plugin id="org.alchemy.create.harmonicLattice" version="1.0.0">
+
+    <requires>
+        <import plugin-id="org.alchemy.core"/>
+    </requires>
+
+    <runtime>
+        <library id="harmonicLattice" path="/" type="code">
+            <export prefix="*" />
+        </library>
+        <library type="resources" path="data/" id="data" />
+    </runtime>
+
+    <extension plugin-id="org.alchemy.core" point-id="Create" id="harmonicLatticeCreate">
+        <parameter id="class" value="org.alchemy.create.HarmonicLattice"/>
+        <parameter id="name" value="Harmonic Lattice"/>
+        <parameter id="description" value="The stroke lays a lattice of strings that vibrate in standing waves; the note picks the harmonic, kicks and snares pluck them, hats make the points sparkle, Notes colours follow the key" />
+        <parameter id="icon" value="icon.png" />
+    </extension>
+
+</plugin>

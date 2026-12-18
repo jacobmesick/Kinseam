@@ -22,6 +22,18 @@ Download **Kinseam-Setup-*version*.exe** from the [Releases page](https://github
 and run it. It includes Java and everything else Kinseam needs. Step-by-step instructions,
 updating, uninstalling and troubleshooting are in [INSTALL.md](INSTALL.md).
 
+## Install (Mac)
+
+Download **Kinseam-*version*-mac-apple-silicon.dmg** (M1 and later) or **-mac-intel.dmg** from the
+[Releases page](https://github.com/jacobmesick/Kinseam/releases), open it and drag **Kinseam** onto
+Applications. It includes Java. It sends to Resolume over **Syphon**. Needs macOS 12 or newer.
+First-open steps are in [INSTALL.md](INSTALL.md#installing-kinseam-on-a-mac).
+
+## New to Kinseam?
+
+Read **[the Kinseam Manual](docs/MANUAL.md)**: from your first stroke to a full show, with pictures.
+Or try the little [web demo](web/) in a browser first.
+
 ## Claude can use Kinseam (MCP)
 
 Kinseam has a built-in MCP server. With it, Claude can pick brushes, draw, change any setting, run
@@ -89,6 +101,25 @@ computer can connect. The installer sets it up for Claude Desktop. See [MCP.md](
     A kick sends a wave along the stroke that turns the tiles over like cards to show their other colour, the
     bass swells them into the gaps, hats make a few flash and the colours flow along through your palette. In
     silence it slows to a gentle ripple (Colours, Tiles, Size, Width, Angle, Gap, Mix, Flow, Flip, Swell, Sparkle)
+  - **Frequency Bloom**: the stroke plants flowers. Each ring of petals listens to its own part of the
+    music - the outer ring to the bass and kicks, the middle to the mids and snares, the inner to the highs
+    and hats - so the flowers close to buds in the quiet and throw wide open on a drop, a kick rippling down
+    the stroke from flower to flower. Gold rims and a gold heart give a kintsugi look; Spiral moves the
+    petals onto a sunflower's golden spiral, the inner rings turning faster like a vortex (Colours, Size,
+    Spacing, Petals, Rings, Open, React, Spin, Spiral, Gold)
+  - **Harmonic Lattice**: the stroke lays down a lattice of points (Triangles or Squares) joined by
+    strings, and every string vibrates in a standing wave pinned at its ends. The note being played picks
+    the harmonic - a low note bows each string once, a high note makes several humps (with no clear note
+    the brightness of the sound stands in). A kick plucks the strings along the grid and a snare the
+    cross strings, each pluck rippling down the stroke; hats make points sparkle and the bass swells them.
+    The Notes colours tint it with the colour of the note. In silence the strings hum slowly (Colours,
+    Grid, Size, Width, Thickness, Harmonics, React, Pluck, Hum, Points)
+  - **Waveform Calligraphy**: a broad-nib pen - thick across the nib, a hairline along it. The music
+    playing while you write is recorded into the ink's two edges, so every stroke keeps the texture of its
+    moment. While the ink is wet the note turns the nib (moving the thick and thin parts; brightness
+    stands in with no clear note), the live waveform pulses the thickness, kicks and the bass swell it and
+    hats flick droplets off it in your second colour; in silence the nib sways a little. Dry lets the
+    ink dry still after a few seconds (Width, Angle, Hairline, Ink, Wave, Swell, Tilt, Splash, Dry)
   - **Light Painting**: a long-exposure photo of a moving light. The stroke becomes a glowing trail - a thin,
     nearly white core inside soft coloured halos - whose colour drifts along it. Hats throw steel-wool sparks
     that streak, arc down and fade; a kick strobes the trail into dashes while the outer glow lingers; the
@@ -115,8 +146,19 @@ computer can connect. The installer sets it up for Claude Desktop. See [MCP.md](
     counts). Turning it off gives every stroke its colour back exactly
   - **Stroke Budget** (Affect): only the last N gestures stay (1-60); older ones dissolve over a set time
     instead of popping out, at once, on the beat or on the bar. Strokes drawn before it was switched on are kept
+- **Two colours**: the small square next to the colour square is your second colour (the End colour for brushes
+  with Start/End). Click it or press **W** to swap the two. Right-click any colour in the colour drop-down (or
+  control-click on the Mac) to make it the second colour; in the Colour Palette window, right-click a colour >
+  *Use as second colour*.
 - **Celadon theme**: the interface uses the logo's colours (dark lacquer, celadon green, gold for anything
   switched on). Settings > Theme switches back to Alchemy's classic grey (applies on restart).
+- **Mac version** with **Syphon output** (toolbar *Syphon* button, source "Kinseam" in Resolume's
+  Sources > Syphon), Metal or OpenGL, with a *Flip vertically* switch for apps that read it upside down.
+- **NDI output** on Windows and the Mac: *Also send NDI* in the Spout / Syphon options sends the same
+  picture to other computers or NDI apps, as "<computer> (Kinseam)". Needs the free NDI Tools from
+  [ndi.video](https://ndi.video). NDI® is a registered trademark of Vizrt NDI AB.
+- **Help > Kinseam Self-Test...**: one report of what works on this computer (graphics card, Spout or
+  Syphon, NDI, music input, MIDI, recent errors) to copy and send.
 - **Brushes panel** (*Create* button or **K**): every brush as an icon tile in a side window that snaps to the
   right of the main window (250 px to start, resizable - the tiles keep their size and wrap). The *Properties* box
   under it shows the selected brush's settings. Right-click *Create* for the old brush list. Each tile is a
@@ -128,7 +170,7 @@ computer can connect. The installer sets it up for Claude Desktop. See [MCP.md](
 
 ## Building
 
-Requires a JDK (8 or newer, compiled for Java 8).
+Requires a JDK 22 or newer (Kinseam runs on Java 25).
 
     ./build.sh                                  # -> dist/Kinseam.jar (runnable, libraries bundled)
     ./build-module.sh modules-2.0/pulseDots out # -> out/org.alchemy.create.pulseDots-1.0.0.zip
@@ -137,6 +179,16 @@ Run from a folder that contains `modules/` (module zips) and `lib/` (native DLLs
 tablet libraries and `spoutbridge.dll` for Spout):
 
     javaw -Djava.library.path=lib -jar Kinseam.jar
+
+A JDK 22 or newer is needed for the NDI part (`src-java22`, Java's foreign-function API); the rest
+is still compiled for Java 8.
+
+The Mac downloads are built on any computer with
+`tools/mac/build-mac-app.sh <folder with modules, shapes, textures> <arm64|x64> <version>`.
+The Syphon bridge (`native/syphonbridge`, a JNI wrapper around the
+[Syphon framework](https://github.com/Syphon/Syphon-Framework)) is compiled on GitHub's Mac
+runners (`.github/workflows/mac.yml`); the built `lib/libsyphonbridge.dylib` and
+`lib/Syphon.framework` are in the repo. Syphon's licence is in `lib/Syphon-License.txt`.
 
 The Spout bridge is a small JNI wrapper around the official
 [Spout SDK](https://github.com/leadedge/Spout2) (SpoutDX sender); Java side in
@@ -247,12 +299,16 @@ The Alchemy API documentation can be found in the [javadocs folder](javadocs).
   offset. Each brush only ever touches its own strokes, the whole gesture is one Undo, and scenes save the
   echo setup. Claude can set them too
 - **Sets** - Session > Save Set... / Open Set...: the whole show in one `.kset` file - every song and scene, the MIDI
-  map, modulation, brush presets, Reactions, each brush's music settings and the echo brushes. Take it to another
+  map, modulation, brush presets, Reactions, each brush's music settings, the echo brushes and Motion. Take it to another
   computer or share it. Opening a set saves what you have first (Sets\Backups), so you can always go back.
   *Replace mine* swaps your maps for the set's; *Add to mine* keeps yours and adds the set's
 - **Presets** - toolbar > Presets: save / load brush settings, learn a MIDI pad per preset
 - **Auto** - redraws your last stroke every N kicks through the current brush, varied (right-click for options)
-- **Motion** - everything drawn slowly turns, zooms and drifts: a feedback tunnel (right-click for options)
+- **Motion** - everything drawn slowly turns, zooms and drifts: a feedback tunnel (right-click for options).
+  Styles: *Together* (the whole drawing as one), *Each stroke* (each turns and grows in place), *Scatter* (strokes
+  fly out from the centre) and *Whirlpool* (strokes near the centre spin faster). *Breathe* eases the zoom in and
+  back out every 1-8 bars with the tempo; *Centre* is the middle, your newest stroke or the pen. Scenes and Sets
+  keep the Motion settings, and Claude can set them (`motion` tool)
 - **Spout input** - right-click Spout > Input: show another app's Spout output (Resolume, Blender...) behind the canvas
 - **Freeze** (Enter / MIDI) bakes live strokes; **Layers** keeps only the newest 35-350 strokes
 
@@ -264,4 +320,5 @@ The Spout bridge (`lib/spoutbridge.dll`) is built from `native/spoutbridge` with
 - Strokes that have stopped changing are cached; each frame only redraws what is still moving
 - Freeze helps: frozen strokes go into the cache
 - Spout transparent output reuses the canvas's stroke layer, and unchanged frames are not resent
-- Java 17/21 is recommended over 8 (faster anti-aliasing renderer); the installer picks it if present
+- Kinseam runs on its own Java 25 with the low-pause ZGC collector (pauses under 1 ms instead of up to
+  ~25 ms with the default), capped softly at 768 MB

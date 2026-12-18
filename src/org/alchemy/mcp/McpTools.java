@@ -99,10 +99,12 @@ public final class McpTools {
                 "{\"view\":{\"type\":\"string\",\"enum\":[\"output\",\"canvas\",\"window\"]},"
                 + "\"max_width\":{\"type\":\"integer\",\"minimum\":64,\"maximum\":3840,\"description\":\"Default 1280\"},"
                 + "\"format\":{\"type\":\"string\",\"enum\":[\"jpeg\",\"png\"]}}");
-        tool("spout", "Spout output", false, false,
-                "Turn the Spout output to Resolume on or off and set its options; returns the Spout status. With no arguments, just reports.",
+        tool("spout", "Spout / Syphon output", false, false,
+                "Turn the live output to Resolume on or off and set its options: Spout on Windows, Syphon on the Mac ('output' in the result says which). Returns the status. With no arguments, just reports.",
                 "{\"on\":{\"type\":\"boolean\"},\"transparent\":{\"type\":\"boolean\"},\"hd\":{\"type\":\"boolean\",\"description\":\"fixed 1920x1080\"},"
-                + "\"premultiply\":{\"type\":\"boolean\"},\"fps\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":240}}");
+                + "\"premultiply\":{\"type\":\"boolean\"},\"fps\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":240},"
+                + "\"flip\":{\"type\":\"boolean\",\"description\":\"Mac (Syphon) only: turn the picture over for a client that shows it upside down\"},"
+                + "\"ndi\":{\"type\":\"boolean\",\"description\":\"Also send the picture over NDI (needs NDI Tools); ndi_status says how it went\"}}");
         tool("effects", "Screen effects", false, false,
                 "The GPU screen Effects (trails, zoom, spin, drift, hue, glow, blur, pump, kaleidoscope, split, pixel, edges, strobe): "
                 + "turn them on or off, load or save a preset, or change settings by name. Returns every setting and the preset names.",
@@ -115,8 +117,10 @@ public final class McpTools {
                 "{\"spectrum\":{\"type\":\"boolean\",\"description\":\"Include the frequency spectrum (32 bands)\"}}");
         tool("audio_setup", "Music input setup", false, false,
                 "Choose the music input (sound card / loopback / Voicemeeter bus), the genre preset for the frequency bands "
-                + "(e.g. dubstep, techno, rock, R&B, rap), smoothing, or one band's range, sensitivity and gap. Returns the inputs, presets and every band.",
+                + "(e.g. dubstep, techno, rock, R&B, rap), smoothing, react_late_ms (hold the music back before reacting, for a stream "
+                + "whose sound runs late; 0-2000), or one band's range, sensitivity and gap. Returns the inputs, presets and every band.",
                 "{\"input\":{\"type\":\"string\"},\"genre_preset\":{\"type\":\"string\"},\"smoothing\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":100},"
+                + "\"react_late_ms\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":2000},"
                 + "\"band\":{\"type\":\"string\",\"enum\":[\"Bass\",\"Kick\",\"Snare\",\"Hat\",\"Highs\"]},"
                 + "\"low_hz\":{\"type\":\"number\"},\"high_hz\":{\"type\":\"number\"},"
                 + "\"sensitivity\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":100},\"gap_ms\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":2000}}");
@@ -174,8 +178,20 @@ public final class McpTools {
                 "{\"on\":{\"type\":\"boolean\"},\"slot\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":2},"
                 + "\"brush\":{\"type\":\"string\"},\"when\":{\"type\":\"string\",\"enum\":[\"Live\",\"1/16\",\"1/8\",\"1/4\",\"1/2\"]},"
                 + "\"dx\":{\"type\":\"integer\"},\"dy\":{\"type\":\"integer\"}}");
+        tool("motion", "Motion", false, false,
+                "Motion slowly moves everything already drawn. With no arguments, reports. on: true/false. "
+                + "style: Together (the whole drawing turns and zooms - a tunnel or vortex), Each stroke (each turns and grows in place), "
+                + "Scatter (strokes fly out from the centre), Whirlpool (strokes near the centre turn faster). "
+                + "spin, zoom, drift_x, drift_y -100..100; music and kick 0..100 (how much the music and kicks speed it up); "
+                + "breathe 0 (off), 1, 2, 4 or 8 bars (the zoom eases in and out with the tempo); centre: Middle, Last stroke or Pen.",
+                "{\"on\":{\"type\":\"boolean\"},\"style\":{\"type\":\"string\",\"enum\":[\"Together\",\"Each stroke\",\"Scatter\",\"Whirlpool\"]},"
+                + "\"spin\":{\"type\":\"integer\",\"minimum\":-100,\"maximum\":100},\"zoom\":{\"type\":\"integer\",\"minimum\":-100,\"maximum\":100},"
+                + "\"drift_x\":{\"type\":\"integer\",\"minimum\":-100,\"maximum\":100},\"drift_y\":{\"type\":\"integer\",\"minimum\":-100,\"maximum\":100},"
+                + "\"music\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":100},\"kick\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":100},"
+                + "\"breathe\":{\"type\":\"integer\",\"enum\":[0,1,2,4,8]},"
+                + "\"centre\":{\"type\":\"string\",\"enum\":[\"Middle\",\"Last stroke\",\"Pen\"]}}");
         tool("scenes", "Scenes", false, false,
-                "Whole looks (brush, affects, colours, their settings, Reactions and modulation) saved as files in the Scenes folder. "
+                "Whole looks (brush, affects, colours, their settings, Reactions, modulation, echoes and Motion) saved as files in the Scenes folder. "
                 + "list: the scenes and what's happening. save: name - the look on screen now. go: name, optional bars (0 = at once; "
                 + "otherwise sliders and colours glide over that many bars), switch_at (start, middle or end: when the brush, affects, "
                 + "lists and toggles change), on_bar (wait for the next bar line, default true). stop: stop a morph. delete: name. "
@@ -202,8 +218,9 @@ public final class McpTools {
                 + "and the performance mode (Laptop / Standard / Beast). Give mode to change it.",
                 "{\"mode\":{\"type\":\"string\",\"enum\":[\"Laptop\",\"Standard\",\"Beast\"]}}");
         tool("read_log", "Read Kinseam's logs", true, false,
-                "The end of a Kinseam log file: log (kinseam-log.txt), errors (kinseam-err.txt) or perf (kinseam-perf.txt, the frame report).",
-                "{\"which\":{\"type\":\"string\",\"enum\":[\"log\",\"errors\",\"perf\"]},\"lines\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":2000}}");
+                "The end of a Kinseam log file: log (kinseam-log.txt), errors (kinseam-err.txt) or perf (kinseam-perf.txt, the frame report). "
+                + "selftest runs the Kinseam Self-Test now and returns its report (graphics card, Spout/Syphon, NDI, music input, MIDI, recent errors).",
+                "{\"which\":{\"type\":\"string\",\"enum\":[\"log\",\"errors\",\"perf\",\"selftest\"]},\"lines\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":2000}}");
         tool("show_panel", "Show or hide a panel", false, false,
                 "Open or close a Kinseam panel or puck: brushes, audio, effects, songs, player, spout, layers (Visual Performance), midi, preferences, shortcuts, brush_puck, color_puck.",
                 "{\"panel\":{\"type\":\"string\",\"enum\":[\"brushes\",\"audio\",\"effects\",\"songs\",\"player\",\"spout\",\"layers\",\"midi\",\"preferences\",\"shortcuts\",\"brush_puck\",\"color_puck\"]},"

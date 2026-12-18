@@ -13,6 +13,7 @@ import java.io.Writer;
 import java.net.InetSocketAddress;
 import java.net.Socket;
 import java.nio.charset.Charset;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
@@ -256,8 +257,19 @@ public final class KinseamMcp {
         File runtime = new File(dir, "runtime" + File.separator + "bin" + File.separator + (win ? "javaw.exe" : "java"));
         File own = new File(System.getProperty("java.home"), "bin" + File.separator + (win ? "javaw.exe" : "java"));
         String java = runtime.exists() ? runtime.getPath() : own.exists() ? own.getPath() : "java";
-        ProcessBuilder pb = new ProcessBuilder(java, "--enable-native-access=ALL-UNNAMED", "-Djava.library.path=lib",
-                "-Dkinseam.mcp=true", "-jar", "Kinseam.jar");
+        List<String> cmd = new ArrayList<String>();
+        cmd.add(java);
+        cmd.add("--enable-native-access=ALL-UNNAMED");
+        // the low-pause collector (as the installer's shortcuts), unless it's an unknown Java from the PATH
+        if (runtime.exists() || (own.exists() && javaAtLeast(21))) {
+            cmd.add("-XX:+UseZGC");
+            cmd.add("-XX:SoftMaxHeapSize=768m");
+        }
+        cmd.add("-Djava.library.path=lib");
+        cmd.add("-Dkinseam.mcp=true");
+        cmd.add("-jar");
+        cmd.add("Kinseam.jar");
+        ProcessBuilder pb = new ProcessBuilder(cmd);
         pb.directory(dir);
         pb.redirectOutput(ProcessBuilder.Redirect.appendTo(new File(dir, "kinseam-log.txt")));
         pb.redirectError(ProcessBuilder.Redirect.appendTo(new File(dir, "kinseam-err.txt")));
@@ -279,5 +291,15 @@ public final class KinseamMcp {
             }
         }
         return error("Kinseam was started but didn't answer within 90 seconds. Check it on screen, then call kinseam_status.");
+    }
+
+    /** Is the Java running this at least the given version? */
+    static boolean javaAtLeast(int v) {
+        try {
+            String spec = System.getProperty("java.specification.version", "1.8");
+            return Integer.parseInt(spec.startsWith("1.") ? spec.substring(2) : spec) >= v;
+        } catch (NumberFormatException e) {
+            return false;
+        }
     }
 }

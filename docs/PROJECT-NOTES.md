@@ -51,7 +51,10 @@ Windows Java runtime, so nothing else needs installing. Releases are on the GitH
   flips, brush choice, affects, Style, Over, Line Weight and every slider, toggle or list
   changed by hand. Changes within 1.2 s merge into one step.
 - **Two colours (AlcTwoColour):** W swaps them. Brushes with Start/End use colour 1 as Start and
-  colour 2 as End.
+  colour 2 as End. Right-click (control-click on the Mac, `AlcTwoColour.isSecondClick`) a colour in the
+  colour drop-down sets colour 2; right-click its selector button picks colour 2 in a chooser. The
+  background drop-down ignores this. Palette window: right-click > Use as second colour.
+  Test: `TwoColourCheck` (in output.sh).
   - **Rule:** an animated brush must store Start/End on each stroke when it's drawn and never
     recolour old strokes from the live colours. Inchworm, Pulse Shapes and Gradient Trail
     were fixed for this on 2026-12-07.
@@ -172,6 +175,46 @@ as much. Follow starts one gap out from the spine, where the distance grid is to
 Six bands move at once; older ones keep their last look. Measured: 3 big bands 8.7 ms a
 frame (60 fps); 9 bands, 6 moving, 8.7 ms with the canvas at 75%.
 
+## Mac and NDI (2026-12-12)
+
+Kinseam runs on the Mac (Apple silicon and Intel, macOS 12+) and sends to Resolume over Syphon;
+on both systems it can also send NDI. Design: `docs/superpowers/specs/2026-12-12-mac-port-design.md`.
+
+- **One frame, many outputs:** `AlcSpout` still prepares each frame. Its send goes to NDI (if on)
+  and then to the platform sender: Spout on Windows (`SpoutBridge`), Syphon on the Mac
+  (`SyphonBridge`). The pump runs while either is on (`AlcSpout.shouldPump`). Labels come from
+  `AlcSpout.outputName()` ("Syphon" or "Spout"); MIDI keys stay "Spout" so mappings carry over
+  (`AlcMidiMap.NAME_PROPERTY`).
+- **Syphon:** `native/syphonbridge/syphonbridge.m`, a JNI library around Syphon.framework. Metal
+  server when there is a Metal device, else OpenGL (CGL core profile). Servers are made on the
+  main thread. Both publish OpenGL-oriented frames; *Flip vertically* (pref `flip`, Mac only)
+  turns them over. Ships as `lib/libsyphonbridge.dylib` (universal) + `lib/Syphon.framework`.
+- **Rebuilding the dylib:** push a change under `native/syphonbridge/` to `claude/mac-port` (or
+  run the `mac` workflow by hand). GitHub's `macos-15` and `macos-15-intel` runners build it, run
+  six Metal/OpenGL round trips, and force-push the result to the `claude/mac-port-ci` branch.
+  Copy `lib/` from there (`git archive FETCH_HEAD lib | tar -x`).
+- **NDI:** `src-java22/org/alchemy/ndi/NdiFfm.java` calls the NDI library through Java 22's
+  foreign-function API (compiled `--release 22`); `AlcNdi` (Java 8) reaches it by reflection. Not
+  bundled: it finds the installed NDI Tools runtime (`NDI_RUNTIME_DIR_V6`/`V5` on Windows,
+  `/usr/local/lib`, `/Library/NDI SDK for Apple`... on the Mac; `-Dkinseam.ndiLib` overrides).
+  Sends asynchronously, straight alpha, BGRX when opaque. Off at every start.
+  Builds now need JDK 22+.
+- **Mac app:** `tools/mac/build-mac-app.sh <folder> <arm64|x64> <version>` makes the zip on any
+  computer (Temurin 25 JRE inside, Info.plist, icon from `make-icns.py`, `README-mac.txt`). The
+  launcher (`tools/mac/launcher.sh`) runs Kinseam from `~/Kinseam` and never writes in the app; a
+  new VERSION replaces the shipped jar and modules and adds missing shapes/textures. The classic
+  brushes are built by `tools/build-classic-modules.sh`.
+- **Mac start-up:** system look (no Quaqua), the old `AlcNative` menu-bar helper only if present,
+  JPen guarded (mouse still draws), OpenGL through a bare CGL context (`AlcGpu.Engine.macContext`;
+  GLFW would need the main thread). `-Dkinseam.gpu=true|false` overrides the switch for tests.
+- **Self-test:** `AlcSelfTest` (Help > Kinseam Self-Test..., MCP `read_log which=selftest`,
+  `-Dkinseam.selfTestExit=true` for CI). Runs once on each new version on the Mac. The version is
+  stamped by `build.sh` into `org/alchemy/data/version.txt`.
+- **CI on real Macs:** the `mac-app` workflow builds the zip on both runners, opens the app with
+  the self-test and puts `selftest-<runner>.txt` and the logs on `claude/mac-port-ci`.
+- **Tests (Linux):** `tools/tests/output.sh`, `ndi.sh`, `mac_fallback.sh` (pretend Mac),
+  `selftest.sh`, `mac_launcher.sh`, `mac_bundle.py <zip>`.
+
 ## Player (2026-12-12)
 
 Session > Player... plays recorded Songs for an audience; built for a VJ who runs a night from
@@ -278,6 +321,73 @@ wave on every band (1800 px/s from the stroke's start); Flip is the share of til
 stroke 1.5 ms, 8 strokes 5.3 ms, 12 strokes (3500 tiles) 7.2 ms, all 59-60 fps; one stroke
 under Kaleidoscope 6 5.5 ms. Silence: still moving, bounds moved 0.1%.
 
+## Frequency Bloom (2026-12-18)
+
+A stroke plants a `Bloom` every Spacing px of pen travel (80 a stroke at most), sized by Size
+x pressure x 0.85-1.15. Each has 1-3 rings of Petals petals; ring 0 (outside) listens to the
+bass and kicks, the inner ring to the highs and hats, a middle ring to the mids (EQ bands
+2-4) and snares. A ring's openness (`BloomMath.openness`) is Open x 0.6 at rest plus React x
+(0.7 x band level + 0.6 x hit), and a hit reaches flower i i x 30 ms late, so a kick ripples
+down the stroke. Openness sets petal length (30-100%) and width; a new flower grows in over
+450 ms with a small overshoot. Spin turns the flowers (alternate directions, pushed on by
+kicks); Spiral moves petal k from its ring place towards k golden angles and makes inner
+rings turn faster. A petal is two cubics (`BloomMath.petal`). All the flowers of a stroke
+share one fill path per ring (a ring has one colour), one gold rim path per ring (a
+slightly bigger petal filled underneath) and one path of hearts: 7 shapes a stroke at most,
+so neighbouring flowers merge like a garland. Cost is Marlin's scanline work, which grows
+with the petal edges crossing each row: stroked gold outlines were 3x the fills (12
+strokes 30 ms), filled rims 2x, and one shape per flower was no cheaper than one per
+stroke. So past 1200 moving petals only the outer ring keeps its rim and past 2400 only
+the hearts stay gold. Measured on the CPU path at render scale 1 on a 640x360 canvas, no
+music, 11 flowers of 21 petals a stroke: 1 stroke 2.2 ms, 4 strokes 5.7 ms, 8 strokes 8.6
+ms, 12 strokes 7.6 ms, all 60 fps. Silence: still turning and swaying slowly. Audio
+response checked with PreviewGen's fake 124 BPM beat only; tune with real music.
+
+## Harmonic Lattice (2026-12-18)
+
+Each stroke is a `Lattice` of points on a triangle or square grid anchored at the stroke's
+first point (`LatticeMath.node`, `range` over the box around each new piece of stroke). A
+point joins when it is within half the Width (x pressure) of a pen sample, takes that
+sample's arc length, and is joined to the lattice neighbours already there (3 string
+directions on triangles, 2 on squares; 900 points a stroke at most). A string is a thin
+filled strip (`LatticeMath.string`; a still one is one quad) swung sideways by amplitude x
+`mode(t, n)`, a standing wave pinned at both ends, blending two whole harmonics when n is
+between them. n = 1 + note x (Harmonics - 1), where note is `getPitchNormalized` when the
+pitch tracker is sure (confidence over 0.4) and `getBrightness` otherwise, eased over a
+quarter second; the strings vibrate faster for higher n. Amplitude = 0.3 x Size x (0.08
+idle + React x (0.45 x level + 0.9 x Pluck x pluck)), where a kick plucks direction 0
+(along the grid) and a snare the others, starting at the stroke's start and travelling
+1500 px/s, decaying over 380 ms. Strings share 8 shapes per stroke, one per colour band
+along the stroke (480 px per palette cycle, drifting slowly); points one shape (swell with
+the bass), hat sparkles one (4% of points per hat). Notes colours: your two colours mixed
+75% towards the hue of the note's pitch class (C red round to B), easing back over 2 s
+without a clear note. Measured on the CPU path at render scale 1, 640x360, no music, 12
+overlapping 120 px bands: 1 stroke 1.4 ms, 4 strokes 4.2 ms, 8 strokes 7.4-8.2 ms (60 fps),
+12 strokes 10.8-11.6 ms (44 fps). Pieces per string = 3 x ceil(n) + 3 (from 4 x + 4: 12
+strokes went 11.1 to 8.7-11 ms; Marlin's scanline work is most of it). Silence: hums and
+moves. Pitch and Notes colours untested with real music (PreviewGen's fake beat has no
+pitch).
+
+## Waveform Calligraphy (2026-12-18)
+
+A stroke is pen samples every 3 px (4000 at most) drawn as one filled outline
+(`CalligMath.outline`: left edge forward, right edge back, normals smoothed over 2 samples
+each way) plus one shape of droplets. Half-width = Width/2 x `nib` (Hairline + (1 -
+Hairline) x |sin(direction - nib angle)|) x pressure x `taper` (18 px each end) x swell x
+the live wave, and each edge x (1 + Ink x 0.5 x its recorded value). Recording: on each pen
+move the newest waveform slices of 24 samples are averaged (one per new sample; the right
+edge's slices half a slice older), scaled to the waveform's recent peak (`norm`, never
+blown up below 0.05) and eased on from the last sample (`follow`, 0.3 a sample). Point
+samples aliased into steps, and fresh slices per pen move jumped at every move: both read
+as a staircase, not ink. While wet: nib angle = Angle + Tilt x (note - 0.5) x 1.4 rad
+(note = pitch when sure, else brightness, eased) + a 0.08 rad sway (so it breathes in
+silence); the live waveform runs along the stroke at 2 px a sample and pulses the
+thickness by Wave x 0.6; swell = 1 + Swell x (0.5 x kick + 0.25 x bass); hats flick 1-4
+droplets off the edge (40 a stroke, 650 ms). Dry (seconds, new strokes; 0 = never): the
+live parts fade over a second, then the stroke leaves the live list and is never touched
+again. Measured on the CPU path at render scale 1, 640x360, no music: 12 strokes 1.2 ms
+(60 fps). Pitch untested with real music.
+
 ## Silk Ribbon (2026-12-12)
 
 Each stroke is a `Ribbon` of strands (default 30) laid across a spine resampled every 8 px.
@@ -377,25 +487,99 @@ modulation (old bindings go home first), Reactions, every brush's `AlcMusic`, ec
 mode, and refreshes the Scenes and Echo windows. Songs and scenes are always added; a file
 with the same name is replaced (it is in the backup).
 
+## Motion v2 (2026-12-12)
+
+Toolbar > Motion (right-click for options), `AlcMotion` + `AlcMotionMath` (the maths, testable
+without a window). Styles: **Together** (the old behaviour, one transform for every stroke),
+**Each stroke** (each turns and zooms around its own middle), **Scatter** (strokes pushed out along
+their line from the centre by `factor - 1`, no growing; Spin turns them around it), **Whirlpool**
+(the turn is weighted `r / (d + r/4)`, r = half the canvas diagonal, d = the stroke's distance from
+the centre). Every style keeps each stroke rigid with one `AffineTransform`, so brushes that hold
+on to their path still see it (the "a brush replaced it, so it's live" check is unchanged).
+**Breathe** (0, 1, 2, 4, 8 bars) multiplies Zoom by `cos(pi * beats / (4 * bars))` with
+`AlcAudioClock.beatsNow()`, so it eases in, rests, then eases out in time with the tempo.
+**Centre**: Middle, Last stroke (the middle of the newest stroke when it appeared), or Pen.
+Saved in Preferences `org/alchemy/motion` (also in Sets, node `motion`), in Scenes as
+`motion=on;style;spin;zoom;driftX;driftY;music;kick;breathe;centre` (older scenes without it
+leave Motion alone), and the MCP `motion` tool. Tests: `MotionCheck` (maths, Breathe, the line),
+`tools/tests/motion.sh` (MCP, Scatter moves the picture, scenes keep it).
+
+## Performance profiling and ZGC (2026-12-12)
+
+Measured on the Linux test box (4 cores, no GPU, so "Drawing on the processor"): a show-like load
+driven through MCP for 2 minutes (Gradient Trail, Silk Ribbon, Pulse Shapes, Inchworm in turn,
+one spiral stroke at a time, Effects on with Trails/Glow/Spin), recorded with Java Flight Recorder.
+Scripts: the scratchpad's `perf/bench.sh` + `load.py` (not in the repo; easy to rebuild from this).
+
+| | longest pause | P99 pause | frame at ~4,600 shapes | memory |
+|---|---|---|---|---|
+| G1 (Java's default) | 26.8 ms | 11.8 ms | 45 ms | 60-200 MB |
+| ZGC, `-XX:SoftMaxHeapSize=768m` | 0.15 ms | 0.1 ms | 44 ms | 300-700 MB |
+| ZGC, no cap | 0.02 ms | 0.02 ms | 43 ms | up to 2.9 GB |
+
+- **Decision: ZGC with a 768 MB soft cap** in every launcher that runs Kinseam's own Java 25
+  (installer shortcuts and first start, `Start Kinseam.bat`, the Mac launcher, `start_kinseam` from
+  MCP when it uses the bundled runtime or Java 21+). A fallback to an unknown system Java keeps the
+  default collector, since old Javas refuse `-XX:+UseZGC`. Test: `tools/tests/launch_flags.sh`.
+  Existing Windows shortcuts keep the old arguments until Kinseam is reinstalled (an in-app update
+  doesn't rewrite shortcuts; `Start Kinseam.bat` is updated with it).
+- **Where the time goes** (CPU, processor drawing): about 60% is Java2D's Marlin rasteriser filling
+  and stroking shapes, so frame time grows with the number of shapes on the canvas (6 ms at 300,
+  45 ms at 4,600). The collector doesn't change that. What helps: Freeze, Layers (fewer live
+  strokes), Stroke Budget, a lower render scale, or the GPU renderer where there is one.
+- **Allocation hot spots**: SilkRibbon.update and PulseDots.updateStroke build new paths every frame
+  (27% of allocation), GradientPaint contexts (13%, Java2D), `AlcShape.drawBounds` (8%, bounds of
+  every shape every frame). With ZGC these cost no pauses. Caching drawBounds was considered and
+  left: brushes and Motion change paths in place, and stale bounds would hide strokes.
+- 4% of CPU is Java2D looking up its fill routine (`MaskFill.locatePrim`) each time the paint
+  changes between a colour and a gradient - not ours to fix.
+- **Mac download size**: the Apple-silicon Temurin JRE carries four CDS archives
+  (`lib/server/classes*.jsa`, 60 MB unpacked, ~14 MB zipped); the Intel one has none. With ZGC
+  only `classes_nocoops.jsa` is used (ZGC has no compressed oops), so the other three could go.
+  Not done: the runtime is a signed bundle, so deleting files means re-signing it (`codesign
+  --force --sign -`) on a Mac, and it needs testing on an Apple-silicon Mac (GitHub's arm runners
+  weren't picking up jobs).
+
 ## Decisions
 
 - Performance: don't rewrite in Rust for now. Instead:
   1. Profile a show-like set (about 1 session).
-  2. Try Java's low-pause memory collector, generational ZGC (about half a session).
+  2. Try Java's low-pause memory collector, generational ZGC (about half a session). Done 2026-12-12: on.
   3. Only then move the heaviest brush maths or Spout to native code (2–4 sessions).
 - A Rust and wgpu rebuild (25–40 sessions) only makes sense if the Mac and web versions
   become a priority.
 
 ## To-do list (with rough sizes)
 
-- **Right-click to change the second colour:** about half a session.
-- **Performance profiling and ZGC:** about 1.5 sessions.
-- **Full beginner manual:** 3–4 sessions.
-- **Motion button:** make it do more.
-- **Mac port:** 3–5 sessions, using Syphon instead of Spout.
-- **Web version:** a demo is 2–4 sessions; a full rebuild is 15–25.
+- **Right-click to change the second colour:** done 2026-12-12 (see "Two colours" above).
+- **Performance profiling and ZGC:** done 2026-12-12 (see "Performance profiling and ZGC" above).
+  Left: the Mac CDS trim, profiling the GPU renderer on a Windows machine with a graphics card.
+- **Full beginner manual:** first full draft 2026-12-12, `docs/MANUAL.md` (16 chapters) with
+  screenshots in `docs/manual/` (taken on the Linux test box: no Spout button there). Left: Windows
+  and Mac screenshots (Spout/Syphon buttons and options), a picture per brush, a printable PDF.
+- **Motion button:** done 2026-12-12 (see "Motion v2" above). Ideas left: per-style MIDI pads, Motion
+  as a modulation target.
+- **Mac port:** done 2026-12-12 (see "Mac and NDI" above). Still open: Syphon *input* (a Syphon
+  source behind the canvas, like Spout input on Windows), signing and notarising the app (needs an
+  Apple Developer account), Claude Desktop setup from an installer on the Mac (by hand for now),
+  pen tablets on the Mac, in-app updates on the Mac.
+- **Web version:** a first demo 2026-12-12 in `web/` (one page, plain JavaScript and Canvas 2D:
+  Silk Ribbon, Glitter and Pulse Dots look-alikes, two colours, Motion, Freeze, microphone or
+  file input with the five bands and a kick detector; test `tools/tests/web_demo.js` in headless
+  Chromium). Next steps if it grows: publish it on GitHub Pages, port more brushes, move drawing
+  to WebGL/WebGPU, then MIDI (Web MIDI) and scenes. A full rebuild is still 15–25 sessions.
 - **Kinseam Player:** done 2026-12-12 as Session > Player... (see "Player" above). Still open:
-  playing a recording in sync with the DJ's recorded mix, and live stream sync.
+  playing a recording in sync with the DJ's recorded mix, and live stream sync. Design proposal
+  (not started, needs Jacob's pick): `docs/superpowers/specs/2026-12-12-mix-sync-design.md` -
+  render a video of the set against the mix file (recommended), live alignment by fingerprint,
+  or OBS sync offset for streams (documented in the manual).
+  2026-12-18: Jacob picked streaming (OBS offset), and React late is done: Audio panel slider
+  0-2000 ms (remembered), MCP `audio_setup react_late_ms`. `AlcAudioDelay` holds the raw samples
+  back in front of `process`, so beats, bands, waveform and pitch all shift together; a new
+  delay starts from silence. Drawing is not delayed. Test: `tools/tests/react_late.sh` (demo
+  drum loop: at 1500 ms the next kick came 1.51 s later) and `AudioDelayCheck`.
+- **New brushes from Jacob's list (2026-12-18):** Frequency Bloom, Harmonic Lattice and
+  Waveform Calligraphy done (see above). All three need a pass with real music. Vortex was folded into Bloom's Spiral.
 
 Offered, not yet asked for:
 - Limit how many strokes react at once.

@@ -245,6 +245,9 @@ public class Alchemy implements AlcConstants {
                 if (!Boolean.getBoolean("kinseam.noUpdateCheck")) {
                     AlcUpdater.checkAtStartup();
                 }
+                if (!Boolean.getBoolean("kinseam.selfTestExit")) {
+                    AlcSelfTest.checkAtStartup();
+                }
             }
         });
         updateCheck.setRepeats(false);
@@ -275,7 +278,8 @@ public class Alchemy implements AlcConstants {
                 System.setProperty("apple.laf.useScreenMenuBar", "true");
                 //System.setProperty("apple.awt.draggableWindowBackground", "true");
                 //System.setProperty("com.apple.mrj.application.growbox.intrudes","false");
-                UIManager.setLookAndFeel("ch.randelshofer.quaqua.QuaquaLookAndFeel");
+                // The Mac's own look (Aqua). Quaqua is long gone and is not shipped.
+                UIManager.setLookAndFeel(UIManager.getSystemLookAndFeelClassName());
 
                 String css = "<head>" +
                         "<style type=\"text/css\">" +
@@ -305,5 +309,12 @@ public class Alchemy implements AlcConstants {
 
         new Alchemy();
 
+        // Kinseam: -Dkinseam.selfTestExit=true writes the self-test report and quits (0 = required parts passed, 2 = not)
+        if (Boolean.getBoolean("kinseam.selfTestExit")) {
+            String report = AlcSelfTest.run();
+            System.out.print(report);
+            System.out.flush();
+            Runtime.getRuntime().halt(AlcSelfTest.requiredPassed() ? 0 : 2);
+        }
     }
 }

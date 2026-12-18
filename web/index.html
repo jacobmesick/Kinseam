@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kinseam (web demo)</title>
+<style>
+  :root {
+    --lacquer: #12191a; --panel: #1b2524; --line: #2e3d3b; --text: #d9e2dc; --dim: #8fa39c;
+    --celadon: #7fb8a4; --gold: #e2bd5f;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--lacquer); color: var(--text);
+    font: 14px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  body { display: grid; grid-template-rows: auto 1fr auto; }
+  header, footer { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 8px 12px;
+    background: var(--panel); border-bottom: 1px solid var(--line); }
+  footer { border-top: 1px solid var(--line); border-bottom: 0; }
+  h1 { font-size: 15px; margin: 0 12px 0 0; color: var(--gold); letter-spacing: .04em; }
+  button, select, input[type=color] { background: var(--lacquer); color: var(--text);
+    border: 1px solid var(--line); border-radius: 6px; padding: 6px 10px; font: inherit; cursor: pointer; }
+  button:hover, select:hover { border-color: var(--celadon); }
+  button:focus-visible, select:focus-visible { outline: 2px solid var(--gold); outline-offset: 1px; }
+  button[aria-pressed=true] { border-color: var(--gold); color: var(--gold); }
+  input[type=color] { width: 40px; height: 32px; padding: 2px; }
+  label { display: inline-flex; gap: 6px; align-items: center; color: var(--dim); }
+  .sep { width: 1px; height: 24px; background: var(--line); margin: 0 4px; }
+  #stage { position: relative; min-height: 0; }
+  canvas { display: block; width: 100%; height: 100%; touch-action: none; cursor: crosshair; }
+  #meter { display: flex; gap: 3px; align-items: flex-end; height: 24px; }
+  #meter span { width: 10px; background: var(--celadon); border-radius: 2px; height: 2px; transition: height 60ms linear; }
+  #hint { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none;
+    color: var(--dim); text-align: center; padding: 24px; }
+  #status { color: var(--dim); margin-left: auto; }
+  kbd { border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; font-size: 12px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>KINSEAM <small style="color:var(--dim);font-weight:normal">web demo</small></h1>
+  <label>Brush
+    <select id="brush" aria-label="Brush">
+      <option value="silk">Silk Ribbon</option>
+      <option value="glitter">Glitter</option>
+      <option value="dots">Pulse Dots</option>
+    </select>
+  </label>
+  <label>Colour <input type="color" id="c1" value="#e2bd5f" aria-label="Colour"></label>
+  <label>Second <input type="color" id="c2" value="#7fb8a4" aria-label="Second colour"></label>
+  <button id="swap" title="Swap the two colours (W)">Swap</button>
+  <span class="sep"></span>
+  <label>Motion
+    <select id="motion" aria-label="Motion">
+      <option value="off">Off</option>
+      <option value="together">Together</option>
+      <option value="whirlpool">Whirlpool</option>
+      <option value="scatter">Scatter</option>
+    </select>
+  </label>
+  <button id="freeze" title="Freeze: stop the strokes moving (Enter)">Freeze</button>
+  <button id="undo" title="Undo the last stroke (Ctrl+Z)">Undo</button>
+  <button id="clear" title="Clear the canvas (Backspace)">Clear</button>
+</header>
+<div id="stage">
+  <canvas id="canvas" aria-label="Drawing canvas"></canvas>
+  <div id="hint">Draw here. Then give it some music: <b>Use microphone</b>, or drop an audio file anywhere.</div>
+</div>
+<footer>
+  <button id="mic">Use microphone</button>
+  <button id="file">Play a file...</button>
+  <input type="file" id="fileInput" accept="audio/*" hidden>
+  <div id="meter" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></div>
+  <span id="bands" style="color:var(--dim)">Bass Kick Snare Hat Highs</span>
+  <span id="status">No music yet - strokes still move, gently.</span>
+</footer>
+<script src="kinseam.js"></script>
+</body>
+</html>

@@ -22,6 +22,13 @@ runtime\bin\java.exe -cp Kinseam.jar org.alchemy.mcp.Setup install
 
 If your Kinseam folder has no `runtime` folder, use the `java` that runs Kinseam.
 
+**On a Mac:** open Kinseam once (so `~/Kinseam` exists), then run this once in Terminal and restart
+Claude Desktop:
+
+```
+/Applications/Kinseam.app/Contents/runtime/Contents/Home/bin/java -cp ~/Kinseam/Kinseam.jar org.alchemy.mcp.Setup install
+```
+
 **In Kinseam:** **Help > Let Claude Control Kinseam (MCP)** turns the connection on or off at any
 time. The installer's Claude MCP option turns it on. When Claude opens Kinseam itself (the
 `start_kinseam` tool), the connection is always on.
@@ -38,14 +45,14 @@ claude mcp add kinseam -- "C:\Users\you\Kinseam\runtime\bin\java.exe" -cp "C:\Us
 
 | Area | Tools |
 |---|---|
-| Status | `kinseam_status`, `start_kinseam`, `performance`, `read_log` |
+| Status | `kinseam_status`, `start_kinseam`, `performance`, `read_log` (`which: "selftest"` runs the Kinseam Self-Test) |
 | Brushes | `list_brushes`, `select_brush`, `set_affect`, `brush_presets` |
 | Every setting | `list_controls`, `set_control`: every slider, toggle and list in every brush, the audio Reactions, the screen Effects, the toolbar and the Songs pads |
 | Colour and pen | `set_colors` (colour, second colour, background, alpha, swap), `set_pen` (line weight, Fill/Stroke, Over/Under, shape mode) |
 | Drawing | `draw_stroke` (any points, with pressure and speed), `draw_shape` (line, circle, ellipse, rectangle, polygon, star, spiral, wave, zigzag, heart, infinity, scribble), `clear_canvas`, `undo`, `redo`, `freeze` |
 | Seeing | `screenshot` in three views: `output` (what Spout sends), `canvas` (as on your screen) or `window` (with the toolbars) |
-| Output | `spout` (on/off, transparent, 1920x1080, premultiply, fps), `effects` (on/off, presets, every setting), `canvas_size`, `background_image` |
-| Music | `audio_status` (level, BPM, beats, bands, brightness, change, spectrum), `modulation` (let a music source or tempo wave move any brush slider), `scenes` (save whole looks, morph between them over bars, or arm one for the next drop), `echoes` (up to two extra brushes that draw with yours, live or a beat-synced delay behind), `audio_setup` (input, genre preset, band ranges and sensitivity), `tempo` (tap, lock, resync) |
+| Output | `spout` (Spout on Windows, Syphon on the Mac: on/off, transparent, 1920x1080, premultiply, fps, flip on the Mac, `ndi` on/off; reports `output`, `ndi_status`, `frames_flowing`), `effects` (on/off, presets, every setting), `canvas_size`, `background_image` |
+| Music | `audio_status` (level, BPM, beats, bands, brightness, change, spectrum), `modulation` (let a music source or tempo wave move any brush slider), `scenes` (save whole looks, morph between them over bars, or arm one for the next drop), `echoes` (up to two extra brushes that draw with yours, live or a beat-synced delay behind), `motion` (move everything drawn: Together, Each stroke, Scatter or Whirlpool; Breathe with the bars), `audio_setup` (input, genre preset, band ranges and sensitivity, React late for streams), `tempo` (tap, lock, resync) |
 | Songs and files | `songs` (list, record, save, play, go, stop), `player` (the Player: song order, play/next/stop/clear on the bar, auto-play, loop, skip, Fade or Cut on the beat), `sets` (save or open a whole show as one .kset file; opening backs up first), `canvas_file` (save/open .kcanvas, export PNG) |
 | Everything else | `list_menu` and `run_menu` (any menu command), `midi_mappings` (list, map a control to a CC or note, unmap), `show_panel` (open any panel or puck) |
 
