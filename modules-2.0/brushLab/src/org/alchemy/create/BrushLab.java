@@ -290,6 +290,15 @@ public class BrushLab extends AlcModule implements AlcConstants {
         };
         si.addChangeListener(l);
         re.addChangeListener(l);
+        AlcSubButton edit = new AlcSubButton("Edit...", null);
+        edit.setToolTipText("Open the Brush Lab window: change this recipe or make your own (also in the Session menu)");
+        edit.addActionListener(new ActionListener() {
+
+            public void actionPerformed(ActionEvent e) {
+                AlcBrushLabWindow.open();
+            }
+        });
+        subToolBarSection.add(edit);
     }
 
     private void fillRecipeList() {

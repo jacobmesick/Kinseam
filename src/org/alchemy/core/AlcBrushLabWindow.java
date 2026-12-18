@@ -1,0 +1,657 @@
+/*
+ *  This file is part of the Alchemy project - http://al.chemy.org
+ *  Kinseam fork - Brush Lab
+ *
+ *  This program is free software: you can redistribute it and/or modify
+ *  it under the terms of the GNU General Public License as published by
+ *  the Free Software Foundation, either version 3 of the License, or
+ *  (at your option) any later version.
+ */
+package org.alchemy.core;
+
+import java.awt.BorderLayout;
+import java.awt.Component;
+import java.awt.Dimension;
+import java.awt.FlowLayout;
+import java.awt.Frame;
+import java.awt.GridBagConstraints;
+import java.awt.GridBagLayout;
+import java.awt.Insets;
+import java.awt.event.ActionEvent;
+import java.awt.event.ActionListener;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import javax.swing.BorderFactory;
+import javax.swing.Box;
+import javax.swing.BoxLayout;
+import javax.swing.DefaultListModel;
+import javax.swing.JButton;
+import javax.swing.JCheckBox;
+import javax.swing.JComboBox;
+import javax.swing.JDialog;
+import javax.swing.JLabel;
+import javax.swing.JList;
+import javax.swing.JOptionPane;
+import javax.swing.JPanel;
+import javax.swing.JScrollPane;
+import javax.swing.JSlider;
+import javax.swing.JSpinner;
+import javax.swing.ListSelectionModel;
+import javax.swing.SpinnerNumberModel;
+import javax.swing.event.ChangeEvent;
+import javax.swing.event.ChangeListener;
+import javax.swing.event.ListSelectionEvent;
+import javax.swing.event.ListSelectionListener;
+
+/**
+ * The Brush Lab window: make and change recipes for the Brush Lab brush. Every change is
+ * used by the next stroke at once (try it on the canvas with the window open); Save keeps it
+ * in the Brushes folder.
+ */
+public final class AlcBrushLabWindow extends JDialog {
+
+    private static AlcBrushLabWindow window;
+    private static final int STEPS = 1000;
+
+    private AlcRecipe w;
+    private boolean dirty, quiet;
+    private final JComboBox recipeBox = new JComboBox();
+    private final DefaultListModel items = new DefaultListModel();
+    private final JList itemList = new JList(items);
+    private final JPanel settings = new JPanel(new GridBagLayout());
+    private final Map<String, JSlider> sliders = new HashMap<String, JSlider>();
+    private final Map<String, JButton> wireButtons = new HashMap<String, JButton>();
+    private JComboBox typeBox;
+    private JButton addLayer, removeLayer;
+
+    /** Open (or bring forward) the window, on the brush's current recipe */
+    public static void open() {
+        if (window == null) {
+            window = new AlcBrushLabWindow(Alchemy.window);
+        }
+        if (window.w == null || !window.w.name.equals(AlcRecipes.current())) {
+            window.load(AlcRecipes.current());
+        }
+        window.setVisible(true);
+        window.toFront();
+    }
+
+    /** A window of its own, not shown (tests) */
+    static AlcBrushLabWindow forTest() {
+        return new AlcBrushLabWindow(null);
+    }
+
+    private AlcBrushLabWindow(Frame owner) {
+        super(owner, "Brush Lab", false);
+        // top: the recipe and what to do with it
+        JPanel top = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 2));
+        top.add(new JLabel("Recipe"));
+        recipeBox.setToolTipText("The recipe the Brush Lab brush draws with");
+        recipeBox.addActionListener(new ActionListener() {
+
+            public void actionPerformed(ActionEvent e) {
+                Object o = recipeBox.getSelectedItem();
+                if (!quiet && o != null && (w == null || !o.toString().equals(w.name))) {
+                    if (dirty && isShowing() && JOptionPane.showConfirmDialog(AlcBrushLabWindow.this,
+                            "Leave " + w.name + " without saving your changes?", "Brush Lab", JOptionPane.OK_CANCEL_OPTION) != JOptionPane.OK_OPTION) {
+                        fillRecipes();
+                        return;
+                    }
+                    load(o.toString());
+                }
+            }
+        });
+        top.add(recipeBox);
+        top.add(button("New...", "Start a new recipe from a plain ribbon", new Runnable() {
+
+            public void run() {
+                String n = ask("Name for the new recipe", "My Brush");
+                if (n != null) {
+                    AlcRecipe r = new AlcRecipe();
+                    r.name = n;
+                    saveAs(r);
+                }
+            }
+        }));
+        top.add(button("Duplicate...", "Save a copy of this recipe under a new name", new Runnable() {
+
+            public void run() {
+                String n = ask("Name for the copy", w.name + " copy");
+                if (n != null) {
+                    AlcRecipe r = w.copy();
+                    r.name = n;
+                    saveAs(r);
+                }
+            }
+        }));
+        top.add(button("Rename...", "Give this recipe a new name", new Runnable() {
+
+            public void run() {
+                String old = w.name;
+                String n = ask("New name", old);
+                if (n != null && !n.equals(old)) {
+                    AlcRecipe r = w.copy();
+                    r.name = n;
+                    if (saveAs(r)) {
+                        AlcRecipes.delete(old);
+                    }
+                }
+            }
+        }));
+        top.add(button("Delete", "Delete this recipe from the Brushes folder (a built-in you changed goes back to how it came)", new Runnable() {
+
+            public void run() {
+                if (AlcRecipes.isBuiltIn(w.name)) {
+                    message("The six built-in recipes can't be deleted. Change one and Save to keep your version.");
+                    return;
+                }
+                if (JOptionPane.showConfirmDialog(AlcBrushLabWindow.this, "Delete " + w.name + "?", "Brush Lab",
+                        JOptionPane.OK_CANCEL_OPTION) == JOptionPane.OK_OPTION) {
+                    String n = w.name;
+                    AlcRecipes.delete(n);
+                    load(AlcRecipes.hasBuiltIn(n) ? n : AlcRecipes.names().get(0));
+                }
+            }
+        }));
+        top.add(button("Save", "Keep the changes in the Brushes folder (a changed built-in keeps your version)", new Runnable() {
+
+            public void run() {
+                save();
+            }
+        }));
+
+        // left: the path and the layers
+        itemList.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+        itemList.addListSelectionListener(new ListSelectionListener() {
+
+            public void valueChanged(ListSelectionEvent e) {
+                if (!e.getValueIsAdjusting() && !quiet) {
+                    showItem();
+                }
+            }
+        });
+        JScrollPane itemScroll = new JScrollPane(itemList);
+        itemScroll.setPreferredSize(new Dimension(150, 200));
+        addLayer = button("Add layer", "Another layer of marks on the same stroke (four at most)", new Runnable() {
+
+            public void run() {
+                addLayer();
+            }
+        });
+        removeLayer = button("Remove layer", "Take the selected layer away", new Runnable() {
+
+            public void run() {
+                int i = itemList.getSelectedIndex() - 1;
+                if (i >= 0) {
+                    w.removeLayer(i);
+                    changed();
+                    fillItems(Math.min(i + 1, w.layers.length));
+                }
+            }
+        });
+        JPanel left = new JPanel(new BorderLayout(0, 4));
+        left.add(itemScroll, BorderLayout.CENTER);
+        JPanel lb = new JPanel(new java.awt.GridLayout(0, 1, 0, 2));
+        lb.add(addLayer);
+        lb.add(removeLayer);
+        left.add(lb, BorderLayout.SOUTH);
+
+        JScrollPane right = new JScrollPane(settings);
+        right.setPreferredSize(new Dimension(640, 420));
+        right.getVerticalScrollBar().setUnitIncrement(16);
+
+        JLabel hint = new JLabel("Changes are used by your next stroke: draw on the canvas with this window open. Wires: Ink is decided as you draw; Live keeps moving with the music.");
+        hint.setFont(hint.getFont().deriveFont(11f));
+
+        JPanel root = new JPanel(new BorderLayout(6, 6));
+        root.setBorder(BorderFactory.createEmptyBorder(6, 6, 6, 6));
+        root.add(top, BorderLayout.NORTH);
+        root.add(left, BorderLayout.WEST);
+        root.add(right, BorderLayout.CENTER);
+        root.add(hint, BorderLayout.SOUTH);
+        setContentPane(root);
+        pack();
+        setLocationRelativeTo(owner);
+        AlcRecipes.addListener(new Runnable() {
+
+            public void run() {
+                if (javax.swing.SwingUtilities.isEventDispatchThread() && !quiet) {
+                    fillRecipes();
+                }
+            }
+        });
+    }
+
+    private JButton button(String text, String tip, final Runnable r) {
+        JButton b = new JButton(text);
+        b.setToolTipText(tip);
+        b.addActionListener(new ActionListener() {
+
+            public void actionPerformed(ActionEvent e) {
+                r.run();
+            }
+        });
+        return b;
+    }
+
+    private String ask(String what, String start) {
+        Object o = JOptionPane.showInputDialog(this, what, "Brush Lab", JOptionPane.PLAIN_MESSAGE, null, null, start);
+        String s = o == null ? null : o.toString().trim();
+        return s == null || s.length() == 0 ? null : AlcRecipes.safe(s);
+    }
+
+    private void message(String m) {
+        JOptionPane.showMessageDialog(this, m, "Brush Lab", JOptionPane.INFORMATION_MESSAGE);
+    }
+
+    private boolean saveAs(AlcRecipe r) {
+        if (AlcRecipes.names().contains(r.name) && isShowing() && JOptionPane.showConfirmDialog(this,
+                "There is already a recipe called " + r.name + ". Replace it?", "Brush Lab", JOptionPane.OK_CANCEL_OPTION) != JOptionPane.OK_OPTION) {
+            return false;
+        }
+        try {
+            AlcRecipes.save(r);
+        } catch (java.io.IOException ex) {
+            message("Couldn't save: " + ex.getMessage());
+            return false;
+        }
+        load(r.name);
+        return true;
+    }
+
+    // ---------------------------------------------------------------- state
+
+    AlcRecipe working() {
+        return w;
+    }
+
+    /** Edit this recipe: it becomes the brush's recipe */
+    void load(String name) {
+        AlcRecipe r = AlcRecipes.get(name);
+        if (r == null) {
+            return;
+        }
+        quiet = true;
+        try {
+            AlcRecipes.setCurrent(name);
+            w = r;
+            dirty = false;
+            AlcRecipes.setWorking(w);
+        } finally {
+            quiet = false;
+        }
+        fillRecipes();
+        fillItems(1);
+        title();
+    }
+
+    void save() {
+        try {
+            quiet = true;
+            AlcRecipes.save(w);
+            AlcRecipes.setCurrent(w.name);
+            AlcRecipes.setWorking(w);
+        } catch (java.io.IOException ex) {
+            message("Couldn't save: " + ex.getMessage());
+            return;
+        } finally {
+            quiet = false;
+        }
+        dirty = false;
+        fillRecipes();
+        title();
+    }
+
+    private void changed() {
+        dirty = true;
+        quiet = true;
+        try {
+            AlcRecipes.setWorking(w);
+        } finally {
+            quiet = false;
+        }
+        title();
+    }
+
+    private void title() {
+        setTitle("Brush Lab: " + (w == null ? "" : w.name) + (dirty ? " *" : ""));
+    }
+
+    private void fillRecipes() {
+        quiet = true;
+        try {
+            recipeBox.removeAllItems();
+            for (String n : AlcRecipes.names()) {
+                recipeBox.addItem(n);
+            }
+            if (w != null) {
+                recipeBox.setSelectedItem(w.name);
+            }
+        } finally {
+            quiet = false;
+        }
+    }
+
+    private void fillItems(int select) {
+        quiet = true;
+        try {
+            items.clear();
+            items.addElement("Path");
+            for (int i = 0; i < w.layers.length; i++) {
+                items.addElement("Layer " + (i + 1) + ": " + w.layers[i].type);
+            }
+            itemList.setSelectedIndex(Math.max(0, Math.min(select, items.size() - 1)));
+        } finally {
+            quiet = false;
+        }
+        addLayer.setEnabled(w.layers.length < AlcRecipe.MAX_LAYERS);
+        showItem();
+    }
+
+    boolean hasItem(String prefix) {
+        for (int i = 0; i < items.size(); i++) {
+            if (items.get(i).toString().startsWith(prefix)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    void selectItem(String prefix) {
+        for (int i = 0; i < items.size(); i++) {
+            if (items.get(i).toString().startsWith(prefix)) {
+                itemList.setSelectedIndex(i);
+                showItem();
+                return;
+            }
+        }
+    }
+
+    void addLayer() {
+        if (w.addLayer("dots") != null) {
+            changed();
+            fillItems(w.layers.length);
+        }
+    }
+
+    void setType(int layer, String type) {
+        selectItem("Layer " + (layer + 1));
+        if (typeBox != null) {
+            typeBox.setSelectedItem(type);
+        }
+    }
+
+    boolean hasSlider(String key) {
+        return sliders.containsKey(key);
+    }
+
+    void setValue(String key, float v) {
+        JSlider s = sliders.get(key);
+        if (s != null) {
+            AlcRecipe.Range g = AlcRecipe.range(key);
+            s.setValue(Math.round((v - g.min) / (g.max - g.min) * STEPS));
+            if (w.get(key) != v) {
+                w.set(key, v);   // between two slider steps: set it exactly
+                changed();
+                showItem();
+            }
+        }
+    }
+
+    void addWire(String key) {
+        JButton b = wireButtons.get(key);
+        if (b != null && b.isEnabled()) {
+            b.doClick();
+        }
+    }
+
+    // ---------------------------------------------------------------- the settings panel
+
+    private int row;
+
+    private void showItem() {
+        settings.removeAll();
+        sliders.clear();
+        wireButtons.clear();
+        typeBox = null;
+        row = 0;
+        int sel = itemList.getSelectedIndex();
+        removeLayer.setEnabled(sel > 0 && w.layers.length > 1);
+        if (sel <= 0) {
+            heading("Path: how the stroke's line is shaped before marks go on it");
+            for (String k : AlcRecipe.PATH_KEYS) {
+                setting("path." + k);
+            }
+        } else {
+            final int li = sel - 1;
+            final AlcRecipe.Layer l = w.layers[li];
+            heading("Layer " + (li + 1) + ": what the stroke lays down");
+            typeBox = new JComboBox(AlcRecipe.TYPES);
+            typeBox.setSelectedItem(l.type);
+            typeBox.setToolTipText("Ribbon: a filled band. Lines: 1-8 lines side by side. Dots: dots along the stroke. Stamps: a shape repeated along it");
+            typeBox.addActionListener(new ActionListener() {
+
+                public void actionPerformed(ActionEvent e) {
+                    String t = (String) typeBox.getSelectedItem();
+                    if (!t.equals(w.layers[li].type)) {
+                        w.setType(li, t);
+                        changed();
+                        fillItems(li + 1);
+                    }
+                }
+            });
+            labelled("Marks", typeBox);
+            List<String> cs = new ArrayList<String>(java.util.Arrays.asList(AlcRecipe.COLOURS));
+            for (String p : AlcPalettes.names()) {
+                cs.add("palette:" + p);
+            }
+            if (!cs.contains(l.colour)) {
+                cs.add(l.colour);
+            }
+            final JComboBox colourBox = new JComboBox(cs.toArray());
+            colourBox.setSelectedItem(l.colour);
+            colourBox.setToolTipText("mine: your colour. second: your second colour. across: centre to edge (lines), or the two in turn (marks). "
+                    + "along: start to end. spectrum: a rainbow, new for each stroke. palette: colours from the Colour Palette window");
+            colourBox.addActionListener(new ActionListener() {
+
+                public void actionPerformed(ActionEvent e) {
+                    l.colour = (String) colourBox.getSelectedItem();
+                    changed();
+                }
+            });
+            labelled("Colour", colourBox);
+            if ("stamps".equals(l.type)) {
+                List<String> ss = new ArrayList<String>(java.util.Arrays.asList(AlcRecipe.STAMPS));
+                for (String f : AlcStamps.files()) {
+                    ss.add("file:" + f);
+                }
+                if (!ss.contains(l.shape)) {
+                    ss.add(l.shape);
+                }
+                final JComboBox shapeBox = new JComboBox(ss.toArray());
+                shapeBox.setSelectedItem(l.shape);
+                shapeBox.setToolTipText("The stamp's shape. file: an SVG or PDF from the shapes folder (Add Shapes...)");
+                shapeBox.addActionListener(new ActionListener() {
+
+                    public void actionPerformed(ActionEvent e) {
+                        l.shape = (String) shapeBox.getSelectedItem();
+                        changed();
+                    }
+                });
+                labelled("Shape", shapeBox);
+            }
+            for (String k : AlcRecipe.keysFor(l.type)) {
+                setting("L" + (li + 1) + "." + k);
+            }
+        }
+        GridBagConstraints c = new GridBagConstraints();
+        c.gridy = row++;
+        c.weighty = 1;
+        settings.add(Box.createGlue(), c);
+        settings.revalidate();
+        settings.repaint();
+    }
+
+    private void heading(String text) {
+        JLabel h = new JLabel(text);
+        h.setFont(h.getFont().deriveFont(java.awt.Font.BOLD));
+        GridBagConstraints c = new GridBagConstraints();
+        c.gridy = row++;
+        c.gridwidth = 4;
+        c.anchor = GridBagConstraints.WEST;
+        c.insets = new Insets(2, 4, 6, 4);
+        settings.add(h, c);
+    }
+
+    private void labelled(String label, Component comp) {
+        GridBagConstraints c = new GridBagConstraints();
+        c.gridy = row;
+        c.anchor = GridBagConstraints.WEST;
+        c.insets = new Insets(2, 4, 2, 4);
+        settings.add(new JLabel(label), c);
+        c.gridx = 1;
+        c.gridwidth = 3;
+        settings.add(comp, c);
+        row++;
+    }
+
+    private void setting(final String key) {
+        final AlcRecipe.Range g = AlcRecipe.range(key);
+        final JLabel value = new JLabel(AlcRecipe.num(w.get(key)));
+        value.setPreferredSize(new Dimension(48, value.getPreferredSize().height));
+        final JSlider s = new JSlider(0, STEPS, Math.round((w.get(key) - g.min) / (g.max - g.min) * STEPS));
+        s.setToolTipText(g.tip);
+        s.setPreferredSize(new Dimension(260, s.getPreferredSize().height));
+        s.addChangeListener(new ChangeListener() {
+
+            public void stateChanged(ChangeEvent e) {
+                float v = g.min + (g.max - g.min) * s.getValue() / STEPS;
+                if (g.max - g.min >= 20) {
+                    v = Math.round(v);
+                } else {
+                    v = Math.round(v * 10) / 10f;
+                }
+                w.set(key, v);
+                value.setText(AlcRecipe.num(w.get(key)));
+                changed();
+            }
+        });
+        sliders.put(key, s);
+        final JButton plus = new JButton("+ wire");
+        plus.setToolTipText("Tie " + g.label + " to the pen, the music, time or chance (two wires at most)");
+        plus.setEnabled(w.wiresFor(key).size() < AlcRecipe.MAX_WIRES);
+        plus.addActionListener(new ActionListener() {
+
+            public void actionPerformed(ActionEvent e) {
+                AlcRecipe.Wire wire = w.addWire(key, "Bass");
+                if (wire != null) {
+                    wire.from = 1;
+                    wire.to = 2;
+                    wire.live = true;
+                    wire.decay = 150;
+                    changed();
+                    showItem();
+                }
+            }
+        });
+        wireButtons.put(key, plus);
+        GridBagConstraints c = new GridBagConstraints();
+        c.gridy = row;
+        c.anchor = GridBagConstraints.WEST;
+        c.insets = new Insets(4, 4, 0, 4);
+        JLabel l = new JLabel(g.label);
+        l.setToolTipText(g.tip);
+        settings.add(l, c);
+        c.gridx = 1;
+        settings.add(s, c);
+        c.gridx = 2;
+        settings.add(value, c);
+        c.gridx = 3;
+        settings.add(plus, c);
+        row++;
+        for (AlcRecipe.Wire wire : w.wiresFor(key)) {
+            wireRow(wire);
+        }
+    }
+
+    private void wireRow(final AlcRecipe.Wire wire) {
+        JPanel p = new JPanel();
+        p.setLayout(new BoxLayout(p, BoxLayout.X_AXIS));
+        final JComboBox source = new JComboBox(AlcLab.sources());
+        source.setSelectedItem(wire.source);
+        source.setToolTipText(AlcLab.describe(wire.source));
+        source.setMaximumRowCount(24);
+        final JComboBox shape = new JComboBox(AlcRecipe.SHAPES);
+        shape.setSelectedItem(wire.shape);
+        shape.setToolTipText("How the input bends on its way: straight, ease in (slow start), ease out, smooth, step (off or on), invert");
+        final JSpinner from = new JSpinner(new SpinnerNumberModel((double) wire.from, -4, 8, 0.1));
+        from.setToolTipText("Times the setting when the input is at 0");
+        final JSpinner to = new JSpinner(new SpinnerNumberModel((double) wire.to, -4, 8, 0.1));
+        to.setToolTipText("Times the setting when the input is at 1");
+        final JCheckBox live = new JCheckBox("Live", wire.live);
+        live.setToolTipText("Live: keeps moving with the music after you draw. Off (Ink): decided as you draw, then fixed");
+        final JSpinner decay = new JSpinner(new SpinnerNumberModel(wire.decay, 0, 2000, 50));
+        decay.setToolTipText("Live hits fall away over this many milliseconds (0: follow exactly)");
+        for (JSpinner sp : new JSpinner[]{from, to, decay}) {
+            ((JSpinner.DefaultEditor) sp.getEditor()).getTextField().setColumns(sp == decay ? 4 : 3);
+            sp.setMaximumSize(sp.getPreferredSize());
+        }
+        JButton remove = new JButton("x");
+        remove.setToolTipText("Remove this wire");
+        ActionListener a = new ActionListener() {
+
+            public void actionPerformed(ActionEvent e) {
+                wire.source = (String) source.getSelectedItem();
+                wire.shape = (String) shape.getSelectedItem();
+                wire.live = live.isSelected();
+                source.setToolTipText(AlcLab.describe(wire.source));
+                changed();
+            }
+        };
+        source.addActionListener(a);
+        shape.addActionListener(a);
+        live.addActionListener(a);
+        ChangeListener ch = new ChangeListener() {
+
+            public void stateChanged(ChangeEvent e) {
+                wire.from = ((Number) from.getValue()).floatValue();
+                wire.to = ((Number) to.getValue()).floatValue();
+                wire.decay = ((Number) decay.getValue()).intValue();
+                changed();
+            }
+        };
+        from.addChangeListener(ch);
+        to.addChangeListener(ch);
+        decay.addChangeListener(ch);
+        remove.addActionListener(new ActionListener() {
+
+            public void actionPerformed(ActionEvent e) {
+                w.wires.remove(wire);
+                changed();
+                showItem();
+            }
+        });
+        p.add(new JLabel("    wire  "));
+        p.add(source);
+        p.add(Box.createHorizontalStrut(4));
+        p.add(shape);
+        p.add(new JLabel("  x "));
+        p.add(from);
+        p.add(new JLabel(" to "));
+        p.add(to);
+        p.add(Box.createHorizontalStrut(6));
+        p.add(live);
+        p.add(new JLabel(" fall ms "));
+        p.add(decay);
+        p.add(Box.createHorizontalStrut(4));
+        p.add(remove);
+        GridBagConstraints c = new GridBagConstraints();
+        c.gridy = row++;
+        c.gridwidth = 4;
+        c.anchor = GridBagConstraints.WEST;
+        c.insets = new Insets(0, 4, 2, 4);
+        settings.add(p, c);
+    }
+}

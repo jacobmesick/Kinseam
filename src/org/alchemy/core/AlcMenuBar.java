@@ -568,6 +568,15 @@ class AlcMenuBar extends JMenuBar implements AlcConstants {
         });
         echoesItem.setup("Echo Brushes...");
         sessionMenu.add(echoesItem);
+        // Kinseam: Brush Lab - make your own brushes (recipes for the Brush Lab brush)
+        AlcMenuItem labItem = new AlcMenuItem(new AbstractAction() {
+
+            public void actionPerformed(ActionEvent e) {
+                AlcBrushLabWindow.open();
+            }
+        });
+        labItem.setup("Brush Lab...");
+        sessionMenu.add(labItem);
         // Kinseam: Sets - the whole show in one file
         AlcMenuItem saveSetItem = new AlcMenuItem(new AbstractAction() {
 

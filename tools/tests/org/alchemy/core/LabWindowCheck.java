@@ -1,0 +1,69 @@
+package org.alchemy.core;
+
+import java.io.File;
+import java.nio.file.Files;
+import javax.swing.SwingUtilities;
+
+/** The Brush Lab window (runs on a display, e.g. Xvfb): edits reach the brush, wires cap, save. */
+public class LabWindowCheck {
+
+    static int fails;
+
+    static void need(boolean ok, String what) {
+        System.out.println((ok ? "ok   " : "FAIL ") + what);
+        if (!ok) {
+            fails++;
+        }
+    }
+
+    public static void main(String[] args) throws Exception {
+        final File dir = Files.createTempDirectory("brushes").toFile();
+        System.setProperty("kinseam.brushesDir", dir.getPath());
+        SwingUtilities.invokeAndWait(new Runnable() {
+
+            public void run() {
+                try {
+                    test(dir);
+                } catch (Exception ex) {
+                    ex.printStackTrace();
+                    fails++;
+                }
+            }
+        });
+        System.out.println(fails == 0 ? "LabWindowCheck OK" : "LabWindowCheck FAILED " + fails);
+        System.exit(fails == 0 ? 0 : 1);
+    }
+
+    static void test(File dir) throws Exception {
+        AlcBrushLabWindow w = AlcBrushLabWindow.forTest();
+        w.load("Ribbon");
+        need("Ribbon".equals(AlcRecipes.current()), "loading a recipe makes it the brush's recipe");
+        w.selectItem("Layer 1");
+        need(w.hasSlider("L1.width") && !w.hasSlider("L1.count"), "a ribbon layer shows Width, not Lines");
+        w.setValue("L1.width", 33);
+        need(w.working().get("L1.width") == 33, "the slider sets the working recipe: " + w.working().get("L1.width"));
+        need(AlcRecipes.forDrawing().get("L1.width") == 33, "the next stroke draws with the change before saving");
+        need(w.getTitle().endsWith("*"), "unsaved changes show a star: " + w.getTitle());
+        int before = w.working().wiresFor("L1.width").size();
+        w.addWire("L1.width");
+        w.addWire("L1.width");
+        w.addWire("L1.width");
+        need(before == 2 && w.working().wiresFor("L1.width").size() == 2, "two wires at most per setting");
+        w.setType(0, "lines");
+        need(w.hasSlider("L1.count"), "changing the type to Lines shows Lines");
+        w.addLayer();
+        need(w.working().layers.length == 2 && w.hasItem("Layer 2"), "add a layer");
+        w.working().name = "Test Lab";
+        w.save();
+        File f = new File(dir, "Test Lab.brush");
+        need(f.isFile(), "saved to the Brushes folder");
+        AlcRecipe back = AlcRecipes.get("Test Lab");
+        need(back != null && back.write().equals(w.working().write()), "the file reads back the same");
+        need(!w.getTitle().endsWith("*"), "the star goes after saving");
+        need(AlcRecipes.names().contains("Test Lab") && "Test Lab".equals(AlcRecipes.current()), "listed and in use");
+        w.load("Confetti");
+        w.selectItem("Path");
+        need(w.hasSlider("path.wave"), "the Path item shows the path settings");
+        w.dispose();
+    }
+}
