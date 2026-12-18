@@ -882,6 +882,7 @@ public class AlcToolBar extends AlcAbstractToolBar implements AlcConstants{
 
         lockButton.setAction(toggleLockAction);
         lockButton.setup("", getS("alphaLockDescription"), AlcUtil.getUrlPath("lock.png"));
+        lockButton.setSelected(Alchemy.canvas.isAlphaLocked());
 
         transparencyBox.add(lockButton);
         

@@ -57,7 +57,8 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
     private int alpha = 255;
     /** Kinseam: the blend mode for new strokes */
     private int blend = BLEND_NORMAL;
-    private boolean alphaLocked = false;
+    /** Kinseam: locked by default - picking a colour keeps your transparency; remembered when unlocked */
+    private boolean alphaLocked = AlcPreferences.prefs == null || AlcPreferences.prefs.getBoolean("AlphaLocked", true);
     
     // The current color is stored here.  An array is used so that
     // mulitple "states" can be stored (Stylus/Eraser, etc)
@@ -1364,6 +1365,9 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
             setAlpha(currentAlphaSet[currentColorIndex]);
         }else{
             alphaLocked=true;
+        }
+        if (!sandbox && AlcPreferences.prefs != null) {
+            AlcPreferences.prefs.putBoolean("AlphaLocked", alphaLocked);
         }
     }
     

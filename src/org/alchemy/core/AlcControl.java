@@ -525,6 +525,7 @@ public final class AlcControl {
         m.put("color", hex(c.getColor()));
         m.put("alpha", c.getAlpha());
         m.put("blend", AlcBlend.KEYS[c.getBlend()]);
+        m.put("alpha_locked", c.isAlphaLocked());
         m.put("second_color", hex(c.getSecondColor()));
         m.put("background", hex(c.getBackgroundColor()));
         m.put("line_width", c.getLineWidth());
