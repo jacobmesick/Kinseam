@@ -66,6 +66,9 @@ public class LabWindowCheck {
         w.load("Confetti");
         w.selectItem("Path");
         need(w.hasSlider("path.wave"), "the Path item shows the path settings");
+        w.load("Swath");
+        w.selectItem("Layer 1");
+        need(w.hasSlider("L1.tint") && w.hasSlider("L1.size"), "Swath's layer shows Tint and Size");
         w.dispose();
     }
 }

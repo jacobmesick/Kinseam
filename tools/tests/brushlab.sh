@@ -67,6 +67,29 @@ for i, name in enumerate(['Ribbon', 'Neon Lines', 'Dot Trail', 'Confetti', 'Ink 
         pk = count(img(), lambda p: p[0] > 180 and p[2] > 110 and p[1] < 170)
         need(pk > 10, 'Garland stamps take turns with both colours (%d pink px)' % pk)
 
+# Swath: bars coloured between your two colours by the loudness drawn in
+kmcp.text('clear_canvas'); time.sleep(0.3)
+kmcp.text('set_control', key='Brush Lab/Recipe', value='Swath')
+kmcp.text('draw_stroke', points=[[0.1, 0.5], [0.3, 0.35], [0.5, 0.6], [0.7, 0.4], [0.9, 0.5]], duration_ms=1500); time.sleep(0.8)
+im = img()
+P, B = (240, 122, 174), (64, 192, 255)
+lit = off = second = 0
+for p in im.getdata():
+    if max(p[:3]) < 30:
+        continue
+    lit += 1
+    # p = a*pink + b*blue (over black): solve on red and green, check blue
+    det = P[0] * B[1] - B[0] * P[1]
+    a = (p[0] * B[1] - B[0] * p[1]) / det
+    b = (P[0] * p[1] - p[0] * P[1]) / det
+    if abs(a * P[2] + b * B[2] - p[2]) > 40 or a < -0.15 or b < -0.15:
+        off += 1
+    if b > 0.3 and b > a * 0.5:
+        second += 1
+need(lit > 2000, 'Swath draws a broad swath (%d px)' % lit)
+need(off < lit * 0.03, 'Swath colours lie between your two colours (%d of %d off)' % (off, lit))
+need(second > 100, 'loud parts reach the second colour (%d px)' % second)
+
 # a Live wire keeps it moving; Reaction 0 stills it
 kmcp.text('clear_canvas'); time.sleep(0.3)
 kmcp.text('set_control', key='Brush Lab/Recipe', value='Pulse Test')

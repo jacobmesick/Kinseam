@@ -108,6 +108,13 @@ public class LabMathCheck {
         AlcLab.stamp(st, new GeneralPath(new java.awt.geom.Rectangle2D.Double(-0.5, -0.5, 1, 1)), 50, 60, 20, 0);
         need(near(st.getBounds2D().getCenterX(), 50, 0.01) && near(st.getBounds2D().getWidth(), 20, 0.01), "stamp placed and sized");
 
+        // Tint: which of the colour steps a mark uses, and the colour mix
+        need(AlcLab.tintSlot(0, 8) == 0 && AlcLab.tintSlot(100, 8) == 7 && AlcLab.tintSlot(50, 8) == 4, "tint slots 0, 4, 7");
+        need(AlcLab.tintSlot(-5, 8) == 0 && AlcLab.tintSlot(250, 8) == 7, "tint slots clamped");
+        java.awt.Color mid = AlcLab.mix(java.awt.Color.BLACK, java.awt.Color.WHITE, 0.5f);
+        need(mid.getRed() == 128 && mid.getGreen() == 128 && mid.getBlue() == 128, "mix halfway: " + mid);
+        need(AlcLab.mix(java.awt.Color.BLACK, java.awt.Color.WHITE, 2).equals(java.awt.Color.WHITE), "mix clamped");
+
         System.out.println(fails == 0 ? "LabMathCheck OK" : "LabMathCheck FAILED " + fails);
         System.exit(fails == 0 ? 0 : 1);
     }

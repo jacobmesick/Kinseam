@@ -307,4 +307,18 @@ public final class AlcLab {
         t.scale(size, size);
         out.append(unit.getPathIterator(t), false);
     }
+
+    /** Which of `slots` colour steps a Tint (0..100) falls in: 0 is your first colour, slots-1 your second */
+    public static int tintSlot(float tint, int slots) {
+        float t = Float.isNaN(tint) ? 0 : Math.max(0, Math.min(100, tint)) / 100f;
+        return Math.round(t * (slots - 1));
+    }
+
+    /** a to b by t (0..1, clamped), opaque */
+    public static java.awt.Color mix(java.awt.Color a, java.awt.Color b, float t) {
+        t = Math.max(0, Math.min(1, t));
+        return new java.awt.Color(Math.round(a.getRed() + (b.getRed() - a.getRed()) * t),
+                Math.round(a.getGreen() + (b.getGreen() - a.getGreen()) * t),
+                Math.round(a.getBlue() + (b.getBlue() - a.getBlue()) * t));
+    }
 }

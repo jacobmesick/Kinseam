@@ -468,10 +468,7 @@ public class BrushLab extends AlcModule implements AlcConstants {
     }
 
     private static Color mix(Color a, Color b, float t) {
-        t = Math.max(0, Math.min(1, t));
-        return new Color(Math.round(a.getRed() + (b.getRed() - a.getRed()) * t),
-                Math.round(a.getGreen() + (b.getGreen() - a.getGreen()) * t),
-                Math.round(a.getBlue() + (b.getBlue() - a.getBlue()) * t));
+        return AlcLab.mix(a, b, t);
     }
 
     /** The colour of slot k (of count) for a layer's colour rule */
@@ -528,16 +525,18 @@ public class BrushLab extends AlcModule implements AlcConstants {
                     float along = n < 2 ? 0.5f : arc[i] / Math.max(1e-3f, total);
                     half[i] = s.value(pre + "width", i, i, along, now) / 2 * AlcLab.taper(along, taper);
                 }
+                Color tinted = "tint".equals(l.colour)
+                        ? mix(s.c1, s.c2, s.value(pre + "tint", n / 2, 0, 0.5f, now) / 100f) : null;
                 if ("ribbon".equals(l.type)) {
                     paths[0] = new GeneralPath(GeneralPath.WIND_NON_ZERO, n * 2 + 2);
                     AlcLab.ribbon(paths[0], px, py, n, half);
-                    cols[0] = "along".equals(l.colour) ? s.c1 : colour(s, l, 0, 1);
+                    cols[0] = tinted != null ? tinted : "along".equals(l.colour) ? s.c1 : colour(s, l, 0, 1);
                 } else {
                     used = Math.max(1, Math.min(SLOTS, Math.round(s.value(pre + "count", n / 2, 0, 0.5f, now))));
                     float gap = s.value(pre + "gap", n / 2, 0, 0.5f, now);
                     for (int k = 0; k < used; k++) {
                         paths[k] = new GeneralPath(GeneralPath.WIND_NON_ZERO, n * 2 + 2);
-                        cols[k] = "along".equals(l.colour) ? s.c1 : colour(s, l, k, used);
+                        cols[k] = tinted != null ? tinted : "along".equals(l.colour) ? s.c1 : colour(s, l, k, used);
                     }
                     AlcLab.lines(paths, px, py, n, used, gap, half);
                 }
@@ -554,9 +553,11 @@ public class BrushLab extends AlcModule implements AlcConstants {
                 boolean steps = !"mine".equals(l.colour) && !"second".equals(l.colour);
                 used = steps ? SLOTS : 1;
                 boolean alternate = "across".equals(l.colour);   // marks: your two colours in turn
+                boolean tint = "tint".equals(l.colour);           // marks: each where its Tint says
                 for (int k = 0; k < used; k++) {
                     paths[k] = new GeneralPath();
-                    cols[k] = alternate ? (k % 2 == 0 ? s.c1 : s.c2) : colour(s, l, k, used);
+                    cols[k] = alternate ? (k % 2 == 0 ? s.c1 : s.c2)
+                            : tint ? mix(s.c1, s.c2, k / (float) (SLOTS - 1)) : colour(s, l, k, used);
                 }
                 for (int j = 0; j < m; j++) {
                     float along = total <= 0 ? 0.5f : where[j] / total;
@@ -572,6 +573,7 @@ public class BrushLab extends AlcModule implements AlcConstants {
                     int slot = 0;
                     if (steps) {
                         slot = alternate ? j % 2
+                                : tint ? AlcLab.tintSlot(s.value(pre + "tint", i, j, along, now), SLOTS)
                                 : l.colour.startsWith("palette:") ? j % SLOTS
                                 : Math.min(SLOTS - 1, (int) (along * SLOTS));
                     }

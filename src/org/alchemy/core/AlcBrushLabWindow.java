@@ -457,7 +457,7 @@ public final class AlcBrushLabWindow extends JDialog {
             final JComboBox colourBox = new JComboBox(cs.toArray());
             colourBox.setSelectedItem(l.colour);
             colourBox.setToolTipText("mine: your colour. second: your second colour. across: centre to edge (lines), or the two in turn (marks). "
-                    + "along: start to end. spectrum: a rainbow, new for each stroke. palette: colours from the Colour Palette window");
+                    + "along: start to end. spectrum: a rainbow, new for each stroke. tint: between your two colours, where the Tint setting says. palette: colours from the Colour Palette window");
             colourBox.addActionListener(new ActionListener() {
 
                 public void actionPerformed(ActionEvent e) {
