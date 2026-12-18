@@ -130,7 +130,8 @@ canvas.addEventListener('pointercancel', end);
 
 function addPoint(e) {
   const r = canvas.getBoundingClientRect();
-  const p = { x: e.clientX - r.left, y: e.clientY - r.top, w: e.pressure > 0 && e.pointerType === 'pen' ? e.pressure : 0.6 };
+  const p = { x: e.clientX - r.left, y: e.clientY - r.top, w: e.pressure > 0 && e.pointerType === 'pen' ? e.pressure : 0.6,
+    t: performance.now(), a: music.level, k: music.kick, hi: music.bands[4] };   // the music as it was here (Calligraphy)
   const last = live.pts[live.pts.length - 1];
   if (!last || Math.hypot(p.x - last.x, p.y - last.y) > 3) live.pts.push(p);
 }
@@ -206,6 +207,102 @@ const BRUSHES = {
       acc -= d;
     }
   },
+  // flowers along the stroke: three rings of petals open with the bass, the mids and the highs
+  bloom(s, t, m) {
+    const r = rand(s.seed), spots = [];
+    let run = 999;   // a flower every 34 px along the stroke
+    for (let i = 0; i < s.pts.length; i++) {
+      if (i) run += Math.hypot(s.pts[i].x - s.pts[i - 1].x, s.pts[i].y - s.pts[i - 1].y);
+      if (run >= 34) { spots.push(s.pts[i]); run = 0; }
+    }
+    for (let i = 0; i < spots.length; i++) {
+      const p = spots[i], size = (16 + r() * 12) * (0.6 + p.w), turn = r() * 6.28 + t * 0.0004;
+      const rings = [[m.bands[0], 8, 1], [m.bands[2], 6, 0.66], [m.bands[4], 5, 0.4]];
+      rings.forEach(([v, petals, scale], ri) => {
+        const open = 0.35 + Math.min(1, v * 2.2 + 0.25 * Math.sin(t * 0.004 + i)) * 0.65;
+        g.fillStyle = mix(s.c1, s.c2, ri / 2);
+        g.globalAlpha = 0.85;
+        for (let k = 0; k < petals; k++) {
+          const a = turn + k * 6.283 / petals, len = size * scale * open;
+          g.beginPath();
+          g.ellipse(p.x + Math.cos(a) * len * 0.55, p.y + Math.sin(a) * len * 0.55, len * 0.55, len * 0.22, a, 0, 6.283);
+          g.fill();
+        }
+      });
+      g.globalAlpha = 1;
+      g.fillStyle = mix(s.c2, [255, 255, 255], 0.5 + m.kick * 0.5);
+      g.beginPath(); g.arc(p.x, p.y, 2 + size * 0.12, 0, 6.283); g.fill();
+    }
+  },
+  // the drawing snapped to straight runs at 0, 45 and 90 degrees, with pads, and a spark on the kick
+  circuit(s, t, m) {
+    {   // worked out every frame: Motion moves the points
+      const grid = 14, out = [];
+      let cx = Math.round(s.pts[0].x / grid) * grid, cy = Math.round(s.pts[0].y / grid) * grid;
+      out.push([cx, cy]);
+      for (const p of s.pts) {
+        const tx = Math.round(p.x / grid) * grid, ty = Math.round(p.y / grid) * grid;
+        while (cx !== tx || cy !== ty) {
+          cx += Math.sign(tx - cx) * grid; cy += Math.sign(ty - cy) * grid;
+          out.push([cx, cy]);
+        }
+      }
+      // keep only the corners
+      s.runs = out.filter((q, i) => i === 0 || i === out.length - 1
+        || (q[0] - out[i - 1][0]) !== (out[i + 1][0] - q[0]) || (q[1] - out[i - 1][1]) !== (out[i + 1][1] - q[1]));
+    }
+    const runs = s.runs;
+    g.lineWidth = 2.5; g.lineJoin = 'miter';
+    g.strokeStyle = mix(s.c1, s.c2, 0.15);
+    g.beginPath(); runs.forEach((q, i) => (i ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1]))); g.stroke();
+    g.fillStyle = mix(s.c1, s.c2, 0.6);
+    [runs[0], runs[runs.length - 1]].forEach((q) => { g.beginPath(); g.arc(q[0], q[1], 5, 0, 6.283); g.fill(); });
+    // a spark runs along the trace, faster with the music
+    let total = 0; const lens = [];
+    for (let i = 1; i < runs.length; i++) { const d = Math.hypot(runs[i][0] - runs[i - 1][0], runs[i][1] - runs[i - 1][1]); lens.push(d); total += d; }
+    if (total > 0) {
+      let at = ((t * (0.15 + m.level)) % total);
+      for (let i = 0; i < lens.length; i++) {
+        if (at <= lens[i]) {
+          const f = at / (lens[i] || 1), x = runs[i][0] + (runs[i + 1][0] - runs[i][0]) * f, y = runs[i][1] + (runs[i + 1][1] - runs[i][1]) * f;
+          g.fillStyle = mix(s.c2, [255, 255, 255], 0.6);
+          g.globalAlpha = 0.6 + 0.4 * m.kick;
+          g.beginPath(); g.arc(x, y, 3 + m.kick * 6, 0, 6.283); g.fill();
+          g.globalAlpha = 1;
+          break;
+        }
+        at -= lens[i];
+      }
+    }
+  },
+  // broad-nib ink whose edges record the music as it was while the stroke was written
+  calligraphy(s, t, m) {
+    const nib = 0.7, cos = Math.cos(nib), sin = Math.sin(nib), left = [], right = [];
+    s.pts.forEach((p) => {
+      const w = (4 + (p.a || 0) * 40 + (p.k || 0) * 10) * (0.5 + p.w) + Math.sin(p.t * 0.05) * (p.hi || 0) * 12;
+      left.push([p.x + cos * w, p.y - sin * w]);
+      right.push([p.x - cos * w, p.y + sin * w]);
+    });
+    g.fillStyle = mix(s.c1, s.c2, 0.25);
+    g.globalAlpha = 0.92;
+    g.beginPath();
+    left.forEach((q, i) => (i ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1])));
+    for (let i = right.length - 1; i >= 0; i--) g.lineTo(right[i][0], right[i][1]);
+    g.closePath(); g.fill();
+    g.globalAlpha = 1;
+  },
+  // the stroke ages from the first colour to the second, and fades away over eight seconds
+  trail(s, t, m) {
+    g.lineWidth = 5 + m.bands[0] * 8; g.lineCap = 'round';
+    for (let i = 1; i < s.pts.length; i++) {
+      const age = Math.min(1, (t - (s.pts[i].t || s.born)) / 8000);
+      if (age >= 1) continue;
+      g.strokeStyle = mix(s.c1, s.c2, age);
+      g.globalAlpha = 1 - age;
+      g.beginPath(); g.moveTo(s.pts[i - 1].x, s.pts[i - 1].y); g.lineTo(s.pts[i].x, s.pts[i].y); g.stroke();
+    }
+    g.globalAlpha = 1; g.lineCap = 'butt';
+  },
 };
 
 // ------------------------------------------------------------------ motion
@@ -271,6 +368,11 @@ function frame(now) {
     if (s.pts.length < 2) continue;
     if (s.frozen) BRUSHES[s.brush](s, s.frozenT, s.frozenM);
     else BRUSHES[s.brush](s, now, music);
+  }
+  // Gradient Trail strokes that have faded right away leave
+  for (let i = strokes.length - 1; i >= 0; i--) {
+    const s = strokes[i];
+    if (s.brush === 'trail' && s !== live && !s.frozen && s.pts.length && now - s.pts[s.pts.length - 1].t > 8000) strokes.splice(i, 1);
   }
   requestAnimationFrame(frame);
 }

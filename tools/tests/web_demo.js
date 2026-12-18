@@ -19,6 +19,21 @@ const path = require('path');
     for (let i = 0; i <= 40; i++) await page.mouse.move(box.x + 150 + i * 22, box.y + y + 60 * Math.sin(i / 6));
     await page.mouse.up();
   };
+  // each of the newer brushes draws something of its own on an empty canvas
+  for (const b of ['bloom', 'circuit', 'calligraphy', 'trail']) {
+    await page.click('#clear');
+    const empty = await page.screenshot();
+    await stroke(b, 300);
+    await page.waitForTimeout(100);
+    const drawn = await page.screenshot();
+    need(!empty.equals(drawn), b + ' draws');
+  }
+  // Gradient Trail fades away and leaves
+  await page.click('#clear');
+  await stroke('trail', 300);
+  await page.waitForTimeout(8600);
+  need(await page.evaluate(() => window.kinseamDemo.strokes.length) === 0, 'a Gradient Trail stroke fades and leaves');
+  await page.click('#clear');
   await stroke('silk', 160); await stroke('glitter', 320); await stroke('dots', 480);
   const n = await page.evaluate(() => window.kinseamDemo.strokes.length);
   need(n === 3, 'three strokes drawn, one per brush (got ' + n + ')');

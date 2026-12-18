@@ -603,6 +603,9 @@ Scripts: the scratchpad's `perf/bench.sh` + `load.py` (not in the repo; easy to 
   file input with the five bands and a kick detector; test `tools/tests/web_demo.js` in headless
   Chromium). Next steps if it grows: publish it on GitHub Pages, port more brushes, move drawing
   to WebGL/WebGPU, then MIDI (Web MIDI) and scenes. A full rebuild is still 15–25 sessions.
+  2026-12-18: seven brushes (adds Frequency Bloom, Circuit Trace, Waveform Calligraphy, Gradient
+  Trail; Calligraphy stores the music on each point as it is drawn) and GitHub Pages
+  (`.github/workflows/pages.yml`, from master; Pages must be switched on with Source: GitHub Actions).
 - **Kinseam Player:** done 2026-12-12 as Session > Player... (see "Player" above). Still open:
   playing a recording in sync with the DJ's recorded mix, and live stream sync. Design proposal
   (not started, needs Jacob's pick): `docs/superpowers/specs/2026-12-12-mix-sync-design.md` -
