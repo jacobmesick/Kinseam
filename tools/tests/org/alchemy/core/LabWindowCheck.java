@@ -61,6 +61,8 @@ public class LabWindowCheck {
         need(back != null && back.write().equals(w.working().write()), "the file reads back the same");
         need(!w.getTitle().endsWith("*"), "the star goes after saving");
         need(AlcRecipes.names().contains("Test Lab") && "Test Lab".equals(AlcRecipes.current()), "listed and in use");
+        AlcRecipes.setCurrent("Dot Trail");
+        need("Dot Trail".equals(w.working().name), "the window follows the brush's Recipe list when nothing is unsaved");
         w.load("Confetti");
         w.selectItem("Path");
         need(w.hasSlider("path.wave"), "the Path item shows the path settings");

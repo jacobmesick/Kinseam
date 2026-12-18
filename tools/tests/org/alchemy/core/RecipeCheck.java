@@ -76,6 +76,24 @@ public class RecipeCheck {
         need(!AlcRecipes.delete("Ribbon"), "a built-in can't be deleted");
         need(AlcRecipes.delete("Confetti") && AlcRecipes.get("Confetti").get("path.wave") != 33, "deleting the override brings back the built-in");
 
+        // the Lab's unsaved copy never hides a newer save or a delete of the same recipe
+        AlcRecipe a = AlcRecipes.get("Ribbon");
+        a.name = "Stale";
+        AlcRecipes.save(a);
+        AlcRecipes.setCurrent("Stale");
+        AlcRecipe open = AlcRecipes.get("Stale");
+        open.set("L1.width", 3);
+        AlcRecipes.setWorking(open);
+        need(AlcRecipes.forDrawing().get("L1.width") == 3, "the Lab's unsaved copy draws");
+        AlcRecipe newer = AlcRecipes.get("Stale");
+        newer.set("L1.width", 44);
+        AlcRecipes.save(newer);
+        need(AlcRecipes.forDrawing().get("L1.width") == 44, "a newer save of the same recipe wins over the stale copy");
+        AlcRecipes.setWorking(AlcRecipes.get("Stale"));
+        AlcRecipes.delete("Stale");
+        need(!"Stale".equals(AlcRecipes.current()) && AlcRecipes.forDrawing() != null && !"Stale".equals(AlcRecipes.forDrawing().name),
+                "deleting the recipe in use falls back to another");
+
         System.out.println(fails == 0 ? "RecipeCheck OK" : "RecipeCheck FAILED " + fails);
         System.exit(fails == 0 ? 0 : 1);
     }

@@ -218,7 +218,11 @@ public final class AlcBrushLabWindow extends JDialog {
 
             public void run() {
                 if (javax.swing.SwingUtilities.isEventDispatchThread() && !quiet) {
-                    fillRecipes();
+                    if (w != null && !dirty && !w.name.equals(AlcRecipes.current())) {
+                        load(AlcRecipes.current());   // the brush's Recipe list moved: follow it
+                    } else {
+                        fillRecipes();
+                    }
                 }
             }
         });

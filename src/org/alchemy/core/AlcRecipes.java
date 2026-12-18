@@ -146,6 +146,9 @@ public final class AlcRecipes {
             throw new java.io.IOException("Couldn't make the folder " + dir);
         }
         Files.write(fileFor(r.name).toPath(), r.write().getBytes(StandardCharsets.UTF_8));
+        if (working != null && working != r && working.name.equals(r.name)) {
+            working = null;   // saved from somewhere else (Claude): the newer file wins
+        }
         changed();
     }
 
@@ -154,6 +157,9 @@ public final class AlcRecipes {
         File f = fileFor(name);
         boolean ok = f.isFile() && f.delete();
         if (ok) {
+            if (working != null && working.name.equals(name)) {
+                working = null;
+            }
             if (name.equals(current) && !BUILT_IN.containsKey(name)) {
                 current = names().get(0);
             }
