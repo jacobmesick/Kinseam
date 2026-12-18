@@ -101,6 +101,12 @@ computer can connect. The installer sets it up for Claude Desktop. See [MCP.md](
     A kick sends a wave along the stroke that turns the tiles over like cards to show their other colour, the
     bass swells them into the gaps, hats make a few flash and the colours flow along through your palette. In
     silence it slows to a gentle ripple (Colours, Tiles, Size, Width, Angle, Gap, Mix, Flow, Flip, Swell, Sparkle)
+  - **Frequency Bloom**: the stroke plants flowers. Each ring of petals listens to its own part of the
+    music - the outer ring to the bass and kicks, the middle to the mids and snares, the inner to the highs
+    and hats - so the flowers close to buds in the quiet and throw wide open on a drop, a kick rippling down
+    the stroke from flower to flower. Gold rims and a gold heart give a kintsugi look; Spiral moves the
+    petals onto a sunflower's golden spiral, the inner rings turning faster like a vortex (Colours, Size,
+    Spacing, Petals, Rings, Open, React, Spin, Spiral, Gold)
   - **Light Painting**: a long-exposure photo of a moving light. The stroke becomes a glowing trail - a thin,
     nearly white core inside soft coloured halos - whose colour drifts along it. Hats throw steel-wool sparks
     that streak, arc down and fade; a kick strobes the trail into dashes while the outer glow lingers; the

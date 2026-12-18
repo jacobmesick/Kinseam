@@ -321,6 +321,28 @@ wave on every band (1800 px/s from the stroke's start); Flip is the share of til
 stroke 1.5 ms, 8 strokes 5.3 ms, 12 strokes (3500 tiles) 7.2 ms, all 59-60 fps; one stroke
 under Kaleidoscope 6 5.5 ms. Silence: still moving, bounds moved 0.1%.
 
+## Frequency Bloom (2026-12-18)
+
+A stroke plants a `Bloom` every Spacing px of pen travel (80 a stroke at most), sized by Size
+x pressure x 0.85-1.15. Each has 1-3 rings of Petals petals; ring 0 (outside) listens to the
+bass and kicks, the inner ring to the highs and hats, a middle ring to the mids (EQ bands
+2-4) and snares. A ring's openness (`BloomMath.openness`) is Open x 0.6 at rest plus React x
+(0.7 x band level + 0.6 x hit), and a hit reaches flower i i x 30 ms late, so a kick ripples
+down the stroke. Openness sets petal length (30-100%) and width; a new flower grows in over
+450 ms with a small overshoot. Spin turns the flowers (alternate directions, pushed on by
+kicks); Spiral moves petal k from its ring place towards k golden angles and makes inner
+rings turn faster. A petal is two cubics (`BloomMath.petal`). All the flowers of a stroke
+share one fill path per ring (a ring has one colour), one gold rim path per ring (a
+slightly bigger petal filled underneath) and one path of hearts: 7 shapes a stroke at most,
+so neighbouring flowers merge like a garland. Cost is Marlin's scanline work, which grows
+with the petal edges crossing each row: stroked gold outlines were 3x the fills (12
+strokes 30 ms), filled rims 2x, and one shape per flower was no cheaper than one per
+stroke. So past 1200 moving petals only the outer ring keeps its rim and past 2400 only
+the hearts stay gold. Measured on the CPU path at render scale 1 on a 640x360 canvas, no
+music, 11 flowers of 21 petals a stroke: 1 stroke 2.2 ms, 4 strokes 5.7 ms, 8 strokes 8.6
+ms, 12 strokes 7.6 ms, all 60 fps. Silence: still turning and swaying slowly. Audio
+response checked with PreviewGen's fake 124 BPM beat only; tune with real music.
+
 ## Silk Ribbon (2026-12-12)
 
 Each stroke is a `Ribbon` of strands (default 30) laid across a spine resampled every 8 px.
@@ -506,6 +528,10 @@ Scripts: the scratchpad's `perf/bench.sh` + `load.py` (not in the repo; easy to 
   (not started, needs Jacob's pick): `docs/superpowers/specs/2026-12-12-mix-sync-design.md` -
   render a video of the set against the mix file (recommended), live alignment by fingerprint,
   or OBS sync offset for streams (documented in the manual).
+  2026-12-18: Jacob picked streaming (OBS offset). Offered, no answer yet: a "react late by N ms"
+  setting so Kinseam can wait for a delayed stream instead.
+- **New brushes from Jacob's list (2026-12-18):** Frequency Bloom done (see above). Next offered:
+  Harmonic Lattice, then Waveform Calligraphy. Vortex was folded into Bloom's Spiral.
 
 Offered, not yet asked for:
 - Limit how many strokes react at once.

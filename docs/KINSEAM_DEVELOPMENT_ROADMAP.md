@@ -237,7 +237,7 @@ New brushes are listed against the families they join, so the gaps show. ✅ = e
 
 | Family | Already have | New (priority order) |
 |---|---|---|
-| **Organic** | ✅ Kintsugi, Inchworm, Voronoi Weave, Storm Clouds, Mycelium, Frost, Roots | |
+| **Organic** | ✅ Kintsugi, Inchworm, Voronoi Weave, Storm Clouds, Mycelium, Frost, Roots, Frequency Bloom | |
 | **Fluid / abstract** | ✅ Ink Bleed, Smoke Drift, Harmonic Smoke, Perlin Flow, Flow Field, Topography, Silk Ribbon | |
 | **Geometric / minimal** | ✅ Circuit Trace, Voronoi Shatter, Spin Shapes, Frequency Comb, Mirror/Kaleidoscope, Texture Fill, Moiré, Tessellation | |
 | **Light** | ✅ Lightning, Glitter, Christmas Lights, Oscilloscope Ribbon, Gradient Trail, Harmonic Stipple, Light Painting | |
@@ -285,6 +285,7 @@ a GPU shader pass in `AlcGpuFx` better than vector brushes.
 | 18 | ✅ v1 **Roots** (roots drop from a rhizome along the stroke, wander and branch, tap = tuft; kick Sap pulse, bass/Change growth spurts, Change brightens the sap; slow growth and sap heartbeat in silence) | `modules-2.0/roots` | done 2026-12-12 | Organic family |
 | 19 | ✅ v1 **Player** (Session > Player...: songs in an arranged order on MIDI pads; picture stays at the end; Auto-play, Loop, skip; Clear between on the bar: Fade 1/2/4 bars or Cut on the beat; Next/Stop/Clear/Spout pads; in Sets; MCP `player`) | new `AlcPlayer`, `AlcPlayerWindow`, `AlcPlayerList`; `AlcSongs.cueNow`, `AlcSpout` listeners | done 2026-12-12 | Watchable recordings for a VJ |
 | 20 | ✅ v1 **Mac version + NDI** (Kinseam.app for Apple silicon and Intel with its own Java; Syphon output to Resolume, Metal or OpenGL, Flip switch; "Also send NDI" on Mac and Windows; Help > Kinseam Self-Test) | `native/syphonbridge`, `SyphonBridge`, `src-java22/.../NdiFfm`, `AlcNdi`, `AlcSelfTest`, `tools/mac/*`, CI `mac.yml` / `mac-app.yml` | done 2026-12-12 | For the VJ friend on a Mac |
+| 21 | ✅ v1 **Frequency Bloom** (flowers along the stroke; outer ring bass/kick, middle mids/snare, inner highs/hat; buds in the quiet, kick ripples down the stroke; gold rims and hearts; Spiral = golden-angle vortex) | `modules-2.0/frequencyBloom` | done 2026-12-18 | Organic family, from Jacob's brush list |
 
 Why this order: 2 → 3 → 6 → 7 each reuse the previous step (signals feed modulation;
 modulation's quiet apply is what transitions use; transitions are what drops trigger).
