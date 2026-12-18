@@ -58,10 +58,10 @@ public final class AlcRecipes {
                 + "wire = L2.size <- Wave 1 beat, smooth, 0.7 .. 1.3, live\n"
                 + "wire = path.wave <- Level, straight, 0.5 .. 1.5, live, decay 400\n");
         // quiet: small bars in your first colour; loud: big bars in your second - drawn in, then breathing
-        BUILT_IN.put("Swath", "name = Swath\npath.smooth = 40\npath.wave = 8\npath.wavelength = 160\n"
-                + "layer = stamps\nL1.shape = bar\nL1.colour = tint\nL1.tint = 100\nL1.size = 120\nL1.spacing = 6\nL1.opacity = 180\n"
-                + "wire = L1.size <- Level, ease out, 0.35 .. 1.6, ink\n"
-                + "wire = L1.size <- Level, straight, 0.9 .. 1.1, live, decay 300\n"
+        BUILT_IN.put("Swath", "name = Swath\npath.smooth = 60\npath.wave = 12\npath.wavelength = 220\n"
+                + "layer = stamps\nL1.shape = bar\nL1.colour = tint\nL1.tint = 100\nL1.size = 100\nL1.spacing = 3\nL1.opacity = 110\n"
+                + "wire = L1.size <- Level, smooth, 0.6 .. 1.4, ink\n"
+                + "wire = L1.size <- Level, straight, 0.95 .. 1.05, live, decay 400\n"
                 + "wire = L1.tint <- Level, smooth, 0 .. 1, ink\n"
                 + "wire = L1.tint <- Level, straight, 0.9 .. 1.1, live, decay 400\n");
     }

@@ -119,7 +119,7 @@ public class RecipeCheck {
         if (sw != null) {
             need(sw.layers.length == 1 && "stamps".equals(sw.layers[0].type) && "bar".equals(sw.layers[0].shape)
                     && "tint".equals(sw.layers[0].colour), "Swath: one layer of bars coloured by Tint");
-            need(sw.get("L1.size") == 120 && sw.get("L1.tint") == 100, "Swath size 120, Tint 100");
+            need(sw.get("L1.size") == 100 && sw.get("L1.tint") == 100, "Swath size 100, Tint 100");
             for (String k : new String[]{"L1.size", "L1.tint"}) {
                 java.util.List<AlcRecipe.Wire> ws = sw.wiresFor(k);
                 boolean ink = false, liv = false, level = ws.size() == 2;
