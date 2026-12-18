@@ -921,6 +921,10 @@ public class AlcToolBar extends AlcAbstractToolBar implements AlcConstants{
             public void actionPerformed(ActionEvent e) {
                 if (!refreshingBlend && blendBox.getSelectedIndex() >= 0) {
                     Alchemy.canvas.setBlend(blendBox.getSelectedIndex());
+                    String note = Alchemy.canvas.blendNote();
+                    if (note != null) {
+                        AlcMidiMap.toast(blendBox, note);
+                    }
                 }
             }
         });

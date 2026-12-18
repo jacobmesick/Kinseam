@@ -178,6 +178,14 @@ public final class AlcSongs {
         } finally {
             r.close();
         }
+        // a song recorded before blend modes draws Normal, not with whatever the toolbar is on
+        boolean hasBlend = false;
+        for (Act a : s.acts) {
+            hasBlend |= a.kind == 'M';
+        }
+        if (!hasBlend) {
+            s.acts.add(0, new Act(0, 'M', "", 0, 0, AlcConstants.BLEND_NORMAL));
+        }
         return s;
     }
 

@@ -24,7 +24,8 @@ import java.awt.image.WritableRaster;
  * never comes here. The others are separable blends (W3C Compositing and Blending), worked with
  * the backdrop's alpha so a stroke on a see-through canvas (Spout with transparency) shows as
  * itself: mixed = (1 - ab) * Cs + ab * B(Cb, Cs), then source-over with the stroke's alpha.
- * Add is clamped addition ("plus-lighter").
+ * Add is not separable: it is true plus on premultiplied colour, clamped (CSS "plus-lighter"),
+ * the same as the graphics card's ONE, ONE.
  */
 public final class AlcBlend implements Composite, AlcConstants {
 
@@ -81,6 +82,26 @@ public final class AlcBlend implements Composite, AlcConstants {
         return mode;
     }
 
+    /**
+     * A note for when a mode costs something with the graphics card drawing, or null.
+     * cardOn: the card draws the canvas; effectsOn: its screen effects are on; blackBack: the
+     * background colour is black.
+     */
+    public static String cardNote(int blend, boolean cardOn, boolean effectsOn, boolean blackBack) {
+        if (!cardOn || blend <= BLEND_NORMAL || blend >= KEYS.length) {
+            return null;
+        }
+        String n = NAMES[blend];
+        if (!onCard(blend) || (effectsOn && blend == BLEND_MULTIPLY)) {
+            return n + " is drawn by the processor: slower" + (effectsOn
+                    ? ", and screen effects pause while a " + n + " stroke is on the canvas" : "");
+        }
+        if (effectsOn && !blackBack) {
+            return "With effects on, " + n + " strokes mix with each other but not with the background colour";
+        }
+        return null;
+    }
+
     /** Can the graphics card's blend unit do this mode exactly? */
     public static boolean onCard(int blend) {
         return blend >= BLEND_NORMAL && blend <= BLEND_MULTIPLY;
@@ -113,6 +134,17 @@ public final class AlcBlend implements Composite, AlcConstants {
             return dst;
         }
         float as = sa / 255f, ab = (dst >>> 24) / 255f;
+        if (mode == BLEND_ADD) {
+            // true plus on premultiplied colour, clamped: what the graphics card (ONE, ONE) and
+            // CSS plus-lighter do, so Add looks the same however the frame is drawn
+            float ap = Math.min(1f, as + ab);
+            int o = Math.round(ap * 255) << 24;
+            for (int sh = 16; sh >= 0; sh -= 8) {
+                float cp = Math.min(1f, as * (((src >> sh) & 0xff) / 255f) + ab * (((dst >> sh) & 0xff) / 255f));
+                o |= Math.max(0, Math.min(255, Math.round(cp / ap * 255))) << sh;
+            }
+            return o;
+        }
         float ao = as + ab * (1 - as);
         int out = Math.round(ao * 255) << 24;
         for (int sh = 16; sh >= 0; sh -= 8) {

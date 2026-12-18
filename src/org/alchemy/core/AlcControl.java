@@ -1074,8 +1074,13 @@ public final class AlcControl {
             c.setBackgroundColor(color(str(a, "background", null)));
         }
         Alchemy.toolBar.refreshColorButton();
-        return Json.obj("color", hex(c.getColor()), "alpha", c.getAlpha(), "blend", AlcBlend.KEYS[c.getBlend()],
+        Map<String, Object> r = Json.obj("color", hex(c.getColor()), "alpha", c.getAlpha(), "blend", AlcBlend.KEYS[c.getBlend()],
                 "second_color", hex(c.getSecondColor()), "background", hex(c.getBackgroundColor()));
+        String note = blend >= 0 ? c.blendNote() : null;
+        if (note != null) {
+            r.put("note", note);
+        }
+        return r;
     }
 
     static Object setPen(Map<String, Object> a) {

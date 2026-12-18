@@ -43,7 +43,7 @@ import java.util.zip.GZIPOutputStream;
 public final class AlcCanvasStore {
 
     private static final int MAGIC = 0x4B43564E; // "KCVN"
-    private static final int VERSION = 4;
+    private static final int VERSION = 5;
     private static final Preferences PREFS = Preferences.userRoot().node("org/alchemy/canvasstore");
     private static final File DIR = new File(System.getProperty("user.dir", "."));
     public static final File LAST = new File(DIR, "canvas-last.kcanvas");
@@ -196,6 +196,7 @@ public final class AlcCanvasStore {
         GeneralPath[] path;
         java.awt.geom.AffineTransform[][] mirror;
         String[] brush;
+        byte[] blend;
         byte[] brushes;
 
         byte[] bytes() throws IOException {
@@ -258,6 +259,10 @@ public final class AlcCanvasStore {
             for (int i = 0; i < n; i++) {
                 out.writeUTF(brush[i] == null ? "" : brush[i]);
             }
+            // version 5: each stroke's blend mode (older files are all Normal)
+            for (int i = 0; i < n; i++) {
+                out.writeByte(blend[i]);
+            }
             out.close();
             return bytes.toByteArray();
         }
@@ -285,6 +290,7 @@ public final class AlcCanvasStore {
         sn.path = new GeneralPath[n];
         sn.mirror = new java.awt.geom.AffineTransform[n][];
         sn.brush = new String[n];
+        sn.blend = new byte[n];
         for (int i = 0; i < n; i++) {
             AlcShape s = shapes.get(i);
             Integer st = strokeOf.get(s);
@@ -299,6 +305,7 @@ public final class AlcCanvasStore {
             GeneralPath rest = AlcReactions.get().restingPath(s);
             sn.path[i] = rest == null ? null : new GeneralPath(rest);
             sn.brush[i] = s.brush;
+            sn.blend[i] = (byte) s.blend;
             java.awt.geom.AffineTransform[] m = s.mirror;
             if (m != null) {
                 sn.mirror[i] = new java.awt.geom.AffineTransform[m.length];
@@ -592,6 +599,7 @@ public final class AlcCanvasStore {
                     s.setAlphaColor(col);   // brushes that fade the colour itself (Storm Clouds' rims)
                 }
                 s.mirrorChecked = true;
+                s.blend = AlcConstants.BLEND_NORMAL;   // not the toolbar's blend: version 5 says, older files are Normal
                 added.add(s);
                 byIndex[i] = s;
                 List<AlcShape> group = stroke < 0 ? null : byStroke.get(stroke);
@@ -636,6 +644,14 @@ public final class AlcCanvasStore {
                     String b = in.readUTF();
                     if (byIndex[i] != null && b.length() > 0) {
                         byIndex[i].brush = b;
+                    }
+                }
+            }
+            if (version >= 5) {
+                for (int i = 0; i < n; i++) {
+                    int bl = in.readByte();
+                    if (byIndex[i] != null && bl > 0 && bl < AlcBlend.KEYS.length) {
+                        byIndex[i].blend = bl;
                     }
                 }
             }

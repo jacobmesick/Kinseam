@@ -99,6 +99,9 @@ public class BlendCheck implements AlcConstants {
                     AlcBlend.KEYS[m] + ": half red over see-through stays half red (" + hex(got) + ")");
         }
         px(BLEND_ADD, 0x80FF0000, G, 0xFF80FF00, "half red over green");
+        // Add is true plus on premultiplied colour, as the graphics card and CSS plus-lighter do it
+        px(BLEND_ADD, 0x80FFFFFF, 0xFF808080, 0xFFFFFFFF, "half white over grey saturates to white, as on the card");
+        px(BLEND_ADD, 0x80FF0000, 0x80FF0000, 0xFFFF0000, "two half reds on a see-through canvas add up to full, as on the card");
         px(BLEND_SCREEN, 0x80FF0000, G, 0xFF80FF00, "half red over green");
         px(BLEND_NORMAL, 0x80FF0000, G, 0xFF807F00, "half red over green");
 

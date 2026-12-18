@@ -161,9 +161,13 @@ in Songs, and in SVG and PDF exports.
 - With the graphics card drawing (*Draw with: Graphics card* in the **Performance** window),
   Normal, Add, Screen and Multiply stay on the card. While any **Lighten**, **Darken** or
   **Difference** stroke is on the canvas, the processor draws instead: slower, and with no screen
-  effects (Trails, Glow). The Performance window says "a blend mode" when this happens.
-- With screen effects on, blended strokes mix with each other but sit on the background as Normal
-  would. On black this looks the same.
+  effects (Trails, Glow): **with effects on, a Lighten, Darken, Difference or Multiply stroke pauses
+  the effects until it is cleared or frozen away.** A note under the Blend box says so when you pick
+  one, and the Performance window says "a blend mode" while it happens.
+- With screen effects on, Add and Screen strokes mix with each other but sit on the background
+  colour as Normal would. On black this looks the same.
+- On the processor (no graphics card), blended strokes are slower to draw than Normal ones. For big
+  blended swaths in a show, use the graphics card.
 - PDF has no Add, so an Add stroke is written to PDF as Screen. SVG writes Add as `plus-lighter`,
   which browsers show as Add.
 

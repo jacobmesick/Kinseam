@@ -1353,6 +1353,13 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
         }
     }
 
+    /** Kinseam: what the current blend costs with the graphics card drawing, or null */
+    public String blendNote() {
+        Color bg = getBackgroundColor();
+        return AlcBlend.cardNote(blend, AlcGpu.isActive(), AlcGpuFx.active(),
+                bg == null || (bg.getRGB() & 0xFFFFFF) == 0);
+    }
+
     /** Returns the state of alpha lock */
     public boolean isAlphaLocked(){
         return alphaLocked;
