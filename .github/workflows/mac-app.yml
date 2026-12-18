@@ -3,14 +3,14 @@ name: mac-app
 # Reports go to the claude/mac-port-ci branch (selftest-<runner>.txt, kinseam-err-<runner>.txt).
 on:
   push:
-    branches: [claude/mac-port]
+    branches: [claude/mac-port, claude/next]
     paths: ['src/**', 'src-java22/**', 'tools/mac/**', 'tools/build-classic-modules.sh', 'modules/**', 'modules-2.0/**', 'lib/**', 'build.sh', 'build-module.sh', '.github/workflows/mac-app.yml']
   workflow_dispatch:
 permissions:
   contents: write
 env:
-  RELEASE: "2026.12.12.2"
-  KINSEAM_VERSION: "2026.12.12.2"
+  RELEASE: "2026.12.18"
+  KINSEAM_VERSION: "2026.12.18"
 jobs:
   app:
     strategy:
