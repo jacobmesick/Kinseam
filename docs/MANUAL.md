@@ -136,6 +136,7 @@ A **brush** decides what a stroke becomes. Kinseam comes with dozens. A few to s
 | Circuit Trace | Loose drawing becomes straight circuit-board runs with crisp corners |
 | Frost | Ice crystals grow out of the stroke |
 | Frequency Bloom | Flowers whose rings of petals open with the bass, mids and highs |
+| Vine | A vine grows along the stroke; flowers open as the music builds, petals fall on the drop, it wilts in silence |
 | Harmonic Lattice | A lattice of strings that vibrate in the harmonic of the note being played |
 | Waveform Calligraphy | Broad-nib ink that records the music into its edges as you write |
 | Light Painting | A long-exposure photo of a moving light |

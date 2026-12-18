@@ -237,7 +237,7 @@ New brushes are listed against the families they join, so the gaps show. ✅ = e
 
 | Family | Already have | New (priority order) |
 |---|---|---|
-| **Organic** | ✅ Kintsugi, Inchworm, Voronoi Weave, Storm Clouds, Mycelium, Frost, Roots, Frequency Bloom | |
+| **Organic** | ✅ Kintsugi, Inchworm, Voronoi Weave, Storm Clouds, Mycelium, Frost, Roots, Frequency Bloom, Vine | |
 | **Fluid / abstract** | ✅ Ink Bleed, Smoke Drift, Harmonic Smoke, Perlin Flow, Flow Field, Topography, Silk Ribbon, Waveform Calligraphy | |
 | **Geometric / minimal** | ✅ Circuit Trace, Voronoi Shatter, Spin Shapes, Frequency Comb, Mirror/Kaleidoscope, Texture Fill, Moiré, Tessellation, Harmonic Lattice | |
 | **Light** | ✅ Lightning, Glitter, Christmas Lights, Oscilloscope Ribbon, Gradient Trail, Harmonic Stipple, Light Painting | |

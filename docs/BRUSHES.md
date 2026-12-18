@@ -42,10 +42,10 @@ Every brush drawing the same three strokes (a wave, a circle and a spiral) in th
 |---|---|---|
 | ![Silk Ribbon](manual/brushes/silk-ribbon.jpg) | ![Harmonic Lattice](manual/brushes/harmonic-lattice.jpg) | ![Lightning](manual/brushes/lightning.jpg) |
 
-| Frequency Bloom | Spin Shapes | Frost |
+| Frequency Bloom | Spin Shapes | Vine |
 |---|---|---|
-| ![Frequency Bloom](manual/brushes/frequency-bloom.jpg) | ![Spin Shapes](manual/brushes/spin-shapes.jpg) | ![Frost](manual/brushes/frost.jpg) |
+| ![Frequency Bloom](manual/brushes/frequency-bloom.jpg) | ![Spin Shapes](manual/brushes/spin-shapes.jpg) | ![Vine](manual/brushes/vine.jpg) |
 
-| Mycelium | Storm Clouds |
-|---|---|
-| ![Mycelium](manual/brushes/mycelium.jpg) | ![Storm Clouds](manual/brushes/storm-clouds.jpg) |
+| Frost | Mycelium | Storm Clouds |
+|---|---|---|
+| ![Frost](manual/brushes/frost.jpg) | ![Mycelium](manual/brushes/mycelium.jpg) | ![Storm Clouds](manual/brushes/storm-clouds.jpg) |

@@ -321,6 +321,27 @@ wave on every band (1800 px/s from the stroke's start); Flip is the share of til
 stroke 1.5 ms, 8 strokes 5.3 ms, 12 strokes (3500 tiles) 7.2 ms, all 59-60 fps; one stroke
 under Kaleidoscope 6 5.5 ms. Silence: still moving, bounds moved 0.1%.
 
+## Vine (2026-12-18, round 3)
+
+`modules-2.0/vine`. The stroke is resampled to a point every 3 px (4000 a stroke at most) with
+its arc length; a node every Leaves px (160 at most), alternating sides, is a FLOWER with
+chance Flowers %, else a leaf that may have a tendril (30 %). The stem grows along the path at
+`VineMath.growSpeed` (40-1440 px/s by Grow, x0.6-1.4 by loudness; Grow 100 = at once), as a
+ribbon tapering to 15 % at the tip; a node unfurls over 700 ms when the tip passes it, its
+flower half a beat later. Music state is shared by all vines: `bloom` eases to
+`bloomTarget` (AlcAudioSections: Breakdown 0.2, Build 0.35 + 0.15 a bar, Drop 1, Full by
+loudness; before sections are ready, by loudness) and `vigor` to `vigorTarget` (1 with music,
+0.6 in a breakdown, wilting to 0 over 3 s once it has been quiet - under 0.03 - for 1.5 s;
+the demo's breaks sit at 0.01). Vigor droops the leaves towards straight down
+(`leafAngle`, up to 80 %), browns stem and leaves (`tint`, by Wilt) and closes the flowers.
+A new drop (`getDropCount` changes) drops `shedCount` petals of each flower and, with chance
+Shed x 0.35, the leaf; they fall as `VineMath.Bit`s (gravity to 90 px/s, rocking, shrinking
+away in 2.5-4.5 s, 240 a stroke at most). Petals grow back one every 1.2 s and leaves after
+3-6 s while vigor > 0.5. Seven shapes a stroke (stem, tendrils as a thin line, leaves,
+falling leaves, flowers, falling petals, hearts), rebuilt in place each frame; undo, Clear
+and Freeze are handled like Frequency Bloom (parked strokes come back moving on redo).
+Measured: a dozen vines 60 fps on the CPU path in Xvfb (tools/tests/vine.sh).
+
 ## Frequency Bloom (2026-12-18)
 
 A stroke plants a `Bloom` every Spacing px of pen travel (80 a stroke at most), sized by Size

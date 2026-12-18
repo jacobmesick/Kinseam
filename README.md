@@ -107,6 +107,11 @@ computer can connect. The installer sets it up for Claude Desktop. See [MCP.md](
     the stroke from flower to flower. Gold rims and a gold heart give a kintsugi look; Spiral moves the
     petals onto a sunflower's golden spiral, the inner rings turning faster like a vortex (Colours, Size,
     Spacing, Petals, Rings, Open, React, Spin, Spiral, Gold)
+  - **Vine**: a vine grows along the stroke, from where you started to where you lifted the pen. Leaves
+    unfurl as it passes and tendrils curl; buds open into flowers as the music builds and wide on the drop.
+    On a drop, petals (and with a high Shed, some leaves) come off and drift down, then grow back. In a
+    breakdown it droops a little; in silence it wilts, leaves hanging and turning brown, and comes back to
+    life with the music (Colours, Size, Leaves, Flowers, Grow, Shed, Wilt)
   - **Harmonic Lattice**: the stroke lays down a lattice of points (Triangles or Squares) joined by
     strings, and every string vibrates in a standing wave pinned at its ends. The note being played picks
     the harmonic - a low note bows each string once, a high note makes several humps (with no clear note

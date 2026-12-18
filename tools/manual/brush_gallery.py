@@ -1,6 +1,7 @@
 """One picture per brush for the manual: docs/manual/brushes/<name>.jpg and docs/BRUSHES.md.
 Kinseam must be running with MCP and the demo music (tools/manual/start.sh). KINSEAM_DIR as for kmcp.
-Each brush draws the same three strokes (a wave, a circle, a spiral) in the same two colours."""
+Each brush draws the same three strokes (a wave, a circle, a spiral) in the same two colours.
+With brush names as arguments, only those are shot again; the others keep their pictures."""
 import base64, io, json, os, re, sys, time
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'tests'))
 import kmcp
@@ -27,7 +28,12 @@ for name in ('Mirror', 'Repeat'):
     except Exception:
         pass
 rows = []
+only = set(sys.argv[1:])
 for name in brushes:
+    f = slug(name) + '.jpg'
+    if only and name not in only and os.path.exists(os.path.join(OUT, f)):
+        rows.append((name, f))
+        continue
     kmcp.text('clear_canvas')
     kmcp.text('select_brush', name=name)
     kmcp.text('set_colors', color='#ff3d7f', second_color='#33d1ff', background='#101018')
@@ -35,7 +41,6 @@ for name in brushes:
     kmcp.text('draw_shape', shape='circle', x=0.27, y=0.68, size=0.2, duration_ms=700)
     kmcp.text('draw_shape', shape='spiral', x=0.73, y=0.68, size=0.2, duration_ms=900)
     time.sleep(1.6)   # animated brushes move with the demo music
-    f = slug(name) + '.jpg'
     picture(os.path.join(OUT, f))
     rows.append((name, f))
     print('ok', name)
