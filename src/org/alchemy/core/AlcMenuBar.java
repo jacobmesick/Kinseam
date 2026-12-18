@@ -35,6 +35,23 @@ class AlcMenuBar extends JMenuBar implements AlcConstants {
 
     /** Kinseam: the View menu's puck items (kept in step when a puck is closed on screen) */
     private static final AlcCheckBoxMenuItem[] PUCK_ITEMS = new AlcCheckBoxMenuItem[2];
+    private static final AlcRadioButtonMenuItem[] OUTLINE_ITEMS = new AlcRadioButtonMenuItem[3];
+
+    /** Kinseam: keeps View > Stroke Outline in step with the O key, and shows the change */
+    private static void outlineChanged() {
+        final int m = AlcOutline.mode();
+        SwingUtilities.invokeLater(new Runnable() {
+
+            public void run() {
+                if (OUTLINE_ITEMS[m] != null) {
+                    OUTLINE_ITEMS[m].setSelected(true);
+                }
+                if (Alchemy.canvas != null) {
+                    Alchemy.canvas.repaint();
+                }
+            }
+        });
+    }
 
     static void refreshPuckItems() {
         for (int k = 0; k < 2; k++) {
@@ -341,6 +358,41 @@ class AlcMenuBar extends JMenuBar implements AlcConstants {
 
         // Kinseam: Fit Window or a fixed canvas size (e.g. 1920 x 1080 to match Resolume)
         viewMenu.add(AlcCanvasSize.menu());
+
+        // Kinseam: an outline around the strokes that only the artist sees
+        AlcMenu outlineMenu = new AlcMenu("Stroke Outline");
+        outlineMenu.setToolTipText("A thin outline around your strokes, only on your screen - never in Spout, Syphon, NDI, saved pictures or videos. The O key cycles it.");
+        ButtonGroup outlineGroup = new ButtonGroup();
+        for (int k = AlcOutline.OFF; k <= AlcOutline.ALL; k++) {
+            final int m = k;
+            String name = AlcOutline.name(m);
+            AlcRadioButtonMenuItem item = new AlcRadioButtonMenuItem(0, name);
+            item.setAction(new AbstractAction(name) {
+
+                public void actionPerformed(ActionEvent e) {
+                    AlcOutline.set(m);
+                }
+            });
+            item.setSelected(AlcOutline.mode() == m);
+            item.setToolTipText(m == AlcOutline.RECENT ? "The stroke you are drawing and the last few seconds, fading"
+                    : m == AlcOutline.ALL ? "Every stroke on the canvas (the newest " + AlcOutline.MAX + ")" : "No outline");
+            OUTLINE_ITEMS[m] = item;
+            outlineGroup.add(item);
+            outlineMenu.add(item);
+        }
+        viewMenu.add(outlineMenu);
+        AlcOutline.onChange(new Runnable() {
+
+            public void run() {
+                outlineChanged();
+            }
+        });
+        Alchemy.shortcuts.setShortcut(null, KeyEvent.VK_O, "Stroke Outline (cycle)", new AbstractAction() {
+
+            public void actionPerformed(ActionEvent e) {
+                AlcOutline.cycle();
+            }
+        });
 
         viewMenu.add(new JSeparator());
 

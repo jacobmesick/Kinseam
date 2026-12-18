@@ -38,6 +38,8 @@ public class AlcShape implements AlcConstants, Cloneable, Serializable {
     GeneralPath path;
     /** Kinseam: bumped by every setter, so the canvas knows which strokes changed */
     transient int changes = 0;
+    /** Kinseam: when the shape was made (AlcTime.ms), for the stroke outline; 0 when opened from a file */
+    transient long born = AlcTime.ms();
 
     /** Kinseam: call after changing the path in place (without setPath) */
     public void touch() {

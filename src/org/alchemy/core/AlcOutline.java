@@ -1,0 +1,215 @@
+/*
+ *  This file is part of Kinseam, a fork of the Alchemy project.
+ *
+ *  Alchemy is free software: you can redistribute it and/or modify
+ *  it under the terms of the GNU General Public License as published by
+ *  the Free Software Foundation, either version 3 of the License, or
+ *  (at your option) any later version.
+ */
+package org.alchemy.core;
+
+import java.awt.BasicStroke;
+import java.awt.Color;
+import java.awt.Graphics2D;
+import java.awt.RenderingHints;
+import java.awt.Stroke;
+import java.awt.geom.AffineTransform;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.prefs.Preferences;
+
+/**
+ * Kinseam: a thin outline around the strokes that only the artist sees, so you can tell where
+ * strokes land (dark strokes on a dark background, transparent output). It is drawn on the
+ * canvas on screen only, like the guides: never in Spout, Syphon, NDI, saved pictures or
+ * rendered video.
+ * Off, Recent (the stroke being drawn and the last few seconds, fading) or All (every stroke,
+ * up to the newest MAX). The O key cycles them; View > Stroke Outline picks one.
+ */
+public final class AlcOutline {
+
+    public static final int OFF = 0, RECENT = 1, ALL = 2;
+    /** how long a finished stroke stays outlined in Recent */
+    public static final long RECENT_MS = 4000;
+    /** the part of RECENT_MS over which it fades */
+    static final long FADE_MS = 1000;
+    /** at most this many strokes are outlined in All (the newest) */
+    public static final int MAX = 1500;
+    private static final String[] NAMES = {"Off", "Recent", "All"};
+    private static final Stroke DARK = new BasicStroke(2.2f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND);
+    private static final Stroke LIGHT = new BasicStroke(1f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND);
+
+    private static int mode = load();
+    /** the menu and the canvas follow changes (set by the menu bar) */
+    private static Runnable onChange;
+
+    static void onChange(Runnable r) {
+        onChange = r;
+    }
+
+    private AlcOutline() {
+    }
+
+    private static Preferences prefs() {
+        return Preferences.userRoot().node("org/alchemy/kinseam");
+    }
+
+    private static int load() {
+        try {
+            int m = prefs().getInt("strokeOutline", OFF);
+            return m >= OFF && m <= ALL ? m : OFF;
+        } catch (Throwable t) {
+            return OFF;
+        }
+    }
+
+    public static int mode() {
+        return mode;
+    }
+
+    public static String name(int m) {
+        return NAMES[Math.max(OFF, Math.min(ALL, m))];
+    }
+
+    public static void set(int m) {
+        mode = Math.max(OFF, Math.min(ALL, m));
+        try {
+            prefs().putInt("strokeOutline", mode);
+        } catch (Throwable t) {
+            // not remembered, still works
+        }
+        Runnable r = onChange;
+        if (r != null) {
+            r.run();
+        }
+    }
+
+    /** Off -> Recent -> All -> Off (the O key) */
+    public static void cycle() {
+        set((mode + 1) % 3);
+    }
+
+    /** True while something on screen is fading, so the canvas keeps repainting */
+    static boolean animating(List<AlcShape> done, long now) {
+        if (mode != RECENT) {
+            return false;
+        }
+        for (int i = done.size() - 1; i >= 0 && i >= done.size() - 64; i--) {
+            long age = now - done.get(i).born;
+            if (done.get(i).born > 0 && age >= 0 && age <= RECENT_MS) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Paints the outline on the canvas on screen (the canvas never calls this for an output) */
+    static void paintCanvas(Graphics2D g, AlcCanvas c) {
+        int m = mode;
+        if (m == OFF) {
+            return;
+        }
+        long now = AlcTime.ms();
+        try {
+            List<AlcShape> live = c.createShapes;
+            List<AlcShape> list = pick(m, c.shapes, live, now);
+            paint(g, list, m, now, Math.max(0, list.size() - live.size()));
+            if (animating(c.shapes, now)) {
+                c.repaint(40);
+            }
+        } catch (RuntimeException e) {
+            // the lists changed while we looked (another thread): the next paint draws it
+        }
+    }
+
+    /** The strokes to outline: finished ones (oldest first) and the ones being drawn */
+    static List<AlcShape> pick(int m, List<AlcShape> done, List<AlcShape> live, long now) {
+        ArrayList<AlcShape> out = new ArrayList<AlcShape>();
+        if (m == OFF) {
+            return out;
+        }
+        if (m == ALL) {
+            int room = Math.max(0, MAX - live.size());
+            for (int i = Math.max(0, done.size() - room); i < done.size(); i++) {
+                out.add(done.get(i));
+            }
+        } else {
+            for (int i = done.size() - 1; i >= 0; i--) {
+                AlcShape s = done.get(i);
+                if (s.born > 0 && now - s.born <= RECENT_MS) {
+                    out.add(0, s);
+                } else if (s.born > 0 && now - s.born > RECENT_MS + 60000) {
+                    break; // strokes are in order: everything before is older still
+                }
+            }
+        }
+        for (int i = 0; i < live.size() && out.size() < MAX; i++) {
+            out.add(live.get(i));
+        }
+        return out;
+    }
+
+    /** 1 = full outline, 0 = none */
+    static float fade(int m, long born, long now) {
+        if (m == ALL) {
+            return 1f;
+        }
+        long age = now - born;
+        if (age > RECENT_MS) {
+            return 0f;
+        }
+        long left = RECENT_MS - age;
+        return left >= FADE_MS ? 1f : Math.max(0f, left / (float) FADE_MS);
+    }
+
+    static void paint(Graphics2D g, List<AlcShape> list, int m, long now) {
+        paint(g, list, m, now, list.size());
+    }
+
+    /** Draws the outline: a faint dark halo with a thin cyan line on top, so it shows on any colour.
+     *  list[liveFrom..] are strokes still being drawn: always full, however long they take. */
+    static void paint(Graphics2D g, List<AlcShape> list, int m, long now, int liveFrom) {
+        if (list.isEmpty()) {
+            return;
+        }
+        Graphics2D g2 = (Graphics2D) g.create();
+        try {
+            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            for (int pass = 0; pass < 2; pass++) {
+                g2.setStroke(pass == 0 ? DARK : LIGHT);
+                for (int i = 0; i < list.size(); i++) {
+                    AlcShape s = list.get(i);
+                    if (s == null || s.path == null) {
+                        continue;
+                    }
+                    float f = i >= liveFrom || s.born <= 0 ? 1f : fade(m, Math.min(s.born, now), now);
+                    // brushes made of many thin lines: fainter and no halo, so they add up to a
+                    // soft band instead of hiding the picture
+                    if (s.style == AlcConstants.STYLE_STROKE && s.lineWidth < 3f) {
+                        if (pass == 0) {
+                            continue;
+                        }
+                        f *= 0.35f;
+                    }
+                    if (f <= 0f) {
+                        continue;
+                    }
+                    // a faint dark halo, then a thin cyan line: reads as a guide, not as part of the picture
+                    int alpha = Math.round((pass == 0 ? 90 : 190) * f);
+                    g2.setColor(pass == 0 ? new Color(0, 0, 0, alpha) : new Color(80, 230, 255, alpha));
+                    g2.draw(s.path);
+                    if (s.mirror != null) {
+                        AffineTransform saved = g2.getTransform();
+                        for (AffineTransform t : s.mirror) {
+                            g2.transform(t);
+                            g2.draw(s.path);
+                            g2.setTransform(saved);
+                        }
+                    }
+                }
+            }
+        } finally {
+            g2.dispose();
+        }
+    }
+}

@@ -256,6 +256,12 @@ which is shown as a gold tick.
 
 Toolbars, guides and the recording light are never sent, only the canvas.
 
+**Seeing where strokes land:** **View > Stroke Outline** (or the **O** key) draws a thin cyan
+outline around your strokes, **on your screen only**. It is never sent to Spout, Syphon or NDI,
+and never saved or rendered. That helps with dark strokes on a dark background, or with a
+transparent output where the screen shows black. **Recent** outlines the stroke you are drawing
+and fades out a few seconds after you lift the pen. **All** outlines every stroke on the canvas.
+
 **Transparent output:** with a transparent background, only your strokes reach Resolume, so you
 can lay them over other video.
 
@@ -402,6 +408,7 @@ Shortcuts...** (the **MIDI** tab there lists your MIDI mappings).
 | D | Over or under |
 | [ and ] | Line weight down / up |
 | G | Shape mode: Freehand, Click Polygon, Straighten |
+| O | Stroke Outline (only on your screen): Off, Recent, All |
 | W | Swap the two colours |
 | I | Eye dropper |
 | X | Colour = background colour (erase) |

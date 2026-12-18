@@ -414,6 +414,11 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
             }
         }
 
+        // Kinseam: the stroke outline, on screen only (View > Stroke Outline, the O key)
+        if (!outputPass) {
+            AlcOutline.paintCanvas(g2, this);
+        }
+
         g2.dispose();
 
     // Hints that don't seem to offer any extra performance on OSX
