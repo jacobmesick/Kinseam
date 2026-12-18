@@ -99,6 +99,11 @@ Kinseam keeps your songs, scenes, sets, logs and your own modules, shapes and te
 replaces Kinseam's own files there and leaves yours alone. To update, download the new `.dmg`
 and drag Kinseam onto Applications again (choose **Replace**).
 
+**Small updates** (a new `Kinseam.jar` or brushes, from an update zip): put the zip's `update`
+folder into the **Kinseam** folder in your home folder, then choose **Help > Install update and
+restart**. Kinseam closes, puts the new files in (keeping the old ones in `update/backups`) and
+opens again. A newer `.dmg` always brings its own Kinseam.jar, so it replaces such an update.
+
 **Bringing your work from Windows:** copy the `Songs`, `Scenes`, `Canvases` and `Sets` folders,
 and any modules, shapes or textures you added yourself, from the Kinseam folder on the PC into
 the Kinseam folder in your Mac's home folder (quit Kinseam first). To bring your MIDI mappings,
@@ -124,7 +129,6 @@ appears as **"<computer name> (Kinseam)"**. NDI® is a registered trademark of V
 - Pen tablets aren't supported yet. The mouse and trackpad draw. MIDI works as on Windows.
 - The MCP server works, but the installer step that sets up Claude Desktop is Windows only.
   See [MCP.md](MCP.md) to set it up by hand.
-- **Help > Install update and restart** is Windows only. On the Mac, download the new `.dmg`.
 
 ## Something not working?
 

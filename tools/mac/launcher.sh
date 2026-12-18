@@ -46,4 +46,5 @@ exec "$JAVA" --enable-native-access=ALL-UNNAMED -XX:+UseZGC -XX:SoftMaxHeapSize=
     -Xdock:name=Kinseam -Xdock:icon="$HERE/Contents/Resources/kinseam.icns" \
     -Djava.library.path="$RES/lib" \
     -Dkinseam.syphonLib="$RES/lib/libsyphonbridge.dylib" \
+    -Dkinseam.app="$HERE" \
     "$@" >>kinseam-log.txt 2>>kinseam-err.txt

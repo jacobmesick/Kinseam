@@ -3,7 +3,7 @@ name: mac-app
 # Reports go to the claude/mac-port-ci branch (selftest-<runner>.txt, kinseam-err-<runner>.txt).
 on:
   push:
-    branches: [claude/mac-port, claude/next]
+    branches: [claude/mac-port, claude/next, claude/round2]
     paths: ['src/**', 'src-java22/**', 'tools/mac/**', 'tools/build-classic-modules.sh', 'modules/**', 'modules-2.0/**', 'lib/**', 'build.sh', 'build-module.sh', '.github/workflows/mac-app.yml']
   workflow_dispatch:
 permissions:
@@ -67,6 +67,28 @@ jobs:
           cat $KINSEAM_HOME/kinseam-selftest.txt || true
           if grep -E "Mac application menu could not|UnsatisfiedLinkError|Exception in thread" $KINSEAM_HOME/kinseam-err.txt; then echo "errors in kinseam-err.txt"; exit 1; fi
           [ $code = 0 ]
+      - name: Install an update from the app (Help > Install update and restart), which opens it again
+        run: |
+          cd $RUNNER_TEMP/app
+          unset KINSEAM_HOME   # the app opened again by macOS runs with the default ~/Kinseam
+          K=$HOME/Kinseam
+          mkdir -p $K/update $RUNNER_TEMP/v/org/alchemy/data
+          printf '2099.1.1' > $RUNNER_TEMP/v/org/alchemy/data/version.txt
+          cp Kinseam.app/Contents/Resources/Kinseam/Kinseam.jar $K/update/Kinseam.jar
+          (cd $RUNNER_TEMP/v && jar uf $K/update/Kinseam.jar org/alchemy/data/version.txt)
+          Kinseam.app/Contents/MacOS/Kinseam -Dkinseam.testAutoInstall=true &
+          ok=0
+          for i in $(seq 60); do
+            sleep 3
+            v=$(unzip -p $K/Kinseam.jar org/alchemy/data/version.txt 2>/dev/null)
+            if [ "$v" = "2099.1.1" ] && pgrep -f "Kinseam.jar" >/dev/null; then ok=1; break; fi
+          done
+          cat $K/update/install-log.txt || true
+          pgrep -fl "Kinseam.jar" || true
+          cp $K/update/install-log.txt $RUNNER_TEMP/k/update-install-log.txt 2>/dev/null || echo "no install log" > $RUNNER_TEMP/k/update-install-log.txt
+          echo "reopened on the new jar: $ok" >> $RUNNER_TEMP/k/update-install-log.txt
+          pkill -f "Kinseam.jar" || true
+          [ $ok = 1 ]
       - name: Publish the reports to the claude/mac-port-ci branch
         if: always()
         run: |
@@ -75,6 +97,7 @@ jobs:
           cp $K/kinseam-selftest.txt $RUNNER_TEMP/ci/selftest-$R.txt || echo "no report" > $RUNNER_TEMP/ci/selftest-$R.txt
           cp $K/kinseam-err.txt $RUNNER_TEMP/ci/kinseam-err-$R.txt || true
           cp $K/kinseam-log.txt $RUNNER_TEMP/ci/kinseam-log-$R.txt || true
+          cp $K/update-install-log.txt $RUNNER_TEMP/ci/update-$R.txt || true
           echo "app built from ${GITHUB_SHA}" > $RUNNER_TEMP/ci/APP-SOURCE-$R.txt
           mkdir -p $RUNNER_TEMP/ci/release
           cp dist/Kinseam-$RELEASE-mac-*.dmg $RUNNER_TEMP/ci/release/ || true

@@ -591,7 +591,14 @@ Scripts: the scratchpad's `perf/bench.sh` + `load.py` (not in the repo; easy to 
 - **Mac port:** done 2026-12-12 (see "Mac and NDI" above). Still open: Syphon *input* (a Syphon
   source behind the canvas, like Spout input on Windows), signing and notarising the app (needs an
   Apple Developer account), Claude Desktop setup from an installer on the Mac (by hand for now),
-  pen tablets on the Mac, in-app updates on the Mac.
+  pen tablets on the Mac.
+  In-app updates on the Mac (2026-12-18): `AlcUpdater` writes `update/install-and-restart.sh` on the Mac
+  and Linux (`posixScript`): wait for the pid (`kill -0`), `cp -f` each file (log each), then start
+  again: `open <app>` when the launcher passed `-Dkinseam.app`, else this Java with the same JVM
+  options minus `-Dkinseam.testAutoInstall`. On the Mac the jar and modules in ~/Kinseam are what
+  runs; `lib/` files in an update do nothing there (natives load from the bundle). Tests:
+  `UpdaterScriptCheck` (runs the script), `tools/tests/update_posix.sh` (end to end on Linux: quits,
+  copies, backs up, comes back on the new jar). `open` itself only runs on a real Mac.
 - **Web version:** a first demo 2026-12-12 in `web/` (one page, plain JavaScript and Canvas 2D:
   Silk Ribbon, Glitter and Pulse Dots look-alikes, two colours, Motion, Freeze, microphone or
   file input with the five bands and a kick detector; test `tools/tests/web_demo.js` in headless

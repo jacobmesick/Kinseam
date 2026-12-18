@@ -233,11 +233,7 @@ final class AlcUpdater {
      * copies the new files in and starts it again.
      */
     private static void restart(List<String> files) {
-        if (Alchemy.OS != AlcConstants.OS_WINDOWS) {
-            JOptionPane.showMessageDialog(Alchemy.window, "Installing and restarting from here works on Windows.\n"
-                    + "Close Kinseam and copy the files from the update folder over the old ones.");
-            return;
-        }
+        final boolean windows = Alchemy.OS == AlcConstants.OS_WINDOWS;
         final File script;
         try {
             String stamp = new SimpleDateFormat("yyyy-MM-dd_HHmmss").format(new Date());
@@ -250,7 +246,7 @@ final class AlcUpdater {
                     copy(old, to);
                 }
             }
-            script = writeScript(files, backups);
+            script = windows ? writeScript(files, backups) : writePosixScript(files);
         } catch (Exception ex) {
             JOptionPane.showMessageDialog(Alchemy.window, "The update could not be prepared:\n" + ex.getMessage(),
                     "Kinseam update", JOptionPane.ERROR_MESSAGE);
@@ -264,11 +260,13 @@ final class AlcUpdater {
                     // runs on after Kinseam has gone (Windows doesn't end child processes);
                     // its output goes to a file so nothing waits on Kinseam
                     File log = new File(dir(), "install-run.txt");
-                    new ProcessBuilder("cmd.exe", "/c", script.getAbsolutePath())
+                    String[] cmd = windows ? new String[]{"cmd.exe", "/c", script.getAbsolutePath()}
+                            : new String[]{"/bin/sh", script.getAbsolutePath()};
+                    new ProcessBuilder(cmd)
                             .directory(new File(".").getAbsoluteFile())
                             .redirectErrorStream(true)
                             .redirectOutput(ProcessBuilder.Redirect.to(log))
-                            .redirectInput(ProcessBuilder.Redirect.from(new File("NUL")))
+                            .redirectInput(ProcessBuilder.Redirect.from(new File(windows ? "NUL" : "/dev/null")))
                             .start();
                 } catch (Exception ex) {
                     System.err.println("Kinseam update: " + ex);
@@ -326,6 +324,66 @@ final class AlcUpdater {
             w.close();
         }
         return bat;
+    }
+
+    /** Mac and Linux: the same as the Windows script, in sh */
+    private static File writePosixScript(List<String> files) throws Exception {
+        String pid = java.lang.management.ManagementFactory.getRuntimeMXBean().getName();
+        pid = pid.indexOf('@') > 0 ? pid.substring(0, pid.indexOf('@')) : "0";
+        File sh = new File(dir(), "install-and-restart.sh");
+        dir().mkdirs();
+        PrintWriter w = new PrintWriter(new OutputStreamWriter(new FileOutputStream(sh), "UTF-8"));
+        try {
+            w.print(posixScript(files, pid, relaunchCommand()));
+        } finally {
+            w.close();
+        }
+        return sh;
+    }
+
+    /** How to start Kinseam again: the Mac app (its launcher passes -Dkinseam.app), else this Java with the same options */
+    static String relaunchCommand() {
+        String app = System.getProperty("kinseam.app");
+        if (app != null && new File(app).isDirectory()) {
+            return "open " + quote(app);
+        }
+        StringBuilder b = new StringBuilder(quote(System.getProperty("java.home") + File.separator + "bin" + File.separator + "java"));
+        for (String arg : java.lang.management.ManagementFactory.getRuntimeMXBean().getInputArguments()) {
+            if (!arg.startsWith("-Dkinseam.testAutoInstall")) {
+                b.append(' ').append(quote(arg));
+            }
+        }
+        b.append(" -jar Kinseam.jar >>kinseam-log.txt 2>>kinseam-err.txt &");
+        return b.toString();
+    }
+
+    /** The sh script: wait for Kinseam (pid) to stop, copy each file in from update/, log it, start Kinseam again */
+    static String posixScript(List<String> files, String pid, String relaunch) {
+        StringBuilder w = new StringBuilder();
+        w.append("#!/bin/sh\n");
+        w.append("# Written by Kinseam (Help > Install update and restart)\n");
+        w.append("cd \"$(dirname \"$0\")/..\" || exit 1\n");
+        w.append("while kill -0 ").append(pid).append(" 2>/dev/null; do sleep 0.5; done\n");
+        w.append("date > update/install-log.txt\n");
+        for (String f : files) {
+            String u = f.replace(File.separatorChar, '/');
+            String q = quote(u), from = quote("update/" + u);
+            int slash = u.lastIndexOf('/');
+            if (slash > 0) {
+                w.append("mkdir -p ").append(quote(u.substring(0, slash))).append('\n');
+            }
+            w.append("if cp -f ").append(from).append(' ').append(q).append(" 2>/dev/null; then echo ")
+                    .append(quote("updated " + u)).append(" >> update/install-log.txt; else echo ")
+                    .append(quote("could not replace " + u)).append(" >> update/install-log.txt; fi\n");
+        }
+        w.append(relaunch).append('\n');
+        w.append("exit 0\n");
+        return w.toString();
+    }
+
+    /** One sh word: in single quotes, a ' inside as '\'' */
+    static String quote(String s) {
+        return "'" + s.replace("'", "'\\''") + "'";
     }
 
     private static void copy(File from, File to) throws Exception {

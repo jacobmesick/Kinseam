@@ -29,6 +29,7 @@ done
 [ "$(head -1 "$WORK/stub.txt" 2>/dev/null)" = "$DATA" ]; need $? "java runs in the data folder"
 grep -qx -- "-Dkinseam.syphonLib=$RES/lib/libsyphonbridge.dylib" "$WORK/stub.txt"; need $? "Syphon library comes from the bundle"
 grep -qx -- "-Djava.library.path=$RES/lib" "$WORK/stub.txt"; need $? "library path is the bundle's lib"
+grep -qx -- "-Dkinseam.app=$APP" "$WORK/stub.txt"; need $? "tells Kinseam where the app is (to open it again after an update)"
 grep -qx -- "Kinseam.jar" "$WORK/stub.txt"; need $? "runs the data folder's Kinseam.jar"
 grep -qx -- "-Dx=1" "$WORK/stub.txt"; need $? "passes its own arguments on"
 d=$(grep -nx -- "-Dx=1" "$WORK/stub.txt" | cut -d: -f1); j=$(grep -nx -- "-jar" "$WORK/stub.txt" | cut -d: -f1)
