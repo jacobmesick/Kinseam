@@ -1,6 +1,6 @@
 # Swath brush and blend modes - design
 
-Status: draft for Jacob's approval. Branch `claude/swath-blend` (from `claude/brush-lab`).
+Status: approved by Jacob 2026-12-18. Branch `claude/swath-blend` (from `claude/brush-lab`).
 
 ## 1. Intent
 
@@ -204,6 +204,13 @@ Lighten max; Darken min; Difference |Cb-Cs|. (Add is not in the W3C list; it is
 - Normal unchanged: an existing render test picture is pixel-identical to before.
 - Export: an SVG of an Add stroke contains `mix-blend-mode`; a PDF carries a blend mode.
 - MCP: `set_control blend screen` changes the toolbar and the next stroke.
+
+## 8a. Jacob's answers at approval
+
+- All seven blend modes ship, with the processor fallback for Lighten/Darken/Difference on
+  the graphics card. Jacob will test them on stage and decide later whether to keep, drop or
+  move those three to the card.
+- Twist is left for a later round.
 
 ## 9. Order of work
 
