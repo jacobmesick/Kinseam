@@ -428,6 +428,21 @@ against a slow reference (20 s decay) plus `AlcAudioSections` breakdowns; it doe
 reference of 0.03, so silence never greys the canvas. Stroke Budget only removes with the pen up.
 Not yet: Hush "stillness" (pausing live brushes), and Hush has only been checked without music.
 
+## Erode (2026-12-18)
+
+`modules-2.0/erode`, maths in `ErodeMath` (test `ErodeMathCheck`, live test `tools/tests/erode.sh`).
+Each adopted stroke has an age 0..1 that grows by dt / (Life x bar length from `AlcAudioClock`), so
+tempo changes are followed; a kick adds Kick% x 0.08. The outline is only rebuilt when the age
+crosses one of 16 steps, at most 3 rebuilds a frame. Fills: bites (seeds on the flattened outline
+by length, plus a third as many pits inside, shuffled; each starts a little later than the last)
+are circles unioned in one non-zero path and subtracted with `Area` in one go, after the edges
+are worn in by a round `BasicStroke` outline (Thin). Lines (`STYLE_STROKE`): fixed cells along the
+line whose gaps grow, and the line width falls to 40 % at Thin 100. Fade is `AlcTint.fade` over the
+last quarter; at 1 the stroke goes through `AlcLayerLimit.removeShapes`, with the pen up. Outlines
+over 3000 points only fade. A stroke whose path a brush changed in the last 300 ms only fades
+(re-based each time): animated brushes crumble once frozen (Freeze keeps the same shapes). Off
+restores the original outline, width and fade. Measured: 12 eroding circles, clock 60 fps.
+
 ## Scenes (2026-12-11)
 
 `AlcScenes` saves a look (brush, affects on, colours, every control of the brush, its

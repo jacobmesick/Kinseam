@@ -65,7 +65,7 @@ flowchart TB
         B1[AlcReactions x12]:::exists
         B2[Affects: LivingPulse, Mirror,<br/>ChromaticAberration...]:::exists
         B3[AlcMotion, AlcGpuFx]:::exists
-        B4[New Affects: Vector Glitch, Travel,<br/>Hush, Budget done; Erode]:::new
+        B4[New Affects: Vector Glitch, Travel,<br/>Hush, Budget, Erode done]:::new
     end
 
     subgraph COMP["Composition"]
@@ -163,7 +163,7 @@ earn it, appending to `NAMES`):
 | Behavior | Aesthetic | Notes |
 |---|---|---|
 | **Vector Glitch**: Tear (split a path and offset the pieces), Slice (horizontal bands of a stroke slide sideways), Stutter (hold the last pose on hats), Crunch (snap points to a coarse grid) | glitch | Principle G. Triggers: snare, flux spikes, *drop*. Follow `LivingPulse`'s pattern for touching every live stroke |
-| **Erode / Decay**: strokes thin, fragment and dissolve over N bars | minimal, organic | Clock-timed |
+| ✅ **Erode / Decay**: strokes thin, fragment and dissolve over N bars (done 2026-12-18 as *Erode*) | minimal, organic | Clock-timed |
 | **Travel**: a bright pulse runs along every stroke on the beat | light, geometric | Needs a short spike: drawn as extra shapes vs. a GPU pass |
 | **Stroke budget**: N strokes alive; the oldest dissolves (not pops) | minimal | Extends `AlcLayerLimit` (which already deletes the oldest) with a fade-out |
 | **Hush**: strokes still and desaturate when the music thins | minimal | Partly exists as the *Fade* reaction; Hush adds stillness and desaturation |

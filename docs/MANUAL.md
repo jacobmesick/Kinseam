@@ -153,6 +153,10 @@ An **Affect** changes the strokes of every brush. Turn them on with Ctrl and the
 - **Hush** greys and dims everything when the music goes quiet, and brings the colour back when it
   returns.
 - **Stroke Budget** keeps only your last few gestures; older ones dissolve.
+- **Erode** wears strokes away over a number of bars (**Life**): bites grow from the edges, lines
+  break up, each kick chips some off, then they fade and go. Set **Erode** to *Everything* to wear
+  away what is already drawn too. Brushes that keep moving their strokes only fade under Erode; press
+  **Freeze** and those strokes crumble as well.
 
 ## 6. Letting Kinseam hear the music
 

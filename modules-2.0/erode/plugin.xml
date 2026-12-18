@@ -1,0 +1,24 @@
+<?xml version="1.0" ?>
+<!DOCTYPE plugin PUBLIC "-//JPF//Java Plug-in Manifest 1.0" "http://jpf.sourceforge.net/plugin_1_0.dtd">
+
+<plugin id="org.alchemy.affect.erode" version="1.0.0">
+
+    <requires>
+        <import plugin-id="org.alchemy.core"/>
+    </requires>
+
+    <runtime>
+        <library id="erode" path="/" type="code">
+            <export prefix="*" />
+        </library>
+        <library type="resources" path="data/" id="data" />
+    </runtime>
+
+    <extension plugin-id="org.alchemy.core" point-id="Affect" id="erodeAffect">
+        <parameter id="class" value="org.alchemy.affect.Erode"/>
+        <parameter id="name" value="Erode"/>
+        <parameter id="description" value="Strokes wear away over a few bars: bites grow from the edges, lines break up and thin, each kick chips some off, then they fade and go" />
+        <parameter id="icon" value="icon.png" />
+    </extension>
+
+</plugin>
