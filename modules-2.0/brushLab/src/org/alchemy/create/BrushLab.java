@@ -57,6 +57,8 @@ public class BrushLab extends AlcModule implements AlcConstants {
         final float hue;
         final List<Color> palette;
         final float scale = sizePct / 100f;
+        /** the blend mode at pen-down: the whole stroke keeps it, whatever the toolbar says later */
+        final int blend = canvas.getBlend();
         float[] xs = new float[64], ys = new float[64], ps = new float[64], sp = new float[64], tilt = new float[64], ts = new float[64];
         int n;
         float speed;
@@ -596,6 +598,7 @@ public class BrushLab extends AlcModule implements AlcConstants {
                         continue;
                     }
                     s.shapes[idx] = new AlcShape(g, cols[k], alpha, STYLE_FILL, 1);
+                    s.shapes[idx].setBlend(s.blend);
                     canvas.createShapes.add(s.shapes[idx]);
                 } else {
                     s.shapes[idx].setPath(g == null ? new GeneralPath() : g);

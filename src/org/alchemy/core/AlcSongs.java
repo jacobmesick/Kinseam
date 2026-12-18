@@ -375,6 +375,7 @@ public final class AlcSongs {
         background(c.getBackgroundColor());
         add('C', Integer.toHexString(c.getColor().getRGB()), 0, 0, 0);
         add('L', null, 0, 0, c.getAlpha());
+        add('M', null, 0, 0, c.getBlend());
         add('W', null, 0, 0, c.getLineWidth());
         add('S', null, 0, 0, c.getStyle());
         for (int i = 0; i < Alchemy.plugins.affects.length; i++) {
@@ -558,6 +559,11 @@ public final class AlcSongs {
 
     void alpha(int a) {
         add('L', null, 0, 0, a);
+    }
+
+    /** Kinseam: the blend mode for the strokes drawn next */
+    void blend(int b) {
+        add('M', null, 0, 0, b);
     }
 
     void lineWidth(float w) {
@@ -1071,6 +1077,9 @@ public final class AlcSongs {
                 break;
             case 'L':
                 c.setAlpha(Math.round(a.p));
+                break;
+            case 'M':
+                c.setBlend(Math.round(a.p));
                 break;
             case 'W':
                 c.setLineWidth(a.p);

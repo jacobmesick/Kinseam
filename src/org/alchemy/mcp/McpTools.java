@@ -56,9 +56,12 @@ public final class McpTools {
                 + "a choice's name or index for a list, or anything to press a button. Undo works on it like a hand change.",
                 "{\"key\":{\"type\":\"string\"},\"value\":{\"description\":\"Number, true/false, or a choice name/index\"}}", "key", "value");
         tool("set_colors", "Set colours", false, false,
-                "Set the drawing colour (also Start for two-colour brushes), the second colour (End), the background, the colour's alpha, or swap the two colours. Colours are hex like #FF3300.",
+                "Set the drawing colour (also Start for two-colour brushes), the second colour (End), the background, the colour's alpha, or swap the two colours. Colours are hex like #FF3300. "
+                + "blend: how the strokes drawn next mix with what is under them (each stroke keeps its own): normal; add and screen glow brighter (best on black); "
+                + "multiply darkens like ink (best on light colours); lighten, darken, difference.",
                 "{\"color\":{" + HEX + "},\"second_color\":{" + HEX + "},\"background\":{" + HEX + "},"
-                + "\"alpha\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":255},\"swap\":{\"type\":\"boolean\"}}");
+                + "\"alpha\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":255},\"swap\":{\"type\":\"boolean\"},"
+                + "\"blend\":{\"type\":\"string\",\"enum\":[\"normal\",\"add\",\"screen\",\"multiply\",\"lighten\",\"darken\",\"difference\"]}}");
         tool("set_pen", "Set pen options", false, false,
                 "Line weight, Fill or Stroke style, draw Over or Under existing strokes, and the shape mode (freehand, polygon = click corners, straighten = freehand turned into straight edges, "
                 + "curve = click points and drag to bend, circle = drag from the centre, ellipse = drag a box, arc = drag end to end then click the bend). "

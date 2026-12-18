@@ -905,6 +905,26 @@ public class AlcToolBar extends AlcAbstractToolBar implements AlcConstants{
                 });
 
         transparencyBox.add(transparencySlider);
+
+        //////////////////////////////////////////////////////////////
+        // KINSEAM BLEND MODE (for the strokes drawn next; each keeps its own)
+        //////////////////////////////////////////////////////////////
+        blendBox = new javax.swing.JComboBox<String>(AlcBlend.NAMES);
+        blendBox.setFont(blendBox.getFont().deriveFont(11f));
+        blendBox.setFocusable(false);
+        blendBox.setMaximumSize(blendBox.getPreferredSize());
+        blendBox.setSelectedIndex(Alchemy.canvas.getBlend());
+        blendBox.setToolTipText(blendTip(Alchemy.canvas.getBlend()));
+        blendBox.addActionListener(new ActionListener() {
+
+            public void actionPerformed(ActionEvent e) {
+                if (!refreshingBlend && blendBox.getSelectedIndex() >= 0) {
+                    Alchemy.canvas.setBlend(blendBox.getSelectedIndex());
+                }
+            }
+        });
+        transparencyBox.add(javax.swing.Box.createHorizontalStrut(4));
+        transparencyBox.add(blendBox);
         swatchTools.add(transparencyBox);
         
         //////////////////////////////////////////////////////////////
@@ -2548,7 +2568,25 @@ public class AlcToolBar extends AlcAbstractToolBar implements AlcConstants{
         }
     }
 
-    /** Kinseam: show the canvas's blend mode (the Blend choice is added with the toolbar control) */
+    private javax.swing.JComboBox<String> blendBox;
+    private boolean refreshingBlend;
+
+    private String blendTip(int b) {
+        return "<html>" + getS("blendDescription") + "<br><b>" + AlcBlend.NAMES[b] + "</b>: " + AlcBlend.TIPS[b] + "</html>";
+    }
+
+    /** Kinseam: show the canvas's blend mode */
+    @Override
     void refreshBlend() {
+        if (blendBox == null) {
+            return;
+        }
+        refreshingBlend = true;
+        try {
+            blendBox.setSelectedIndex(Alchemy.canvas.getBlend());
+            blendBox.setToolTipText(blendTip(Alchemy.canvas.getBlend()));
+        } finally {
+            refreshingBlend = false;
+        }
     }
 }

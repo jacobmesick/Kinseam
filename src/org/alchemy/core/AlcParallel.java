@@ -425,7 +425,9 @@ public final class AlcParallel implements AlcConstants {
     /** One stroke, exactly as the canvas draws it */
     static void drawShape(Graphics2D g, AlcShape s) {
         // Kinseam blend modes: a stroke that is not Normal mixes with what is under it
-        if (s.blend != BLEND_NORMAL) {
+        // (only into pictures in memory: screen surfaces can't run a custom composite - the
+        // canvas composes blended live strokes off screen first, this is just a safety net)
+        if (s.blend != BLEND_NORMAL && onImage(g)) {
             java.awt.Composite saved = g.getComposite();
             g.setComposite(AlcBlend.composite(s.blend));
             try {
@@ -440,6 +442,11 @@ public final class AlcParallel implements AlcConstants {
             return;
         }
         drawPlain(g, s);
+    }
+
+    static boolean onImage(Graphics2D g) {
+        java.awt.GraphicsConfiguration gc = g.getDeviceConfiguration();
+        return gc == null || gc.getDevice().getType() == java.awt.GraphicsDevice.TYPE_IMAGE_BUFFER;
     }
 
     /** The path (and its mirrored copies) with the Graphics' current composite */

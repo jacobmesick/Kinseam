@@ -524,6 +524,7 @@ public final class AlcControl {
         m.put("affects_on", on);
         m.put("color", hex(c.getColor()));
         m.put("alpha", c.getAlpha());
+        m.put("blend", AlcBlend.KEYS[c.getBlend()]);
         m.put("second_color", hex(c.getSecondColor()));
         m.put("background", hex(c.getBackgroundColor()));
         m.put("line_width", c.getLineWidth());
@@ -1054,14 +1055,26 @@ public final class AlcControl {
         if (a.get("second_color") != null) {
             c.setSecondColor(color(str(a, "second_color", null)));
         }
+        // Kinseam: the blend mode checked first, so a bad name changes nothing
+        int blend = -1;
+        if (a.get("blend") != null) {
+            blend = AlcBlend.byKey(str(a, "blend", ""));
+            if (blend < 0) {
+                throw new Oops("No blend mode called \"" + str(a, "blend", "") + "\". The modes: " + String.join(", ", AlcBlend.KEYS) + ".");
+            }
+        }
         if (a.get("alpha") != null) {
             c.setAlpha((int) Math.max(0, Math.min(255, num(a, "alpha", 255))));
+        }
+        if (blend >= 0) {
+            c.setBlend(blend);
         }
         if (a.get("background") != null) {
             c.setBackgroundColor(color(str(a, "background", null)));
         }
         Alchemy.toolBar.refreshColorButton();
-        return Json.obj("color", hex(c.getColor()), "alpha", c.getAlpha(), "second_color", hex(c.getSecondColor()), "background", hex(c.getBackgroundColor()));
+        return Json.obj("color", hex(c.getColor()), "alpha", c.getAlpha(), "blend", AlcBlend.KEYS[c.getBlend()],
+                "second_color", hex(c.getSecondColor()), "background", hex(c.getBackgroundColor()));
     }
 
     static Object setPen(Map<String, Object> a) {

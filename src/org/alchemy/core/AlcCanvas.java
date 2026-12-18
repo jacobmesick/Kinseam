@@ -380,7 +380,11 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
         if (AlcGpuFx.liveDrawnByGpu && !gpuHasLive && sf == null) {
             requestRedraw();
         }
-        if (sf == null && redraw && !gpuHasLive) {
+        if (sf == null && redraw && !gpuHasLive && !drawUnder && canvasImage != null && liveBlended()) {
+            // Kinseam blend modes: a blended stroke being drawn mixes with the pixels under it,
+            // which a screen surface can't give - so compose it off screen, then show that
+            g2.drawImage(liveBlendFrame(), 0, 0, null);
+        } else if (sf == null && redraw && !gpuHasLive) {
             // Draw the create, affect, and guide lists
             for (int j = 0; j < activeShapeList.length; j++) {
                 for (int i = 0; i < activeShapeList[j].size(); i++) {
@@ -1339,7 +1343,7 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
         if (sandbox) {
             return;
         }
-        AlcShape.newBlend = blend;
+        AlcSongs.get().blend(blend);
         if (AlcPreferences.prefs != null) {
             AlcPreferences.prefs.putInt("Blend", blend);
         }
@@ -1950,6 +1954,46 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
     }
 
     /** Draw the cached strokes image to fill the canvas, whatever resolution it was drawn at */
+    /** Kinseam: is a stroke being drawn right now in a blend mode other than Normal? */
+    private boolean liveBlended() {
+        for (int j = 0; j < activeShapeList.length; j++) {
+            for (int i = 0; i < activeShapeList[j].size(); i++) {
+                if (((AlcShape) activeShapeList[j].get(i)).blend != BLEND_NORMAL) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private java.awt.image.BufferedImage liveBlendImage;
+
+    /** Kinseam: the finished strokes plus the strokes being drawn, composed off screen */
+    private java.awt.image.BufferedImage liveBlendFrame() {
+        java.awt.Rectangle v = getVisibleRect();
+        int w = Math.max(1, v.width), h = Math.max(1, v.height);
+        if (liveBlendImage == null || liveBlendImage.getWidth() != w || liveBlendImage.getHeight() != h) {
+            liveBlendImage = new java.awt.image.BufferedImage(w, h, java.awt.image.BufferedImage.TYPE_INT_ARGB_PRE);
+        }
+        Graphics2D g = liveBlendImage.createGraphics();
+        try {
+            g.setComposite(java.awt.AlphaComposite.Src);
+            g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+            g.drawImage(canvasImage, 0, 0, w, h, null);
+            g.setComposite(java.awt.AlphaComposite.SrcOver);
+            g.setRenderingHint(RenderingHints.KEY_ANTIALIASING,
+                    smoothing ? RenderingHints.VALUE_ANTIALIAS_ON : RenderingHints.VALUE_ANTIALIAS_OFF);
+            for (int j = 0; j < activeShapeList.length; j++) {
+                for (int i = 0; i < activeShapeList[j].size(); i++) {
+                    AlcParallel.drawShape(g, (AlcShape) activeShapeList[j].get(i));
+                }
+            }
+        } finally {
+            g.dispose();
+        }
+        return liveBlendImage;
+    }
+
     private void drawCanvasImage(Graphics2D g2) {
         java.awt.Rectangle v = getVisibleRect();
         int iw = canvasImage.getWidth(null), ih = canvasImage.getHeight(null);
@@ -2593,6 +2637,9 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
             }
             return;
         }
+        // Kinseam: every shape a brush makes from here (while drawing, or growing on afterwards)
+        // takes the blend mode this stroke starts with
+        AlcShape.newBlend = blend;
         // Kinseam: Click Polygon / Straighten take the pen and give the brush a traced shape
         if (AlcGeometry.pressed(this, event)) {
             return;
@@ -2955,7 +3002,7 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
                     Paint paint = currentShape.getPaint();
                     // Kinseam blend modes (the PDF gets its own blend state instead)
                     java.awt.Composite savedComposite = null;
-                    if (currentShape.blend != BLEND_NORMAL && cb == null) {
+                    if (currentShape.blend != BLEND_NORMAL && cb == null && AlcParallel.onImage(g2)) {
                         savedComposite = g2.getComposite();
                         g2.setComposite(AlcBlend.composite(currentShape.blend));
                     }

@@ -1,0 +1,150 @@
+#!/bin/bash
+# Blend modes through MCP: set_colors takes a blend and reports it; Add crossings glow while
+# Normal ones cover; each stroke keeps the blend it was drawn with (after the choice changes,
+# after undo/redo, and once it settles into the canvas's cached pictures); a Brush Lab stroke
+# keeps the blend it started with when the choice changes mid-stroke.
+# With GPU=1 the same checks run with the graphics card on (skipped if there is no card).
+# Run from the repo root after ./build.sh and ./build-module.sh modules-2.0/brushLab <run>/modules:
+#   KINSEAM_DIR=<run folder> JAVA=<java 22+> PY=<python with Pillow> DISPLAY=:99 [GPU=1] tools/tests/blend.sh
+set -u
+cp dist/Kinseam.jar "$KINSEAM_DIR/"
+pkill -f -- "-Dkinseam.blendRun=true"; sleep 1
+rm -f "$KINSEAM_DIR/mcp/port.txt"
+EXTRA=""
+[ "${GPU:-0}" = 1 ] && EXTRA="-Dkinseam.gpu=true"
+(cd "$KINSEAM_DIR" && nohup "$JAVA" --enable-native-access=ALL-UNNAMED -Djava.library.path=lib -Dkinseam.mcp=true \
+   -Dalchemy.audioDemo=true -Dkinseam.blendRun=true $EXTRA -jar Kinseam.jar > blend-run.log 2>&1 &)
+up=0
+for i in $(seq 45); do
+  KINSEAM_DIR="$KINSEAM_DIR" "$PY" -c "import sys; sys.path.insert(0,'tools/tests'); import kmcp; kmcp.call('performance')" >/dev/null 2>&1 && { up=1; break; }
+  sleep 2
+done
+if [ $up = 0 ]; then echo "FAIL Kinseam starts with MCP"; exit 1; fi
+KINSEAM_DIR="$KINSEAM_DIR" GPU="${GPU:-0}" timeout 300 "$PY" - <<'PYEOF'
+import sys, os, json, time, base64, io, threading
+sys.path.insert(0, 'tools/tests'); import kmcp
+from PIL import Image
+fails = 0
+def need(ok, what):
+    global fails
+    print(('ok   ' if ok else 'FAIL ') + what)
+    if not ok: fails += 1
+def img():
+    r = kmcp.call('screenshot', format='png', max_width=640)
+    return Image.open(io.BytesIO(base64.b64decode([c for c in r['content'] if c['type'] == 'image'][0]['data']))).convert('RGB')
+def at(im, fx, fy):
+    w, h = im.size
+    return im.getpixel((int(fx * w), int(fy * h)))
+def colours(**a):
+    return json.loads(kmcp.text('set_colors', **a))
+
+if os.environ.get('GPU') == '1':
+    g = json.loads(kmcp.text('performance')).get('gpu', '')
+    time.sleep(2)
+    g = json.loads(kmcp.text('performance')).get('gpu', '')
+    if 'not available' in g or 'processor' in g.split(' - ')[0].lower():
+        print('GPU: skipped (no card): ' + g)
+        print('BLEND TESTS OK')
+        sys.exit(0)
+    print('GPU: ' + g)
+
+sel = kmcp.text('select_brush', name='Brush Lab')
+need('Brush Lab' in sel, 'Brush Lab selected: ' + sel[:60])
+kmcp.text('set_control', key='Brush Lab/Recipe', value='Ribbon')
+kmcp.text('set_control', key='Brush Lab/Size', value=300)
+
+# set_colors takes a blend and reports it; bad names are a plain error
+r = colours(blend='add', alpha=255, background='#000000')
+need(r.get('blend') == 'add', 'set_colors blend=add reports add: %s' % r)
+st = json.loads(kmcp.text('kinseam_status'))
+need(st.get('blend') == 'add', 'status shows the blend: %s' % st.get('blend'))
+e = kmcp.call('set_colors', blend='nope')
+need(e.get('isError') and 'screen' in json.dumps(e), 'an unknown blend is an error naming the modes')
+
+def cross(first, second, wait=0.8):
+    kmcp.text('clear_canvas'); time.sleep(0.3)
+    colours(color='#FF0000', blend=first)
+    kmcp.text('draw_stroke', points=[[0.1, 0.5], [0.9, 0.5]], duration_ms=300)
+    colours(color='#00FF00', blend=second)
+    kmcp.text('draw_stroke', points=[[0.5, 0.1], [0.5, 0.9]], duration_ms=300)
+    time.sleep(wait)
+    return at(img(), 0.5, 0.5)
+
+p = cross('normal', 'normal')
+need(p[1] > 200 and p[0] < 60, 'Normal: the second stroke covers the first %s' % (p,))
+p = cross('normal', 'add')
+need(p[0] > 200 and p[1] > 200, 'Add: the crossing glows yellow %s' % (p,))
+colours(blend='normal')
+time.sleep(0.5)
+p = at(img(), 0.5, 0.5)
+need(p[0] > 200 and p[1] > 200, 'changing the choice leaves drawn strokes as they were %s' % (p,))
+time.sleep(3)   # long enough for the strokes to settle into cached pictures
+p = at(img(), 0.5, 0.5)
+need(p[0] > 200 and p[1] > 200, 'still yellow once the strokes settle %s' % (p,))
+kmcp.text('undo'); time.sleep(0.4)
+kmcp.text('redo'); time.sleep(0.8)
+p = at(img(), 0.5, 0.5)
+need(p[0] > 200 and p[1] > 200, 'still yellow after undo and redo %s' % (p,))
+p = cross('screen', 'screen')
+need(p[0] > 200 and p[1] > 200, 'Screen: the crossing glows too %s' % (p,))
+p = cross('normal', 'multiply')
+need(max(p) < 40, 'Multiply: red times green is dark %s' % (p,))
+p = cross('normal', 'lighten')
+need(p[0] > 200 and p[1] > 200, 'Lighten: keeps the lighter of each %s' % (p,))
+p = cross('normal', 'difference')
+need(p[0] > 200 and p[1] > 200, 'Difference: red minus green %s' % (p,))
+
+# a Song plays its blend changes back (written as a file: the recorder takes the real pen, not MCP)
+kmcp.text('set_control', key='Brush Lab/Recipe', value='Ribbon')
+acts = ['0 G 0.0 0.0 0.0 ff000000', '0 C 0.0 0.0 0.0 ffff0000', '0 L 0.0 0.0 255.0', '0 M 0.0 0.0 0.0',
+        '0 B 0.0 0.0 0.0 Brush Lab', '0 K 0.0 0.0 0.0 Brush Lab/C:Recipe=@Ribbon', '0 K 0.0 0.0 0.0 Brush Lab/S:Size=300']
+for i in range(21):
+    acts.append('%d %s %.4f 0.5000 1.0 3' % (500 + i * 15, 'P' if i == 0 else 'D', 0.1 + 0.8 * i / 20))
+acts.append('815 R 0.9000 0.5000 0.0 3')
+acts += ['1000 C 0.0 0.0 0.0 ff00ff00', '1000 M 0.0 0.0 1.0']
+for i in range(21):
+    acts.append('%d %s 0.5000 %.4f 1.0 3' % (1200 + i * 15, 'P' if i == 0 else 'D', 0.1 + 0.8 * i / 20))
+acts.append('1515 R 0.5000 0.9000 0.0 3')
+sd = os.path.join(os.environ['KINSEAM_DIR'], 'Songs'); os.makedirs(sd, exist_ok=True)
+open(os.path.join(sd, 'BlendSong.kinseam'), 'w').write('KINSEAM-SONG 1\ntitle=BlendSong\nbpm=120.0\nlength=2000\ncanvas=640x360\nbrushes=Brush Lab\nosc=\n---\n' + '\n'.join(acts) + '\n')
+colours(blend='normal', color='#FFFFFF')
+kmcp.text('clear_canvas'); time.sleep(0.3)
+kmcp.text('songs', action='play', title='BlendSong', start='now'); time.sleep(4)
+p = at(img(), 0.5, 0.5)
+need(p[0] > 200 and p[1] > 200, 'a Song replays the Add stroke as Add %s' % (p,))
+kmcp.text('songs', action='stop'); time.sleep(0.3)
+colours(blend='normal')
+
+# a Brush Lab stroke keeps the blend it started with, though the choice changes while drawing
+kmcp.text('clear_canvas'); time.sleep(0.3)
+colours(color='#FF2000', second_color='#FF8000', background='#0000FF', blend='normal', alpha=255)
+kmcp.text('set_control', key='Brush Lab/Recipe', value='Swath')
+kmcp.text('set_control', key='Brush Lab/Size', value=100)
+t = threading.Thread(target=lambda: kmcp.text('draw_stroke', points=[[0.1, 0.5], [0.4, 0.3], [0.6, 0.7], [0.9, 0.5]], duration_ms=2500))
+t.start(); time.sleep(0.4)
+colours(blend='add')
+t.join(); time.sleep(0.8)
+im = img()
+red = added = 0
+for y in range(0, im.size[1], 2):
+    for x in range(0, im.size[0], 2):
+        q = im.getpixel((x, y))
+        if q[0] > 40:
+            red += 1
+            if q[2] > 245: added += 1
+need(red > 1000, 'the Swath stroke draws (%d px)' % red)
+need(added < red * 0.02, 'the whole stroke kept Normal (%d of %d px look added)' % (added, red))
+colours(blend='normal', background='#000000')
+kmcp.text('set_control', key='Brush Lab/Size', value=100)
+
+if os.environ.get('GPU') == '1':
+    g = json.loads(kmcp.text('performance')).get('gpu', '')
+    print('GPU after: ' + g)
+kmcp.text('clear_canvas')
+print('BLEND TESTS ' + ('OK' if fails == 0 else 'FAILED'))
+sys.exit(1 if fails else 0)
+PYEOF
+code=$?
+grep -q "Exception" "$KINSEAM_DIR/blend-run.log" && { echo "FAIL exceptions in the log:"; grep -m3 -A3 "Exception" "$KINSEAM_DIR/blend-run.log"; code=1; }
+pkill -f -- "-Dkinseam.blendRun=true"
+exit $code
