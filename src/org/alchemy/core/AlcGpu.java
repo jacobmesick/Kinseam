@@ -197,6 +197,14 @@ public final class AlcGpu implements AlcConstants {
             if (!(p instanceof Color || p instanceof GradientPaint || p instanceof TexturePaint)) {
                 return fallback("a custom paint");
             }
+            // Kinseam blend modes: the card's blend unit does Add, Screen and Multiply exactly
+            // (Multiply only over a solid background); the processor draws the rest
+            int bl = shapes.get(i).blend;
+            // (with effects on the strokes are drawn on their own see-through layer, so Multiply
+            // has nothing to darken there either)
+            if (!AlcBlend.onCard(bl) || ((transparent || fx != null) && bl == AlcConstants.BLEND_MULTIPLY)) {
+                return fallback("a blend mode");
+            }
         }
         try {
             Future<Boolean> f = executor().submit(new Callable<Boolean>() {
@@ -1302,12 +1310,18 @@ public final class AlcGpu implements AlcConstants {
             batchH = vp[3];
             glEnable(GL_STENCIL_TEST);
             AffineTransform base = new AffineTransform();
+            int curBlend = AlcConstants.BLEND_NORMAL;
             for (int i = from; i < to; i++) {
                 Geo g = frameGeo[i];
                 if (g == null || g.fanCount == 0) {
                     continue;
                 }
                 AlcShape s = shapes.get(i);
+                if (s.blend != curBlend) {
+                    batchFlush();
+                    curBlend = s.blend;
+                    blendFunc(curBlend);
+                }
                 Paint paint = s.getPaint();
                 if (g.convex && !g.band && s.mirror == null && paint instanceof Color) {
                     batchAdd(g, (Color) paint);
@@ -1329,7 +1343,27 @@ public final class AlcGpu implements AlcConstants {
                 }
             }
             batchFlush();
+            if (curBlend != AlcConstants.BLEND_NORMAL) {
+                blendFunc(AlcConstants.BLEND_NORMAL);
+            }
             glDisable(GL_STENCIL_TEST);
+        }
+
+        /** Kinseam blend modes on premultiplied colour (the same results as AlcBlend over a solid background) */
+        private void blendFunc(int blend) {
+            switch (blend) {
+                case AlcConstants.BLEND_ADD:
+                    glBlendFunc(GL_ONE, GL_ONE);
+                    break;
+                case AlcConstants.BLEND_SCREEN:
+                    glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_COLOR);
+                    break;
+                case AlcConstants.BLEND_MULTIPLY:
+                    glBlendFunc(GL_DST_COLOR, GL_ONE_MINUS_SRC_ALPHA);
+                    break;
+                default:
+                    glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
+            }
         }
 
         private static final float[] QUAD = {0, 0, 1, 0, 1, 1, 0, 0, 1, 1, 0, 1};
