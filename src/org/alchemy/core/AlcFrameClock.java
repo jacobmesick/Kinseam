@@ -246,7 +246,9 @@ public final class AlcFrameClock {
             tickMsSum = 0;
             tickCount = 0;
             windowStart = now;
-            AlcPerfGuard.get().second(tickMs, ticksPerSec);
+            if (!rendering) {   // a render's frames have no deadline: don't lower the quality for them
+                AlcPerfGuard.get().second(tickMs, ticksPerSec);
+            }
         }
     }
 
