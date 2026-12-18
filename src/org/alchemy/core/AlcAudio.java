@@ -132,7 +132,7 @@ public final class AlcAudio {
 
     /** Milliseconds since the last beat (large if none yet) */
     public long msSinceBeat() {
-        return lastBeatTime == 0 ? Long.MAX_VALUE : System.currentTimeMillis() - lastBeatTime;
+        return lastBeatTime == 0 ? Long.MAX_VALUE : AlcTime.ms() - lastBeatTime;
     }
 
     /** Estimated tempo from recent beats, or 0 if unknown */
@@ -240,11 +240,11 @@ public final class AlcAudio {
     }
 
     public long msSinceSnare() {
-        return spectrum.msSince(SNARE, System.currentTimeMillis());
+        return spectrum.msSince(SNARE, AlcTime.ms());
     }
 
     public long msSinceHat() {
-        return spectrum.msSince(HAT, System.currentTimeMillis());
+        return spectrum.msSince(HAT, AlcTime.ms());
     }
 
     /** Dominant pitch in Hz (70-1000 Hz), or 0 when there is no clear pitch */
@@ -471,6 +471,23 @@ public final class AlcAudio {
         status = "Off";
     }
 
+    // Kinseam: a video render (AlcRender) feeds the mix through process() itself
+    private boolean listeningBeforeRender;
+
+    synchronized void pauseForRender() {
+        listeningBeforeRender = running;
+        stop();
+        status = "Rendering a video";
+    }
+
+    synchronized void resumeAfterRender() {
+        level = bass = high = rawLevel = 0;
+        status = "Off";
+        if (listeningBeforeRender) {
+            start();
+        }
+    }
+
     private Mixer.Info find(String name) {
         for (Mixer.Info mi : AudioSystem.getMixerInfo()) {
             if (mi.getName().equals(name)) {
@@ -487,7 +504,7 @@ public final class AlcAudio {
         double t = 0, beat = 60 / 128.0;
         double[] notes = {220, 330, 440, 262};
         double p1 = 0, p2 = 0;
-        long start = System.currentTimeMillis();
+        long start = AlcTime.ms();
         // -Dalchemy.audioDemoBreak=8,6 : 8 s of the loop, then 6 s almost silent, again and again (for testing Hush)
         double breakOn = 0, breakOff = 0;
         String br = System.getProperty("alchemy.audioDemoBreak");
@@ -516,14 +533,14 @@ public final class AlcAudio {
                 }
             }
             long due = start + (long) (t * 1000);
-            long wait = due - System.currentTimeMillis();
+            long wait = due - AlcTime.ms();
             if (wait > 0) {
                 try {
                     Thread.sleep(wait);
                 } catch (InterruptedException ex) {
                 }
             }
-            process(delayLine.apply(buf, 512), 512, System.currentTimeMillis());
+            process(delayLine.apply(buf, 512), 512, AlcTime.ms());
         }
     }
 
@@ -544,7 +561,7 @@ public final class AlcAudio {
                 for (int i = 0; i < count; i++) {
                     samples[i] = ((buf[2 * i + 1] << 8) | (buf[2 * i] & 0xff)) / 32768f;
                 }
-                process(delayLine.apply(samples, count), count, System.currentTimeMillis());
+                process(delayLine.apply(samples, count), count, AlcTime.ms());
             }
         } catch (Exception ex) {
             status = "Input unavailable: " + name;

@@ -123,7 +123,7 @@ public final class AlcMotion {
                     }
                 });
             }
-            lastFrame = System.currentTimeMillis();
+            lastFrame = AlcTime.ms();
             timer.start();
         } else if (timer != null) {
             timer.stop();
@@ -142,7 +142,7 @@ public final class AlcMotion {
         if (c == null) {
             return;
         }
-        long now = System.currentTimeMillis();
+        long now = AlcTime.ms();
         float dt = Math.min(0.1f, (now - lastFrame) / 1000f);
         lastFrame = now;
         AlcAudio audio = AlcAudio.get();

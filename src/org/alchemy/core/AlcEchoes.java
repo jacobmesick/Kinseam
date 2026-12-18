@@ -203,7 +203,7 @@ public final class AlcEchoes {
         if (!on) {
             return;
         }
-        long now = System.currentTimeMillis();
+        long now = AlcTime.ms();
         double beat = 60000.0 / Math.max(40, AlcAudioClock.get().getBpm());
         for (int i = 0; i < SLOTS; i++) {
             Slot s = slots[i];
@@ -226,7 +226,7 @@ public final class AlcEchoes {
             timer = new Timer(4, new ActionListener() {
 
                 public void actionPerformed(ActionEvent ev) {
-                    long now = System.currentTimeMillis();
+                    long now = AlcTime.ms();
                     while (!queue.isEmpty() && queue.getFirst().due <= now) {
                         Pending p = queue.removeFirst();
                         safeEcho(p.slot, p.kind, p.e);

@@ -142,7 +142,7 @@ class AlcAudioPanel extends JDialog {
 
             public void actionPerformed(ActionEvent e) {
                 int[] now = {audio.getKickCount(), audio.getSnareCount(), audio.getHatCount()};
-                long t = System.currentTimeMillis();
+                long t = AlcTime.ms();
                 for (int i = 0; i < 3; i++) {
                     if (now[i] != lastHits[i]) {
                         lastHits[i] = now[i];
@@ -266,7 +266,7 @@ class AlcAudioPanel extends JDialog {
             g.fillRect(2, top + h + 16, Math.round((areaW - 4) * audio.getLevel()), 4);
             // hit lights
             String[] labels = {"KICK", "SNARE", "HAT"};
-            long t = System.currentTimeMillis();
+            long t = AlcTime.ms();
             for (int i = 0; i < 3; i++) {
                 boolean on = t < flashUntil[i];
                 int y = top + i * 27;

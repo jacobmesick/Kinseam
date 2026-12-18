@@ -89,7 +89,7 @@ public class ChristmasLights extends AlcModule implements AlcConstants {
     private Timer timer;
     private long lastFrame;
     private int lastBeat, lastKick;
-    private long beatAt = System.currentTimeMillis(), lastRealBeat = 0;
+    private long beatAt = AlcTime.ms(), lastRealBeat = 0;
     private float beatMs = 500, strobeEnv = 0;
     private AlcToolBarSubSection subToolBarSection;
 
@@ -115,7 +115,7 @@ public class ChristmasLights extends AlcModule implements AlcConstants {
                 animate();
             }
         });
-        lastFrame = System.currentTimeMillis();
+        lastFrame = AlcTime.ms();
         timer.start();
     }
 
@@ -354,7 +354,7 @@ public class ChristmasLights extends AlcModule implements AlcConstants {
     // ------------------------------------------------------------ blinking
 
     private void animate() {
-        long now = System.currentTimeMillis();
+        long now = AlcTime.ms();
         float dt = Math.min(0.05f, (now - lastFrame) / 1000f);
         lastFrame = now;
         // the beat: real beats when the music plays, our own 120 BPM when it doesn't

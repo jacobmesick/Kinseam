@@ -557,7 +557,7 @@ final class AlcAudioDock extends JDialog implements AlcConstants {
         status.setText(audio.getStatus() + (bpm > 0 ? String.format("  \u00B7  %.0f BPM", bpm) : ""));
         status.setForeground(on && audio.msSinceBeat() < 120 ? AlcTheme.accent() : AlcTheme.textDim());
         int[] hits = {0, audio.getKickCount(), audio.getSnareCount(), audio.getHatCount(), 0};
-        long now = System.currentTimeMillis();
+        long now = AlcTime.ms();
         for (int i = 0; i < hits.length; i++) {
             if (hits[i] != lastHits[i]) {
                 lastHits[i] = hits[i];
@@ -1339,7 +1339,7 @@ final class AlcAudioDock extends JDialog implements AlcConstants {
             Graphics2D g = (Graphics2D) g0;
             g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
             int w = getWidth();
-            long now = System.currentTimeMillis();
+            long now = AlcTime.ms();
             g.setFont(FONT_SMALL);
             FontMetrics fm = g.getFontMetrics();
             for (int i = 0; i < AlcAudioBands.COUNT; i++) {

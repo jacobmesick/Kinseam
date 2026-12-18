@@ -140,7 +140,7 @@ public class HarmonicLattice extends AlcModule implements AlcConstants {
         lastKick = audio.getKickCount();
         lastSnare = audio.getSnareCount();
         lastHat = audio.getHatCount();
-        loudAt = System.currentTimeMillis();
+        loudAt = AlcTime.ms();
         AlcLive.get().addListener(new AlcLive.Listener() {
 
             public void freeze() {
@@ -160,7 +160,7 @@ public class HarmonicLattice extends AlcModule implements AlcConstants {
                 animate();
             }
         });
-        lastFrame = System.currentTimeMillis();
+        lastFrame = AlcTime.ms();
         timer.start();
     }
 
@@ -298,7 +298,7 @@ public class HarmonicLattice extends AlcModule implements AlcConstants {
         live.add(l);
         l.pts.add(new float[]{e.getX(), e.getY(), pressure(), 0});
         grow(l, 0);
-        update(l, System.currentTimeMillis());
+        update(l, AlcTime.ms());
         canvas.redraw();
     }
 
@@ -326,7 +326,7 @@ public class HarmonicLattice extends AlcModule implements AlcConstants {
             l.pts.add(new float[]{last[0] + dx * i / steps, last[1] + dy * i / steps, p, last[3] + d * i / steps});
         }
         grow(l, from);
-        update(l, System.currentTimeMillis());
+        update(l, AlcTime.ms());
         canvas.redraw();
     }
 
@@ -413,7 +413,7 @@ public class HarmonicLattice extends AlcModule implements AlcConstants {
     // ---------------------------------------------------------------- motion
 
     private void animate() {
-        long now = System.currentTimeMillis();
+        long now = AlcTime.ms();
         double dt = Math.min(0.1, (now - lastFrame) / 1000.0);
         lastFrame = now;
         listen(now, (float) dt);

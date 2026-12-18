@@ -800,8 +800,8 @@ final class AlcBrushPanel extends JDialog implements AlcConstants {
                     if (box != null) {
                         step();
                         repaint();
-                    } else if (sheet != null && System.currentTimeMillis() - lastClip >= 1000 / CLIP_FPS) {
-                        lastClip = System.currentTimeMillis();
+                    } else if (sheet != null && AlcTime.ms() - lastClip >= 1000 / CLIP_FPS) {
+                        lastClip = AlcTime.ms();
                         frame = (frame + 1) % Math.max(1, sheet.getHeight() / CLIP_H);
                         repaint();
                     }
@@ -847,7 +847,7 @@ final class AlcBrushPanel extends JDialog implements AlcConstants {
             int w = Math.max(80, getWidth() - in.left - in.right), h = Math.max(50, getHeight() - in.top - in.bottom);
             try {
                 box = AlcPreviewSandbox.create(module, Math.round(w * SCALE), Math.round(h * SCALE));
-                cycleStart = System.currentTimeMillis();
+                cycleStart = AlcTime.ms();
                 java.util.Arrays.fill(down, false);
                 java.util.Arrays.fill(lastT, 0);
             } catch (Throwable t) {
@@ -866,16 +866,16 @@ final class AlcBrushPanel extends JDialog implements AlcConstants {
 
         private void step() {
             try {
-                long now = System.currentTimeMillis() - cycleStart;
+                long now = AlcTime.ms() - cycleStart;
                 // the stroke stays; only if the brush has faded it all away is it drawn again
                 boolean drawn = lastT[0] >= 1 && !down[0];
                 boolean empty = box.canvas.shapes.isEmpty() && box.canvas.createShapes.isEmpty() && box.canvas.affectShapes.isEmpty();
                 if (!drawn || !empty) {
                     emptySince = 0;
                 } else if (emptySince == 0) {
-                    emptySince = System.currentTimeMillis();
+                    emptySince = AlcTime.ms();
                 }
-                if (drawn && empty && System.currentTimeMillis() - emptySince > 1200) {
+                if (drawn && empty && AlcTime.ms() - emptySince > 1200) {
                     emptySince = 0;
                     for (int i = 0; i < down.length; i++) {
                         if (down[i]) {
@@ -885,7 +885,7 @@ final class AlcBrushPanel extends JDialog implements AlcConstants {
                         }
                     }
                     box.clear();
-                    cycleStart = System.currentTimeMillis();
+                    cycleStart = AlcTime.ms();
                     now = 0;
                     java.util.Arrays.fill(lastT, 0);
                 }

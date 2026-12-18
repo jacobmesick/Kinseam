@@ -153,7 +153,7 @@ public class ColorSwitcher extends AlcModule {
     @Override
     public void mousePressed(MouseEvent e) {
 
-        mouseDelayTime = System.currentTimeMillis();
+        mouseDelayTime = AlcTime.ms();
  
         Color newColor = getNewColor();
 
@@ -174,8 +174,8 @@ public class ColorSwitcher extends AlcModule {
     public void mouseDragged(MouseEvent e) {
 
         if (constantColor) {
-            if (System.currentTimeMillis() - mouseDelayTime >= mouseDelayGap) {
-                mouseDelayTime = System.currentTimeMillis();
+            if (AlcTime.ms() - mouseDelayTime >= mouseDelayGap) {
+                mouseDelayTime = AlcTime.ms();
                 
                 Color newColor = getNewColor();
 

@@ -81,7 +81,7 @@ public class Glitter extends AlcModule implements AlcConstants {
                 animate();
             }
         });
-        lastFrame = System.currentTimeMillis();
+        lastFrame = AlcTime.ms();
         timer.start();
     }
 
@@ -222,7 +222,7 @@ public class Glitter extends AlcModule implements AlcConstants {
     // ------------------------------------------------------------ twinkle
 
     private void animate() {
-        long now = System.currentTimeMillis();
+        long now = AlcTime.ms();
         float dt = Math.min(0.05f, (now - lastFrame) / 1000f);
         lastFrame = now;
         time += dt * (twinkle / 25f);

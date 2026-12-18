@@ -84,7 +84,7 @@ public final class AlcCanvasStore {
         autosave = new javax.swing.Timer(60000, new java.awt.event.ActionListener() {
 
             public void actionPerformed(java.awt.event.ActionEvent e) {
-                if (isKeepBetweenRestarts() && System.currentTimeMillis() - lastPen > 15000) {
+                if (isKeepBetweenRestarts() && AlcTime.ms() - lastPen > 15000) {
                     keepNow(false);
                 }
             }
@@ -93,7 +93,7 @@ public final class AlcCanvasStore {
 
             public void eventDispatched(java.awt.AWTEvent ev) {
                 if (ev.getID() == java.awt.event.MouseEvent.MOUSE_PRESSED || ev.getID() == java.awt.event.MouseEvent.MOUSE_DRAGGED) {
-                    lastPen = System.currentTimeMillis();
+                    lastPen = AlcTime.ms();
                 }
             }
         }, java.awt.AWTEvent.MOUSE_EVENT_MASK | java.awt.AWTEvent.MOUSE_MOTION_EVENT_MASK);

@@ -298,7 +298,7 @@ public final class AlcSongs {
     /** ms into the recording or playback, or -1 */
     public long position() {
         if (recording != null) {
-            return System.currentTimeMillis() - recStart;
+            return AlcTime.ms() - recStart;
         }
         if (playing != null && !armed) {
             return songT;
@@ -329,7 +329,7 @@ public final class AlcSongs {
         recording = new Song();
         recording.canvasW = Alchemy.canvas.getWidth();
         recording.canvasH = Alchemy.canvas.getHeight();
-        recStart = System.currentTimeMillis();
+        recStart = AlcTime.ms();
         snapshot();
         changed();
     }
@@ -343,7 +343,7 @@ public final class AlcSongs {
         Song s = recording;
         recording = null;
         if (s != null) {
-            s.length = System.currentTimeMillis() - recStart;
+            s.length = AlcTime.ms() - recStart;
             s.bpm = AlcAudioClock.get().getBpm();
             // which brushes it needs
             LinkedHashMap<String, Boolean> names = new LinkedHashMap<String, Boolean>();
@@ -366,7 +366,7 @@ public final class AlcSongs {
         if (recording == null || applying || AlcScenes.isApplying()) {
             return;
         }
-        recording.acts.add(new Act(System.currentTimeMillis() - recStart, kind, a, x, y, p));
+        recording.acts.add(new Act(AlcTime.ms() - recStart, kind, a, x, y, p));
     }
 
     /** At the start: everything needed to begin from the same place */
@@ -631,6 +631,13 @@ public final class AlcSongs {
         return true;
     }
 
+    /** Kinseam: a video render plays a song now, at its recorded speed (no tempo stretch) */
+    void cueForRender(Song s, Runnable onEnd) {
+        if (cueNow(s, AlcRender.class, onEnd)) {
+            noStretch = true;
+        }
+    }
+
     /** Who started the playing song with cueNow, or null */
     public Object getOwner() {
         return playing == null ? null : playOwner;
@@ -654,7 +661,7 @@ public final class AlcSongs {
 
     private void begin() {
         armed = false;
-        playStart = System.currentTimeMillis();
+        playStart = AlcTime.ms();
         playOffset = 0;
         songT = 0;
         playIndex = 0;
@@ -710,7 +717,7 @@ public final class AlcSongs {
         playing = s;
         armed = false;
         playIndex = i;
-        playStart = System.currentTimeMillis();
+        playStart = AlcTime.ms();
         playOffset = t;
         songT = t;
         noStretch = true;
@@ -739,7 +746,7 @@ public final class AlcSongs {
         overdubFrom = t;
         overdubInsert = insert;
         recording = new Song();
-        recStart = System.currentTimeMillis() - t;   // the take is timed in song time
+        recStart = AlcTime.ms() - t;   // the take is timed in song time
         changed();
     }
 
@@ -758,7 +765,7 @@ public final class AlcSongs {
             changed();
             return 0;
         }
-        long end = System.currentTimeMillis() - recStart;
+        long end = AlcTime.ms() - recStart;
         if (overdubInsert) {
             long len = Math.max(1, end - overdubFrom);
             for (int i = 0; i < s.acts.size(); i++) {
@@ -941,7 +948,7 @@ public final class AlcSongs {
             clock.stop();
             return;
         }
-        long now = System.currentTimeMillis();
+        long now = AlcTime.ms();
         if (armed) {
             if (startMode == START_SOUND) {
                 float lvl = AlcAudio.get().getRawLevel();
@@ -1102,7 +1109,7 @@ public final class AlcSongs {
     private void feedPen(int id, int x, int y, float pressure, int type) {
         AlcCanvas c = Alchemy.canvas;
         int mods = id == MouseEvent.MOUSE_RELEASED ? 0 : InputEvent.BUTTON1_DOWN_MASK;
-        MouseEvent e = new MouseEvent(c, id, System.currentTimeMillis(), mods, x, y, 1, false, MouseEvent.BUTTON1);
+        MouseEvent e = new MouseEvent(c, id, AlcTime.ms(), mods, x, y, 1, false, MouseEvent.BUTTON1);
         feeding = true;
         feedPressure = pressure;
         feedPenType = type;

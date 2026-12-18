@@ -241,7 +241,7 @@ public final class AlcPlayer {
     public List<String> order() {
         // the window asks many times a frame: read the folder only when it changed (or once a second)
         File dir = AlcSongs.folder();
-        long mod = dir.lastModified(), t = System.currentTimeMillis();
+        long mod = dir.lastModified(), t = AlcTime.ms();
         if (folderCache == null || mod != folderMod || t - folderAt > 1000) {
             folderCache = folder();
             folderMod = mod;
@@ -470,7 +470,7 @@ public final class AlcPlayer {
         if (fadeList.isEmpty()) {
             return;
         }
-        fadeStart = System.currentTimeMillis();
+        fadeStart = AlcTime.ms();
         fadeMs = Math.max(100, (long) (fadeBars * AlcAudioClock.get().periodMs(1)));
         fadeTimer.start();
     }
@@ -486,7 +486,7 @@ public final class AlcPlayer {
                 fadeList.remove(i);   // cleared or undone by hand
             }
         }
-        float f = 1f - (System.currentTimeMillis() - fadeStart) / (float) fadeMs;
+        float f = 1f - (AlcTime.ms() - fadeStart) / (float) fadeMs;
         if (f <= 0 || fadeList.isEmpty()) {
             endFade();
             changed();

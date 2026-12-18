@@ -391,7 +391,7 @@ public class Inchworm extends AlcModule implements AlcConstants {
                 canvas.shapes.add(s.echoes[k]);
             }
         }
-        updateStroke(s, System.currentTimeMillis(), 0);
+        updateStroke(s, AlcTime.ms(), 0);
         canvas.requestRedraw();
     }
 
@@ -570,7 +570,7 @@ public class Inchworm extends AlcModule implements AlcConstants {
             lastKick = audio.getKickCount();
             return;
         }
-        long now = System.currentTimeMillis();
+        long now = AlcTime.ms();
         // a new pulse? on detected kicks, or on the clock's division
         boolean hit;
         double period;

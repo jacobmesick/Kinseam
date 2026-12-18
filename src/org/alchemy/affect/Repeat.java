@@ -216,12 +216,12 @@ public class Repeat extends AlcModule {
         if (!mouseDown) {
             // Dispatch checking for intersection at a slow rate
             if (mouseFirstRun) {
-                mouseDelayTime = System.currentTimeMillis();
+                mouseDelayTime = AlcTime.ms();
                 mouseInside(e.getPoint());
                 mouseFirstRun = false;
             } else {
-                if (System.currentTimeMillis() - mouseDelayTime >= mouseDelayGap) {
-                    mouseDelayTime = System.currentTimeMillis();
+                if (AlcTime.ms() - mouseDelayTime >= mouseDelayGap) {
+                    mouseDelayTime = AlcTime.ms();
                     //System.out.println(e.getPoint());
                     mouseInside(e.getPoint());
                 }

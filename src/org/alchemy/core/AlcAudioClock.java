@@ -43,7 +43,7 @@ public final class AlcAudioClock {
         AlcAudio.get().addBeatListener(new AlcAudio.BeatListener() {
 
             public void beat(int beatCount, float strength) {
-                onKick(System.currentTimeMillis());
+                onKick(AlcTime.ms());
             }
         });
     }
@@ -79,7 +79,7 @@ public final class AlcAudioClock {
 
     /** Tap along: two or more taps set and lock the tempo; each tap is a beat */
     public synchronized void tap() {
-        long now = System.currentTimeMillis();
+        long now = AlcTime.ms();
         if (tapCount > 0 && now - taps[0] > 2000) {
             tapCount = 0;   // a pause starts a new count
         }
@@ -99,7 +99,7 @@ public final class AlcAudioClock {
 
     /** "This is the 1": the bar starts now */
     public void resync() {
-        anchor = System.currentTimeMillis();
+        anchor = AlcTime.ms();
         anchorBeat = 0;
     }
 
@@ -128,7 +128,7 @@ public final class AlcAudioClock {
         double beat = 60000.0 / getBpm();
         double period = BEATS[Math.max(1, Math.min(BEATS.length - 1, division))] * beat;
         long a = anchor == 0 ? 0 : anchor;
-        double t = (System.currentTimeMillis() - a) + anchorBeat * beat;
+        double t = (AlcTime.ms() - a) + anchorBeat * beat;
         double m = t % period;
         if (m < 0) {
             m += period;
@@ -152,13 +152,13 @@ public final class AlcAudioClock {
     /** Beats since the grid's first bar line, with the fraction (Motion's Breathe eases over it) */
     public double beatsNow() {
         double beat = 60000.0 / getBpm();
-        return ((System.currentTimeMillis() - anchor) + anchorBeat * beat) / beat;
+        return ((AlcTime.ms() - anchor) + anchorBeat * beat) / beat;
     }
 
     /** Which beat of the bar it is now, 1..4 */
     public int beatOfBar() {
         double beat = 60000.0 / getBpm();
-        double t = (System.currentTimeMillis() - anchor) + anchorBeat * beat;
+        double t = (AlcTime.ms() - anchor) + anchorBeat * beat;
         int b = (int) Math.floor(t / beat) % 4;
         return (b + 4) % 4 + 1;
     }

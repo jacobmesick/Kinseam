@@ -188,7 +188,7 @@ public class StrokeBudget extends AlcModule implements AlcConstants {
         if (gestures.isEmpty()) {
             return;
         }
-        long now = System.currentTimeMillis();
+        long now = AlcTime.ms();
         IdentityHashMap<AlcShape, Boolean> on = AlcStrokeRecorder.onCanvas();
         // undone (completely) or cleared elsewhere: forget it
         for (int i = gestures.size() - 1; i >= 0; i--) {

@@ -4,6 +4,8 @@
  */
 package org.alchemy.mcp;
 
+import org.alchemy.core.AlcTime;
+
 import java.io.BufferedReader;
 import java.io.File;
 import java.io.InputStreamReader;
@@ -274,8 +276,8 @@ public final class KinseamMcp {
         pb.redirectOutput(ProcessBuilder.Redirect.appendTo(new File(dir, "kinseam-log.txt")));
         pb.redirectError(ProcessBuilder.Redirect.appendTo(new File(dir, "kinseam-err.txt")));
         Process p = pb.start();
-        long until = System.currentTimeMillis() + 90000;
-        while (System.currentTimeMillis() < until) {
+        long until = AlcTime.ms() + 90000;
+        while (AlcTime.ms() < until) {
             Thread.sleep(1000);
             if (!p.isAlive()) {
                 return error("Kinseam closed right after starting (exit code " + p.exitValue() + "). See read_log errors, or kinseam-err.txt in " + dir + ".");

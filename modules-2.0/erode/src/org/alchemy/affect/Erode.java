@@ -257,7 +257,7 @@ public class Erode extends AlcModule implements AlcConstants {
     // ---------------------------------------------------------- Animation
 
     private void animate() {
-        long now = System.currentTimeMillis();
+        long now = AlcTime.ms();
         long dt = lastFrame == 0 ? 16 : Math.min(200, now - lastFrame);
         lastFrame = now;
         int k = audio.getKickCount();

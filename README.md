@@ -293,6 +293,7 @@ The Alchemy API documentation can be found in the [javadocs folder](javadocs).
   **In songs**: a recall made while a song records goes in as one action, and plays back as the same morph (in time
   with the tempo playing then). In the song editor, *Scene here...* puts a recall at the playhead; the timeline
   shows it as a copper line, and Delete selection removes it like a Clear
+- **Render Video** - Session > Render Video...: a video of the set. Your recorded Songs play against the DJ's recording of the mix, frame by frame with the brushes hearing that mix, saved as an MP4 with the mix as its sound (needs ffmpeg). Also the MCP tool `render_video`.
 - **Player** - Session > Player...: play recorded songs for the audience, from MIDI pads. Arrange the songs in
   the order you want (drag, or Up/Down) and right-click a song to learn a pad for it; pressing it plays the song.
   When a song ends the picture stays, unless *Auto-play* starts the next one (*Loop* goes back to the top;

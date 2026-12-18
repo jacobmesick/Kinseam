@@ -111,7 +111,7 @@ public class Frost extends AlcModule implements AlcConstants {
         audio.use();
         lastKick = audio.getKickCount();
         lastHat = audio.getHatCount();
-        loudAt = System.currentTimeMillis();
+        loudAt = AlcTime.ms();
         AlcLive.get().addListener(new AlcLive.Listener() {
 
             public void freeze() {
@@ -131,7 +131,7 @@ public class Frost extends AlcModule implements AlcConstants {
                 animate();
             }
         });
-        lastFrame = System.currentTimeMillis();
+        lastFrame = AlcTime.ms();
         timer.start();
     }
 
@@ -353,7 +353,7 @@ public class Frost extends AlcModule implements AlcConstants {
     // ---------------------------------------------------------------- motion
 
     private void animate() {
-        long now = System.currentTimeMillis();
+        long now = AlcTime.ms();
         double dt = Math.min(0.1, (now - lastFrame) / 1000.0);
         lastFrame = now;
         boolean kicked = listen(now, (float) dt);

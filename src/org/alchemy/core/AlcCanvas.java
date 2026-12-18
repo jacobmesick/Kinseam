@@ -368,7 +368,7 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
         // them here and ask the card for a new picture
         // (a frame behind while new pictures keep coming is fine - that's the card keeping up)
         boolean gpuHasLive = AlcGpuFx.liveDrawnByGpu && (AlcGpuFx.liveSig == liveSignature()
-                || System.currentTimeMillis() - AlcGpuFx.liveFrameAt < 60);
+                || AlcTime.ms() - AlcGpuFx.liveFrameAt < 60);
         if (AlcGpuFx.liveDrawnByGpu && !gpuHasLive && sf == null) {
             requestRedraw();
         }
@@ -1972,8 +1972,8 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
         if (!frameDirty) {
             return;
         }
-        long now = System.currentTimeMillis();
-        if (now < nextFrameAt) {
+        long now = AlcTime.ms();
+        if (now < nextFrameAt && !AlcTime.isVirtual()) {   // a render draws every frame
             AlcFrameClock.get().canvasNeedsFrame();   // still owed: ask again next frame
             return;
         }

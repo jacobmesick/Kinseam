@@ -115,7 +115,7 @@ public class LightPainting extends AlcModule implements AlcConstants {
         audio.use();
         lastKick = audio.getKickCount();
         lastHat = audio.getHatCount();
-        loudAt = System.currentTimeMillis();
+        loudAt = AlcTime.ms();
         AlcLive.get().addListener(new AlcLive.Listener() {
 
             public void freeze() {
@@ -135,7 +135,7 @@ public class LightPainting extends AlcModule implements AlcConstants {
                 animate();
             }
         });
-        lastFrame = System.currentTimeMillis();
+        lastFrame = AlcTime.ms();
         timer.start();
     }
 
@@ -256,7 +256,7 @@ public class LightPainting extends AlcModule implements AlcConstants {
             s.shape = new AlcShape(new GeneralPath(), Color.WHITE, 255, STYLE_FILL, 1);
             canvas.createShapes.add(s.shape);
         }
-        update(drawing, System.currentTimeMillis());
+        update(drawing, AlcTime.ms());
         canvas.redraw();
     }
 
@@ -282,7 +282,7 @@ public class LightPainting extends AlcModule implements AlcConstants {
         for (int i = 1; i <= steps; i++) {
             t.pts.add(new float[]{last[0] + dx * i / steps, last[1] + dy * i / steps, p});
         }
-        update(t, System.currentTimeMillis());
+        update(t, AlcTime.ms());
         canvas.redraw();
     }
 
@@ -293,7 +293,7 @@ public class LightPainting extends AlcModule implements AlcConstants {
             return;
         }
         drawing = null;
-        update(t, System.currentTimeMillis());
+        update(t, AlcTime.ms());
         stack(t);
         canvas.commitShapes();
         canvas.redraw();
@@ -302,7 +302,7 @@ public class LightPainting extends AlcModule implements AlcConstants {
     // ---------------------------------------------------------------- motion
 
     private void animate() {
-        long now = System.currentTimeMillis();
+        long now = AlcTime.ms();
         double dt = Math.min(0.1, (now - lastFrame) / 1000.0);
         lastFrame = now;
         listen(now, (float) dt);

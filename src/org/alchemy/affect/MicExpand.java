@@ -338,7 +338,7 @@ public class MicExpand extends AlcModule implements AlcMicInterface {
     public void microphoneEvent() {
         // If the spacebar has just been pressed
         if (firstRun) {
-            delayTime = System.currentTimeMillis();
+            delayTime = AlcTime.ms();
             alterShape();
             firstRun = false;
         } else {
@@ -348,8 +348,8 @@ public class MicExpand extends AlcModule implements AlcMicInterface {
             } else {
                 if (!mouseDown) {
                     // If there has been enough delay
-                    if (System.currentTimeMillis() - delayTime >= delayGap) {
-                        delayTime = System.currentTimeMillis();
+                    if (AlcTime.ms() - delayTime >= delayGap) {
+                        delayTime = AlcTime.ms();
                         alterShape();
                     }
                 } else {

@@ -85,7 +85,7 @@ public final class AlcOscSync {
 
     /** The BPM last received, if it came in the last 30 s (else 0) */
     public float getBpm() {
-        return enabled && System.currentTimeMillis() - lastTempo < 30000 ? bpm : 0;
+        return enabled && AlcTime.ms() - lastTempo < 30000 ? bpm : 0;
     }
 
     /** One line for the Audio panel */
@@ -96,7 +96,7 @@ public final class AlcOscSync {
         if (error != null) {
             return error;
         }
-        long since = System.currentTimeMillis() - lastMessage;
+        long since = AlcTime.ms() - lastMessage;
         if (lastMessage == 0) {
             return "Listening on port " + port + " - no messages yet";
         }
@@ -191,7 +191,7 @@ public final class AlcOscSync {
 
     /** React to one message (package-visible for testing) */
     void message(String addr, float v) {
-        lastMessage = System.currentTimeMillis();
+        lastMessage = AlcTime.ms();
         lastAddress = addr;
         AlcSongs.get().osc(addr, v);
         String a = addr.toLowerCase();

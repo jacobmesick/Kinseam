@@ -577,12 +577,12 @@ public class GradientTrail extends AlcModule implements AlcConstants {
     // ------------------------------------------------------------ Ageing
 
     private void startLive() {
-        lastTick = System.currentTimeMillis();
+        lastTick = AlcTime.ms();
         liveTimer.start();
     }
 
     private void tick() {
-        long now = System.currentTimeMillis();
+        long now = AlcTime.ms();
         float steps = (now - lastTick) / 60000f * rate;
         lastTick = now;
         if (trail.isEmpty() || steps <= 0) {

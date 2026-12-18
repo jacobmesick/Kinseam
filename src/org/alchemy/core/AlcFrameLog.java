@@ -44,7 +44,7 @@ public final class AlcFrameLog {
     private static final Map<String, long[]> parts = new HashMap<String, long[]>();   // name -> {nanos, count}
     private static long edtNanos, ticks, tickMaxNanos, queueNanos, queueMaxNanos;
     private static final Map<String, long[]> events = new HashMap<String, long[]>();
-    private static long windowStart = System.currentTimeMillis();
+    private static long windowStart = AlcTime.ms();
     private static long gcStart = gcMillis(), cpuStart = cpuNanos();
     private static boolean installed;
     private static final File DIR = new File(System.getProperty("user.dir", "."));
@@ -158,7 +158,7 @@ public final class AlcFrameLog {
     // ------------------------------------------------------------ the report
 
     private static void write() {
-        long now = System.currentTimeMillis();
+        long now = AlcTime.ms();
         double secs = Math.max(0.001, (now - windowStart) / 1000.0);
         long gc = gcMillis(), cpu = cpuNanos();
         double gcMsPerSec = (gc - gcStart) / secs;

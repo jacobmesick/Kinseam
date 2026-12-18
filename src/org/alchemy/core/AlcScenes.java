@@ -383,7 +383,7 @@ public final class AlcScenes {
         waitForBar = onBar;
         lastBar[0] = Long.MAX_VALUE;
         AlcAudioClock.get().ticked(1, lastBar);
-        startMs = onBar ? -1 : System.currentTimeMillis();
+        startMs = onBar ? -1 : AlcTime.ms();
         if (this.switchAt == 0 && !onBar) {
             doSwitch();
         }
@@ -403,7 +403,7 @@ public final class AlcScenes {
             timer.stop();
             return;
         }
-        long now = System.currentTimeMillis();
+        long now = AlcTime.ms();
         if (startMs < 0) {
             if (!AlcAudioClock.get().ticked(1, lastBar)) {
                 return;   // waiting for the next bar line
@@ -610,7 +610,7 @@ public final class AlcScenes {
         if (startMs < 0) {
             return "Going to " + target.name + " on the next bar";
         }
-        int pct = (int) Math.min(100, (System.currentTimeMillis() - startMs) * 100 / Math.max(1, lengthMs));
+        int pct = (int) Math.min(100, (AlcTime.ms() - startMs) * 100 / Math.max(1, lengthMs));
         return "Going to " + target.name + ": " + pct + "% of " + bars + (bars == 1 ? " bar" : " bars");
     }
 

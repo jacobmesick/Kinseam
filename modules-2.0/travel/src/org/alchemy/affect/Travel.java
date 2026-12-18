@@ -335,7 +335,7 @@ public class Travel extends AlcModule implements AlcConstants {
     }
 
     private void animate() {
-        long now = System.currentTimeMillis();
+        long now = AlcTime.ms();
         boolean hit = fired();
         if (runs.isEmpty()) {
             return;

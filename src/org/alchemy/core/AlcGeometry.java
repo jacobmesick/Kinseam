@@ -445,7 +445,7 @@ final class AlcGeometry {
             path.add(corners.get(0));
         }
         int mods = InputEvent.BUTTON1_DOWN_MASK;
-        long when = System.currentTimeMillis();
+        long when = AlcTime.ms();
         replaying = true;
         try {
             Point2D.Float p0 = path.get(0);

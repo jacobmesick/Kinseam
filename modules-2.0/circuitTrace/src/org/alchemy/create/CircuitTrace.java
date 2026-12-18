@@ -102,7 +102,7 @@ public class CircuitTrace extends AlcModule implements AlcConstants {
                 animate();
             }
         });
-        lastFrame = System.currentTimeMillis();
+        lastFrame = AlcTime.ms();
         timer.start();
     }
 
@@ -269,7 +269,7 @@ public class CircuitTrace extends AlcModule implements AlcConstants {
         if (usingPen()) {
             return Math.min(1f, canvas.getPenPressure());
         }
-        long now = System.currentTimeMillis();
+        long now = AlcTime.ms();
         if (lastPoint != null) {
             float dt = Math.max(1, now - lastTime);
             float speed = (float) p.distance(lastPoint) / dt;   // px per ms
@@ -294,7 +294,7 @@ public class CircuitTrace extends AlcModule implements AlcConstants {
         geo.grid = grid;
         geo.start(p.x, p.y, widthFor(usingPen() ? canvas.getPenPressure() : 0.6f));
         lastPoint = p;
-        lastTime = System.currentTimeMillis();
+        lastTime = AlcTime.ms();
         Trace t = new Trace();
         t.seed = System.nanoTime();
         t.corner = corner;
@@ -410,7 +410,7 @@ public class CircuitTrace extends AlcModule implements AlcConstants {
     // ---------------------------------------------------------- Music
 
     private void animate() {
-        long now = System.currentTimeMillis();
+        long now = AlcTime.ms();
         float dt = Math.min(0.1f, (now - lastFrame) / 1000f);
         lastFrame = now;
         int k = audio.getKickCount(), h = audio.getHatCount();

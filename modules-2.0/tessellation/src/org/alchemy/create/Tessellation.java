@@ -125,7 +125,7 @@ public class Tessellation extends AlcModule implements AlcConstants {
         audio.use();
         lastKick = audio.getKickCount();
         lastHat = audio.getHatCount();
-        loudAt = System.currentTimeMillis();
+        loudAt = AlcTime.ms();
         AlcLive.get().addListener(new AlcLive.Listener() {
 
             public void freeze() {
@@ -145,7 +145,7 @@ public class Tessellation extends AlcModule implements AlcConstants {
                 animate();
             }
         });
-        lastFrame = System.currentTimeMillis();
+        lastFrame = AlcTime.ms();
         timer.start();
     }
 
@@ -283,7 +283,7 @@ public class Tessellation extends AlcModule implements AlcConstants {
         live.add(drawing);
         drawing.pts.add(new float[]{e.getX(), e.getY(), pressure()});
         addTiles(drawing, 0);
-        update(drawing, System.currentTimeMillis());
+        update(drawing, AlcTime.ms());
         canvas.redraw();
     }
 
@@ -311,7 +311,7 @@ public class Tessellation extends AlcModule implements AlcConstants {
             b.pts.add(new float[]{last[0] + dx * i / steps, last[1] + dy * i / steps, p});
         }
         addTiles(b, from);
-        update(b, System.currentTimeMillis());
+        update(b, AlcTime.ms());
         canvas.redraw();
     }
 
@@ -416,7 +416,7 @@ public class Tessellation extends AlcModule implements AlcConstants {
     // ---------------------------------------------------------------- motion
 
     private void animate() {
-        long now = System.currentTimeMillis();
+        long now = AlcTime.ms();
         double dt = Math.min(0.1, (now - lastFrame) / 1000.0);
         lastFrame = now;
         boolean kicked = listen(now, (float) dt);

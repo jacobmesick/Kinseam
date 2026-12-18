@@ -391,7 +391,7 @@ public final class AlcSpout {
         if (useLayer && serial == lastSerial && sameSize) {
             idle = true;
         }
-        long nowMs = System.currentTimeMillis();
+        long nowMs = AlcTime.ms();
         if (idle && nowMs - lastSent < 1000) {
             return;
         }

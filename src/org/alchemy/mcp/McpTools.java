@@ -132,6 +132,15 @@ public final class McpTools {
                 + "stop_recording (saves as title), play (cue a song by title; start = now / first_sound / osc), go, stop.",
                 "{\"action\":{\"type\":\"string\",\"enum\":[\"list\",\"record\",\"stop_recording\",\"play\",\"go\",\"stop\"]},"
                 + "\"title\":{\"type\":\"string\"},\"start\":{\"type\":\"string\",\"enum\":[\"now\",\"first_sound\",\"osc\"]}}", "action");
+        tool("render_video", "Render a video of a set", false, false,
+                "Make an MP4 of recorded Songs played against the DJ's recorded mix: frame by frame, with the brushes hearing the mix, "
+                + "the mix as the sound. Needs ffmpeg. songs: titles, played one after another; mix: the audio file; offset_ms: where the first "
+                + "song starts in the mix. Runs in the background: call again with no arguments for progress. Kinseam is not live while it renders.",
+                "{\"songs\":{\"type\":\"array\",\"items\":{\"type\":\"string\"}},\"mix\":{\"type\":\"string\"},"
+                + "\"offset_ms\":{\"type\":\"integer\",\"minimum\":0},\"width\":{\"type\":\"integer\",\"minimum\":64,\"maximum\":3840},"
+                + "\"height\":{\"type\":\"integer\",\"minimum\":64,\"maximum\":2160},\"fps\":{\"type\":\"integer\",\"minimum\":10,\"maximum\":60},"
+                + "\"out\":{\"type\":\"string\",\"description\":\"The .mp4 to write (default: Kinseam's Canvases folder)\"},"
+                + "\"cancel\":{\"type\":\"boolean\"}}");
         tool("canvas_file", "Save, open or export", false, false,
                 "save: write the canvas's strokes to a .kcanvas file. open: add a .kcanvas file's strokes to the canvas. "
                 + "export_image: save a PNG of the output (or canvas). export_vector: save the strokes as SVG (or PDF with format pdf). "

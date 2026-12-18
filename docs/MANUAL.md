@@ -322,6 +322,28 @@ A good routine before a gig: make a scene for each part of the night, learn a pa
 - **View > Fullscreen** (**Ctrl+F**) for drawing on a second screen, and **Transparent
   Fullscreen** (**Ctrl+T**) to draw over your desktop.
 
+### A video of your set
+
+Record your drawing as **Songs** during the gig (chapter 10) and ask the DJ for the recording of
+the mix. Afterwards, **Session > Render Video...** makes an MP4 of the set with the mix as its sound:
+
+![Render Video](manual/render-video.png)
+
+1. Select the **Songs** in the order you played them (they follow one after another).
+2. **Mix**: the DJ's recording (WAV, MP3, FLAC, AAC...).
+3. **First song starts at**: where in the mix your first Song began, as minutes:seconds. Play
+   the mix and note the moment you started drawing.
+4. Pick the **Size** (1920 x 1080 for YouTube, 1080 x 1080 for Instagram, 1080 x 1920 for
+   stories) and **frames per second**, then **Render Video**.
+
+Kinseam draws the video frame by frame with the brushes hearing the mix, so it is smooth even on
+a slow laptop, and it looks like the night: the kicks land where they should. It takes longer
+than the set on a slow computer and less on a fast one. Kinseam is not live while it renders.
+The brushes draw at the canvas's size, so make the window big (or set **View > Canvas Size**)
+for a sharp video. Rendering needs **ffmpeg**, a free program: on Windows download it from
+[ffmpeg.org](https://ffmpeg.org/download.html) and put `ffmpeg.exe` in Kinseam's folder; on the
+Mac install it with Homebrew (`brew install ffmpeg`).
+
 ## 12. Claude
 
 Kinseam has a built-in MCP server, so Claude (in Claude Desktop) can pick brushes, draw, change

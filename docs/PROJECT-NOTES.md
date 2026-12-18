@@ -648,3 +648,23 @@ claude/mac-port-ci after that run.
 - `tools/manual/make-pdf.sh`: `docs/Kinseam-Manual.pdf` from MANUAL.md + BRUSHES.md (pandoc, then
   Playwright's Chromium; style in `manual.css`). Re-run it after changing the manual.
 
+## Render Video (2026-12-18)
+
+The design's option A (`docs/superpowers/specs/2026-12-12-mix-sync-design.md`). `AlcTime.ms()` replaced
+every `System.currentTimeMillis()` in src/ and modules-2.0/ (193 calls; the same value unless a render
+runs). `AlcRender.render`: the music input rests (`AlcAudio.pauseForRender`), the frame clock's loop
+rests (`setRendering`), and for each frame the virtual clock moves on 1/fps, the mix's samples for that
+frame (ffmpeg decodes from the offset as mono s16le at 44.1 kHz; `samplesFor` loses none) go through
+`AlcAudio.process`, `AlcFrameClock.renderTick` runs on the Swing thread, and `AlcControl.outputImage`
+(what Spout sends) is fitted into the video size and piped to ffmpeg as BGRA. The output is cut with
+`-t` to the frames (not `-shortest`: a long mix would freeze the last frame, a short one would close
+the pipe). Songs play with `AlcSongs.cueForRender` (no tempo stretch), one after another, on one canvas.
+Seeds from `nanoTime` stay random, so two renders differ in detail. ffmpeg is not bundled: found via
+-Dkinseam.ffmpeg, Kinseam's folder, lib/, the PATH, /opt/homebrew/bin and /usr/local/bin.
+MCP `render_video` (background, poll for progress). Tests: `RenderMathCheck`, `tools/tests/render.sh`
+(writes a Song file, since the recorder takes only the real pen; checks size, length, sound, the
+stroke on time, the brush reacting more in the kick half, live again after).
+Seen while testing (not new): Kinseam sometimes fails to start with a Nimbus ClassCastException in
+`AlcShortcuts.setupWindow` - the window is built on the main thread while Swing's thread touches
+the same styles. Building the UI on the Swing thread would fix it.
+

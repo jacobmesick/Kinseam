@@ -206,7 +206,7 @@ public final class AlcSpoutIn {
         status = "Waiting for " + (wanted.length() == 0 ? "a " + word() + " sender" : "\"" + wanted + "\"");
         try {
             while (running) {
-                long t0 = System.currentTimeMillis();
+                long t0 = AlcTime.ms();
                 if (w > 0 && frames[which] == null) {
                     frames[0] = new BufferedImage(w, ht, BufferedImage.TYPE_INT_RGB);
                     frames[1] = new BufferedImage(w, ht, BufferedImage.TYPE_INT_RGB);
@@ -237,7 +237,7 @@ public final class AlcSpoutIn {
                 } else if (r == 0) {
                     status = "Waiting for " + (wanted.length() == 0 ? "a " + word() + " sender" : "\"" + wanted + "\"");
                 }
-                long wait = 1000 / fps - (System.currentTimeMillis() - t0);
+                long wait = 1000 / fps - (AlcTime.ms() - t0);
                 if (wait > 0) {
                     Thread.sleep(wait);
                 }

@@ -28,7 +28,7 @@ final class AlcHistory {
         final Runnable undo;   // null: a stroke (the canvas's own shape groups)
         Runnable redo;
         final Object key;
-        long time = System.currentTimeMillis();
+        long time = AlcTime.ms();
         // a stroke that was undone: its shapes and where they were, for redo
         int start;
         ArrayList<AlcShape> removed;
@@ -69,8 +69,8 @@ final class AlcHistory {
         }
         if (mergeKey != null && !list.isEmpty()) {
             Entry last = list.get(list.size() - 1);
-            if (last.key == mergeKey && System.currentTimeMillis() - last.time < MERGE_MS) {
-                last.time = System.currentTimeMillis();   // keep the oldest "before"
+            if (last.key == mergeKey && AlcTime.ms() - last.time < MERGE_MS) {
+                last.time = AlcTime.ms();   // keep the oldest "before"
                 last.redo = redo;                          // and the newest "after"
                 redoList.clear();
                 return;
@@ -413,7 +413,7 @@ final class AlcHistory {
 
     static void lineWidthChanged(final float before, final float after) {
         if (!list.isEmpty() && list.get(list.size() - 1).key == LINE
-                && System.currentTimeMillis() - list.get(list.size() - 1).time < MERGE_MS) {
+                && AlcTime.ms() - list.get(list.size() - 1).time < MERGE_MS) {
             // still the same adjustment: keep the first "before"
         } else {
             lineBefore = before;

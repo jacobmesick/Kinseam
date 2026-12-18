@@ -1,6 +1,6 @@
 # Playing Kinseam in sync with a DJ's recorded mix or live stream - design proposal
 
-Status: **proposal, not started.** Written 2026-12-12 while working through the to-do list on my own;
+Status: **C done (React late, manual chapter 8); A built 2026-12-18 (Session > Render Video..., `AlcRender`); B not started.** Written 2026-12-12 while working through the to-do list on my own;
 Jacob should pick a direction before any code is written.
 
 ## What exists today

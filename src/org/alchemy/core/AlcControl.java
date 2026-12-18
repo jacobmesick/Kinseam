@@ -368,6 +368,8 @@ public final class AlcControl {
             return text(readLog(str(a, "which", "log"), (int) num(a, "lines", 80)));
         } else if (tool.equals("show_panel")) {
             return text(showPanel(str(a, "panel", null), bool(a, "show", true)));
+        } else if (tool.equals("render_video")) {
+            return text(renderVideo(a));
         } else if (tool.equals("canvas_size")) {
             return text(canvasSize(a));
         } else if (tool.equals("background_image")) {
@@ -1627,6 +1629,76 @@ public final class AlcControl {
             l.add(Json.obj("title", song.title, "length", song.lengthText(), "start_osc", song.osc));
         }
         return Json.obj("songs", l, "folder", AlcSongs.folder().getPath(), "state", s.isRecording() ? "recording" : s.isPlaying() ? "playing" : s.isArmed() ? "armed" : "idle");
+    }
+
+    // Kinseam: render_video - one render at a time, in the background
+    private static volatile String renderState = "No render yet.";
+    private static volatile boolean renderCancel;
+
+    static Object renderVideo(Map<String, Object> a) throws Exception {
+        if (Boolean.TRUE.equals(a.get("cancel"))) {
+            renderCancel = true;
+            return "Cancelling.";
+        }
+        if (a.get("songs") == null) {
+            return Json.obj("busy", AlcRender.isBusy(), "state", renderState);
+        }
+        if (AlcRender.isBusy()) {
+            throw new Oops("A render is running: " + renderState);
+        }
+        final List<AlcSongs.Song> songs = new ArrayList<AlcSongs.Song>();
+        List<AlcSongs.Song> lib = AlcSongs.library();
+        for (Object t : (List<?>) a.get("songs")) {
+            AlcSongs.Song found = null;
+            for (AlcSongs.Song s : lib) {
+                if (s.title.equalsIgnoreCase(String.valueOf(t))) {
+                    found = s;
+                }
+            }
+            if (found == null) {
+                throw new Oops("No song \"" + t + "\". Use songs with action list.");
+            }
+            songs.add(found);
+        }
+        final File mix = new File(str(a, "mix", null));
+        if (!mix.isFile()) {
+            throw new Oops("No mix file " + mix);
+        }
+        if (AlcRender.findFfmpeg() == null) {
+            throw new Oops("Rendering needs ffmpeg (ffmpeg.org): install it, or put it in Kinseam's folder.");
+        }
+        final long offset = (long) num(a, "offset_ms", 0);
+        final int w = (int) num(a, "width", 1920), h = (int) num(a, "height", 1080), fps = (int) num(a, "fps", 30);
+        String stamp = new java.text.SimpleDateFormat("yyyy-MM-dd HH-mm-ss").format(new java.util.Date());
+        AlcCanvasStore.FOLDER.mkdirs();
+        final File out = inFolder(str(a, "out", "Kinseam video " + stamp), AlcCanvasStore.FOLDER, ".mp4");
+        renderCancel = false;
+        renderState = "Starting.";
+        Thread t = new Thread(new Runnable() {
+
+            public void run() {
+                try {
+                    AlcRender.render(songs, mix, offset, w, h, fps, out, new AlcRender.Progress() {
+
+                        public void frame(int done, int total) {
+                            renderState = "Frame " + done + " of " + total;
+                        }
+
+                        public boolean cancelled() {
+                            return renderCancel;
+                        }
+                    });
+                    renderState = "Done: " + out;
+                } catch (InterruptedException e) {
+                    renderState = "Cancelled.";
+                } catch (Exception e) {
+                    renderState = "Failed: " + e.getMessage();
+                }
+            }
+        }, "Kinseam render");
+        t.setDaemon(true);
+        t.start();
+        return "Rendering " + songs.size() + " song(s) to " + out + ". Call render_video with no arguments for progress.";
     }
 
     static File inFolder(String path, File folder, String ext) {

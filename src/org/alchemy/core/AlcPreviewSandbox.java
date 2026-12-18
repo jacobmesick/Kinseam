@@ -156,7 +156,7 @@ final class AlcPreviewSandbox {
             return;
         }
         int mods = id == MouseEvent.MOUSE_RELEASED ? 0 : InputEvent.BUTTON1_DOWN_MASK;
-        MouseEvent e = new MouseEvent(canvas, id, System.currentTimeMillis(), mods, Math.round(x), Math.round(y), 1, false, MouseEvent.BUTTON1);
+        MouseEvent e = new MouseEvent(canvas, id, AlcTime.ms(), mods, Math.round(x), Math.round(y), 1, false, MouseEvent.BUTTON1);
         enter();
         try {
             if (id == MouseEvent.MOUSE_PRESSED) {

@@ -230,13 +230,13 @@ public final class AlcAutoDraw {
             }
             driftX = driftY = 0;
         }
-        final long start = System.currentTimeMillis();
+        final long start = AlcTime.ms();
         final int[] next = {1};
         dispatch(MouseEvent.MOUSE_PRESSED, px[0], py[0]);
         player = new Timer(8, new ActionListener() {
 
             public void actionPerformed(ActionEvent e) {
-                long now = System.currentTimeMillis() - start;
+                long now = AlcTime.ms() - start;
                 while (next[0] < px.length && pt[next[0]] <= now) {
                     dispatch(MouseEvent.MOUSE_DRAGGED, px[next[0]], py[next[0]]);
                     next[0]++;
@@ -276,7 +276,7 @@ public final class AlcAutoDraw {
     private void dispatch(int id, int x, int y) {
         AlcCanvas c = Alchemy.canvas;
         int mods = id == MouseEvent.MOUSE_RELEASED ? 0 : InputEvent.BUTTON1_DOWN_MASK;
-        MouseEvent e = new MouseEvent(c, id, System.currentTimeMillis(), mods, x, y, 1, false, MouseEvent.BUTTON1);
+        MouseEvent e = new MouseEvent(c, id, AlcTime.ms(), mods, x, y, 1, false, MouseEvent.BUTTON1);
         replaying = true;
         try {
             c.dispatchEvent(e);

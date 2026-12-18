@@ -360,7 +360,7 @@ final class AlcSettingsWindow extends JDialog {
         final javax.swing.Timer t = new javax.swing.Timer(50, new ActionListener() {
 
             public void actionPerformed(ActionEvent e) {
-                meter.setValue(Math.round(100 * mod.signal(sources[src[0]], AlcAudio.get(), System.currentTimeMillis())));
+                meter.setValue(Math.round(100 * mod.signal(sources[src[0]], AlcAudio.get(), AlcTime.ms())));
             }
         });
         w.addComponentListener(new java.awt.event.ComponentAdapter() {

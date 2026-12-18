@@ -11,7 +11,7 @@ package org.alchemy.core;
 /** Kinseam performance counters (shown in the Layers window). */
 public final class AlcPerf {
 
-    private static long renders, renderNanos, paints, sends, sendNanos, windowStart = System.currentTimeMillis();
+    private static long renders, renderNanos, paints, sends, sendNanos, windowStart = AlcTime.ms();
     private static volatile float rendersPerSec, msPerRender, paintsPerSec, sendsPerSec, msPerSend;
 
     private AlcPerf() {
@@ -36,7 +36,7 @@ public final class AlcPerf {
     }
 
     private static void roll() {
-        long now = System.currentTimeMillis();
+        long now = AlcTime.ms();
         long dt = now - windowStart;
         if (dt >= 1000) {
             rendersPerSec = renders * 1000f / dt;

@@ -119,7 +119,7 @@ public class FrequencyBloom extends AlcModule implements AlcConstants {
         lastKick = audio.getKickCount();
         lastSnare = audio.getSnareCount();
         lastHat = audio.getHatCount();
-        loudAt = System.currentTimeMillis();
+        loudAt = AlcTime.ms();
         AlcLive.get().addListener(new AlcLive.Listener() {
 
             public void freeze() {
@@ -139,7 +139,7 @@ public class FrequencyBloom extends AlcModule implements AlcConstants {
                 animate();
             }
         });
-        lastFrame = System.currentTimeMillis();
+        lastFrame = AlcTime.ms();
         timer.start();
     }
 
@@ -263,7 +263,7 @@ public class FrequencyBloom extends AlcModule implements AlcConstants {
         s.lastX = e.getX();
         s.lastY = e.getY();
         plant(s, e.getX(), e.getY());
-        long now = System.currentTimeMillis();
+        long now = AlcTime.ms();
         update(s, now);
         canvas.redraw();
     }
@@ -295,7 +295,7 @@ public class FrequencyBloom extends AlcModule implements AlcConstants {
         s.travelled = (s.travelled + d) % s.gap;
         s.lastX = e.getX();
         s.lastY = e.getY();
-        update(s, System.currentTimeMillis());
+        update(s, AlcTime.ms());
         canvas.redraw();
     }
 
@@ -324,7 +324,7 @@ public class FrequencyBloom extends AlcModule implements AlcConstants {
         b.rot0 = s.random.nextDouble() * 2 * Math.PI;
         b.dir = s.random.nextBoolean() ? 1 : -1;
         b.phase = s.random.nextDouble() * 2 * Math.PI;
-        b.born = System.currentTimeMillis();
+        b.born = AlcTime.ms();
         b.index = s.blooms.size();
         s.blooms.add(b);
     }
@@ -332,7 +332,7 @@ public class FrequencyBloom extends AlcModule implements AlcConstants {
     // ---------------------------------------------------------------- motion
 
     private void animate() {
-        long now = System.currentTimeMillis();
+        long now = AlcTime.ms();
         double dt = Math.min(0.1, (now - lastFrame) / 1000.0);
         lastFrame = now;
         listen(now, (float) dt);

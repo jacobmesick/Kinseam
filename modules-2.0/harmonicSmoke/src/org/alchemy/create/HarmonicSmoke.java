@@ -99,7 +99,7 @@ public class HarmonicSmoke extends AlcModule implements AlcConstants {
                 animate();
             }
         });
-        lastFrame = System.currentTimeMillis();
+        lastFrame = AlcTime.ms();
         timer.start();
     }
 
@@ -257,7 +257,7 @@ public class HarmonicSmoke extends AlcModule implements AlcConstants {
     // ---------------------------------------------------------- Animation
 
     private void animate() {
-        long now = System.currentTimeMillis();
+        long now = AlcTime.ms();
         float dt = Math.min(0.1f, (now - lastFrame) / 1000f);
         lastFrame = now;
         time += dt;

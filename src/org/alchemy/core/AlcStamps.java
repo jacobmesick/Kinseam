@@ -104,7 +104,7 @@ public final class AlcStamps {
     /** All stamps (cached; re-read when the folder changes). */
     public static synchronized List<GeneralPath> get() {
         File dir = new File("shapes");
-        long now = System.currentTimeMillis();
+        long now = AlcTime.ms();
         if (cache != null && now - lastCheck < 2000) {
             return cache;
         }

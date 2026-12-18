@@ -1714,9 +1714,9 @@ public class AlcToolBar extends AlcAbstractToolBar implements AlcConstants{
                 int c = AlcLive.get().getFreezeCount();
                 if (c != freezeSeen[0]) {
                     freezeSeen[0] = c;
-                    freezeSeen[1] = System.currentTimeMillis();
+                    freezeSeen[1] = AlcTime.ms();
                 }
-                return System.currentTimeMillis() - freezeSeen[1] < 450;
+                return AlcTime.ms() - freezeSeen[1] < 450;
             }
         });
 

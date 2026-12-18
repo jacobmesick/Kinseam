@@ -313,7 +313,7 @@ public class VectorGlitch extends AlcModule implements AlcConstants {
     }
 
     private void animate() {
-        long now = System.currentTimeMillis();
+        long now = AlcTime.ms();
         boolean hit = fired(now);
         if (!penDown) {
             refreshKnown();

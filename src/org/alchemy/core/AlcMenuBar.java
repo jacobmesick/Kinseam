@@ -489,6 +489,15 @@ class AlcMenuBar extends JMenuBar implements AlcConstants {
         });
         playerItem.setup("Player...");
         sessionMenu.add(playerItem);
+        // Kinseam: Render Video - the set as an MP4, played against the DJ's recorded mix
+        AlcMenuItem renderItem = new AlcMenuItem(new AbstractAction() {
+
+            public void actionPerformed(ActionEvent e) {
+                AlcRenderWindow.open();
+            }
+        });
+        renderItem.setup("Render Video...");
+        sessionMenu.add(renderItem);
         // Kinseam: Scenes - save the whole look, recall it (morphing over bars) live
         AlcMenuItem scenesItem = new AlcMenuItem(new AbstractAction() {
 

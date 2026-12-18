@@ -212,7 +212,7 @@ public final class AlcGpu implements AlcConstants {
                 // the copy back hands over the frame before this one, except when copied straight away
                 AlcGpuFx.liveSig = deliveredPrevious ? prevSig : sigNow;
                 prevSig = sigNow;
-                AlcGpuFx.liveFrameAt = System.currentTimeMillis();
+                AlcGpuFx.liveFrameAt = AlcTime.ms();
                 flushLater(canvas);
             }
             return ok;
@@ -254,7 +254,7 @@ public final class AlcGpu implements AlcConstants {
             flush = new javax.swing.Timer(40, new java.awt.event.ActionListener() {
 
                 public void actionPerformed(java.awt.event.ActionEvent e) {
-                    if (System.currentTimeMillis() - lastAsync >= 35 && lastAsync != 0) {
+                    if (AlcTime.ms() - lastAsync >= 35 && lastAsync != 0) {
                         lastAsync = 0;
                         syncNext = true;
                         canvas.requestRedraw();
@@ -1205,7 +1205,7 @@ public final class AlcGpu implements AlcConstants {
             glBindBuffer(GL_PIXEL_PACK_BUFFER, 0);
             pending = true;
             pboCur = prev;
-            lastAsync = System.currentTimeMillis();
+            lastAsync = AlcTime.ms();
         }
 
         //------------------------------------------------------------

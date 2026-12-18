@@ -85,7 +85,7 @@ public class SmokeDrift extends AlcModule implements AlcConstants {
                 animate();
             }
         });
-        lastFrame = System.currentTimeMillis();
+        lastFrame = AlcTime.ms();
         timer.start();
     }
 
@@ -242,7 +242,7 @@ public class SmokeDrift extends AlcModule implements AlcConstants {
     // ------------------------------------------------------------ smoke
 
     private void animate() {
-        long now = System.currentTimeMillis();
+        long now = AlcTime.ms();
         float dt = Math.min(0.05f, (now - lastFrame) / 1000f);
         lastFrame = now;
         time += dt;

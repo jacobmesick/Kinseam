@@ -1,5 +1,7 @@
 package org.alchemy.create;
 
+import org.alchemy.core.AlcTime;
+
 import java.awt.Color;
 import java.awt.Component;
 import java.awt.Graphics2D;
@@ -112,7 +114,7 @@ implements AlcConstants {
                 TextureFill.this.tiles.clear();
             }
         });
-        this.lastFrame = System.currentTimeMillis();
+        this.lastFrame = AlcTime.ms();
         this.timer = new AlcClockTimer(33, new ActionListener(){
 
             @Override
@@ -598,7 +600,7 @@ implements AlcConstants {
     }
 
     private void animate() {
-        long l = System.currentTimeMillis();
+        long l = AlcTime.ms();
         float f = Math.min(0.1f, (float)(l - this.lastFrame) / 1000.0f);
         this.lastFrame = l;
         boolean bl = this.music.kick();

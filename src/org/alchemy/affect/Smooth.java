@@ -124,7 +124,7 @@ public class Smooth extends AlcModule {
     @Override
     public void mouseMoved(MouseEvent e) {
         if (!canvas.isPenDown()) {
-            if (System.currentTimeMillis() - time >= spacing) {
+            if (AlcTime.ms() - time >= spacing) {
                 int firstShape = -1;
                 Point pt = e.getPoint();
                 // Loop through from the newest shape and find the first one the mouse is over
@@ -138,7 +138,7 @@ public class Smooth extends AlcModule {
                 if (firstShape >= 0) {
                     smoothShape(pt, firstShape);
                 }
-                time = System.currentTimeMillis();
+                time = AlcTime.ms();
             }
         }
     }

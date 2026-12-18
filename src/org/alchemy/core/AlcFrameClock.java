@@ -44,7 +44,7 @@ public final class AlcFrameClock {
 
     // measurements (AlcPerf / Performance modes read these)
     private volatile float tickMs = 0, ticksPerSec = 0;
-    private long tickCount = 0, windowStart = System.currentTimeMillis();
+    private long tickCount = 0, windowStart = AlcTime.ms();
     private double tickMsSum = 0;
 
     private AlcFrameClock() {
@@ -83,7 +83,23 @@ public final class AlcFrameClock {
     }
 
     private boolean busy() {
-        return !timers.isEmpty() || outputOn || canvasWaiting;
+        return !rendering && (!timers.isEmpty() || outputOn || canvasWaiting);
+    }
+
+    /** Kinseam: a video render (AlcRender) drives the frames itself; the clock's own loop rests */
+    private volatile boolean rendering = false;
+
+    void setRendering(boolean on) {
+        rendering = on;
+        if (!on) {
+            wake();
+        }
+    }
+
+    /** One frame for a render, on the Swing thread, at AlcTime's (virtual) now */
+    void renderTick() {
+        canvasWaiting = true;
+        tick();
     }
 
     // ------------------------------------------------------------ the loop
@@ -159,7 +175,7 @@ public final class AlcFrameClock {
         long t0 = System.nanoTime();
         long queued = submitted == 0 ? 0 : t0 - submitted;
         boolean log = AlcFrameLog.ON;
-        long now = System.currentTimeMillis();
+        long now = AlcTime.ms();
         // 0. Kinseam modulation: the music moves modulated sliders, so the brushes' step sees them
         long m0 = log ? System.nanoTime() : 0;
         try {

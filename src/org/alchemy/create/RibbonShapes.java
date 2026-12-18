@@ -207,10 +207,10 @@ public class RibbonShapes extends AlcModule implements AlcConstants {
 
     @Override
     public void mouseDragged(MouseEvent e) {
-        if (System.currentTimeMillis() - time >= spacing) {
+        if (AlcTime.ms() - time >= spacing) {
             canvas.commitShapes();
             canvas.createShapes.add(new AlcShape());
-            time = System.currentTimeMillis();
+            time = AlcTime.ms();
 
         } else {
             Point2D.Float q = music.nudge(e.getX(), e.getY(), lastRX, lastRY);

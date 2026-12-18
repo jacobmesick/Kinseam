@@ -78,14 +78,14 @@ final class AlcToolHighlight {
     static void flash(AbstractButton b) {
         for (Watch w : WATCHES) {
             if (w.b == b) {
-                w.flashUntil = System.currentTimeMillis() + 450;
+                w.flashUntil = AlcTime.ms() + 450;
             }
         }
         update();
     }
 
     private static void update() {
-        long now = System.currentTimeMillis();
+        long now = AlcTime.ms();
         for (Watch w : WATCHES) {
             boolean open = false, active = false;
             try {

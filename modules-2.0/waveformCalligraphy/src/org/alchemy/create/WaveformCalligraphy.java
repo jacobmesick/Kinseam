@@ -70,7 +70,7 @@ public class WaveformCalligraphy extends AlcModule implements AlcConstants {
         final List<float[]> pts = new ArrayList<float[]>();   // x, y, pressure, arc length, rec left, rec right
         final List<Drop> drops = new ArrayList<Drop>();
         final double nibW = width, dryS = dry;
-        final long born = System.currentTimeMillis();
+        final long born = AlcTime.ms();
         final Color inkCol = canvas.getColor(), dropCol = canvas.getSecondColor();
         final Random random;
         AlcShape inkShape, dropShape;
@@ -114,7 +114,7 @@ public class WaveformCalligraphy extends AlcModule implements AlcConstants {
                 animate();
             }
         });
-        lastFrame = System.currentTimeMillis();
+        lastFrame = AlcTime.ms();
         timer.start();
     }
 
@@ -192,7 +192,7 @@ public class WaveformCalligraphy extends AlcModule implements AlcConstants {
         drawing = s;
         live.add(s);
         s.pts.add(new float[]{e.getX(), e.getY(), pressure(), 0, 0, 0});
-        update(s, System.currentTimeMillis(), 1);
+        update(s, AlcTime.ms(), 1);
         canvas.redraw();
     }
 
@@ -224,7 +224,7 @@ public class WaveformCalligraphy extends AlcModule implements AlcConstants {
         for (int i = 1; i <= steps; i++) {
             s.pts.add(new float[]{last[0] + dx * i / steps, last[1] + dy * i / steps, p, last[3] + d * i / steps, recL[i - 1], recR[i - 1]});
         }
-        update(s, System.currentTimeMillis(), 1);
+        update(s, AlcTime.ms(), 1);
         canvas.redraw();
     }
 
@@ -245,7 +245,7 @@ public class WaveformCalligraphy extends AlcModule implements AlcConstants {
     // ---------------------------------------------------------------- motion
 
     private void animate() {
-        long now = System.currentTimeMillis();
+        long now = AlcTime.ms();
         double dt = Math.min(0.1, (now - lastFrame) / 1000.0);
         lastFrame = now;
         listen((float) dt);

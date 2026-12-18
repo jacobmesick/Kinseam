@@ -309,7 +309,7 @@ public class SpinShapes extends AlcModule implements AlcConstants {
         }
         spinners.add(s);
         if (!timer.isRunning()) {
-            lastTick = System.currentTimeMillis();
+            lastTick = AlcTime.ms();
             timer.start();
         }
         canvas.redraw();
@@ -500,7 +500,7 @@ public class SpinShapes extends AlcModule implements AlcConstants {
     // ------------------------------------------------------------ spinning
 
     private void tick() {
-        long now = System.currentTimeMillis();
+        long now = AlcTime.ms();
         double dt = Math.min(0.1, (now - lastTick) / 1000.0);
         lastTick = now;
         if (spinners.isEmpty()) {

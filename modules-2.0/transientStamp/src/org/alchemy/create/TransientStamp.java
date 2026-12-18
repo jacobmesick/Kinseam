@@ -126,7 +126,7 @@ public class TransientStamp extends AlcModule implements AlcConstants {
                 tick();
             }
         });
-        lastFrame = System.currentTimeMillis();
+        lastFrame = AlcTime.ms();
         start();
     }
 
@@ -417,7 +417,7 @@ public class TransientStamp extends AlcModule implements AlcConstants {
     }
 
     private void tick() {
-        long now = System.currentTimeMillis();
+        long now = AlcTime.ms();
         float dt = Math.min(0.1f, (now - lastFrame) / 1000f);
         lastFrame = now;
         boolean changed = false;

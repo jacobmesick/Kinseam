@@ -280,7 +280,7 @@ public final class AlcGpuFx {
         if (morphTimer != null) {
             morphTimer.stop();
         }
-        final long t0 = System.currentTimeMillis();
+        final long t0 = AlcTime.ms();
         final float secs = morph / 100f * 4f;
         if (secs < 0.05f) {
             for (java.util.Map.Entry<String, Integer> e : target.entrySet()) {
@@ -295,7 +295,7 @@ public final class AlcGpuFx {
         morphTimer = new javax.swing.Timer(16, new ActionListener() {
 
             public void actionPerformed(ActionEvent ev) {
-                float t = Math.min(1f, (System.currentTimeMillis() - t0) / 1000f / secs);
+                float t = Math.min(1f, (AlcTime.ms() - t0) / 1000f / secs);
                 float e = t * t * (3 - 2 * t);
                 applying = true;
                 for (java.util.Map.Entry<String, Integer> en : target.entrySet()) {
