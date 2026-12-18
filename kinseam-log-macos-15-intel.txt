@@ -33,6 +33,7 @@ org.alchemy.create.splatterShapes
 org.alchemy.create.moire
 org.alchemy.create.oscilloscopeRibbon
 org.alchemy.create.detachShapes
+org.alchemy.create.waveformCalligraphy
 org.alchemy.create.christmasLights
 org.alchemy.create.particleBurst
 org.alchemy.create.midiBrush
@@ -51,13 +52,15 @@ org.alchemy.create.typeShapes
 org.alchemy.create.shapes
 org.alchemy.create.ribbonShapes
 org.alchemy.create.silkRibbon
+org.alchemy.create.harmonicLattice
 org.alchemy.create.lightning
+org.alchemy.create.frequencyBloom
 org.alchemy.create.spinShapes
 org.alchemy.create.speedShapes
 org.alchemy.create.frost
 org.alchemy.create.mycelium
 org.alchemy.create.stormClouds
-Number of Plugins: 59
+Number of Plugins: 62
 Java Version: 25.0.5.1
 Platform: Mac OS X
 OS Version: 15.8.3
@@ -65,8 +68,8 @@ Architecture: x86_64
 Language: en
 Country: US
 Kinseam GPU: Apple Software Renderer / 4.1 APPLE-21.1.1 / max samples 16
-Kinseam: 2026.12.12.2
-Date: 2026-12-12 18:00:59 +0000
+Kinseam: 2026.12.18
+Date: 2026-12-18 12:56:07 +0000
 Machine: Macmini6,2
 Chip: Intel(R) Core(TM) i7-8700B CPU @ 3.20GHz
 OS: Mac OS X 15.8.3 (x86_64)
@@ -77,21 +80,21 @@ NDI: NOT INSTALLED
 Music input: Default Audio Device
 MIDI: none
 Recent errors:
-Dec 12, 2026 6:00:55 PM org.java.plugin.standard.StandardPluginManager activatePlugin
-INFO: plug-in started - org.alchemy.create.spinShapes@1.0.0 (active/total: 56 of 60)
-Dec 12, 2026 6:00:55 PM org.java.plugin.standard.StandardPluginManager activatePlugin
-INFO: plug-in started - org.alchemy.create.speedShapes@1.0.5 (active/total: 57 of 60)
-Dec 12, 2026 6:00:55 PM org.java.plugin.standard.StandardPluginManager activatePlugin
-INFO: plug-in started - org.alchemy.create.frost@1.0.0 (active/total: 58 of 60)
-Dec 12, 2026 6:00:55 PM org.java.plugin.standard.StandardPluginManager activatePlugin
-INFO: plug-in started - org.alchemy.create.mycelium@1.0.0 (active/total: 59 of 60)
-Dec 12, 2026 6:00:55 PM org.java.plugin.standard.StandardPluginManager activatePlugin
-INFO: plug-in started - org.alchemy.create.stormClouds@1.0.0 (active/total: 60 of 60)
-Dec 12, 2026 6:00:55 PM jpen.provider.NativeLibraryLoader$4 run
+Dec 18, 2026 12:56:04 PM org.java.plugin.standard.StandardPluginManager activatePlugin
+INFO: plug-in started - org.alchemy.create.spinShapes@1.0.0 (active/total: 59 of 63)
+Dec 18, 2026 12:56:04 PM org.java.plugin.standard.StandardPluginManager activatePlugin
+INFO: plug-in started - org.alchemy.create.speedShapes@1.0.5 (active/total: 60 of 63)
+Dec 18, 2026 12:56:04 PM org.java.plugin.standard.StandardPluginManager activatePlugin
+INFO: plug-in started - org.alchemy.create.frost@1.0.0 (active/total: 61 of 63)
+Dec 18, 2026 12:56:04 PM org.java.plugin.standard.StandardPluginManager activatePlugin
+INFO: plug-in started - org.alchemy.create.mycelium@1.0.0 (active/total: 62 of 63)
+Dec 18, 2026 12:56:04 PM org.java.plugin.standard.StandardPluginManager activatePlugin
+INFO: plug-in started - org.alchemy.create.stormClouds@1.0.0 (active/total: 63 of 63)
+Dec 18, 2026 12:56:04 PM jpen.provider.NativeLibraryLoader$4 run
 INFO: loading JPen 2-100213 JNI library: jpen-2-3 ...
-Dec 12, 2026 6:00:55 PM jpen.provider.NativeLibraryLoader$4 logOnFail
+Dec 18, 2026 12:56:04 PM jpen.provider.NativeLibraryLoader$4 logOnFail
 INFO: jpen-2-3 couldn't be loaded
-Dec 12, 2026 6:00:55 PM jpen.provider.NativeLibraryLoader load
+Dec 18, 2026 12:56:04 PM jpen.provider.NativeLibraryLoader load
 INFO: no suitable JNI library found
 WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
 WARNING: sun.misc.Unsafe::objectFieldOffset has been called by org.lwjgl.system.MemoryUtil (file:/Users/runner/work/_temp/k/Kinseam.jar)
