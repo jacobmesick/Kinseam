@@ -368,6 +368,26 @@ strokes went 11.1 to 8.7-11 ms; Marlin's scanline work is most of it). Silence: 
 moves. Pitch and Notes colours untested with real music (PreviewGen's fake beat has no
 pitch).
 
+## Waveform Calligraphy (2026-12-18)
+
+A stroke is pen samples every 3 px (4000 at most) drawn as one filled outline
+(`CalligMath.outline`: left edge forward, right edge back, normals smoothed over 2 samples
+each way) plus one shape of droplets. Half-width = Width/2 x `nib` (Hairline + (1 -
+Hairline) x |sin(direction - nib angle)|) x pressure x `taper` (18 px each end) x swell x
+the live wave, and each edge x (1 + Ink x 0.5 x its recorded value). Recording: on each pen
+move the newest waveform slices of 24 samples are averaged (one per new sample; the right
+edge's slices half a slice older), scaled to the waveform's recent peak (`norm`, never
+blown up below 0.05) and eased on from the last sample (`follow`, 0.3 a sample). Point
+samples aliased into steps, and fresh slices per pen move jumped at every move: both read
+as a staircase, not ink. While wet: nib angle = Angle + Tilt x (note - 0.5) x 1.4 rad
+(note = pitch when sure, else brightness, eased) + a 0.08 rad sway (so it breathes in
+silence); the live waveform runs along the stroke at 2 px a sample and pulses the
+thickness by Wave x 0.6; swell = 1 + Swell x (0.5 x kick + 0.25 x bass); hats flick 1-4
+droplets off the edge (40 a stroke, 650 ms). Dry (seconds, new strokes; 0 = never): the
+live parts fade over a second, then the stroke leaves the live list and is never touched
+again. Measured on the CPU path at render scale 1, 640x360, no music: 12 strokes 1.2 ms
+(60 fps). Pitch untested with real music.
+
 ## Silk Ribbon (2026-12-12)
 
 Each stroke is a `Ribbon` of strands (default 30) laid across a spine resampled every 8 px.
@@ -555,8 +575,8 @@ Scripts: the scratchpad's `perf/bench.sh` + `load.py` (not in the repo; easy to 
   or OBS sync offset for streams (documented in the manual).
   2026-12-18: Jacob picked streaming (OBS offset). Offered, no answer yet: a "react late by N ms"
   setting so Kinseam can wait for a delayed stream instead.
-- **New brushes from Jacob's list (2026-12-18):** Frequency Bloom and Harmonic Lattice
-  done (see above). Next offered: Waveform Calligraphy. Vortex was folded into Bloom's Spiral.
+- **New brushes from Jacob's list (2026-12-18):** Frequency Bloom, Harmonic Lattice and
+  Waveform Calligraphy done (see above). All three need a pass with real music. Vortex was folded into Bloom's Spiral.
 
 Offered, not yet asked for:
 - Limit how many strokes react at once.

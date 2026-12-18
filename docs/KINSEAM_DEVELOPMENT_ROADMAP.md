@@ -238,7 +238,7 @@ New brushes are listed against the families they join, so the gaps show. ✅ = e
 | Family | Already have | New (priority order) |
 |---|---|---|
 | **Organic** | ✅ Kintsugi, Inchworm, Voronoi Weave, Storm Clouds, Mycelium, Frost, Roots, Frequency Bloom | |
-| **Fluid / abstract** | ✅ Ink Bleed, Smoke Drift, Harmonic Smoke, Perlin Flow, Flow Field, Topography, Silk Ribbon | |
+| **Fluid / abstract** | ✅ Ink Bleed, Smoke Drift, Harmonic Smoke, Perlin Flow, Flow Field, Topography, Silk Ribbon, Waveform Calligraphy | |
 | **Geometric / minimal** | ✅ Circuit Trace, Voronoi Shatter, Spin Shapes, Frequency Comb, Mirror/Kaleidoscope, Texture Fill, Moiré, Tessellation, Harmonic Lattice | |
 | **Light** | ✅ Lightning, Glitter, Christmas Lights, Oscilloscope Ribbon, Gradient Trail, Harmonic Stipple, Light Painting | |
 | **Glitch** | ✅ Chromatic Aberration (affect), Transient Stamp, GPU Feedback, Vector Glitch (affect) | |
@@ -287,6 +287,7 @@ a GPU shader pass in `AlcGpuFx` better than vector brushes.
 | 20 | ✅ v1 **Mac version + NDI** (Kinseam.app for Apple silicon and Intel with its own Java; Syphon output to Resolume, Metal or OpenGL, Flip switch; "Also send NDI" on Mac and Windows; Help > Kinseam Self-Test) | `native/syphonbridge`, `SyphonBridge`, `src-java22/.../NdiFfm`, `AlcNdi`, `AlcSelfTest`, `tools/mac/*`, CI `mac.yml` / `mac-app.yml` | done 2026-12-12 | For the VJ friend on a Mac |
 | 21 | ✅ v1 **Frequency Bloom** (flowers along the stroke; outer ring bass/kick, middle mids/snare, inner highs/hat; buds in the quiet, kick ripples down the stroke; gold rims and hearts; Spiral = golden-angle vortex) | `modules-2.0/frequencyBloom` | done 2026-12-18 | Organic family, from Jacob's brush list |
 | 22 | ✅ v1 **Harmonic Lattice** (lattice of strings in standing waves; pitch picks the harmonic, brightness without a clear note; kick plucks along, snare across, ripple down the stroke; hat sparkles, bass swells points; Notes colours) | `modules-2.0/harmonicLattice` | done 2026-12-18 | Geometric family, from Jacob's brush list |
+| 23 | ✅ v1 **Waveform Calligraphy** (broad nib; the waveform while writing recorded into the edges; note turns the nib; live wave pulses thickness; kick/bass swell; hat droplets; Dry) | `modules-2.0/waveformCalligraphy` | done 2026-12-18 | Fluid family, from Jacob's brush list |
 
 Why this order: 2 → 3 → 6 → 7 each reuse the previous step (signals feed modulation;
 modulation's quiet apply is what transitions use; transitions are what drops trigger).

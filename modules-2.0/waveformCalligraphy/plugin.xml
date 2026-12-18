@@ -1,0 +1,24 @@
+<?xml version="1.0" ?>
+<!DOCTYPE plugin PUBLIC "-//JPF//Java Plug-in Manifest 1.0" "http://jpf.sourceforge.net/plugin_1_0.dtd">
+
+<plugin id="org.alchemy.create.waveformCalligraphy" version="1.0.0">
+
+    <requires>
+        <import plugin-id="org.alchemy.core"/>
+    </requires>
+
+    <runtime>
+        <library id="waveformCalligraphy" path="/" type="code">
+            <export prefix="*" />
+        </library>
+        <library type="resources" path="data/" id="data" />
+    </runtime>
+
+    <extension plugin-id="org.alchemy.core" point-id="Create" id="waveformCalligraphyCreate">
+        <parameter id="class" value="org.alchemy.create.WaveformCalligraphy"/>
+        <parameter id="name" value="Waveform Calligraphy"/>
+        <parameter id="description" value="Broad-nib ink that records the waveform into its edges as you write; the note turns the nib, the live wave pulses the thickness, kicks swell the wet ink, hats flick droplets, and it can dry still" />
+        <parameter id="icon" value="icon.png" />
+    </extension>
+
+</plugin>

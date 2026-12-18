@@ -128,6 +128,7 @@ A **brush** decides what a stroke becomes. Kinseam comes with dozens. A few to s
 | Frost | Ice crystals grow out of the stroke |
 | Frequency Bloom | Flowers whose rings of petals open with the bass, mids and highs |
 | Harmonic Lattice | A lattice of strings that vibrate in the harmonic of the note being played |
+| Waveform Calligraphy | Broad-nib ink that records the music into its edges as you write |
 | Light Painting | A long-exposure photo of a moving light |
 | Smoke Drift | Charcoal strokes that turn to smoke and curl apart |
 | Particle Burst | Particles that explode on every kick and pull back together |

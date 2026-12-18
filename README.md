@@ -114,6 +114,12 @@ computer can connect. The installer sets it up for Claude Desktop. See [MCP.md](
     cross strings, each pluck rippling down the stroke; hats make points sparkle and the bass swells them.
     The Notes colours tint it with the colour of the note. In silence the strings hum slowly (Colours,
     Grid, Size, Width, Thickness, Harmonics, React, Pluck, Hum, Points)
+  - **Waveform Calligraphy**: a broad-nib pen - thick across the nib, a hairline along it. The music
+    playing while you write is recorded into the ink's two edges, so every stroke keeps the texture of its
+    moment. While the ink is wet the note turns the nib (moving the thick and thin parts; brightness
+    stands in with no clear note), the live waveform pulses the thickness, kicks and the bass swell it and
+    hats flick droplets off it in your second colour; in silence the nib sways a little. Dry lets the
+    ink dry still after a few seconds (Width, Angle, Hairline, Ink, Wave, Swell, Tilt, Splash, Dry)
   - **Light Painting**: a long-exposure photo of a moving light. The stroke becomes a glowing trail - a thin,
     nearly white core inside soft coloured halos - whose colour drifts along it. Hats throw steel-wool sparks
     that streak, arc down and fade; a kick strobes the trail into dashes while the outer glow lingers; the
