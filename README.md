@@ -314,7 +314,9 @@ The Alchemy API documentation can be found in the [javadocs folder](javadocs).
   Styles: *Together* (the whole drawing as one), *Each stroke* (each turns and grows in place), *Scatter* (strokes
   fly out from the centre) and *Whirlpool* (strokes near the centre spin faster). *Breathe* eases the zoom in and
   back out every 1-8 bars with the tempo; *Centre* is the middle, your newest stroke or the pen. Scenes and Sets
-  keep the Motion settings, and Claude can set them (`motion` tool)
+  keep the Motion settings, and Claude can set them (`motion` tool). Every Motion setting is a control
+  (`Motion/Spin`, `Motion/Style`...): right-click it in the options to learn MIDI or let the music move it
+  (Modulate...). A pad per style (*Motion/Together*, *Motion/Scatter*...) picks the style and starts Motion
 - **Spout input** - right-click Spout > Input: show another app's Spout output (Resolume, Blender...) behind the canvas
 - **Freeze** (Enter / MIDI) bakes live strokes; **Layers** keeps only the newest 35-350 strokes
 

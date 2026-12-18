@@ -82,23 +82,26 @@ public final class AlcMotion {
     /** A set was opened: take its Motion settings (on/off stays as it is) */
     void reload() {
         load();
+        AlcMotionControls.sync();
         if (onChange != null) {
             onChange.run();
         }
     }
 
     void save() {
-        prefs.putInt("spin", spin);
-        prefs.putInt("zoom", zoom);
-        prefs.putInt("driftX", driftX);
-        prefs.putInt("driftY", driftY);
-        prefs.putInt("react", react);
-        prefs.putInt("kick", kick);
+        // a slider the music is moving is saved at its home, not where the music has it now
+        prefs.putInt("spin", AlcMotionControls.home("Spin", spin));
+        prefs.putInt("zoom", AlcMotionControls.home("Zoom", zoom));
+        prefs.putInt("driftX", AlcMotionControls.home("Drift X", driftX));
+        prefs.putInt("driftY", AlcMotionControls.home("Drift Y", driftY));
+        prefs.putInt("react", AlcMotionControls.home("Music", react));
+        prefs.putInt("kick", AlcMotionControls.home("Kick push", kick));
         prefs.putInt("style", style);
         prefs.putInt("breathe", breathe);
         prefs.putInt("centre", centreMode);
         prefs.putBoolean("freezeStops", freezeStops);
         prefs.putBoolean("cull", cull);
+        AlcMotionControls.sync();
     }
 
     public boolean isEnabled() {
@@ -107,6 +110,7 @@ public final class AlcMotion {
 
     public void setEnabled(boolean on) {
         enabled = on;
+        AlcMotionControls.sync();
         if (on) {
             AlcAudio.get().use();
             lastKick = AlcAudio.get().getKickCount();
@@ -237,12 +241,12 @@ public final class AlcMotion {
         AlcMotionMath.Settings s = new AlcMotionMath.Settings();
         s.on = enabled;
         s.style = style;
-        s.spin = spin;
-        s.zoom = zoom;
-        s.driftX = driftX;
-        s.driftY = driftY;
-        s.react = react;
-        s.kick = kick;
+        s.spin = AlcMotionControls.home("Spin", spin);
+        s.zoom = AlcMotionControls.home("Zoom", zoom);
+        s.driftX = AlcMotionControls.home("Drift X", driftX);
+        s.driftY = AlcMotionControls.home("Drift Y", driftY);
+        s.react = AlcMotionControls.home("Music", react);
+        s.kick = AlcMotionControls.home("Kick push", kick);
         s.breathe = breathe;
         s.centre = centreMode;
         return s;

@@ -1933,6 +1933,7 @@ public class AlcToolBar extends AlcAbstractToolBar implements AlcConstants{
             public void run() {
                 AlcSongsPanel.get();   // ready for MIDI pads before it is opened
                 AlcPlayer.get();       // the Player's pads too
+                AlcMotionControls.install();   // and Motion's sliders and style pads
             }
         });
 

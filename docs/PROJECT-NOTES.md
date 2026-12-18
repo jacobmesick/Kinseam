@@ -581,8 +581,13 @@ Scripts: the scratchpad's `perf/bench.sh` + `load.py` (not in the repo; easy to 
 - **Full beginner manual:** first full draft 2026-12-12, `docs/MANUAL.md` (16 chapters) with
   screenshots in `docs/manual/` (taken on the Linux test box: no Spout button there). Left: Windows
   and Mac screenshots (Spout/Syphon buttons and options), a picture per brush, a printable PDF.
-- **Motion button:** done 2026-12-12 (see "Motion v2" above). Ideas left: per-style MIDI pads, Motion
-  as a modulation target.
+- **Motion button:** done 2026-12-12 (see "Motion v2" above). 2026-12-18: per-style MIDI pads and Motion
+  as a modulation target done: `AlcMotionControls` registers hidden `Motion/...` controls at start-up
+  (sliders, Style/Breathe/Centre lists, On, a pad per style), kept in step through `AlcMotion.save`,
+  `setEnabled` and `reload`; the options window's copies learn MIDI and modulate the real ones
+  (`AlcMidiMap.menuFor`). Prefs and a scene's `motion=` line take a modulated slider's home; scenes
+  keep `Motion/...` values and modulation. Modulation runs on the frame clock, so it only moves
+  Motion while Motion is on. Test: `tools/tests/motion_controls.sh`.
 - **Mac port:** done 2026-12-12 (see "Mac and NDI" above). Still open: Syphon *input* (a Syphon
   source behind the canvas, like Spout input on Windows), signing and notarising the app (needs an
   Apple Developer account), Claude Desktop setup from an installer on the Mac (by hand for now),

@@ -211,6 +211,9 @@ which is shown as a gold tick.
   - **Centre:** what it all moves around: the middle, your newest stroke, or the pen.
   - **Spin**, **Zoom**, **Drift X/Y:** how fast. **Music** and **Kick push:** how much the music
     and each kick speed it up.
+  - **Pads:** one per style. Click one to switch to that style and start Motion.
+  - Right-click any of these to **Learn MIDI** (a knob for Zoom, a pad per style) or to
+    **Modulate...** it, so the music moves it (Zoom pumping on the beat, say).
   - Strokes a live brush is still animating are left alone. Freeze stops Motion too (you can turn
     that off).
 - **Effects** run on the graphics card, over the whole picture:

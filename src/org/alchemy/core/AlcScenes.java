@@ -202,7 +202,8 @@ public final class AlcScenes {
             return false;
         }
         String m = key.substring(0, slash);
-        return m.equals(brush) || m.equals("Reactions " + brush) || affects.contains(m) || m.equals("Effects");
+        return m.equals(brush) || m.equals("Reactions " + brush) || affects.contains(m) || m.equals("Effects")
+                || m.equals(AlcMotionControls.MODULE);
     }
 
     /** The look on screen now */

@@ -50,7 +50,7 @@ final class AlcSettingsWindow extends JDialog {
         setContentPane(root);
     }
 
-    void slider(String name, String unit, int min, int max, int value, final AlcSubControls.Setter setter) {
+    JSlider slider(String name, String unit, int min, int max, int value, final AlcSubControls.Setter setter) {
         final JLabel v = new JLabel(value + unit);
         final String u = unit;
         final JSlider s = new JSlider(min, max, value);
@@ -74,6 +74,7 @@ final class AlcSettingsWindow extends JDialog {
         c.fill = GridBagConstraints.NONE;
         c.weightx = 0;
         grid.add(v, c);
+        return s;
     }
 
     void check(String name, boolean value, final AlcSubControls.Setter setter) {
@@ -92,7 +93,7 @@ final class AlcSettingsWindow extends JDialog {
     }
 
     /** A list; the setter gets the chosen index */
-    void combo(String name, String[] items, int selected, String tip, final AlcSubControls.Setter setter) {
+    javax.swing.JComboBox combo(String name, String[] items, int selected, String tip, final AlcSubControls.Setter setter) {
         final javax.swing.JComboBox box = new javax.swing.JComboBox(items);
         box.setSelectedIndex(selected);
         box.setToolTipText(tip);
@@ -105,6 +106,7 @@ final class AlcSettingsWindow extends JDialog {
             }
         });
         row(name, box);
+        return box;
     }
 
     /** Any component on its own row, with a name */
@@ -199,19 +201,20 @@ final class AlcSettingsWindow extends JDialog {
                 "Everything already drawn slowly turns, zooms and drifts. Older strokes<br>"
                 + "have moved further, so zoom in for a tunnel, out for a vortex.<br>"
                 + "Style: all together, each stroke on its own, scatter or whirlpool.<br>"
-                + "Strokes a live brush is animating are left alone.");
+                + "Strokes a live brush is animating are left alone.<br>"
+                + "Right-click a setting or a style pad to learn MIDI, or to let the music move it (Modulate...).");
         StringBuilder tip = new StringBuilder("<html>");
         for (int i = 0; i < AlcMotionMath.STYLES.length; i++) {
             tip.append(i > 0 ? "<br>" : "").append("<b>").append(AlcMotionMath.STYLES[i]).append("</b>: ")
                     .append(AlcMotionMath.STYLE_TIPS[i]);
         }
-        w.combo("Style", AlcMotionMath.STYLES, m.style, tip.toString(), new AlcSubControls.Setter() {
+        AlcMotionControls.learnFrom("Style", w.combo("Style", AlcMotionMath.STYLES, m.style, tip.toString(), new AlcSubControls.Setter() {
 
             public void set(int v) {
                 m.style = v;
                 m.save();
             }
-        });
+        }));
         String[] bars = new String[AlcMotionMath.BREATHE_BARS.length];
         int at = 0;
         for (int i = 0; i < bars.length; i++) {
@@ -221,15 +224,15 @@ final class AlcSettingsWindow extends JDialog {
                 at = i;
             }
         }
-        w.combo("Breathe", bars, at, "Zoom eases in, then back out, in time with the tempo (Zoom sets how far)",
+        AlcMotionControls.learnFrom("Breathe", w.combo("Breathe", bars, at, "Zoom eases in, then back out, in time with the tempo (Zoom sets how far)",
                 new AlcSubControls.Setter() {
 
             public void set(int v) {
                 m.breathe = AlcMotionMath.BREATHE_BARS[v];
                 m.save();
             }
-        });
-        w.combo("Centre", AlcMotionMath.CENTRES, m.centreMode,
+        }));
+        AlcMotionControls.learnFrom("Centre", w.combo("Centre", AlcMotionMath.CENTRES, m.centreMode,
                 "What it all moves around: the middle of the canvas, your newest stroke, or wherever the pen is",
                 new AlcSubControls.Setter() {
 
@@ -237,49 +240,50 @@ final class AlcSettingsWindow extends JDialog {
                 m.centreMode = v;
                 m.save();
             }
-        });
-        w.slider("Spin", "", -100, 100, m.spin, new AlcSubControls.Setter() {
+        }));
+        AlcMotionControls.learnFrom("Spin", w.slider("Spin", "", -100, 100, m.spin, new AlcSubControls.Setter() {
 
             public void set(int v) {
                 m.spin = v;
                 m.save();
             }
-        });
-        w.slider("Zoom", "", -100, 100, m.zoom, new AlcSubControls.Setter() {
+        }));
+        AlcMotionControls.learnFrom("Zoom", w.slider("Zoom", "", -100, 100, m.zoom, new AlcSubControls.Setter() {
 
             public void set(int v) {
                 m.zoom = v;
                 m.save();
             }
-        });
-        w.slider("Drift X", "", -100, 100, m.driftX, new AlcSubControls.Setter() {
+        }));
+        AlcMotionControls.learnFrom("Drift X", w.slider("Drift X", "", -100, 100, m.driftX, new AlcSubControls.Setter() {
 
             public void set(int v) {
                 m.driftX = v;
                 m.save();
             }
-        });
-        w.slider("Drift Y", "", -100, 100, m.driftY, new AlcSubControls.Setter() {
+        }));
+        AlcMotionControls.learnFrom("Drift Y", w.slider("Drift Y", "", -100, 100, m.driftY, new AlcSubControls.Setter() {
 
             public void set(int v) {
                 m.driftY = v;
                 m.save();
             }
-        });
-        w.slider("Music", "", 0, 100, m.react, new AlcSubControls.Setter() {
+        }));
+        AlcMotionControls.learnFrom("Music", w.slider("Music", "", 0, 100, m.react, new AlcSubControls.Setter() {
 
             public void set(int v) {
                 m.react = v;
                 m.save();
             }
-        });
-        w.slider("Kick push", "", 0, 100, m.kick, new AlcSubControls.Setter() {
+        }));
+        AlcMotionControls.learnFrom("Kick push", w.slider("Kick push", "", 0, 100, m.kick, new AlcSubControls.Setter() {
 
             public void set(int v) {
                 m.kick = v;
                 m.save();
             }
-        });
+        }));
+        w.row("Pads", AlcMotionControls.padRow());
         w.check("Freeze also stops the motion (locks everything in place)", m.freezeStops, new AlcSubControls.Setter() {
 
             public void set(int v) {
