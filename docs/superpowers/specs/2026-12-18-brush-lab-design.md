@@ -1,7 +1,9 @@
 # Brush Lab: design (draft for Jacob)
 
-Status: **draft, nothing built.** Waiting on Jacob's answers at the end, and on the Ink Wire
-notes from the earlier chat (the share link can't be read from here).
+Status: **draft 2, nothing built.** Jacob's ruling (Dec 18): **strictly vector (SVG) as much as
+we can, because vector keeps the content apart from the musical reactivity.** Inkwire (Jacob's
+Black Ink node patcher) was reviewed: its ideas carry over, its pixel-shader output does not.
+Two questions remain at the end.
 
 ## 1. What we learned from Black Ink (public sources only)
 
@@ -37,14 +39,52 @@ Sources: [Steam](https://store.steampowered.com/app/233680/Black_Ink/),
 (The article pages themselves are blocked from this machine; the facts above come from search
 summaries of them.)
 
-## 2. The idea in one line
+## 2. The rule: vector only, content apart from reaction
+
+Every Lab brush makes **only vector shapes** (paths, fills, outlines), the same as every
+Kinseam brush today. No pixel shaders, no image textures, no GPU dabs.
+
+A stroke is stored as two separate things:
+
+| Content (what you drew) | Reaction (how it moves with the music) |
+|---|---|
+| the path points, with pen pressure, speed and tilt at each point | the recipe's **Live** wires: bass -> wave, kick -> size, Drop -> burst... |
+| the stroke's random seed and colour | applied each frame when the stroke is drawn, **never baked in** |
+| the **Ink** wires, decided once as you draw | can be changed, swapped or switched off later |
+
+What this gives us:
+- **Clean SVG export**: File > Export writes the content (one still frame of the shapes), so
+  the art opens in Illustrator or Inkscape as real paths.
+- **Change the reaction afterwards**: edit a brush's Live wires and strokes already on the
+  canvas follow (optional per brush), or "Freeze" bakes the current frame into plain shapes.
+- **Songs and Scenes** replay the content and let the reaction play live against the music.
+- **SVG in**: Kinseam already reads SVG files in the Stamps folder (`AlcSvg`, `AlcStamps`), so
+  any shape drawn in Illustrator can be a Lab stamp with no new code.
+
+What we give up, said plainly: true painterly brushes (grain, wet ink, smudge, image
+textures). The vector way to get close is many small marks: stipple, hatching, stacked
+see-through lines, jittered SVG stamps. That costs CPU, so the cost guard (section 6) matters.
+
+## 3. What we take from Inkwire
+
+| Carries over | Doesn't |
+|---|---|
+| plain-words names and help cards for every setting | the BSL/GLSL code output |
+| the recipe idea (start from a working brush, change it) | the WebGL dab preview |
+| a palette of inputs (pen, time, chance), now plus music | image texture slots |
+| the patcher feel for wiring inputs to settings | per-pixel nodes (noise, voronoi, blend) |
+
+Inkwire stays its own tool for Black Ink. The open "UV file" question goes away: with vector
+only, "a file on the brush" means **an SVG file as the stamp shape**.
+
+## 4. The idea in one line
 
 A **Kinseam brush becomes a recipe**: up to four **layers** of marks, each with **settings**,
 and any setting can have **wires** from the pen, the music, time or chance. You build it in a
 **Brush Lab** window, try it on the canvas as you go, and save it; it shows up in the brush
 list like any other brush, with its own sliders.
 
-## 3. A recipe
+## 5. A recipe
 
 ```
 Brush "Neon Rain"
@@ -91,7 +131,7 @@ music after the pen lifts, like Kinseam's animated brushes).
 Your colour, your two colours (along or across the stroke), spectrum, a palette, step across
 lines, or wired (e.g. highs -> brightness).
 
-## 4. The Brush Lab window
+## 6. The Brush Lab window
 
 ```
 +--------------------------------------------------------------------+
@@ -108,14 +148,15 @@ lines, or wired (e.g. highs -> brightness).
 +---------------+----------------------------------------------------+
 ```
 
-- **List, not a node graph, for v1.** Wires sit right next to the slider they move. It's
-  quicker to read in a dark room mid-set, and nothing to untangle. A node view can come later
-  over the same recipe if you want it.
+- **Proposed: list for v1.** Wires sit right next to the slider they move. It's quicker to read
+  in a dark room mid-set, and nothing to untangle. Because content and reaction are separate,
+  a node view later only has to show the **reaction** half (inputs -> shapes -> settings), which
+  keeps a patcher small. (Question 1.)
 - You try the brush **on the real canvas** with the music playing; every change shows on the
   next stroke (Live wires show at once on strokes already drawn).
 - **Templates** to start from: Ribbon, Neon Lines, Dot Trail, Confetti, Ink Brush, Garland.
 
-## 5. Inside Kinseam
+## 7. Inside Kinseam
 
 - A recipe is a small text file in a `Brushes/` folder next to Songs and Scenes, easy to share
   and to diff. Kinseam loads them all as brushes in the list (grouped under "Lab").
@@ -128,21 +169,24 @@ lines, or wired (e.g. highs -> brightness).
   brush that..." and it appears in the list.
 - The pen item (pressure, tilt and speed as sources) is built as part of the wires. Fixing
   pen tablets on the Mac is a separate small job.
-- Speed: CPU drawing like today, with a cost guard (marks per frame) so a heavy recipe can't
-  sink a show. GPU drawing is a later step.
+- A stroke saves its content (points, pen data, seed, Ink values) and the recipe's name. Live
+  wires are looked up from the recipe when it draws, so old strokes can follow an edited brush.
+- Speed: CPU vector drawing like today, with a **cost guard** (marks per frame) so a heavy
+  recipe can't sink a show. If needed later, the GPU can draw the same vector shapes faster;
+  that changes speed only, never the look or the vector rule.
 
-## 6. Phases
+## 8. Phases
 
 1. **v1 (about 3 sessions):** the recipe format and engine; Ribbon, Lines, Dots, Stamps
    (built-in shapes); Smooth, Jitter, Wave, Taper; wires from pen, music, time and chance;
    colour rules; the Lab window; save/load/share; 6 templates; MCP tools; tests and manual.
+   Stamps include any SVG file in the Stamps folder (already supported).
 2. **v2 (2-3 sessions):** Copies and Sparks; stamps from a shape you draw; formulas for those
-   who want code (`size * (0.5 + bass)`); a node view; GPU drawing.
+   who want code (`size * (0.5 + bass)`); a node view of the reaction wires; "old strokes follow
+   the edited brush" switch; faster vector drawing if shows need it.
 
-## 7. Questions for Jacob
+## 9. Questions for Jacob
 
-1. **Ink Wire:** please paste the earlier chat (or its main points). If it's a wiring idea,
-   it probably becomes the "wires" here, and its name could be the feature's name.
-2. List with wires next to sliders (proposed), or do you want a node graph from the start?
-3. Name: "Brush Lab"? "Ink Wire"? Something else?
-4. Anything in the v1 list you'd swap for something from v2?
+1. **List or patcher for v1?** Proposed: list, with wires next to each slider, and a patcher
+   view of the reaction wires in v2. Or the patcher from day one (about one extra session).
+2. **Name:** "Brush Lab"? "Inkwire" (the Kinseam side of it)? Something else?
