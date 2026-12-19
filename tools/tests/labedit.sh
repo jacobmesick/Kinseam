@@ -65,6 +65,23 @@ if os.environ.get('PART') != 'list':
     need(('Glitter/' + s0) in kmcp.text('modulation', action='list'), 'loading the preset puts the wire back')
     kmcp.text('brush_lab', action='unwire', key=s0)
     kmcp.text('brush_presets', action='delete', name='Lab test')
+    # review #1: a preset without a wire puts its own value back, not the wired slider's old home
+    import re
+    def size():
+        t = kmcp.text('list_controls', brush='Glitter', filter=s0)
+        m = re.search(r'Glitter/' + re.escape(s0) + r'\D*?(-?\d+)', t)
+        return int(m.group(1)) if m else None
+    kmcp.text('set_control', key='Glitter/' + s0, value=35)
+    saved = size()
+    kmcp.text('brush_lab', action='save_preset', name='Lab plain')
+    kmcp.text('set_control', key='Glitter/' + s0, value=5)
+    kmcp.text('brush_lab', action='wire', key=s0, source='Kick', depth=50, smooth=10)
+    kmcp.text('brush_presets', action='load', name='Lab plain')
+    time.sleep(0.5)
+    need(('Glitter/' + s0) not in kmcp.text('modulation', action='list'), 'a preset without the wire takes it off')
+    v = size()
+    need(v == saved and v != 5, 'and the slider has the preset\'s value: %s (saved %s)' % (v, saved))
+    kmcp.text('brush_presets', action='delete', name='Lab plain')
     kmcp.text('select_brush', name='Brush Lab')
     e = json.loads(kmcp.text('brush_lab', action='edit'))
     need(e.get('view') == 'recipe', 'Edit on Brush Lab opens the recipe view: %s' % e)

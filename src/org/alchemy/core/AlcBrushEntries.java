@@ -85,10 +85,42 @@ public final class AlcBrushEntries {
         }
         if (lab != null) {
             for (String r : AlcRecipes.userNames()) {
-                out.add(new Entry(lab, r));
+                if (!moduleNamed(creates, r)) {   // a brush that comes with Kinseam keeps its name
+                    out.add(new Entry(lab, r));
+                }
             }
         }
         return out;
+    }
+
+    private static boolean moduleNamed(AlcModule[] creates, String name) {
+        if (creates != null) {
+            for (AlcModule m : creates) {
+                if (m != null && m.getName().equalsIgnoreCase(name.trim())) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /**
+     * The recipe to switch Brush Lab to when this brush is picked, or null to leave it: a recipe
+     * brush its recipe; the Brush Lab brush itself, picked while one of the artist's recipes is
+     * in use, the first built-in (so picking it always changes what is drawn and selected)
+     */
+    static String recipeFor(Entry e, String current) {
+        if (e == null) {
+            return null;
+        }
+        if (e.recipe != null) {
+            return e.recipe;
+        }
+        if (LAB.equals(e.module.getName()) && current != null && !AlcRecipes.isBuiltIn(current)
+                && !AlcRecipes.hasBuiltIn(current)) {
+            return AlcRecipes.firstBuiltIn();
+        }
+        return null;
     }
 
     /** The brushes of the running Kinseam */
@@ -129,7 +161,7 @@ public final class AlcBrushEntries {
         AlcModule m = p.creates[p.currentCreate];
         if (LAB.equals(m.getName())) {
             String r = AlcRecipes.current();
-            if (r != null && AlcRecipes.userNames().contains(r)) {
+            if (r != null && AlcRecipes.userNames().contains(r) && !moduleNamed(p.creates, r)) {
                 return new Entry(m, r);
             }
         }
@@ -148,8 +180,9 @@ public final class AlcBrushEntries {
                 break;
             }
         }
-        if (e.recipe != null) {
-            AlcRecipes.setCurrent(e.recipe);
+        String r = recipeFor(e, AlcRecipes.current());
+        if (r != null) {
+            AlcRecipes.setCurrent(r);
         }
     }
 }

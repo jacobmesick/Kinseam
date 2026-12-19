@@ -167,6 +167,9 @@ public final class AlcPresets {
             return;
         }
         Preferences node = ROOT.node(safe(m.getName())).node(safe(name));
+        // the wires first: a wire taken off puts its slider home, then the preset's value goes on
+        // top; a wire put on takes the preset's value as its home on the next frame
+        loadWires(m.getName(), sliderNames(sec), node);
         for (Component c : sec.getControls()) {
             if (c instanceof AlcSubComboBox) {
                 String v = node.get("c:" + ((AlcSubComboBox) c).getTitle(), null);
@@ -192,7 +195,6 @@ public final class AlcPresets {
                 }
             }
         }
-        loadWires(m.getName(), sliderNames(sec), node);
     }
 
     static void delete(AlcModule m, String name) {

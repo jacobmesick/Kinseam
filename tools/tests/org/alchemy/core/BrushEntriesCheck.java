@@ -62,6 +62,24 @@ public class BrushEntriesCheck {
         need(AlcBrushEntries.find(creates, "Nothing") == null, "an unknown name finds nothing");
         need(AlcBrushEntries.find(creates, "Swath") == null, "a built-in recipe is not a brush of its own");
 
+        // review #3: a recipe named like a module (any case) is not a brush of its own anywhere
+        AlcRecipe g2 = new AlcRecipe();
+        g2.name = "glitter";
+        boolean listed = false;
+        for (AlcBrushEntries.Entry e : AlcBrushEntries.list(creates, lab)) {
+            if (e.isRecipe() && e.recipe.equalsIgnoreCase("Glitter")) {
+                listed = true;
+            }
+        }
+        need(!listed, "a recipe named like a module is not listed as a brush (the module keeps the name)");
+
+        // review #4: picking the Brush Lab brush itself while a recipe brush is in use goes to a built-in recipe
+        need("Ribbon".equals(AlcBrushEntries.recipeFor(new AlcBrushEntries.Entry(lab, null), "Zed")),
+                "Brush Lab itself, from a recipe brush, draws a built-in recipe: " + AlcBrushEntries.recipeFor(new AlcBrushEntries.Entry(lab, null), "Zed"));
+        need(AlcBrushEntries.recipeFor(new AlcBrushEntries.Entry(lab, null), "Swath") == null, "Brush Lab on a built-in recipe stays on it");
+        need("Zed".equals(AlcBrushEntries.recipeFor(new AlcBrushEntries.Entry(lab, "Zed"), "Aurora")), "a recipe brush draws its recipe");
+        need(AlcBrushEntries.recipeFor(new AlcBrushEntries.Entry(glitter, null), "Zed") == null, "another brush leaves the recipe alone");
+
         System.out.println(fails == 0 ? "BrushEntriesCheck OK" : "BrushEntriesCheck FAILED " + fails);
         System.exit(fails == 0 ? 0 : 1);
     }

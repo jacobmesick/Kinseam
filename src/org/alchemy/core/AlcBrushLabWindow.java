@@ -71,10 +71,7 @@ public final class AlcBrushLabWindow extends JDialog {
         if (window == null) {
             window = new AlcBrushLabWindow(Alchemy.window);
         }
-        if (window.w == null || !window.w.name.equals(AlcRecipes.current())) {
-            window.load(AlcRecipes.current());
-        }
-        window.showView(RECIPE);
+        window.showRecipeView();
         window.setVisible(true);
         window.toFront();
     }
@@ -123,9 +120,17 @@ public final class AlcBrushLabWindow extends JDialog {
         title();
     }
 
+    /** Show the recipe view, on the brush's current recipe (loaded first if the window has none) */
+    void showRecipeView() {
+        if (w == null || !w.name.equals(AlcRecipes.current())) {
+            load(AlcRecipes.current());
+        }
+        showView(RECIPE);
+    }
+
     /** Start a new recipe of the artist's (the recipe view's New...) */
     void newRecipe() {
-        showView(RECIPE);
+        showRecipeView();
         String n = ask("Name for the new brush", "My Brush");
         if (n != null) {
             AlcRecipe r = new AlcRecipe();

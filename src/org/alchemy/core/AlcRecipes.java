@@ -220,6 +220,11 @@ public final class AlcRecipes {
         return r;
     }
 
+    /** The first recipe that comes with Kinseam */
+    static String firstBuiltIn() {
+        return BUILT_IN.keySet().iterator().next();
+    }
+
     public static void addListener(Runnable r) {
         LISTENERS.add(r);
     }
