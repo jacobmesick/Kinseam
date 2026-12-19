@@ -44,6 +44,13 @@ public final class AlcFrameLog {
     private static final Map<String, long[]> parts = new HashMap<String, long[]>();   // name -> {nanos, count}
     private static long edtNanos, ticks, tickMaxNanos, queueNanos, queueMaxNanos;
     private static final Map<String, long[]> events = new HashMap<String, long[]>();
+    /** Swing tasks by what posted them (the runnable's class), so "other tasks" can be told apart */
+    private static final Map<String, long[]> taskKinds = new HashMap<String, long[]>();
+    /** Pieces inside measured parts (not added to the totals: they are already counted) */
+    private static final Map<String, long[]> details = new HashMap<String, long[]>();
+    /** Swing repaints: who asked (component class -> requests), and the time spent repainting windows */
+    private static final Map<String, long[]> repaintAsks = new HashMap<String, long[]>();
+    private static long repaintNanos, repaintRuns;
     private static long windowStart = AlcTime.ms();
     private static long gcStart = gcMillis(), cpuStart = cpuNanos();
     private static boolean installed;
@@ -74,6 +81,31 @@ public final class AlcFrameLog {
         } catch (Throwable t) {
             System.err.println("Kinseam frame report: event timing unavailable - " + t);
         }
+        try {
+            javax.swing.RepaintManager.setCurrentManager(new javax.swing.RepaintManager() {
+
+                @Override
+                public void addDirtyRegion(javax.swing.JComponent c, int x, int y, int w, int h) {
+                    if (javax.swing.SwingUtilities.isEventDispatchThread()) {
+                        count(repaintAsks, ownerName(c), 0);
+                    }
+                    super.addDirtyRegion(c, x, y, w, h);
+                }
+
+                @Override
+                public void paintDirtyRegions() {
+                    long t0 = System.nanoTime();
+                    try {
+                        super.paintDirtyRegions();
+                    } finally {
+                        repaintNanos += System.nanoTime() - t0;
+                        repaintRuns++;
+                    }
+                }
+            });
+        } catch (Throwable t) {
+            System.err.println("Kinseam frame report: repaint timing unavailable - " + t);
+        }
         javax.swing.Timer writer = new javax.swing.Timer((int) WINDOW_MS, new java.awt.event.ActionListener() {
 
             public void actionPerformed(java.awt.event.ActionEvent e) {
@@ -90,6 +122,7 @@ public final class AlcFrameLog {
         int id = e.getID();
         if (e instanceof java.awt.event.InvocationEvent) {
             kind = "tasks";
+            count(taskKinds, taskName((java.awt.event.InvocationEvent) e), nanos);
         } else if (e instanceof java.awt.event.PaintEvent) {
             kind = "screen paint (window)";
         } else if (e instanceof java.awt.event.MouseEvent) {
@@ -107,6 +140,71 @@ public final class AlcFrameLog {
         }
         a[0] += nanos;
         a[1]++;
+    }
+
+    private static void count(Map<String, long[]> m, String name, long nanos) {
+        long[] a = m.get(name);
+        if (a == null) {
+            m.put(name, a = new long[2]);
+        }
+        a[0] += nanos;
+        a[1]++;
+    }
+
+    /** What posted a Swing task: the class of its runnable, read from the event's description */
+    static String taskName(java.awt.event.InvocationEvent e) {
+        String p = e.paramString();
+        int i = p.indexOf("runnable=");
+        if (i < 0) {
+            return "other";
+        }
+        int end = p.indexOf(',', i);
+        String r = p.substring(i + 9, end < 0 ? p.length() : end);
+        int at = r.indexOf('@');
+        if (at > 0) {
+            r = r.substring(0, at);
+        }
+        return shortName(r);
+    }
+
+    /** A class name without its package, anonymous parts named by their outer class */
+    static String shortName(String n) {
+        if (n.startsWith("javax.swing.RepaintManager")) {
+            return "Swing repainting";
+        }
+        if (n.startsWith("javax.swing.Timer") || n.startsWith("javax.swing.TimerQueue")) {
+            return "Swing timers";
+        }
+        int lambda = n.indexOf("$$Lambda");
+        if (lambda > 0) {
+            n = n.substring(0, lambda) + " (lambda)";
+        }
+        int dot = n.lastIndexOf('.', n.indexOf(' ') > 0 ? n.indexOf(' ') : n.length());
+        return dot >= 0 ? n.substring(dot + 1) : n;
+    }
+
+    /** The Kinseam window part a component belongs to (its nearest named panel), for repaint counts */
+    private static String ownerName(java.awt.Component c) {
+        String own = c.getClass().getName();
+        java.awt.Component k = c;
+        while (k != null) {
+            String n = k.getClass().getName();
+            if (n.startsWith("org.alchemy")) {
+                own = n;
+                break;
+            }
+            k = k.getParent();
+        }
+        String s = shortName(own);
+        return s.equals(c.getClass().getSimpleName()) ? s : s + " / " + c.getClass().getSimpleName();
+    }
+
+    /** Time a piece inside a measured part (shown on its own, not added to the totals) */
+    static void detail(String name, long nanos) {
+        if (!ON) {
+            return;
+        }
+        count(details, name, nanos);
     }
 
     /** Time one named part of a frame (Swing thread) */
@@ -208,6 +306,30 @@ public final class AlcFrameLog {
             r.append(String.format("  %-40s %7.1f  %5.0f%n", name, ns / 1e6 / secs, a[1] / secs));
         }
         r.append(String.format("  %-40s %7.1f%n", "measured parts (listed above)", tickParts / 1e6 / secs));
+        r.append("\nSwing tasks by what posted them (ms per second / times):\n");
+        appendTop(r, taskKinds, secs, 12);
+        r.append(String.format("%nRepainting windows: %.1f ms per second over %.0f runs (includes the canvas paint)%n",
+                repaintNanos / 1e6 / secs, repaintRuns / secs));
+        r.append("Repaint requests by window part (per second):\n");
+        List<Map.Entry<String, long[]>> asks = new ArrayList<Map.Entry<String, long[]>>(repaintAsks.entrySet());
+        Collections.sort(asks, new Comparator<Map.Entry<String, long[]>>() {
+
+            public int compare(Map.Entry<String, long[]> a, Map.Entry<String, long[]> b) {
+                return Long.compare(b.getValue()[1], a.getValue()[1]);
+            }
+        });
+        for (int i = 0; i < asks.size() && i < 12; i++) {
+            r.append(String.format("  %-56s %6.0f%n", asks.get(i).getKey(), asks.get(i).getValue()[1] / secs));
+        }
+        if (!details.isEmpty()) {
+            r.append("\nPieces inside the parts above (ms per second / times / ms each):\n");
+            List<Map.Entry<String, long[]>> dl = new ArrayList<Map.Entry<String, long[]>>(details.entrySet());
+            sort(dl);
+            for (Map.Entry<String, long[]> e : dl) {
+                long[] a = e.getValue();
+                r.append(String.format("  %-40s %7.1f  %5.0f  %6.2f%n", e.getKey(), a[0] / 1e6 / secs, a[1] / secs, a[1] == 0 ? 0 : a[0] / 1e6 / a[1]));
+            }
+        }
 
         // one line for the history
         String top = list.isEmpty() ? "-" : list.get(0).getKey() + " " + String.format("%.0f", list.get(0).getValue()[0] / 1e6 / secs);
@@ -217,9 +339,22 @@ public final class AlcFrameLog {
 
         parts.clear();
         events.clear();
+        taskKinds.clear();
+        details.clear();
+        repaintAsks.clear();
+        repaintNanos = repaintRuns = 0;
         edtNanos = ticks = tickMaxNanos = queueNanos = queueMaxNanos = 0;
         windowStart = now;
         save(r.toString(), line);
+    }
+
+    private static void appendTop(StringBuilder r, Map<String, long[]> m, double secs, int max) {
+        List<Map.Entry<String, long[]>> l = new ArrayList<Map.Entry<String, long[]>>(m.entrySet());
+        sort(l);
+        for (int i = 0; i < l.size() && i < max; i++) {
+            long[] a = l.get(i).getValue();
+            r.append(String.format("  %-40s %7.1f  %5.0f%n", l.get(i).getKey(), a[0] / 1e6 / secs, a[1] / secs));
+        }
     }
 
     private static void sort(List<Map.Entry<String, long[]>> l) {

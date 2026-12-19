@@ -738,3 +738,23 @@ Seen while testing (not new): Kinseam sometimes fails to start with a Nimbus Cla
 `AlcShortcuts.setupWindow` - the window is built on the main thread while Swing's thread touches
 the same styles. Building the UI on the Swing thread would fix it.
 
+
+## Graphics card overlap and a finer frame report (2026-12-19)
+
+From a 93-stroke test on an RTX 5090: 40 fps with the Swing thread 100% busy and the processor at 4%
+- every step ran in a line on one thread, and 10.6 ms of each frame was the Swing thread waiting for
+the card. `AlcGpu.Engine.frame` is now two steps: `plan` (Swing thread, no OpenGL: the cached-base
+bookkeeping, geometry, and a copy of what the card needs of each shape - flags, fan size, blend,
+paint, mirror transforms - so the card never reads a shape a brush is changing) and `draw` (card
+thread, reads only the plan). `AlcGpu.overlapped` plans frame N, collects frame N-1 from the card
+into the canvas image, and hands N to the card without waiting; the card draws it while the brushes
+step for N+1. Two vertex buffers in turn (at most one frame in flight). The picture is one frame
+behind, as the pixel-buffer copy back already was. The first frame of a run is drawn and copied
+straight away; when frames stop, the flush timer puts the frame in flight on the canvas (never
+waiting for the card: it looks again 8 ms later) and bumps the frame serial so Spout sends it. A
+processor frame drops what the card was drawing. -Dkinseam.gpuPipeline=false gives the old way.
+The frame report gained: Swing tasks by what posted them (the runnable's class, from the event's
+description), the time Swing spends repainting windows, repaint requests per window part (a
+RepaintManager subclass), and pieces inside parts (the canvas picture onto the window; the card
+wait and copy). Tests: the same fixed shapes drawn with the overlap on and off give identical
+screenshots; blend.sh with GPU=1.

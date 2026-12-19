@@ -370,7 +370,11 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
         }
         // Draw the flattened buffImage
         if (sf == null && canvasImage != null && !drawUnder) {
+            long c0 = System.nanoTime();
             drawCanvasImage(g2);
+            if (!outputPass) {
+                AlcFrameLog.detail("screen: canvas picture onto window", System.nanoTime() - c0);
+            }
         }
         // Kinseam: with GPU effects on, the strokes being drawn are already in the picture -
         // unless the picture is older than the stroke (no frame since the pen moved): then draw
@@ -386,6 +390,7 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
             // which a screen surface can't give - so compose it off screen, then show that
             g2.drawImage(liveBlendFrame(), 0, 0, null);
         } else if (sf == null && redraw && !gpuHasLive) {
+            long l0 = System.nanoTime();
             // Draw the create, affect, and guide lists
             for (int j = 0; j < activeShapeList.length; j++) {
                 for (int i = 0; i < activeShapeList[j].size(); i++) {
@@ -393,6 +398,9 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
                     // Kinseam: the same drawing as everywhere else, Mirror copies included
                     AlcParallel.drawShape(g2, currentShape);
                 }
+            }
+            if (!outputPass) {
+                AlcFrameLog.detail("screen: strokes being drawn (processor)", System.nanoTime() - l0);
             }
         }
 
@@ -1862,6 +1870,19 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
     private int strokeFrameSerial = -1;
 
     /** Changes whenever the picture may have changed: outputs use it to skip identical frames */
+    /** Kinseam: the picture on screen now (the graphics card finishes a frame into it late) */
+    Image shownImage() {
+        return canvasImage;
+    }
+
+    /** Kinseam: the graphics card finished the last frame into the picture on screen: show and send it */
+    void gpuFrameArrived() {
+        frameSerial++;
+        fullRedraws++;
+        canvasChanged = true;
+        repaint();
+    }
+
     public int getFrameSerial() {
         return frameSerial;
     }

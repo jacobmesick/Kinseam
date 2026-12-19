@@ -147,6 +147,7 @@ public final class AlcGpu implements AlcConstants {
      */
     static boolean render(final AlcCanvas canvas, final BufferedImage buff, final boolean transparent, final float rs) {
         if (!wanted || failure != null) {
+            dropInFlight();
             return false;
         }
         if (Alchemy.session.pdfReadPage != null) {
@@ -207,13 +208,16 @@ public final class AlcGpu implements AlcConstants {
             }
         }
         try {
-            Future<Boolean> f = executor().submit(new Callable<Boolean>() {
+            boolean ok = PIPELINE && Engine.instance != null
+                    ? overlapped(canvas, drawList, buff, pixels, transparent, rs, fx, crispAt)
+                    : executor().submit(new Callable<Boolean>() {
 
-                public Boolean call() throws Exception {
-                    return Engine.get().frame(canvas, drawList, buff, pixels, transparent, rs, fx, crispAt);
-                }
-            });
-            boolean ok = f.get();
+                        public Boolean call() throws Exception {
+                            Engine e = Engine.get();
+                            return e.draw(e.plan(canvas, drawList, buff.getWidth(), buff.getHeight(), transparent, rs, fx, crispAt),
+                                    pixels, false);
+                        }
+                    }).get();
             if (ok) {
                 gpuFrames++;
                 AlcGpuFx.liveDrawnByGpu = fx != null && !transparent;
@@ -230,6 +234,121 @@ public final class AlcGpu implements AlcConstants {
             System.err.println("Kinseam GPU: switching to the processor - " + failure);
             c.printStackTrace();
             return false;
+        }
+    }
+
+    /**
+     * Kinseam: the card draws a frame while the Swing thread goes on to the next one. Each
+     * frame is planned here (reading the shapes), handed to the card, and the picture the card
+     * finished meanwhile - the frame before - goes into the canvas image. The first frame of a
+     * run, and the one after the strokes stop, are drawn and copied straight away instead.
+     * -Dkinseam.gpuPipeline=false draws every frame start to finish on the Swing thread's time.
+     */
+    static final boolean PIPELINE = !"false".equals(System.getProperty("kinseam.gpuPipeline"));
+    /** The frame the card is drawing now (null if none) */
+    private static Future<Boolean> inFlight;
+    /** Where the card puts the frame it draws while the Swing thread moves on */
+    private static int[] staging;
+    /** staging holds the last frame the card drew for this run of card frames */
+    private static boolean stagingValid;
+    /** The canvas image the last overlapped frame went into (the flush finishes it) */
+    private static BufferedImage lastBuff;
+
+    private static boolean overlapped(final AlcCanvas canvas, List<AlcShape> drawList, BufferedImage buff, int[] pixels,
+            boolean transparent, float rs, AlcGpuFx.FxFrame fx, int crispAt) throws Exception {
+        final Engine e = Engine.instance;
+        final int w = buff.getWidth(), h = buff.getHeight();
+        // planned while the card may still be drawing the frame before (the plan fills the other
+        // vertex buffer); that frame is collected once this one is ready to go
+        final Engine.Plan plan = e.plan(canvas, drawList, w, h, transparent, rs, fx, crispAt);
+        waitInFlight();
+        boolean fresh = stagingValid && staging != null && staging.length == w * h && pixels.length == w * h;
+        if (staging == null || staging.length != w * h) {
+            staging = new int[w * h];
+        }
+        final int[] into = staging;
+        Callable<Boolean> job = new Callable<Boolean>() {
+
+            public Boolean call() throws Exception {
+                return e.draw(plan, into, true);
+            }
+        };
+        if (!fresh) {
+            // nothing of this run to show yet: draw this one now
+            stagingValid = false;
+            if (!executor().submit(job).get()) {
+                return false;
+            }
+            System.arraycopy(into, 0, pixels, 0, w * h);
+            stagingValid = true;
+            deliveredPrevious = false;
+            lastBuff = null;
+            return true;
+        }
+        long c0 = System.nanoTime();
+        System.arraycopy(into, 0, pixels, 0, w * h);   // the last frame the card finished
+        AlcFrameLog.detail("card: copy finished frame in", System.nanoTime() - c0);
+        inFlight = executor().submit(job);
+        deliveredPrevious = true;
+        lastBuff = buff;
+        return true;
+    }
+
+    /**
+     * No frame came after the one the card is drawing: put it on the canvas now (else the last
+     * change would wait for the next frame), and tell the screen and Spout there is a new picture.
+     */
+    private static void finishInFlight(AlcCanvas canvas) {
+        if (inFlight == null) {
+            return;
+        }
+        BufferedImage b = lastBuff;
+        try {
+            waitInFlight();
+        } catch (Exception ex) {
+            Throwable c = ex.getCause() != null ? ex.getCause() : ex;
+            failure = c.getClass().getSimpleName() + (c.getMessage() != null ? ": " + c.getMessage() : "");
+            System.err.println("Kinseam GPU: switching to the processor - " + failure);
+            c.printStackTrace();
+            stagingValid = false;
+            canvas.requestRedraw();
+            return;
+        }
+        int[] px = b == null ? null : pixelsOf(b);
+        if (px == null || px.length != staging.length || b != canvas.shownImage()) {
+            return;
+        }
+        System.arraycopy(staging, 0, px, 0, px.length);
+        AlcGpuFx.liveSig = prevSig;
+        AlcGpuFx.liveFrameAt = AlcTime.ms();
+        canvas.gpuFrameArrived();
+    }
+
+    /** Wait for the frame the card is drawing; false if there was none. Errors carry on to the caller. */
+    private static boolean waitInFlight() throws Exception {
+        Future<Boolean> f = inFlight;
+        if (f == null) {
+            return false;
+        }
+        inFlight = null;
+        long w0 = System.nanoTime();
+        boolean ok = f.get();
+        AlcFrameLog.detail("card: waiting for the frame before", System.nanoTime() - w0);
+        return ok;
+    }
+
+    /** A frame drawn on the processor (or none): what the card was drawing is no longer wanted */
+    private static void dropInFlight() {
+        Future<Boolean> f = inFlight;
+        if (f == null) {
+            return;
+        }
+        inFlight = null;
+        stagingValid = false;
+        try {
+            f.get();
+        } catch (Exception ex) {
+            // reported by the next frame that needs the card
         }
     }
 
@@ -262,7 +381,16 @@ public final class AlcGpu implements AlcConstants {
             flush = new javax.swing.Timer(40, new java.awt.event.ActionListener() {
 
                 public void actionPerformed(java.awt.event.ActionEvent e) {
-                    if (AlcTime.ms() - lastAsync >= 35 && lastAsync != 0) {
+                    if (inFlight != null) {
+                        if (inFlight.isDone()) {
+                            finishInFlight(canvas);
+                        } else {
+                            // the card is still drawing it: look again shortly, never wait here
+                            flush.setInitialDelay(8);
+                            flush.restart();
+                            return;
+                        }
+                    } else if (AlcTime.ms() - lastAsync >= 35 && lastAsync != 0) {
                         lastAsync = 0;
                         syncNext = true;
                         canvas.requestRedraw();
@@ -271,6 +399,7 @@ public final class AlcGpu implements AlcConstants {
             });
             flush.setRepeats(false);
         }
+        flush.setInitialDelay(40);
         flush.restart();
     }
 
@@ -279,6 +408,7 @@ public final class AlcGpu implements AlcConstants {
     static volatile boolean deliveredPrevious;
 
     private static boolean fallback(String why) {
+        dropInFlight();
         cpuFrames++;
         lastFallback = why;
         return false;
@@ -323,7 +453,7 @@ public final class AlcGpu implements AlcConstants {
     //////////////////////////////////////////////////////////////
     private static final class Engine {
 
-        private static Engine instance;
+        private static volatile Engine instance;
         private long window;
         private int program, vao, vbo;
         private int uM, uSize, uMode, uC1, uC2, uP1, uP2, uCyclic, uAnchor, uTexPremul, uTex;
@@ -332,7 +462,7 @@ public final class AlcGpu implements AlcConstants {
         private int msFbo, msColor, msStencil, outFbo, outColor;
         private int fbW, fbH, fbSamples = -1;
         // vertex data for one frame
-        private FloatBuffer verts = MemoryUtil.memAllocFloat(1 << 16);
+        private FloatBuffer verts;   // the one being filled (one of vertsPool)
         // geometry cache
         private final Map<AlcShape, Geo> geos = new WeakHashMap<AlcShape, Geo>();
         // textures used this frame, and the pool they come from
@@ -535,7 +665,6 @@ public final class AlcGpu implements AlcConstants {
             fbH = h;
             fbSamples = want;
             samplesInUse = Math.max(1, want);
-            baseCount = 0;
         }
 
         private static int renderbuffer(int samples, int format, int w, int h) {
@@ -576,14 +705,35 @@ public final class AlcGpu implements AlcConstants {
         /** Timing of the last frames, for the Performance panel */
         private long tGeo, tDraw, tRead;
 
-        boolean frame(AlcCanvas canvas, List<AlcShape> shapes, BufferedImage buff, int[] pixels,
+        /**
+         * Everything one card frame needs, read from the shapes on the Swing thread (no OpenGL),
+         * so the card can draw it while the Swing thread moves on to the next frame.
+         */
+        static final class Plan {
+            int w, h, n, nAll, from, t, quadAt;
+            boolean transparentOut, transparent, smoothing, rebuild;
+            Color bg;
+            Image bgImage, layerImage;
+            Point bgAt;
+            float rs;
+            AlcGpuFx.FxFrame fx;
+            FloatBuffer verts;
+            int[] offs, fan, blend;
+            byte[] flags;
+            Paint[] paint;
+            AffineTransform[][] mirror;
+        }
+        private static final byte F_DRAW = 1, F_BAND = 2, F_EVENODD = 4, F_CONVEX = 8;
+        /** Two vertex buffers, used in turn: the card reads one while the next frame fills the other */
+        private final FloatBuffer[] vertsPool = {MemoryUtil.memAllocFloat(1 << 16), MemoryUtil.memAllocFloat(1 << 16)};
+        private int vertsSlot;
+
+        /** Step 1 of a frame (Swing thread): what to draw, the geometry, and the cached-base bookkeeping */
+        Plan plan(AlcCanvas canvas, List<AlcShape> shapes, int w, int h,
                 boolean transparentOut, float rs, AlcGpuFx.FxFrame fx, int crispFrom) {
             // with effects, the strokes are drawn on their own (see-through) layer first
             boolean transparent = transparentOut || fx != null;
             long t0 = System.nanoTime();
-            int w = buff.getWidth(), h = buff.getHeight();
-            ensureTargets(w, h);
-            frameTex.clear();
             int nAll = shapes.size();
             int n = Math.min(crispFrom, nAll);   // strokes past this are drawn after the effects
             Color bg = canvas.getBackgroundColor();
@@ -599,7 +749,8 @@ public final class AlcGpu implements AlcConstants {
             Image layerImage = fx != null ? null : bgImage;   // with effects the image goes under them, at the end
 
             // 1. how much of the cached base is still right
-            String key = w + "x" + h + "/" + fbSamples + "/" + transparent + "/" + bg.getRGB() + "/" + canvas.smoothing + "/" + rs;
+            int samples = samplesWanted <= 1 ? 0 : Math.min(samplesWanted, maxSamples);
+            String key = w + "x" + h + "/" + samples + "/" + transparent + "/" + bg.getRGB() + "/" + canvas.smoothing + "/" + rs;
             if (!cacheable || !key.equals(baseKey)) {
                 baseCount = 0;
                 baseKey = key;
@@ -640,27 +791,108 @@ public final class AlcGpu implements AlcConstants {
                 from = 0;
                 t = 0;
             }
+            // the base the card will hold once this frame is drawn
+            if (t > 0) {
+                if (baseShapes.length < t) {
+                    baseShapes = new AlcShape[t + 256];
+                    baseChanges = new int[t + 256];
+                }
+                for (int i = 0; i < t; i++) {
+                    baseShapes[i] = shapes.get(i);
+                    baseChanges[i] = shapes.get(i).changes;
+                }
+                for (int i = t; i < baseCount; i++) {
+                    baseShapes[i] = null;
+                }
+                baseCount = t;
+            } else {
+                java.util.Arrays.fill(baseShapes, null);
+                baseCount = 0;
+            }
 
-            // 3. geometry for the strokes drawn this frame, packed into one buffer
+            // 3. geometry for the strokes drawn this frame, packed into one buffer, and what
+            // the card needs of each shape (so it never reads a shape a brush is changing)
+            int slot = vertsSlot;
+            vertsSlot ^= 1;
+            verts = vertsPool[slot];
             verts.clear();
             Geo[] frameGeo = new Geo[nAll];
-            int[] offs = new int[nAll];
+            Plan p = new Plan();
+            p.offs = new int[nAll];
+            p.fan = new int[nAll];
+            p.blend = new int[nAll];
+            p.flags = new byte[nAll];
+            p.paint = new Paint[nAll];
+            p.mirror = new AffineTransform[nAll][];
             int at = 0;
             prepare(shapes, from, nAll, frameGeo);
             for (int i = from; i < nAll; i++) {
                 Geo g = frameGeo[i];
-                offs[i] = at;
+                p.offs[i] = at;
                 if (g != null) {
                     put(g.data, g.count * 2);
                     at += g.count;
+                    if (g.fanCount > 0) {
+                        AlcShape s = shapes.get(i);
+                        p.flags[i] = (byte) (F_DRAW | (g.band ? F_BAND : 0) | (g.evenOdd ? F_EVENODD : 0) | (g.convex ? F_CONVEX : 0));
+                        p.fan[i] = g.fanCount;
+                        p.blend[i] = s.blend;
+                        p.paint[i] = s.getPaint();
+                        AffineTransform[] mt = s.mirror;
+                        if (mt != null) {
+                            AffineTransform[] copy = new AffineTransform[mt.length];
+                            for (int k = 0; k < mt.length; k++) {
+                                copy[k] = new AffineTransform(mt[k]);
+                            }
+                            p.mirror[i] = copy;
+                        }
+                    }
                 }
             }
-            int quadAt = at;
+            p.quadAt = at;
             put(QUAD, 12);
             verts.flip();
+            vertsPool[slot] = verts;   // (put may have grown it)
+            p.verts = verts;
+            p.w = w;
+            p.h = h;
+            p.n = n;
+            p.nAll = nAll;
+            p.from = from;
+            p.t = t;
+            p.rebuild = rebuild;
+            p.transparentOut = transparentOut;
+            p.transparent = transparent;
+            p.smoothing = canvas.smoothing;
+            p.bg = bg;
+            p.bgImage = bgImage;
+            p.bgAt = bgAt;
+            p.layerImage = layerImage;
+            p.rs = rs;
+            p.fx = fx;
+            tGeo = (tGeo * 7 + (System.nanoTime() - t0)) / 8;
+            cachedShapes = baseCount;
+            return p;
+        }
+
+        /**
+         * Step 2 of a frame (card thread): draw the plan and copy the picture into pixels.
+         * @param direct copy straight into pixels now (else through the pixel buffers, one frame late)
+         */
+        boolean draw(Plan p, int[] pixels, boolean direct) {
             long t1 = System.nanoTime();
+            int w = p.w, h = p.h, n = p.n, nAll = p.nAll, from = p.from, t = p.t, quadAt = p.quadAt;
+            boolean transparent = p.transparent, transparentOut = p.transparentOut;
+            Color bg = p.bg;
+            float rs = p.rs;
+            ensureTargets(w, h);
+            frameTex.clear();
+            glUseProgram(program);
+            glBindVertexArray(vao);
             glBindBuffer(GL_ARRAY_BUFFER, vbo);
-            glBufferData(GL_ARRAY_BUFFER, verts, GL_STREAM_DRAW);
+            glEnable(GL_STENCIL_TEST);
+            lastMatrixValid = false;
+            glBufferData(GL_ARRAY_BUFFER, p.verts, GL_STREAM_DRAW);
 
             glViewport(0, 0, w, h);
             glUseProgram(program);
@@ -678,7 +910,7 @@ public final class AlcGpu implements AlcConstants {
             glDisable(GL_CULL_FACE);
             glEnable(GL_BLEND);
             glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
-            if (canvas.smoothing && fbSamples > 1) {
+            if (p.smoothing && fbSamples > 1) {
                 glEnable(GL_MULTISAMPLE);
             } else {
                 glDisable(GL_MULTISAMPLE);
@@ -687,34 +919,22 @@ public final class AlcGpu implements AlcConstants {
             if (t > 0) {
                 // 4a. bring the base up to date, then start the frame from it
                 glBindFramebuffer(GL_FRAMEBUFFER, baseFbo);
-                if (rebuild) {
+                if (p.rebuild) {
                     glClear(GL_COLOR_BUFFER_BIT | GL_STENCIL_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
                 } else {
                     glClear(GL_STENCIL_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
                 }
-                drawRange(shapes, frameGeo, offs, from, t, rs);
+                drawRange(p, from, t);
                 glBindFramebuffer(GL_READ_FRAMEBUFFER, baseFbo);
                 glBindFramebuffer(GL_DRAW_FRAMEBUFFER, msFbo);
                 glBlitFramebuffer(0, 0, w, h, 0, 0, w, h, GL_COLOR_BUFFER_BIT, GL_NEAREST);
                 glBindFramebuffer(GL_FRAMEBUFFER, msFbo);
-                if (baseShapes.length < t) {
-                    baseShapes = new AlcShape[t + 256];
-                    baseChanges = new int[t + 256];
-                }
-                for (int i = 0; i < t; i++) {
-                    baseShapes[i] = shapes.get(i);
-                    baseChanges[i] = shapes.get(i).changes;
-                }
-                for (int i = t; i < baseCount; i++) {
-                    baseShapes[i] = null;
-                }
-                baseCount = t;
             } else {
                 // 4b. no base: clear to the background
                 glBindFramebuffer(GL_FRAMEBUFFER, msFbo);
                 glClear(GL_COLOR_BUFFER_BIT | GL_STENCIL_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
-                java.util.Arrays.fill(baseShapes, null);
-                baseCount = 0;
+                Image layerImage = p.layerImage;
+                Point bgAt = p.bgAt;
                 if (layerImage != null) {
                     Tex tx = texture(layerImage);
                     if (tx != null) {
@@ -733,30 +953,33 @@ public final class AlcGpu implements AlcConstants {
             }
 
             // 5. the strokes still changing, in order
-            drawRange(shapes, frameGeo, offs, t, n, rs);
+            drawRange(p, t, n);
 
             // 6. resolve the smoothing and copy into the canvas image
             long t2 = System.nanoTime();
-            if (fx == null) {
+            if (p.fx == null) {
                 glBindFramebuffer(GL_READ_FRAMEBUFFER, msFbo);
                 glBindFramebuffer(GL_DRAW_FRAMEBUFFER, outFbo);
                 glBlitFramebuffer(0, 0, w, h, 0, 0, w, h, GL_COLOR_BUFFER_BIT, GL_NEAREST);
             } else {
-                effects(fx, w, h, transparentOut, bg, bgImage, bgAt, rs, quadAt);
+                effects(p.fx, w, h, transparentOut, bg, p.bgImage, p.bgAt, rs, quadAt);
                 if (n < nAll) {
-                    crisp(shapes, frameGeo, offs, n, nAll, w, h, rs, canvas.smoothing);
+                    crisp(p, n, nAll, w, h, rs, p.smoothing);
                 }
             }
             glBindFramebuffer(GL_READ_FRAMEBUFFER, outFbo);
             glPixelStorei(GL_PACK_ALIGNMENT, 4);
-            readBack(w, h, pixels);
+            if (direct) {
+                glReadPixels(0, 0, w, h, GL_BGRA, GL_UNSIGNED_INT_8_8_8_8_REV, pixels);
+                pending = false;
+            } else {
+                readBack(w, h, pixels);
+            }
             glBindFramebuffer(GL_FRAMEBUFFER, 0);
             sweepTextures();
             long t3 = System.nanoTime();
-            tGeo = (tGeo * 7 + (t1 - t0)) / 8;
             tDraw = (tDraw * 7 + (t2 - t1)) / 8;
             tRead = (tRead * 7 + (t3 - t2)) / 8;
-            cachedShapes = baseCount;
             timing = String.format("%.1f ms shapes, %.1f ms drawing, %.1f ms copy back", tGeo / 1e6, tDraw / 1e6, tRead / 1e6);
             return true;
         }
@@ -981,7 +1204,7 @@ public final class AlcGpu implements AlcConstants {
         }
 
         /** Strokes of brushes that skip the effects: drawn on their own, then laid on top, sharp */
-        private void crisp(List<AlcShape> shapes, Geo[] frameGeo, int[] offs, int from, int to, int w, int h, float rs, boolean smooth) {
+        private void crisp(Plan p, int from, int to, int w, int h, float rs, boolean smooth) {
             glBindFramebuffer(GL_FRAMEBUFFER, msFbo);
             glViewport(0, 0, w, h);
             glUseProgram(program);
@@ -998,7 +1221,7 @@ public final class AlcGpu implements AlcConstants {
             if (smooth && fbSamples > 1) {
                 glEnable(GL_MULTISAMPLE);
             }
-            drawRange(shapes, frameGeo, offs, from, to, rs);
+            drawRange(p, from, to);
             glBindFramebuffer(GL_READ_FRAMEBUFFER, msFbo);
             glBindFramebuffer(GL_DRAW_FRAMEBUFFER, layerT[1]);
             glBlitFramebuffer(0, 0, w, h, 0, 0, w, h, GL_COLOR_BUFFER_BIT, GL_NEAREST);
@@ -1258,17 +1481,17 @@ public final class AlcGpu implements AlcConstants {
             glBindBuffer(GL_ARRAY_BUFFER, vbo);
         }
 
-        private void batchAdd(Geo g, Color c) {
-            int floats = g.fanCount * 6;
+        private void batchAdd(FloatBuffer v, int off, int fanCount, Color c) {
+            int floats = fanCount * 6;
             if (batch.remaining() < floats) {
                 batch = MemoryUtil.memRealloc(batch, Math.max(batch.capacity() * 2, batch.position() + floats + 1024));
             }
             float a = c.getAlpha() / 255f, r = c.getRed() / 255f * a, gr = c.getGreen() / 255f * a, b = c.getBlue() / 255f * a;
-            float[] d = g.data;
-            for (int v = 0; v < g.fanCount; v++) {
-                batch.put(d[v * 2]).put(d[v * 2 + 1]).put(r).put(gr).put(b).put(a);
+            int at = off * 2;
+            for (int k = 0; k < fanCount; k++, at += 2) {
+                batch.put(v.get(at)).put(v.get(at + 1)).put(r).put(gr).put(b).put(a);
             }
-            batchVerts += g.fanCount;
+            batchVerts += fanCount;
         }
 
         private void batchFlush() {
@@ -1296,10 +1519,11 @@ public final class AlcGpu implements AlcConstants {
 
         private boolean lastMatrixValid;
 
-        private void drawRange(List<AlcShape> shapes, Geo[] frameGeo, int[] offs, int from, int to, float rs) {
+        private void drawRange(Plan p, int from, int to) {
             if (from >= to) {
                 return;
             }
+            float rs = p.rs;
             ensureBatch();
             batch.clear();
             batchVerts = 0;
@@ -1312,19 +1536,19 @@ public final class AlcGpu implements AlcConstants {
             AffineTransform base = new AffineTransform();
             int curBlend = AlcConstants.BLEND_NORMAL;
             for (int i = from; i < to; i++) {
-                Geo g = frameGeo[i];
-                if (g == null || g.fanCount == 0) {
+                int f = p.flags[i];
+                if ((f & F_DRAW) == 0) {
                     continue;
                 }
-                AlcShape s = shapes.get(i);
-                if (s.blend != curBlend) {
+                if (p.blend[i] != curBlend) {
                     batchFlush();
-                    curBlend = s.blend;
+                    curBlend = p.blend[i];
                     blendFunc(curBlend);
                 }
-                Paint paint = s.getPaint();
-                if (g.convex && !g.band && s.mirror == null && paint instanceof Color) {
-                    batchAdd(g, (Color) paint);
+                Paint paint = p.paint[i];
+                AffineTransform[] mirror = p.mirror[i];
+                if ((f & F_CONVEX) != 0 && (f & F_BAND) == 0 && mirror == null && paint instanceof Color) {
+                    batchAdd(p.verts, p.offs[i], p.fan[i], (Color) paint);
                     continue;
                 }
                 batchFlush();
@@ -1332,13 +1556,12 @@ public final class AlcGpu implements AlcConstants {
                     continue;
                 }
                 base.setToScale(rs, rs);
-                drawGeo(g, offs[i], base);
-                AffineTransform[] mirror = s.mirror;
+                drawGeo(f, p.fan[i], p.offs[i], base);
                 if (mirror != null) {
                     for (AffineTransform mt : mirror) {
                         tmp.setToScale(rs, rs);
                         tmp.concatenate(mt);
-                        drawGeo(g, offs[i], tmp);
+                        drawGeo(f, p.fan[i], p.offs[i], tmp);
                     }
                 }
             }
@@ -1373,31 +1596,31 @@ public final class AlcGpu implements AlcConstants {
          * Strokes: mark the band's triangles once in the stencil, then colour exactly those
          * pixels (each once, however the triangles overlap) - no work outside the line.
          */
-        private void drawGeo(Geo g, int off, AffineTransform t) {
+        private void drawGeo(int flags, int fanCount, int off, AffineTransform t) {
             setMatrix(t);
             glColorMask(false, false, false, false);
-            if (g.band) {
+            if ((flags & F_BAND) != 0) {
                 glStencilFunc(GL_ALWAYS, 1, 0xFF);
                 glStencilOp(GL_KEEP, GL_KEEP, GL_REPLACE);
-                glDrawArrays(GL_TRIANGLES, off, g.fanCount);
+                glDrawArrays(GL_TRIANGLES, off, fanCount);
                 glColorMask(true, true, true, true);
                 glStencilFunc(GL_EQUAL, 1, 0xFF);
                 glStencilOp(GL_ZERO, GL_ZERO, GL_ZERO);
-                glDrawArrays(GL_TRIANGLES, off, g.fanCount);
+                glDrawArrays(GL_TRIANGLES, off, fanCount);
                 return;
             }
             glStencilFunc(GL_ALWAYS, 0, 0xFF);
-            if (g.evenOdd) {
+            if ((flags & F_EVENODD) != 0) {
                 glStencilOp(GL_KEEP, GL_KEEP, GL_INVERT);
             } else {
                 glStencilOpSeparate(GL_FRONT, GL_KEEP, GL_KEEP, GL_INCR_WRAP);
                 glStencilOpSeparate(GL_BACK, GL_KEEP, GL_KEEP, GL_DECR_WRAP);
             }
-            glDrawArrays(GL_TRIANGLES, off, g.fanCount);
+            glDrawArrays(GL_TRIANGLES, off, fanCount);
             glColorMask(true, true, true, true);
             glStencilFunc(GL_NOTEQUAL, 0, 0xFF);
             glStencilOp(GL_ZERO, GL_ZERO, GL_ZERO);
-            glDrawArrays(GL_TRIANGLES, off + g.fanCount, 6);
+            glDrawArrays(GL_TRIANGLES, off + fanCount, 6);
         }
 
         private void setMatrix(AffineTransform t) {
