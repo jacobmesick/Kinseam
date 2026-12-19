@@ -103,9 +103,120 @@ public class AlcShape implements AlcConstants, Cloneable, Serializable {
         return mirror;
     }
 
+    /** Kinseam Motion: how far Motion has carried this stroke while a brush animated it.
+     *  Drawn on top of the path (the brush keeps its own coordinates); null for none.
+     *  Never changed in place: setCarry hands over a new transform each time. */
+    private transient volatile AffineTransform carry;
+    /** Kinseam Motion (Tunnel fog): how much of this stroke shows, 0 to 1 */
+    private transient volatile float fade = 1f;
+    /** drawPath() cache: the carried path and what it was made from */
+    private static final class Carried {
+
+        final GeneralPath from, out;
+        final AffineTransform carry;
+        final int changes;
+        final Point2D end;
+
+        Carried(GeneralPath from, AffineTransform carry, int changes, Point2D end, GeneralPath out) {
+            this.from = from;
+            this.carry = carry;
+            this.changes = changes;
+            this.end = end;
+            this.out = out;
+        }
+    }
+    private transient volatile Carried carried;
+    /** getPaint() cache for a faded colour or gradient */
+    private transient volatile Object[] faded;
+
+    /** Kinseam Motion: the move Motion has carried this stroke by (null for none) */
+    AffineTransform getCarry() {
+        return carry;
+    }
+
+    /** Kinseam Motion: draw this stroke moved by t (null to stop). Keep t: don't change it later. */
+    void setCarry(AffineTransform t) {
+        if (t != null && t.isIdentity()) {
+            t = null;
+        }
+        if (t != carry) {
+            carry = t;
+            changes++;
+        }
+    }
+
+    /** Kinseam Motion: the outline as drawn - the path, moved by the carry if there is one */
+    GeneralPath drawPath() {
+        AffineTransform t = carry;
+        GeneralPath p = path;
+        if (t == null || p == null) {
+            return p;
+        }
+        Point2D end = p.getCurrentPoint();
+        Carried c = carried;
+        if (c != null && c.from == p && c.carry == t && c.changes == changes
+                && (end == null ? c.end == null : end.equals(c.end))) {
+            return c.out;
+        }
+        GeneralPath out = new GeneralPath(p);
+        out.transform(t);
+        carried = new Carried(p, t, changes, end, out);
+        return out;
+    }
+
+    /** Kinseam Motion: move the path (and spine and gradient) by the carry for good, and drop it */
+    void bakeCarry() {
+        AffineTransform t = carry;
+        if (t == null) {
+            return;
+        }
+        if (path != null) {
+            path.transform(t);
+        }
+        if (spine != null) {
+            for (Point2D.Float q : spine) {
+                t.transform(q, q);
+            }
+        }
+        if (gradientPaint != null) {
+            GradientPaint gp = gradientPaint;
+            Point2D a = t.transform(gp.getPoint1(), null), b = t.transform(gp.getPoint2(), null);
+            gradientPaint = new GradientPaint((float) a.getX(), (float) a.getY(), gp.getColor1(),
+                    (float) b.getX(), (float) b.getY(), gp.getColor2(), gp.isCyclic());
+        }
+        carry = null;
+        carried = null;
+        dots = null;
+        changes++;
+    }
+
+    /** Kinseam Motion (Tunnel fog): how much of this stroke shows, 0 to 1 */
+    float getFade() {
+        return fade;
+    }
+
+    /** Kinseam Motion (Tunnel fog): show this much of the stroke, 0 to 1 */
+    void setFade(float f) {
+        f = f != f ? 1f : Math.max(0f, Math.min(1f, f));
+        if (f != fade) {
+            fade = f;
+            changes++;
+        }
+    }
+
+    /** Kinseam: the alpha the stroke is drawn with (its own, times the fog's fade) */
+    int drawAlpha() {
+        float f = fade;
+        return f >= 1f ? alpha : Math.round(alpha * f);
+    }
+
+    private static Color fadeColor(Color c, float f) {
+        return new Color(c.getRed(), c.getGreen(), c.getBlue(), Math.round(c.getAlpha() * f));
+    }
+
     /** Kinseam: the area this stroke paints, line width and any mirrored copies included */
     Rectangle2D drawBounds() {
-        Rectangle2D b = path.getBounds2D();
+        Rectangle2D b = drawPath().getBounds2D();
         double pad = (style == STYLE_STROKE ? lineWidth : 0) + 2;
         b = new Rectangle2D.Double(b.getX() - pad, b.getY() - pad, b.getWidth() + 2 * pad, b.getHeight() + 2 * pad);
         AffineTransform[] m = mirror;
@@ -671,11 +782,26 @@ public class AlcShape implements AlcConstants, Cloneable, Serializable {
         if (this.texturePaint != null) {
             return this.texturePaint;
         }
-        if (this.gradientPaint != null) {
-            return this.gradientPaint;
-        } else {
-            return this.color;
+        Paint p = this.gradientPaint != null ? this.gradientPaint : this.color;
+        float f = fade;
+        if (f >= 1f || p == null) {
+            return p;
         }
+        // Kinseam Motion: the fog fades the colour or gradient (cached while nothing changes)
+        Object[] c = faded;
+        if (c != null && c[0] == p && ((Float) c[1]).floatValue() == f) {
+            return (Paint) c[2];
+        }
+        Paint out;
+        if (p instanceof GradientPaint) {
+            GradientPaint gp = (GradientPaint) p;
+            out = new GradientPaint(gp.getPoint1(), fadeColor(gp.getColor1(), f), gp.getPoint2(),
+                    fadeColor(gp.getColor2(), f), gp.isCyclic());
+        } else {
+            out = fadeColor((Color) p, f);
+        }
+        faded = new Object[]{p, Float.valueOf(f), out};
+        return out;
     }
 
     /** Kinseam: the blend mode (AlcConstants.BLEND_*) */

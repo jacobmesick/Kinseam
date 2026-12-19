@@ -268,6 +268,21 @@ public final class AlcCanvasStore {
         }
     }
 
+    /** The outline a snapshot keeps for s: where it rests (a stroke moving with the audio
+     *  reactions is saved where it rests), moved by any Motion carry; a copy, or null */
+    static GeneralPath savedPath(AlcShape s) {
+        GeneralPath rest = AlcReactions.get().restingPath(s);
+        if (rest == null) {
+            return null;
+        }
+        GeneralPath out = new GeneralPath(rest);
+        java.awt.geom.AffineTransform t = s.getCarry();
+        if (t != null) {
+            out.transform(t);
+        }
+        return out;
+    }
+
     private static Snapshot snapshot() throws IOException {
         List<AlcShape> shapes = new ArrayList<AlcShape>(Alchemy.canvas.shapes);
         // which stroke each shape belongs to
@@ -302,8 +317,7 @@ public final class AlcCanvasStore {
             sn.grad[i] = s.getGradientPaint();
             // copying an outline is one array copy; reading it out point by point waits till later
             // (a stroke moving with the audio reactions is saved where it rests)
-            GeneralPath rest = AlcReactions.get().restingPath(s);
-            sn.path[i] = rest == null ? null : new GeneralPath(rest);
+            sn.path[i] = savedPath(s);
             sn.brush[i] = s.brush;
             sn.blend[i] = (byte) s.blend;
             java.awt.geom.AffineTransform[] m = s.mirror;

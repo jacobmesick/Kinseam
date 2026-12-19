@@ -3032,6 +3032,8 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
                 for (int i = from; i < to; i++) {
                     AlcShape currentShape = (AlcShape) list.get(i);
                     Paint paint = currentShape.getPaint();
+                    // Kinseam Motion: drawn where any carry puts it
+                    java.awt.geom.GeneralPath drawn = currentShape.drawPath();
                     // Kinseam blend modes (the PDF gets its own blend state instead)
                     java.awt.Composite savedComposite = null;
                     boolean pdfBlend = false;
@@ -3052,10 +3054,10 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
 
                         // If this shape is a gradient and we are making a PDF
                         if (paint instanceof GradientPaint && cb != null) {
-                            drawTransparentGradient(cb, g2, (GradientPaint) paint, currentShape.path, false);
+                            drawTransparentGradient(cb, g2, (GradientPaint) paint, drawn, false);
                         } else {
                             g2.setPaint(paint);
-                            g2.draw(currentShape.path);
+                            g2.draw(drawn);
                         }
 
                     // SOLID
@@ -3063,10 +3065,10 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
 
                         // If this shape is a gradient and we are making a PDF
                         if (paint instanceof GradientPaint && cb != null) {
-                            drawTransparentGradient(cb, g2, (GradientPaint) paint, currentShape.path, true);
+                            drawTransparentGradient(cb, g2, (GradientPaint) paint, drawn, true);
                         } else {
                             g2.setPaint(paint);
-                            g2.fill(currentShape.path);
+                            g2.fill(drawn);
                         }
 
 
@@ -3078,9 +3080,9 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
                             g2.transform(t);
                             g2.setPaint(paint);
                             if (currentShape.style == STYLE_STROKE) {
-                                g2.draw(currentShape.path);
+                                g2.draw(drawn);
                             } else {
-                                g2.fill(currentShape.path);
+                                g2.fill(drawn);
                             }
                             g2.setTransform(saved);
                         }

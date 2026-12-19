@@ -197,12 +197,13 @@ public final class AlcOutline {
                     // a faint dark halo, then a thin cyan line: reads as a guide, not as part of the picture
                     int alpha = Math.round((pass == 0 ? 90 : 190) * f);
                     g2.setColor(pass == 0 ? new Color(0, 0, 0, alpha) : new Color(80, 230, 255, alpha));
-                    g2.draw(s.path);
+                    java.awt.geom.GeneralPath drawn = s.drawPath();   // Kinseam Motion: where any carry puts it
+                    g2.draw(drawn);
                     if (s.mirror != null) {
                         AffineTransform saved = g2.getTransform();
                         for (AffineTransform t : s.mirror) {
                             g2.transform(t);
-                            g2.draw(s.path);
+                            g2.draw(drawn);
                             g2.setTransform(saved);
                         }
                     }

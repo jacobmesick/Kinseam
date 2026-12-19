@@ -157,7 +157,9 @@ public final class AlcDotSprites {
         } else {
             return false;
         }
-        int alpha = s.alpha;
+        int alpha = s.drawAlpha();   // Kinseam Motion: the stroke's alpha, faded by any fog
+        // Kinseam Motion: dots are stamped where any carry puts them
+        AffineTransform carry = s.getCarry();
         // translucent dots that may overlap must keep the path's "overlaps merge" look
         if (alpha < 255 && d.mayOverlap) {
             return false;
@@ -175,14 +177,34 @@ public final class AlcDotSprites {
             g.setTransform(new AffineTransform());
         }
         try {
-            stamp(g, rgb, d, dev);
+            AffineTransform main = dev;
+            if (carry != null) {
+                main = dev != null ? new AffineTransform(dev) : new AffineTransform();
+                main.concatenate(carry);
+            }
+            if (!stamp(g, rgb, d, main)) {
+                // a turned star: draw the carried outline instead
+                Composite c = g.getComposite();
+                if (saved != null) {
+                    g.setComposite(saved);
+                }
+                g.setPaint(s.getPaint());
+                AffineTransform saved2 = g.getTransform();
+                g.setTransform(t);
+                g.fill(s.drawPath());
+                g.setTransform(saved2);
+                g.setComposite(c);
+            }
             AffineTransform[] m = s.mirror;
             if (m != null) {
                 for (AffineTransform mt0 : m) {
                     AffineTransform mt = mt0;
-                    if (dev != null) {
-                        mt = new AffineTransform(dev);
+                    if (dev != null || carry != null) {
+                        mt = dev != null ? new AffineTransform(dev) : new AffineTransform();
                         mt.concatenate(mt0);
+                        if (carry != null) {
+                            mt.concatenate(carry);
+                        }
                     }
                     if (!stamp(g, rgb, d, mt)) {
                         // a turned star: draw this copy as a path, exactly as before
@@ -194,7 +216,7 @@ public final class AlcDotSprites {
                         AffineTransform saved2 = g.getTransform();
                         g.setTransform(t);
                         g.transform(mt0);
-                        g.fill(s.path);
+                        g.fill(s.drawPath());
                         g.setTransform(saved2);
                         g.setComposite(c);
                     }

@@ -1716,15 +1716,17 @@ public final class AlcGpu implements AlcConstants {
                     geos.put(s, g);
                 }
                 out[i] = g;
-                Point2D cur = s.path.getCurrentPoint();
+                // Kinseam Motion: the outline as drawn (moved by any carry)
+                java.awt.geom.GeneralPath dp = s.drawPath();
+                Point2D cur = dp.getCurrentPoint();
                 float cx = cur == null ? Float.NaN : (float) cur.getX();
                 float cy = cur == null ? Float.NaN : (float) cur.getY();
-                if (g.changes == s.changes && g.path == s.path && g.style == s.style
+                if (g.changes == s.changes && g.path == dp && g.style == s.style
                         && g.lineWidth == s.lineWidth && same(g.cx, cx) && same(g.cy, cy)) {
                     continue;
                 }
                 g.changes = s.changes;
-                g.path = s.path;
+                g.path = dp;
                 g.style = s.style;
                 g.lineWidth = s.lineWidth;
                 g.cx = cx;

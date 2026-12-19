@@ -452,11 +452,12 @@ public final class AlcParallel implements AlcConstants {
     /** The path (and its mirrored copies) with the Graphics' current composite */
     private static void drawPlain(Graphics2D g, AlcShape s) {
         g.setPaint(s.getPaint());
+        java.awt.geom.GeneralPath path = s.drawPath();   // Kinseam Motion: where any carry puts it
         if (s.style == STYLE_STROKE) {
             g.setStroke(new BasicStroke(s.lineWidth, BasicStroke.CAP_ROUND, BasicStroke.JOIN_BEVEL));
-            g.draw(s.path);
+            g.draw(path);
         } else {
-            g.fill(s.path);
+            g.fill(path);
         }
         // Kinseam Live Mirror: the same stroke again through each mirror transform
         java.awt.geom.AffineTransform[] m = s.mirror;
@@ -465,9 +466,9 @@ public final class AlcParallel implements AlcConstants {
             for (java.awt.geom.AffineTransform t : m) {
                 g.transform(t);
                 if (s.style == STYLE_STROKE) {
-                    g.draw(s.path);
+                    g.draw(path);
                 } else {
-                    g.fill(s.path);
+                    g.fill(path);
                 }
                 g.setTransform(saved);
             }
