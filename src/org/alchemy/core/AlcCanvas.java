@@ -826,6 +826,9 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
         createShapes.clear();
         affectShapes.clear();
         guideShapes.clear();
+        // Kinseam: the graphics card shows its last finished frame while it draws the next -
+        // after Clear that frame still has the old strokes, so it must not be shown
+        AlcGpu.forgetFrame();
 
         this.canvasImage = null;
         frameSerial++;

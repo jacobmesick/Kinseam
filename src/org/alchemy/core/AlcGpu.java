@@ -337,6 +337,17 @@ public final class AlcGpu implements AlcConstants {
         return ok;
     }
 
+    /**
+     * The canvas was cleared: the frame the card finished last (and the one it is drawing) still
+     * holds the old strokes, and showing it would flash them back for a frame. Draw the next one fresh.
+     */
+    static void forgetFrame() {
+        dropInFlight();
+        stagingValid = false;
+        lastBuff = null;
+        syncNext = true;   // and copy that next one back straight away, not a frame late
+    }
+
     /** A frame drawn on the processor (or none): what the card was drawing is no longer wanted */
     private static void dropInFlight() {
         Future<Boolean> f = inFlight;
