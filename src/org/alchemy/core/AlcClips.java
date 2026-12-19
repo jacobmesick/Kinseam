@@ -336,6 +336,7 @@ public final class AlcClips {
         sizePct = Math.max(10, Math.min(100, sizePct));
         speed = Math.max(1, Math.min(INSTANT, speed));
         AlcCanvas c = Alchemy.canvas;
+        AlcSongs.get().clip(clip.name, x / Math.max(1, c.getWidth()), y / Math.max(1, c.getHeight()), sizePct, speed);
         // the oldest ones stop animating (their strokes stay)
         int animating = 0;
         for (AlcClipRun r : runs) {

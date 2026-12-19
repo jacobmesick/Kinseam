@@ -599,6 +599,34 @@ public final class AlcSongs {
         add('N', name, bars, switchAt, onBar ? 1 : 0);
     }
 
+    /** Kinseam Clips: a clip fired (x, y fractions of the canvas, size %, speed 1-16 or instant) */
+    static final char CLIP = 'Q';
+
+    static String clipActText(String name, int speed) {
+        return speed + "|" + name;
+    }
+
+    /** {speed (Integer), name} from a clip action's text */
+    static Object[] parseClipAct(String a) {
+        int bar = a.indexOf('|');
+        int speed = 2;
+        try {
+            speed = Integer.parseInt(a.substring(0, Math.max(0, bar)).trim());
+        } catch (Exception ignore) {
+        }
+        return new Object[]{speed, bar >= 0 ? a.substring(bar + 1) : a};
+    }
+
+    void clip(String name, float fx, float fy, int size, int speed) {
+        if (feeding) {
+            return;   // a song's own clip, playing back
+        }
+        add(CLIP, clipActText(name, speed), fx, fy, size);
+    }
+
+    /** Clips a song asked for that aren't there (said once per song) */
+    private final java.util.Set<String> missingClips = new java.util.HashSet<String>();
+
     // ------------------------------------------------------------ playback
 
     /** Get ready to play: starts at once, on the first sound, or on its OSC trigger */
@@ -1103,6 +1131,33 @@ public final class AlcSongs {
             case 'F':
                 AlcLive.get().freeze();
                 break;
+            case CLIP: {
+                Object[] q = parseClipAct(a.a);
+                float fx = a.x, fy = a.y;
+                int cw = c.getWidth(), ch = c.getHeight();
+                float px, py;
+                if (keepShape && playing.canvasW > 0 && playing.canvasH > 0) {
+                    float k = Math.min(cw / (float) playing.canvasW, ch / (float) playing.canvasH);
+                    px = (cw - playing.canvasW * k) / 2 + fx * playing.canvasW * k;
+                    py = (ch - playing.canvasH * k) / 2 + fy * playing.canvasH * k;
+                } else {
+                    px = fx * cw;
+                    py = fy * ch;
+                }
+                String name = (String) q[1];
+                try {
+                    feeding = true;   // not recorded again (an overdub keeps the song's own)
+                    AlcClips.get().fire(name, px, py, Math.round(a.p), seeking ? AlcClips.INSTANT : (Integer) q[0]);
+                } catch (Exception ex) {
+                    if (missingClips.add(name)) {
+                        System.err.println("Kinseam Songs: clip " + name + " is missing - skipped");
+                        AlcMidiMap.toast(Alchemy.window.getContentPane(), "Song: clip \"" + name + "\" is missing - skipped");
+                    }
+                } finally {
+                    feeding = false;
+                }
+                break;
+            }
             case 'N':
                 try {
                     if (seeking) {
