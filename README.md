@@ -24,9 +24,9 @@ updating, uninstalling and troubleshooting are in [INSTALL.md](INSTALL.md).
 
 ## Install (Mac)
 
-Download **Kinseam-*version*-mac-apple-silicon.dmg** (M1 and later) or **-mac-intel.dmg** from the
-[Releases page](https://github.com/jacobmesick/Kinseam/releases), open it and drag **Kinseam** onto
-Applications. It includes Java. It sends to Resolume over **Syphon**. Needs macOS 12 or newer.
+Download **Kinseam-*version*-mac-apple-silicon** (M1 and later) or **-mac-intel** (a `.dmg`, or a
+`.zip` with the same app inside) from the [Releases page](https://github.com/jacobmesick/Kinseam/releases),
+open it and drag **Kinseam** onto Applications. It includes Java. It sends to Resolume over **Syphon**. Needs macOS 12 or newer.
 First-open steps are in [INSTALL.md](INSTALL.md#installing-kinseam-on-a-mac).
 
 ## New to Kinseam?
@@ -239,17 +239,10 @@ Alchemy is an open drawing project aimed at exploring how we can sketch, draw, a
 
 ## Installation
 
-### Download
-Applications releases can be found in the [releases folder](releases).
-We support Windows, Mac OSX, and Linux. Alchemy requires the Java Runtime Environment version 1.5 or above.
-
-### Install
-Firstly delete your old version of Alchemy, by moving the Alchemy folder to the trash.
-Then simply copy the Alchemy folder to wherever you keep your applications.
-
-Windows users please make sure the path to Alchemy does not contain any non-standard characters such as the exclamation mark (!), this has been known to cause problems launching the application. If your user name has non-standard characters, try putting Alchemy directly into the root directory.
-
-The 'modules' (and the 'lib' folder on Windows) folder must remain together with the application. Individual modules can be removed if not required, however be sure to not mix older modules with newer versions or vice versa.
+*Kept for history. To install **Kinseam**, use the
+[newest release](https://github.com/jacobmesick/Kinseam/releases/latest) and the steps at the top of
+this README (or [INSTALL.md](INSTALL.md)). The [releases folder](releases) holds the original Alchemy
+downloads (Alchemy 001-007) from before Kinseam, not Kinseam itself.*
 
 ### Documentation
 Alchemy is now documented exclusively using the [Floss Manuals](http://en.flossmanuals.net/Alchemy). For a detailed and visual look at how to use Alchemy, including screenshots, example drawings, and full installation instructions:
