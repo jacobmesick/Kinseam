@@ -200,13 +200,33 @@ The [README](../README.md#what-kinseam-adds-to-alchemy) describes every one, and
 - **Settings:** each brush's sliders, lists and switches are under **Properties**. Change them
   while you draw. Right-click any slider to *Learn MIDI* or *Modulate* it (chapters 6 and 9).
 - **Presets** (in the Brushes panel) save a brush's settings under a name, so you can get back to
-  a look you like.
+  a look you like. A preset also keeps the brush's music wires (see *Editing a brush* below);
+  presets saved before wires were kept leave the wires as they are.
+
+### Editing a brush
+
+Every brush has an **Edit...** button next to its name under **Properties**, and the **Brush Lab**
+button in the top toolbar (the flask, after Performance) does the same for the brush in use.
+
+- On a brush that comes with Kinseam, Edit opens the Brush Lab window on that brush's own
+  settings. Each slider has **+ wire**: pick a music source, a **depth** (how far the music pushes
+  it; negative pushes it down) and **smooth** (0 follows at once). This is the same wire as
+  *Modulate* on the slider's right-click menu. Move a wired slider and the music moves it around
+  the new place. **x** takes the wire off and the slider goes back to where you left it.
+- **Save as preset...** keeps the settings and the wires as a preset of that brush.
+- **New brush...** starts a brush of your own in the Brush Lab (below).
+- On the Brush Lab brush, or one of your own brushes, Edit opens its recipe.
 
 ### Making your own brushes: the Brush Lab
 
 Pick the **Brush Lab** brush and choose a **Recipe** (seven come built in), or press **Edit...** (also
-**Session > Brush Lab...**) to open the Brush Lab window and make your own. Keep the window open and
-draw on the canvas: every change is used by your next stroke.
+**Session > Brush Lab...** or the toolbar's **Brush Lab** button) to open the Brush Lab window and make
+your own. Keep the window open and draw on the canvas: every change is used by your next stroke.
+
+Every recipe you save is a brush of its own: it shows up at the end of the Brushes list and the
+Create menu with a small **LAB** mark, and you can pick it like any other brush (MIDI pads, Scenes
+and Claude can too). Delete or rename the recipe and the list follows. If a recipe has the same
+name as a brush that comes with Kinseam, the built-in brush keeps the name.
 
 - **Path** shapes the line before anything goes on it: **Smooth**, **Jitter** (a shake), **Wave**
   and **Wave length**, **Taper** (thin ends).

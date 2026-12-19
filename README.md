@@ -113,7 +113,9 @@ computer can connect. The installer sets it up for Claude Desktop. See [MCP.md](
     breakdown it droops a little; in silence it wilts, leaves hanging and turning brown, and comes back to
     life with the music (Colours, Size, Leaves, Flowers, Grow, Shed, Wilt)
   - **Brush Lab**: draws with a recipe you make yourself in the Brush Lab window (**Session > Brush
-    Lab...** or the brush's **Edit...**). A recipe is up to four layers of vector marks along the stroke
+    Lab...**, the toolbar's **Brush Lab** button or the brush's **Edit...**). Each saved recipe becomes
+    a brush of its own in the list; **Edit...** on any other brush opens its settings with music wires
+    and Save as preset (presets keep the wires). A recipe is up to four layers of vector marks along the stroke
     (a ribbon, 1-8 lines, dots, or stamps of any shape, including SVGs from the shapes folder), a path
     that can be smoothed, shaken, waved and tapered, and colour rules. Any setting can have two **wires**
     from the pen (pressure, speed, tilt, along the stroke), the music (bass, kick, hats, the tempo waves,

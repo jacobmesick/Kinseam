@@ -758,3 +758,21 @@ description), the time Swing spends repainting windows, repaint requests per win
 RepaintManager subclass), and pieces inside parts (the canvas picture onto the window; the card
 wait and copy). Tests: the same fixed shapes drawn with the overlap on and off give identical
 screenshots; blend.sh with GPU=1.
+
+## Brush Lab: recipe brushes and Edit on every brush (2026-12-19)
+
+- `AlcBrushEntries`: the brush list as entries (a module, or Brush Lab plus one of the artist's
+  recipes, `AlcRecipes.userNames()`). `find` prefers modules, so a recipe named like a built-in
+  brush never hides it. `select` picks the module then `AlcRecipes.setCurrent`. The Brushes panel
+  (`AlcBrushPanel.fill`), the Create menu (`AlcToolBar.refreshRecipeItems`) and MCP
+  `list_brushes`/`select_brush`/`kinseam_status` ("recipe") all use it and follow
+  `AlcRecipes.addListener`.
+- Edit: `AlcBrushLabWindow.openFor(module)`: Brush Lab shows the recipe card; any other brush
+  shows `AlcBrushEditView` (a mirror of the section's visible sliders, switches and lists; "+ wire"
+  is an `AlcModulation` binding keyed "Brush/Slider"; a drag on the mirror calls the real slider's
+  setValue, so Modulation takes it as the new home). Toolbar button "Brush Lab" (lab.png) after
+  Performance; an Edit... button in the Brushes panel's Properties.
+- Presets keep wires: `AlcPresets.saveWires/loadWires` (`wires=true`, `w:<slider>=source|depth|smooth`).
+  Old presets have no `wires` key and leave the current wires alone.
+- MCP `brush_lab` actions edit / wire / unwire / save_preset. Tests: `PresetWiresCheck`,
+  `BrushEntriesCheck`, `tools/tests/labedit.sh`.
