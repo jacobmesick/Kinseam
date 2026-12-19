@@ -161,7 +161,8 @@ public final class AlcDotSprites {
         // Kinseam Motion: dots are stamped where any carry puts them
         AffineTransform carry = s.getCarry();
         // translucent dots that may overlap must keep the path's "overlaps merge" look
-        if (alpha < 255 && d.mayOverlap) {
+        // (fog only dims an opaque stroke: its dots may still be stamped)
+        if (s.alpha < 255 && d.mayOverlap) {
             return false;
         }
         if (alpha <= 0) {

@@ -92,6 +92,13 @@ public class MotionCarryCheck implements AlcConstants {
         need(live.getCarry() == null && near(live.getPath().getBounds2D().getX(), held.getX()),
                 "15 quiet frames: baked where it was drawn: " + live.getPath().getBounds2D());
 
+        // Freeze: the brushes stop, so every carry is baked (erasers and flips see the real place)
+        m.resetTracking();
+        AlcShape fz = shape(rect(10, 10, 10, 10));
+        fz.setCarry(java.awt.geom.AffineTransform.getTranslateInstance(30, 0));
+        m.bakeAll(Arrays.asList(fz));
+        need(fz.getCarry() == null && near(fz.getPath().getBounds2D().getX(), 40), "Freeze bakes the carry");
+
         // Tunnel: off the page is gone, partly on stays
         m.style = AlcMotionMath.TUNNEL;
         m.fog = 0;

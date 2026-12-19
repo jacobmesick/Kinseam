@@ -72,6 +72,16 @@ public final class AlcMotion {
         AlcLive.get().addListener(new AlcLive.Listener() {
 
             public void freeze() {
+                // the brushes let go of their strokes: carried ones become ordinary moved shapes
+                // (once every freeze listener has run, so a brush's last redraw is baked too)
+                javax.swing.SwingUtilities.invokeLater(new Runnable() {
+
+                    public void run() {
+                        if (Alchemy.canvas != null) {
+                            bakeAll(new ArrayList<AlcShape>(Alchemy.canvas.shapes));
+                        }
+                    }
+                });
                 if (freezeStops && enabled) {
                     setEnabled(false);
                 }
@@ -189,7 +199,14 @@ public final class AlcMotion {
         c.requestRedraw();
     }
 
-    /** Forget every stroke (the next frame treats them all as still) */
+    /** Bake every carry into its stroke's path (at Freeze, when the brushes stop) */
+    void bakeAll(List<AlcShape> shapes) {
+        for (AlcShape s : shapes) {
+            s.bakeCarry();
+        }
+    }
+
+    /** Forget every stroke (the next frame treats them all as still); used by the tests */
     void resetTracking() {
         seen.clear();
     }

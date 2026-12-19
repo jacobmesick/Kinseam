@@ -151,13 +151,45 @@ public class CarryCheck implements AlcConstants {
         oc.bakeCarry();
         need(oc.ownChanges() != own, "baking moves the path: an own change");
 
-        // snapshots (undo, autosave, .kcanvas) save the carried place
+        // snapshots (undo, autosave, .kcanvas) keep the brush's own outline and the carry apart, so a
+        // brush brought back with the stroke animates on from the carried place (no jump back)
         AlcShape sn = square();
         sn.setCarry(right50);
         GeneralPath saved = AlcCanvasStore.savedPath(sn);
-        need(saved != null && near(saved.getBounds2D().getX(), 60), "snapshot saves the carried place");
-        need(near(sn.getPath().getBounds2D().getX(), 10), "snapshot does not move the live path");
-        need(near(AlcCanvasStore.savedPath(square()).getBounds2D().getX(), 10), "snapshot of a plain stroke as before");
+        need(saved != null && near(saved.getBounds2D().getX(), 10), "snapshot keeps the brush's own outline");
+        AlcShape plainSn = square();
+        java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream();
+        java.io.DataOutputStream out = new java.io.DataOutputStream(bo);
+        AlcCanvasStore.writeCarries(out, java.util.Arrays.asList(plainSn, sn));
+        out.close();
+        AlcShape back0 = square(), back1 = square();
+        AlcCanvasStore.readCarries(new java.io.DataInputStream(new java.io.ByteArrayInputStream(bo.toByteArray())),
+                new AlcShape[]{back0, back1});
+        need(back0.getCarry() == null && back1.getCarry() != null && near(back1.drawPath().getBounds2D().getX(), 60),
+                "the carry is saved and put back: " + back1.drawPath().getBounds2D());
+
+        // a gradient travels with the carry
+        AlcShape gc = square();
+        gc.setGradientPaint(new GradientPaint(10, 10, Color.RED, 20, 10, Color.BLUE));
+        gc.setCarry(right50);
+        GradientPaint cg = (GradientPaint) gc.getPaint();
+        need(near(cg.getPoint1().getX(), 60) && near(cg.getPoint2().getX(), 70), "the gradient is carried: " + cg.getPoint1());
+        need(near(gc.getGradientPaint().getPoint1().getX(), 10), "the stroke's own gradient stays the brush's");
+        gc.setFade(0.5f);
+        cg = (GradientPaint) gc.getPaint();
+        need(near(cg.getPoint1().getX(), 60) && cg.getColor1().getAlpha() < 200, "carried and faded together");
+
+        // fog keeps dots that may overlap on the fast stamped path (an opaque stroke only faded by fog)
+        AlcShape fd = new AlcShape(new GeneralPath(), Color.RED, 255, STYLE_FILL, 1);
+        GeneralPath fdp = new GeneralPath();
+        AlcDotSprites.outline(fdp, AlcDotSprites.ELLIPSE, 15, 15, 5);
+        fd.setPath(fdp);
+        fd.setDots(new float[]{15}, new float[]{15}, new float[]{5}, new byte[]{AlcDotSprites.ELLIPSE}, 1, true);
+        fd.setFade(0.5f);
+        long refusedBefore = AlcDotSprites.refused;
+        int fdA = draw(fd).getRGB(15, 15) >>> 24;
+        need(AlcDotSprites.refused == refusedBefore, "faded overlapping dots are still stamped");
+        need(Math.abs(fdA - 127) <= 3, "and drawn half see-through: " + fdA);
 
         System.out.println(fails == 0 ? "CARRY OK" : "CARRY FAILED " + fails);
         System.exit(fails == 0 ? 0 : 1);

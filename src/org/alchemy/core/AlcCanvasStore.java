@@ -43,7 +43,7 @@ import java.util.zip.GZIPOutputStream;
 public final class AlcCanvasStore {
 
     private static final int MAGIC = 0x4B43564E; // "KCVN"
-    private static final int VERSION = 5;
+    private static final int VERSION = 6;
     private static final Preferences PREFS = Preferences.userRoot().node("org/alchemy/canvasstore");
     private static final File DIR = new File(System.getProperty("user.dir", "."));
     public static final File LAST = new File(DIR, "canvas-last.kcanvas");
@@ -195,6 +195,8 @@ public final class AlcCanvasStore {
         GradientPaint[] grad;
         GeneralPath[] path;
         java.awt.geom.AffineTransform[][] mirror;
+        /** Motion's carry per stroke (null for none; carries are never changed in place) */
+        java.awt.geom.AffineTransform[] carry;
         String[] brush;
         byte[] blend;
         byte[] brushes;
@@ -263,24 +265,64 @@ public final class AlcCanvasStore {
             for (int i = 0; i < n; i++) {
                 out.writeByte(blend[i]);
             }
+            // version 6: Motion's carry (the brush's own outline is saved; the carry moves it)
+            writeCarryArray(out, carry);
             out.close();
             return bytes.toByteArray();
         }
     }
 
     /** The outline a snapshot keeps for s: where it rests (a stroke moving with the audio
-     *  reactions is saved where it rests), moved by any Motion carry; a copy, or null */
+     *  reactions is saved where it rests), in the brush's own coordinates - any Motion carry
+     *  is saved beside it (writeCarries), so a brush brought back animates on from there */
     static GeneralPath savedPath(AlcShape s) {
         GeneralPath rest = AlcReactions.get().restingPath(s);
-        if (rest == null) {
-            return null;
+        return rest == null ? null : new GeneralPath(rest);
+    }
+
+    /** Version 6 block: the strokes' Motion carries (only those that have one) */
+    static void writeCarries(DataOutputStream out, List<AlcShape> shapes) throws IOException {
+        java.awt.geom.AffineTransform[] c = new java.awt.geom.AffineTransform[shapes.size()];
+        for (int i = 0; i < c.length; i++) {
+            c[i] = shapes.get(i).getCarry();
         }
-        GeneralPath out = new GeneralPath(rest);
-        java.awt.geom.AffineTransform t = s.getCarry();
-        if (t != null) {
-            out.transform(t);
+        writeCarryArray(out, c);
+    }
+
+    private static void writeCarryArray(DataOutputStream out, java.awt.geom.AffineTransform[] c) throws IOException {
+        int k = 0;
+        for (java.awt.geom.AffineTransform t : c) {
+            if (t != null) {
+                k++;
+            }
         }
-        return out;
+        out.writeInt(k);
+        double[] mx = new double[6];
+        for (int i = 0; i < c.length; i++) {
+            if (c[i] == null) {
+                continue;
+            }
+            out.writeInt(i);
+            c[i].getMatrix(mx);
+            for (double d : mx) {
+                out.writeDouble(d);
+            }
+        }
+    }
+
+    /** Read a version 6 carry block onto the strokes read back (by index; missing ones skipped) */
+    static void readCarries(DataInputStream in, AlcShape[] byIndex) throws IOException {
+        int k = in.readInt();
+        double[] mx = new double[6];
+        for (int j = 0; j < k; j++) {
+            int idx = in.readInt();
+            for (int q = 0; q < 6; q++) {
+                mx[q] = in.readDouble();
+            }
+            if (idx >= 0 && idx < byIndex.length && byIndex[idx] != null) {
+                byIndex[idx].setCarry(new java.awt.geom.AffineTransform(mx));
+            }
+        }
     }
 
     private static Snapshot snapshot() throws IOException {
@@ -304,6 +346,7 @@ public final class AlcCanvasStore {
         sn.grad = new GradientPaint[n];
         sn.path = new GeneralPath[n];
         sn.mirror = new java.awt.geom.AffineTransform[n][];
+        sn.carry = new java.awt.geom.AffineTransform[n];
         sn.brush = new String[n];
         sn.blend = new byte[n];
         for (int i = 0; i < n; i++) {
@@ -318,6 +361,7 @@ public final class AlcCanvasStore {
             // copying an outline is one array copy; reading it out point by point waits till later
             // (a stroke moving with the audio reactions is saved where it rests)
             sn.path[i] = savedPath(s);
+            sn.carry[i] = s.getCarry();
             sn.brush[i] = s.brush;
             sn.blend[i] = (byte) s.blend;
             java.awt.geom.AffineTransform[] m = s.mirror;
@@ -668,6 +712,9 @@ public final class AlcCanvasStore {
                         byIndex[i].blend = bl;
                     }
                 }
+            }
+            if (version >= 6) {
+                readCarries(in, byIndex);
             }
             AlcLayerLimit.get().restored(strokes);
             c.redraw(true);

@@ -794,23 +794,30 @@ public class AlcShape implements AlcConstants, Cloneable, Serializable {
         }
         Paint p = this.gradientPaint != null ? this.gradientPaint : this.color;
         float f = fade;
-        if (f >= 1f || p == null) {
+        AffineTransform t = p instanceof GradientPaint ? carry : null;
+        if ((f >= 1f && t == null) || p == null) {
             return p;
         }
-        // Kinseam Motion: the fog fades the colour or gradient (cached while nothing changes)
+        // Kinseam Motion: the fog fades the colour or gradient, and a gradient moves with the
+        // carry (cached while nothing changes)
         Object[] c = faded;
-        if (c != null && c[0] == p && ((Float) c[1]).floatValue() == f) {
+        if (c != null && c[0] == p && ((Float) c[1]).floatValue() == f && c[3] == t) {
             return (Paint) c[2];
         }
         Paint out;
         if (p instanceof GradientPaint) {
             GradientPaint gp = (GradientPaint) p;
-            out = new GradientPaint(gp.getPoint1(), fadeColor(gp.getColor1(), f), gp.getPoint2(),
-                    fadeColor(gp.getColor2(), f), gp.isCyclic());
+            Point2D a = gp.getPoint1(), b = gp.getPoint2();
+            if (t != null) {
+                a = t.transform(a, null);
+                b = t.transform(b, null);
+            }
+            out = new GradientPaint(a, f >= 1f ? gp.getColor1() : fadeColor(gp.getColor1(), f), b,
+                    f >= 1f ? gp.getColor2() : fadeColor(gp.getColor2(), f), gp.isCyclic());
         } else {
             out = fadeColor((Color) p, f);
         }
-        faded = new Object[]{p, Float.valueOf(f), out};
+        faded = new Object[]{p, Float.valueOf(f), out, t};
         return out;
     }
 
