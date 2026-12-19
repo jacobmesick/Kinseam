@@ -19,7 +19,7 @@ import javax.swing.event.ChangeListener;
 /**
  * Kinseam: Motion as controls, so it can be learned on MIDI, modulated by the music and set by
  * key like any brush slider. Registered once at start-up under "Motion/...": the sliders Spin,
- * Zoom, Drift X, Drift Y, Music and Kick push; the lists Style, Breathe and Centre; the switch On;
+ * Zoom, Drift X, Drift Y, Music, Kick push and Fog (Tunnel); the lists Style, Breathe and Centre; the switch On;
  * and a pad per style (Motion/Together, Motion/Each stroke, ...) that picks the style and turns
  * Motion on. They are kept in step with the Motion options window and the MCP motion tool.
  */
@@ -28,7 +28,7 @@ final class AlcMotionControls {
     static final String MODULE = "Motion";
     private static AlcMotionControls instance;
 
-    private final AlcSubSlider spin, zoom, driftX, driftY, react, kick;
+    private final AlcSubSlider spin, zoom, driftX, driftY, react, kick, fog;
     private final AlcSubComboBox style, breathe, centre;
     private final AlcSubToggleButton on;
     private final JButton[] pads = new JButton[AlcMotionMath.STYLES.length];
@@ -110,7 +110,7 @@ final class AlcMotionControls {
     }
 
     private AlcSubSlider slider(String name) {
-        for (AlcSubSlider s : new AlcSubSlider[]{spin, zoom, driftX, driftY, react, kick}) {
+        for (AlcSubSlider s : new AlcSubSlider[]{spin, zoom, driftX, driftY, react, kick, fog}) {
             if (s.getTitle().equals(name)) {
                 return s;
             }
@@ -159,6 +159,12 @@ final class AlcMotionControls {
 
             public void set(AlcMotion m, int v) {
                 m.kick = v;
+            }
+        });
+        fog = slider("Fog", 0, 100, m.fog, new Set() {
+
+            public void set(AlcMotion m, int v) {
+                m.fog = v;
             }
         });
         style = combo("Style", AlcMotionMath.STYLES, m.style, new Set() {
@@ -278,6 +284,7 @@ final class AlcMotionControls {
             put(driftY, m.driftY);
             put(react, m.react);
             put(kick, m.kick);
+            put(fog, m.fog);
             put(style, m.style);
             put(breathe, breatheIndex(m.breathe));
             put(centre, m.centreMode);

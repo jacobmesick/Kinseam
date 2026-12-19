@@ -283,6 +283,13 @@ final class AlcSettingsWindow extends JDialog {
                 m.save();
             }
         }));
+        AlcMotionControls.learnFrom("Fog", w.slider("Fog", "", 0, 100, m.fog, new AlcSubControls.Setter() {
+
+            public void set(int v) {
+                m.fog = v;
+                m.save();
+            }
+        }));
         w.row("Pads", AlcMotionControls.padRow());
         w.check("Freeze also stops the motion (locks everything in place)", m.freezeStops, new AlcSubControls.Setter() {
 

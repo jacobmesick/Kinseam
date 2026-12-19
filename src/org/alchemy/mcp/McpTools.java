@@ -212,15 +212,18 @@ public final class McpTools {
         tool("motion", "Motion", false, false,
                 "Motion slowly moves everything already drawn. With no arguments, reports. on: true/false. "
                 + "style: Together (the whole drawing turns and zooms - a tunnel or vortex), Each stroke (each turns and grows in place), "
-                + "Scatter (strokes fly out from the centre), Whirlpool (strokes near the centre turn faster). "
+                + "Scatter (strokes fly out from the centre), Whirlpool (strokes near the centre turn faster), "
+                + "Tunnel (strokes fly out of the centre, speeding up as they come at you, and are deleted off the page; "
+                + "zoom below zero pulls them back in until they vanish). Strokes a brush is still animating move too. "
                 + "spin, zoom, drift_x, drift_y -100..100; music and kick 0..100 (how much the music and kicks speed it up); "
-                + "breathe 0 (off), 1, 2, 4 or 8 bars (the zoom eases in and out with the tempo); centre: Middle, Last stroke or Pen.",
-                "{\"on\":{\"type\":\"boolean\"},\"style\":{\"type\":\"string\",\"enum\":[\"Together\",\"Each stroke\",\"Scatter\",\"Whirlpool\"]},"
+                + "breathe 0 (off), 1, 2, 4 or 8 bars (the zoom eases in and out with the tempo); centre: Middle, Last stroke or Pen; fog 0..100 (Tunnel: strokes near the centre are dim).",
+                "{\"on\":{\"type\":\"boolean\"},\"style\":{\"type\":\"string\",\"enum\":[\"Together\",\"Each stroke\",\"Scatter\",\"Whirlpool\",\"Tunnel\"]},"
                 + "\"spin\":{\"type\":\"integer\",\"minimum\":-100,\"maximum\":100},\"zoom\":{\"type\":\"integer\",\"minimum\":-100,\"maximum\":100},"
                 + "\"drift_x\":{\"type\":\"integer\",\"minimum\":-100,\"maximum\":100},\"drift_y\":{\"type\":\"integer\",\"minimum\":-100,\"maximum\":100},"
                 + "\"music\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":100},\"kick\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":100},"
                 + "\"breathe\":{\"type\":\"integer\",\"enum\":[0,1,2,4,8]},"
-                + "\"centre\":{\"type\":\"string\",\"enum\":[\"Middle\",\"Last stroke\",\"Pen\"]}}");
+                + "\"centre\":{\"type\":\"string\",\"enum\":[\"Middle\",\"Last stroke\",\"Pen\"]},"
+                + "\"fog\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":100}}");
         tool("scenes", "Scenes", false, false,
                 "Whole looks (brush, affects, colours, their settings, Reactions, modulation, echoes and Motion) saved as files in the Scenes folder. "
                 + "list: the scenes and what's happening. save: name - the look on screen now. go: name, optional bars (0 = at once; "

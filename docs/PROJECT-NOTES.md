@@ -790,3 +790,25 @@ screenshots; blend.sh with GPU=1.
   folder page and checks again before replacing the runtime (three tries, then asks the person to
   quit Claude Desktop); the uninstaller asks too. No PowerShell: the old behaviour. Test:
   `tools/tests/installer_close.sh` (pwsh 7 on Linux; the window close path needs Windows).
+
+## Motion: Tunnel, Fog, and animated strokes that move with Motion (2026-12-19)
+
+- `AlcMotionMath.TUNNEL`: scale about the centre by `factor^(1 + 2d/R)` (d the stroke's middle from
+  the centre, R half the diagonal), plus Spin and Drift. `fog(fog, c, bounds, view)` gives the fade.
+  The settings line has an eleventh field, fog; ten-field lines read with `FOG_DEFAULT` (40).
+- Carry: `AlcShape.setCarry(t)` draws the stroke moved by t without touching its path (the brush
+  keeps writing in its own coordinates). `drawPath()` (cached) is what every renderer draws:
+  AlcCanvas, AlcParallel, AlcOutline, AlcGpu's geometry cache, AlcDotSprites (stamps through the
+  carry). `drawBounds()` and the snapshot (`AlcCanvasStore.savedPath`) use it too. `setFade` scales
+  the drawn alpha (`getPaint`, `drawAlpha`). Carry and fade bump `changes` for the draw caches but
+  not `ownChanges()`, which the audio reactions use to notice a brush redrawing a stroke.
+- `AlcMotion.stepShapes`: a stroke whose path a brush replaced since the last frame is live, and its
+  carry grows by this frame's move. A carried stroke with no new path for `QUIET_FRAMES` (15) is
+  baked (`bakeCarry`). Before that it keeps being carried, so a brush skipping a frame doesn't make
+  it jump back. Tunnel sets the fade and, with "delete strokes" on, returns strokes whose draw
+  bounds are fully off the view, or that have shrunk under 0.4 px or faded under 0.02 while zooming out.
+- Controls: Motion/Fog (slider, MIDI, Modulation) in the Motion options; MCP `motion` takes
+  style "Tunnel" and `fog`. Tests: `MotionCheck`, `CarryCheck`, `MotionCarryCheck`.
+- Limits: a brush that pauses for more than 15 frames and then resumes from its own stored points
+  jumps back (its carry was baked). While a stroke is carried, the eraser and canvas flips see the
+  brush's coordinates.

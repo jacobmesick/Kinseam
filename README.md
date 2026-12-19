@@ -335,7 +335,9 @@ The Alchemy API documentation can be found in the [javadocs folder](javadocs).
 - **Auto** - redraws your last stroke every N kicks through the current brush, varied (right-click for options)
 - **Motion** - everything drawn slowly turns, zooms and drifts: a feedback tunnel (right-click for options).
   Styles: *Together* (the whole drawing as one), *Each stroke* (each turns and grows in place), *Scatter* (strokes
-  fly out from the centre) and *Whirlpool* (strokes near the centre spin faster). *Breathe* eases the zoom in and
+  fly out from the centre), *Whirlpool* (strokes near the centre spin faster) and *Tunnel* (strokes fly out of the
+  centre, speeding up as they come at you, and are deleted off the page; *Fog* dims them near the centre; zoom below
+  zero pulls them back in until they vanish). Strokes a brush is still animating move too. *Breathe* eases the zoom in and
   back out every 1-8 bars with the tempo; *Centre* is the middle, your newest stroke or the pen. Scenes and Sets
   keep the Motion settings, and Claude can set them (`motion` tool). Every Motion setting is a control
   (`Motion/Spin`, `Motion/Style`...): right-click it in the options to learn MIDI or let the music move it

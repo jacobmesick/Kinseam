@@ -322,17 +322,25 @@ which is shown as a gold tick.
 - **Motion** slowly moves everything already drawn. Right-click it for the options above:
   - **Style:** *Together* (the whole picture turns and zooms as one: zoom in for a tunnel, out
     for a vortex), *Each stroke* (every stroke turns and grows where it is), *Scatter* (strokes
-    fly out from the centre) or *Whirlpool* (strokes near the centre spin faster, like water down
-    a drain).
+    fly out from the centre), *Whirlpool* (strokes near the centre spin faster, like water down
+    a drain) or *Tunnel* (see below).
+  - **Tunnel:** strokes fly out of the centre and speed up as they come at you, like flying
+    through a tunnel. A stroke is deleted as soon as it is completely off the page. With **Zoom**
+    below zero they shrink back into the centre and are deleted when they reach nothing.
+    **Fog** (0-100) dims strokes near the centre so they seem to come out of the distance (Fog
+    only acts in Tunnel). With Breathe on, a stroke that leaves the page is gone for good: it
+    won't come back when the zoom swings back.
   - **Breathe:** the zoom eases in, then back out, every 1, 2, 4 or 8 bars, in time with the tempo.
   - **Centre:** what it all moves around: the middle, your newest stroke, or the pen.
   - **Spin**, **Zoom**, **Drift X/Y:** how fast. **Music** and **Kick push:** how much the music
-    and each kick speed it up.
+    and each kick speed it up. **Fog:** Tunnel's fog (above).
   - **Pads:** one per style. Click one to switch to that style and start Motion.
   - Right-click any of these to **Learn MIDI** (a knob for Zoom, a pad per style) or to
     **Modulate...** it, so the music moves it (Zoom pumping on the beat, say).
-  - Strokes a live brush is still animating are left alone. Freeze stops Motion too (you can turn
-    that off).
+  - Strokes a brush is still animating (Pulse Shapes, Glitter and the like) keep animating
+    and move with Motion at the same time. Freeze stops Motion too (you can turn that off).
+  - **Delete strokes that move far off the canvas or shrink to nothing** (in the options, on to
+    start with) also controls Tunnel's deleting. Turn it off to keep every stroke.
 - **Effects** run on the graphics card, over the whole picture:
 
   ![Effects](manual/effects.png)

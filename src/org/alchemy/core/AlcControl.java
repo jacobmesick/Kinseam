@@ -923,7 +923,7 @@ public final class AlcControl {
         return ec.describe();
     }
 
-    /** Motion: style, speeds, Breathe and centre; reports every setting */
+    /** Motion: style, speeds, Breathe, centre and Tunnel fog; reports every setting */
     static Object motion(Map<String, Object> a) {
         AlcMotion mo = AlcMotion.get();
         AlcMotionMath.Settings s = mo.settings();
@@ -939,6 +939,7 @@ public final class AlcControl {
         s.driftY = AlcMotionMath.clamp((int) num(a, "drift_y", s.driftY), -100, 100);
         s.react = AlcMotionMath.clamp((int) num(a, "music", s.react), 0, 100);
         s.kick = AlcMotionMath.clamp((int) num(a, "kick", s.kick), 0, 100);
+        s.fog = AlcMotionMath.clamp((int) num(a, "fog", s.fog), 0, 100);
         if (a.get("breathe") != null) {
             int b = (int) num(a, "breathe", 0);
             if (java.util.Arrays.binarySearch(AlcMotionMath.BREATHE_BARS, b) < 0) {
@@ -962,6 +963,7 @@ public final class AlcControl {
         r.put("kick", s.kick);
         r.put("breathe", s.breathe);
         r.put("centre", AlcMotionMath.CENTRES[s.centre]);
+        r.put("fog", s.fog);
         return r;
     }
 

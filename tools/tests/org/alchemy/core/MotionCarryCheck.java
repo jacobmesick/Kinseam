@@ -134,6 +134,41 @@ public class MotionCarryCheck implements AlcConstants {
         need(frame(m, Arrays.asList(off), MIDDLE, 1.0001).isEmpty(), "with deleting off, Tunnel keeps everything");
         m.cull = true;
 
+        // the Fog slider and the MCP motion tool
+        final AlcMotionMath.Settings was = m.settings();
+        m.fog = 33;
+        if (Alchemy.bundle == null) {
+            Alchemy.bundle = java.util.ResourceBundle.getBundle("org/alchemy/core/AlcResourceBundle", java.util.Locale.ENGLISH);
+        }
+        javax.swing.SwingUtilities.invokeAndWait(new Runnable() {
+
+            public void run() {
+                AlcMotionControls.install();
+            }
+        });
+        need(AlcMotionControls.home("Fog", 99) == 33, "Motion/Fog is a real slider: " + AlcMotionControls.home("Fog", 99));
+        final java.util.Map<String, Object> args = new java.util.HashMap<String, Object>();
+        args.put("style", "Tunnel");
+        args.put("fog", 70);
+        args.put("on", false);
+        // the MCP server runs tools on the Swing thread (AlcControl.onSwing)
+        final Object[] res = new Object[1];
+        javax.swing.SwingUtilities.invokeAndWait(new Runnable() {
+
+            public void run() {
+                res[0] = AlcControl.motion(args);
+            }
+        });
+        Object r = res[0];
+        need(String.valueOf(r).contains("style=Tunnel") && String.valueOf(r).contains("fog=70"), "MCP motion takes Tunnel and fog: " + r);
+        need(m.settings().fog == 70 && m.style == AlcMotionMath.TUNNEL, "and Motion has them");
+        javax.swing.SwingUtilities.invokeAndWait(new Runnable() {
+
+            public void run() {
+                AlcMotion.get().apply(was);
+            }
+        });
+
         System.out.println(fails == 0 ? "MOTION CARRY OK" : "MOTION CARRY FAILED " + fails);
         System.exit(fails == 0 ? 0 : 1);
     }
