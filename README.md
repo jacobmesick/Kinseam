@@ -82,8 +82,9 @@ computer can connect. The installer sets it up for Claude Desktop. See [MCP.md](
   - **Topography**: the stroke becomes a ridge on a contour map, with a heavier index line every fifth line;
     strokes that overlap join into one mountain range, other brushes' strokes lift the land they cross, and a
     tap makes a summit. The bass swells the hills, a kick pushes the rings out a step, Flow lets new rings rise
-    at the ridge and roll downhill, and busy music roughens the ground (Lines, Spread, Rise, Flow, Pulse, Rough,
-    Terrain, Detail, Width)
+    at the ridge and roll downhill, and busy music roughens the ground. Where strokes of different colours
+    meet, the lines fade from one colour to the other (Blend sets how wide; 0 is a hard switch) (Lines,
+    Spread, Rise, Flow, Pulse, Rough, Terrain, Detail, Width, Blend)
   - **Moire**: the stroke is a band of fine lines with a second, nearly identical set laid on top; where they
     cross, big interference waves appear, and a tiny move of the top set sweeps them through the band, so even
     quiet music moves it a lot. Patterns: Lines, Rings (offset ring sets: the classic fringes) and Follow (lines

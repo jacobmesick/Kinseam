@@ -9,6 +9,7 @@
  */
 package org.alchemy.create;
 
+import java.awt.Color;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.awt.event.MouseEvent;
@@ -31,6 +32,11 @@ import org.alchemy.core.*;
  *
  * Every map sits on one shared lattice (cell size from Detail), so neighbouring maps compare
  * the same grid points and agree on who draws each cell.
+ *
+ * Where strokes of different colours overlap, each line takes the colours of the hills under it,
+ * mixed by how tall each hill is (Blend sets how wide that change is), so the hand-over from one
+ * stroke to the next is a smooth fade instead of a stepped seam. Each map has a few colour steps
+ * (minor and index shapes per step), picked from the colours its land needs.
  */
 public class Topography extends AlcModule implements AlcConstants {
 
@@ -44,6 +50,9 @@ public class Topography extends AlcModule implements AlcConstants {
     private int terrain = 50;   // how much other strokes lift the land
     private int detail = 6;     // 1 coarse .. 10 fine
     private int width = 1;
+    private int blend = 60;     // 0 = hard switch between strokes' colours .. 100 = wide fade
+    /** colour steps per map (each a minor and an index shape) */
+    private static final int STEPS = 8;
 
     private static final float SAMPLE = 5f;        // px between ridge samples
     private static final float REACH = 4f;         // sigmas a hill reaches
@@ -80,14 +89,27 @@ public class Topography extends AlcModule implements AlcConstants {
         boolean live = true;
         /** on the canvas (an undone map is kept, so Redo brings it back into the land) */
         boolean present = true;
+        /** step 0 (the stroke's own colour) is minor/major; the rest are blends */
         final AlcShape minor, major;
+        final AlcShape[] minors = new AlcShape[STEPS], majors = new AlcShape[STEPS];
+        /** the stroke's own colour and alpha, as drawn */
+        final int rgb, alpha;
+        /** the mixed colour (ARGB) at each grid point, and the colour step of each drawn cell */
+        int[] mix;
+        byte[] step = new byte[0];
         boolean firstPeak = true;
 
         Map(int id) {
             this.id = id;
             sigma = spread;
-            minor = new AlcShape(new GeneralPath(), canvas.getColor(), canvas.getAlpha(), STYLE_STROKE, width);
-            major = new AlcShape(new GeneralPath(), canvas.getColor(), canvas.getAlpha(), STYLE_STROKE, width + 1);
+            rgb = canvas.getColor().getRGB() & 0xFFFFFF;
+            alpha = canvas.getAlpha();
+            for (int s = 0; s < STEPS; s++) {
+                minors[s] = new AlcShape(new GeneralPath(), canvas.getColor(), alpha, STYLE_STROKE, width);
+                majors[s] = new AlcShape(new GeneralPath(), canvas.getColor(), alpha, STYLE_STROKE, width + 1);
+            }
+            minor = minors[0];
+            major = majors[0];
         }
 
         boolean overlaps(Map o) {
@@ -185,6 +207,7 @@ public class Topography extends AlcModule implements AlcConstants {
         final AlcSubSlider te = slider("Terrain", 0, 100, terrain, "Other brushes' strokes lift the land they cross");
         final AlcSubSlider de = slider("Detail", 1, 10, detail, "How finely the lines are traced (fine costs more)");
         final AlcSubSlider wi = slider("Width", 1, 6, width, "Line width (index lines are one heavier)");
+        final AlcSubSlider bl = slider("Blend", 0, 100, blend, "Where strokes of different colours meet, the lines fade from one colour to the other (0 = a hard switch)");
         ChangeListener l = new ChangeListener() {
 
             public void stateChanged(ChangeEvent e) {
@@ -202,13 +225,20 @@ public class Topography extends AlcModule implements AlcConstants {
                     renderAll = true;
                 }
                 width = wi.getValue();
+                if (blend != bl.getValue()) {
+                    blend = bl.getValue();
+                    for (Map m : maps) {
+                        m.dirtyAll = true;
+                    }
+                    renderAll = true;
+                }
                 if (detail != de.getValue()) {
                     detail = de.getValue();
                     regridAll();
                 }
             }
         };
-        for (AlcSubSlider x : new AlcSubSlider[]{li, sp, ri, fl, pu, ro, te, de, wi}) {
+        for (AlcSubSlider x : new AlcSubSlider[]{li, sp, ri, fl, pu, ro, te, de, wi, bl}) {
             x.addChangeListener(l);
         }
     }
@@ -231,8 +261,10 @@ public class Topography extends AlcModule implements AlcConstants {
         }
         drawing = new Map(nextId++);
         drawing.cell = cellSize();
-        canvas.createShapes.add(drawing.minor);
-        canvas.createShapes.add(drawing.major);
+        for (int s = 0; s < STEPS; s++) {
+            canvas.createShapes.add(drawing.minors[s]);
+            canvas.createShapes.add(drawing.majors[s]);
+        }
         maps.add(drawing);
         // forget undone maps beyond what Undo could bring back
         int absent = 0;
@@ -359,6 +391,7 @@ public class Topography extends AlcModule implements AlcConstants {
         m.base = new float[n];
         m.v = new float[n];
         m.mine = new boolean[n];
+        m.mix = new int[n];
         for (float[] p : m.pts) {
             splat(m, p[0], p[1], p[2], m.own, m.sigma);
         }
@@ -433,8 +466,10 @@ public class Topography extends AlcModule implements AlcConstants {
     private boolean sampleForeign() {
         IdentityHashMap<AlcShape, Boolean> mine = new IdentityHashMap<AlcShape, Boolean>();
         for (Map m : maps) {
-            mine.put(m.minor, Boolean.TRUE);
-            mine.put(m.major, Boolean.TRUE);
+            for (int s = 0; s < STEPS; s++) {
+                mine.put(m.minors[s], Boolean.TRUE);
+                mine.put(m.majors[s], Boolean.TRUE);
+            }
         }
         foreign.clear();
         for (AlcShape s : canvas.shapes) {
@@ -476,6 +511,9 @@ public class Topography extends AlcModule implements AlcConstants {
             }
         }
         float tw = terrain / 100f;
+        // Blend: hill heights to the power p weigh the colours (1 = wide fade, higher = quicker)
+        float bf = blend / 100f, pw = 1f + 12f * (1f - bf) * (1f - bf);
+        int ownArgb = (m.alpha << 24) | m.rgb;
         int i0 = 0, j0 = 0, i1 = m.gw - 1, j1 = m.gh - 1;
         if (!m.dirtyAll) {
             i0 = Math.max(0, (int) Math.floor(m.rx0 / m.cell) - m.gx0);
@@ -488,13 +526,32 @@ public class Topography extends AlcModule implements AlcConstants {
                 int k = j * m.gw + i;
                 float own = m.own[k], sum = 0;
                 boolean mine = own > 0;
+                float wt = 0, ca = 0, cr = 0, cg = 0, cb = 0;
+                if (blend > 0 && own > 0) {
+                    wt = (float) Math.pow(own, pw);
+                    ca = wt * m.alpha;
+                    cr = wt * (m.rgb >> 16 & 255);
+                    cg = wt * (m.rgb >> 8 & 255);
+                    cb = wt * (m.rgb & 255);
+                }
                 for (Map o : near) {
                     float h = o.ownAt(m.gx0 + i, m.gy0 + j);
                     sum += h;
                     if (h > own || (h == own && h > 0 && o.id < m.id)) {
                         mine = false;
                     }
+                    if (wt > 0 && h > 0) {
+                        float w = (float) Math.pow(h, pw);
+                        wt += w;
+                        ca += w * o.alpha;
+                        cr += w * (o.rgb >> 16 & 255);
+                        cg += w * (o.rgb >> 8 & 255);
+                        cb += w * (o.rgb & 255);
+                    }
                 }
+                m.mix[k] = wt > 0 && wt < Float.POSITIVE_INFINITY
+                        ? (Math.round(ca / wt) << 24) | (Math.round(cr / wt) << 16) | (Math.round(cg / wt) << 8) | Math.round(cb / wt)
+                        : ownArgb;
                 float land = own + sum;
                 m.base[k] = land + tw * m.terr[k] * Math.min(1f, land * 3f);
                 m.mine[k] = mine;
@@ -519,6 +576,7 @@ public class Topography extends AlcModule implements AlcConstants {
             }
         }
         m.nCells = nc;
+        pickSteps(m);
         int nn = 0;
         for (boolean x : needs) {
             if (x) {
@@ -609,7 +667,12 @@ public class Topography extends AlcModule implements AlcConstants {
             v[i] = m.base[i] * (1f + ra * m.noise[i]) * scale;
         }
         float sp = 1f / (lines + 1);
-        GeneralPath minor = new GeneralPath(), major = new GeneralPath();
+        GeneralPath[] minor = new GeneralPath[STEPS], major = new GeneralPath[STEPS];
+        for (int s = 0; s < STEPS; s++) {
+            minor[s] = new GeneralPath();
+            major[s] = new GeneralPath();
+        }
+        byte[] step = m.step;
         float cell = m.cell;
         int[] cells = m.cells;
         for (int t = 0; t < m.nCells; t++) {
@@ -629,16 +692,96 @@ public class Topography extends AlcModule implements AlcConstants {
                         continue;
                     }
                     float x0 = (m.gx0 + i) * cell, y0 = (m.gy0 + j) * cell;
-                    cellLines(((q % 5) + 5) % 5 == 0 ? major : minor, level, a, b, c, d, x0, y0, cell);
+                    int st = step[t];
+                    cellLines(((q % 5) + 5) % 5 == 0 ? major[st] : minor[st], level, a, b, c, d, x0, y0, cell);
                 }
             }
         }
-        m.minor.setPath(minor);
-        m.major.setPath(major);
-        if (m.minor.getLineWidth() != width) {
-            m.minor.setLineWidth(width);
-            m.major.setLineWidth(width + 1);
+        for (int s = 0; s < STEPS; s++) {
+            m.minors[s].setPath(minor[s]);
+            m.majors[s].setPath(major[s]);
+            if (m.minors[s].getLineWidth() != width) {
+                m.minors[s].setLineWidth(width);
+                m.majors[s].setLineWidth(width + 1);
+            }
         }
+    }
+
+    /**
+     * Each drawn cell's colour (the mix at its corners) goes to one of the map's colour steps:
+     * step 0 is the stroke's own colour, the others are picked farthest-first from the colours
+     * the land needs, so a fade gets evenly spaced steps from end to end.
+     */
+    private void pickSteps(Map m) {
+        int nc = m.nCells, gw = m.gw;
+        if (m.step.length < nc) {
+            m.step = new byte[Math.max(nc, m.cells.length)];
+        }
+        int[] col = new int[nc];
+        int[] mix = m.mix;
+        for (int t = 0; t < nc; t++) {
+            int k = m.cells[t];
+            col[t] = avg4(mix[k], mix[k + 1], mix[k + gw], mix[k + gw + 1]);
+        }
+        int[] centre = new int[STEPS];
+        centre[0] = (m.alpha << 24) | m.rgb;
+        int n = 1;
+        int[] best = new int[nc];   // distance to the nearest step so far
+        for (int t = 0; t < nc; t++) {
+            best[t] = dist(col[t], centre[0]);
+        }
+        while (n < STEPS) {
+            int far = -1, fd = 6;   // steps closer than this are not worth a shape
+            for (int t = 0; t < nc; t++) {
+                if (best[t] > fd) {
+                    fd = best[t];
+                    far = t;
+                }
+            }
+            if (far < 0) {
+                break;
+            }
+            centre[n] = col[far];
+            for (int t = 0; t < nc; t++) {
+                best[t] = Math.min(best[t], dist(col[t], centre[n]));
+            }
+            n++;
+        }
+        for (int t = 0; t < nc; t++) {
+            int bs = 0, bd = Integer.MAX_VALUE;
+            for (int s = 0; s < n; s++) {
+                int d = dist(col[t], centre[s]);
+                if (d < bd) {
+                    bd = d;
+                    bs = s;
+                }
+            }
+            m.step[t] = (byte) bs;
+        }
+        for (int s = 0; s < n; s++) {
+            int a = centre[s] >>> 24;
+            Color c = new Color(centre[s] & 0xFFFFFF);
+            for (AlcShape sh : new AlcShape[]{m.minors[s], m.majors[s]}) {
+                sh.setAlpha(a);
+                sh.setColor(c);
+            }
+        }
+    }
+
+    private static int avg4(int p, int q, int r, int s) {
+        int out = 0;
+        for (int sh = 0; sh <= 24; sh += 8) {
+            out |= ((((p >>> sh) & 255) + ((q >>> sh) & 255) + ((r >>> sh) & 255) + ((s >>> sh) & 255) + 2) / 4) << sh;
+        }
+        return out;
+    }
+
+    private static int dist(int p, int q) {
+        int d = 0;
+        for (int sh = 0; sh <= 24; sh += 8) {
+            d += Math.abs(((p >>> sh) & 255) - ((q >>> sh) & 255));
+        }
+        return d;
     }
 
     /** a(x0,y0) b(x1,y0) c(x1,y1) d(x0,y1); edges 0 ab, 1 bc, 2 dc, 3 ad */
