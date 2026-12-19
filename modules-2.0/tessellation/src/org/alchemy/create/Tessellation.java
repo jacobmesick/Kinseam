@@ -279,18 +279,36 @@ public class Tessellation extends AlcModule implements AlcConstants {
 
     @Override
     public void mousePressed(MouseEvent e) {
+        penPressure.start();
         drawing = new Band(System.nanoTime(), e.getX(), e.getY());
         live.add(drawing);
-        drawing.pts.add(new float[]{e.getX(), e.getY(), pressure()});
-        addTiles(drawing, 0);
+        float p = pressure();
+        drawing.pts.add(new float[]{e.getX(), e.getY(), p});
+        waiting = p < 0;
+        if (!waiting) {
+            addTiles(drawing, 0);
+        }
         update(drawing, AlcTime.ms());
         canvas.redraw();
     }
 
+    /** 0.2-1, or -1 while a pen that has just touched down hasn't reported its pressure yet */
     private float pressure() {
-        float p = canvas.getPenPressure();
-        return p <= 0 ? 1f : Math.max(0.2f, Math.min(1f, p));
+        return penPressure.next(canvas);
     }
+
+    /** The stroke's first points, drawn before the pen reported, take its first real pressure */
+    private void fillWaiting(Band b, float p) {
+        for (float[] pt : b.pts) {
+            if (pt[2] < 0) {
+                pt[2] = p;
+            }
+        }
+        waiting = false;
+        addTiles(b, 0);
+    }
+    private final AlcStrokePressure penPressure = new AlcStrokePressure();
+    private boolean waiting;
 
     @Override
     public void mouseDragged(MouseEvent e) {
@@ -310,7 +328,13 @@ public class Tessellation extends AlcModule implements AlcConstants {
         for (int i = 1; i <= steps; i++) {
             b.pts.add(new float[]{last[0] + dx * i / steps, last[1] + dy * i / steps, p});
         }
-        addTiles(b, from);
+        if (waiting && p < 0) {
+            return;   // the pen still hasn't reported: draw these once it does
+        } else if (waiting) {
+            fillWaiting(b, p);
+        } else {
+            addTiles(b, from);
+        }
         update(b, AlcTime.ms());
         canvas.redraw();
     }
@@ -322,6 +346,9 @@ public class Tessellation extends AlcModule implements AlcConstants {
             return;
         }
         drawing = null;
+        if (waiting) {
+            fillWaiting(b, penPressure.settle(-1f));
+        }
         if (b.tileList.isEmpty()) {
             live.remove(b);
         }

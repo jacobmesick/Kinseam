@@ -293,19 +293,36 @@ public class HarmonicLattice extends AlcModule implements AlcConstants {
 
     @Override
     public void mousePressed(MouseEvent e) {
+        penPressure.start();
         Lattice l = new Lattice(System.nanoTime(), e.getX(), e.getY());
         drawing = l;
         live.add(l);
         l.pts.add(new float[]{e.getX(), e.getY(), pressure(), 0});
-        grow(l, 0);
+        waiting = l.pts.get(0)[2] < 0;
+        if (!waiting) {
+            grow(l, 0);
+        }
         update(l, AlcTime.ms());
         canvas.redraw();
     }
 
+    /** 0.2-1, or -1 while a pen that has just touched down hasn't reported its pressure yet */
     private float pressure() {
-        float p = canvas.getPenPressure();
-        return p <= 0 ? 1f : Math.max(0.2f, Math.min(1f, p));
+        return penPressure.next(canvas);
     }
+
+    /** The stroke's first points, drawn before the pen reported, take its first real pressure */
+    private void fillWaiting(Lattice l, float p) {
+        for (float[] pt : l.pts) {
+            if (pt[2] < 0) {
+                pt[2] = p;
+            }
+        }
+        waiting = false;
+        grow(l, 0);
+    }
+    private final AlcStrokePressure penPressure = new AlcStrokePressure();
+    private boolean waiting;
 
     @Override
     public void mouseDragged(MouseEvent e) {
@@ -325,7 +342,13 @@ public class HarmonicLattice extends AlcModule implements AlcConstants {
         for (int i = 1; i <= steps; i++) {
             l.pts.add(new float[]{last[0] + dx * i / steps, last[1] + dy * i / steps, p, last[3] + d * i / steps});
         }
-        grow(l, from);
+        if (waiting && p < 0) {
+            return;   // the pen still hasn't reported: draw these once it does
+        } else if (waiting) {
+            fillWaiting(l, p);
+        } else {
+            grow(l, from);
+        }
         update(l, AlcTime.ms());
         canvas.redraw();
     }
@@ -337,6 +360,9 @@ public class HarmonicLattice extends AlcModule implements AlcConstants {
             return;
         }
         drawing = null;
+        if (waiting) {
+            fillWaiting(l, penPressure.settle(-1f));
+        }
         if (l.nodeList.isEmpty()) {
             live.remove(l);
         }
