@@ -337,10 +337,14 @@ under Kaleidoscope 6 5.5 ms. Silence: still moving, bounds moved 0.1%.
   two cells out (herringbone and Cairo tiles lean beyond their cell). `kind(type, i, j, k)` is the
   shape kind (mixed tilings: the other kind is the next palette colour) or the way a tile lies
   (a 0.3-colour shift).
-- Grid (toggle, default on): a band's grid origin is the canvas middle instead of the pen. A new
+- Grid (toggle, default on): a band's grid origin is the one a live band of the same tiling, size
+  and angle already uses (so a window resize doesn't move it), else the canvas middle; off: the pen. A new
   tile is skipped when another live band with the same grid (tiling, size, angle, origin) holds
   that cell and its shape is on the canvas; that tile's edge value drops if this band covers it
   more, so merged areas have no small tiles inside. Undone/cleared strokes free their cells.
+- Limits: the Layer limit trimming an old stroke leaves holes where later strokes skipped its
+  cells (they aren't refilled). Strokes beyond the 32 kept after a Clear, or frozen by Live, no
+  longer hold cells after an undo. A stroke over cells that are all taken makes an empty Undo step.
 - Tests: `TessMathCheck` (every tiling fills its cell, convex tiles, each point in exactly one
   tile near and far from the origin), `tools/tests/tessellation.sh`.
 

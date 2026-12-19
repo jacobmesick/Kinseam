@@ -47,6 +47,7 @@ kmcp.text('clear_canvas'); draw(A); draw(A)
 need(shapes() == nA, 'Grid on: the same stroke again adds no tiles (%d vs %d)' % (shapes(), nA))
 kmcp.text('clear_canvas'); draw(A); draw(B); nAB = shapes()
 need(nAB < nA + nB - 5, 'Grid on: crossing strokes share the crossing (%d < %d)' % (nAB, nA + nB))
+kmcp.text('clear_canvas'); draw(A)
 kmcp.text('clear_canvas'); draw(A); kmcp.text('undo'); time.sleep(0.3); draw(A)
 need(shapes() == nA, 'undo frees the cells for the next stroke (%d vs %d)' % (shapes(), nA))
 kmcp.text('clear_canvas'); draw(A); ctl('Size', 30); draw(A)
@@ -64,6 +65,14 @@ for t in tl:
     ctl('Tiles', t); kmcp.text('clear_canvas'); draw(A)
     need(shapes() > 5, '%s draws (%d tiles)' % (t, shapes()))
 ctl('Tiles', 'Hexagons')
+kmcp.text('clear_canvas'); draw(A); before = shapes()
+sz = json.loads(kmcp.text('canvas_size'))['canvas']
+w, h = [int(v) for v in sz.split('x')]
+kmcp.text('canvas_size', width=w - 37, height=h - 23)   # the window changes size
+pts = [[x * w / (w - 37.0), y * h / (h - 23.0)] for x, y in A]   # the same place on screen
+draw(pts)
+need(shapes() == before, 'after the canvas changes size, strokes still merge with the ones there (%d vs %d)' % (shapes(), before))
+kmcp.text('canvas_size', fit=True)
 kmcp.text('clear_canvas')
 print('TESSELLATION TESTS ' + ('OK' if fails == 0 else 'FAILED'))
 sys.exit(1 if fails else 0)

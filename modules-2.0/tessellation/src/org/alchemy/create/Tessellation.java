@@ -100,9 +100,21 @@ public class Tessellation extends AlcModule implements AlcConstants {
             random = new Random(seed);
             pal = palette();
             onGrid = grid;
-            // Grid: one grid for every stroke, fixed to the canvas middle; otherwise it starts at the pen
+            // Grid: one grid for every stroke - the one strokes like this already on the canvas use
+            // (so a window resize doesn't move it), else the canvas middle; otherwise it starts at the pen
             ox = onGrid ? canvas.getWidth() / 2.0 : x;
             oy = onGrid ? canvas.getHeight() / 2.0 : y;
+            if (onGrid) {
+                IdentityHashMap<AlcShape, Boolean> on = AlcStrokeRecorder.onCanvas();
+                for (Band o : live) {
+                    if (o.onGrid && o.type == type && o.tileSize == tileSize && o.cos == cos && o.sin == sin
+                            && !o.tileList.isEmpty() && on.containsKey(o.tileList.get(0).shape)) {
+                        ox = o.ox;
+                        oy = o.oy;
+                        break;
+                    }
+                }
+            }
         }
 
         /** Same tiles in the same places: strokes on it fill in each other's cells */
