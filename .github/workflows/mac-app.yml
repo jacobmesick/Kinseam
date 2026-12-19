@@ -9,7 +9,7 @@ on:
 permissions:
   contents: write
 env:
-  RELEASE: "2026.12.18.3"
+  RELEASE: "2026.12.18.4"
   KINSEAM_VERSION: "2026.12.18.4"
 jobs:
   app:
@@ -104,4 +104,4 @@ jobs:
           cd $RUNNER_TEMP/ci
           git config user.name "github-actions"; git config user.email "github-actions@users.noreply.github.com"
           git add -A && git commit -q -m "Mac app self-test on $R from ${GITHUB_SHA}"
-          for i in 1 2 3 4; do git push -q origin HEAD:claude/mac-port-ci && break; git pull -q --rebase origin claude/mac-port-ci; done
+          for i in 1 2 3 4; do git push -q origin HEAD:claude/mac-port-ci && break; git pull -q --rebase -X theirs origin claude/mac-port-ci || git rebase --skip; done
