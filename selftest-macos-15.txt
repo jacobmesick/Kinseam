@@ -1,5 +1,5 @@
-Kinseam: 2026.12.18.4
-Date: 2026-12-19 03:20:42 +0000
+Kinseam: 2026.12.18.5
+Date: 2026-12-19 03:49:13 +0000
 Machine: VirtualMac2,1
 Chip: Apple M1 (Virtual)
 OS: Mac OS X 15.8.3 (aarch64)
@@ -10,21 +10,21 @@ NDI: NOT INSTALLED
 Music input: Default Audio Device
 MIDI: none
 Recent errors:
-Dec 19, 2026 3:20:41 AM org.java.plugin.standard.StandardPluginManager activatePlugin
+Dec 19, 2026 3:49:12 AM org.java.plugin.standard.StandardPluginManager activatePlugin
 INFO: plug-in started - org.alchemy.create.speedShapes@1.0.5 (active/total: 62 of 66)
-Dec 19, 2026 3:20:41 AM org.java.plugin.standard.StandardPluginManager activatePlugin
+Dec 19, 2026 3:49:12 AM org.java.plugin.standard.StandardPluginManager activatePlugin
 INFO: plug-in started - org.alchemy.create.vine@1.0.0 (active/total: 63 of 66)
-Dec 19, 2026 3:20:41 AM org.java.plugin.standard.StandardPluginManager activatePlugin
+Dec 19, 2026 3:49:12 AM org.java.plugin.standard.StandardPluginManager activatePlugin
 INFO: plug-in started - org.alchemy.create.frost@1.0.0 (active/total: 64 of 66)
-Dec 19, 2026 3:20:41 AM org.java.plugin.standard.StandardPluginManager activatePlugin
+Dec 19, 2026 3:49:12 AM org.java.plugin.standard.StandardPluginManager activatePlugin
 INFO: plug-in started - org.alchemy.create.mycelium@1.0.0 (active/total: 65 of 66)
-Dec 19, 2026 3:20:41 AM org.java.plugin.standard.StandardPluginManager activatePlugin
+Dec 19, 2026 3:49:12 AM org.java.plugin.standard.StandardPluginManager activatePlugin
 INFO: plug-in started - org.alchemy.create.stormClouds@1.0.0 (active/total: 66 of 66)
-Dec 19, 2026 3:20:41 AM jpen.provider.NativeLibraryLoader$4 run
+Dec 19, 2026 3:49:12 AM jpen.provider.NativeLibraryLoader$4 run
 INFO: loading JPen 2-100213 JNI library: jpen-2-3 ...
-Dec 19, 2026 3:20:41 AM jpen.provider.NativeLibraryLoader$4 logOnFail
+Dec 19, 2026 3:49:12 AM jpen.provider.NativeLibraryLoader$4 logOnFail
 INFO: jpen-2-3 couldn't be loaded
-Dec 19, 2026 3:20:41 AM jpen.provider.NativeLibraryLoader load
+Dec 19, 2026 3:49:12 AM jpen.provider.NativeLibraryLoader load
 INFO: no suitable JNI library found
 WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
 WARNING: sun.misc.Unsafe::objectFieldOffset has been called by org.lwjgl.system.MemoryUtil (file:/Users/runner/work/_temp/k/Kinseam.jar)
