@@ -16,6 +16,6 @@ sed 's/$/\r/' "$ROOT/INSTALL.md" > "$P/INSTALL.txt"
 sed 's/$/\r/' "$ROOT/LICENSE.md" > "$P/LICENSE.txt"
 sed 's/$/\r/' "$ROOT/MCP.md" > "$P/MCP.txt"
 IFS=. read a b c d <<< "$VERSION"
-makensis -V2 -DVERSION="$VERSION" -DVIVERSION="$a.${b:-0}.${c:-0}.${d:-0}" -DPAYLOAD="$P" \
+makensis -V2 -DVERSION="$VERSION" -DVIVERSION="$a.${b:-0}.${c:-0}.${d:-0}" -DPAYLOAD="$P" -DHELPERS="$HERE" \
   -DOUTFILE="$ROOT/dist/Kinseam-Setup-$VERSION.exe" "$HERE/kinseam.nsi"
 ls -la "$ROOT/dist/Kinseam-Setup-$VERSION.exe"

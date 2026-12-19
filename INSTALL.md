@@ -28,7 +28,10 @@ The installer adds a **Kinseam** shortcut to the Start menu and, optionally, the
 - **Small updates:** in Kinseam, choose **Help > Install update and restart**. This installs the
   files placed in Kinseam's `update` folder.
 - **New full version:** run the newer installer and install into the same folder. Your canvases,
-  songs, recordings and settings are kept.
+  songs, recordings and settings are kept. If Kinseam is still running, the installer says so and
+  offers to close it. This includes Claude Desktop's connection to Kinseam, which keeps Kinseam's
+  Java open while Claude Desktop runs. Press **OK** and it closes them and carries on. Restart Claude
+  Desktop afterwards so Claude connects to the new version.
 
 ## Uninstalling
 
@@ -59,6 +62,9 @@ so delete the folder yourself if you no longer want them.
 
 - **Kinseam doesn't open:** run `Start Kinseam.bat` in the Kinseam folder. If it still fails,
   look at `kinseam-err.txt` in the same folder.
+- **"Error opening file for writing ... runtime\lib\modules" while installing:** Kinseam's Java
+  is still running. Installers from 2026.12.19.3 close it for you. With an older installer, quit
+  Kinseam and Claude Desktop, then press **Retry**.
 - **Graphics are slow or glitchy:** update your graphics driver from NVIDIA, AMD or Intel.
 - **Resolume doesn't see the Spout source:** make sure Kinseam's **Spout** button is on. Then pick
   **Kinseam** from Resolume's Sources list. If it's missing, restart Resolume.

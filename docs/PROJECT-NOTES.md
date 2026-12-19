@@ -776,3 +776,17 @@ screenshots; blend.sh with GPU=1.
   Old presets have no `wires` key and leave the current wires alone.
 - MCP `brush_lab` actions edit / wire / unwire / save_preset. Tests: `PresetWiresCheck`,
   `BrushEntriesCheck`, `tools/tests/labedit.sh`.
+
+## Tab hides everything; the installer closes Kinseam's Java (2026-12-19)
+
+- Tab: `AlcHideAll` remembers the toolbar, colour bar, menu bar and every visible Dialog/Frame owned
+  by the main window, hides them, and on the next Tab shows exactly those again (panels come back
+  with `setAutoRequestFocus(false)` so the keys stay with the main window, which is not raised
+  over them). Shift+Tab is the old colour-bar flip. Test: `HideAllCheck`.
+- Installer: Claude Desktop runs the MCP bridge on `<Kinseam>\runtime\bin\java.exe`, so Kinseam's
+  Java stays open with Kinseam closed and locks `runtime\lib\modules`. `tools/installer/kinseam-close.ps1`
+  (packed into `$PLUGINSDIR`) lists or closes only Java whose path is under `<Kinseam>\runtime\`:
+  windows get CloseMainWindow and up to 15 s, then Stop-Process. The installer asks on leaving the
+  folder page and checks again before replacing the runtime (three tries, then asks the person to
+  quit Claude Desktop); the uninstaller asks too. No PowerShell: the old behaviour. Test:
+  `tools/tests/installer_close.sh` (pwsh 7 on Linux; the window close path needs Windows).

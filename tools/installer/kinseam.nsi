@@ -37,7 +37,7 @@ VIAddVersionKey "LegalCopyright" "GPL v3 - based on Alchemy by Karl D.D. Willis 
 !define MUI_UNICON "${PAYLOAD}\Kinseam.ico"
 !define MUI_ABORTWARNING
 !define MUI_WELCOMEPAGE_TITLE "Install Kinseam ${VERSION}"
-!define MUI_WELCOMEPAGE_TEXT "Kinseam is a live drawing instrument for visuals: music-reactive brushes, MIDI control and Spout output to Resolume.$\r$\n$\r$\nEverything it needs is included, Java too, so nothing else has to be installed.$\r$\n$\r$\nIf Kinseam is open, close it before you continue."
+!define MUI_WELCOMEPAGE_TEXT "Kinseam is a live drawing instrument for visuals: music-reactive brushes, MIDI control and Spout output to Resolume.$\r$\n$\r$\nEverything it needs is included, Java too, so nothing else has to be installed.$\r$\n$\r$\nIf Kinseam is open, the installer offers to close it for you."
 !define MUI_DIRECTORYPAGE_TEXT_TOP "Kinseam keeps your canvases, recordings and updates in its own folder, so choose a folder you can write to (not Program Files). If you already have Kinseam here, installing again updates it and keeps your files."
 !define MUI_FINISHPAGE_RUN
 !define MUI_FINISHPAGE_RUN_TEXT "Start Kinseam"
@@ -45,9 +45,11 @@ VIAddVersionKey "LegalCopyright" "GPL v3 - based on Alchemy by Karl D.D. Willis 
 !define MUI_FINISHPAGE_SHOWREADME "$INSTDIR\INSTALL.txt"
 !define MUI_FINISHPAGE_SHOWREADME_TEXT "Show the install notes"
 !define MUI_FINISHPAGE_SHOWREADME_NOTCHECKED
+!define MUI_FINISHPAGE_TEXT "Kinseam ${VERSION} is installed.$\r$\n$\r$\nIf you use Kinseam with Claude Desktop, restart Claude Desktop so Claude connects to this version."
 
 !insertmacro MUI_PAGE_WELCOME
 !insertmacro MUI_PAGE_LICENSE "${PAYLOAD}\LICENSE.txt"
+!define MUI_PAGE_CUSTOMFUNCTION_LEAVE DirectoryLeave
 !insertmacro MUI_PAGE_DIRECTORY
 !insertmacro MUI_PAGE_COMPONENTS
 !insertmacro MUI_PAGE_INSTFILES
@@ -58,6 +60,63 @@ VIAddVersionKey "LegalCopyright" "GPL v3 - based on Alchemy by Karl D.D. Willis 
 
 !insertmacro MUI_LANGUAGE "English"
 
+; ---------------------------------------------------------------- Kinseam still running?
+; A Java program running from $INSTDIR\runtime (Kinseam, or Claude Desktop's connection to Kinseam,
+; which keeps Kinseam's Java open while Claude Desktop runs) locks runtime\lib\modules, and copying
+; over it fails. kinseam-close.ps1 finds only those (never other Java programs) and closes them.
+!macro KINSEAM_CLOSE_FUNCS UN
+Function ${UN}KinseamRunning
+  ; leaves the count in $0 (0 also when PowerShell is not there: then the old behaviour)
+  InitPluginsDir
+  File "/oname=$PLUGINSDIR\kinseam-close.ps1" "${HELPERS}\kinseam-close.ps1"
+  nsExec::ExecToStack 'powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "$PLUGINSDIR\kinseam-close.ps1" -Dir "$INSTDIR" -Mode list'
+  Pop $0
+  Pop $1
+  StrCmp $0 "error" 0 +2
+    StrCpy $0 0
+  StrCmp $0 "timeout" 0 +2
+    StrCpy $0 0
+FunctionEnd
+
+Function ${UN}KinseamClose
+  ; asks; closes; returns $0 = 0 when all closed, "cancel" when the person said no
+  Call ${UN}KinseamRunning
+  StrCmp $0 0 done
+  MessageBox MB_OKCANCEL|MB_ICONEXCLAMATION "Kinseam is still running from this folder:$\r$\n$\r$\n$1$\r$\n(Claude Desktop keeps Kinseam's Java open while it runs, even with Kinseam closed.)$\r$\n$\r$\nOK: close them and continue. Kinseam is asked to close first, so it can save.$\r$\nCancel: go back and close them yourself." IDOK close
+    StrCpy $0 "cancel"
+    Goto done
+  close:
+  StrCpy $2 0
+  again:
+    DetailPrint "Closing Kinseam's Java..."
+    nsExec::ExecToStack 'powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "$PLUGINSDIR\kinseam-close.ps1" -Dir "$INSTDIR" -Mode close'
+    Pop $0
+    Pop $1
+    StrCmp $0 0 done
+    StrCmp $0 "error" done0
+    IntOp $2 $2 + 1
+    IntCmp $2 3 stuck again stuck
+  stuck:
+    ; Claude Desktop may start its connection again at once
+    MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "Kinseam's Java keeps starting again - most likely Claude Desktop reconnecting to Kinseam.$\r$\n$\r$\nQuit Claude Desktop (right-click its icon by the clock and choose Quit), then press Retry." IDRETRY close
+    StrCpy $0 "cancel"
+    Goto done
+  done0:
+    StrCpy $0 0
+  done:
+FunctionEnd
+!macroend
+!insertmacro KINSEAM_CLOSE_FUNCS ""
+!insertmacro KINSEAM_CLOSE_FUNCS "un."
+
+Function DirectoryLeave
+  ; only an existing Kinseam folder can have Kinseam running in it
+  IfFileExists "$INSTDIR\runtime\bin\*.*" 0 +4
+    Call KinseamClose
+    StrCmp $0 "cancel" 0 +2
+      Abort
+FunctionEnd
+
 Function RunKinseam
   SetOutPath "$INSTDIR"
   Exec '"$INSTDIR\runtime\bin\javaw.exe" ${JAVA_ARGS}'
@@ -67,6 +126,12 @@ Section "Kinseam (required)" SecMain
   SectionIn RO
 
   ; replace the old Java runtime and the old brush zips, so nothing stale is left behind
+  ; (closed on the folder page; checked again here in case something started since)
+  IfFileExists "$INSTDIR\runtime\bin\*.*" 0 +5
+    Call KinseamClose
+    StrCmp $0 "cancel" 0 +3
+      DetailPrint "Stopped: Kinseam is still running."
+      Abort
   RMDir /r "$INSTDIR\runtime"
   Delete "$INSTDIR\modules\org.alchemy.*.zip"
 
@@ -129,6 +194,10 @@ LangString DESC_Mcp ${LANG_ENGLISH} "Lets Claude (the Claude desktop app) see an
 
 ; Removes the program only: Canvases, Songs, recordings and anything else you made stay.
 Section "Uninstall"
+  IfFileExists "$INSTDIR\runtime\bin\*.*" 0 +4
+    Call un.KinseamClose
+    StrCmp $0 "cancel" 0 +2
+      Abort
   ; take the Kinseam MCP out of Claude Desktop's settings (while the bundled Java is still here)
   IfFileExists "$INSTDIR\runtime\bin\java.exe" 0 +3
     nsExec::ExecToLog '"$INSTDIR\runtime\bin\java.exe" -cp "$INSTDIR\Kinseam.jar" org.alchemy.mcp.Setup uninstall --dir "$INSTDIR"'
