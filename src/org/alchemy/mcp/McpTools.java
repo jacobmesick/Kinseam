@@ -238,10 +238,10 @@ public final class McpTools {
         tool("clips", "Clips", false, false,
                 "Clips are drawings recorded once and fired later: they draw again (smaller, faster or at once) with their brushes' own "
                 + "animations, on top of the canvas, while drawing goes on. list: the clips and the ones playing. record: start "
-                + "recording what is drawn. stop: name - stop and save. fire: name, optional x and y (fractions of the canvas; "
+                + "recording what is drawn. stop: name - stop and save (overwrite true to replace a clip of that name). fire: name, optional x and y (fractions of the canvas; "
                 + "default the pen's spot), size (10-100 % of the recorded size), speed (1-16 times as drawn, or \"instant\"). "
                 + "delete: name.",
-                "{\"action\":{\"type\":\"string\",\"enum\":[\"list\",\"record\",\"stop\",\"fire\",\"delete\"]},\"name\":{\"type\":\"string\"},"
+                "{\"action\":{\"type\":\"string\",\"enum\":[\"list\",\"record\",\"stop\",\"fire\",\"delete\"]},\"name\":{\"type\":\"string\"},\"overwrite\":{\"type\":\"boolean\"},"
                 + "\"x\":{\"type\":\"number\"},\"y\":{\"type\":\"number\"},\"size\":{\"type\":\"integer\",\"minimum\":10,\"maximum\":100},"
                 + "\"speed\":{\"type\":[\"integer\",\"string\"],\"description\":\"1-16, or instant\"}}", "action");
         tool("player", "Player", false, false,

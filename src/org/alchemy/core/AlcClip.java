@@ -162,7 +162,7 @@ final class AlcClip {
                 String k = line.substring(0, eq), v = line.substring(eq + 1);
                 try {
                     if (k.equals("name")) {
-                        c.name = unesc(v);
+                        // the file's name is the clip's name (a copied or renamed file keeps its old line)
                     } else if (k.equals("size")) {
                         String[] p = v.trim().split(" ");
                         c.w = Float.parseFloat(p[0]);

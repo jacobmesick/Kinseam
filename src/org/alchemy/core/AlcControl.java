@@ -1062,7 +1062,14 @@ public final class AlcControl {
             cl.startRecording();
             return cl.status();
         } else if (act.equals("stop")) {
-            AlcClip c = cl.stopRecording(str(a, "name", "Untitled"));
+            String name = str(a, "name", null);
+            if (name == null || name.trim().length() == 0) {
+                name = cl.freeName("Clip");
+            }
+            if (cl.isRecording() && AlcClips.exists(name) && !bool(a, "overwrite", false)) {
+                throw new Oops("A clip called " + AlcClip.safe(name) + " exists; pass overwrite true to replace it (still recording)");
+            }
+            AlcClip c = cl.stopRecording(name);
             return c == null ? "Nothing was drawn: no clip saved" : "Saved clip " + c.name + ": " + c.strokes.size()
                     + (c.strokes.size() == 1 ? " stroke" : " strokes");
         } else if (act.equals("fire")) {

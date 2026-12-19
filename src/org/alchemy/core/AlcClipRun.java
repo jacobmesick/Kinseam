@@ -193,7 +193,7 @@ final class AlcClipRun {
             sh.setBlend(s.blend);
             sh.brush = brush;
             stills.add(sh);
-            c.shapes.add(sh);
+            c.addOutsideStroke(sh);
         }
         c.requestRedraw();
     }
@@ -216,7 +216,7 @@ final class AlcClipRun {
                     if (s == null) {
                         s = AlcClipStandIn.make(src, at, scale);
                         standIns.put(src, s);
-                        c.shapes.add(s);
+                        c.addOutsideStroke(s);
                         changed = true;
                     } else if (!onReal.containsKey(s)) {
                         // Clear or Undo took it off the canvas: the copy lets it go too
@@ -257,10 +257,8 @@ final class AlcClipRun {
                     it.remove();
                 }
             }
-            for (int i = c.shapes.size() - 1; i >= 0; i--) {
-                if (drop.containsKey(c.shapes.get(i))) {
-                    c.shapes.remove(i);
-                }
+            for (AlcShape d : drop.keySet()) {
+                c.removeOutsideStroke(d);
             }
             changed = true;
         }

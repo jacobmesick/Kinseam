@@ -136,12 +136,12 @@ if os.environ.get('GPU') == '1':
     need('blend mode' in g, 'with Lighten on the canvas the card hands the frame to the processor: ' + g)
 if os.environ.get('GPU') == '1':
     # with effects on, a choice that sends frames to the processor says so (effects pause)
-    kmcp.text('effects', on=True)
+    kmcp.text('effects', on=True, settings={'Glow': 40})   # an effect that does something (a fresh setup has all at 0)
     r = colours(blend='lighten')
     need('effects' in r.get('note', ''), 'choosing Lighten with effects on warns that effects pause: %s' % r.get('note'))
     r = colours(blend='add')
     need('note' not in r or 'pause' not in r['note'], 'Add with effects on does not: %s' % r.get('note'))
-    kmcp.text('effects', on=False)
+    kmcp.text('effects', on=False, settings={'Glow': 0})
     colours(blend='normal')
 else:
     r = colours(blend='lighten')

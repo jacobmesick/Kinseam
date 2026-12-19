@@ -102,17 +102,39 @@ public final class AlcClips {
         }
     }
 
+    /** True if a clip of this name is saved already */
+    static boolean exists(String name) {
+        return AlcClip.fileFor(name).isFile();
+    }
+
     /** Rename a clip; its MIDI pad goes with it */
     void rename(String from, String to) throws java.io.IOException {
-        AlcClip c = AlcClip.load(from);
-        String old = c.name;
+        String old = AlcClip.safe(from);
+        AlcClip c = AlcClip.load(old);
         c.name = AlcClip.safe(to);
-        if (AlcClip.fileFor(c.name).exists() && !c.name.equalsIgnoreCase(old)) {
-            throw new java.io.IOException("There is already a clip called " + c.name);
+        if (c.name.equals(old)) {
+            return;
         }
-        AlcClip.save(c);
-        if (!c.name.equals(old)) {
-            AlcClip.delete(old);
+        java.io.File src = AlcClip.fileFor(old);
+        if (!c.name.equalsIgnoreCase(old)) {
+            if (AlcClip.fileFor(c.name).exists()) {
+                throw new java.io.IOException("There is already a clip called " + c.name);
+            }
+            AlcClip.save(c);
+            src.delete();
+        } else {
+            // only the case changes: on Windows and the Mac that is the same file, so move it aside first
+            java.io.File aside = new java.io.File(src.getParentFile(), "." + System.nanoTime() + ".renaming");
+            if (!src.renameTo(aside)) {
+                throw new java.io.IOException("Could not rename " + old);
+            }
+            try {
+                AlcClip.save(c);
+            } catch (java.io.IOException ex) {
+                aside.renameTo(src);
+                throw ex;
+            }
+            aside.delete();
         }
         Integer id = AlcMidiMap.get().getBinding(MIDI_PREFIX + old);
         if (id != null) {
@@ -218,7 +240,7 @@ public final class AlcClips {
     /** A pen event on the real canvas (not a brush copy's, not a playing Song's) */
     void pen(MouseEvent e, char kind) {
         AlcClip r = recording;
-        if (r == null || AlcSongs.get().isPlaying()) {
+        if (r == null || AlcSongs.get().isFeedingSong()) {
             return;
         }
         AlcCanvas c = Alchemy.canvas;
@@ -445,10 +467,13 @@ public final class AlcClips {
                     mine.put(s, Boolean.TRUE);
                 }
                 taken.clear();
-                for (int i = c.shapes.size() - 1; i >= 0; i--) {
+                for (int i = 0; i < c.shapes.size(); i++) {
                     if (mine.containsKey(c.shapes.get(i))) {
-                        taken.add(0, c.shapes.remove(i));
+                        taken.add(c.shapes.get(i));
                     }
+                }
+                for (AlcShape s : taken) {
+                    c.removeOutsideStroke(s);
                 }
                 c.redraw(true);
             }
@@ -456,7 +481,9 @@ public final class AlcClips {
 
             public void run() {
                 AlcCanvas c = Alchemy.canvas;
-                c.shapes.addAll(taken);
+                for (AlcShape s : taken) {
+                    c.addOutsideStroke(s);
+                }
                 c.redraw(true);
             }
         });

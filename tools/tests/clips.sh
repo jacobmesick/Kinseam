@@ -93,6 +93,14 @@ kmcp.text('songs', action='play', title='ZZ clip song test', start='now')
 time.sleep(1.5)
 pl = clips()['playing']
 need(len(pl) >= 1 and pl[0]['name'] == 'Test' and strokes() > 0, 'a song fires its clip again when it plays')
+kmcp.text('clips', action='record')
+kmcp.text('draw_shape', shape='circle', x=0.2, y=0.7, size=0.08, duration_ms=300)
+time.sleep(0.3)
+r = kmcp.call('clips', action='stop', name='Test')
+need(r.get('isError') and clips()['recording'], 'saving over an existing clip asks first, and keeps recording: %s' % kmcp.text('clips', action='list')[:0])
+r = kmcp.text('clips', action='stop', name='Over song')
+need('1 stroke' in r, 'your own stroke is recorded while a song plays: ' + r)
+kmcp.text('clips', action='delete', name='Over song')
 kmcp.text('songs', action='stop')
 for d in ('Songs',):
     for fn in os.listdir(os.path.join(os.environ['KINSEAM_DIR'], d)):

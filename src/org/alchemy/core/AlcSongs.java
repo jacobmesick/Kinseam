@@ -1175,8 +1175,19 @@ public final class AlcSongs {
 
     /** Kinseam MCP: a pen event from Claude, fed like a song's (with pressure) */
     void feedExternal(int id, int x, int y, float pressure) {
-        feedPen(id, x, y, pressure, AlcConstants.PEN_CURSOR);
+        external = true;
+        try {
+            feedPen(id, x, y, pressure, AlcConstants.PEN_CURSOR);
+        } finally {
+            external = false;
+        }
     }
+
+    /** True while a playing song's own pen is on the canvas (not Claude's strokes, not yours) */
+    boolean isFeedingSong() {
+        return feeding && !external;
+    }
+    private boolean external;
 
     private void feedPen(int id, int x, int y, float pressure, int type) {
         AlcCanvas c = Alchemy.canvas;

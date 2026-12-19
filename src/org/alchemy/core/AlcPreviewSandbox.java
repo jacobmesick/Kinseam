@@ -246,6 +246,8 @@ final class AlcPreviewSandbox {
         canvas.setLineWidth(r.getLineWidth());
     }
 
+    private int savedBlend;
+
     void enter() {
         if (depth++ > 0) {
             return;
@@ -253,6 +255,8 @@ final class AlcPreviewSandbox {
         savedCanvas = AlcModule.canvas;
         savedBar = AlcModule.toolBar;
         savedCurrent = current;
+        savedBlend = AlcShape.newBlend;
+        AlcShape.newBlend = canvas.getBlend();   // the copy's shapes take its own blend
         AlcModule.canvas = canvas;
         AlcModule.toolBar = bar;
         current = this;
@@ -265,6 +269,7 @@ final class AlcPreviewSandbox {
         AlcModule.canvas = savedCanvas;
         AlcModule.toolBar = savedBar;
         current = savedCurrent;
+        AlcShape.newBlend = savedBlend;   // the real brush keeps its own
     }
 
     boolean isDisposed() {

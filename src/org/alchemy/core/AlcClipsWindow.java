@@ -221,8 +221,22 @@ final class AlcClipsWindow extends JDialog {
             record.setText("Stop");
             return;
         }
-        String n = (String) JOptionPane.showInputDialog(this, "Name for this clip:", "Save clip", JOptionPane.PLAIN_MESSAGE,
-                null, null, cl.freeName("Clip"));
+        String n = cl.freeName("Clip");
+        while (true) {
+            n = (String) JOptionPane.showInputDialog(this, "Name for this clip:", "Save clip", JOptionPane.PLAIN_MESSAGE,
+                    null, null, n);
+            if (n == null || n.trim().length() == 0 || !AlcClips.exists(n)) {
+                break;
+            }
+            int ans = JOptionPane.showConfirmDialog(this, "There is already a clip called " + AlcClip.safe(n) + ". Replace it?",
+                    "Save clip", JOptionPane.YES_NO_CANCEL_OPTION);
+            if (ans == JOptionPane.YES_OPTION) {
+                break;
+            } else if (ans != JOptionPane.NO_OPTION) {
+                n = null;   // cancel: nothing saved
+                break;
+            }
+        }
         try {
             if (n == null || n.trim().length() == 0) {
                 cl.stopRecording(null);   // cancelled: nothing saved
