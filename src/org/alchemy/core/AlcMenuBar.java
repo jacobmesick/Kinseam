@@ -559,6 +559,15 @@ class AlcMenuBar extends JMenuBar implements AlcConstants {
         });
         scenesItem.setup("Scenes...");
         sessionMenu.add(scenesItem);
+        // Kinseam: Clips - drawings recorded once, fired from a pad at the pen
+        AlcMenuItem clipsItem = new AlcMenuItem(new AbstractAction() {
+
+            public void actionPerformed(ActionEvent e) {
+                AlcClipsWindow.open();
+            }
+        });
+        clipsItem.setup("Clips...");
+        sessionMenu.add(clipsItem);
         // Kinseam: Echo Brushes - more brushes draw the same gesture
         AlcMenuItem echoesItem = new AlcMenuItem(new AbstractAction() {
 

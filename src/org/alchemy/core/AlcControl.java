@@ -363,6 +363,8 @@ public final class AlcControl {
             return text(motion(a));
         } else if (tool.equals("scenes")) {
             return text(scenes(a));
+        } else if (tool.equals("clips")) {
+            return text(clips(a));
         } else if (tool.equals("player")) {
             return text(player(a));
         } else if (tool.equals("modulation")) {
@@ -876,7 +878,8 @@ public final class AlcControl {
         } else if (act.equals("show")) {
             AlcSets.Contents c = AlcSets.read(AlcSets.find(str(a, "name", null)));
             return Json.obj("name", c.name, "saved", c.saved, "holds", c.summary(),
-                    "songs", new ArrayList<String>(c.songs.keySet()), "scenes", new ArrayList<String>(c.scenes.keySet()));
+                    "songs", new ArrayList<String>(c.songs.keySet()), "scenes", new ArrayList<String>(c.scenes.keySet()),
+                    "clips", new ArrayList<String>(c.clips.keySet()));
         } else if (act.equals("open")) {
             AlcSets.Contents c = AlcSets.read(AlcSets.find(str(a, "name", null)));
             String mode = str(a, "mode", "replace");
@@ -1049,6 +1052,57 @@ public final class AlcControl {
                 "status", p.status(), "auto_play", p.isAutoPlay(), "clear_between", p.isClearBetween(), "style", p.getStyle(),
                 "fade_bars", p.getFadeBars(), "loop", p.isLoop(), "bar_ms", Math.round(AlcAudioClock.get().periodMs(1)),
                 "last_switch_bar_ms", p.lastSwitchBarMs(), "window_open", AlcPlayerWindow.isOpen(), "folder_reads", AlcPlayer.folderReads);
+    }
+
+    /** Kinseam Clips over MCP: list, record, stop, fire, delete */
+    static Object clips(Map<String, Object> a) throws Exception {
+        String act = str(a, "action", "list");
+        AlcClips cl = AlcClips.get();
+        if (act.equals("record")) {
+            cl.startRecording();
+            return cl.status();
+        } else if (act.equals("stop")) {
+            String name = str(a, "name", null);
+            if (name == null || name.trim().length() == 0) {
+                name = cl.freeName("Clip");
+            }
+            if (cl.isRecording() && AlcClips.exists(name) && !bool(a, "overwrite", false)) {
+                throw new Oops("A clip called " + AlcClip.safe(name) + " exists; pass overwrite true to replace it (still recording)");
+            }
+            AlcClip c = cl.stopRecording(name);
+            return c == null ? "Nothing was drawn: no clip saved" : "Saved clip " + c.name + ": " + c.strokes.size()
+                    + (c.strokes.size() == 1 ? " stroke" : " strokes");
+        } else if (act.equals("fire")) {
+            String n = str(a, "name", null);
+            AlcCanvas c = Alchemy.canvas;
+            Object sp = a.get("speed");
+            int speed = sp == null ? cl.getSpeed() : String.valueOf(sp).toLowerCase().startsWith("i") ? AlcClips.INSTANT
+                    : (int) Math.round(Double.parseDouble(String.valueOf(sp)));
+            int size = (int) num(a, "size", cl.getSize());
+            if (a.get("x") == null && a.get("y") == null) {
+                cl.fireAt(n, size, speed);
+            } else {
+                cl.fire(n, (float) (num(a, "x", 0.5) * c.getWidth()), (float) (num(a, "y", 0.5) * c.getHeight()), size, speed);
+            }
+            return cl.status();
+        } else if (act.equals("delete")) {
+            String n = str(a, "name", null);
+            boolean had = AlcClip.names().contains(AlcClip.safe(n));
+            cl.delete(n);
+            return had ? "Deleted " + n : "No clip called " + n;
+        }
+        List<Object> list = new ArrayList<Object>();
+        for (String n : AlcClip.names()) {
+            try {
+                AlcClip c = AlcClip.load(n);
+                list.add(Json.obj("name", c.name, "strokes", c.strokes.size(), "width", Math.round(c.w), "height", Math.round(c.h)));
+            } catch (Exception ex) {
+                list.add(Json.obj("name", n, "error", ex.getMessage()));
+            }
+        }
+        return Json.obj("clips", list, "status", cl.status(), "recording", cl.isRecording(), "animating", cl.running(),
+                "size", cl.getSize(), "speed", cl.getSpeed() >= AlcClips.INSTANT ? "instant" : String.valueOf(cl.getSpeed()),
+                "playing", cl.describeRuns(), "folder", AlcClip.folder().getAbsolutePath());
     }
 
     static Object scenes(Map<String, Object> a) throws Exception {
@@ -2147,6 +2201,8 @@ public final class AlcControl {
                     AlcSongsPanel.get().toggle();
                 }
             }
+        } else if (panel.equals("clips")) {
+            AlcClipsWindow.setShown(show);
         } else if (panel.equals("player")) {
             if (show) {
                 AlcPlayerWindow.open();

@@ -454,6 +454,16 @@ public final class AlcMidiMap {
                 }
                 continue;
             }
+            if (key.startsWith(AlcClips.MIDI_PREFIX) || key.equals(AlcClips.RECORD_KEY)) {
+                if (value > 0 && prev == 0 || id < AlcMidi.CC && value > 0) {
+                    if (key.equals(AlcClips.RECORD_KEY)) {
+                        AlcClips.recordFromMidi();
+                    } else {
+                        AlcClips.fromMidi(key.substring(AlcClips.MIDI_PREFIX.length()));
+                    }
+                }
+                continue;
+            }
             if (key.startsWith(AlcPresets.MIDI_PREFIX)) {
                 if (value > 0 && prev == 0 || id < AlcMidi.CC && value > 0) {
                     AlcPresets.loadFromKey(key.substring(AlcPresets.MIDI_PREFIX.length()));

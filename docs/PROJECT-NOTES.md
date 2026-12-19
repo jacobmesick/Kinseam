@@ -812,3 +812,30 @@ screenshots; blend.sh with GPU=1.
 - Limits: a brush that pauses for more than 15 frames and then resumes from its own stored points
   jumps back (its carry was baked). While a stroke is carried, the eraser and canvas flips see the
   brush's coordinates.
+
+## Clips: record a drawing, fire it from a pad (2026-12-19)
+
+- `AlcClip`: the model and the `.kclip` text file (Clips folder, `-Dkinseam.clipsDir` for tests).
+  A clip is the pen events of each stroke (time, x, y, pressure, pen type) relative to the
+  clip's centre, with the brush's name and a snapshot of its fields (`AlcPreviewSandbox.snapshot`:
+  `SimpleClassName.field`, colours as ARGB hex, enums by name) and the canvas styles. Pauses
+  longer than 2 s are squeezed. Brushes that can't run as a copy (MidiBrush) are kept as "stills":
+  the finished paths.
+- Firing (`AlcClips.fire`): each brush in the clip runs as a private copy in an
+  `AlcPreviewSandbox` (its own sandbox canvas; the live preview's mechanism), fed the recorded
+  pen events at the chosen speed. `AlcClipRun.follow()` keeps a stand-in `AlcShape` on the real
+  canvas for each of the copy's shapes, placed by translate+scale (`AlcClipStandIn`), and only
+  re-copied when the source's `changes` moves. So Clear, Undo, Motion, saving and Spout treat a
+  clip like ordinary strokes. A stand-in removed from the canvas (eraser, Undo, Motion delete)
+  drops its source from the copy; nothing left freezes the run.
+- At most 8 runs animate (`MAX_ANIMATING`); the oldest is frozen (boxes disposed, stand-ins kept)
+  when a 9th fires. One shared `AlcClockTimer(16)` ticks all runs. Each fire is one Undo step.
+- Songs: action `Q` ("speed|name", position as canvas fractions) recorded by `AlcSongs.clip`;
+  playback fires through `AlcClips.fire` (Instant when seeking). A missing clip warns once.
+- MIDI keys `clip:<name>` and `cliprecord`; sliders "Clip size" (10-100) and "Clip speed" (1-16,
+  17 = Instant), MIDI-learnable, stored under `org/alchemy/clips`. Sets carry `Clips/*.kclip` and
+  that node. MCP tool `clips` (list, record, stop, fire, delete).
+- Not replayed: affects and the second colour. Strokes from a playing Song aren't recorded into a
+  clip; strokes drawn over MCP are.
+- Tests: `ClipFileCheck`, `ClipSnapshotCheck`, `ClipStandInCheck`, `ClipScheduleCheck`,
+  `ClipKeysCheck`, `ClipSongCheck`, `tools/tests/clips.sh`.

@@ -194,10 +194,10 @@ public final class McpTools {
                 + "\"source\":{\"type\":\"string\"},\"depth\":{\"type\":\"integer\",\"minimum\":-100,\"maximum\":100},"
                 + "\"smooth\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":100}}", "action");
         tool("sets", "Sets", false, false,
-                "A whole show in one .kset file in the Sets folder: every song, every scene, the MIDI map, modulation, brush presets, "
+                "A whole show in one .kset file in the Sets folder: every song, every scene, every clip, the MIDI map, modulation, brush presets, "
                 + "Reactions, each brush's music settings, echo brushes and the scene/drop defaults. list: the sets. show: name - what a set "
                 + "holds. save: name (overwrite true to replace). open: name (or a path), mode replace (default: the set's maps take the "
-                + "place of the current ones) or add (keep the current ones, the set wins on clashes). Songs and scenes are added either "
+                + "place of the current ones) or add (keep the current ones, the set wins on clashes). Songs, scenes and clips are added either "
                 + "way. Opening first saves the current setup in Sets/Backups, so it can be opened again to undo. Ask before opening a set "
                 + "during a show.",
                 "{\"action\":{\"type\":\"string\",\"enum\":[\"list\",\"show\",\"save\",\"open\"]},\"name\":{\"type\":\"string\"},"
@@ -235,6 +235,15 @@ public final class McpTools {
                 "{\"action\":{\"type\":\"string\",\"enum\":[\"list\",\"save\",\"go\",\"stop\",\"delete\",\"arm\",\"disarm\"]},\"name\":{\"type\":\"string\"},"
                 + "\"bars\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":64},\"switch_at\":{\"type\":\"string\",\"enum\":[\"start\",\"middle\",\"end\"]},"
                 + "\"on_bar\":{\"type\":\"boolean\"},\"fast\":{\"type\":\"boolean\"}}", "action");
+        tool("clips", "Clips", false, false,
+                "Clips are drawings recorded once and fired later: they draw again (smaller, faster or at once) with their brushes' own "
+                + "animations, on top of the canvas, while drawing goes on. list: the clips and the ones playing. record: start "
+                + "recording what is drawn. stop: name - stop and save (overwrite true to replace a clip of that name). fire: name, optional x and y (fractions of the canvas; "
+                + "default the pen's spot), size (10-100 % of the recorded size), speed (1-16 times as drawn, or \"instant\"). "
+                + "delete: name.",
+                "{\"action\":{\"type\":\"string\",\"enum\":[\"list\",\"record\",\"stop\",\"fire\",\"delete\"]},\"name\":{\"type\":\"string\"},\"overwrite\":{\"type\":\"boolean\"},"
+                + "\"x\":{\"type\":\"number\"},\"y\":{\"type\":\"number\"},\"size\":{\"type\":\"integer\",\"minimum\":10,\"maximum\":100},"
+                + "\"speed\":{\"type\":[\"integer\",\"string\"],\"description\":\"1-16, or instant\"}}", "action");
         tool("player", "Player", false, false,
                 "The Player plays recorded Songs for an audience, in an order the VJ arranges. list (default): the order (file, title, "
                 + "length, skipped, MIDI pad), what is playing, what is next, the switches and the status. play: file - at once on an "
@@ -256,8 +265,8 @@ public final class McpTools {
                 + "selftest runs the Kinseam Self-Test now and returns its report (graphics card, Spout/Syphon, NDI, music input, MIDI, recent errors).",
                 "{\"which\":{\"type\":\"string\",\"enum\":[\"log\",\"errors\",\"perf\",\"selftest\"]},\"lines\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":2000}}");
         tool("show_panel", "Show or hide a panel", false, false,
-                "Open or close a Kinseam panel or puck: brushes, audio, effects, songs, player, spout, layers (Visual Performance), midi, preferences, shortcuts, brush_puck, color_puck.",
-                "{\"panel\":{\"type\":\"string\",\"enum\":[\"brushes\",\"audio\",\"effects\",\"songs\",\"player\",\"spout\",\"layers\",\"midi\",\"preferences\",\"shortcuts\",\"brush_puck\",\"color_puck\"]},"
+                "Open or close a Kinseam panel or puck: brushes, audio, effects, songs, player, clips, spout, layers (Visual Performance), midi, preferences, shortcuts, brush_puck, color_puck.",
+                "{\"panel\":{\"type\":\"string\",\"enum\":[\"brushes\",\"audio\",\"effects\",\"songs\",\"player\",\"clips\",\"spout\",\"layers\",\"midi\",\"preferences\",\"shortcuts\",\"brush_puck\",\"color_puck\"]},"
                 + "\"show\":{\"type\":\"boolean\",\"description\":\"Default true\"}}", "panel");
         tool("canvas_size", "Canvas size", false, false,
                 "Set a fixed canvas size in pixels (e.g. 1920x1080), or fit = true to fill the window. With no arguments, reports the size.",

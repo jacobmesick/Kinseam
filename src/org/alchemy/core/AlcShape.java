@@ -67,6 +67,8 @@ public class AlcShape implements AlcConstants, Cloneable, Serializable {
         }
     }
     transient Dots dots;
+    /** Kinseam Clips: on a clip's stand-in, the copy's stroke changes it last followed */
+    transient int clipSeen = Integer.MIN_VALUE;
 
     /**
      * Kinseam fast dots: tell the canvas this shape's current path is exactly these dots

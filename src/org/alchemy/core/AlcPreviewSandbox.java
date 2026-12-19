@@ -113,6 +113,127 @@ final class AlcPreviewSandbox {
         }
     }
 
+    /** Kinseam Clips: a brush copy that takes a recorded snapshot of settings, not the real brush's */
+    static AlcPreviewSandbox createFrom(AlcModule real, java.util.Map<String, String> fields, int w, int h) throws Exception {
+        AlcPreviewSandbox s = new AlcPreviewSandbox(real, w, h);
+        s.enter();
+        try {
+            s.module.setup();
+            s.module.setLoaded(true);
+            copySettings(real, s.module, real.getClass());   // anything the snapshot lacks
+            applySnapshot(s.module, fields);
+            s.canvas.sandboxModule = s.module;
+        } catch (Throwable t) {
+            s.exit();
+            s.dispose();
+            throw new Exception(t);
+        }
+        s.exit();
+        return s;
+    }
+
+    private static boolean plain(Class<?> t) {
+        return t.isPrimitive() || t == String.class || t == Color.class || t.isEnum()
+                || Number.class.isAssignableFrom(t) || t == Boolean.class;
+    }
+
+    /** Kinseam Clips: a brush's settings (the plain fields the preview copies) as text */
+    static java.util.Map<String, String> snapshot(Object module) {
+        java.util.Map<String, String> out = new java.util.LinkedHashMap<String, String>();
+        Class<?> c = module.getClass();
+        while (c != null && c != AlcModule.class && c != Object.class) {
+            for (Field f : c.getDeclaredFields()) {
+                int mod = f.getModifiers();
+                if (Modifier.isStatic(mod) || Modifier.isFinal(mod) || !plain(f.getType())) {
+                    continue;
+                }
+                try {
+                    f.setAccessible(true);
+                    Object v = f.get(module);
+                    if (v == null) {
+                        continue;
+                    }
+                    String text = v instanceof Color ? Integer.toHexString(((Color) v).getRGB())
+                            : v instanceof Enum ? ((Enum<?>) v).name() : String.valueOf(v);
+                    out.put(c.getSimpleName() + "." + f.getName(), text);
+                } catch (Exception ignore) {
+                }
+            }
+            c = c.getSuperclass();
+        }
+        return out;
+    }
+
+    /** Kinseam Clips: put a snapshot back; settings the brush no longer has, or bad values, are skipped */
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    static void applySnapshot(Object module, java.util.Map<String, String> fields) {
+        Class<?> c = module.getClass();
+        while (c != null && c != AlcModule.class && c != Object.class) {
+            for (Field f : c.getDeclaredFields()) {
+                int mod = f.getModifiers();
+                if (Modifier.isStatic(mod) || Modifier.isFinal(mod) || !plain(f.getType())) {
+                    continue;
+                }
+                String v = fields.get(c.getSimpleName() + "." + f.getName());
+                if (v == null) {
+                    continue;
+                }
+                try {
+                    Class<?> t = f.getType();
+                    Object o;
+                    if (t == int.class || t == Integer.class) {
+                        o = Integer.valueOf(v);
+                    } else if (t == float.class || t == Float.class) {
+                        o = Float.valueOf(v);
+                    } else if (t == double.class || t == Double.class) {
+                        o = Double.valueOf(v);
+                    } else if (t == long.class || t == Long.class) {
+                        o = Long.valueOf(v);
+                    } else if (t == short.class || t == Short.class) {
+                        o = Short.valueOf(v);
+                    } else if (t == byte.class || t == Byte.class) {
+                        o = Byte.valueOf(v);
+                    } else if (t == boolean.class || t == Boolean.class) {
+                        o = Boolean.valueOf(v);
+                    } else if (t == char.class) {
+                        o = v.length() > 0 ? Character.valueOf(v.charAt(0)) : null;
+                    } else if (t == String.class) {
+                        o = v;
+                    } else if (t == Color.class) {
+                        o = new Color((int) Long.parseLong(v, 16), true);
+                    } else if (t.isEnum()) {
+                        o = Enum.valueOf((Class) t, v);
+                    } else {
+                        continue;
+                    }
+                    if (o == null) {
+                        continue;
+                    }
+                    f.setAccessible(true);
+                    f.set(module, o);
+                } catch (Exception skip) {
+                    // a value this brush can't take: keep its own
+                }
+            }
+            c = c.getSuperclass();
+        }
+    }
+
+    /** Kinseam Clips: the drawing colour, transparency, style, weight and blend for the next stroke */
+    void style(int color, int alpha, int style, float lineWidth, int blend) {
+        canvas.setColor(new Color(color, true));
+        canvas.setAlpha(alpha);
+        canvas.setStyle(style);
+        canvas.setLineWidth(lineWidth);
+        canvas.setBlend(blend);
+    }
+
+    /** Kinseam Clips: a pen event with its recorded pressure */
+    void pen(int id, float x, float y, float pressure) {
+        canvas.sandboxPressure = pressure;
+        pen(id, x, y);
+    }
+
     /** Colour, transparency, style and weight as on the real canvas */
     void syncCanvas() {
         AlcCanvas r = Alchemy.canvas;
@@ -125,6 +246,8 @@ final class AlcPreviewSandbox {
         canvas.setLineWidth(r.getLineWidth());
     }
 
+    private int savedBlend;
+
     void enter() {
         if (depth++ > 0) {
             return;
@@ -132,6 +255,8 @@ final class AlcPreviewSandbox {
         savedCanvas = AlcModule.canvas;
         savedBar = AlcModule.toolBar;
         savedCurrent = current;
+        savedBlend = AlcShape.newBlend;
+        AlcShape.newBlend = canvas.getBlend();   // the copy's shapes take its own blend
         AlcModule.canvas = canvas;
         AlcModule.toolBar = bar;
         current = this;
@@ -144,6 +269,7 @@ final class AlcPreviewSandbox {
         AlcModule.canvas = savedCanvas;
         AlcModule.toolBar = savedBar;
         current = savedCurrent;
+        AlcShape.newBlend = savedBlend;   // the real brush keeps its own
     }
 
     boolean isDisposed() {

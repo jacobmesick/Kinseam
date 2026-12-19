@@ -212,6 +212,8 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
     final boolean sandbox;
     /** The brush the preview canvas sends its pen events to */
     AlcModule sandboxModule;
+    /** Kinseam Clips: the pen pressure a clip's brush copy is fed (sandbox canvases only) */
+    float sandboxPressure = -1;
 
     AlcCanvas() {
         this(false);
@@ -632,6 +634,9 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
      * @return
      */
     public float getPenPressure() {
+        if (sandbox && sandboxPressure >= 0) {
+            return sandboxPressure;
+        }
         if (!sandbox && AlcSongs.get().isFeeding()) {
             return AlcSongs.get().feedPressure();
         }
@@ -829,6 +834,7 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
         // Kinseam: the graphics card shows its last finished frame while it draws the next -
         // after Clear that frame still has the old strokes, so it must not be shown
         AlcGpu.forgetFrame();
+        AlcClips.get().cleared();
 
         this.canvasImage = null;
         frameSerial++;
@@ -1026,6 +1032,76 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
         }
     }
     
+    /** True while a stroke has an Undo start but no size yet */
+    private boolean strokeOpen() {
+        return shapeGroups != null && shapeGroups.size() > shapeGroupsSize.size();
+    }
+
+    /**
+     * Put in a shape that isn't part of the stroke being drawn (a clip's stroke): before that
+     * stroke, so stroke Undo keeps taking exactly the stroke's own shapes.
+     */
+    void addOutsideStroke(AlcShape s) {
+        int idx = shapes.size();
+        if (strokeOpen()) {
+            if (!drawUnder) {   // drawing under puts the stroke at the bottom: then go on top
+                idx = Math.min(shapeGroups.get(shapeGroups.size() - 1), idx);
+            }
+            lastShapesSize++;
+        }
+        shapes.add(idx, s);
+        if (shapeGroups != null) {
+            for (int g = 0; g < shapeGroups.size(); g++) {
+                if (shapeGroups.get(g) >= idx) {
+                    shapeGroups.set(g, shapeGroups.get(g) + 1);
+                }
+            }
+        }
+    }
+
+    /** Take out a shape that isn't part of the stroke being drawn, keeping stroke Undo in step */
+    boolean removeOutsideStroke(AlcShape s) {
+        int idx = -1;
+        for (int i = shapes.size() - 1; i >= 0; i--) {
+            if (shapes.get(i) == s) {
+                idx = i;
+                break;
+            }
+        }
+        if (idx < 0) {
+            return false;
+        }
+        shapes.remove(idx);
+        if (shapeGroups != null) {
+            int done = Math.min(shapeGroups.size(), shapeGroupsSize.size());
+            java.util.ArrayList<Integer> starts = new java.util.ArrayList<Integer>(), sizes = new java.util.ArrayList<Integer>();
+            for (int g = 0; g < shapeGroups.size(); g++) {
+                int start = shapeGroups.get(g);
+                int size = g < done ? shapeGroupsSize.get(g) : -1;
+                if (size >= 0 && idx >= start && idx < start + size) {
+                    size--;   // it was counted in an older stroke (shouldn't happen): shrink that stroke
+                    if (size == 0) {
+                        continue;
+                    }
+                } else if (idx < start) {
+                    start--;
+                }
+                starts.add(start);
+                if (size >= 0) {
+                    sizes.add(size);
+                }
+            }
+            shapeGroups.clear();
+            shapeGroups.addAll(starts);
+            shapeGroupsSize.clear();
+            shapeGroupsSize.addAll(sizes);
+            if (strokeOpen()) {
+                lastShapesSize--;
+            }
+        }
+        return true;
+    }
+
     /** Removes the most recently added group of shapes which were
      *  laid down in a single mouse/pen event                      */
     public boolean removeShapeGroup(){
@@ -2701,6 +2777,7 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
             Alchemy.toolBar.canvasPressed(event.getY());
         }
         AlcSongs.get().pen(event, 'P');
+        AlcClips.get().pen(event, 'P');
         
         if(event.getButton()!=MouseEvent.BUTTON1&&zoomMousing){
             stopZoomMousing();
@@ -2836,6 +2913,7 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
         event = constrain(event);
         AlcAutoDraw.get().observe(event);
         AlcSongs.get().pen(event, 'R');
+        AlcClips.get().pen(event, 'R');
         penDown = false;
         shiftHeld = false;
         if (events) {
@@ -2882,6 +2960,7 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
             penLocation.y = event.getY();
         }
         AlcSongs.get().pen(event, 'D');
+        AlcClips.get().pen(event, 'D');
         if (events) {
             // Pass to the current create module
             if (createEvents) {
