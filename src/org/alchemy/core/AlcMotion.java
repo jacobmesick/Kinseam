@@ -26,7 +26,9 @@ import javax.swing.Timer;
  * slowly turns, zooms and drifts around the motion centre. The movement adds up
  * frame after frame, so older strokes have travelled further than new ones -
  * zoom in for a feedback tunnel, out for a vortex. The music speeds it up and
- * each kick gives it a push. Strokes a live brush is animating are left alone.
+ * each kick gives it a push. Strokes a live brush is still animating travel too: Motion
+ * carries them (drawn moved, AlcShape.setCarry) and bakes the move in once they go quiet.
+ * Tunnel flies strokes out of the centre, dims them in its fog and deletes them off the page.
  * Freeze can also stop the motion (option), locking everything in place.
  */
 public final class AlcMotion {
@@ -42,6 +44,8 @@ public final class AlcMotion {
     int spin, zoom, driftX, driftY, react, kick;
     /** AlcMotionMath style, Breathe in bars (0 off), and what it moves around */
     int style, breathe, centreMode;
+    /** Tunnel fog, 0 (off) to 100 */
+    int fog;
     /** the middle of the newest stroke, when it was drawn (centre "Last stroke") */
     private Point2D.Float lastStroke;
     boolean freezeStops, cull;
@@ -49,8 +53,18 @@ public final class AlcMotion {
     private long lastFrame;
     private int lastKick;
     private float kickBump;
-    /** path each shape had after our last move: if a brush replaced it, the shape is live */
-    private IdentityHashMap<AlcShape, GeneralPath> seen = new IdentityHashMap<AlcShape, GeneralPath>();
+    /** A carried stroke this many frames without a new path from its brush is baked */
+    static final int QUIET_FRAMES = 15;
+
+    /** What Motion knows of a stroke between frames */
+    private static final class Track {
+
+        /** the path it had after our last move: if a brush replaced it, the stroke is live */
+        GeneralPath path;
+        /** frames in a row its carry went without a new path */
+        int quiet;
+    }
+    private IdentityHashMap<AlcShape, Track> seen = new IdentityHashMap<AlcShape, Track>();
     private Runnable onChange;
 
     private AlcMotion() {
@@ -75,6 +89,7 @@ public final class AlcMotion {
         style = AlcMotionMath.clamp(prefs.getInt("style", AlcMotionMath.TOGETHER), 0, AlcMotionMath.STYLES.length - 1);
         breathe = AlcMotionMath.clamp(prefs.getInt("breathe", 0), 0, 8);
         centreMode = AlcMotionMath.clamp(prefs.getInt("centre", AlcMotionMath.CENTRE_MIDDLE), 0, AlcMotionMath.CENTRES.length - 1);
+        fog = AlcMotionMath.clamp(prefs.getInt("fog", AlcMotionMath.FOG_DEFAULT), 0, 100);
         freezeStops = prefs.getBoolean("freezeStops", true);
         cull = prefs.getBoolean("cull", true);
     }
@@ -99,6 +114,7 @@ public final class AlcMotion {
         prefs.putInt("style", style);
         prefs.putInt("breathe", breathe);
         prefs.putInt("centre", centreMode);
+        prefs.putInt("fog", AlcMotionControls.home("Fog", fog));
         prefs.putBoolean("freezeStops", freezeStops);
         prefs.putBoolean("cull", cull);
         AlcMotionControls.sync();
@@ -166,60 +182,111 @@ public final class AlcMotion {
         Point2D.Float centre = centre(c);
         java.awt.Dimension size = c.getSize();
         Rectangle2D view = new Rectangle2D.Double(0, 0, size.width, size.height);
+        List<AlcShape> gone = stepShapes(c.shapes, view, centre, angle, factor, dx, dy);
+        if (!gone.isEmpty()) {
+            AlcStrokeRecorder.removeShapes(gone);
+        }
+        c.requestRedraw();
+    }
+
+    /** Forget every stroke (the next frame treats them all as still) */
+    void resetTracking() {
+        seen.clear();
+    }
+
+    /**
+     * One frame of motion for these strokes. Still strokes are moved in place; strokes a brush
+     * gave a new path since the last frame are carried (drawn moved) instead, and a carry that
+     * goes QUIET_FRAMES without a new path is baked in. Tunnel sets each stroke's fog.
+     * @return the strokes to delete (off the page, or shrunk or faded to nothing)
+     */
+    List<AlcShape> stepShapes(List<AlcShape> shapes, Rectangle2D view, Point2D.Float centre,
+            double angle, double factor, float dx, float dy) {
+        boolean tunnel = style == AlcMotionMath.TUNNEL;
         // Together moves every stroke the same way: one transform for all
         AffineTransform together = style == AlcMotionMath.TOGETHER
                 ? AlcMotionMath.transform(AlcMotionMath.TOGETHER, centre, view, view, angle, factor, dx, dy) : null;
-
-        Rectangle2D keep = new Rectangle2D.Double(-size.width * 3, -size.height * 3, size.width * 7, size.height * 7);
-        IdentityHashMap<AlcShape, GeneralPath> next = new IdentityHashMap<AlcShape, GeneralPath>();
+        Rectangle2D keep = new Rectangle2D.Double(view.getX() - view.getWidth() * 3, view.getY() - view.getHeight() * 3,
+                view.getWidth() * 7, view.getHeight() * 7);
+        IdentityHashMap<AlcShape, Track> next = new IdentityHashMap<AlcShape, Track>();
         List<AlcShape> gone = new ArrayList<AlcShape>();
-        for (AlcShape s : c.shapes) {
+        for (AlcShape s : shapes) {
             GeneralPath p = s.getPath();
             if (p == null) {
                 continue;
             }
-            GeneralPath before = seen.get(s);
-            // a live brush gave this shape a new path since the last frame: leave it to the brush
-            if (before != null && before != p) {
-                next.put(s, p);
-                continue;
-            }
-            // new shapes wait one frame, to see whether a brush animates them
-            if (before == null && !seen.isEmpty()) {
-                Rectangle2D nb = p.getBounds2D();
-                lastStroke = new Point2D.Float((float) nb.getCenterX(), (float) nb.getCenterY());
-                next.put(s, p);
-                continue;
-            }
-            AffineTransform t = together != null ? together
-                    : AlcMotionMath.transform(style, centre, p.getBounds2D(), view, angle, factor, dx, dy);
-            p.transform(t);
-            if (s.hasSpine()) {
-                for (Point2D.Float q : s.getSpine()) {
-                    t.transform(q, q);
+            Track tr = seen.get(s);
+            if (tr == null) {
+                tr = new Track();
+                // new strokes wait one frame, to see whether a brush animates them
+                if (!seen.isEmpty()) {
+                    Rectangle2D nb = p.getBounds2D();
+                    lastStroke = new Point2D.Float((float) nb.getCenterX(), (float) nb.getCenterY());
+                    tr.path = p;
+                    next.put(s, tr);
+                    continue;
                 }
             }
-            GradientPaint gp = s.getGradientPaint();
-            if (gp != null) {
-                Point2D a = t.transform(gp.getPoint1(), null), b = t.transform(gp.getPoint2(), null);
-                s.setGradientPaint(new GradientPaint((float) a.getX(), (float) a.getY(), gp.getColor1(),
-                        (float) b.getX(), (float) b.getY(), gp.getColor2()));
+            AffineTransform carry = s.getCarry();
+            boolean live = tr.path != null && tr.path != p;
+            if (live) {
+                tr.quiet = 0;
+            } else if (carry != null && ++tr.quiet >= QUIET_FRAMES) {
+                // the brush has let it go: the move becomes part of the path
+                s.bakeCarry();
+                carry = null;
+                tr.quiet = 0;
             }
-            // keep the same path object so brushes that hold it still see "their" shape
-            s.setPath(p);
-            next.put(s, s.getPath());
+            Rectangle2D b = (carry != null ? s.drawPath() : p).getBounds2D();
+            AffineTransform t = together != null ? together
+                    : AlcMotionMath.transform(style, centre, b, view, angle, factor, dx, dy);
+            if (live || carry != null) {
+                // a brush is (or may still be) animating it: carry it, leave its path to the brush
+                AffineTransform nc = new AffineTransform(t);
+                if (carry != null) {
+                    nc.concatenate(carry);
+                }
+                s.setCarry(nc);
+            } else {
+                move(s, p, t);
+            }
+            tr.path = s.getPath();
+            next.put(s, tr);
+            if (tunnel) {
+                s.setFade(AlcMotionMath.fog(fog, centre, s.drawPath().getBounds2D(), view));
+            } else if (s.getFade() != 1f) {
+                s.setFade(1f);
+            }
             if (cull) {
-                Rectangle2D b = p.getBounds2D();
-                if (!b.intersects(keep) || (b.getWidth() < 0.4 && b.getHeight() < 0.4 && factor < 1)) {
+                Rectangle2D db = s.drawPath().getBounds2D();
+                boolean nothing = factor < 1 && ((db.getWidth() < 0.4 && db.getHeight() < 0.4)
+                        || (tunnel && s.getFade() < 0.02f));
+                boolean away = tunnel ? !s.drawBounds().intersects(view) : !db.intersects(keep);
+                if (away || nothing) {
                     gone.add(s);
                 }
             }
         }
         seen = next;
-        if (!gone.isEmpty()) {
-            AlcStrokeRecorder.removeShapes(gone);
+        return gone;
+    }
+
+    /** Move a still stroke in place: its path (the same object, so a brush holding it still sees
+     *  "its" shape), spine and gradient */
+    private static void move(AlcShape s, GeneralPath p, AffineTransform t) {
+        p.transform(t);
+        if (s.hasSpine()) {
+            for (Point2D.Float q : s.getSpine()) {
+                t.transform(q, q);
+            }
         }
-        c.requestRedraw();
+        GradientPaint gp = s.getGradientPaint();
+        if (gp != null) {
+            Point2D a = t.transform(gp.getPoint1(), null), b = t.transform(gp.getPoint2(), null);
+            s.setGradientPaint(new GradientPaint((float) a.getX(), (float) a.getY(), gp.getColor1(),
+                    (float) b.getX(), (float) b.getY(), gp.getColor2()));
+        }
+        s.setPath(p);
     }
 
     private Point2D.Float centre(AlcCanvas c) {
@@ -249,6 +316,7 @@ public final class AlcMotion {
         s.kick = AlcMotionControls.home("Kick push", kick);
         s.breathe = breathe;
         s.centre = centreMode;
+        s.fog = AlcMotionControls.home("Fog", fog);
         return s;
     }
 
@@ -263,6 +331,7 @@ public final class AlcMotion {
         kick = s.kick;
         breathe = s.breathe;
         centreMode = s.centre;
+        fog = s.fog;
         save();
         if (s.on != enabled) {
             setEnabled(s.on);

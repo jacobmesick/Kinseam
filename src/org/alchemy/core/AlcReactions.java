@@ -423,7 +423,7 @@ final class AlcReactions {
                 st.baseAlpha = s.getAlpha();
                 st.lastColor = s.getColor();
                 st.lastAlpha = s.getAlpha();
-                st.lastChanges = s.changes;
+                st.lastChanges = s.ownChanges();
                 centre(st);
                 if (live.keep) {
                     st.snap = live.copy();
@@ -432,7 +432,7 @@ final class AlcReactions {
             }
             Settings set = live.keep && st.snap != null ? st.snap : live;
             // the brush moved or recoloured it itself: that is the new resting look
-            if (s.changes != st.lastChanges) {
+            if (s.ownChanges() != st.lastChanges) {
                 boolean colourMoved = s.getColor() != st.lastColor || s.getAlpha() != st.lastAlpha;
                 if (s.getPath() != st.lastPath || !colourMoved) {
                     // a new outline, or points added to the same one in place
@@ -446,7 +446,7 @@ final class AlcReactions {
                     st.lastColor = s.getColor();
                     st.lastAlpha = s.getAlpha();
                 }
-                st.lastChanges = s.changes;
+                st.lastChanges = s.ownChanges();
             }
             if (!set.any()) {
                 if (st.modified) {
@@ -482,7 +482,7 @@ final class AlcReactions {
             }
             st.lastColor = s.getColor();
             st.lastAlpha = s.getAlpha();
-            st.lastChanges = s.changes;
+            st.lastChanges = s.ownChanges();
             st.modified = true;
             st.next = null;
             changedAny = true;
@@ -524,7 +524,7 @@ final class AlcReactions {
         }
         st.lastColor = s.getColor();
         st.lastAlpha = s.getAlpha();
-        st.lastChanges = s.changes;
+        st.lastChanges = s.ownChanges();
         st.modified = false;
     }
 

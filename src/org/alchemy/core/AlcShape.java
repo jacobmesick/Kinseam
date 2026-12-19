@@ -128,6 +128,14 @@ public class AlcShape implements AlcConstants, Cloneable, Serializable {
     private transient volatile Carried carried;
     /** getPaint() cache for a faded colour or gradient */
     private transient volatile Object[] faded;
+    /** changes made by Motion's carry and fade (the drawing moved, the stroke itself did not) */
+    private transient volatile int motionChanges;
+
+    /** Kinseam: changes to the stroke itself - its outline, colour, style - leaving out Motion's
+     *  carry and fade (the audio reactions use it to notice a brush redrawing the stroke) */
+    int ownChanges() {
+        return changes - motionChanges;
+    }
 
     /** Kinseam Motion: the move Motion has carried this stroke by (null for none) */
     AffineTransform getCarry() {
@@ -142,6 +150,7 @@ public class AlcShape implements AlcConstants, Cloneable, Serializable {
         if (t != carry) {
             carry = t;
             changes++;
+            motionChanges++;
         }
     }
 
@@ -201,6 +210,7 @@ public class AlcShape implements AlcConstants, Cloneable, Serializable {
         if (f != fade) {
             fade = f;
             changes++;
+            motionChanges++;
         }
     }
 

@@ -139,6 +139,18 @@ public class CarryCheck implements AlcConstants {
         b.bakeCarry();
         need(near(b.getPath().getBounds2D().getX(), 60), "baking with no carry does nothing");
 
+        // Motion's own changes (carry, fade) are not "the brush redrew it" for the audio reactions
+        AlcShape oc = square();
+        int own = oc.ownChanges(), all = oc.changes;
+        oc.setCarry(right50);
+        oc.setFade(0.3f);
+        need(oc.ownChanges() == own && oc.changes != all, "carry and fade change the drawing, not the stroke's own look");
+        oc.setPath(new GeneralPath(new Rectangle2D.Float(0, 0, 5, 5)));
+        need(oc.ownChanges() != own, "a new path from the brush is an own change");
+        own = oc.ownChanges();
+        oc.bakeCarry();
+        need(oc.ownChanges() != own, "baking moves the path: an own change");
+
         // snapshots (undo, autosave, .kcanvas) save the carried place
         AlcShape sn = square();
         sn.setCarry(right50);
