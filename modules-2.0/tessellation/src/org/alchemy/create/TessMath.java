@@ -12,20 +12,74 @@ package org.alchemy.create;
 import java.awt.Color;
 
 /**
- * The tilings, in the grid's own frame: a lattice of cells (i, j), each split into one to
- * three tiles. Triangles: rhombic cells of two triangles. Squares. Hexagons: one per cell.
- * Diamonds: each hexagon split into three rhombi from its centre (tumbling blocks).
+ * The tilings, in the grid's own frame: a lattice of cells (i, j), each split into one to six
+ * tiles. Triangles: rhombic cells of two triangles. Squares. Hexagons: one per cell. Diamonds:
+ * each hexagon split into three rhombi from its centre (tumbling blocks). Bricks: rows offset by
+ * half a brick. Basketweave: square blocks of two bricks, turning by cell. Herringbone: 2:1 bricks
+ * in a zigzag. Octagons & Squares (4.8.8). Hexagons & Triangles (trihexagonal, 3.6.3.6). Squares &
+ * Triangles (snub square, 3.3.4.3.4). Cairo: pentagons, the snub square tiling's dual. Kites: each
+ * hexagon split into six kites. Every tile is convex.
  */
 final class TessMath {
 
-    static final int TRIANGLES = 0, SQUARES = 1, HEXAGONS = 2, DIAMONDS = 3;
-    private static final double R3 = Math.sqrt(3);
+    static final int TRIANGLES = 0, SQUARES = 1, HEXAGONS = 2, DIAMONDS = 3, BRICKS = 4, BASKETWEAVE = 5,
+            HERRINGBONE = 6, OCTAGONS = 7, TRIHEX = 8, SNUB = 9, CAIRO = 10, KITES = 11;
+    static final int COUNT = 12;
+    static final String[] NAMES = {"Triangles", "Squares", "Hexagons", "Diamonds", "Bricks", "Basketweave", "Herringbone",
+        "Octagons & Squares", "Hexagons & Triangles", "Squares & Triangles", "Cairo", "Kites"};
+    private static final double R3 = Math.sqrt(3), R2 = Math.sqrt(2);
+    /** the snub square and Cairo motifs, for a cell of size 1 */
+    private static final double[][][] SNUB_UNIT = snubUnit(), CAIRO_UNIT = cairoUnit();
 
     private TessMath() {
     }
 
     static int subCount(int type) {
-        return type == TRIANGLES ? 2 : type == DIAMONDS ? 3 : 1;
+        switch (type) {
+            case TRIANGLES:
+            case BASKETWEAVE:
+            case HERRINGBONE:
+            case OCTAGONS:
+                return 2;
+            case DIAMONDS:
+            case TRIHEX:
+                return 3;
+            case CAIRO:
+                return 4;
+            case SNUB:
+            case KITES:
+                return 6;
+            default:
+                return 1;
+        }
+    }
+
+    /**
+     * 0 or 1: in the mixed tilings the kind of shape (octagon / square, hexagon / triangle,
+     * square / triangle); in Basketweave, Herringbone, Cairo and Kites which way the tile lies.
+     */
+    static int kind(int type, int i, int j, int k) {
+        switch (type) {
+            case OCTAGONS:
+            case HERRINGBONE:
+                return k;
+            case TRIHEX:
+                return k == 0 ? 0 : 1;
+            case SNUB:
+                return k < 2 ? 0 : 1;
+            case BASKETWEAVE:
+                return (i + j) & 1;
+            case CAIRO:
+            case KITES:
+                return k & 1;
+            default:
+                return 0;
+        }
+    }
+
+    /** True for the tilings that mix two kinds of shape */
+    static boolean mixed(int type) {
+        return type == OCTAGONS || type == TRIHEX || type == SNUB;
     }
 
     /** The lattice: {ax, ay, bx, by} */
@@ -34,7 +88,21 @@ final class TessMath {
             case TRIANGLES:
                 return new double[]{s, 0, s / 2, s * R3 / 2};
             case SQUARES:
+            case BASKETWEAVE:
+            case OCTAGONS:
+            case SNUB:
+            case CAIRO:
                 return new double[]{s, 0, 0, s};
+            case BRICKS:
+                return new double[]{s, 0, s / 2, s / 2};
+            case HERRINGBONE: {
+                double u = s / 2;
+                return new double[]{u, u, 2 * u, -2 * u};
+            }
+            case TRIHEX: {
+                double e = s / 2;
+                return new double[]{2 * e, 0, e, e * R3};
+            }
             default: {
                 double r = s / 2;   // hexagon corner radius
                 return new double[]{R3 * r, 0, R3 * r / 2, 1.5 * r};
@@ -45,6 +113,18 @@ final class TessMath {
     static double cellArea(int type, double s) {
         double[] b = basis(type, s);
         return Math.abs(b[0] * b[3] - b[1] * b[2]);
+    }
+
+    private static double[][] rect(double x0, double y0, double x1, double y1) {
+        return new double[][]{{x0, y0}, {x1, y0}, {x1, y1}, {x0, y1}};
+    }
+
+    private static double[][] placed(double[][] unit, double s, double ox, double oy) {
+        double[][] p = new double[unit.length][];
+        for (int q = 0; q < unit.length; q++) {
+            p[q] = new double[]{ox + unit[q][0] * s, oy + unit[q][1] * s};
+        }
+        return p;
     }
 
     /** Tile k of cell (i, j): its corners, in order */
@@ -58,7 +138,45 @@ final class TessMath {
                 }
                 return new double[][]{{ox + b[0], oy + b[1]}, {ox + b[0] + b[2], oy + b[1] + b[3]}, {ox + b[2], oy + b[3]}};
             case SQUARES:
-                return new double[][]{{ox, oy}, {ox + s, oy}, {ox + s, oy + s}, {ox, oy + s}};
+                return rect(ox, oy, ox + s, oy + s);
+            case BRICKS:
+                return rect(ox, oy, ox + s, oy + s / 2);
+            case BASKETWEAVE:
+                if (((i + j) & 1) == 0) {
+                    return k == 0 ? rect(ox, oy, ox + s, oy + s / 2) : rect(ox, oy + s / 2, ox + s, oy + s);
+                }
+                return k == 0 ? rect(ox, oy, ox + s / 2, oy + s) : rect(ox + s / 2, oy, ox + s, oy + s);
+            case HERRINGBONE: {
+                double u = s / 2;
+                return k == 0 ? rect(ox, oy, ox + 2 * u, oy + u) : rect(ox + 2 * u, oy - u, ox + 3 * u, oy + u);
+            }
+            case OCTAGONS: {
+                double e = s / (1 + R2);
+                if (k == 1) {
+                    double d = e / R2;   // the small square, turned 45 degrees, at the lattice point
+                    return new double[][]{{ox + d, oy}, {ox, oy + d}, {ox - d, oy}, {ox, oy - d}};
+                }
+                double cx = ox + s / 2, cy = oy + s / 2, h = s / 2, g = e / 2;
+                return new double[][]{{cx + h, cy + g}, {cx + g, cy + h}, {cx - g, cy + h}, {cx - h, cy + g},
+                    {cx - h, cy - g}, {cx - g, cy - h}, {cx + g, cy - h}, {cx + h, cy - g}};
+            }
+            case TRIHEX: {
+                double e = s / 2, hy = e * R3 / 2;
+                if (k == 0) {
+                    double[][] v = new double[6][];
+                    for (int q = 0; q < 6; q++) {
+                        double a = q * Math.PI / 3;
+                        v[q] = new double[]{ox + e * Math.cos(a), oy + e * Math.sin(a)};
+                    }
+                    return v;
+                }
+                double sy = k == 1 ? hy : -hy;
+                return new double[][]{{ox + e, oy}, {ox + 1.5 * e, oy + sy}, {ox + 0.5 * e, oy + sy}};
+            }
+            case SNUB:
+                return placed(SNUB_UNIT[k], s, ox, oy);
+            case CAIRO:
+                return placed(CAIRO_UNIT[k], s, ox, oy);
             default: {
                 double r = s / 2;
                 double[][] v = new double[6][];
@@ -69,10 +187,75 @@ final class TessMath {
                 if (type == HEXAGONS) {
                     return v;
                 }
+                if (type == KITES) {
+                    double[] m0 = mid(v[k], v[(k + 1) % 6]), m1 = mid(v[(k + 1) % 6], v[(k + 2) % 6]);
+                    return new double[][]{{ox, oy}, m0, v[(k + 1) % 6], m1};
+                }
                 int q = k * 2;
                 return new double[][]{{ox, oy}, v[q], v[(q + 1) % 6], v[(q + 2) % 6]};
             }
         }
+    }
+
+    private static double[] mid(double[] a, double[] b) {
+        return new double[]{(a[0] + b[0]) / 2, (a[1] + b[1]) / 2};
+    }
+
+    private static double[] polar(double cx, double cy, double r, double deg) {
+        double a = Math.toRadians(deg);
+        return new double[]{cx + r * Math.cos(a), cy + r * Math.sin(a)};
+    }
+
+    /**
+     * Snub square tiling in a unit cell: a square at the origin turned 15 degrees, one at the
+     * cell's middle turned -15 degrees, and the four triangles between (edge 1 / sqrt(2 + sqrt 3)).
+     */
+    private static double[][][] snubUnit() {
+        double e = 1 / Math.sqrt(2 + R3), d = e / R2, c = 0.5;
+        double[] a60 = polar(0, 0, d, 60), a150 = polar(0, 0, d, 150), a240 = polar(0, 0, d, 240), a330 = polar(0, 0, d, 330);
+        double[] b30 = polar(c, c, d, 30), b120 = polar(c, c, d, 120), b210 = polar(c, c, d, 210), b300 = polar(c, c, d, 300);
+        double[] w30 = polar(c - 1, c, d, 30);          // the middle square of the cell to the left
+        double[] sw120 = polar(c - 1, c - 1, d, 120);   // ... and of the cell down-left
+        return new double[][][]{
+            {a60, a150, a240, a330},
+            {b30, b120, b210, b300},
+            {a60, a330, b300},
+            {a60, b120, w30},
+            {a60, w30, a150},
+            {a150, a240, sw120}};
+    }
+
+    /** Cairo pentagons: round each of the snub cell's four corners, the middles of the five tiles there */
+    private static double[][][] cairoUnit() {
+        java.util.List<double[][]> faces = new java.util.ArrayList<double[][]>();
+        for (int di = -1; di <= 1; di++) {
+            for (int dj = -1; dj <= 1; dj++) {
+                for (double[][] f : SNUB_UNIT) {
+                    faces.add(placed(f, 1, di, dj));
+                }
+            }
+        }
+        double[][] corners = SNUB_UNIT[0];
+        double[][][] out = new double[corners.length][][];
+        for (int v = 0; v < corners.length; v++) {
+            final double[] at = corners[v];
+            java.util.List<double[]> mids = new java.util.ArrayList<double[]>();
+            for (double[][] f : faces) {
+                for (double[] p : f) {
+                    if (Math.hypot(p[0] - at[0], p[1] - at[1]) < 1e-9) {
+                        mids.add(centroid(f));
+                        break;
+                    }
+                }
+            }
+            java.util.Collections.sort(mids, new java.util.Comparator<double[]>() {
+                public int compare(double[] p, double[] q) {
+                    return Double.compare(Math.atan2(p[1] - at[1], p[0] - at[0]), Math.atan2(q[1] - at[1], q[0] - at[0]));
+                }
+            });
+            out[v] = mids.toArray(new double[mids.size()][]);
+        }
+        return out;
     }
 
     /** Cells {i0, i1, j0, j1} whose tiles cover the box (grid frame) */
@@ -88,12 +271,13 @@ final class TessMath {
             jMin = Math.min(jMin, j);
             jMax = Math.max(jMax, j);
         }
-        // a cell's tiles reach about one cell beyond its origin (hexagons are centred on it)
-        return new int[]{(int) Math.floor(iMin) - 1, (int) Math.ceil(iMax) + 1, (int) Math.floor(jMin) - 1, (int) Math.ceil(jMax) + 1};
+        // a cell's tiles reach up to about two cells from its origin (hexagons are centred on it,
+        // herringbone and Cairo tiles lean out)
+        return new int[]{(int) Math.floor(iMin) - 2, (int) Math.ceil(iMax) + 2, (int) Math.floor(jMin) - 2, (int) Math.ceil(jMax) + 2};
     }
 
     static long key(int i, int j, int k) {
-        return (((long) i & 0xFFFFFFL) << 26) | (((long) j & 0xFFFFFFL) << 2) | (k & 3);
+        return (((long) i & 0xFFFFFFL) << 27) | (((long) j & 0xFFFFFFL) << 3) | (k & 7);
     }
 
     /** Signed area (shoelace) */

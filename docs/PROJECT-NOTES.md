@@ -326,6 +326,28 @@ wave on every band (1800 px/s from the stroke's start); Flip is the share of til
 stroke 1.5 ms, 8 strokes 5.3 ms, 12 strokes (3500 tiles) 7.2 ms, all 59-60 fps; one stroke
 under Kaleidoscope 6 5.5 ms. Silence: still moving, bounds moved 0.1%.
 
+### Tessellation: Grid, fill-in, eight more tilings (2026-12-19)
+
+- `TessMath` has twelve tilings (indices 0-3 unchanged): Bricks (s x s/2, rows offset s/2),
+  Basketweave (s blocks of two bricks, turned when i+j is odd), Herringbone (2u x u bricks, u =
+  s/2, lattice (u,u),(2u,-2u)), Octagons & Squares (octagon width s), Hexagons & Triangles (edge
+  s/2), Squares & Triangles (snub square, cell s, squares turned +-15 degrees), Cairo (the snub
+  cell's dual: round each of its four corners, the centroids of the five tiles there) and Kites
+  (each hexagon in six). Up to six tiles a cell: the key keeps 3 bits for k. `cellRange` reaches
+  two cells out (herringbone and Cairo tiles lean beyond their cell). `kind(type, i, j, k)` is the
+  shape kind (mixed tilings: the other kind is the next palette colour) or the way a tile lies
+  (a 0.3-colour shift).
+- Grid (toggle, default on): a band's grid origin is the one a live band of the same tiling, size
+  and angle already uses (so a window resize doesn't move it), else the canvas middle; off: the pen. A new
+  tile is skipped when another live band with the same grid (tiling, size, angle, origin) holds
+  that cell and its shape is on the canvas; that tile's edge value drops if this band covers it
+  more, so merged areas have no small tiles inside. Undone/cleared strokes free their cells.
+- Limits: the Layer limit trimming an old stroke leaves holes where later strokes skipped its
+  cells (they aren't refilled). Strokes beyond the 32 kept after a Clear, or frozen by Live, no
+  longer hold cells after an undo. A stroke over cells that are all taken makes an empty Undo step.
+- Tests: `TessMathCheck` (every tiling fills its cell, convex tiles, each point in exactly one
+  tile near and far from the origin), `tools/tests/tessellation.sh`.
+
 ## Brush Lab (2026-12-18)
 
 Design: `docs/superpowers/specs/2026-12-18-brush-lab-design.md` (vector only: a stroke keeps its

@@ -96,11 +96,15 @@ computer can connect. The installer sets it up for Claude Desktop. See [MCP.md](
     A kick surges the flow and swells the band, the bass makes it breathe, busy music stirs the phase and hats
     make a few strands flare. When the music stops it slows to a gentle drift and stays where it is (Colours,
     Strands, Width, Phase, Weave, Flow, Kick, Bass, Sparkle)
-  - **Tessellation**: the stroke lays down a band of tiles - Triangles, Squares, Hexagons or Diamonds (each
-    hexagon split in three, like tumbling blocks); tiles near the band's edge are smaller, so the edge is soft.
+  - **Tessellation**: the stroke lays down a band of tiles - Triangles, Squares, Hexagons, Diamonds (each
+    hexagon split in three, like tumbling blocks), Bricks, Basketweave, Herringbone, Octagons & Squares,
+    Hexagons & Triangles, Squares & Triangles, Cairo pentagons or Kites; in the mixed ones each kind of shape
+    takes its own colour. Tiles near the band's edge are smaller, so the edge is soft. With **Grid** on (the
+    default) every stroke uses one grid fixed to the canvas, so strokes with the same Tiles, Size and Angle land
+    in the same places and fill in each other's empty cells into one mosaic.
     A kick sends a wave along the stroke that turns the tiles over like cards to show their other colour, the
     bass swells them into the gaps, hats make a few flash and the colours flow along through your palette. In
-    silence it slows to a gentle ripple (Colours, Tiles, Size, Width, Angle, Gap, Mix, Flow, Flip, Swell, Sparkle)
+    silence it slows to a gentle ripple (Colours, Tiles, Grid, Size, Width, Angle, Gap, Mix, Flow, Flip, Swell, Sparkle)
   - **Frequency Bloom**: the stroke plants flowers. Each ring of petals listens to its own part of the
     music - the outer ring to the bass and kicks, the middle to the mids and snares, the inner to the highs
     and hats - so the flowers close to buds in the quiet and throw wide open on a drop, a kick rippling down
