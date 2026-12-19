@@ -1838,6 +1838,16 @@ public class AlcToolBar extends AlcAbstractToolBar implements AlcConstants{
         layersButton.setup("Performance", "Visual Performance: frame rate, graphics card, processor cores and the stroke limit",
                 AlcUtil.getUrlPath("performance.png"));
         toolBar.add(layersButton);
+        // Kinseam: the Brush Lab window, on the brush in use
+        final AlcButton labButton = new AlcButton(new AbstractAction() {
+
+            public void actionPerformed(ActionEvent e) {
+                AlcBrushLabWindow.openFor(Alchemy.plugins.creates[Alchemy.plugins.currentCreate]);
+            }
+        });
+        labButton.setup("Brush Lab", "Brush Lab: edit the brush in use (settings, music wires, presets) or make a brush of your own",
+                AlcUtil.getUrlPath("lab.png"));
+        toolBar.add(labButton);
         // Kinseam: GPU effects
         final AlcButton effectsButton = new AlcButton(new AbstractAction() {
 

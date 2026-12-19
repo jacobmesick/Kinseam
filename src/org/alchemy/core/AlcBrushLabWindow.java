@@ -74,8 +74,69 @@ public final class AlcBrushLabWindow extends JDialog {
         if (window.w == null || !window.w.name.equals(AlcRecipes.current())) {
             window.load(AlcRecipes.current());
         }
+        window.showView(RECIPE);
         window.setVisible(true);
         window.toFront();
+    }
+
+    /**
+     * Edit a brush: Brush Lab opens on its recipe, any other brush on its own settings, with
+     * music wires and Save as preset.
+     */
+    public static void openFor(AlcModule m) {
+        if (m == null || AlcBrushEntries.LAB.equals(m.getName())) {
+            open();
+            return;
+        }
+        if (window == null) {
+            window = new AlcBrushLabWindow(Alchemy.window);
+        }
+        window.brushView.show(m);
+        window.showView(BRUSH);
+        window.setVisible(true);
+        window.toFront();
+    }
+
+    /** The open window, or null */
+    static AlcBrushLabWindow shown() {
+        return window != null && window.isVisible() ? window : null;
+    }
+
+    static final String RECIPE = "recipe", BRUSH = "brush";
+    private final java.awt.CardLayout cards = new java.awt.CardLayout();
+    private final JPanel views = new JPanel(cards);
+    private final AlcBrushEditView brushView;
+    private String view = RECIPE;
+
+    /** "recipe" or "brush" */
+    String view() {
+        return view;
+    }
+
+    AlcBrushEditView brushView() {
+        return brushView;
+    }
+
+    private void showView(String v) {
+        view = v;
+        cards.show(views, v);
+        title();
+    }
+
+    /** Start a new recipe of the artist's (the recipe view's New...) */
+    void newRecipe() {
+        showView(RECIPE);
+        String n = ask("Name for the new brush", "My Brush");
+        if (n != null) {
+            AlcRecipe r = new AlcRecipe();
+            r.name = n;
+            if (saveAs(r) && Alchemy.plugins != null) {
+                AlcBrushEntries.Entry e = AlcBrushEntries.find(n);
+                if (e != null && e.isRecipe()) {
+                    AlcBrushEntries.select(e);   // the new brush is the one in use
+                }
+            }
+        }
     }
 
     /** A window of its own, not shown (tests) */
@@ -104,15 +165,10 @@ public final class AlcBrushLabWindow extends JDialog {
             }
         });
         top.add(recipeBox);
-        top.add(button("New...", "Start a new recipe from a plain ribbon", new Runnable() {
+        top.add(button("New...", "Start a new recipe from a plain ribbon: it joins the brush list", new Runnable() {
 
             public void run() {
-                String n = ask("Name for the new recipe", "My Brush");
-                if (n != null) {
-                    AlcRecipe r = new AlcRecipe();
-                    r.name = n;
-                    saveAs(r);
-                }
+                newRecipe();
             }
         }));
         top.add(button("Duplicate...", "Save a copy of this recipe under a new name", new Runnable() {
@@ -211,7 +267,10 @@ public final class AlcBrushLabWindow extends JDialog {
         root.add(left, BorderLayout.WEST);
         root.add(right, BorderLayout.CENTER);
         root.add(hint, BorderLayout.SOUTH);
-        setContentPane(root);
+        brushView = new AlcBrushEditView(this);
+        views.add(root, RECIPE);
+        views.add(brushView, BRUSH);
+        setContentPane(views);
         pack();
         setLocationRelativeTo(owner);
         AlcRecipes.addListener(new Runnable() {
@@ -228,7 +287,7 @@ public final class AlcBrushLabWindow extends JDialog {
         });
     }
 
-    private JButton button(String text, String tip, final Runnable r) {
+    JButton button(String text, String tip, final Runnable r) {
         JButton b = new JButton(text);
         b.setToolTipText(tip);
         b.addActionListener(new ActionListener() {
@@ -320,6 +379,10 @@ public final class AlcBrushLabWindow extends JDialog {
     }
 
     private void title() {
+        if (BRUSH.equals(view) && brushView != null && brushView.module() != null) {
+            setTitle("Brush Lab: edit " + brushView.module().getName());
+            return;
+        }
         setTitle("Brush Lab: " + (w == null ? "" : w.name) + (dirty ? " *" : ""));
     }
 

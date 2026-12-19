@@ -131,7 +131,22 @@ final class AlcBrushPanel extends JDialog implements AlcConstants {
         about.setBorder(new EmptyBorder(2, 0, 6, 0));
         JPanel head = new JPanel(new BorderLayout());
         head.setOpaque(false);
-        head.add(title, BorderLayout.NORTH);
+        JPanel titleRow = new JPanel(new BorderLayout(6, 0));
+        titleRow.setOpaque(false);
+        titleRow.add(title, BorderLayout.CENTER);
+        JButton edit = new JButton("Edit...");
+        edit.setFont(FONT_SMALL);
+        edit.setFocusable(false);
+        edit.setMargin(new Insets(1, 6, 1, 6));
+        edit.setToolTipText("Open this brush in the Brush Lab: its settings, music wires and presets (a recipe brush: its recipe)");
+        edit.addActionListener(new ActionListener() {
+
+            public void actionPerformed(ActionEvent e) {
+                AlcBrushLabWindow.openFor(current());
+            }
+        });
+        titleRow.add(edit, BorderLayout.EAST);
+        head.add(titleRow, BorderLayout.NORTH);
         head.add(about, BorderLayout.CENTER);
 
         body = new JPanel(new GridBagLayout());

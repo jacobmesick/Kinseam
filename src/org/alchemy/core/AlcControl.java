@@ -389,8 +389,48 @@ public final class AlcControl {
     // ------------------------------------------------------------ argument helpers
 
     /** brush_lab: the Brush Lab brush's recipes */
-    private static String brushLab(Map<String, Object> a) throws Exception {
+    private static Object brushLab(Map<String, Object> a) throws Exception {
         String action = str(a, "action", null), name = opt(a, "name");
+        if (action.equals("edit")) {
+            AlcPlugins p = Alchemy.plugins;
+            AlcModule m = p.currentCreate >= 0 && p.currentCreate < p.creates.length ? p.creates[p.currentCreate] : null;
+            AlcBrushLabWindow.openFor(m);
+            AlcBrushLabWindow lw = AlcBrushLabWindow.shown();
+            boolean brush = lw != null && AlcBrushLabWindow.BRUSH.equals(lw.view());
+            List<Object> sl = new ArrayList<Object>();
+            if (brush) {
+                sl.addAll(lw.brushView().sliderNames());
+            }
+            return Json.obj("view", brush ? "brush" : "recipe", "brush", m == null ? "" : m.getName(),
+                    "recipe", brush ? "" : AlcRecipes.current(), "sliders", sl);
+        } else if (action.equals("wire") || action.equals("unwire") || action.equals("save_preset")) {
+            AlcBrushLabWindow lw = AlcBrushLabWindow.shown();
+            if (lw == null || !AlcBrushLabWindow.BRUSH.equals(lw.view()) || lw.brushView().module() == null) {
+                throw new Oops("Open a brush first: select_brush, then brush_lab edit.");
+            }
+            AlcBrushEditView v = lw.brushView();
+            if (action.equals("save_preset")) {
+                if (name == null) {
+                    throw new Oops("Missing \"name\".");
+                }
+                AlcPresets.save(v.module(), name);
+                return "Saved preset " + name + " of " + v.module().getName() + " (settings and music wires).";
+            }
+            String key = str(a, "key", null);
+            if (!v.sliderNames().contains(key)) {
+                throw new Oops(v.module().getName() + " has no slider " + key + ". Its sliders: " + v.sliderNames());
+            }
+            String full = AlcBrushEditView.key(v.module(), key);
+            if (action.equals("unwire")) {
+                AlcModulation.get().remove(full);
+                v.refresh();
+                return "Took the wire off " + full + ".";
+            }
+            String src = str(a, "source", "Bass");
+            AlcModulation.get().set(full, src, (int) num(a, "depth", 40), (int) num(a, "smooth", 20));
+            v.refresh();
+            return "Wired " + full + " to " + src + ".";
+        }
         if (action.equals("list")) {
             StringBuilder b = new StringBuilder("Brush Lab recipes (current: " + AlcRecipes.current() + "):");
             for (String n : AlcRecipes.names()) {
@@ -429,7 +469,7 @@ public final class AlcControl {
             AlcRecipes.setCurrent(name);
             return "Brush: Brush Lab, recipe " + name + ".";
         }
-        throw new Oops("Unknown action " + action + ": use list, get, save, delete, use or open.");
+        throw new Oops("Unknown action " + action + ": use list, get, save, delete, use, open, edit, wire, unwire or save_preset.");
     }
 
     static String str(Map<String, Object> a, String k, String def) {
