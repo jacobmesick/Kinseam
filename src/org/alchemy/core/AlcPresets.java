@@ -73,6 +73,59 @@ public final class AlcPresets {
         }
     }
 
+    /**
+     * Kinseam: keep the brush's music wires (Modulation) in a preset - a marker, then one
+     * "w:slider" = "source|depth|smooth" per wired slider.
+     */
+    static void saveWires(String brush, List<String> sliders, Preferences node) {
+        node.putBoolean("wires", true);
+        for (String n : sliders) {
+            AlcModulation.Binding b = AlcModulation.get().get(brush + "/" + n);
+            if (b != null) {
+                node.put("w:" + n, b.source + "|" + b.depth + "|" + b.smooth);
+            }
+        }
+    }
+
+    /**
+     * Put back the wires a preset kept: exactly those on the brush's listed sliders. A preset
+     * saved before presets kept wires (no marker) leaves the wires as they are.
+     */
+    static void loadWires(String brush, List<String> sliders, Preferences node) {
+        if (!node.getBoolean("wires", false)) {
+            return;
+        }
+        AlcModulation mod = AlcModulation.get();
+        for (String n : sliders) {
+            String key = brush + "/" + n;
+            String v = node.get("w:" + n, null);
+            String[] p = v == null ? null : v.split("\\|");
+            if (p != null && p.length == 3) {
+                try {
+                    mod.set(key, p[0], Integer.parseInt(p[1].trim()), Integer.parseInt(p[2].trim()));
+                    continue;
+                } catch (IllegalArgumentException ex) {
+                    // an unknown source or a bad number: no wire
+                }
+            }
+            if (mod.get(key) != null) {
+                mod.remove(key);
+            }
+        }
+    }
+
+    /** The names of a section's sliders (as MIDI and Modulation know them) */
+    private static List<String> sliderNames(AlcToolBarSubSection sec) {
+        List<String> out = new ArrayList<String>();
+        for (Component c : sec.getControls()) {
+            String n = c instanceof AlcSubSlider ? AlcMidiMap.name(c) : null;
+            if (n != null) {
+                out.add(n);
+            }
+        }
+        return out;
+    }
+
     static void save(AlcModule m, String name) {
         AlcToolBarSubSection sec = AlcToolBarSubSection.forModule(m);
         if (sec == null) {
@@ -101,6 +154,7 @@ public final class AlcPresets {
                 node.putBoolean("t:" + n, ((JToggleButton) c).isSelected());
             }
         }
+        saveWires(m.getName(), sliderNames(sec), node);
         try {
             node.flush();
         } catch (Exception ex) {
@@ -138,6 +192,7 @@ public final class AlcPresets {
                 }
             }
         }
+        loadWires(m.getName(), sliderNames(sec), node);
     }
 
     static void delete(AlcModule m, String name) {
