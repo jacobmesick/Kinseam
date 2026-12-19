@@ -44,12 +44,12 @@ kmcp.obj('motion', on=False)
 b = shot()
 need(a2 != b, 'Scatter moves what is drawn (the screenshot changed)')
 # Scenes keep Motion
-kmcp.obj('motion', style='Whirlpool', breathe=2, centre='Pen')
+kmcp.obj('motion', style='Whirlpool', breathe=2, centre='Pen', fog=55)
 kmcp.text('scenes', action='save', name='ZZ motion test'); time.sleep(0.5)
 d = os.environ['KINSEAM_DIR']
 f = [os.path.join(d, 'Scenes', n) for n in os.listdir(os.path.join(d, 'Scenes')) if n.startswith('ZZ motion test')]
 line = [l for l in open(f[0]) if l.startswith('motion=')] if f else []
-need(line and line[0].strip() == 'motion=off;3;0;80;0;0;0;0;2;2', 'the scene file has the motion line: %s' % line)
+need(line and line[0].strip() == 'motion=off;3;0;80;0;0;0;0;2;2;55', 'the scene file has the motion line: %s' % line)
 kmcp.obj('motion', style='Together', breathe=0, centre='Middle')
 kmcp.text('scenes', action='go', name='ZZ motion test', bars=0, on_bar=False)
 time.sleep(1)
