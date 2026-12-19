@@ -69,6 +69,11 @@ class AlcPopupButton extends AlcButton implements AlcPopupInterface, AlcConstant
         popup.add(item);
     }
 
+    /** Kinseam: take an element out of the popup menu */
+    void removeItem(Component item) {
+        popup.remove(item);
+    }
+
     /** Get visibility of the popup menu */
     public boolean isPopupVisible() {
         return popup.isVisible();

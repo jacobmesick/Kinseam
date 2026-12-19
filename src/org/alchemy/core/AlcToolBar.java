@@ -490,6 +490,74 @@ public class AlcToolBar extends AlcAbstractToolBar implements AlcConstants{
         }
     }
 
+    /** Kinseam: the artist's Brush Lab recipes, listed after the modules in the Create menu */
+    private final java.util.List<Component> recipeItems = new java.util.ArrayList<Component>();
+    private java.util.List<String> recipeItemNames = java.util.Collections.emptyList();
+    private ButtonGroup createGroup;
+
+    /** Rebuild the recipe items when the recipes change; tick the brush in use (Swing thread) */
+    private void refreshRecipeItems() {
+        if (createButton == null || createGroup == null) {
+            return;
+        }
+        java.util.List<String> names = AlcRecipes.userNames();
+        if (!names.equals(recipeItemNames)) {
+            for (Component c : recipeItems) {
+                createButton.removeItem(c);
+                if (c instanceof AbstractButton) {
+                    createGroup.remove((AbstractButton) c);
+                }
+            }
+            recipeItems.clear();
+            recipeItemNames = new java.util.ArrayList<String>(names);
+            if (!names.isEmpty() && AlcBrushEntries.lab(Alchemy.plugins.creates) != null) {
+                JSeparator sep = new JSeparator();
+                recipeItems.add(sep);
+                createButton.addItem(sep);
+                for (final String n : names) {
+                    final AlcBrushEntries.Entry e = AlcBrushEntries.find(n);
+                    if (e == null || !e.isRecipe()) {
+                        continue;   // a module of the same name wins
+                    }
+                    JRadioButtonMenuItem item = new JRadioButtonMenuItem(n + "  (Lab)");
+                    item.setFont(FONT_MEDIUM);
+                    item.setToolTipText("A Brush Lab recipe of yours");
+                    item.addActionListener(new ActionListener() {
+
+                        public void actionPerformed(ActionEvent ev) {
+                            AlcBrushEntries.select(e);
+                        }
+                    });
+                    createGroup.add(item);
+                    recipeItems.add(item);
+                    createButton.addItem(item);
+                }
+            }
+        }
+        markCreateItem();
+    }
+
+    /** Tick the Create menu item of the brush in use: a recipe item when Brush Lab draws one */
+    private void markCreateItem() {
+        AlcBrushEntries.Entry cur = AlcBrushEntries.current();
+        if (cur == null) {
+            return;
+        }
+        if (cur.isRecipe()) {
+            for (Component c : recipeItems) {
+                if (c instanceof JRadioButtonMenuItem && ((JRadioButtonMenuItem) c).getText().equals(cur.recipe + "  (Lab)")) {
+                    ((JRadioButtonMenuItem) c).setSelected(true);
+                }
+            }
+        } else {
+            for (AlcRadioButtonMenuItem item : createMenuItems) {
+                if (item.getIndex() == cur.module.getIndex()) {
+                    item.setSelected(true);
+                }
+            }
+        }
+    }
+
     /** Select a Create module, as if chosen from the Create menu */
     @Override
     void selectCreate(int index) {
@@ -498,11 +566,7 @@ public class AlcToolBar extends AlcAbstractToolBar implements AlcConstants{
         }
         removeSubToolBarSection(0);
         Alchemy.plugins.setCurrentCreate(index);
-        for (AlcRadioButtonMenuItem item : createMenuItems) {
-            if (item.getIndex() == index) {
-                item.setSelected(true);
-            }
-        }
+        markCreateItem();
     }
     /** The swatch tool bar inside the toolbar */
     private AlcToolBarMain swatchToolBar;
@@ -1438,6 +1502,20 @@ public class AlcToolBar extends AlcAbstractToolBar implements AlcConstants{
                 createCount++;
             }
         }
+
+        createGroup = group;
+        refreshRecipeItems();
+        AlcRecipes.addListener(new Runnable() {
+
+            public void run() {
+                SwingUtilities.invokeLater(new Runnable() {
+
+                    public void run() {
+                        refreshRecipeItems();
+                    }
+                });
+            }
+        });
 
         toolBar.add(createButton);
         // Kinseam: the Create button opens the Brushes panel (right click for the old list); K too

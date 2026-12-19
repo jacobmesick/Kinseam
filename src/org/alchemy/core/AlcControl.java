@@ -283,6 +283,12 @@ public final class AlcControl {
         } else if (tool.equals("list_brushes")) {
             return text(brushes());
         } else if (tool.equals("select_brush")) {
+            // Kinseam: a brush by its exact name (a recipe brush too), else the closest module name
+            AlcBrushEntries.Entry e = AlcBrushEntries.find(str(a, "name", null));
+            if (e != null && e.isRecipe()) {
+                AlcBrushEntries.select(e);
+                return text("Brush: " + e.name() + " (a Brush Lab recipe)");
+            }
             int i = find(Alchemy.plugins.creates, str(a, "name", null), "brush");
             Alchemy.toolBar.selectCreate(i);
             return text("Brush: " + Alchemy.plugins.creates[i].getName());
@@ -515,6 +521,9 @@ public final class AlcControl {
         m.put("running", true);
         m.put("kinseam_folder", System.getProperty("user.dir"));
         m.put("brush", Alchemy.plugins.creates[Alchemy.plugins.currentCreate].getName());
+        if (AlcBrushEntries.LAB.equals(m.get("brush"))) {
+            m.put("recipe", AlcRecipes.current());
+        }
         List<Object> on = new ArrayList<Object>();
         for (int i = 0; i < Alchemy.plugins.affects.length; i++) {
             if (Alchemy.plugins.currentAffects[i]) {
@@ -559,8 +568,9 @@ public final class AlcControl {
 
     static Map<String, Object> brushes() {
         List<Object> br = new ArrayList<Object>();
-        for (int i = 0; i < Alchemy.plugins.creates.length; i++) {
-            br.add(Alchemy.plugins.creates[i].getName() + (i == Alchemy.plugins.currentCreate ? "  <- selected" : ""));
+        AlcBrushEntries.Entry cur = AlcBrushEntries.current();
+        for (AlcBrushEntries.Entry e : AlcBrushEntries.list()) {
+            br.add(e.name() + (e.isRecipe() ? "  (Brush Lab recipe)" : "") + (e.equals(cur) ? "  <- selected" : ""));
         }
         List<Object> af = new ArrayList<Object>();
         for (int i = 0; i < Alchemy.plugins.affects.length; i++) {

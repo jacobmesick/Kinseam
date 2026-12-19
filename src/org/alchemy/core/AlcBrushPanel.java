@@ -72,26 +72,34 @@ final class AlcBrushPanel extends JDialog implements AlcConstants {
         // ------------------------------------------------ brush grid
         grid = new JPanel(new WrapLayout(FlowLayout.LEFT, 4, 4));
         grid.setBackground(surface);
-        ButtonGroup group = new ButtonGroup();
-        for (AlcModule m : brushes) {
-            Tile t = new Tile(m);
-            group.add(t);
-            tiles.add(t);
-            grid.add(t);
-        }
         // ------------------------------------------------ brush list (same brushes, as rows)
         list = new ListPanel();
         list.setLayout(new BoxLayout(list, BoxLayout.PAGE_AXIS));
         list.setBackground(surface);
         list.setBorder(new EmptyBorder(4, 6, 4, 6));
-        ButtonGroup rowGroup = new ButtonGroup();
-        for (AlcModule m : brushes) {
-            Row r = new Row(m);
-            rowGroup.add(r);
-            rows.add(r);
-            list.add(r);
-            list.add(Box.createVerticalStrut(4));
-        }
+        this.brushes = brushes;
+        fill();
+        // the artist's recipes are brushes too: follow them as they are saved, renamed and deleted
+        AlcRecipes.addListener(new Runnable() {
+
+            public void run() {
+                SwingUtilities.invokeLater(new Runnable() {
+
+                    public void run() {
+                        if (!AlcRecipes.userNames().equals(shownRecipes)) {
+                            fill();
+                        }
+                        markSelected();
+                        if (isVisible()) {
+                            AlcBrushEntries.Entry cur = AlcBrushEntries.current();
+                            if (cur != null && section != null && section.getModule() == cur.module) {
+                                title.setText(titleOf(cur));
+                            }
+                        }
+                    }
+                });
+            }
+        });
         gridScroll = scroller(listView ? list : grid, surface);
         loadStills(brushes);
         // the selected row and the one under the pen play their clip
@@ -341,7 +349,8 @@ final class AlcBrushPanel extends JDialog implements AlcConstants {
             }
             g.weighty = 1;
             body.add(Box.createGlue(), g);
-            title.setText(s.getModule().getName());
+            AlcBrushEntries.Entry cur = AlcBrushEntries.current();
+            title.setText(cur != null && cur.module == s.getModule() ? titleOf(cur) : s.getModule().getName());
             String d = s.getModule().getDescription();
             about.setText(d == null ? "" : d);
         } else {
@@ -355,21 +364,72 @@ final class AlcBrushPanel extends JDialog implements AlcConstants {
         body.repaint();
     }
 
+    /** The modules this panel lists (the artist's recipe brushes follow them) */
+    private final List<AlcModule> brushes;
+    /** The recipe brushes now in the panel */
+    private List<String> shownRecipes = java.util.Collections.emptyList();
+
+    /** (Re)build the tiles and rows: every module, then a recipe brush per recipe of the artist's */
+    private void fill() {
+        grid.removeAll();
+        list.removeAll();
+        tiles.clear();
+        rows.clear();
+        List<AlcBrushEntries.Entry> entries = new ArrayList<AlcBrushEntries.Entry>();
+        AlcModule lab = null;
+        for (AlcModule m : brushes) {
+            entries.add(new AlcBrushEntries.Entry(m, null));
+            if (AlcBrushEntries.LAB.equals(m.getName())) {
+                lab = m;
+            }
+        }
+        shownRecipes = new ArrayList<String>(AlcRecipes.userNames());
+        if (lab != null) {
+            for (String r : shownRecipes) {
+                AlcBrushEntries.Entry e = AlcBrushEntries.find(r);
+                if (e != null && e.isRecipe()) {   // a module of the same name wins
+                    entries.add(e);
+                }
+            }
+        }
+        ButtonGroup group = new ButtonGroup(), rowGroup = new ButtonGroup();
+        for (AlcBrushEntries.Entry e : entries) {
+            Tile t = new Tile(e);
+            group.add(t);
+            tiles.add(t);
+            grid.add(t);
+            Row r = new Row(e);
+            rowGroup.add(r);
+            rows.add(r);
+            list.add(r);
+            list.add(Box.createVerticalStrut(4));
+        }
+        grid.revalidate();
+        grid.repaint();
+        list.revalidate();
+        list.repaint();
+    }
+
+    /** The properties title: a recipe brush shows its own name */
+    private static String titleOf(AlcBrushEntries.Entry e) {
+        return e.isRecipe() ? e.recipe + "  -  Brush Lab" : e.module.getName();
+    }
+
     private AlcModule current() {
         int i = Alchemy.plugins.currentCreate;
         return i >= 0 && i < Alchemy.plugins.creates.length ? Alchemy.plugins.creates[i] : null;
     }
 
     private void markSelected() {
-        int cur = Alchemy.plugins.currentCreate;
+        AlcBrushEntries.Entry cur = AlcBrushEntries.current();
         for (Tile t : tiles) {
-            if (t.index == cur && !t.isSelected()) {
+            if (t.entry.equals(cur) && !t.isSelected()) {
                 t.setSelected(true);
                 t.scrollRectToVisible(new Rectangle(0, 0, t.getWidth(), t.getHeight()));
             }
         }
         for (Row r : rows) {
-            if (r.index == cur && !r.isSelected()) {
+            if (r.entry.equals(cur) && !r.isSelected()) {
                 r.setSelected(true);
                 r.scrollRectToVisible(new Rectangle(0, 0, r.getWidth(), r.getHeight()));
             }
@@ -518,6 +578,26 @@ final class AlcBrushPanel extends JDialog implements AlcConstants {
         g2.fillOval(x, y, 6, 6);
     }
 
+    private static String tip(AlcBrushEntries.Entry e) {
+        if (e.isRecipe()) {
+            return "<html><b>" + e.recipe + "</b><br>A Brush Lab recipe of yours<br><small>"
+                    + AlcBrushCost.describe(e.module) + "</small></html>";
+        }
+        return tip(e.module);
+    }
+
+    /** A small "Lab" mark on recipe brushes */
+    private static void labMark(Graphics2D g2, int x, int y) {
+        g2.setFont(FONT_SMALL.deriveFont(Font.BOLD, 9f));
+        FontMetrics fm = g2.getFontMetrics();
+        int w = fm.stringWidth("LAB") + 8, h = fm.getAscent() + 3;
+        g2.setColor(new Color(0, 0, 0, 150));
+        g2.fillRoundRect(x, y, w, h, 6, 6);
+        g2.setColor(AlcTheme.accent());
+        g2.drawRoundRect(x, y, w - 1, h - 1, 6, 6);
+        g2.drawString("LAB", x + 4, y + fm.getAscent() + 1);
+    }
+
     private static String tip(AlcModule m) {
         return "<html><b>" + m.getName() + "</b>" + (m.getDescription() != null ? "<br>" + m.getDescription() : "")
                 + "<br><small>" + AlcBrushCost.describe(m) + "</small></html>";
@@ -525,7 +605,7 @@ final class AlcBrushPanel extends JDialog implements AlcConstants {
 
     private final class Tile extends JToggleButton {
 
-        final int index;
+        final AlcBrushEntries.Entry entry;
         private final AlcModule module;
         private boolean hover;
         /** The brush's thumbnail, or null to show its icon */
@@ -533,13 +613,14 @@ final class AlcBrushPanel extends JDialog implements AlcConstants {
 
         @Override
         public String getToolTipText(java.awt.event.MouseEvent e) {
-            return tip(module);   // the cost line can change as the brush is used
+            return tip(entry);   // the cost line can change as the brush is used
         }
 
-        Tile(final AlcModule m) {
-            this.index = m.getIndex();
+        Tile(final AlcBrushEntries.Entry en) {
+            AlcModule m = en.module;
+            this.entry = en;
             this.module = m;
-            setToolTipText(tip(m));
+            setToolTipText(tip(en));
             thumb = loadPreview(m, "thumb", "png");
             if (thumb == null) {
                 setIcon(scaled(AlcUtil.getImageIcon(m.getIconUrl())));
@@ -553,7 +634,7 @@ final class AlcBrushPanel extends JDialog implements AlcConstants {
             addActionListener(new ActionListener() {
 
                 public void actionPerformed(ActionEvent e) {
-                    Alchemy.toolBar.selectCreate(index);
+                    AlcBrushEntries.select(entry);
                     getOwner().requestFocus();
                 }
             });
@@ -610,6 +691,9 @@ final class AlcBrushPanel extends JDialog implements AlcConstants {
             }
             g2.setClip(old);
             costDot(g2, module, ix + THUMB - 9, iy + 4);
+            if (entry.isRecipe()) {
+                labMark(g2, ix + 3, iy + THUMB - 16);
+            }
             if (sel) {
                 g2.setColor(AlcTheme.accent());
                 g2.setStroke(new BasicStroke(2f));
@@ -1068,7 +1152,7 @@ final class AlcBrushPanel extends JDialog implements AlcConstants {
      */
     private final class Row extends JToggleButton {
 
-        final int index;
+        final AlcBrushEntries.Entry entry;
         final AlcModule module;
         boolean hover;
         private int frame = STILL_FRAME;
@@ -1076,13 +1160,14 @@ final class AlcBrushPanel extends JDialog implements AlcConstants {
 
         @Override
         public String getToolTipText(java.awt.event.MouseEvent e) {
-            return tip(module);
+            return tip(entry);
         }
 
-        Row(final AlcModule m) {
+        Row(final AlcBrushEntries.Entry en) {
+            AlcModule m = en.module;
+            this.entry = en;
             this.module = m;
-            this.index = m.getIndex();
-            setToolTipText(tip(m));
+            setToolTipText(tip(en));
             icon = scaled(AlcUtil.getImageIcon(m.getIconUrl()));
             setFocusable(false);
             setContentAreaFilled(false);
@@ -1092,7 +1177,7 @@ final class AlcBrushPanel extends JDialog implements AlcConstants {
             addActionListener(new ActionListener() {
 
                 public void actionPerformed(ActionEvent e) {
-                    Alchemy.toolBar.selectCreate(index);
+                    AlcBrushEntries.select(entry);
                     getOwner().requestFocus();
                 }
             });
@@ -1184,13 +1269,16 @@ final class AlcBrushPanel extends JDialog implements AlcConstants {
             Font f = sel ? FONT_LARGE_BOLD : FONT_LARGE;
             g2.setFont(f);
             FontMetrics fm = g2.getFontMetrics();
-            String name = module.getName();
+            String name = entry.name();
             int tx = x + rw - 10 - fm.stringWidth(name), ty = y + rh - 7;
             g2.setColor(new Color(0, 0, 0, 170));
             g2.drawString(name, tx + 1, ty + 1);
             g2.setColor(sel ? AlcTheme.accent() : AlcTheme.text());
             g2.drawString(name, tx, ty);
             costDot(g2, module, x + rw - 12, y + 5);
+            if (entry.isRecipe()) {
+                labMark(g2, x + 6, y + 5);
+            }
             g2.setClip(old);
             g2.setStroke(new BasicStroke(sel ? 2f : 1f));
             g2.setColor(sel ? AlcTheme.accent() : hover ? AlcTheme.textDim() : AlcTheme.line());
