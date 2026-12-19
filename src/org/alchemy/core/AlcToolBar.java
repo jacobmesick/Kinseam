@@ -612,6 +612,12 @@ public class AlcToolBar extends AlcAbstractToolBar implements AlcConstants{
     //////////////////////////////////////////////////////////////
     /** Visibility of the ToolBar */
     private boolean toolBarVisible = true;
+    /** Kinseam: TAB hides the toolbars, the menu bar and the open panels, and brings them back */
+    private AlcHideAll hideAll;
+
+    AlcHideAll hideAll() {
+        return hideAll;
+    }
     /** If the toolbar has been turned on by a key or not */
     private boolean toolBarKeyedOn = false;
     /** Height of the ToolBar */
@@ -653,8 +659,47 @@ public class AlcToolBar extends AlcAbstractToolBar implements AlcConstants{
             }           
         };
         
-        // Shortcut - TAB
-        Alchemy.shortcuts.setShortcut(null, KeyEvent.VK_TAB, "FlipToolBar", toolBarFlipAction);
+        // Kinseam: Shift+TAB shows or hides the colour bar; TAB hides everything (and brings it back)
+        Alchemy.shortcuts.setShortcut(null, KeyEvent.VK_TAB, "Show or Hide the Colour Bar", toolBarFlipAction, KeyEvent.SHIFT_MASK);
+        hideAll = new AlcHideAll(Alchemy.window, new AlcHideAll.Bars() {
+
+            public boolean toolBar() {
+                return toolBarVisible;
+            }
+
+            public void toolBar(boolean visible) {
+                setToolBarVisible(visible);
+                toolBarKeyedOn = visible;   // brought back by a key: it stays
+            }
+
+            public boolean colourBar() {
+                return colorBarVisible;
+            }
+
+            public void colourBar(boolean visible) {
+                setColorBarVisible(visible);
+                if (visible) {
+                    colorBarKeyedOn = true;
+                }
+            }
+
+            public boolean menuBar() {
+                return Alchemy.menuBar != null && Alchemy.menuBar.isVisible();
+            }
+
+            public void menuBar(boolean visible) {
+                if (Alchemy.menuBar != null) {
+                    Alchemy.menuBar.setVisible(visible);
+                    Alchemy.window.getRootPane().revalidate();
+                }
+            }
+        });
+        Alchemy.shortcuts.setShortcut(null, KeyEvent.VK_TAB, "Hide Everything (Toolbars, Menus and Panels)", new AbstractAction() {
+
+            public void actionPerformed(ActionEvent e) {
+                hideAll.toggle();
+            }
+        });
                
         // Create and add the main toolbar      
         mainToolBar = loadToolBar();

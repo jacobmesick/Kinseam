@@ -55,11 +55,13 @@ From left to right:
 - **The Audio panel** (left). What Kinseam hears: the music input, the tempo and the five
   frequency bands (Bass, Kick, Snare, Hat, Highs). More in [chapter 6](#6-letting-kinseam-hear-the-music).
   Close it with the **Audio** button when you need the room.
-- **The toolbar** (top). From left to right: **Audio**, **Freeze**, **Performance**, **Effects**,
+- **The toolbar** (top). From left to right: **Audio**, **Freeze**, **Performance**, **Brush Lab**, **Effects**,
   **Shape**, **Auto**, **Motion**, **Songs**, **Spout** (or **Syphon** on the Mac) and **Clear**.
   Above it, a small read-out shows the BPM, frames per second, how long a frame takes, how many
   strokes there are and how much memory is in use. Press **Space** to hide or show the toolbars,
-  and **Tab** to swap the toolbar for the colour bar.
+  and **Shift+Tab** to show or hide the colour bar. **Tab** hides everything at once (both
+  toolbars, the menu bar and every open panel) for a clean canvas; press **Tab** again and
+  exactly what was showing comes back.
 - **The canvas** (middle). This is the picture that goes out to Resolume. Its size is under
   **View > Canvas Size**; *Fit Window* fills the window, or pick 1920 x 1080 to match a projector.
 - **The colour bar** (bottom). Your colour, your second colour and the palette. More in
@@ -507,7 +509,8 @@ Shortcuts...** (the **MIDI** tab there lists your MIDI mappings).
 | Ctrl+Backspace | Clear the canvas |
 | Enter | Freeze |
 | Space | Hide or show the toolbars |
-| Tab | Swap the toolbar and the colour bar |
+| Tab | Hide everything (toolbars, menu bar, panels); again to bring it back |
+| Shift+Tab | Show or hide the colour bar |
 | K | Open or close the Brushes panel |
 | 1 ... 0, Alt+1 ... | Pick a brush |
 | Ctrl+1 ... | Turn an Affect on or off |
