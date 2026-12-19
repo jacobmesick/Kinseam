@@ -834,6 +834,7 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
         // Kinseam: the graphics card shows its last finished frame while it draws the next -
         // after Clear that frame still has the old strokes, so it must not be shown
         AlcGpu.forgetFrame();
+        AlcClips.get().cleared();
 
         this.canvasImage = null;
         frameSerial++;
@@ -2706,6 +2707,7 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
             Alchemy.toolBar.canvasPressed(event.getY());
         }
         AlcSongs.get().pen(event, 'P');
+        AlcClips.get().pen(event, 'P');
         
         if(event.getButton()!=MouseEvent.BUTTON1&&zoomMousing){
             stopZoomMousing();
@@ -2841,6 +2843,7 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
         event = constrain(event);
         AlcAutoDraw.get().observe(event);
         AlcSongs.get().pen(event, 'R');
+        AlcClips.get().pen(event, 'R');
         penDown = false;
         shiftHeld = false;
         if (events) {
@@ -2887,6 +2890,7 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
             penLocation.y = event.getY();
         }
         AlcSongs.get().pen(event, 'D');
+        AlcClips.get().pen(event, 'D');
         if (events) {
             // Pass to the current create module
             if (createEvents) {
