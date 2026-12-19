@@ -28,13 +28,13 @@ import java.util.zip.ZipInputStream;
 import java.util.zip.ZipOutputStream;
 
 /**
- * A set (.kset) is a zip holding a whole show: the songs, the scenes, and the settings that
+ * A set (.kset) is a zip holding a whole show: the songs, the scenes, the clips, and the settings that
  * make the show yours (MIDI map, modulation, brush presets, Reactions, each brush's music
  * settings, echo brushes, drop and scene defaults). Save one to carry the show to another
  * computer or to share a toolkit. Opening a set first saves what you have now as a backup set,
  * so nothing is lost.
  *
- * Inside: set.txt (what it is), Songs/*.kinseam, Scenes/*.kscene, and settings.txt with one
+ * Inside: set.txt (what it is), Songs/*.kinseam, Scenes/*.kscene, Clips/*.kclip, and settings.txt with one
  * line per setting: node, sub node, key, value (tab separated, escaped). Only the nodes below
  * are ever read back, and file names may not leave their folder.
  */
@@ -44,7 +44,7 @@ public final class AlcSets {
     static final String MAGIC = "Kinseam set 1";
     /** the settings nodes a set holds, under org/alchemy */
     static final String[] NODES = {"midimap", "midimap-source", "modulation", "presets", "reactions",
-        "music", "echoes", "sections", "scenes", "palettes", "player", "motion"};
+        "music", "echoes", "sections", "scenes", "palettes", "player", "motion", "clips"};
     private static final long MAX_ENTRY = 256L << 20;   // 256 MB: songs can be long
     private static final int KEEP_BACKUPS = 20;
 
@@ -123,6 +123,7 @@ public final class AlcSets {
         public String name = "", saved = "";
         public final Map<String, byte[]> songs = new LinkedHashMap<String, byte[]>();
         public final Map<String, byte[]> scenes = new LinkedHashMap<String, byte[]>();
+        public final Map<String, byte[]> clips = new LinkedHashMap<String, byte[]>();
         /** node -> lines of sub \t key \t value */
         public final Map<String, List<String[]>> settings = new LinkedHashMap<String, List<String[]>>();
 
@@ -149,6 +150,9 @@ public final class AlcSets {
         public String summary() {
             StringBuilder b = new StringBuilder();
             b.append(plural(songs.size(), "song")).append(", ").append(plural(scenes.size(), "scene"));
+            if (!clips.isEmpty()) {
+                b.append(", ").append(plural(clips.size(), "clip"));
+            }
             b.append(", ").append(plural(count("midimap"), "MIDI mapping"));
             b.append(", ").append(plural(count("modulation"), "modulated slider"));
             b.append(", presets for ").append(plural(subNodes("presets"), "brush", "brushes"));
@@ -177,11 +181,12 @@ public final class AlcSets {
     public static File save(File f, String name) throws IOException {
         f.getAbsoluteFile().getParentFile().mkdirs();
         File tmp = new File(f.getPath() + ".part");
-        int songs = 0, scenes = 0;
+        int songs = 0, scenes = 0, clips = 0;
         ZipOutputStream z = new ZipOutputStream(new FileOutputStream(tmp));
         try {
             songs = addFolder(z, "Songs/", AlcSongs.folder(), AlcSongs.EXT);
             scenes = addFolder(z, "Scenes/", AlcScenes.folder(), AlcScenes.EXT);
+            clips = addFolder(z, "Clips/", AlcClip.folder(), AlcClip.EXT);
             StringBuilder s = new StringBuilder();
             Preferences root = Preferences.userRoot().node("org/alchemy");
             for (String n : NODES) {
@@ -191,7 +196,7 @@ public final class AlcSets {
             put(z, "settings.txt", s.toString().getBytes("UTF-8"));
             String head = MAGIC + "\nname=" + clean(name) + "\nsaved="
                     + new SimpleDateFormat("yyyy-MM-dd HH:mm").format(new Date())
-                    + "\nsongs=" + songs + "\nscenes=" + scenes + "\n";
+                    + "\nsongs=" + songs + "\nscenes=" + scenes + "\nclips=" + clips + "\n";
             put(z, "set.txt", head.getBytes("UTF-8"));
         } finally {
             z.close();
@@ -278,6 +283,8 @@ public final class AlcSets {
                     c.songs.put(n.substring(6), read(z, MAX_ENTRY));
                 } else if (plainFile(n, "Scenes/", AlcScenes.EXT)) {
                     c.scenes.put(n.substring(7), read(z, MAX_ENTRY));
+                } else if (plainFile(n, "Clips/", AlcClip.EXT)) {
+                    c.clips.put(n.substring(6), read(z, MAX_ENTRY));
                 }
                 // anything else is ignored
             }
@@ -353,7 +360,7 @@ public final class AlcSets {
     /**
      * Open a set. Saves the current setup as a backup set first. replace = the set's maps take
      * the place of yours (MIDI, modulation, presets...); otherwise they are added, and the set
-     * wins where both have the same thing. Songs and scenes are always added (a file with the
+     * wins where both have the same thing. Songs, scenes and clips are always added (a file with the
      * same name is replaced - it is in the backup). Returns the backup file.
      */
     public static File open(Contents c, boolean replace) throws IOException {
@@ -372,6 +379,9 @@ public final class AlcSets {
         }
         for (Map.Entry<String, byte[]> e : c.scenes.entrySet()) {
             write(new File(AlcScenes.folder(), e.getKey()), e.getValue());
+        }
+        for (Map.Entry<String, byte[]> e : c.clips.entrySet()) {
+            write(new File(AlcClip.folder(), e.getKey()), e.getValue());
         }
         Preferences root = Preferences.userRoot().node("org/alchemy");
         for (Map.Entry<String, List<String[]>> e : c.settings.entrySet()) {
@@ -418,6 +428,7 @@ public final class AlcSets {
         AlcMotion.get().reload();
         AlcAudioSections.get().setFast(Preferences.userRoot().node("org/alchemy/sections").getBoolean("fast", false));
         AlcScenesWindow.refreshIfOpen();
+        AlcClipsWindow.refreshIfOpen();
         AlcPlayer.get().reload();
         AlcPalettes.changed();   // brushes with a Colours list (Silk Ribbon) refresh it
     }

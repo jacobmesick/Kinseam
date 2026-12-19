@@ -419,11 +419,23 @@ and more. Learn them the same way, from a right-click.
     and bass together.
 - **Songs** (toolbar): **record** what you draw while a song plays, then **play it back** in
   time with the song later. A song can start on the first sound it hears, or from OSC.
+- **Clips** (**Session > Clips...**): draw a logo, an eye, a signature once and fire it again
+  whenever you like, as a small copy right where your pen or mouse is.
+  - **Record**, draw it with any brushes, then **Stop** and give it a name.
+  - **Learn MIDI** on a clip gives it a pad. Press the pad and the clip draws itself at the
+    pointer, stroke by stroke, with each brush still doing its own animation. Keep drawing while
+    it does: the clip uses copies of its brushes, so the brush in your hand stays as it is.
+  - **Clip size** (10-100% of how you drew it) and **Clip speed** (1x to 16x, or *Instant* at the
+    top) are sliders you can put on MIDI knobs too. There is also a pad to start and stop recording.
+  - Up to 8 clips animate at once; the oldest one freezes when a 9th is fired. **Undo** takes a
+    whole clip away, and Clear clears clips like any strokes.
+  - Fire a clip while recording a **Song** and it is part of the song: it fires again at the same
+    spot when the song plays.
 - **Player** (**Session > Player...**): your set list. Put songs in order, learn a MIDI pad for
   each, and press it to play. *Auto-play* runs the next one; *Clear between songs* cuts on the
   beat or fades over 1, 2 or 4 bars.
 - **Sets** (**Session > Save Set...** / **Open Set...**): the whole show in one `.kset` file: every
-  song and scene, the MIDI map, modulation, presets, Reactions, each brush's music settings, the
+  song, scene and clip, the MIDI map, modulation, presets, Reactions, each brush's music settings, the
   echo brushes, the Player and Motion. Take it to another computer (Windows or Mac). Opening a set
   backs up what you had first, in `Sets/Backups`.
 

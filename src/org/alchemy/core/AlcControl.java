@@ -878,7 +878,8 @@ public final class AlcControl {
         } else if (act.equals("show")) {
             AlcSets.Contents c = AlcSets.read(AlcSets.find(str(a, "name", null)));
             return Json.obj("name", c.name, "saved", c.saved, "holds", c.summary(),
-                    "songs", new ArrayList<String>(c.songs.keySet()), "scenes", new ArrayList<String>(c.scenes.keySet()));
+                    "songs", new ArrayList<String>(c.songs.keySet()), "scenes", new ArrayList<String>(c.scenes.keySet()),
+                    "clips", new ArrayList<String>(c.clips.keySet()));
         } else if (act.equals("open")) {
             AlcSets.Contents c = AlcSets.read(AlcSets.find(str(a, "name", null)));
             String mode = str(a, "mode", "replace");
