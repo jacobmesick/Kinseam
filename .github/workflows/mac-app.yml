@@ -9,8 +9,8 @@ on:
 permissions:
   contents: write
 env:
-  RELEASE: "2026.12.18.4"
-  KINSEAM_VERSION: "2026.12.18.4"
+  RELEASE: "2026.12.18.5"
+  KINSEAM_VERSION: "2026.12.18.5"
 jobs:
   app:
     strategy:

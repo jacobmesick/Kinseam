@@ -1614,13 +1614,14 @@ public final class AlcGpu implements AlcConstants {
             g.data = t.a;
             g.fanCount = t.o / 2;
             g.count = g.fanCount;
+            // drop very oversized buffers, but never to nothing (an empty buffer cannot double)
             if (g.data.length > t.o * 4 + 4096) {
-                g.data = java.util.Arrays.copyOf(g.data, t.o);
+                g.data = java.util.Arrays.copyOf(g.data, Math.max(t.o, 1024));
             }
         }
 
         private static float[] grow(float[] a, int n) {
-            return n * 2 + 2 > a.length ? java.util.Arrays.copyOf(a, a.length * 2) : a;
+            return n * 2 + 2 > a.length ? java.util.Arrays.copyOf(a, Math.max(a.length * 2, n * 2 + 64)) : a;
         }
 
         /** Growing triangle list */
@@ -1630,12 +1631,12 @@ public final class AlcGpu implements AlcConstants {
             int o;
 
             Tri(float[] reuse) {
-                a = reuse != null ? reuse : new float[1024];
+                a = reuse != null && reuse.length >= 64 ? reuse : new float[1024];
             }
 
             void tri(float x1, float y1, float x2, float y2, float x3, float y3) {
                 if (o + 6 > a.length) {
-                    a = java.util.Arrays.copyOf(a, a.length * 2);
+                    a = java.util.Arrays.copyOf(a, Math.max(a.length * 2, o + 1024));
                 }
                 a[o++] = x1;
                 a[o++] = y1;
@@ -1792,7 +1793,7 @@ public final class AlcGpu implements AlcConstants {
             o += 12;
             // drop very oversized buffers left from an earlier, bigger outline
             if (out.length > o * 4 + 4096) {
-                out = java.util.Arrays.copyOf(out, o);
+                out = java.util.Arrays.copyOf(out, Math.max(o, 256));
             }
             g.data = out;
             g.count = o / 2;
@@ -1836,7 +1837,7 @@ public final class AlcGpu implements AlcConstants {
 
         private static float[] add(float[] a, int at, float x, float y) {
             if (at + 2 > a.length) {
-                a = java.util.Arrays.copyOf(a, a.length * 2);
+                a = java.util.Arrays.copyOf(a, Math.max(a.length * 2, 64));
             }
             a[at] = x;
             a[at + 1] = y;
