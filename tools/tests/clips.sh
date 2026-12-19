@@ -123,5 +123,7 @@ sys.exit(1 if fails else 0)
 PYEOF
 code=$?
 pkill -f -- "-Dkinseam.clipsRun=true"
+# wait for it to close, so the next test starts on a quiet run folder and port
+for i in $(seq 30); do pgrep -f -- "-Dkinseam.clipsRun=true" >/dev/null || break; sleep 1; done
 rm -rf "$CLIPS"
 exit $code
