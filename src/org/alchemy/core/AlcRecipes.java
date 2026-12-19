@@ -118,6 +118,17 @@ public final class AlcRecipes {
         return out;
     }
 
+    /** Kinseam: the artist's own recipes (not the built-ins, even changed ones), A to Z - each is a brush of its own */
+    public static List<String> userNames() {
+        List<String> out = new ArrayList<String>();
+        for (String n : names()) {
+            if (!BUILT_IN.containsKey(n)) {
+                out.add(n);
+            }
+        }
+        return out;
+    }
+
     public static boolean isBuiltIn(String name) {
         return BUILT_IN.containsKey(name) && !fileFor(name).isFile();
     }

@@ -1,0 +1,155 @@
+/*
+ *  This file is part of the Kinseam project (a fork of Alchemy, http://al.chemy.org).
+ *
+ *  Kinseam is free software: you can redistribute it and/or modify
+ *  it under the terms of the GNU General Public License as published by
+ *  the Free Software Foundation, either version 3 of the License, or
+ *  (at your option) any later version.
+ */
+package org.alchemy.core;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Kinseam: the brushes as the artist sees them - every brush module, then each recipe they made
+ * in the Brush Lab as a brush of its own. A recipe brush is the Brush Lab module drawing that
+ * recipe; picking it picks Brush Lab and the recipe.
+ */
+public final class AlcBrushEntries {
+
+    static final String LAB = "Brush Lab";
+
+    private AlcBrushEntries() {
+    }
+
+    /** One brush in the list: a module, or Brush Lab with one of the artist's recipes */
+    public static final class Entry {
+
+        public final AlcModule module;
+        /** The recipe, or null for the module itself */
+        public final String recipe;
+
+        Entry(AlcModule module, String recipe) {
+            this.module = module;
+            this.recipe = recipe;
+        }
+
+        public String name() {
+            return recipe != null ? recipe : module.getName();
+        }
+
+        public boolean isRecipe() {
+            return recipe != null;
+        }
+
+        @Override
+        public boolean equals(Object o) {
+            if (!(o instanceof Entry)) {
+                return false;
+            }
+            Entry e = (Entry) o;
+            return e.module == module && (recipe == null ? e.recipe == null : recipe.equals(e.recipe));
+        }
+
+        @Override
+        public int hashCode() {
+            return System.identityHashCode(module) * 31 + (recipe == null ? 0 : recipe.hashCode());
+        }
+
+        @Override
+        public String toString() {
+            return name();
+        }
+    }
+
+    /** The Brush Lab module among these, or null */
+    static AlcModule lab(AlcModule[] creates) {
+        if (creates != null) {
+            for (AlcModule m : creates) {
+                if (m != null && LAB.equals(m.getName())) {
+                    return m;
+                }
+            }
+        }
+        return null;
+    }
+
+    /** Every module in order, then one entry per recipe of the artist's (none without Brush Lab) */
+    static List<Entry> list(AlcModule[] creates, AlcModule lab) {
+        List<Entry> out = new ArrayList<Entry>();
+        if (creates != null) {
+            for (AlcModule m : creates) {
+                out.add(new Entry(m, null));
+            }
+        }
+        if (lab != null) {
+            for (String r : AlcRecipes.userNames()) {
+                out.add(new Entry(lab, r));
+            }
+        }
+        return out;
+    }
+
+    /** The brushes of the running Kinseam */
+    public static List<Entry> list() {
+        AlcModule[] c = Alchemy.plugins == null ? null : Alchemy.plugins.creates;
+        return list(c, lab(c));
+    }
+
+    /** A brush by name (any case): a module first, then a recipe brush; null if none */
+    static Entry find(AlcModule[] creates, String name) {
+        if (name == null) {
+            return null;
+        }
+        String n = name.trim();
+        for (Entry e : list(creates, lab(creates))) {
+            if (!e.isRecipe() && e.name().equalsIgnoreCase(n)) {
+                return e;
+            }
+        }
+        for (Entry e : list(creates, lab(creates))) {
+            if (e.isRecipe() && e.name().equalsIgnoreCase(n)) {
+                return e;
+            }
+        }
+        return null;
+    }
+
+    public static Entry find(String name) {
+        return find(Alchemy.plugins == null ? null : Alchemy.plugins.creates, name);
+    }
+
+    /** The brush in use: a recipe brush when Brush Lab draws one of the artist's recipes */
+    public static Entry current() {
+        AlcPlugins p = Alchemy.plugins;
+        if (p == null || p.creates == null || p.currentCreate >= p.creates.length) {
+            return null;
+        }
+        AlcModule m = p.creates[p.currentCreate];
+        if (LAB.equals(m.getName())) {
+            String r = AlcRecipes.current();
+            if (r != null && AlcRecipes.userNames().contains(r)) {
+                return new Entry(m, r);
+            }
+        }
+        return new Entry(m, null);
+    }
+
+    /** Pick a brush, as if chosen in the Brushes panel (Swing thread) */
+    public static void select(Entry e) {
+        AlcPlugins p = Alchemy.plugins;
+        if (e == null || p == null || p.creates == null) {
+            return;
+        }
+        for (int i = 0; i < p.creates.length; i++) {
+            if (p.creates[i] == e.module) {
+                Alchemy.toolBar.selectCreate(i);
+                break;
+            }
+        }
+        if (e.recipe != null) {
+            AlcRecipes.setCurrent(e.recipe);
+        }
+    }
+}
