@@ -2193,6 +2193,8 @@ public final class AlcControl {
                     AlcSongsPanel.get().toggle();
                 }
             }
+        } else if (panel.equals("clips")) {
+            AlcClipsWindow.setShown(show);
         } else if (panel.equals("player")) {
             if (show) {
                 AlcPlayerWindow.open();

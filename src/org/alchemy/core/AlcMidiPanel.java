@@ -318,6 +318,7 @@ final class AlcMidiPanel extends JPanel {
         all.addAll(AlcMidiMap.get().knownControls());
         List<String> pads = presetKeys();
         pads.addAll(AlcScenes.midiKeys());
+        pads.addAll(AlcClips.midiKeys());
         for (String p : pads) {
             if (!all.contains(p)) {
                 all.add(p);
@@ -511,6 +512,10 @@ final class AlcMidiPanel extends JPanel {
             return "Scene on the next drop: " + k.substring(AlcScenes.DROP_PREFIX.length());
         } else if (k.startsWith(AlcScenes.MIDI_PREFIX)) {
             return "Scene: " + k.substring(AlcScenes.MIDI_PREFIX.length());
+        } else if (k.equals(AlcClips.RECORD_KEY)) {
+            return "Record clip (press again to stop)";
+        } else if (k.startsWith(AlcClips.MIDI_PREFIX)) {
+            return "Clip: " + k.substring(AlcClips.MIDI_PREFIX.length());
         }
         return pre + k.replaceFirst("/", "  >  ");
     }

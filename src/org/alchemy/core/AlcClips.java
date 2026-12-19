@@ -40,6 +40,128 @@ public final class AlcClips {
     private AlcClips() {
     }
 
+    // ---------------------------------------------------------------- MIDI
+
+    static final String MIDI_PREFIX = "clip:";
+    static final String RECORD_KEY = "cliprecord";
+    static final String MODULE = "Clips";
+
+    /** Pads: Record clip, then one per clip */
+    static List<String> midiKeys() {
+        List<String> out = new ArrayList<String>();
+        out.add(RECORD_KEY);
+        for (String n : AlcClip.names()) {
+            out.add(MIDI_PREFIX + n);
+        }
+        return out;
+    }
+
+    /** A clip pad was pressed: fire it at the pen */
+    static void fromMidi(final String name) {
+        javax.swing.SwingUtilities.invokeLater(new Runnable() {
+
+            public void run() {
+                try {
+                    get().fireAtPen(name);
+                } catch (Exception ex) {
+                    AlcMidiMap.toast(Alchemy.window.getContentPane(), "No clip called " + name);
+                }
+            }
+        });
+    }
+
+    /** The Record clip pad: start, or stop and save with a numbered name */
+    static void recordFromMidi() {
+        javax.swing.SwingUtilities.invokeLater(new Runnable() {
+
+            public void run() {
+                AlcClips c = get();
+                if (!c.isRecording()) {
+                    c.startRecording();
+                    AlcMidiMap.toast(Alchemy.window.getContentPane(), "Recording a clip");
+                    return;
+                }
+                try {
+                    String n = c.freeName("Clip");
+                    AlcClip clip = c.stopRecording(n);
+                    AlcMidiMap.toast(Alchemy.window.getContentPane(), clip == null ? "Nothing drawn: no clip" : "Saved clip " + clip.name);
+                } catch (Exception ex) {
+                    AlcMidiMap.toast(Alchemy.window.getContentPane(), "Clip not saved: " + ex.getMessage());
+                }
+            }
+        });
+    }
+
+    /** "Clip 1", "Clip 2"... the first not taken */
+    String freeName(String base) {
+        List<String> names = AlcClip.names();
+        for (int i = 1;; i++) {
+            if (!names.contains(base + " " + i)) {
+                return base + " " + i;
+            }
+        }
+    }
+
+    /** Rename a clip; its MIDI pad goes with it */
+    void rename(String from, String to) throws java.io.IOException {
+        AlcClip c = AlcClip.load(from);
+        String old = c.name;
+        c.name = AlcClip.safe(to);
+        if (AlcClip.fileFor(c.name).exists() && !c.name.equalsIgnoreCase(old)) {
+            throw new java.io.IOException("There is already a clip called " + c.name);
+        }
+        AlcClip.save(c);
+        if (!c.name.equals(old)) {
+            AlcClip.delete(old);
+        }
+        Integer id = AlcMidiMap.get().getBinding(MIDI_PREFIX + old);
+        if (id != null) {
+            AlcMidiMap.get().unbind(MIDI_PREFIX + old);
+            AlcMidiMap.get().bind(MIDI_PREFIX + c.name, id);
+        }
+        changed();
+    }
+
+    // ---------------------------------------------------------------- the Size and Speed sliders
+
+    private AlcSubSlider sizeSlider, speedSlider;
+
+    /** Size and Speed as controls MIDI knobs, Modulation and Scenes can reach (made once, on the Swing thread) */
+    static void installControls() {
+        AlcClips c = get();
+        if (c.sizeSlider != null) {
+            return;
+        }
+        c.sizeSlider = new AlcSubSlider("Clip size", 10, 100, c.getSize());
+        c.sizeSlider.setToolTipText("How big a fired clip is: % of the size it was drawn");
+        c.sizeSlider.addChangeListener(new javax.swing.event.ChangeListener() {
+
+            public void stateChanged(javax.swing.event.ChangeEvent e) {
+                get().setSize(get().sizeSlider.getValue());
+            }
+        });
+        c.speedSlider = new AlcSubSlider("Clip speed", 1, INSTANT, c.getSpeed());
+        c.speedSlider.setToolTipText("How fast a fired clip draws: 1-16 times as it was drawn; all the way up = instant");
+        c.speedSlider.addChangeListener(new javax.swing.event.ChangeListener() {
+
+            public void stateChanged(javax.swing.event.ChangeEvent e) {
+                get().setSpeed(get().speedSlider.getValue());
+            }
+        });
+        AlcMidiMap.get().register(MODULE, c.sizeSlider);
+        AlcMidiMap.get().register(MODULE, c.speedSlider);
+    }
+
+    AlcSubSlider sizeSlider() {
+        installControls();
+        return sizeSlider;
+    }
+
+    AlcSubSlider speedSlider() {
+        installControls();
+        return speedSlider;
+    }
+
     // ---------------------------------------------------------------- settings
 
     int getSize() {
@@ -125,12 +247,14 @@ public final class AlcClips {
         }
     }
 
-    /** Stop recording and save it as name; null (nothing saved) if nothing was drawn */
+    /** Stop recording and save it as name; null (nothing saved) if nothing was drawn or name is null (cancel) */
     AlcClip stopRecording(String name) throws java.io.IOException {
         AlcClip r = recording;
         recording = null;
-        if (r == null) {
-            return null;
+        if (r == null || name == null) {
+            before = null;
+            changed();
+            return null;   // not recording, or cancelled
         }
         AlcCanvas c = Alchemy.canvas;
         List<AlcClip.Pen> all = new ArrayList<AlcClip.Pen>();
@@ -257,6 +381,7 @@ public final class AlcClips {
     /** Delete a clip (it stops being offered; firings already on the canvas stay) */
     void delete(String name) {
         AlcClip.delete(name);
+        AlcMidiMap.get().unbind(MIDI_PREFIX + AlcClip.safe(name));
         changed();
     }
 

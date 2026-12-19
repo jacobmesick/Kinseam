@@ -265,8 +265,8 @@ public final class McpTools {
                 + "selftest runs the Kinseam Self-Test now and returns its report (graphics card, Spout/Syphon, NDI, music input, MIDI, recent errors).",
                 "{\"which\":{\"type\":\"string\",\"enum\":[\"log\",\"errors\",\"perf\",\"selftest\"]},\"lines\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":2000}}");
         tool("show_panel", "Show or hide a panel", false, false,
-                "Open or close a Kinseam panel or puck: brushes, audio, effects, songs, player, spout, layers (Visual Performance), midi, preferences, shortcuts, brush_puck, color_puck.",
-                "{\"panel\":{\"type\":\"string\",\"enum\":[\"brushes\",\"audio\",\"effects\",\"songs\",\"player\",\"spout\",\"layers\",\"midi\",\"preferences\",\"shortcuts\",\"brush_puck\",\"color_puck\"]},"
+                "Open or close a Kinseam panel or puck: brushes, audio, effects, songs, player, clips, spout, layers (Visual Performance), midi, preferences, shortcuts, brush_puck, color_puck.",
+                "{\"panel\":{\"type\":\"string\",\"enum\":[\"brushes\",\"audio\",\"effects\",\"songs\",\"player\",\"clips\",\"spout\",\"layers\",\"midi\",\"preferences\",\"shortcuts\",\"brush_puck\",\"color_puck\"]},"
                 + "\"show\":{\"type\":\"boolean\",\"description\":\"Default true\"}}", "panel");
         tool("canvas_size", "Canvas size", false, false,
                 "Set a fixed canvas size in pixels (e.g. 1920x1080), or fit = true to fill the window. With no arguments, reports the size.",
