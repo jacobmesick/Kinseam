@@ -88,7 +88,39 @@ public class MotionCheck {
         AlcMotionMath.Settings clamp = AlcMotionMath.Settings.parse("on;9;500;-500;0;0;50;30;99;7");
         check(clamp != null && clamp.style == AlcMotionMath.TOGETHER && clamp.spin == 100 && clamp.zoom == -100
                 && clamp.breathe == 8 && clamp.centre == AlcMotionMath.CENTRE_MIDDLE, "values are clamped: " + clamp);
-        check(AlcMotionMath.STYLES.length == 4 && AlcMotionMath.CENTRES.length == 3, "4 styles, 3 centres");
+        check(AlcMotionMath.STYLES.length == 5 && AlcMotionMath.CENTRES.length == 3, "5 styles, 3 centres");
+
+        // Tunnel: strokes grow out of the centre, faster the further out they are
+        double R = Math.hypot(1000, 800) / 2;
+        double kNear = Math.pow(1.1, 1 + 2 * 100 / R), kFar = Math.pow(1.1, 1 + 2 * 400 / R);
+        t = AlcMotionMath.transform(AlcMotionMath.TUNNEL, c, right, view, 0, 1.1, 0, 0);
+        m = mid(t, right);
+        check(near(m.getX(), 500 + 100 * kNear) && near(m.getY(), 400), "Tunnel moves (100,0) out by k, got " + m);
+        check(near(width(t, right), 20 * kNear), "Tunnel grows by k " + 20 * kNear + ", got " + width(t, right));
+        AffineTransform tf = AlcMotionMath.transform(AlcMotionMath.TUNNEL, c, far, view, 0, 1.1, 0, 0);
+        check(near(width(tf, far), 20 * kFar) && width(tf, far) > width(t, right), "Tunnel: far grows faster");
+        check(mid(tf, far).getX() - 900 > m.getX() - 600, "Tunnel: far moves out faster");
+        t = AlcMotionMath.transform(AlcMotionMath.TUNNEL, c, right, view, 0, 1 / 1.1, 0, 0);
+        m = mid(t, right);
+        check(width(t, right) < 20 && m.getX() < 600 && m.getX() > 500, "Tunnel below zero pulls in and shrinks, got " + m);
+
+        // Fog: dim near the vanishing point, clear further out, off at 0
+        Rectangle2D dot = new Rectangle2D.Double(499, 399, 2, 2);
+        check(AlcMotionMath.fog(100, c, dot, view) < 0.05f, "fog 100 hides the centre: " + AlcMotionMath.fog(100, c, dot, view));
+        check(near(AlcMotionMath.fog(100, c, far, view), 1), "fog leaves far strokes clear");
+        check(near(AlcMotionMath.fog(0, c, dot, view), 1), "fog 0 is off");
+        check(Math.abs(AlcMotionMath.fog(50, c, dot, view) - 0.5) < 0.03, "fog 50 at the centre is half");
+
+        // the settings line carries fog; old ten-field lines still read, with fog 40
+        AlcMotionMath.Settings tu = new AlcMotionMath.Settings();
+        tu.on = true; tu.style = AlcMotionMath.TUNNEL; tu.zoom = 60; tu.fog = 70;
+        AlcMotionMath.Settings tb = AlcMotionMath.Settings.parse(tu.toString());
+        check(tb != null && tb.style == AlcMotionMath.TUNNEL && tb.fog == 70 && tu.toString().split(";").length == 11,
+                "Tunnel and fog round trip: " + tu);
+        AlcMotionMath.Settings old = AlcMotionMath.Settings.parse("on;1;5;5;0;0;50;30;0;0");
+        check(old != null && old.fog == 40 && old.style == AlcMotionMath.EACH, "ten-field line reads with fog 40");
+        AlcMotionMath.Settings hi = AlcMotionMath.Settings.parse("on;4;5;5;0;0;50;30;0;0;150");
+        check(hi != null && hi.fog == 100, "fog clamps to 100");
 
         if (fails > 0) {
             System.exit(1);
