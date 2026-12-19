@@ -36,7 +36,6 @@ import org.alchemy.core.*;
 public class Tessellation extends AlcModule implements AlcConstants {
 
     static final String TWO = "Your two colours", SPECTRUM = "Spectrum";
-    static final String[] TILES = {"Triangles", "Squares", "Hexagons", "Diamonds"};
 
     // ---- Settings
     private int tiles = TessMath.HEXAGONS;   // new strokes
@@ -50,6 +49,7 @@ public class Tessellation extends AlcModule implements AlcConstants {
     private int swell = 50;
     private int sparkle = 40;
     private String colours = TWO;
+    private boolean grid = true;   // new strokes share one canvas grid and fill in each other's cells
 
     private static final float SAMPLE = 3f;        // px between pen samples
     private static final int MAX_TILES = 1500;     // per stroke
@@ -72,6 +72,7 @@ public class Tessellation extends AlcModule implements AlcConstants {
         int wave;
         float spark;
         AlcShape shape;
+        int kind;            // shape kind or way it lies (TessMath.kind): its own place in the palette
     }
 
     /** One stroke's tiles */
@@ -85,6 +86,7 @@ public class Tessellation extends AlcModule implements AlcConstants {
         final Random random;
         Color[] pal;
         double ox, oy;
+        final boolean onGrid;
         long waveStart = -1;
         int waveId;
 
@@ -97,8 +99,16 @@ public class Tessellation extends AlcModule implements AlcConstants {
             sin = Math.sin(a);
             random = new Random(seed);
             pal = palette();
-            ox = x;
-            oy = y;
+            onGrid = grid;
+            // Grid: one grid for every stroke, fixed to the canvas middle; otherwise it starts at the pen
+            ox = onGrid ? canvas.getWidth() / 2.0 : x;
+            oy = onGrid ? canvas.getHeight() / 2.0 : y;
+        }
+
+        /** Same tiles in the same places: strokes on it fill in each other's cells */
+        boolean sameGrid(Band o) {
+            return onGrid && o.onGrid && type == o.type && tileSize == o.tileSize && cos == o.cos && sin == o.sin
+                    && ox == o.ox && oy == o.oy;
         }
     }
 
@@ -196,11 +206,12 @@ public class Tessellation extends AlcModule implements AlcConstants {
         });
         subToolBarSection.add(colourBox);
         final AlcSubComboBox tileBox = new AlcSubComboBox("Tiles");
-        tileBox.setToolTipText("The tile shape (new strokes). Diamonds: each hexagon split in three, like tumbling blocks");
-        for (String n : TILES) {
+        tileBox.setToolTipText("The tile shape (new strokes). Diamonds: each hexagon split in three, like tumbling blocks. "
+                + "Cairo: interlocking pentagons. In the mixed ones each kind of shape takes its own colour");
+        for (String n : TessMath.NAMES) {
             tileBox.addItem(n);
         }
-        tileBox.getComboBox().setSelectedIndex(tiles);
+        tileBox.getComboBox().setSelectedIndex(Math.max(0, Math.min(TessMath.COUNT - 1, tiles)));
         tileBox.addActionListener(new ActionListener() {
 
             public void actionPerformed(ActionEvent e) {
@@ -211,6 +222,17 @@ public class Tessellation extends AlcModule implements AlcConstants {
             }
         });
         subToolBarSection.add(tileBox);
+        final AlcSubToggleButton gridButton = new AlcSubToggleButton("Grid", null);
+        gridButton.setSelected(grid);
+        gridButton.setToolTipText("New strokes share one grid fixed to the canvas: strokes with the same tiles, size and angle "
+                + "land in the same places and fill in each other's empty cells. Off: each stroke's grid starts at the pen");
+        gridButton.addActionListener(new ActionListener() {
+
+            public void actionPerformed(ActionEvent e) {
+                grid = gridButton.isSelected();
+            }
+        });
+        subToolBarSection.add(gridButton);
         final AlcSubSlider si = slider("Size", 8, 80, size, "How big the tiles are (new strokes)");
         final AlcSubSlider wi = slider("Width", 20, 300, width, "How wide the band of tiles is (new strokes)");
         final AlcSubSlider an = slider("Angle", 0, 180, angle, "Turns the tile grid (new strokes)");
@@ -389,6 +411,7 @@ public class Tessellation extends AlcModule implements AlcConstants {
             gy1 = Math.max(gy1, gy);
         }
         int[] r = TessMath.cellRange(b.type, b.tileSize, gx0, gy0, gx1, gy1);
+        IdentityHashMap<AlcShape, Boolean> on = null;   // what is on the canvas, looked up once if needed
         int subs = TessMath.subCount(b.type);
         for (int i = r[0]; i <= r[1]; i++) {
             for (int j = r[2]; j <= r[3]; j++) {
@@ -422,7 +445,22 @@ public class Tessellation extends AlcModule implements AlcConstants {
                     if (n[0] > hw) {
                         continue;   // outside the band (for now: the stroke may still come closer)
                     }
+                    if (b.onGrid) {
+                        if (on == null) {
+                            on = AlcStrokeRecorder.onCanvas();
+                        }
+                        Tile held = heldElsewhere(b, key, on);
+                        if (held != null) {
+                            // an earlier stroke has this cell: it keeps it, and settles in if this band covers it more
+                            double e = hw <= 0 ? 0 : n[0] / hw;
+                            if (e < held.edge) {
+                                held.edge = e;
+                            }
+                            continue;
+                        }
+                    }
                     Tile t = new Tile();
+                    t.kind = TessMath.kind(b.type, i, j, k);
                     t.rel = new double[poly.length][];
                     for (int q = 0; q < poly.length; q++) {
                         t.rel[q] = new double[]{poly[q][0] - gc[0], poly[q][1] - gc[1]};
@@ -438,6 +476,20 @@ public class Tessellation extends AlcModule implements AlcConstants {
                 }
             }
         }
+    }
+
+    /** The tile another live stroke on the same grid has in this cell, if it is on the canvas */
+    private Tile heldElsewhere(Band b, long key, IdentityHashMap<AlcShape, Boolean> on) {
+        for (Band o : live) {
+            if (o == b || !b.sameGrid(o)) {
+                continue;
+            }
+            Tile t = o.keys.get(key);
+            if (t != null && (t.shape == null || on.containsKey(t.shape))) {
+                return t;
+            }
+        }
+        return null;
     }
 
     // ---------------------------------------------------------------- motion
@@ -561,6 +613,10 @@ public class Tessellation extends AlcModule implements AlcConstants {
             }
             p.closePath();
             double off = (1 - mx) * (t.s / BAND) + mx * t.rnd + (shown ? 0.5 : 0) - flowPos;
+            if (t.kind != 0 && b.pal.length > 1) {
+                // mixed tilings: the other kind of shape is the next colour; otherwise a slight shift by the way it lies
+                off += (TessMath.mixed(b.type) ? 1.0 : 0.3) / b.pal.length;
+            }
             Color c = TessMath.paletteAt(b.pal, off);
             if (t.spark > 0.01f) {
                 float k = Math.min(1f, t.spark);
