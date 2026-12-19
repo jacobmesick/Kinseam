@@ -212,6 +212,8 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
     final boolean sandbox;
     /** The brush the preview canvas sends its pen events to */
     AlcModule sandboxModule;
+    /** Kinseam Clips: the pen pressure a clip's brush copy is fed (sandbox canvases only) */
+    float sandboxPressure = -1;
 
     AlcCanvas() {
         this(false);
@@ -632,6 +634,9 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
      * @return
      */
     public float getPenPressure() {
+        if (sandbox && sandboxPressure >= 0) {
+            return sandboxPressure;
+        }
         if (!sandbox && AlcSongs.get().isFeeding()) {
             return AlcSongs.get().feedPressure();
         }
