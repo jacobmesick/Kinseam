@@ -245,8 +245,42 @@ public final class AlcClips {
 
     /** Fire at the pen's spot, with the Size and Speed settings */
     void fireAtPen(String name) throws java.io.IOException {
+        fireAt(name, getSize(), getSpeed());
+    }
+
+    /** Fire at the pen's spot */
+    void fireAt(String name, int size, int speed) throws java.io.IOException {
         Point p = penSpot();
-        fire(name, p.x, p.y, getSize(), getSpeed());
+        fire(name, p.x, p.y, size, speed);
+    }
+
+    /** Delete a clip (it stops being offered; firings already on the canvas stay) */
+    void delete(String name) {
+        AlcClip.delete(name);
+        changed();
+    }
+
+    /** The clips playing now: name, strokes on the canvas, their bounds, and a fingerprint of their shapes */
+    List<Object> describeRuns() {
+        List<Object> out = new ArrayList<Object>();
+        for (AlcClipRun r : runs) {
+            List<AlcShape> sh = r.shapes();
+            java.awt.geom.Rectangle2D b = null;
+            double sig = 0;
+            for (AlcShape s : sh) {
+                if (s.getPath() == null) {
+                    continue;
+                }
+                java.awt.geom.Rectangle2D sb = s.getPath().getBounds2D();
+                b = b == null ? sb : b.createUnion(sb);
+                sig += sb.getX() * 3 + sb.getY() * 7 + sb.getWidth() * 11 + sb.getHeight() * 13;
+            }
+            out.add(org.alchemy.mcp.Json.obj("name", r.clip.name, "strokes", sh.size(), "animating", !r.isFrozen(),
+                    "x", b == null ? 0 : Math.round(b.getX()), "y", b == null ? 0 : Math.round(b.getY()),
+                    "w", b == null ? 0 : Math.round(b.getWidth()), "h", b == null ? 0 : Math.round(b.getHeight()),
+                    "fingerprint", Math.round(sig)));
+        }
+        return out;
     }
 
     /** Where the pointer is over the canvas; else where it last was; else the centre */

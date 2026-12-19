@@ -235,6 +235,15 @@ public final class McpTools {
                 "{\"action\":{\"type\":\"string\",\"enum\":[\"list\",\"save\",\"go\",\"stop\",\"delete\",\"arm\",\"disarm\"]},\"name\":{\"type\":\"string\"},"
                 + "\"bars\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":64},\"switch_at\":{\"type\":\"string\",\"enum\":[\"start\",\"middle\",\"end\"]},"
                 + "\"on_bar\":{\"type\":\"boolean\"},\"fast\":{\"type\":\"boolean\"}}", "action");
+        tool("clips", "Clips", false, false,
+                "Clips are drawings recorded once and fired later: they draw again (smaller, faster or at once) with their brushes' own "
+                + "animations, on top of the canvas, while drawing goes on. list: the clips and the ones playing. record: start "
+                + "recording what is drawn. stop: name - stop and save. fire: name, optional x and y (fractions of the canvas; "
+                + "default the pen's spot), size (10-100 % of the recorded size), speed (1-16 times as drawn, or \"instant\"). "
+                + "delete: name.",
+                "{\"action\":{\"type\":\"string\",\"enum\":[\"list\",\"record\",\"stop\",\"fire\",\"delete\"]},\"name\":{\"type\":\"string\"},"
+                + "\"x\":{\"type\":\"number\"},\"y\":{\"type\":\"number\"},\"size\":{\"type\":\"integer\",\"minimum\":10,\"maximum\":100},"
+                + "\"speed\":{\"type\":[\"integer\",\"string\"],\"description\":\"1-16, or instant\"}}", "action");
         tool("player", "Player", false, false,
                 "The Player plays recorded Songs for an audience, in an order the VJ arranges. list (default): the order (file, title, "
                 + "length, skipped, MIDI pad), what is playing, what is next, the switches and the status. play: file - at once on an "
