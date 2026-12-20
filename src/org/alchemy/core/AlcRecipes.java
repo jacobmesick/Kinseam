@@ -64,6 +64,31 @@ public final class AlcRecipes {
                 + "wire = L1.size <- Level, straight, 0.95 .. 1.05, live, decay 400\n"
                 + "wire = L1.tint <- Level, smooth, 0 .. 1, ink\n"
                 + "wire = L1.tint <- Level, straight, 0.9 .. 1.1, live, decay 400\n");
+        // wide fills: still once drawn (no Live wires); colours from your two, or a palette (Gradient)
+        BUILT_IN.put("Straw", "name = Straw\npath.smooth = 40\n"
+                + "layer = stamps\nL1.shape = bar\nL1.colour = random\nL1.size = 42\nL1.stretch = 0.45\nL1.spacing = 5\n"
+                + "L1.scatter = 34\nL1.spin = 360\nL1.opacity = 185\n"
+                + "wire = L1.size <- Random, straight, 0.5 .. 1.3, ink\n"
+                + "wire = L1.size <- Pressure, ease out, 0.5 .. 1.1, ink\n");
+        BUILT_IN.put("Shoal", "name = Shoal\npath.smooth = 50\n"
+                + "layer = stamps\nL1.shape = circle\nL1.colour = along\nL1.size = 9\nL1.stretch = 1.8\nL1.spin = 360\n"
+                + "L1.spacing = 2\nL1.scatter = 40\nL1.opacity = 220\n"
+                + "wire = L1.scatter <- Along, ease in, 0.15 .. 2.2, ink\n"
+                + "wire = L1.size <- Random, straight, 0.6 .. 1.2, ink\n");
+        BUILT_IN.put("Crepe", "name = Crepe\npath.smooth = 40\n"
+                + "layer = stamps\nL1.shape = square\nL1.colour = along\nL1.size = 30\nL1.stretch = 0.3\nL1.spacing = 3\n"
+                + "wire = L1.size <- Random, straight, 0.75 .. 1.25, ink\n"
+                + "wire = L1.size <- Pressure, ease out, 0.5 .. 1.1, ink\n");
+        BUILT_IN.put("Wet Ink", "name = Wet Ink\npath.smooth = 30\n"
+                + "layer = stamps\nL1.shape = circle\nL1.size = 30\nL1.rough = 45\nL1.spacing = 4\nL1.opacity = 235\n"
+                + "layer = dots\nL2.size = 3\nL2.spacing = 3\nL2.scatter = 20\nL2.opacity = 70\n"
+                + "wire = L1.size <- Pressure, ease out, 0.3 .. 1.15, ink\n"
+                + "wire = L1.opacity <- Pressure, ease out, 0.5 .. 1, ink\n"
+                + "wire = L1.rough <- Random, straight, 0.6 .. 1.4, ink\n"
+                + "wire = L2.scatter <- Random, straight, 0.4 .. 1.2, ink\n");
+        BUILT_IN.put("Broad Fill", "name = Broad Fill\npath.smooth = 60\npath.taper = 12\n"
+                + "layer = ribbon\nL1.width = 70\n"
+                + "wire = L1.width <- Pressure, ease out, 0.5 .. 1.1, ink\n");
     }
 
     private AlcRecipes() {

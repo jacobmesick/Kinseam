@@ -98,4 +98,6 @@ PYEOF
 code=$?
 grep -q "Exception" "$KINSEAM_DIR/vine-run.log" && { echo "FAIL exceptions in the log:"; grep -m3 -A3 "Exception" "$KINSEAM_DIR/vine-run.log"; code=1; }
 pkill -f -- "-Dkinseam.vineRun=true"
+# wait for it to close, so the next test starts on a quiet run folder and port
+for i in $(seq 30); do pgrep -f -- "-Dkinseam.vineRun=true" >/dev/null || break; sleep 1; done
 exit $code

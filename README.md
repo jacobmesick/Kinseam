@@ -128,8 +128,13 @@ computer can connect. The installer sets it up for Claude Desktop. See [MCP.md](
     keep moving the stroke with the music. Recipes are small text files in the `Brushes` folder, easy
     to share. Seven come built in: Ribbon, Neon Lines, Dot Trail, Confetti, Ink Brush, Garland, and
     **Swath** - a band of bars drawn by the music as you draw, small and in your first colour where it is
-    quiet, big and in your second colour where it is loud (the **Tint** colour rule) (Recipe,
-    Size, Reaction)
+    quiet, big and in your second colour where it is loud (the **Tint** colour rule). Five more paint wide
+    and stay still once drawn: **Straw** (long thin bars in random colours), **Shoal** (ovals that spread
+    wider as the stroke goes on), **Crepe** (a stepped band of squares, colour along the stroke), **Wet Ink**
+    (ragged-edged blobs with a faint halo; pressure sets size) and **Broad Fill** (a plain wide band). Each
+    layer can run through a **Gradient** (your two colours, or a palette from the Colour Palette window;
+    colour rule **random** picks a place on it for every mark), and marks can be **Stretched** into bars
+    or ovals and given a **Rough** edge; Scatter reaches 300 px (Recipe, Size, Reaction)
   - **Harmonic Lattice**: the stroke lays down a lattice of points (Triangles or Squares) joined by
     strings, and every string vibrates in a standing wave pinned at its ends. The note being played picks
     the harmonic - a low note bows each string once, a high note makes several humps (with no clear note

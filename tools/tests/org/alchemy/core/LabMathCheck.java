@@ -115,6 +115,76 @@ public class LabMathCheck {
         need(mid.getRed() == 128 && mid.getGreen() == 128 && mid.getBlue() == 128, "mix halfway: " + mid);
         need(AlcLab.mix(java.awt.Color.BLACK, java.awt.Color.WHITE, 2).equals(java.awt.Color.WHITE), "mix clamped");
 
+        // Fill round: gradients, stretched and rough marks
+        java.util.List<java.awt.Color> gst = java.util.Arrays.asList(new java.awt.Color(255, 0, 0), new java.awt.Color(0, 255, 0), new java.awt.Color(0, 0, 255));
+        need(AlcLab.gradient(gst, 0).equals(gst.get(0)) && AlcLab.gradient(gst, 0.5f).equals(gst.get(1)) && AlcLab.gradient(gst, 1).equals(gst.get(2)), "gradient hits its stops");
+        java.awt.Color gq = AlcLab.gradient(gst, 0.25f);
+        need(near(gq.getRed(), 128, 1) && near(gq.getGreen(), 128, 1) && gq.getBlue() == 0, "gradient between the first two stops: " + gq);
+        need(AlcLab.gradient(gst, -3).equals(gst.get(0)) && AlcLab.gradient(gst, 9).equals(gst.get(2)), "gradient clamps");
+        need(AlcLab.gradient(java.util.Collections.singletonList(gst.get(1)), 0.7f).equals(gst.get(1)), "one stop is that colour");
+        GeneralPath sm = new GeneralPath();
+        AlcLab.mark(sm, AlcLab.circleUnit(), 100, 100, 10, 3, 0, 0, 1);
+        Rectangle2D sb = sm.getBounds2D();
+        need(near(sb.getWidth(), 30, 0.5) && near(sb.getHeight(), 10, 0.5), "stretch 3: three times as long as wide " + sb);
+        GeneralPath r1 = new GeneralPath(), r2 = new GeneralPath();
+        AlcLab.mark(r1, AlcLab.circleUnit(), 0, 0, 20, 1, 0, 100, 7);
+        AlcLab.mark(r2, AlcLab.circleUnit(), 0, 0, 20, 1, 0, 100, 8);
+        double maxR = 0, minR = 1e9;
+        boolean differ = false;
+        java.awt.geom.PathIterator i1 = r1.getPathIterator(null), i2 = r2.getPathIterator(null);
+        float[] c1 = new float[6], c2 = new float[6];
+        while (!i1.isDone() && !i2.isDone()) {
+            int t1 = i1.currentSegment(c1);
+            i2.currentSegment(c2);
+            if (t1 != java.awt.geom.PathIterator.SEG_CLOSE) {
+                double rr = Math.hypot(c1[0], c1[1]);
+                maxR = Math.max(maxR, rr);
+                minR = Math.min(minR, rr);
+                differ |= Math.abs(c1[0] - c2[0]) > 0.01 || Math.abs(c1[1] - c2[1]) > 0.01;
+            }
+            i1.next();
+            i2.next();
+        }
+        need(minR >= 5 && maxR <= 15 && maxR - minR > 1, "rough 100 stays within half to one and a half radius: " + minR + ".." + maxR);
+        need(differ, "rough differs from mark to mark");
+        GeneralPath tiny = new GeneralPath();
+        AlcLab.mark(tiny, AlcLab.circleUnit(), 3, 3, 0.5f, 1, 1, 100, 2);
+        Rectangle2D tb = tiny.getBounds2D();
+        need(!Double.isNaN(tb.getWidth()) && tb.getWidth() > 0 && tb.getWidth() < 2, "a tiny rough mark is sane: " + tb);
+        GeneralPath plainM = new GeneralPath(), plainS = new GeneralPath();
+        AlcLab.mark(plainM, AlcStamps.labShapes().get(5), 50, 60, 12, 1, 0.7f, 0, 3);
+        AlcLab.stamp(plainS, AlcStamps.labShapes().get(5), 50, 60, 12, 0.7f);
+        need(plainM.getBounds2D().equals(plainS.getBounds2D()), "stretch 1, rough 0 is a plain stamp");
+
+        // which colours a layer runs through: a palette, or your two colours
+        java.awt.Color mc1 = new java.awt.Color(10, 20, 30), mc2 = new java.awt.Color(200, 100, 50);
+        java.util.List<java.awt.Color> two = AlcLab.stops("", mc1, mc2);
+        need(two.size() == 2 && two.get(0).equals(mc1) && two.get(1).equals(mc2), "no gradient: your two colours");
+        need(AlcLab.stops("No Such Palette 123", mc1, mc2).equals(two), "a missing palette: your two colours");
+        java.util.prefs.Preferences pp = java.util.prefs.Preferences.userRoot().node("org/alchemy/palettes");
+        pp.put("LabCheck Three", "#ff0000,#00ff00,#0000ff");
+        pp.put("LabCheck Empty", "");
+        java.util.List<java.awt.Color> three = AlcLab.stops("LabCheck Three", mc1, mc2);
+        need(three.size() == 3 && three.get(1).equals(new java.awt.Color(0, 255, 0)), "a palette's colours, in order: " + three);
+        need(AlcLab.stops("LabCheck Empty", mc1, mc2).equals(two), "an empty palette: your two colours");
+        pp.remove("LabCheck Three");
+        pp.remove("LabCheck Empty");
+
+        // a gradient name the palettes can't hold (too long, NUL): your two colours, no exception
+        StringBuilder longName = new StringBuilder();
+        for (int i = 0; i < 120; i++) {
+            longName.append('x');
+        }
+        boolean threw = false;
+        java.util.List<java.awt.Color> odd = null;
+        try {
+            odd = AlcLab.stops(longName.toString(), mc1, mc2);
+            odd = AlcLab.stops("bad\u0000name", mc1, mc2);
+        } catch (RuntimeException ex) {
+            threw = true;
+        }
+        need(!threw && two.equals(odd), "an impossible palette name falls back to your two colours");
+
         System.out.println(fails == 0 ? "LabMathCheck OK" : "LabMathCheck FAILED " + fails);
         System.exit(fails == 0 ? 0 : 1);
     }

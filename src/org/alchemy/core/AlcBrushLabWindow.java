@@ -525,7 +525,7 @@ public final class AlcBrushLabWindow extends JDialog {
             final JComboBox colourBox = new JComboBox(cs.toArray());
             colourBox.setSelectedItem(l.colour);
             colourBox.setToolTipText("mine: your colour. second: your second colour. across: centre to edge (lines), or the two in turn (marks). "
-                    + "along: start to end. spectrum: a rainbow, new for each stroke. tint: between your two colours, where the Tint setting says. palette: colours from the Colour Palette window");
+                    + "along: start to end. spectrum: a rainbow, new for each stroke. tint: between your two colours, where the Tint setting says. random: each mark anywhere between them. palette: colours from the Colour Palette window in turn");
             colourBox.addActionListener(new ActionListener() {
 
                 public void actionPerformed(ActionEvent e) {
@@ -534,6 +534,26 @@ public final class AlcBrushLabWindow extends JDialog {
                 }
             });
             labelled("Colour", colourBox);
+            final String two = "(your two colours)";
+            List<String> gs = new ArrayList<String>();
+            gs.add(two);
+            gs.addAll(AlcPalettes.names());
+            if (l.gradient.length() > 0 && !gs.contains(l.gradient)) {
+                gs.add(l.gradient);
+            }
+            final JComboBox gradBox = new JComboBox(gs.toArray());
+            gradBox.setSelectedItem(l.gradient.length() == 0 ? two : l.gradient);
+            gradBox.setToolTipText("The colours along, across, tint and random run through: your first and second colour, "
+                    + "or a palette from the Colour Palette window (a missing palette uses your two colours)");
+            gradBox.addActionListener(new ActionListener() {
+
+                public void actionPerformed(ActionEvent e) {
+                    Object o = gradBox.getSelectedItem();
+                    l.gradient = o == null || two.equals(o) ? "" : o.toString();
+                    changed();
+                }
+            });
+            labelled("Gradient", gradBox);
             if ("stamps".equals(l.type)) {
                 List<String> ss = new ArrayList<String>(java.util.Arrays.asList(AlcRecipe.STAMPS));
                 for (String f : AlcStamps.files()) {
