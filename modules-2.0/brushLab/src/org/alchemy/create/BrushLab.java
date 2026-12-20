@@ -560,6 +560,9 @@ public class BrushLab extends AlcModule implements AlcConstants {
                 }
             }
         }
+        // the affects run on a redraw: let them see what the lift made (a fill, a sketch filled in) before it is
+        // committed, as the other brushes do - committed first, Mirror and the rest never saw it
+        canvas.redraw();
         canvas.commitShapes();
         canvas.redraw();
     }

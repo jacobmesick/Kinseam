@@ -204,7 +204,23 @@ b = img()
 need(len(row) >= 3, 'Ink: every mark keeps its own roll (%d colours)' % len(row))
 need(differ(band(a), band(b)) < 0.02, 'Ink: the colours stay once drawn')
 
-for n in ['Test Grain Still', 'Test Grain Slide', 'Test Grain Drift', 'Test Kick Random', 'Test Kick Ink', 'Test Edge Random', 'Test Edge Along', 'Test Lost Grain', 'Test Move', 'Test Sway', 'Test Outline', 'Test Sketch', 'Test Loop Recipe', 'Test Tap Recipe', 'Test Grain Pulse']:
+# affects see what Brush Lab makes as the pen lifts: Mirror reflects a fill and a sketch
+def half(im, x0, x1):
+    W, H = im.size
+    return sum(1 for y in range(0, H, 2) for x in range(int(x0 * W), int(x1 * W), 2) if ink(im.getpixel((x, y))))
+left = [[0.1, 0.3], [0.3, 0.3], [0.3, 0.6], [0.1, 0.6], [0.1, 0.3]]
+kmcp.text('set_affect', name='Mirror', on=True)
+for nm, txt, fl in [('Test Mirror Loop', 'fill = loop\nlayer = ribbon\nL1.width = 4\n', 'Off'),
+                    ('Test Mirror Sketch', 'layer = shape\nL1.style = sketch\nL1.width = 4\n', 'Off'),
+                    ('Test Mirror Toolbar', 'layer = ribbon\nL1.width = 4\n', 'Loop')]:
+    recipe(nm, txt); setc('Fill', fl); fresh()
+    draw(left)
+    im = img(); l, r = half(im, 0, 0.5), half(im, 0.5, 1)
+    need(l > 500 and r > 0.8 * l, '%s: Mirror reflects the fill made as the pen lifts (left %d, right %d)' % (nm, l, r))
+    setc('Fill', 'Off')
+kmcp.text('set_affect', name='Mirror', on=False)
+
+for n in ['Test Mirror Loop', 'Test Mirror Sketch', 'Test Mirror Toolbar', 'Test Grain Still', 'Test Grain Slide', 'Test Grain Drift', 'Test Kick Random', 'Test Kick Ink', 'Test Edge Random', 'Test Edge Along', 'Test Lost Grain', 'Test Move', 'Test Sway', 'Test Outline', 'Test Sketch', 'Test Loop Recipe', 'Test Tap Recipe', 'Test Grain Pulse']:
     kmcp.text('brush_lab', action='delete', name=n)
 log = open(os.path.join(os.environ['KINSEAM_DIR'], 'shapetex-run.log')).read()
 need('Exception' not in log, 'no exceptions in the log')
