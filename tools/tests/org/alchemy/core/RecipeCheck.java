@@ -154,6 +154,25 @@ public class RecipeCheck {
         need(!plain.contains("stretch") && !plain.contains("rough") && !plain.contains("gradient"), "defaults are not written");
         need(AlcRecipe.parse("name = Q\nlayer = ribbon\nL1.stretch = 3\n").write().indexOf("stretch") < 0, "a ribbon has no stretch");
 
+        // the wide fill built-ins: listed, round-trip, still once drawn (no Live wires)
+        for (String n : new String[]{"Straw", "Shoal", "Crepe", "Wet Ink", "Broad Fill"}) {
+            AlcRecipe b = AlcRecipes.get(n);
+            need(b != null && AlcRecipes.isBuiltIn(n) && AlcRecipes.names().contains(n), "built-in " + n);
+            if (b == null) {
+                continue;
+            }
+            need(b.write().equals(AlcRecipe.parse(b.write()).write()), n + " round-trips");
+            boolean anyLive = false;
+            for (AlcRecipe.Wire ww : b.wires) {
+                anyLive |= ww.live;
+            }
+            need(!anyLive, n + " stays still once drawn (no Live wires)");
+        }
+        AlcRecipe straw = AlcRecipes.get("Straw"), shoal = AlcRecipes.get("Shoal");
+        need(straw != null && "random".equals(straw.layers[0].colour) && straw.get("L1.stretch") != 1, "Straw: stretched marks in random colours");
+        need(shoal != null && !shoal.wiresFor("L1.scatter").isEmpty() && "Along".equals(shoal.wiresFor("L1.scatter").get(0).source), "Shoal: scatter grows along the stroke");
+        need(AlcRecipes.get("Wet Ink") != null && AlcRecipes.get("Wet Ink").get("L1.rough") > 0, "Wet Ink: rough edges");
+
         System.out.println(fails == 0 ? "RecipeCheck OK" : "RecipeCheck FAILED " + fails);
         System.exit(fails == 0 ? 0 : 1);
     }

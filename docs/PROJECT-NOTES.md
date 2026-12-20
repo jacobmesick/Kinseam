@@ -380,6 +380,22 @@ Undo/Clear/Freeze like Vine. One brush with a Recipe list rather than one brush 
 brushes are plugins indexed by position across MIDI maps, presets, Songs and Scenes. Measured:
 a dozen Neon Lines strokes 60 fps on the CPU path in Xvfb (tools/tests/brushlab.sh).
 
+## Brush Lab: wide fills (2026-12-20)
+
+Design: `docs/superpowers/specs/2026-12-20-fill-wide-design.md`; plan:
+`docs/superpowers/plans/2026-12-20-fill-wide.md`. From Jacob's Black Ink examples (Hay, Follow
+Bubbles, Crepe curve, Wet ink). Per layer: `gradient` (palette name; "" = your two colours;
+`AlcLab.stops` falls back to the two for a missing or empty palette; taken at pen-down), colour rule
+`random` (marks: slot from a per-mark hash; ribbon/lines: one place per stroke), `stretch` (0.2..6,
+length along travel = size x stretch; dots become ovals via `AlcLab.circleUnit`), `rough` (0..100,
+`AlcLab.mark`: flattened outline points moved radially by 1 + 0.5 k (0.5 sin 3t + 0.3 sin 5t + 0.2
+sin 7t), random phases per mark: seamless, stays within 0.5..1.5 of the radius). Scatter max 60 ->
+300. along/across/tint run through the gradient; a ribbon with along and 3+ stops is drawn as 8
+bands (2 stops keep the GradientPaint; lines use first..last stop). `write()` leaves out stretch 1,
+rough 0 and an empty gradient, so older recipes write byte-for-byte as before. Built-ins Straw,
+Shoal, Crepe, Wet Ink, Broad Fill have Ink wires only (still once drawn). Tests: RecipeCheck,
+LabMathCheck, tools/tests/fillwide.sh.
+
 ## Swath and blend modes (2026-12-18)
 
 Design: `docs/superpowers/specs/2026-12-18-swath-and-blend-design.md`; plan:

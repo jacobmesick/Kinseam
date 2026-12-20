@@ -56,6 +56,8 @@ public class BrushLab extends AlcModule implements AlcConstants {
         final Color c1, c2;
         final float hue;
         final List<Color> palette;
+        /** per layer: the colours its rule runs through (taken at pen-down, like your colours) */
+        final List<List<Color>> stops = new ArrayList<List<Color>>();
         final float scale = sizePct / 100f;
         /** the blend mode at pen-down: the whole stroke keeps it, whatever the toolbar says later */
         final int blend = canvas.getBlend();
@@ -81,6 +83,9 @@ public class BrushLab extends AlcModule implements AlcConstants {
                 }
             }
             palette = pal;
+            for (AlcRecipe.Layer l : r.layers) {
+                stops.add(AlcLab.stops(l.gradient, c1, c2));
+            }
             shapes = new AlcShape[r.layers.length * SLOTS];
             for (AlcRecipe.Wire w : r.wires) {
                 if (!AlcLab.isPen(w.source) && isMusic(w.source) && !w.live) {
@@ -263,7 +268,7 @@ public class BrushLab extends AlcModule implements AlcConstants {
     private void createSubToolBarSection() {
         subToolBarSection = new AlcToolBarSubSection(this);
         recipeBox = new AlcSubComboBox("Recipe");
-        recipeBox.setToolTipText("Which recipe to draw with: six come built in; make your own in the Brush Lab window (Edit...)");
+        recipeBox.setToolTipText("Which recipe to draw with: a dozen come built in (Straw, Shoal, Crepe, Wet Ink and Broad Fill paint wide); make your own in the Brush Lab window (Edit...)");
         fillRecipeList();
         recipeBox.addActionListener(new ActionListener() {
 
@@ -474,15 +479,15 @@ public class BrushLab extends AlcModule implements AlcConstants {
     }
 
     /** The colour of slot k (of count) for a layer's colour rule */
-    private Color colour(Stroke s, AlcRecipe.Layer l, int k, int count) {
+    private Color colour(Stroke s, AlcRecipe.Layer l, List<Color> g, int k, int count) {
         float t = count <= 1 ? 0 : k / (float) (count - 1);
         String c = l.colour;
         if ("second".equals(c)) {
             return s.c2;
-        } else if ("along".equals(c)) {
-            return mix(s.c1, s.c2, t);
+        } else if ("along".equals(c) || "random".equals(c)) {
+            return AlcLab.gradient(g, t);
         } else if ("across".equals(c)) {
-            return mix(s.c1, s.c2, count <= 1 ? 0 : Math.abs(2 * t - 1));
+            return AlcLab.gradient(g, count <= 1 ? 0 : Math.abs(2 * t - 1));
         } else if ("spectrum".equals(c)) {
             return Color.getHSBColor(s.hue + t * 0.6f, 0.7f, 1f);
         } else if (c.startsWith("palette:") && s.palette != null && !s.palette.isEmpty()) {
@@ -517,6 +522,7 @@ public class BrushLab extends AlcModule implements AlcConstants {
         for (int li = 0; li < r.layers.length; li++) {
             AlcRecipe.Layer l = r.layers[li];
             String pre = "L" + (li + 1) + ".";
+            List<Color> gs = s.stops.get(li);
             GeneralPath[] paths = new GeneralPath[SLOTS];
             Color[] cols = new Color[SLOTS];
             int used = 1;
@@ -528,22 +534,35 @@ public class BrushLab extends AlcModule implements AlcConstants {
                     half[i] = s.value(pre + "width", i, i, along, now) / 2 * AlcLab.taper(along, taper);
                 }
                 Color tinted = "tint".equals(l.colour)
-                        ? mix(s.c1, s.c2, s.value(pre + "tint", n / 2, 0, 0.5f, now) / 100f) : null;
-                if ("ribbon".equals(l.type)) {
+                        ? AlcLab.gradient(gs, s.value(pre + "tint", n / 2, 0, 0.5f, now) / 100f)
+                        : "random".equals(l.colour) ? AlcLab.gradient(gs, (float) (hash(s.seed, 7 + li) + 1) / 2) : null;
+                boolean bands = "along".equals(l.colour) && gs.size() > 2 && "ribbon".equals(l.type) && n > 1;
+                if (bands) {
+                    // three or more colours along a ribbon: SLOTS bands, each a colour of the gradient
+                    used = SLOTS;
+                    for (int k = 0; k < SLOTS; k++) {
+                        int a = Math.round(k * (n - 1) / (float) SLOTS), b = Math.min(n - 1, Math.round((k + 1) * (n - 1) / (float) SLOTS) + 1);
+                        int m = b - a + 1;
+                        paths[k] = new GeneralPath(GeneralPath.WIND_NON_ZERO, m * 2 + 2);
+                        AlcLab.ribbon(paths[k], java.util.Arrays.copyOfRange(px, a, b + 1), java.util.Arrays.copyOfRange(py, a, b + 1), m,
+                                java.util.Arrays.copyOfRange(half, a, b + 1));
+                        cols[k] = AlcLab.gradient(gs, k / (float) (SLOTS - 1));
+                    }
+                } else if ("ribbon".equals(l.type)) {
                     paths[0] = new GeneralPath(GeneralPath.WIND_NON_ZERO, n * 2 + 2);
                     AlcLab.ribbon(paths[0], px, py, n, half);
-                    cols[0] = tinted != null ? tinted : "along".equals(l.colour) ? s.c1 : colour(s, l, 0, 1);
+                    cols[0] = tinted != null ? tinted : "along".equals(l.colour) ? gs.get(0) : colour(s, l, gs, 0, 1);
                 } else {
                     used = Math.max(1, Math.min(SLOTS, Math.round(s.value(pre + "count", n / 2, 0, 0.5f, now))));
                     float gap = s.value(pre + "gap", n / 2, 0, 0.5f, now);
                     for (int k = 0; k < used; k++) {
                         paths[k] = new GeneralPath(GeneralPath.WIND_NON_ZERO, n * 2 + 2);
-                        cols[k] = tinted != null ? tinted : "along".equals(l.colour) ? s.c1 : colour(s, l, k, used);
+                        cols[k] = tinted != null ? tinted : "along".equals(l.colour) ? gs.get(0) : colour(s, l, gs, k, used);
                     }
                     AlcLab.lines(paths, px, py, n, used, gap, half);
                 }
-                if ("along".equals(l.colour) && n > 1) {
-                    grad = new GradientPaint(px[0], py[0], s.c1, px[n - 1], py[n - 1], s.c2);
+                if ("along".equals(l.colour) && n > 1 && !bands) {
+                    grad = new GradientPaint(px[0], py[0], gs.get(0), px[n - 1], py[n - 1], gs.get(gs.size() - 1));
                 }
                 cost += n * used / 8;
             } else {
@@ -556,10 +575,11 @@ public class BrushLab extends AlcModule implements AlcConstants {
                 used = steps ? SLOTS : 1;
                 boolean alternate = "across".equals(l.colour);   // marks: your two colours in turn
                 boolean tint = "tint".equals(l.colour);           // marks: each where its Tint says
+                boolean random = "random".equals(l.colour);       // marks: each a random place on the gradient
                 for (int k = 0; k < used; k++) {
                     paths[k] = new GeneralPath();
-                    cols[k] = alternate ? (k % 2 == 0 ? s.c1 : s.c2)
-                            : tint ? mix(s.c1, s.c2, k / (float) (SLOTS - 1)) : colour(s, l, k, used);
+                    cols[k] = alternate ? AlcLab.gradient(gs, k % 2)
+                            : tint ? AlcLab.gradient(gs, k / (float) (SLOTS - 1)) : colour(s, l, gs, k, used);
                 }
                 for (int j = 0; j < m; j++) {
                     float along = total <= 0 ? 0.5f : where[j] / total;
@@ -567,6 +587,9 @@ public class BrushLab extends AlcModule implements AlcConstants {
                     float[] at = AlcLab.at(px, py, arc, n, where[j]);
                     float size = s.value(pre + "size", i, j, along, now) * AlcLab.taper(along, taper);
                     float sc = s.value(pre + "scatter", i, j, along, now);
+                    float stretch = s.value(pre + "stretch", i, j, along, now);
+                    float rough = s.value(pre + "rough", i, j, along, now);
+                    long markSeed = s.seed * 31 + li * 1000003L + j;
                     float x = at[0], y = at[1];
                     if (sc > 0) {
                         x += (float) hash(s.seed, j * 3 + 1) * sc;
@@ -576,13 +599,16 @@ public class BrushLab extends AlcModule implements AlcConstants {
                     if (steps) {
                         slot = alternate ? j % 2
                                 : tint ? AlcLab.tintSlot(s.value(pre + "tint", i, j, along, now), SLOTS)
+                                : random ? Math.min(SLOTS - 1, (int) ((hash(s.seed, j * 3 + 5) + 1) / 2 * SLOTS))
                                 : l.colour.startsWith("palette:") ? j % SLOTS
                                 : Math.min(SLOTS - 1, (int) (along * SLOTS));
                     }
                     if (stamps) {
                         float spin = s.value(pre + "spin", i, j, along, now);
                         float a = at[2] + (float) Math.toRadians(spin * hash(s.seed, j * 3 + 3));
-                        AlcLab.stamp(paths[slot], u, x, y, size, a);
+                        AlcLab.mark(paths[slot], u, x, y, size, stretch, a, rough, markSeed);
+                    } else if (stretch != 1 || rough > 0) {
+                        AlcLab.mark(paths[slot], AlcLab.circleUnit(), x, y, size, stretch, at[2], rough, markSeed);
                     } else {
                         AlcLab.dot(paths[slot], x, y, size / 2);
                     }

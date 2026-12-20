@@ -352,6 +352,17 @@ public final class AlcLab {
         }
     }
 
+    /** The colours a layer runs through: the named palette's, or (none, missing, empty) your two */
+    public static java.util.List<java.awt.Color> stops(String gradient, java.awt.Color c1, java.awt.Color c2) {
+        if (gradient != null && gradient.length() > 0) {
+            java.util.List<java.awt.Color> p = AlcPalettes.colours(gradient);
+            if (p != null && !p.isEmpty()) {
+                return p;
+            }
+        }
+        return java.util.Arrays.asList(c1, c2);
+    }
+
     /** A place t (0..1, clamped) on a gradient of evenly spaced stops (one stop: that colour) */
     public static java.awt.Color gradient(java.util.List<java.awt.Color> stops, float t) {
         int n = stops.size();

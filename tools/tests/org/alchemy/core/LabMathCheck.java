@@ -156,6 +156,20 @@ public class LabMathCheck {
         AlcLab.stamp(plainS, AlcStamps.labShapes().get(5), 50, 60, 12, 0.7f);
         need(plainM.getBounds2D().equals(plainS.getBounds2D()), "stretch 1, rough 0 is a plain stamp");
 
+        // which colours a layer runs through: a palette, or your two colours
+        java.awt.Color mc1 = new java.awt.Color(10, 20, 30), mc2 = new java.awt.Color(200, 100, 50);
+        java.util.List<java.awt.Color> two = AlcLab.stops("", mc1, mc2);
+        need(two.size() == 2 && two.get(0).equals(mc1) && two.get(1).equals(mc2), "no gradient: your two colours");
+        need(AlcLab.stops("No Such Palette 123", mc1, mc2).equals(two), "a missing palette: your two colours");
+        java.util.prefs.Preferences pp = java.util.prefs.Preferences.userRoot().node("org/alchemy/palettes");
+        pp.put("LabCheck Three", "#ff0000,#00ff00,#0000ff");
+        pp.put("LabCheck Empty", "");
+        java.util.List<java.awt.Color> three = AlcLab.stops("LabCheck Three", mc1, mc2);
+        need(three.size() == 3 && three.get(1).equals(new java.awt.Color(0, 255, 0)), "a palette's colours, in order: " + three);
+        need(AlcLab.stops("LabCheck Empty", mc1, mc2).equals(two), "an empty palette: your two colours");
+        pp.remove("LabCheck Three");
+        pp.remove("LabCheck Empty");
+
         System.out.println(fails == 0 ? "LabMathCheck OK" : "LabMathCheck FAILED " + fails);
         System.exit(fails == 0 ? 0 : 1);
     }
