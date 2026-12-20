@@ -219,6 +219,67 @@ public final class AlcAreaFill {
         return p;
     }
 
+    /** {min, max} of n points along the angle's direction (degrees). */
+    public static float[] extent(float[] xs, float[] ys, int n, double angleDeg) {
+        if (n < 1) {
+            return new float[] {0, 0};
+        }
+        double th = Math.toRadians(angleDeg), cos = Math.cos(th), sin = Math.sin(th);
+        double lo = Double.POSITIVE_INFINITY, hi = Double.NEGATIVE_INFINITY;
+        for (int i = 0; i < n; i++) {
+            double p = xs[i] * cos + ys[i] * sin;
+            lo = Math.min(lo, p);
+            hi = Math.max(hi, p);
+        }
+        return new float[] {(float) lo, (float) hi};
+    }
+
+    /**
+     * The part of the closed polygon (n points, filled non-zero, may cross itself) between a and b
+     * along the angle (degrees), without Area: the polygon clipped to each side of the strip in turn
+     * (clipping to a half-plane keeps the winding of every point inside it). O(n).
+     */
+    public static GeneralPath strip(float[] xs, float[] ys, int n, double angleDeg, float a, float b) {
+        GeneralPath out = new GeneralPath(GeneralPath.WIND_NON_ZERO, n + 8);
+        if (n < 3 || b <= a) {
+            return out;
+        }
+        double th = Math.toRadians(angleDeg), cos = Math.cos(th), sin = Math.sin(th);
+        float[][] p = clipHalf(xs, ys, n, cos, sin, a, true);
+        p = clipHalf(p[0], p[1], p[0].length, cos, sin, b, false);
+        int m = p[0].length;
+        if (m < 3) {
+            return out;
+        }
+        out.moveTo(p[0][0], p[1][0]);
+        for (int i = 1; i < m; i++) {
+            out.lineTo(p[0][i], p[1][i]);
+        }
+        out.closePath();
+        return out;
+    }
+
+    /** Sutherland-Hodgman against one side: u = x cos + y sin >= limit (keepAbove) or <= limit */
+    private static float[][] clipHalf(float[] xs, float[] ys, int n, double cos, double sin, float limit, boolean keepAbove) {
+        float[] ox = new float[n * 2 + 2], oy = new float[n * 2 + 2];
+        int m = 0;
+        for (int i = 0; i < n; i++) {
+            int j = (i + 1) % n;
+            double ui = xs[i] * cos + ys[i] * sin - limit, uj = xs[j] * cos + ys[j] * sin - limit;
+            boolean inI = keepAbove ? ui >= 0 : ui <= 0, inJ = keepAbove ? uj >= 0 : uj <= 0;
+            if (inI) {
+                ox[m] = xs[i];
+                oy[m++] = ys[i];
+            }
+            if (inI != inJ) {
+                double t = ui / (ui - uj);
+                ox[m] = (float) (xs[i] + (xs[j] - xs[i]) * t);
+                oy[m++] = (float) (ys[i] + (ys[j] - ys[i]) * t);
+            }
+        }
+        return new float[][] {java.util.Arrays.copyOf(ox, m), java.util.Arrays.copyOf(oy, m)};
+    }
+
     /** {min, max} of the region along the angle's direction (degrees). */
     public static float[] extent(Area region, double angleDeg) {
         double th = Math.toRadians(angleDeg);

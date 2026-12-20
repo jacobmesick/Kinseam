@@ -12,6 +12,16 @@ public class GrainCheck {
 
     static int fails;
 
+    static int maxAlpha(java.awt.image.BufferedImage im) {
+        int m = 0;
+        for (int y = 0; y < im.getHeight(); y += 4) {
+            for (int x = 0; x < im.getWidth(); x += 4) {
+                m = Math.max(m, im.getRGB(x, y) >>> 24);
+            }
+        }
+        return m;
+    }
+
     static void need(boolean ok, String what) {
         System.out.println((ok ? "ok   " : "FAIL ") + what);
         if (!ok) {
@@ -57,6 +67,29 @@ public class GrainCheck {
         need(AlcGrain.paint("charcoal.png", new Color(240, 122, 174), 200, 0.8f, 100) == p, "same settings -> the same tile");
         need(AlcGrain.paint("charcoal.png", new Color(241, 122, 174), 201, 0.8f, 100) == p, "nearly the same -> the same tile");
         need(Math.abs(AlcGrain.paint("charcoal.png", Color.RED, 255, 1, 50).getAnchorRect().getWidth() - 128) < 0.01, "grain 50 repeats every 128 px");
+        // review I1: grain size only moves the anchor; the tinted picture is shared, and alphas round coarsely
+        java.awt.TexturePaint g50 = AlcGrain.paint("canvas.png", Color.BLUE, 255, 1, 50), g60 = AlcGrain.paint("canvas.png", Color.BLUE, 255, 1, 60);
+        need(g50 != null && g60 != null && g50.getImage() == g60.getImage(), "grain sizes share one tinted picture");
+        need(AlcGrain.paint("canvas.png", Color.BLUE, 249, 1, 50).getImage() == g50.getImage(), "alpha 249 and 255 share a picture");
+        java.util.Set<Object> pics = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<Object, Boolean>());
+        for (int a = 0; a <= 255; a++) {
+            pics.add(AlcGrain.paint("canvas.png", Color.BLUE, a, 1, 100).getImage());
+        }
+        need(pics.size() <= 17, "a Live opacity wire sweeping 0..255 makes at most 17 pictures (" + pics.size() + ")");
+        need(maxAlpha(AlcGrain.paint("canvas.png", Color.BLUE, 255, 0, 100).getImage()) == 255, "full opacity stays full");
+        // review I4: a grained stroke fades with Motion's fog
+        AlcShape sh = new AlcShape(new java.awt.geom.GeneralPath(new java.awt.Rectangle(0, 0, 10, 10)), Color.BLUE, 255, AlcConstants.STYLE_FILL, 1);
+        sh.setGrain("canvas.png", 0, 100);
+        java.awt.Paint full = sh.getPaint();
+        need(full instanceof java.awt.TexturePaint && maxAlpha(((java.awt.TexturePaint) full).getImage()) == 255, "a grained stroke paints its grain");
+        sh.setFade(0.5f);
+        java.awt.Paint half = sh.getPaint();
+        int ha = half instanceof java.awt.TexturePaint ? maxAlpha(((java.awt.TexturePaint) half).getImage()) : -1;
+        need(Math.abs(ha - 128) <= 10, "the fog fades the grain (" + ha + ")");
+        AlcShape copy = (AlcShape) sh.clone();
+        need(copy.getPaint() instanceof java.awt.TexturePaint, "a copy of a grained stroke keeps its grain");
+        sh.setGrain("no-such.png", 1, 100);
+        need(sh.getPaint() instanceof Color, "a missing grain paints plain colour");
         for (int i = 0; i < 300; i++) {
             AlcGrain.paint("paper.png", new Color(i * 7 % 256, i * 13 % 256, i * 29 % 256), 255, 1, 100);
         }

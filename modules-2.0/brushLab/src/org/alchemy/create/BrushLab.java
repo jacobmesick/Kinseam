@@ -675,13 +675,13 @@ public class BrushLab extends AlcModule implements AlcConstants {
                 }
                 used = 0;
                 if (fills) {
-                    used = shapePaint(s, l, li, gs, closed, along(px, py, n), paths, cols, now);
+                    used = shapePaint(s, l, li, gs, closed, px, py, n, along(px, py, n), paths, cols, now);
                     if (used < 0) {
                         used = 1;
                         grad = gradient(px, py, n, l, gs);
                     }
                 }
-                cost += n / 8 + 4 * used;
+                cost += n / 8 + n * used / 16;
             } else if ("ribbon".equals(l.type) || "lines".equals(l.type)) {
                 float[] half = new float[n];
                 for (int i = 0; i < n; i++) {
@@ -1043,9 +1043,17 @@ public class BrushLab extends AlcModule implements AlcConstants {
         if (!"along".equals(l.colour) && !"across".equals(l.colour)) {
             return null;
         }
-        float a = along(px, py, n);
-        Area region = new Area(path(px, py, n));
-        return region.isEmpty() ? null : paint(region, "across".equals(l.colour) ? a + 90 : a, gs);
+        float ga = along(px, py, n) + ("across".equals(l.colour) ? 90 : 0);
+        float[] e = AlcAreaFill.extent(px, py, n, ga);
+        if (n < 3 || e[1] - e[0] < 1) {
+            return null;
+        }
+        double th = Math.toRadians(ga), c = Math.cos(th), sn = Math.sin(th);
+        // the gradient runs across the points' extent, through their middle
+        float[] side = AlcAreaFill.extent(px, py, n, ga + 90);
+        double mid = (side[0] + side[1]) / 2;
+        return new GradientPaint((float) (c * e[0] - sn * mid), (float) (sn * e[0] + c * mid), gs.get(0),
+                (float) (c * e[1] - sn * mid), (float) (sn * e[1] + c * mid), gs.get(gs.size() - 1));
     }
 
     private static GeneralPath path(float[] px, float[] py, int n) {
@@ -1062,18 +1070,18 @@ public class BrushLab extends AlcModule implements AlcConstants {
      * A shape layer's fill into paths/cols: Steps bands for three or more colours along or across
      * (or any along / across with grain); the slots used, or -1 for one shape that takes a gradient.
      */
-    private int shapePaint(Stroke s, AlcRecipe.Layer l, int li, List<Color> gs, GeneralPath closed, float angle,
-            GeneralPath[] paths, Color[] cols, long now) {
+    private int shapePaint(Stroke s, AlcRecipe.Layer l, int li, List<Color> gs, GeneralPath closed, float[] px, float[] py, int n,
+            float angle, GeneralPath[] paths, Color[] cols, long now) {
         boolean along = "along".equals(l.colour), across = "across".equals(l.colour);
-        if ((along || across) && (gs.size() > 2 || l.texture.length() > 0)) {
-            Area region = new Area(closed);
-            if (!region.isEmpty()) {
-                float ga = across ? angle + 90 : angle;
-                float[] e = AlcAreaFill.extent(region, ga);
+        if ((along || across) && (gs.size() > 2 || l.texture.length() > 0) && n >= 3) {
+            // bands cut straight from the points (no Area: it gets slow on long strokes that cross themselves)
+            float ga = across ? angle + 90 : angle;
+            float[] e = AlcAreaFill.extent(px, py, n, ga);
+            if (e[1] - e[0] >= 1) {
+                boolean tex = l.texture.length() > 0;
                 for (int k = 0; k < s.steps; k++) {
                     float a = e[0] + (e[1] - e[0]) * k / s.steps, b = e[0] + (e[1] - e[0]) * (k + 1) / s.steps;
-                    boolean tex = l.texture.length() > 0;
-                    paths[k] = new GeneralPath(band(region, ga, a - seam(k, 0, tex, 0.5f), b + seam(k, s.steps - 1, tex, 1)));
+                    paths[k] = AlcAreaFill.strip(px, py, n, ga, a - seam(k, 0, tex, 0.5f), b + seam(k, s.steps - 1, tex, 1));
                     cols[k] = AlcLab.gradient(gs, k / (float) (s.steps - 1));
                 }
                 return s.steps;
@@ -1129,10 +1137,7 @@ public class BrushLab extends AlcModule implements AlcConstants {
         if (g != null) {
             AlcShape a = s.shapes[idx];
             a.setGradientPaint(grad);
-            java.awt.Paint tp = gr.texture == null ? null : AlcGrain.paint(gr.texture, c, alpha, gr.strength, gr.size);
-            if (tp != a.getTexturePaint()) {
-                a.setTexturePaint(tp);
-            }
+            a.setGrain(gr.texture, gr.strength, gr.size);   // the tile is made as it is drawn, with the fog's fade
         }
     }
 }

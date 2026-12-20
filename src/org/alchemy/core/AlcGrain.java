@@ -41,12 +41,20 @@ public final class AlcGrain {
 
     /** grey pictures by name (null when missing or not a picture) */
     private static final Map<String, float[]> GREYS = new HashMap<String, float[]>();
-    /** tinted tiles, least recently used first */
-    private static final LinkedHashMap<String, TexturePaint> TILES = new LinkedHashMap<String, TexturePaint>(128, 0.75f, true) {
+    /** tinted pictures, least recently used first (lock for both maps) */
+    private static final LinkedHashMap<String, BufferedImage> TILES = new LinkedHashMap<String, BufferedImage>(128, 0.75f, true) {
+
+        @Override
+        protected boolean removeEldestEntry(Map.Entry<String, BufferedImage> e) {
+            return size() > MAX_TILES;
+        }
+    };
+    /** paints (a picture at a grain size), least recently used first */
+    private static final LinkedHashMap<String, TexturePaint> PAINTS = new LinkedHashMap<String, TexturePaint>(256, 0.75f, true) {
 
         @Override
         protected boolean removeEldestEntry(Map.Entry<String, TexturePaint> e) {
-            return size() > MAX_TILES;
+            return size() > MAX_TILES * 2;
         }
     };
 
@@ -161,43 +169,55 @@ public final class AlcGrain {
         if (name == null || name.length() == 0 || c == null) {
             return null;
         }
-        int r = c.getRed() & ~3;
-        int gc = c.getGreen() & ~3;
-        int b = c.getBlue() & ~3;
-        int a = Math.max(0, Math.min(255, alpha)) & ~7;
+        // rounded so Live wires and the fog reuse a few pictures: 17 opacities (full stays full),
+        // 32 levels a colour channel, 21 strengths; grain size only moves the anchor
+        int r = Math.min(255, Math.round(c.getRed() / 8f) * 8);
+        int gc = Math.min(255, Math.round(c.getGreen() / 8f) * 8);
+        int b = Math.min(255, Math.round(c.getBlue() / 8f) * 8);
+        int a = Math.min(255, Math.round(Math.max(0, Math.min(255, alpha)) / 16f) * 16);
         int st = Math.round(Math.max(0, Math.min(1, strength)) * 20);
         int gp = Math.round(Math.max(10, Math.min(400, grainPct)));
-        String key = name + "|" + r + "," + gc + "," + b + "|" + a + "|" + st + "|" + gp;
+        String picKey = name + "|" + r + "," + gc + "," + b + "|" + a + "|" + st;
+        String key = picKey + "|" + gp;
         synchronized (TILES) {
-            TexturePaint p = TILES.get(key);
+            TexturePaint p = PAINTS.get(key);
             if (p != null) {
                 return p;
             }
         }
-        float[] g = grey(name);
-        if (g == null) {
-            return null;
+        BufferedImage tile;
+        synchronized (TILES) {
+            tile = TILES.get(picKey);
         }
-        BufferedImage tile = new BufferedImage(T, T, BufferedImage.TYPE_INT_ARGB);
-        // filled through setRGB, not the raster's own array: an image whose array was taken can't be
-        // cached by the screen pipelines (XRender throws on it as a texture)
-        int[] px = new int[T * T];
-        float s = st / 20f;
-        int rgb = (r << 16) | (gc << 8) | b;
-        for (int i = 0; i < px.length; i++) {
-            int pa = Math.round(a * (1 - s * (1 - g[i])));
-            px[i] = (Math.max(0, Math.min(255, pa)) << 24) | rgb;
+        if (tile == null) {
+            float[] g = grey(name);
+            if (g == null) {
+                return null;
+            }
+            tile = new BufferedImage(T, T, BufferedImage.TYPE_INT_ARGB);
+            // filled through setRGB, not the raster's own array: an image whose array was taken can't be
+            // cached by the screen pipelines (XRender throws on it as a texture)
+            int[] px = new int[T * T];
+            float sf = st / 20f;
+            int rgb = (r << 16) | (gc << 8) | b;
+            for (int i = 0; i < px.length; i++) {
+                int pa = Math.round(a * (1 - sf * (1 - g[i])));
+                px[i] = (Math.max(0, Math.min(255, pa)) << 24) | rgb;
+            }
+            tile.setRGB(0, 0, T, T, px, 0, T);
+            synchronized (TILES) {
+                TILES.put(picKey, tile);
+            }
         }
-        tile.setRGB(0, 0, T, T, px, 0, T);
         float size = T * gp / 100f;
         TexturePaint p = new TexturePaint(tile, new Rectangle2D.Float(0, 0, size, size));
         synchronized (TILES) {
-            TILES.put(key, p);
+            PAINTS.put(key, p);
         }
         return p;
     }
 
-    /** How many tinted tiles are cached */
+    /** How many tinted pictures are cached */
     public static int cached() {
         synchronized (TILES) {
             return TILES.size();

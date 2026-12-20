@@ -412,9 +412,14 @@ session files), `grain` 10..400 and `strength` 0..100 (left out at 100). Module:
 max(8, Steps) + 1, the last slot a shape layer's outline (STYLE_STROKE, Width wide). A shape layer
 is the modified path closed straight, non-zero; along/across run from the first point to the point
 farthest from it. In a fill a shape layer paints the region like a ribbon (outline style: only the
-region's outline). Grain: `AlcGrain.paint` gives a TexturePaint (tile 256 x grain %, anchored at the
-canvas origin, colour/alpha/strength/size rounded so Live wires reuse at most ~96 cached tiles) set
-with `AlcShape.setTexturePaint`; a grained layer draws along/across as Steps bands that butt edge to
+region's outline). Grain: the module sets `AlcShape.setGrain(name, strength, size)`; `getPaint()` asks
+`AlcGrain.paint` for a TexturePaint at the alpha it is drawn with (the fog's fade included; copies
+keep the grain). Pictures are cached by (grain, colour to 8, alpha to 17 levels with full kept full,
+strength) - 96 of them - and paints by picture + grain size (anchored at the canvas origin), so a
+Live opacity sweep makes at most 17 pictures. The GPU copies texture pixels out
+(getDataElements) instead of taking the raster's array. Shape bands are cut from the points by
+`AlcAreaFill.strip` (Sutherland-Hodgman against both sides; keeps non-zero winding; ~1.7 ms for 8
+bands of a 1500-point scribble against 50-190 ms with Area); a grained layer draws along/across as Steps bands that butt edge to
 edge (an overlap doubles the grain's alpha into a bright seam). Tiles are filled with setRGB, not the
 raster's array (XRender throws "Surface not cacheable" on a stolen image). SVG: Batik's PNG codec is
 not shipped, so `AlcSession` encodes pictures with ImageIO (one embedded tile per band). Tests:

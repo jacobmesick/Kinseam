@@ -256,6 +256,11 @@ public class AlcShape implements AlcConstants, Cloneable, Serializable {
     private GradientPaint gradientPaint;
     /** Kinseam: any other paint (Texture Fill's moving textures) - drawn before gradient or colour */
     private transient Paint texturePaint;
+    /** Kinseam: a greyscale grain the stroke is painted through (Brush Lab), or null; its strength and size */
+    private transient String grain;
+    private transient float grainStrength = 1, grainSize = 100;
+    /** the last grain paint and what it was made for (colour object, alpha) */
+    private transient Object[] grainMade;
     /** Line Weight if the style is line */
     float lineWidth;
     /** Line smoothing global setting */
@@ -794,6 +799,24 @@ public class AlcShape implements AlcConstants, Cloneable, Serializable {
         if (this.texturePaint != null) {
             return this.texturePaint;
         }
+        String gn = grain;
+        if (gn != null && color != null) {
+            // the grain tinted with the colour at the alpha it is drawn with (the fog's fade included);
+            // AlcGrain hands back the same paint for the same rounded settings
+            int da = drawAlpha();
+            Object[] m = grainMade;
+            if (m != null && m[0] == gn && m[1] == color && ((Integer) m[2]).intValue() == da) {
+                if (m[3] != null) {
+                    return (Paint) m[3];
+                }
+            } else {
+                Paint gp = AlcGrain.paint(gn, color, da, grainStrength, grainSize);
+                grainMade = new Object[]{gn, color, Integer.valueOf(da), gp};
+                if (gp != null) {
+                    return gp;
+                }
+            }
+        }
         Paint p = this.gradientPaint != null ? this.gradientPaint : this.color;
         float f = fade;
         AffineTransform t = p instanceof GradientPaint ? carry : null;
@@ -910,6 +933,25 @@ public class AlcShape implements AlcConstants, Cloneable, Serializable {
     public void setTexturePaint(Paint texturePaint) {
         changes++;
         this.texturePaint = texturePaint;
+    }
+
+    /** Kinseam: paint the stroke through a grain (a file AlcGrain knows), or plain (null) */
+    public void setGrain(String name, float strength, float sizePct) {
+        if (name != null && name.length() == 0) {
+            name = null;
+        }
+        if ((name == null ? grain != null : !name.equals(grain)) || strength != grainStrength || sizePct != grainSize) {
+            grain = name;
+            grainStrength = strength;
+            grainSize = sizePct;
+            grainMade = null;
+            changes++;
+        }
+    }
+
+    /** Kinseam: the grain's name, or null */
+    public String getGrain() {
+        return grain;
     }
 
     /**
@@ -1139,6 +1181,7 @@ public class AlcShape implements AlcConstants, Cloneable, Serializable {
         tempShape.setLastPoint(this.lastPoint);
         tempShape.setPathClosed(this.pathClosed);
         tempShape.setPenShape(this.penShape);
+        tempShape.setGrain(this.grain, this.grainStrength, this.grainSize);
         if (this.gradientPaint != null) {
             GradientPaint gp = new GradientPaint(this.gradientPaint.getPoint1(), this.gradientPaint.getColor1(), this.gradientPaint.getPoint2(), this.gradientPaint.getColor2());
             tempShape.setGradientPaint(gp);

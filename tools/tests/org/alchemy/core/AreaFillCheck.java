@@ -213,6 +213,31 @@ public class AreaFillCheck {
             System.out.println(fails + " failed");
             System.exit(1);
         }
+        // review I3: a strip of a polygon (even one that crosses itself) without Area, the same as Area's
+        float[][] polys = {{100, 100, 300, 100, 300, 300, 100, 300}, {100, 100, 300, 300, 300, 100, 100, 300}, {50, 50, 400, 80, 120, 260, 380, 300, 60, 200}};
+        for (float[] pp : polys) {
+            int pn = pp.length / 2;
+            float[] xs = new float[pn], ys = new float[pn];
+            java.awt.geom.GeneralPath gp = new java.awt.geom.GeneralPath(java.awt.geom.GeneralPath.WIND_NON_ZERO);
+            for (int i = 0; i < pn; i++) {
+                xs[i] = pp[2 * i];
+                ys[i] = pp[2 * i + 1];
+                if (i == 0) gp.moveTo(xs[i], ys[i]); else gp.lineTo(xs[i], ys[i]);
+            }
+            gp.closePath();
+            for (float ang : new float[]{0, 30, 90, 135}) {
+                float[] e = AlcAreaFill.extent(new java.awt.geom.Area(gp), ang);
+                float a0 = e[0] + (e[1] - e[0]) * 0.3f, b0 = e[0] + (e[1] - e[0]) * 0.55f;
+                java.awt.geom.GeneralPath st = AlcAreaFill.strip(xs, ys, pn, ang, a0, b0);
+                java.awt.geom.Area want = new java.awt.geom.Area(gp);
+                java.awt.geom.Rectangle2D r = new java.awt.geom.Rectangle2D.Float(a0, -2000, b0 - a0, 4000);
+                want.intersect(new java.awt.geom.Area(java.awt.geom.AffineTransform.getRotateInstance(Math.toRadians(ang)).createTransformedShape(r)));
+                double got = AlcAreaFill.size(new java.awt.geom.Area(st)), exp = AlcAreaFill.size(want);
+                need(Math.abs(got - exp) <= Math.max(2, exp * 0.01), "strip of a " + pn + "-point polygon at " + ang + " deg: " + got + " vs " + exp);
+            }
+        }
+        float[] e2 = AlcAreaFill.extent(new float[]{0, 100, 50}, new float[]{0, 0, 80}, 3, 90);
+        need(Math.abs(e2[0]) < 0.01 && Math.abs(e2[1] - 80) < 0.01, "extent of points along 90 deg: " + e2[0] + ".." + e2[1]);
         System.out.println("AreaFillCheck OK");
     }
 }

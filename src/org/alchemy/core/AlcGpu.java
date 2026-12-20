@@ -2090,6 +2090,8 @@ public final class AlcGpu implements AlcConstants {
             boolean used;
         }
 
+        private int[] texScratch = new int[0];
+
         private Tex texture(Image img) {
             Tex t = frameTex.get(img);
             if (t != null) {
@@ -2099,8 +2101,14 @@ public final class AlcGpu implements AlcConstants {
             if (b == null) {
                 return null;
             }
-            int[] px = ((DataBufferInt) b.getRaster().getDataBuffer()).getData();
             int w = b.getWidth(), h = b.getHeight();
+            // copied out, not the raster's own array: taking that would stop Java2D caching the
+            // picture (a grain tile drawn later through XRender then throws "Surface not cacheable")
+            if (texScratch.length < w * h) {
+                texScratch = new int[w * h];
+            }
+            int[] px = texScratch;
+            b.getRaster().getDataElements(0, 0, w, h, px);
             t = null;
             for (Tex c : texPool) {
                 if (!c.used && c.w == w && c.h == h) {
