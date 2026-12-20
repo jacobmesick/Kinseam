@@ -24,6 +24,8 @@ public final class AlcLab {
     public static final String[] PEN = {"Pressure", "Speed", "Tilt", "Along"};
     /** Chance: Random is fixed per mark; Noise drifts along the stroke (and in time when Live) */
     public static final String[] CHANCE = {"Random", "Noise"};
+    /** Hit randoms: a new random amount for every mark on each kick, beat, snare, hat or bar */
+    public static final String[] HITS = {"Kick random", "Beat random", "Snare random", "Hat random", "Bar random"};
     /** Time: Age rises from 0 to 1 over the stroke's first 8 seconds */
     public static final String[] TIME = {"Age"};
     /** The song sections, 0..1 */
@@ -36,6 +38,32 @@ public final class AlcLab {
         return AlcRecipe.indexOf(PEN, source) >= 0;
     }
 
+    public static boolean isHit(String source) {
+        return AlcRecipe.indexOf(HITS, source) >= 0;
+    }
+
+    /**
+     * A hit random's count now: it goes up by one on each hit (0 for other sources). Kick, Snare and Hat
+     * count the hits heard; Beat and Bar count the tempo clock's beats and bars.
+     */
+    public static long hits(String source) {
+        if ("Kick random".equals(source)) {
+            return AlcAudio.get().getKickCount();
+        } else if ("Snare random".equals(source)) {
+            return AlcAudio.get().getSnareCount();
+        } else if ("Hat random".equals(source)) {
+            return AlcAudio.get().getHatCount();
+        } else if ("Beat random".equals(source) || "Bar random".equals(source)) {
+            double b = AlcAudioClock.get().beatsNow();
+            if (!(Math.abs(b) < 1e12)) {
+                return 0;
+            }
+            long n = (long) Math.floor("Bar random".equals(source) ? b / 4 : b);
+            return Math.max(0, n);
+        }
+        return 0;
+    }
+
     /** Every source, in the order the Lab lists them */
     public static String[] sources() {
         String[] m = AlcModulation.sources();
@@ -45,6 +73,7 @@ public final class AlcLab {
         java.util.Collections.addAll(l, SECTIONS);
         java.util.Collections.addAll(l, TIME);
         java.util.Collections.addAll(l, CHANCE);
+        java.util.Collections.addAll(l, HITS);
         return l.toArray(new String[0]);
     }
 
@@ -62,6 +91,16 @@ public final class AlcLab {
             return "A different amount for every mark (Live: changes all the time)";
         } else if ("Noise".equals(source)) {
             return "Drifts smoothly along the stroke (Live: and in time)";
+        } else if ("Kick random".equals(source)) {
+            return "A new random amount for every mark on each kick drum";
+        } else if ("Beat random".equals(source)) {
+            return "A new random amount for every mark on each beat of the tempo";
+        } else if ("Snare random".equals(source)) {
+            return "A new random amount for every mark on each snare or clap";
+        } else if ("Hat random".equals(source)) {
+            return "A new random amount for every mark on each hi-hat";
+        } else if ("Bar random".equals(source)) {
+            return "A new random amount for every mark at the start of each bar";
         } else if ("Age".equals(source)) {
             return "Rises from 0 to 1 over the stroke's first 8 seconds";
         } else if ("Build".equals(source)) {
@@ -76,6 +115,9 @@ public final class AlcLab {
 
     /** A music source now, 0..1 (0 for pen, time and chance sources, or unknown names) */
     public static float music(String source, long now) {
+        if (isHit(source)) {
+            return 0;
+        }
         AlcAudioSections sec = AlcAudioSections.get();
         if ("Build".equals(source)) {
             return sec.getSection() == AlcAudioSections.BUILD ? Math.min(1f, 0.25f + 0.125f * sec.getSectionBars()) : 0;

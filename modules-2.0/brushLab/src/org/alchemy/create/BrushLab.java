@@ -127,7 +127,7 @@ public class BrushLab extends AlcModule implements AlcConstants {
             // a fill keeps two sets: the outline's and the fill's
             shapes = new AlcShape[r.layers.length * slots * (fill == OFF ? 1 : 2)];
             for (AlcRecipe.Wire w : r.wires) {
-                if (!AlcLab.isPen(w.source) && isMusic(w.source) && !w.live) {
+                if (!AlcLab.isPen(w.source) && (isMusic(w.source) || AlcLab.isHit(w.source)) && !w.live) {
                     inked.put(w, new float[64]);
                 }
             }
@@ -172,7 +172,9 @@ public class BrushLab extends AlcModule implements AlcConstants {
             tilt[n] = tl;
             ts[n] = t;
             for (Map.Entry<AlcRecipe.Wire, float[]> e : inked.entrySet()) {
-                e.getValue()[n] = AlcLab.music(e.getKey().source, now);
+                String src = e.getKey().source;
+                // a hit random keeps the count it was drawn at (whole numbers stay exact in a float to 16M)
+                e.getValue()[n] = AlcLab.isHit(src) ? AlcLab.hits(src) : AlcLab.music(src, now);
             }
             n++;
         }
@@ -213,6 +215,17 @@ public class BrushLab extends AlcModule implements AlcConstants {
                 return 0.5f + 0.5f * AlcLab.noise(seed + w.target.hashCode(), along * 6 + (w.live ? now / 1500.0 : 0));
             } else if ("Age".equals(s)) {
                 return Math.min(1, (w.live ? now - born : ts[i]) / 8000f);
+            } else if (AlcLab.isHit(s)) {
+                // a fixed random for each mark, rolled again on every hit (Ink: the hit it was drawn on)
+                long count;
+                if (w.live) {
+                    count = AlcLab.hits(s);
+                } else {
+                    float[] a = inked.get(w);
+                    count = a == null ? 0 : (long) a[i];
+                }
+                long k = seed * 31 + w.target.hashCode() + s.hashCode();
+                return 0.5f + 0.5f * (float) hash(k + m * 7919L, count);
             }
             if (!w.live) {
                 float[] a = inked.get(w);
@@ -237,7 +250,8 @@ public class BrushLab extends AlcModule implements AlcConstants {
     }
 
     private static boolean isMusic(String s) {
-        return AlcRecipe.indexOf(AlcLab.CHANCE, s) < 0 && AlcRecipe.indexOf(AlcLab.TIME, s) < 0 && !AlcLab.isPen(s);
+        return AlcRecipe.indexOf(AlcLab.CHANCE, s) < 0 && AlcRecipe.indexOf(AlcLab.TIME, s) < 0 && !AlcLab.isPen(s)
+                && !AlcLab.isHit(s);
     }
 
     private Stroke drawing;
@@ -1054,7 +1068,7 @@ public class BrushLab extends AlcModule implements AlcConstants {
 
     /**
      * Move X / Move Y: the layer's paths (and outline, and gradient) shifted by its offset now
-     * (grain stays pinned to the canvas); the gradient to use
+     * (grain stays pinned to the canvas; Grain X / Grain Y slide it); the gradient to use
      */
     private float[] move(Stroke s, String pre, int i, long now, GeneralPath[] paths, int used, GeneralPath edge) {
         float dx = s.value(pre + "movex", i, 0, 0.5f, now), dy = s.value(pre + "movey", i, 0, 0.5f, now);
@@ -1093,22 +1107,25 @@ public class BrushLab extends AlcModule implements AlcConstants {
     /** A layer's grain settings now (texture null: none) */
     private static final class Grain {
         final String texture;
-        final float strength, size;
+        final float strength, size, x, y;
 
-        Grain(String texture, float strength, float size) {
+        Grain(String texture, float strength, float size, float x, float y) {
             this.texture = texture;
             this.strength = strength;
             this.size = size;
+            this.x = x;
+            this.y = y;
         }
     }
 
-    private static final Grain NO_GRAIN = new Grain(null, 0, 100);
+    private static final Grain NO_GRAIN = new Grain(null, 0, 100, 0, 0);
 
     private Grain grain(Stroke s, AlcRecipe.Layer l, String pre, int i, long now) {
         if (l.texture.length() == 0) {
             return NO_GRAIN;
         }
-        return new Grain(l.texture, s.value(pre + "strength", i, 0, 0.5f, now) / 100f, s.value(pre + "grain", i, 0, 0.5f, now));
+        return new Grain(l.texture, s.value(pre + "strength", i, 0, 0.5f, now) / 100f, s.value(pre + "grain", i, 0, 0.5f, now),
+                s.value(pre + "grainx", i, 0, 0.5f, now), s.value(pre + "grainy", i, 0, 0.5f, now));
     }
 
     /** The direction (degrees) a shape's colours run: from its first point to the point farthest from it */
@@ -1223,7 +1240,7 @@ public class BrushLab extends AlcModule implements AlcConstants {
         if (g != null) {
             AlcShape a = s.shapes[idx];
             a.setGradientPaint(grad);
-            a.setGrain(gr.texture, gr.strength, gr.size);   // the tile is made as it is drawn, with the fog's fade
+            a.setGrain(gr.texture, gr.strength, gr.size, gr.x, gr.y);   // the tile is made as it is drawn, with the fog's fade
         }
     }
 }

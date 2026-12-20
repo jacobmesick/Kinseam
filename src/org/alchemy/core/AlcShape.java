@@ -259,6 +259,8 @@ public class AlcShape implements AlcConstants, Cloneable, Serializable {
     /** Kinseam: a greyscale grain the stroke is painted through (Brush Lab), or null; its strength and size */
     private transient String grain;
     private transient float grainStrength = 1, grainSize = 100;
+    /** Kinseam: Grain X / Grain Y, the texture slid inside the shape (px) */
+    private transient float grainX, grainY;
     /** the last grain paint and what it was made for (colour object, alpha) */
     private transient Object[] grainMade;
     /** Line Weight if the style is line */
@@ -810,7 +812,7 @@ public class AlcShape implements AlcConstants, Cloneable, Serializable {
                     return (Paint) m[3];
                 }
             } else {
-                Paint gp = AlcGrain.paint(gn, color, da, grainStrength, grainSize);
+                Paint gp = AlcGrain.paint(gn, color, da, grainStrength, grainSize, grainX, grainY);
                 grainMade = new Object[]{gn, color, Integer.valueOf(da), gp};
                 if (gp != null) {
                     return gp;
@@ -937,13 +939,21 @@ public class AlcShape implements AlcConstants, Cloneable, Serializable {
 
     /** Kinseam: paint the stroke through a grain (a file AlcGrain knows), or plain (null) */
     public void setGrain(String name, float strength, float sizePct) {
+        setGrain(name, strength, sizePct, 0, 0);
+    }
+
+    /** Kinseam: the same, the texture slid by ox, oy px inside the shape (Grain X / Grain Y) */
+    public void setGrain(String name, float strength, float sizePct, float ox, float oy) {
         if (name != null && name.length() == 0) {
             name = null;
         }
-        if ((name == null ? grain != null : !name.equals(grain)) || strength != grainStrength || sizePct != grainSize) {
+        if ((name == null ? grain != null : !name.equals(grain)) || strength != grainStrength || sizePct != grainSize
+                || ox != grainX || oy != grainY) {
             grain = name;
             grainStrength = strength;
             grainSize = sizePct;
+            grainX = ox;
+            grainY = oy;
             grainMade = null;
             changes++;
         }
@@ -1181,7 +1191,7 @@ public class AlcShape implements AlcConstants, Cloneable, Serializable {
         tempShape.setLastPoint(this.lastPoint);
         tempShape.setPathClosed(this.pathClosed);
         tempShape.setPenShape(this.penShape);
-        tempShape.setGrain(this.grain, this.grainStrength, this.grainSize);
+        tempShape.setGrain(this.grain, this.grainStrength, this.grainSize, this.grainX, this.grainY);
         if (this.gradientPaint != null) {
             GradientPaint gp = new GradientPaint(this.gradientPaint.getPoint1(), this.gradientPaint.getColor1(), this.gradientPaint.getPoint2(), this.gradientPaint.getColor2());
             tempShape.setGradientPaint(gp);

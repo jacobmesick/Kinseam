@@ -166,6 +166,14 @@ public final class AlcGrain {
      * (rounded) settings give the same paint. Null if there is no such grain.
      */
     public static TexturePaint paint(String name, Color c, int alpha, float strength, float grainPct) {
+        return paint(name, c, alpha, strength, grainPct, 0, 0);
+    }
+
+    /**
+     * The same, slid by ox, oy px (Grain X / Grain Y): the texture moves inside the shape, the picture is
+     * the same one. Offsets are whole pixels, taken within one tile, so a tile further is the same paint.
+     */
+    public static TexturePaint paint(String name, Color c, int alpha, float strength, float grainPct, float ox, float oy) {
         if (name == null || name.length() == 0 || c == null) {
             return null;
         }
@@ -178,7 +186,10 @@ public final class AlcGrain {
         int st = Math.round(Math.max(0, Math.min(1, strength)) * 20);
         int gp = Math.round(Math.max(10, Math.min(400, grainPct)));
         String picKey = name + "|" + r + "," + gc + "," + b + "|" + a + "|" + st;
-        String key = picKey + "|" + gp;
+        float size = T * gp / 100f;
+        int tile0 = Math.max(1, Math.round(size));
+        int dx = wrap(ox, tile0), dy = wrap(oy, tile0);
+        String key = picKey + "|" + gp + (dx != 0 || dy != 0 ? "|" + dx + "," + dy : "");
         synchronized (TILES) {
             TexturePaint p = PAINTS.get(key);
             if (p != null) {
@@ -209,12 +220,19 @@ public final class AlcGrain {
                 TILES.put(picKey, tile);
             }
         }
-        float size = T * gp / 100f;
-        TexturePaint p = new TexturePaint(tile, new Rectangle2D.Float(0, 0, size, size));
+        TexturePaint p = new TexturePaint(tile, new Rectangle2D.Float(dx, dy, size, size));
         synchronized (TILES) {
             PAINTS.put(key, p);
         }
         return p;
+    }
+
+    /** An offset in whole pixels within one tile (-tile < result < tile, the sign kept); NaN reads as 0 */
+    private static int wrap(float o, int tile) {
+        if (!(Math.abs(o) < 1e7f)) {
+            return 0;
+        }
+        return Math.round(o) % tile;
     }
 
     /** How many tinted pictures are cached */

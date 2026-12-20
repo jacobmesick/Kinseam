@@ -88,6 +88,19 @@ public class GrainCheck {
         need(Math.abs(ha - 128) <= 10, "the fog fades the grain (" + ha + ")");
         AlcShape copy = (AlcShape) sh.clone();
         need(copy.getPaint() instanceof java.awt.TexturePaint, "a copy of a grained stroke keeps its grain");
+        // Grain X / Y: the texture slides inside the shape, the picture stays the same
+        java.awt.TexturePaint o0 = AlcGrain.paint("canvas.png", Color.BLUE, 255, 1, 100, 0, 0);
+        java.awt.TexturePaint o1 = AlcGrain.paint("canvas.png", Color.BLUE, 255, 1, 100, 40, -25);
+        need(o1.getAnchorRect().getX() == 40 && o1.getAnchorRect().getY() == -25, "Grain X/Y move the texture's anchor ("
+                + o1.getAnchorRect() + ")");
+        need(o1.getImage() == o0.getImage(), "a moved grain reuses the same picture");
+        need(AlcGrain.paint("canvas.png", Color.BLUE, 255, 1, 100, 256 + 40, -25) == o1, "a whole tile further is the same paint");
+        need(AlcGrain.paint("canvas.png", Color.BLUE, 255, 1, 100) == o0, "no offset is the plain paint");
+        AlcShape mv = new AlcShape(new java.awt.geom.GeneralPath(new java.awt.Rectangle(0, 0, 10, 10)), Color.BLUE, 255, AlcConstants.STYLE_FILL, 1);
+        mv.setGrain("canvas.png", 1, 100, 40, -25);
+        java.awt.Paint mp = mv.getPaint();
+        need(mp instanceof java.awt.TexturePaint && ((java.awt.TexturePaint) mp).getAnchorRect().getX() == 40, "a shape's grain is moved by its offset");
+        need(((java.awt.TexturePaint) ((AlcShape) mv.clone()).getPaint()).getAnchorRect().getY() == -25, "a copy keeps the grain's offset");
         sh.setGrain("no-such.png", 1, 100);
         need(sh.getPaint() instanceof Color, "a missing grain paints plain colour");
         for (int i = 0; i < 300; i++) {

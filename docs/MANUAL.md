@@ -242,7 +242,10 @@ name as a brush that comes with Kinseam, the built-in brush keeps the name.
   your second.
 - **+ wire** ties a setting to something that moves it: the pen (**Pressure**, **Speed**, **Tilt**,
   **Along** the stroke), the music (**Bass**, **Kick**, **Hat**, **Level**, the tempo **Waves**,
-  **Build**, **Drop**, **Breakdown**...), **Age**, or chance (**Random**, **Noise**). The wire
+  **Build**, **Drop**, **Breakdown**...), **Age**, chance (**Random**, **Noise**), or a random
+  that jumps on the music (**Kick random**, **Beat random**, **Snare random**, **Hat random**,
+  **Bar random**: every mark gets a new random amount on each hit; Live keeps rolling, Ink keeps
+  the roll each part was drawn on). The wire
   multiplies the setting by a number between **x** (input at 0) and **to** (input at 1). Two wires
   per setting at most.
 - A wire that is **Live** keeps moving the stroke with the music after you draw; one that isn't

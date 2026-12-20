@@ -673,7 +673,7 @@ public final class AlcBrushLabWindow extends JDialog {
             combos.put("Texture", texBox);
             labelled("Texture", texRow);
             for (String k : AlcRecipe.keysFor(l.type)) {
-                if (l.texture.length() == 0 && ("grain".equals(k) || "strength".equals(k))) {
+                if (l.texture.length() == 0 && ("grain".equals(k) || "strength".equals(k) || "grainx".equals(k) || "grainy".equals(k))) {
                     continue;   // only with a texture
                 }
                 setting("L" + (li + 1) + "." + k);

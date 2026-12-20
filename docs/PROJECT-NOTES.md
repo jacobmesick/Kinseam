@@ -943,3 +943,13 @@ screenshots; blend.sh with GPU=1.
   clip; strokes drawn over MCP are.
 - Tests: `ClipFileCheck`, `ClipSnapshotCheck`, `ClipStandInCheck`, `ClipScheduleCheck`,
   `ClipKeysCheck`, `ClipSongCheck`, `tools/tests/clips.sh`.
+
+### Grain X / Grain Y and hit randoms (claude/grain-move-random)
+- `Ln.grainx` / `Ln.grainy` (-400..400 px, 0 = not written) slide a layer's grain inside it: BrushLab passes them
+  through `Grain` to `AlcShape.setGrain(name, strength, size, ox, oy)`, and `AlcGrain.paint(..., ox, oy)` moves
+  the TexturePaint's anchor (whole px, within one tile, so the paint cache stays small; the tinted picture is
+  shared). The GPU path and SVG export both read the anchor. Shown in the Lab only with a texture.
+- `AlcLab.HITS` = Kick / Beat / Snare / Hat / Bar random. `AlcLab.hits(source)` is a count that rises on each
+  hit (kick/snare/hat from AlcAudio, beat/bar from the tempo clock's `beatsNow()`); the wire's input is
+  `hash(seed + mark, count)`, so every mark rolls again on each hit. Live reads the count now; Ink stores it per
+  point in `inked` as it is drawn. They are not music levels (`music()` gives 0, no envelope).

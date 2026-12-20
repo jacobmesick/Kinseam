@@ -159,7 +159,52 @@ cols = set(im.getpixel((x, H // 2)) for x in range(int(0.15 * W), int(0.85 * W))
 need(len(cols) > 30, 'a missing grain draws the smooth gradient, not Steps bands (%d colours)' % len(cols))
 kmcp.text('set_colors', color='#F07AAE', second_color='#40C0FF', background='#000000')
 
-for n in ['Test Edge Random', 'Test Edge Along', 'Test Lost Grain', 'Test Move', 'Test Sway', 'Test Outline', 'Test Sketch', 'Test Loop Recipe', 'Test Tap Recipe', 'Test Grain Pulse']:
+# Grain X / Grain Y: the texture slides inside the layer, the layer stays put
+def band(im):
+    W, H = im.size
+    return im.crop((int(0.3 * W), int(0.42 * H), int(0.7 * W), int(0.58 * H)))
+def differ(a, b):
+    pa, pb = list(a.getdata()), list(b.getdata())
+    return sum(1 for i in range(len(pa)) if max(abs(pa[i][k] - pb[i][k]) for k in range(3)) > 30) / float(len(pa))
+recipe('Test Grain Still', 'layer = ribbon\nL1.width = 60\nL1.texture = canvas.png\n'); fresh()
+draw([[0.2, 0.5], [0.8, 0.5]])
+im0 = img(); b0 = box(inks(im0))
+recipe('Test Grain Slide', 'layer = ribbon\nL1.width = 60\nL1.texture = canvas.png\nL1.grainx = 37\nL1.grainy = 11\n'); fresh()
+draw([[0.2, 0.5], [0.8, 0.5]])
+im1 = img(); b1 = box(inks(im1))
+need(b0 and b1 and max(abs(b0[k] - b1[k]) for k in range(4)) <= 4, 'Grain X/Y leave the layer where it is (%s vs %s)' % (b0, b1))
+d = differ(band(im0), band(im1))
+need(d > 0.05, 'Grain X/Y slide the texture inside it (%.0f%% of pixels changed)' % (d * 100))
+recipe('Test Grain Drift', 'layer = ribbon\nL1.width = 60\nL1.texture = canvas.png\nL1.grainx = 120\nwire = L1.grainx <- Wave 1 beat, straight, 0 .. 1, live\n'); fresh()
+draw([[0.2, 0.5], [0.8, 0.5]])
+shots = []
+for k in range(6):
+    shots.append(img()); time.sleep(0.11)
+bs = set(box(inks(s)) for s in shots)
+moved = max(differ(band(shots[0]), band(s)) for s in shots[1:])
+need(moved > 0.05, 'a Live wire on Grain X makes the grain drift (%.0f%%)' % (moved * 100))
+need(max(abs(a[k] - b[k]) for a in bs for b in bs for k in range(4)) <= 4, 'the drifting layer itself stays put (%s)' % bs)
+
+# Kick random: a new random amount on each kick, held between kicks
+recipe('Test Kick Random', 'layer = ribbon\nL1.width = 40\nL1.colour = tint\nL1.tint = 100\nwire = L1.tint <- Kick random, straight, 0 .. 1, live\n'); fresh()
+draw([[0.2, 0.5], [0.8, 0.5]])
+cols = []
+for k in range(40):
+    cols.append(px(img(), 0.5, 0.5)); time.sleep(0.08)
+held = sum(1 for k in range(1, len(cols)) if cols[k] == cols[k - 1])
+need(len(set(cols)) >= 3, 'Kick random rolls new colours on the kicks (%d colours)' % len(set(cols)))
+need(held >= 15, 'and holds each one until the next kick (%d of %d samples unchanged)' % (held, len(cols) - 1))
+recipe('Test Kick Ink', 'layer = dots\nL1.size = 24\nL1.spacing = 30\nL1.colour = tint\nL1.tint = 100\nwire = L1.tint <- Kick random, straight, 0 .. 1\n'); fresh()
+draw([[0.1, 0.5], [0.9, 0.5]], 2000)
+time.sleep(0.5)
+a = img(); W, H = a.size
+row = set(a.getpixel((x, H // 2)) for x in range(int(0.12 * W), int(0.88 * W), 2) if ink(a.getpixel((x, H // 2))))
+time.sleep(1.5)
+b = img()
+need(len(row) >= 3, 'Ink: every mark keeps its own roll (%d colours)' % len(row))
+need(differ(band(a), band(b)) < 0.02, 'Ink: the colours stay once drawn')
+
+for n in ['Test Grain Still', 'Test Grain Slide', 'Test Grain Drift', 'Test Kick Random', 'Test Kick Ink', 'Test Edge Random', 'Test Edge Along', 'Test Lost Grain', 'Test Move', 'Test Sway', 'Test Outline', 'Test Sketch', 'Test Loop Recipe', 'Test Tap Recipe', 'Test Grain Pulse']:
     kmcp.text('brush_lab', action='delete', name=n)
 log = open(os.path.join(os.environ['KINSEAM_DIR'], 'shapetex-run.log')).read()
 need('Exception' not in log, 'no exceptions in the log')

@@ -185,6 +185,16 @@ public class LabMathCheck {
         }
         need(!threw && two.equals(odd), "an impossible palette name falls back to your two colours");
 
+        // hit randoms: listed after Random/Noise, each with a count that only goes up
+        java.util.List<String> src = java.util.Arrays.asList(AlcLab.sources());
+        for (String h : new String[]{"Kick random", "Beat random", "Snare random", "Hat random", "Bar random"}) {
+            need(src.contains(h) && AlcLab.isHit(h), h + " is a source");
+            need(AlcLab.describe(h) != null && AlcLab.describe(h).length() > 10, h + " has a tooltip");
+            need(AlcLab.hits(h) >= 0, h + " has a hit count");
+        }
+        need(src.indexOf("Kick random") > src.indexOf("Noise"), "hit randoms come after Noise");
+        need(!AlcLab.isHit("Random") && !AlcLab.isHit("Kick") && AlcLab.hits("Kick") == 0, "other sources are not hit randoms");
+        need(AlcLab.music("Kick random", 0) == 0, "a hit random is not a music level");
         System.out.println(fails == 0 ? "LabMathCheck OK" : "LabMathCheck FAILED " + fails);
         System.exit(fails == 0 ? 0 : 1);
     }
