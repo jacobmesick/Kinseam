@@ -185,6 +185,40 @@ public final class AlcAreaFill {
         return out;
     }
 
+    /**
+     * Straight lines across the region along the angle, a spacing apart (moved sideways by
+     * offset), each halfWidth either side of its row, cut exactly at the region's edge.
+     * Rows are straight, so each line is one four-cornered band.
+     */
+    public static GeneralPath lines(Area region, double angleDeg, float spacing, float offset, float halfWidth) {
+        GeneralPath p = new GeneralPath();
+        if (region == null || region.isEmpty()) {
+            return p;
+        }
+        double th = Math.toRadians(angleDeg);
+        float nx = (float) -Math.sin(th) * halfWidth;
+        float ny = (float) Math.cos(th) * halfWidth;
+        GeneralPath band = new GeneralPath();
+        for (float[][] row : rows(region, angleDeg, spacing, Float.MAX_VALUE, offset)) {
+            int last = row[0].length - 1;
+            float x0 = row[0][0];
+            float y0 = row[1][0];
+            float x1 = row[0][last];
+            float y1 = row[1][last];
+            band.reset();
+            band.moveTo(x0 - nx, y0 - ny);
+            band.lineTo(x1 - nx, y1 - ny);
+            band.lineTo(x1 + nx, y1 + ny);
+            band.lineTo(x0 + nx, y0 + ny);
+            band.closePath();
+            // each band cut on its own: one Area of hundreds of bands is far slower
+            Area a = new Area(band);
+            a.intersect(region);
+            p.append(a, false);
+        }
+        return p;
+    }
+
     /** {min, max} of the region along the angle's direction (degrees). */
     public static float[] extent(Area region, double angleDeg) {
         double th = Math.toRadians(angleDeg);
@@ -275,6 +309,9 @@ public final class AlcAreaFill {
                         g.draw(s);
                     } else {
                         g.fill(s);
+                        // and its edge, so a filled line thinner than a picture pixel still holds
+                        g.setStroke(new BasicStroke(1 / TAP_SCALE, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+                        g.draw(s);
                     }
                 } catch (RuntimeException e) {
                     // a shape that cannot be drawn is no wall

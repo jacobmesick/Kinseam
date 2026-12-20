@@ -82,6 +82,14 @@ draw(square)
 im = img(); pts = inks(im); b = box(pts)
 need(len(pts) > 1500 and inside(b, 4), 'Straw fills with marks only inside the loop (%d px, %s)' % (len(pts), b))
 
+# Loop with lines: Neon Lines stays inside, reaching the edges
+setc('Recipe', 'Neon Lines'); fresh()
+draw(square)
+im = img(); pts = inks(im); b = box(pts)
+W, H = SIZE
+need(len(pts) > 400 and inside(b, 4) and b[0] <= 0.3 * W + 4 and b[2] >= 0.7 * W - 4,
+     'Neon Lines fills with lines edge to edge, only inside (%d px, %s)' % (len(pts), b))
+
 # an open line closes
 setc('Recipe', 'Broad Fill'); fresh()
 draw([[0.3, 0.3], [0.3, 0.7], [0.7, 0.7], [0.7, 0.3]])

@@ -811,27 +811,18 @@ public class BrushLab extends AlcModule implements AlcConstants {
                     paths[k] = new GeneralPath();
                     cols[k] = tinted != null ? tinted : along ? gs.get(0) : colour(s, l, gs, k, used);
                 }
-                int rowCount = 0;
+                float[] side = AlcAreaFill.extent(region, s.angle + 90);
                 float rowSp = Math.max(s.rows, used * Math.abs(gap) + 1);
                 for (int k = 0; k < used; k++) {
                     // each line its own rows, so every line runs right to the edge
-                    for (float[][] row : AlcAreaFill.rows(region, s.angle, rowSp, 4, (k - (used - 1) / 2f) * gap)) {
-                        int m = row[0].length;
-                        float[] half = new float[m];
-                        java.util.Arrays.fill(half, hw);
-                        AlcLab.ribbon(paths[k], row[0], row[1], m, half);
-                        rowCount++;
-                    }
+                    paths[k] = AlcAreaFill.lines(region, s.angle, rowSp, (k - (used - 1) / 2f) * gap, hw);
                 }
-                for (int k = 0; k < used; k++) {
-                    Area a = new Area(paths[k]);
-                    a.intersect(region);
-                    paths[k] = new GeneralPath(a);
-                }
+                // each band is cut against the region: weigh it like a few marks, so the frame budget sees big fills
+                int rowCount = (int) ((side[1] - side[0]) / Math.max(1, rowSp)) + 1;
                 if (along) {
                     grad = paint(region, s.angle, gs);
                 }
-                cost += rowCount * used;
+                cost += rowCount * used * 4;
             } else {
                 float spacing = Math.max(0.5f, s.value(pre + "spacing", mid, 0, 0.5f, now)), rowSp = s.rows;
                 double estimate = AlcAreaFill.size(region) / (spacing * rowSp);

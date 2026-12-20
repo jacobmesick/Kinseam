@@ -150,6 +150,19 @@ public class AreaFillCheck {
         long ms = (System.nanoTime() - t0) / 1000000;
         need(ms < 400, "6000 marks over a whole canvas classify and clip quickly (" + ms + " ms)");
 
+        // lines across a region: straight rows, a ribbon each, cut at the edge; quick on a whole canvas
+        Area whole = AlcAreaFill.loop(new float[] {5, 1915, 1915, 5}, new float[] {5, 5, 1075, 1075}, 4, 10);
+        long l0 = System.nanoTime();
+        GeneralPath lp = AlcAreaFill.lines(whole, 37, 4, 0, 1);
+        long lms = (System.nanoTime() - l0) / 1000000;
+        need(lms < 25, "a whole-canvas lines fill at rows 4 lays out quickly (" + lms + " ms)");
+        Rectangle2D lb = lp.getBounds2D();
+        need(lb.getMinX() >= 4.5 && lb.getMaxX() <= 1915.5 && lb.getMinY() >= 4.5 && lb.getMaxY() <= 1075.5,
+                "lines stay inside the region " + lb);
+        GeneralPath sqLines = AlcAreaFill.lines(sq, 0, 10, 0, 1);
+        need(sqLines.contains(150, 105) && sqLines.contains(102, 145) && !sqLines.contains(150, 110),
+                "lines run edge to edge on the rows, gaps between");
+
         // tap
         List<Shape> walls = new ArrayList<>();
         List<Float> widths = new ArrayList<>();
@@ -184,6 +197,17 @@ public class AreaFillCheck {
                 "island stays out");
         need(AlcAreaFill.tap(ring, rw, 640, 480, 200, 200, 0) == null, "tap on a filled shape -> null");
         need(AlcAreaFill.tap(walls, widths, 640, 480, -5, 900, 0) == null, "tap off canvas -> null");
+        // a thin filled ring (a fine Brush Lab line) still holds
+        for (float tw : new float[] {1f, 0.6f}) {
+            Area thin = new Area(new Rectangle2D.Float(100, 100, 200, 200));
+            thin.subtract(new Area(new Rectangle2D.Float(100 + tw, 100 + tw, 200 - 2 * tw, 200 - 2 * tw)));
+            List<Shape> tl = new ArrayList<>();
+            tl.add(thin);
+            List<Float> tz = new ArrayList<>();
+            tz.add(0f);
+            Area tf = AlcAreaFill.tap(tl, tz, 640, 480, 200, 200, 0);
+            need(tf != null && tf.contains(200, 200) && !tf.contains(50, 50), "a " + tw + " px filled ring is a wall for Tap");
+        }
 
         if (fails > 0) {
             System.out.println(fails + " failed");
