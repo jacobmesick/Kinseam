@@ -308,6 +308,61 @@ public final class AlcLab {
         out.append(unit.getPathIterator(t), false);
     }
 
+    private static final GeneralPath CIRCLE = new GeneralPath(new Ellipse2D.Float(-0.5f, -0.5f, 1, 1));
+
+    /** A circle 1 across, centred on 0,0 */
+    public static GeneralPath circleUnit() {
+        return CIRCLE;
+    }
+
+    /**
+     * A unit shape placed like {@link #stamp}, but size x stretch long along the angle and size
+     * wide, with a ragged edge for rough (0..100): each outline point moves in or out from the
+     * mark's centre by up to half (three sine wobbles round the mark, phases from the seed).
+     */
+    public static void mark(GeneralPath out, GeneralPath unit, float x, float y, float size, float stretch, float angle, float rough, long seed) {
+        AffineTransform t = new AffineTransform();
+        t.translate(x, y);
+        t.rotate(angle);
+        t.scale(size * stretch, size);
+        if (!(rough > 0)) {
+            out.append(unit.getPathIterator(t), false);
+            return;
+        }
+        float k = Math.min(100, rough) / 100f * 0.5f;
+        double p1 = Math.PI * (1 + hash(seed, 1)), p2 = Math.PI * (1 + hash(seed, 2)), p3 = Math.PI * (1 + hash(seed, 3));
+        java.awt.geom.PathIterator it = unit.getPathIterator(t, Math.max(0.05, size * 0.02));
+        float[] c = new float[6];
+        while (!it.isDone()) {
+            int type = it.currentSegment(c);
+            if (type == java.awt.geom.PathIterator.SEG_CLOSE) {
+                out.closePath();
+            } else {
+                double dx = c[0] - x, dy = c[1] - y;
+                double th = Math.atan2(dy, dx) - angle;
+                double f = 1 + k * (0.5 * Math.sin(3 * th + p1) + 0.3 * Math.sin(5 * th + p2) + 0.2 * Math.sin(7 * th + p3));
+                float px = (float) (x + dx * f), py = (float) (y + dy * f);
+                if (type == java.awt.geom.PathIterator.SEG_MOVETO) {
+                    out.moveTo(px, py);
+                } else {
+                    out.lineTo(px, py);
+                }
+            }
+            it.next();
+        }
+    }
+
+    /** A place t (0..1, clamped) on a gradient of evenly spaced stops (one stop: that colour) */
+    public static java.awt.Color gradient(java.util.List<java.awt.Color> stops, float t) {
+        int n = stops.size();
+        if (n == 1) {
+            return stops.get(0);
+        }
+        float f = (Float.isNaN(t) ? 0 : Math.max(0, Math.min(1, t))) * (n - 1);
+        int i = Math.min(n - 2, (int) f);
+        return mix(stops.get(i), stops.get(i + 1), f - i);
+    }
+
     /** Which of `slots` colour steps a Tint (0..100) falls in: 0 is your first colour, slots-1 your second */
     public static int tintSlot(float tint, int slots) {
         float t = Float.isNaN(tint) ? 0 : Math.max(0, Math.min(100, tint)) / 100f;

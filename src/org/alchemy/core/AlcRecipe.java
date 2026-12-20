@@ -35,7 +35,7 @@ public final class AlcRecipe {
 
     public static final int MAX_LAYERS = 4, MAX_WIRES = 2;
     public static final String[] TYPES = {"ribbon", "lines", "dots", "stamps"};
-    public static final String[] COLOURS = {"mine", "second", "across", "along", "spectrum", "tint"};
+    public static final String[] COLOURS = {"mine", "second", "across", "along", "spectrum", "tint", "random"};
     public static final String[] STAMPS = {"star", "circle", "triangle", "diamond", "spark", "bar", "square"};
     public static final String[] SHAPES = {"straight", "ease in", "ease out", "smooth", "step", "invert"};
     static final String[] PATH_KEYS = {"smooth", "jitter", "wave", "wavelength", "taper"};
@@ -72,7 +72,9 @@ public final class AlcRecipe {
         r("gap", 1, 40, 6, "Gap", "Space between the lines");
         r("spacing", 2, 200, 14, "Spacing", "Space between marks along the stroke");
         r("size", 0.5f, 300, 6, "Size", "How big each mark is");
-        r("scatter", 0, 60, 0, "Scatter", "Throws marks off the line, in pixels");
+        r("stretch", 0.2f, 6, 1, "Stretch", "How long each mark is along the stroke, times its size (1: as long as wide)");
+        r("rough", 0, 100, 0, "Rough", "A ragged edge on each mark, different every time");
+        r("scatter", 0, 300, 0, "Scatter", "Throws marks off the line, in pixels");
         r("spin", 0, 360, 0, "Spin", "Turns each mark by up to this many degrees");
         r("tint", 0, 100, 0, "Tint", "Where the colour sits between your first colour (0) and second colour (100)");
         r("opacity", 0, 255, 255, "Opacity", "How solid the layer is");
@@ -99,9 +101,9 @@ public final class AlcRecipe {
         } else if ("lines".equals(type)) {
             return new String[]{"count", "gap", "width", "tint", "opacity"};
         } else if ("dots".equals(type)) {
-            return new String[]{"spacing", "size", "scatter", "tint", "opacity"};
+            return new String[]{"spacing", "size", "stretch", "rough", "scatter", "tint", "opacity"};
         } else if ("stamps".equals(type)) {
-            return new String[]{"spacing", "size", "scatter", "spin", "tint", "opacity"};
+            return new String[]{"spacing", "size", "stretch", "rough", "scatter", "spin", "tint", "opacity"};
         }
         return new String[]{"width", "tint", "opacity"};
     }
@@ -110,6 +112,8 @@ public final class AlcRecipe {
     public static final class Layer {
 
         public String type = "ribbon", colour = "mine", shape = "star";
+        /** the colours the colour rule runs through: "" = your two colours, else a palette's name */
+        public String gradient = "";
         final Map<String, Float> values = new LinkedHashMap<String, Float>();
 
         Layer(String type) {
@@ -126,6 +130,7 @@ public final class AlcRecipe {
             Layer l = new Layer(type);
             l.colour = colour;
             l.shape = shape;
+            l.gradient = gradient;
             l.values.clear();
             l.values.putAll(values);
             return l;
@@ -280,6 +285,7 @@ public final class AlcRecipe {
         Layer old = layers[i], l = new Layer(type);
         l.colour = old.colour;
         l.shape = old.shape;
+        l.gradient = old.gradient;
         for (Map.Entry<String, Float> e : old.values.entrySet()) {
             if (indexOf(keysFor(type), e.getKey()) >= 0) {
                 l.values.put(e.getKey(), e.getValue());
@@ -305,8 +311,16 @@ public final class AlcRecipe {
             if ("stamps".equals(l.type)) {
                 b.append(p).append("shape = ").append(l.shape).append('\n');
             }
+            if (l.gradient.length() > 0) {
+                b.append(p).append("gradient = ").append(l.gradient).append('\n');
+            }
             for (String k : keysFor(l.type)) {
-                b.append(p).append(k).append(" = ").append(num(get(p + k))).append('\n');
+                float v = get(p + k);
+                // newer settings at their default are left out, so older recipes read the same
+                if (("stretch".equals(k) && v == 1) || ("rough".equals(k) && v == 0)) {
+                    continue;
+                }
+                b.append(p).append(k).append(" = ").append(num(v)).append('\n');
             }
         }
         for (Wire w : wires) {
@@ -354,6 +368,8 @@ public final class AlcRecipe {
                 if (indexOf(COLOURS, value) >= 0 || value.startsWith("palette:")) {
                     r.layers[l].colour = value;
                 }
+            } else if (l >= 0 && l < r.layers.length && key.endsWith(".gradient")) {
+                r.layers[l].gradient = value;
             } else if (l >= 0 && l < r.layers.length && key.endsWith(".shape")) {
                 if (indexOf(STAMPS, value) >= 0 || value.startsWith("file:")) {
                     r.layers[l].shape = value;

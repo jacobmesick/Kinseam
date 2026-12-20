@@ -140,6 +140,20 @@ public class RecipeCheck {
             need(now.equals(old[i]), six[i] + " reads the same as before");
         }
 
+        // Fill round: Gradient, random colours, Stretch, Rough, wide Scatter
+        AlcRecipe f = AlcRecipe.parse("name = Fill\nlayer = stamps\nL1.shape = circle\nL1.colour = random\n"
+                + "L1.gradient = Sunset\nL1.stretch = 2.5\nL1.rough = 40\nL1.scatter = 250\n");
+        need("random".equals(f.layers[0].colour), "colour rule random");
+        need("Sunset".equals(f.layers[0].gradient), "gradient names a palette");
+        need(f.get("L1.stretch") == 2.5f && f.get("L1.rough") == 40 && f.get("L1.scatter") == 250, "stretch, rough, scatter 250");
+        need(f.write().equals(AlcRecipe.parse(f.write()).write()) && f.write().contains("L1.gradient = Sunset"), "fill settings round-trip");
+        f.set("L1.stretch", 99);
+        f.set("L1.scatter", 999);
+        need(f.get("L1.stretch") == 6 && f.get("L1.scatter") == 300, "stretch clamps to 6, scatter to 300");
+        String plain = AlcRecipe.parse("name = Plain\nlayer = dots\n").write();
+        need(!plain.contains("stretch") && !plain.contains("rough") && !plain.contains("gradient"), "defaults are not written");
+        need(AlcRecipe.parse("name = Q\nlayer = ribbon\nL1.stretch = 3\n").write().indexOf("stretch") < 0, "a ribbon has no stretch");
+
         System.out.println(fails == 0 ? "RecipeCheck OK" : "RecipeCheck FAILED " + fails);
         System.exit(fails == 0 ? 0 : 1);
     }
