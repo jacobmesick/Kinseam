@@ -402,6 +402,24 @@ canvas's shapes (and mirror copies) as drawn, not where Motion has carried them.
 Undo step in Kinseam (even one that draws nothing), so a missed tap still takes one Undo. Test:
 tools/tests/areafill.sh.
 
+## Brush Lab: solid shapes and grain textures (2026-12-20)
+
+Design: `docs/superpowers/specs/2026-12-20-shape-texture-design.md`; plan:
+`docs/superpowers/plans/2026-12-20-shape-texture.md`. Recipe: `fill` (off/loop/tap, "" = toolbar;
+taken at pen-down over the toolbar's), layer type `shape` with `style` (fill/outline/both/sketch;
+written only for shape layers), `texture` (file in textures/grain or `fill/<name>`; not saved in
+session files), `grain` 10..400 and `strength` 0..100 (left out at 100). Module: slots per layer =
+max(8, Steps) + 1, the last slot a shape layer's outline (STYLE_STROKE, Width wide). A shape layer
+is the modified path closed straight, non-zero; along/across run from the first point to the point
+farthest from it. In a fill a shape layer paints the region like a ribbon (outline style: only the
+region's outline). Grain: `AlcGrain.paint` gives a TexturePaint (tile 256 x grain %, anchored at the
+canvas origin, colour/alpha/strength/size rounded so Live wires reuse at most ~96 cached tiles) set
+with `AlcShape.setTexturePaint`; a grained layer draws along/across as Steps bands that butt edge to
+edge (an overlap doubles the grain's alpha into a bright seam). Tiles are filled with setRGB, not the
+raster's array (XRender throws "Surface not cacheable" on a stolen image). SVG: Batik's PNG codec is
+not shipped, so `AlcSession` encodes pictures with ImageIO (one embedded tile per band). Tests:
+RecipeCheck, GrainCheck, LabWindowCheck, tools/tests/shapetex.sh. Grains made by tools/make-grains.py.
+
 ## Brush Lab: wide fills (2026-12-20)
 
 Design: `docs/superpowers/specs/2026-12-20-fill-wide-design.md`; plan:
