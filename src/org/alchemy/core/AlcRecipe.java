@@ -34,7 +34,11 @@ import java.util.Map;
 public final class AlcRecipe {
 
     public static final int MAX_LAYERS = 4, MAX_WIRES = 2;
-    public static final String[] TYPES = {"ribbon", "lines", "dots", "stamps"};
+    public static final String[] TYPES = {"ribbon", "lines", "dots", "stamps", "shape"};
+    /** how a shape layer draws: filled, its outline, both, or the outline while drawing then filled */
+    public static final String[] STYLES = {"fill", "outline", "both", "sketch"};
+    /** a recipe's own Fill (overrides the toolbar); "" leaves it to the toolbar */
+    public static final String[] FILLS = {"off", "loop", "tap"};
     public static final String[] COLOURS = {"mine", "second", "across", "along", "spectrum", "tint", "random"};
     public static final String[] STAMPS = {"star", "circle", "triangle", "diamond", "spark", "bar", "square"};
     public static final String[] SHAPES = {"straight", "ease in", "ease out", "smooth", "step", "invert"};
@@ -78,6 +82,8 @@ public final class AlcRecipe {
         r("spin", 0, 360, 0, "Spin", "Turns each mark by up to this many degrees");
         r("tint", 0, 100, 0, "Tint", "Where the colour sits between your first colour (0) and second colour (100)");
         r("opacity", 0, 255, 255, "Opacity", "How solid the layer is");
+        r("grain", 10, 400, 100, "Grain size", "How big the texture's grain is, in percent (100: it repeats every 256 px)");
+        r("strength", 0, 100, 100, "Strength", "How much the grain shows: 0 none, 100 its dark parts fully clear");
     }
 
     private static void r(String key, float min, float max, float def, String label, String tip) {
@@ -99,13 +105,14 @@ public final class AlcRecipe {
         if ("path".equals(type)) {
             return PATH_KEYS.clone();
         } else if ("lines".equals(type)) {
-            return new String[]{"count", "gap", "width", "tint", "opacity"};
+            return new String[]{"count", "gap", "width", "tint", "opacity", "grain", "strength"};
         } else if ("dots".equals(type)) {
-            return new String[]{"spacing", "size", "stretch", "rough", "scatter", "tint", "opacity"};
+            return new String[]{"spacing", "size", "stretch", "rough", "scatter", "tint", "opacity", "grain", "strength"};
         } else if ("stamps".equals(type)) {
-            return new String[]{"spacing", "size", "stretch", "rough", "scatter", "spin", "tint", "opacity"};
+            return new String[]{"spacing", "size", "stretch", "rough", "scatter", "spin", "tint", "opacity", "grain", "strength"};
         }
-        return new String[]{"width", "tint", "opacity"};
+        // ribbon and shape (a shape's width is its outline's)
+        return new String[]{"width", "tint", "opacity", "grain", "strength"};
     }
 
     /** One layer of marks */
@@ -114,6 +121,10 @@ public final class AlcRecipe {
         public String type = "ribbon", colour = "mine", shape = "star";
         /** the colours the colour rule runs through: "" = your two colours, else a palette's name */
         public String gradient = "";
+        /** shape layers: one of STYLES */
+        public String style = "fill";
+        /** a grain picture ("" none): a file in textures/grain, or fill/file from textures/fill */
+        public String texture = "";
         final Map<String, Float> values = new LinkedHashMap<String, Float>();
 
         Layer(String type) {
@@ -123,6 +134,8 @@ public final class AlcRecipe {
             } else if ("stamps".equals(this.type)) {
                 values.put("spacing", 24f);
                 values.put("size", 12f);
+            } else if ("shape".equals(this.type)) {
+                values.put("width", 3f);
             }
         }
 
@@ -131,6 +144,8 @@ public final class AlcRecipe {
             l.colour = colour;
             l.shape = shape;
             l.gradient = gradient;
+            l.style = style;
+            l.texture = texture;
             l.values.clear();
             l.values.putAll(values);
             return l;
@@ -167,6 +182,8 @@ public final class AlcRecipe {
     }
 
     public String name = "Untitled";
+    /** the recipe's own Fill: one of FILLS, or "" for the toolbar's */
+    public String fill = "";
     public Layer[] layers = {new Layer("ribbon")};
     final Map<String, Float> path = new LinkedHashMap<String, Float>();
     public final List<Wire> wires = new ArrayList<Wire>();
@@ -174,6 +191,7 @@ public final class AlcRecipe {
     public AlcRecipe copy() {
         AlcRecipe r = new AlcRecipe();
         r.name = name;
+        r.fill = fill;
         r.layers = new Layer[layers.length];
         for (int i = 0; i < layers.length; i++) {
             r.layers[i] = layers[i].copy();
@@ -286,6 +304,8 @@ public final class AlcRecipe {
         l.colour = old.colour;
         l.shape = old.shape;
         l.gradient = old.gradient;
+        l.style = old.style;
+        l.texture = old.texture;
         for (Map.Entry<String, Float> e : old.values.entrySet()) {
             if (indexOf(keysFor(type), e.getKey()) >= 0) {
                 l.values.put(e.getKey(), e.getValue());
@@ -300,6 +320,9 @@ public final class AlcRecipe {
         StringBuilder b = new StringBuilder();
         b.append("# Kinseam Brush Lab recipe\n");
         b.append("name = ").append(name).append('\n');
+        if (fill.length() > 0) {
+            b.append("fill = ").append(fill).append('\n');
+        }
         for (String k : PATH_KEYS) {
             b.append("path.").append(k).append(" = ").append(num(get("path." + k))).append('\n');
         }
@@ -311,13 +334,20 @@ public final class AlcRecipe {
             if ("stamps".equals(l.type)) {
                 b.append(p).append("shape = ").append(l.shape).append('\n');
             }
+            if ("shape".equals(l.type)) {
+                b.append(p).append("style = ").append(l.style).append('\n');
+            }
             if (l.gradient.length() > 0) {
                 b.append(p).append("gradient = ").append(l.gradient).append('\n');
+            }
+            if (l.texture.length() > 0) {
+                b.append(p).append("texture = ").append(l.texture).append('\n');
             }
             for (String k : keysFor(l.type)) {
                 float v = get(p + k);
                 // newer settings at their default are left out, so older recipes read the same
-                if (("stretch".equals(k) && v == 1) || ("rough".equals(k) && v == 0)) {
+                if (("stretch".equals(k) && v == 1) || ("rough".equals(k) && v == 0)
+                        || (("grain".equals(k) || "strength".equals(k)) && v == 100)) {
                     continue;
                 }
                 b.append(p).append(k).append(" = ").append(num(v)).append('\n');
@@ -338,7 +368,8 @@ public final class AlcRecipe {
             int hash = line.indexOf('#');
             String head = line.indexOf('=') >= 0 ? line.substring(0, line.indexOf('=')).trim() : "";
             // a name, a gradient or a palette colour rule may hold '#' (palette names can)
-            if (hash >= 0 && !line.trim().startsWith("name") && !head.endsWith(".gradient") && !head.endsWith(".colour")) {
+            if (hash >= 0 && !line.trim().startsWith("name") && !head.endsWith(".gradient") && !head.endsWith(".colour")
+                    && !head.endsWith(".texture")) {
                 line = line.substring(0, hash);
             }
             int eq = line.indexOf('=');
@@ -350,6 +381,9 @@ public final class AlcRecipe {
                 if (value.length() > 0) {
                     r.name = value;
                 }
+            } else if (key.equals("fill")) {
+                String f = value.toLowerCase(Locale.ROOT);
+                r.fill = indexOf(FILLS, f) >= 0 ? f : "";
             } else if (key.equals("layer")) {
                 if (layers.size() < MAX_LAYERS) {
                     layers.add(new Layer(value.toLowerCase(Locale.ROOT)));
@@ -372,6 +406,11 @@ public final class AlcRecipe {
                 }
             } else if (l >= 0 && l < r.layers.length && key.endsWith(".gradient")) {
                 r.layers[l].gradient = value;
+            } else if (l >= 0 && l < r.layers.length && key.endsWith(".style")) {
+                String st = value.toLowerCase(Locale.ROOT);
+                r.layers[l].style = indexOf(STYLES, st) >= 0 ? st : "fill";
+            } else if (l >= 0 && l < r.layers.length && key.endsWith(".texture")) {
+                r.layers[l].texture = value.length() > 200 || value.indexOf('\0') >= 0 ? "" : value;
             } else if (l >= 0 && l < r.layers.length && key.endsWith(".shape")) {
                 if (indexOf(STAMPS, value) >= 0 || value.startsWith("file:")) {
                     r.layers[l].shape = value;

@@ -459,6 +459,29 @@ public final class AlcBrushLabWindow extends JDialog {
         return sliders.containsKey(key);
     }
 
+    boolean hasCombo(String label) {
+        return combos.containsKey(label);
+    }
+
+    List<String> comboItems(String label) {
+        List<String> l = new ArrayList<String>();
+        JComboBox b = combos.get(label);
+        for (int i = 0; b != null && i < b.getItemCount(); i++) {
+            l.add(String.valueOf(b.getItemAt(i)));
+        }
+        return l;
+    }
+
+    void choose(String label, String item) {
+        JComboBox b = combos.get(label);
+        if (b != null) {
+            b.setSelectedItem(item);
+        }
+    }
+
+    /** the drop-down lists now showing, by label (for tests) */
+    private final Map<String, JComboBox> combos = new HashMap<String, JComboBox>();
+
     void setValue(String key, float v) {
         JSlider s = sliders.get(key);
         if (s != null) {
@@ -487,12 +510,30 @@ public final class AlcBrushLabWindow extends JDialog {
         settings.removeAll();
         sliders.clear();
         wireButtons.clear();
+        combos.clear();
         typeBox = null;
         row = 0;
         int sel = itemList.getSelectedIndex();
         removeLayer.setEnabled(sel > 0 && w.layers.length > 1);
         if (sel <= 0) {
             heading("Path: how the stroke's line is shaped before marks go on it");
+            final String toolbar = "(toolbar)";
+            List<String> fs = new ArrayList<String>();
+            fs.add(toolbar);
+            fs.addAll(java.util.Arrays.asList(AlcRecipe.FILLS));
+            final JComboBox fillBox = new JComboBox(fs.toArray());
+            fillBox.setSelectedItem(w.fill.length() == 0 ? toolbar : w.fill);
+            fillBox.setToolTipText("The brush's Fill, saved with it: off draws strokes, loop fills inside the stroke when the pen lifts, "
+                    + "tap fills the area the lines around the tap enclose. (toolbar): whatever the toolbar's Fill says");
+            fillBox.addActionListener(new ActionListener() {
+
+                public void actionPerformed(ActionEvent e) {
+                    Object o = fillBox.getSelectedItem();
+                    w.fill = o == null || toolbar.equals(o) ? "" : o.toString();
+                    changed();
+                }
+            });
+            labelled("Fill", fillBox);
             for (String k : AlcRecipe.PATH_KEYS) {
                 setting("path." + k);
             }
@@ -502,7 +543,8 @@ public final class AlcBrushLabWindow extends JDialog {
             heading("Layer " + (li + 1) + ": what the stroke lays down");
             typeBox = new JComboBox(AlcRecipe.TYPES);
             typeBox.setSelectedItem(l.type);
-            typeBox.setToolTipText("Ribbon: a filled band. Lines: 1-8 lines side by side. Dots: dots along the stroke. Stamps: a shape repeated along it");
+            typeBox.setToolTipText("Ribbon: a filled band. Lines: 1-8 lines side by side. Dots: dots along the stroke. Stamps: a shape repeated along it. "
+                    + "Shape: the stroke's own outline, closed and filled");
             typeBox.addActionListener(new ActionListener() {
 
                 public void actionPerformed(ActionEvent e) {
@@ -574,7 +616,66 @@ public final class AlcBrushLabWindow extends JDialog {
                 });
                 labelled("Shape", shapeBox);
             }
+            if ("shape".equals(l.type)) {
+                final JComboBox styleBox = new JComboBox(AlcRecipe.STYLES);
+                styleBox.setSelectedItem(l.style);
+                styleBox.setToolTipText("fill: filled solid. outline: only its edge, Width wide. both: filled with the edge on top. "
+                        + "sketch: the edge while you draw, filled when the pen lifts");
+                styleBox.addActionListener(new ActionListener() {
+
+                    public void actionPerformed(ActionEvent e) {
+                        l.style = (String) styleBox.getSelectedItem();
+                        changed();
+                    }
+                });
+                labelled("Style", styleBox);
+            }
+            final String none = "(none)";
+            List<String> ts = new ArrayList<String>();
+            ts.add(none);
+            ts.addAll(AlcGrain.names());
+            if (l.texture.length() > 0 && !ts.contains(l.texture)) {
+                ts.add(l.texture);
+            }
+            final JComboBox texBox = new JComboBox(ts.toArray());
+            texBox.setSelectedItem(l.texture.length() == 0 ? none : l.texture);
+            texBox.setToolTipText("A greyscale grain the layer is painted through, pinned to the canvas. Pictures from textures/grain, "
+                    + "and Texture Fill's pictures (fill/). A missing picture draws plain colour");
+            texBox.addActionListener(new ActionListener() {
+
+                public void actionPerformed(ActionEvent e) {
+                    Object o = texBox.getSelectedItem();
+                    String t = o == null || none.equals(o) ? "" : o.toString();
+                    if (!t.equals(l.texture)) {
+                        l.texture = t;
+                        changed();
+                        showItem();
+                    }
+                }
+            });
+            JButton addTex = new JButton("Add texture...");
+            addTex.setToolTipText("Copy pictures into textures/grain (centre square, 256 px, used as greyscale)");
+            addTex.addActionListener(new ActionListener() {
+
+                public void actionPerformed(ActionEvent e) {
+                    java.io.File[] added = AlcGrain.add(AlcBrushLabWindow.this);
+                    if (added != null && added.length > 0) {
+                        l.texture = added[0].getName();
+                        changed();
+                    }
+                    showItem();
+                }
+            });
+            JPanel texRow = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.LEFT, 0, 0));
+            texRow.add(texBox);
+            texRow.add(Box.createHorizontalStrut(6));
+            texRow.add(addTex);
+            combos.put("Texture", texBox);
+            labelled("Texture", texRow);
             for (String k : AlcRecipe.keysFor(l.type)) {
+                if (l.texture.length() == 0 && ("grain".equals(k) || "strength".equals(k))) {
+                    continue;   // only with a texture
+                }
                 setting("L" + (li + 1) + "." + k);
             }
         }
@@ -603,6 +704,9 @@ public final class AlcBrushLabWindow extends JDialog {
         c.anchor = GridBagConstraints.WEST;
         c.insets = new Insets(2, 4, 2, 4);
         settings.add(new JLabel(label), c);
+        if (comp instanceof JComboBox) {
+            combos.put(label, (JComboBox) comp);
+        }
         c.gridx = 1;
         c.gridwidth = 3;
         settings.add(comp, c);

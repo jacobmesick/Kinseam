@@ -131,7 +131,14 @@ computer can connect. The installer sets it up for Claude Desktop. See [MCP.md](
     quiet, big and in your second colour where it is loud (the **Tint** colour rule). Five more paint wide
     and stay still once drawn: **Straw** (long thin bars in random colours), **Shoal** (ovals that spread
     wider as the stroke goes on), **Crepe** (a stepped band of squares, colour along the stroke), **Wet Ink**
-    (ragged-edged blobs with a faint halo; pressure sets size) and **Broad Fill** (a plain wide band). Each
+    (ragged-edged blobs with a faint halo; pressure sets size) and **Broad Fill** (a plain wide band). A
+    **shape** layer fills the stroke's own outline solid, like the Shapes brush, with a **Style** (fill,
+    outline, both, or sketch: the outline while you draw, filled when you lift the pen); **Solid Shape** and
+    **Charcoal Shape** come built in. Any layer can be painted through a **Texture**: a small greyscale grain
+    (paper, canvas, charcoal, bristle, sponge, speckle, Texture Fill's pictures, or your own with **Add
+    texture...**) tinted with the layer's colour and pinned to the canvas, with **Grain size** and
+    **Strength**. SVG and PDF keep the vector outline and fill it with the grain picture. A recipe can save
+    its own **Fill** (off, loop or tap; otherwise the toolbar's is used). Each
     layer can run through a **Gradient** (your two colours, or a palette from the Colour Palette window;
     colour rule **random** picks a place on it for every mark), and marks can be **Stretched** into bars
     or ovals and given a **Rough** edge; Scatter reaches 300 px. **Fill** turns any recipe into a fill:

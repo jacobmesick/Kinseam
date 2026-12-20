@@ -1,0 +1,128 @@
+#!/bin/bash
+# Brush Lab shape layers, grain and a recipe's own Fill through MCP: Solid Shape fills the loop;
+# outline and sketch styles; Charcoal Shape shows grain and exports it to SVG as a pattern; a
+# recipe's fill = loop / tap works with the toolbar Fill Off; a Live wire on a textured layer runs.
+# Run from the repo root after ./build.sh and ./build-module.sh modules-2.0/brushLab <run>/modules:
+#   KINSEAM_DIR=<run folder> JAVA=<java 22+> PY=<python with Pillow> DISPLAY=:99 tools/tests/shapetex.sh
+set -u
+cp dist/Kinseam.jar "$KINSEAM_DIR/"
+mkdir -p "$KINSEAM_DIR/textures/grain" && cp textures/grain/*.png "$KINSEAM_DIR/textures/grain/"
+pkill -f -- "-Dkinseam.shapeTexRun=true"; sleep 1
+rm -f "$KINSEAM_DIR/mcp/port.txt"
+(cd "$KINSEAM_DIR" && nohup "$JAVA" --enable-native-access=ALL-UNNAMED -Djava.library.path=lib -Dkinseam.mcp=true \
+   -Dalchemy.audioDemo=true -Dkinseam.shapeTexRun=true -jar Kinseam.jar > shapetex-run.log 2>&1 &)
+up=0
+for i in $(seq 45); do
+  KINSEAM_DIR="$KINSEAM_DIR" "$PY" -c "import sys; sys.path.insert(0,'tools/tests'); import kmcp; kmcp.call('performance')" >/dev/null 2>&1 && { up=1; break; }
+  sleep 2
+done
+if [ $up = 0 ]; then echo "FAIL Kinseam starts with MCP"; exit 1; fi
+KINSEAM_DIR="$KINSEAM_DIR" timeout 300 "$PY" - <<'PYEOF'
+import sys, os, re, json, time, base64, io
+sys.path.insert(0, 'tools/tests'); import kmcp
+from PIL import Image, ImageStat
+fails = 0
+def need(ok, what):
+    global fails
+    print(('ok   ' if ok else 'FAIL ') + what)
+    if not ok: fails += 1
+SIZE = [640, 360]
+def img():
+    r = kmcp.call('screenshot', format='png', max_width=640)
+    im = Image.open(io.BytesIO(base64.b64decode([c for c in r['content'] if c['type'] == 'image'][0]['data']))).convert('RGB')
+    SIZE[:] = im.size
+    return im
+ink = lambda p: max(p) > 40
+def at(im, fx, fy):
+    w, h = im.size
+    return ink(im.getpixel((int(fx * w), int(fy * h))))
+def inks(im):
+    w, h = im.size
+    return [(x, y) for y in range(0, h, 2) for x in range(0, w, 2) if ink(im.getpixel((x, y)))]
+def box(pts):
+    xs = [p[0] for p in pts]; ys = [p[1] for p in pts]
+    return (min(xs), min(ys), max(xs), max(ys)) if pts else None
+def inside(b, m):
+    W, H = SIZE
+    return b and b[0] >= 0.3 * W - m and b[2] <= 0.7 * W + m and b[1] >= 0.3 * H - m and b[3] <= 0.7 * H + m
+def spread(im):
+    W, H = im.size
+    return ImageStat.Stat(im.crop((int(0.4 * W), int(0.4 * H), int(0.6 * W), int(0.6 * H))).convert('L')).stddev[0]
+def strokes(): return json.loads(kmcp.text('performance'))['strokes']
+def draw(pts, ms=500):
+    kmcp.text('draw_stroke', points=pts, duration_ms=ms); time.sleep(0.8)
+def setc(k, v): kmcp.text('set_control', key='Brush Lab/' + k, value=v)
+def fresh(): kmcp.text('clear_canvas'); time.sleep(0.3)
+def recipe(name, text):
+    kmcp.text('brush_lab', action='save', name=name, text='name = %s\n%s' % (name, text))
+    setc('Recipe', name)
+square = [[0.3, 0.3], [0.7, 0.3], [0.7, 0.7], [0.3, 0.7], [0.3, 0.3]]
+
+kmcp.text('select_brush', name='Brush Lab')
+kmcp.text('set_colors', color='#F07AAE', second_color='#40C0FF', background='#000000')
+setc('Size', 100); setc('Fill', 'Off')
+ctl = kmcp.text('list_controls', brush='Brush Lab')
+for n in ['Solid Shape', 'Charcoal Shape']:
+    need(n in ctl, n + ' is in the Recipe list')
+
+setc('Recipe', 'Solid Shape'); fresh()
+draw(square)
+im = img(); b = box(inks(im))
+need(at(im, 0.5, 0.5) and at(im, 0.35, 0.35) and inside(b, 4), 'Solid Shape fills the loop, nothing beyond (%s)' % (b,))
+need(spread(im) < 4, 'Solid Shape is flat colour (spread %.1f)' % spread(im))
+
+recipe('Test Outline', 'layer = shape\nL1.style = outline\nL1.width = 4\n'); fresh()
+draw(square)
+im = img()
+need(not at(im, 0.5, 0.5) and at(im, 0.3, 0.5) and at(im, 0.5, 0.7), 'style outline: the edge, not the inside')
+
+recipe('Test Sketch', 'layer = shape\nL1.style = sketch\nL1.width = 4\n'); fresh()
+draw(square)
+need(at(img(), 0.5, 0.5), 'style sketch fills when the pen lifts')
+
+setc('Recipe', 'Solid Shape'); fresh()
+n0 = strokes()
+draw([[0.5, 0.5]], 100)
+draw([[0.2, 0.2], [0.8, 0.2]], 300)
+need(strokes() >= n0, 'a tap and a straight line with Solid Shape draw without trouble')
+
+setc('Recipe', 'Charcoal Shape'); fresh()
+draw(square)
+im = img()
+need(at(im, 0.35, 0.65) or at(im, 0.65, 0.35) or at(im, 0.5, 0.5), 'Charcoal Shape draws')
+need(spread(im) > 12, 'Charcoal Shape shows grain (spread %.1f)' % spread(im))
+p = os.path.join(os.environ['KINSEAM_DIR'], 'shapetex-test.svg')
+res = kmcp.text('canvas_file', action='export_vector', format='svg', path=p)
+svg = open(p).read() if os.path.exists(p) else ''
+if not svg: print('     export said: ' + res[:300])
+nimg = len(re.findall(r'<image', svg))
+need('<pattern' in svg and 1 <= nimg <= 8, 'the SVG fills the shape with grain patterns (%d pictures)' % nimg)
+pp = os.path.join(os.environ['KINSEAM_DIR'], 'shapetex-test.pdf')
+res = kmcp.text('canvas_file', action='export_vector', format='pdf', path=pp)
+need(os.path.exists(pp) and os.path.getsize(pp) > 1000, 'Charcoal Shape exports to PDF (%s)' % res[:120])
+
+recipe('Test Loop Recipe', 'fill = loop\nlayer = ribbon\nL1.width = 4\n'); fresh()
+draw(square)
+im = img()
+need(at(im, 0.5, 0.5) and spread(im) < 4, "a recipe's fill = loop fills flat with the toolbar Fill Off (spread %.1f)" % spread(im))
+recipe('Test Tap Recipe', 'fill = tap\nlayer = ribbon\n'); fresh()
+n1 = strokes()
+draw([[0.1, 0.1]], 100)
+need(strokes() == n1 and not at(img(), 0.1, 0.1), "a recipe's fill = tap in open space adds nothing")
+
+recipe('Test Grain Pulse', 'layer = ribbon\nL1.width = 40\nL1.texture = paper.png\nwire = L1.opacity <- Bass, straight, 0.2 .. 1, live, decay 100\n'); fresh()
+draw([[0.1, 0.5], [0.9, 0.5]])
+time.sleep(3)
+need(at(img(), 0.5, 0.5), 'a textured layer with a Live wire keeps drawing')
+
+for n in ['Test Outline', 'Test Sketch', 'Test Loop Recipe', 'Test Tap Recipe', 'Test Grain Pulse']:
+    kmcp.text('brush_lab', action='delete', name=n)
+log = open(os.path.join(os.environ['KINSEAM_DIR'], 'shapetex-run.log')).read()
+need('Exception' not in log, 'no exceptions in the log')
+print('SHAPE TEXTURE TESTS OK' if fails == 0 else 'SHAPE TEXTURE TESTS FAILED (%d)' % fails)
+sys.exit(1 if fails else 0)
+PYEOF
+code=$?
+pkill -f -- "-Dkinseam.shapeTexRun=true"
+for i in $(seq 30); do pgrep -f -- "-Dkinseam.shapeTexRun=true" >/dev/null || break; sleep 1; done
+exit $code

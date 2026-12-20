@@ -76,6 +76,30 @@ public class LabWindowCheck {
         w.load("Swath");
         w.selectItem("Layer 1");
         need(w.hasSlider("L1.tint") && w.hasSlider("L1.size"), "Swath's layer shows Tint and Size");
+        // shape layers, grain and the recipe's own Fill
+        w.load("Ribbon");
+        w.selectItem("Layer 1");
+        need(w.hasCombo("Texture"), "every layer shows Texture");
+        need(!w.hasSlider("L1.grain") && !w.hasSlider("L1.strength"), "no Grain size or Strength without a texture");
+        need(w.comboItems("Marks").contains("shape"), "the Marks list offers shape");
+        need(!w.hasCombo("Style"), "a ribbon layer has no Style");
+        w.setType(0, "shape");
+        need(w.hasCombo("Style") && w.hasSlider("L1.width"), "a shape layer shows Style and Width");
+        w.choose("Style", "outline");
+        need("outline".equals(w.working().layers[0].style), "Style sets the layer's style: " + w.working().layers[0].style);
+        need(w.comboItems("Texture").contains("charcoal.png"), "the starter grains are offered: " + w.comboItems("Texture"));
+        w.choose("Texture", "charcoal.png");
+        need("charcoal.png".equals(w.working().layers[0].texture), "Texture sets the layer's texture");
+        need(w.hasSlider("L1.grain") && w.hasSlider("L1.strength"), "Grain size and Strength appear with a texture");
+        w.choose("Texture", "(none)");
+        need("".equals(w.working().layers[0].texture) && !w.hasSlider("L1.grain"), "(none) takes the texture away");
+        w.selectItem("Path");
+        need(w.hasCombo("Fill"), "the Path page shows Fill");
+        w.choose("Fill", "loop");
+        need("loop".equals(w.working().fill), "choosing Fill Loop sets the recipe's fill: " + w.working().fill);
+        need(w.working().write().contains("fill = loop"), "and it is saved with the recipe");
+        w.choose("Fill", "(toolbar)");
+        need("".equals(w.working().fill), "(toolbar) leaves Fill to the toolbar");
         w.dispose();
     }
 }

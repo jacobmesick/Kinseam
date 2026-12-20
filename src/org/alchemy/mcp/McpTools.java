@@ -158,13 +158,16 @@ public final class McpTools {
                 "A brush's saved presets: list, load, save (the brush's current settings) or delete. Defaults to the current brush.",
                 "{\"action\":{\"type\":\"string\",\"enum\":[\"list\",\"load\",\"save\",\"delete\"]},\"brush\":{\"type\":\"string\"},\"name\":{\"type\":\"string\"}}", "action");
         tool("brush_lab", "Brush Lab recipes", false, false,
-                "Recipes for the Brush Lab brush (vector layers: ribbon, lines, dots, stamps; wires tie settings to the pen, the music, time or chance). "
+                "Recipes for the Brush Lab brush (vector layers: ribbon, lines, dots, stamps, shape; wires tie settings to the pen, the music, time or chance). "
                 + "list: every recipe. get: a recipe's text. save: write a recipe from text (name overrides the text's name). delete: a saved recipe "
                 + "(built-ins can't be deleted). use: select the Brush Lab brush with that recipe. open: show the Brush Lab window. "
                 + "edit: open the window for the brush in use and return {view: recipe|brush, brush, sliders}. wire: tie a slider of the edited "
                 + "brush (key = slider name) to a music source (depth -100..100, smooth 0..100), as Modulation does. unwire: take it off. "
                 + "save_preset: save the edited brush's settings and wires as a preset (name). "
-                + "Recipe text, one setting per line: name = X; path.smooth|jitter|wave|wavelength|taper = n; layer = ribbon|lines|dots|stamps (starts L1, L2... up to 4); "
+                + "Recipe text, one setting per line: name = X; fill = off|loop|tap (the recipe's own Fill; left out: the toolbar's); path.smooth|jitter|wave|wavelength|taper = n; "
+                + "layer = ribbon|lines|dots|stamps|shape (starts L1, L2... up to 4; shape: the stroke's outline closed and filled); "
+                + "Ln.style = fill|outline|both|sketch (shape); Ln.texture = <file in textures/grain, or fill/<Texture Fill picture>> (a greyscale grain pinned to the canvas); "
+                + "Ln.grain = 10..400 (grain size %); Ln.strength = 0..100; "
                 + "Ln.colour = mine|second|across|along|spectrum|palette:<name>; Ln.shape = star|circle|triangle|diamond|spark|file:<shapes file> (stamps); "
                 + "Ln.width|count|gap|spacing|size|scatter|spin|opacity = n; wire = <setting> <- <source>, <straight|ease in|ease out|smooth|step|invert>, <from> .. <to>, <ink|live>[, decay <ms>] "
                 + "(two wires per setting; the wire multiplies the setting by from..to as the source goes 0..1). Sources: Pressure, Speed, Tilt, Along, "
