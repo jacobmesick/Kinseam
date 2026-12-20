@@ -89,6 +89,10 @@ public final class AlcRecipes {
         BUILT_IN.put("Broad Fill", "name = Broad Fill\npath.smooth = 60\npath.taper = 12\n"
                 + "layer = ribbon\nL1.width = 70\n"
                 + "wire = L1.width <- Pressure, ease out, 0.5 .. 1.1, ink\n");
+        BUILT_IN.put("Solid Shape", "name = Solid Shape\npath.smooth = 20\n"
+                + "layer = shape\nL1.style = fill\n");
+        BUILT_IN.put("Charcoal Shape", "name = Charcoal Shape\npath.smooth = 20\n"
+                + "layer = shape\nL1.style = fill\nL1.colour = along\nL1.texture = charcoal.png\nL1.grain = 80\n");
     }
 
     private AlcRecipes() {

@@ -179,13 +179,16 @@ public final class AlcGrain {
             return null;
         }
         BufferedImage tile = new BufferedImage(T, T, BufferedImage.TYPE_INT_ARGB);
-        int[] px = ((DataBufferInt) tile.getRaster().getDataBuffer()).getData();
+        // filled through setRGB, not the raster's own array: an image whose array was taken can't be
+        // cached by the screen pipelines (XRender throws on it as a texture)
+        int[] px = new int[T * T];
         float s = st / 20f;
         int rgb = (r << 16) | (gc << 8) | b;
         for (int i = 0; i < px.length; i++) {
             int pa = Math.round(a * (1 - s * (1 - g[i])));
             px[i] = (Math.max(0, Math.min(255, pa)) << 24) | rgb;
         }
+        tile.setRGB(0, 0, T, T, px, 0, T);
         float size = T * gp / 100f;
         TexturePaint p = new TexturePaint(tile, new Rectangle2D.Float(0, 0, size, size));
         synchronized (TILES) {
