@@ -25,7 +25,9 @@ import java.awt.image.BufferedImage;
 import java.awt.image.DataBufferByte;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Geometry for filling an area: the inside of a drawn loop, rows laid across a
@@ -56,23 +58,22 @@ public final class AlcAreaFill {
         if (n < 3) {
             return null;
         }
-        GeneralPath p = new GeneralPath(Path2D.WIND_EVEN_ODD);
-        boolean started = false;
+        double[] lx = new double[n];
+        double[] ly = new double[n];
+        int m = 0;
         for (int i = 0; i < n; i++) {
-            if (!Float.isFinite(xs[i]) || !Float.isFinite(ys[i])) {
-                continue;
-            }
-            if (!started) {
-                p.moveTo(xs[i], ys[i]);
-                started = true;
-            } else {
-                p.lineTo(xs[i], ys[i]);
+            if (Float.isFinite(xs[i]) && Float.isFinite(ys[i])) {
+                lx[m] = xs[i];
+                ly[m] = ys[i];
+                m++;
             }
         }
-        if (!started) {
+        if (m < 3) {
             return null;
         }
-        p.closePath();
+        // fewer points, same outline (within half a pixel): everything after is quicker
+        GeneralPath p = new GeneralPath(Path2D.WIND_EVEN_ODD);
+        addLoop(p, Arrays.copyOf(lx, m), Arrays.copyOf(ly, m), 1, 0.5);
         Area a = new Area(p);
         if (a.isEmpty() || size(a) < minArea) {
             return null;
@@ -116,7 +117,15 @@ public final class AlcAreaFill {
      * Rows sit on a grid fixed to the canvas so fills side by side line up.
      */
     public static List<float[][]> rows(Area region, double angleDeg, float spacing, float step) {
+        return rows(region, angleDeg, spacing, step, 0);
+    }
+
+    /** Rows as above, each moved sideways by offset (px, to the right of the angle) */
+    public static List<float[][]> rows(Area region, double angleDeg, float spacing, float step, float offset) {
         List<float[][]> out = new ArrayList<>();
+        if (!Float.isFinite(offset)) {
+            offset = 0;
+        }
         if (region == null || region.isEmpty()) {
             return out;
         }
@@ -136,9 +145,9 @@ public final class AlcAreaFill {
         double cos = Math.cos(th);
         double sin = Math.sin(th);
         double[] xs = new double[16];
-        long k0 = (long) Math.floor(b.getMinY() / spacing - 0.5);
+        long k0 = (long) Math.floor((b.getMinY() - offset) / spacing - 0.5);
         for (long k = k0;; k++) {
-            double y = (k + 0.5) * spacing;
+            double y = (k + 0.5) * spacing + offset;
             if (y < b.getMinY()) {
                 continue;
             }
@@ -511,7 +520,7 @@ public final class AlcAreaFill {
         return 1;
     }
 
-    /** Smooth (edge midpoints) and simplify one loop, then add it to the path. */
+    /** Smooth (edge midpoints) and simplify one loop of pixel corners, then add it to the path. */
     private static void addLoop(GeneralPath path, int[] loop, int len, int vw, float scale) {
         if (len < 3) {
             return;
@@ -524,6 +533,12 @@ public final class AlcAreaFill {
             xs[i] = ((a % vw) + (b % vw)) * 0.5;
             ys[i] = ((a / vw) + (b / vw)) * 0.5;
         }
+        addLoop(path, xs, ys, scale, 0.6);
+    }
+
+    /** Simplify one closed loop (within tol) and add it to the path, scaled */
+    private static void addLoop(GeneralPath path, double[] xs, double[] ys, float scale, double tol) {
+        int len = xs.length;
         boolean[] keep = new boolean[len];
         // split the loop at point 0 and the point farthest from it
         int far = 0;
@@ -537,8 +552,8 @@ public final class AlcAreaFill {
         }
         keep[0] = true;
         keep[far] = true;
-        simplify(xs, ys, 0, far, keep, 0.6);
-        simplify(xs, ys, far, len, keep, 0.6);
+        simplify(xs, ys, 0, far, keep, tol);
+        simplify(xs, ys, far, len, keep, tol);
         boolean first = true;
         int kept = 0;
         for (int i = 0; i < len; i++) {
@@ -605,5 +620,189 @@ public final class AlcAreaFill {
                 stack[sp++] = hi;
             }
         }
+    }
+
+    /**
+     * A region ready for many quick questions while marks are laid in it: is a box wholly
+     * inside, wholly outside or across the edge (from a small picture of the region), and the
+     * part of a mark inside it (cut against a nearby piece of the outline, not all of it).
+     */
+    public static final class Region {
+
+        public final Area area;
+        private final double x0, y0, cell;
+        private final int gw, gh;
+        /** summed counts of cells whose centre is inside, (gw + 1) x (gh + 1) */
+        private final int[] sat;
+        private final Map<Long, Area> pieces = new HashMap<>();
+        private static final int TILE = 64;
+
+        public Region(Area a) {
+            area = a;
+            Rectangle2D b = a.getBounds2D();
+            double c = 2;
+            while ((b.getWidth() / c + 3) * (b.getHeight() / c + 3) > 4000000) {
+                c *= 2;
+            }
+            cell = c;
+            x0 = Math.floor(b.getMinX()) - c;
+            y0 = Math.floor(b.getMinY()) - c;
+            gw = (int) Math.ceil((b.getMaxX() - x0) / c) + 2;
+            gh = (int) Math.ceil((b.getMaxY() - y0) / c) + 2;
+            BufferedImage img = new BufferedImage(gw, gh, BufferedImage.TYPE_BYTE_GRAY);
+            Graphics2D g = img.createGraphics();
+            g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_OFF);
+            g.scale(1 / c, 1 / c);
+            g.translate(-x0, -y0);
+            g.setColor(Color.WHITE);
+            g.fill(a);
+            g.dispose();
+            byte[] px = ((DataBufferByte) img.getRaster().getDataBuffer()).getData();
+            sat = new int[(gw + 1) * (gh + 1)];
+            for (int y = 0; y < gh; y++) {
+                int run = 0;
+                for (int x = 0; x < gw; x++) {
+                    run += px[y * gw + x] != 0 ? 1 : 0;
+                    sat[(y + 1) * (gw + 1) + x + 1] = sat[y * (gw + 1) + x + 1] + run;
+                }
+            }
+        }
+
+        private int inside(int ax, int ay, int bx, int by) {
+            int w = gw + 1;
+            return sat[(by + 1) * w + bx + 1] - sat[ay * w + bx + 1] - sat[(by + 1) * w + ax] + sat[ay * w + ax];
+        }
+
+        /** 1: the box is wholly inside; 0: wholly outside; -1: across the edge (or unsure) */
+        public int classify(Rectangle2D r) {
+            // the cells under the box, and one more all round: a cell is in when its centre is
+            int ax = (int) Math.floor((r.getMinX() - x0) / cell) - 1;
+            int ay = (int) Math.floor((r.getMinY() - y0) / cell) - 1;
+            int bx = (int) Math.floor((r.getMaxX() - x0) / cell) + 1;
+            int by = (int) Math.floor((r.getMaxY() - y0) / cell) + 1;
+            if (bx < 0 || by < 0 || ax >= gw || ay >= gh || !(r.getWidth() >= 0)) {
+                return 0;
+            }
+            boolean whole = ax >= 0 && ay >= 0 && bx < gw && by < gh;
+            ax = Math.max(0, ax);
+            ay = Math.max(0, ay);
+            bx = Math.min(gw - 1, bx);
+            by = Math.min(gh - 1, by);
+            int in = inside(ax, ay, bx, by);
+            if (in == 0) {
+                return 0;
+            }
+            return whole && in == (bx - ax + 1) * (by - ay + 1) ? 1 : -1;
+        }
+
+        /** Add the part of s inside the region to out, wound the same way as s */
+        public void clipInto(GeneralPath out, Shape s) {
+            Rectangle2D b = s.getBounds2D();
+            Area piece = area;
+            long tx = (long) Math.floor(b.getCenterX() / TILE);
+            long ty = (long) Math.floor(b.getCenterY() / TILE);
+            if (b.getWidth() < TILE * 2 && b.getHeight() < TILE * 2) {
+                Long key = (tx << 32) ^ (ty & 0xffffffffL);
+                piece = pieces.get(key);
+                if (piece == null) {
+                    piece = new Area(new Rectangle2D.Double(tx * TILE - TILE * 1.5, ty * TILE - TILE * 1.5, TILE * 4, TILE * 4));
+                    piece.intersect(area);
+                    pieces.put(key, piece);
+                }
+            }
+            Area a = new Area(s);
+            a.intersect(piece);
+            if (a.isEmpty()) {
+                return;
+            }
+            if ((signed(s) >= 0) == (signed(a) >= 0)) {
+                out.append(a, false);
+            } else {
+                appendReversed(out, a);
+            }
+        }
+    }
+
+    /** Signed area of a shape's outlines (the sign says which way they wind) */
+    static double signed(Shape sh) {
+        double total = 0;
+        double fx = 0;
+        double fy = 0;
+        double lx = 0;
+        double ly = 0;
+        double[] c = new double[6];
+        for (PathIterator it = sh.getPathIterator(null, 0.5); !it.isDone(); it.next()) {
+            int t = it.currentSegment(c);
+            if (t == PathIterator.SEG_MOVETO) {
+                total += lx * fy - fx * ly;
+                fx = lx = c[0];
+                fy = ly = c[1];
+            } else if (t == PathIterator.SEG_LINETO) {
+                total += lx * c[1] - c[0] * ly;
+                lx = c[0];
+                ly = c[1];
+            } else if (t == PathIterator.SEG_CLOSE) {
+                total += lx * fy - fx * ly;
+                lx = fx;
+                ly = fy;
+            }
+        }
+        total += lx * fy - fx * ly;
+        return total / 2;
+    }
+
+    /** Append a shape's outlines to out, each wound the other way */
+    static void appendReversed(GeneralPath out, Shape sh) {
+        List<double[]> segs = new ArrayList<>();
+        double[] c = new double[6];
+        double sx = 0;
+        double sy = 0;
+        for (PathIterator it = sh.getPathIterator(null); !it.isDone(); it.next()) {
+            int t = it.currentSegment(c);
+            if (t == PathIterator.SEG_MOVETO) {
+                flushReversed(out, sx, sy, segs);
+                sx = c[0];
+                sy = c[1];
+            } else if (t == PathIterator.SEG_CLOSE) {
+                flushReversed(out, sx, sy, segs);
+            } else {
+                double[] seg = new double[7];
+                seg[0] = t;
+                System.arraycopy(c, 0, seg, 1, 6);
+                segs.add(seg);
+            }
+        }
+        flushReversed(out, sx, sy, segs);
+    }
+
+    private static void flushReversed(GeneralPath out, double sx, double sy, List<double[]> segs) {
+        if (segs.isEmpty()) {
+            return;
+        }
+        // where each segment starts: the end of the one before (the first: the move)
+        int n = segs.size();
+        double[] px = new double[n + 1];
+        double[] py = new double[n + 1];
+        px[0] = sx;
+        py[0] = sy;
+        for (int i = 0; i < n; i++) {
+            double[] s = segs.get(i);
+            int k = s[0] == PathIterator.SEG_LINETO ? 1 : s[0] == PathIterator.SEG_QUADTO ? 3 : 5;
+            px[i + 1] = s[k];
+            py[i + 1] = s[k + 1];
+        }
+        out.moveTo(px[n], py[n]);
+        for (int i = n - 1; i >= 0; i--) {
+            double[] s = segs.get(i);
+            if (s[0] == PathIterator.SEG_LINETO) {
+                out.lineTo(px[i], py[i]);
+            } else if (s[0] == PathIterator.SEG_QUADTO) {
+                out.quadTo(s[1], s[2], px[i], py[i]);
+            } else {
+                out.curveTo(s[3], s[4], s[1], s[2], px[i], py[i]);
+            }
+        }
+        out.closePath();
+        segs.clear();
     }
 }

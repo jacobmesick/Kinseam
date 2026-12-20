@@ -105,6 +105,51 @@ public class AreaFillCheck {
         need(Math.abs(ex[0] - 100) < 0.5 && Math.abs(ex[1] - 200) < 0.5, "extent at 0 = 100..200");
         need(AlcAreaFill.rows(sq, 0, 0, 5).size() < 1000, "zero spacing does not run away");
 
+        // rows with a sideways offset: each sits that far from the plain grid
+        List<float[][]> off = AlcAreaFill.rows(sq, 0, 10, 5, 3);
+        need(!off.isEmpty() && Math.abs(off.get(0)[1][0] - 108) < 0.01, "rows offset 3 start at y 108");
+
+        // a region for quick questions
+        AlcAreaFill.Region reg = new AlcAreaFill.Region(sq);
+        need(reg.classify(new Rectangle2D.Float(140, 140, 20, 20)) == 1, "box inside -> 1");
+        need(reg.classify(new Rectangle2D.Float(10, 10, 20, 20)) == 0, "box outside -> 0");
+        need(reg.classify(new Rectangle2D.Float(190, 140, 20, 20)) == -1, "box across the edge -> -1");
+        need(reg.classify(new Rectangle2D.Float(195, 150, 4, 4)) != 1, "small box near the edge is not called inside");
+        GeneralPath marks = new GeneralPath();
+        marks.append(new Ellipse2D.Float(180, 140, 20, 20), false);
+        reg.clipInto(marks, new Ellipse2D.Float(190, 140, 20, 20));
+        need(marks.contains(195, 150), "a clipped mark overlapping another leaves no hole");
+        need(!marks.contains(205, 150) && marks.contains(198, 150), "the clipped mark stops at the edge");
+        GeneralPath back = new GeneralPath();
+        AlcAreaFill.Region reg2 = new AlcAreaFill.Region(sq);
+        GeneralPath ccw = new GeneralPath();
+        ccw.moveTo(190, 140);
+        ccw.lineTo(190, 160);
+        ccw.lineTo(210, 160);
+        ccw.lineTo(210, 140);
+        ccw.closePath();
+        // a sibling mark wound the same (unusual) way, then the clipped one over it
+        back.append(ccw.createTransformedShape(java.awt.geom.AffineTransform.getTranslateInstance(-8, 0)), false);
+        reg2.clipInto(back, ccw);
+        need(back.contains(192, 150) && back.contains(185, 150), "a mark wound the other way keeps its winding when clipped");
+        AlcAreaFill.Region big = new AlcAreaFill.Region(AlcAreaFill.loop(new float[] {5, 1915, 1915, 5},
+                new float[] {5, 5, 1075, 1075}, 4, 10));
+        long t0 = System.nanoTime();
+        GeneralPath many = new GeneralPath();
+        for (int i = 0; i < 6000; i++) {
+            float mx = (i * 37) % 1920;
+            float my = (i * 53) % 1080;
+            Ellipse2D.Float e = new Ellipse2D.Float(mx - 20, my - 8, 40, 16);
+            int c = big.classify(e.getBounds2D());
+            if (c == 1) {
+                many.append(e, false);
+            } else if (c == -1) {
+                big.clipInto(many, e);
+            }
+        }
+        long ms = (System.nanoTime() - t0) / 1000000;
+        need(ms < 400, "6000 marks over a whole canvas classify and clip quickly (" + ms + " ms)");
+
         // tap
         List<Shape> walls = new ArrayList<>();
         List<Float> widths = new ArrayList<>();

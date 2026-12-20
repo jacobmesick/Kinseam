@@ -380,6 +380,28 @@ Undo/Clear/Freeze like Vine. One brush with a Recipe list rather than one brush 
 brushes are plugins indexed by position across MIDI maps, presets, Songs and Scenes. Measured:
 a dozen Neon Lines strokes 60 fps on the CPU path in Xvfb (tools/tests/brushlab.sh).
 
+## Brush Lab: area fill and Steps (2026-12-20)
+
+Design: `docs/superpowers/specs/2026-12-20-area-fill-design.md`; plan:
+`docs/superpowers/plans/2026-12-20-area-fill.md`. Geometry in core `AlcAreaFill` (tested by
+AreaFillCheck): `loop` (points simplified to 0.5 px, even-odd, null under 400 px^2 in the module),
+`rows` (scanline across the region rotated by -angle; rows on a canvas-fixed grid, optional sideways
+offset; at most 2000 rows), `extent`, `tap` (walls drawn at half size, lines at width+1 so thin ones
+hold, grown by Gap, 4-connected flood, null if it reaches the picture's edge or starts on a wall;
+grown back by Gap without crossing walls; traced by linking pixel-edge loops, edge midpoints,
+Douglas-Peucker 0.6 px; even-odd so islands are holes) and `Region` (a summed-area picture of the
+region at 2 px cells: a mark's box is inside / outside / across in O(1); across-the-edge marks are
+cut against a 256 px piece of the region round their tile and keep their own winding, so they share
+a shape with the inside marks without holes). Module: fill settings and Steps are taken at
+pen-down; a fill stroke has two shape sets (outline, fill); Loop keeps the drawn line as the preview
+and on release drops it (Outline off) or moves it above the fill. Pen wires read the stroke's middle;
+"along" in a fill is the place along the fill angle across the region. Marks: canvas-fixed grid,
+every other row shifted half a step, at most 6000 per layer (the spacing grows evenly past that).
+Lines layers: each line its own rows. A whole-canvas fill lays out in about 12-60 ms. Tap sees the
+canvas's shapes (and mirror copies) as drawn, not where Motion has carried them. Every click is an
+Undo step in Kinseam (even one that draws nothing), so a missed tap still takes one Undo. Test:
+tools/tests/areafill.sh.
+
 ## Brush Lab: wide fills (2026-12-20)
 
 Design: `docs/superpowers/specs/2026-12-20-fill-wide-design.md`; plan:
