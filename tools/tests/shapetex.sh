@@ -139,7 +139,27 @@ for k in range(8):
     b = box(inks(img())); xs.add(b[0] if b else None); time.sleep(0.13)
 need(len(xs) >= 3, 'a Live wire on Move X sways the layer (%d positions)' % len(xs))
 
-for n in ['Test Move', 'Test Sway', 'Test Outline', 'Test Sketch', 'Test Loop Recipe', 'Test Tap Recipe', 'Test Grain Pulse']:
+# review minors: the outline's colour matches the fill's, follows along, and a missing grain keeps the smooth gradient
+def px(im, fx, fy):
+    w, h = im.size
+    return im.getpixel((int(fx * w), int(fy * h)))
+recipe('Test Edge Random', 'layer = shape\nL1.style = both\nL1.width = 8\nL1.colour = random\n'); fresh()
+kmcp.text('set_colors', color='#FF2020', second_color='#2020FF', background='#000000')
+draw(square)
+im = img(); e, c = px(im, 0.5, 0.3), px(im, 0.5, 0.5)
+need(max(abs(e[i] - c[i]) for i in range(3)) <= 24, 'a random-colour shape: the outline is the fill colour (%s vs %s)' % (e, c))
+recipe('Test Edge Along', 'layer = shape\nL1.style = outline\nL1.width = 8\nL1.colour = along\n'); fresh()
+draw(square)
+im = img(); a0, a1 = px(im, 0.3, 0.32), px(im, 0.7, 0.68)
+need(a0[0] - a0[2] > 60 and a1[2] - a1[0] > 60, 'an outline with colour along runs from first to second colour (%s .. %s)' % (a0, a1))
+recipe('Test Lost Grain', 'layer = ribbon\nL1.width = 30\nL1.colour = along\nL1.texture = no-such-grain.png\n'); fresh()
+draw([[0.1, 0.5], [0.9, 0.5]])
+im = img(); W, H = im.size
+cols = set(im.getpixel((x, H // 2)) for x in range(int(0.15 * W), int(0.85 * W)))
+need(len(cols) > 30, 'a missing grain draws the smooth gradient, not Steps bands (%d colours)' % len(cols))
+kmcp.text('set_colors', color='#F07AAE', second_color='#40C0FF', background='#000000')
+
+for n in ['Test Edge Random', 'Test Edge Along', 'Test Lost Grain', 'Test Move', 'Test Sway', 'Test Outline', 'Test Sketch', 'Test Loop Recipe', 'Test Tap Recipe', 'Test Grain Pulse']:
     kmcp.text('brush_lab', action='delete', name=n)
 log = open(os.path.join(os.environ['KINSEAM_DIR'], 'shapetex-run.log')).read()
 need('Exception' not in log, 'no exceptions in the log')

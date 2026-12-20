@@ -558,6 +558,31 @@ class AlcPreferences implements AlcConstants {
     //////////////////////////////////////////////////////////////
     // GENERAL TAB
     //////////////////////////////////////////////////////////////
+    /** Kinseam: the Recent stroke outline time, a slider in seconds that applies at once */
+    static JPanel recentOutlineRow() {
+        JPanel row = new JPanel(new FlowLayout(FlowLayout.CENTER, 2, 2));
+        row.setOpaque(false);
+        row.setBorder(BorderFactory.createEmptyBorder(0, 0, 10, 0));
+        row.add(new JLabel("Recent stroke outline lasts: "));
+        final javax.swing.JSlider s = new javax.swing.JSlider(1, 60, (int) Math.round(AlcOutline.recentMs() / 1000.0));
+        s.setOpaque(false);
+        s.setPreferredSize(new java.awt.Dimension(180, s.getPreferredSize().height));
+        s.setToolTipText("View > Stroke Outline > Recent (O key): how long a finished stroke stays outlined, "
+                + "fading in its last second. Applies at once");
+        final JLabel v = new JLabel(s.getValue() + " s");
+        v.setPreferredSize(new java.awt.Dimension(40, v.getPreferredSize().height));
+        s.addChangeListener(new javax.swing.event.ChangeListener() {
+
+            public void stateChanged(javax.swing.event.ChangeEvent e) {
+                v.setText(s.getValue() + " s");
+                AlcOutline.setRecentMs(s.getValue() * 1000L);
+            }
+        });
+        row.add(s);
+        row.add(v);
+        return row;
+    }
+
     private JPanel getGeneralPanel() {
 
         final JPanel gp = new JPanel();
@@ -627,6 +652,9 @@ class AlcPreferences implements AlcConstants {
         localeSelector.add(localeBox);
         //undoDepthSelector.add(restart);
         gp.add(localeSelector);
+
+        // Kinseam: how long View > Stroke Outline > Recent keeps a stroke outlined
+        gp.add(recentOutlineRow());
         
 
         // MODULES LABEL

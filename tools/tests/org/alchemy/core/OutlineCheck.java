@@ -92,9 +92,41 @@ public class OutlineCheck {
         // fading
         check(AlcOutline.fade(AlcOutline.ALL, old.born, now) == 1f, "All does not fade");
         check(AlcOutline.fade(AlcOutline.RECENT, now, now) == 1f, "Recent: full while new");
-        float half = AlcOutline.fade(AlcOutline.RECENT, now - AlcOutline.RECENT_MS + 500, now);
+        float half = AlcOutline.fade(AlcOutline.RECENT, now - AlcOutline.recentMs() + 500, now);
         check(half > 0f && half < 1f, "Recent: fades near the end (" + half + ")");
-        check(AlcOutline.fade(AlcOutline.RECENT, now - AlcOutline.RECENT_MS - 1, now) == 0f, "Recent: gone after");
+        check(AlcOutline.fade(AlcOutline.RECENT, now - AlcOutline.recentMs() - 1, now) == 0f, "Recent: gone after");
+
+        // how long Recent lasts: a setting (Preferences), kept between runs
+        long was = AlcOutline.recentMs();
+        AlcOutline.setRecentMs(10000);
+        check(AlcOutline.recentMs() == 10000, "Recent can last 10 s");
+        check(AlcOutline.fade(AlcOutline.RECENT, now - 8000, now) == 1f && AlcOutline.fade(AlcOutline.RECENT, now - 10001, now) == 0f,
+                "Recent at 10 s: full at 8 s, gone after 10 s");
+        List<AlcShape> eight = new ArrayList<AlcShape>();
+        eight.add(shape(now - 8000));
+        check(AlcOutline.pick(AlcOutline.RECENT, eight, new ArrayList<AlcShape>(), now).size() == 1, "a stroke 8 s old is still outlined");
+        check(AlcOutline.loadRecentMs() == 10000, "kept for next time");
+        AlcOutline.setRecentMs(100);
+        check(AlcOutline.recentMs() == 1000, "at least 1 s");
+        AlcOutline.setRecentMs(999999);
+        check(AlcOutline.recentMs() == 60000, "at most 60 s");
+        AlcOutline.setRecentMs(1000);
+        float early = AlcOutline.fade(AlcOutline.RECENT, now - 200, now);
+        check(early == 1f, "a short Recent still shows a new stroke fully (" + early + ")");
+        // the Preferences row: a slider in seconds
+        javax.swing.JPanel prow = AlcPreferences.recentOutlineRow();
+        javax.swing.JSlider ps = null;
+        for (java.awt.Component c : prow.getComponents()) {
+            if (c instanceof javax.swing.JSlider) {
+                ps = (javax.swing.JSlider) c;
+            }
+        }
+        check(ps != null && ps.getMinimum() == 1 && ps.getMaximum() == 60, "Preferences has a 1-60 s slider for Recent");
+        if (ps != null) {
+            ps.setValue(12);
+            check(AlcOutline.recentMs() == 12000, "the slider sets how long Recent lasts: " + AlcOutline.recentMs());
+        }
+        AlcOutline.setRecentMs(was);
 
         // cycling: Off -> Recent -> All -> Off
         AlcOutline.set(AlcOutline.OFF);

@@ -700,7 +700,7 @@ public class BrushLab extends AlcModule implements AlcConstants {
             Color[] cols = new Color[s.slots];
             int used = 1;
             GradientPaint grad = null;
-            boolean tex = l.texture.length() > 0;
+            boolean tex = hasGrain(l);
             GeneralPath edge = null;
             if ("shape".equals(l.type)) {
                 // the stroke's own outline, closed straight and filled (like the Shapes brush)
@@ -810,12 +810,16 @@ public class BrushLab extends AlcModule implements AlcConstants {
             }
             int alpha = Math.round(Math.max(0, Math.min(255, s.value(pre + "opacity", n / 2, 0, 0.5f, now))));
             Grain gr = grain(s, l, pre, n / 2, now);
-            grad = move(s, pre, n / 2, now, paths, used, edge, grad);
+            // the outline follows along / across even when the fill is bands or not drawn
+            GradientPaint edgeGrad = edge == null ? null : grad != null ? grad : gradient(px, py, n, l, gs);
+            float[] d = move(s, pre, n / 2, now, paths, used, edge);
+            grad = shift(grad, d);
+            edgeGrad = shift(edgeGrad, d);
             int last = s.slots - 1;
             for (int k = 0; k < last; k++) {
                 put(s, li * s.slots + k, k < used ? paths[k] : null, cols[k], alpha, grad, gr);
             }
-            outline(s, li * s.slots + last, edge, l, gs, pre, n / 2, alpha, grad, gr, now);
+            outline(s, li * s.slots + last, li, edge, l, gs, pre, n / 2, alpha, edgeGrad, gr, now);
         }
         return cost;
     }
@@ -847,7 +851,7 @@ public class BrushLab extends AlcModule implements AlcConstants {
             Color tinted = "tint".equals(l.colour)
                     ? AlcLab.gradient(gs, s.value(pre + "tint", mid, 0, 0.5f, now) / 100f)
                     : "random".equals(l.colour) ? AlcLab.gradient(gs, (float) (hash(s.seed, 7 + li) + 1) / 2) : null;
-            boolean tex = l.texture.length() > 0;
+            boolean tex = hasGrain(l);
             GeneralPath edge = null;
             if ("shape".equals(l.type) && !"outline".equals(l.style) || "ribbon".equals(l.type)) {
                 float ga = across ? s.angle + 90 : s.angle;
@@ -971,12 +975,16 @@ public class BrushLab extends AlcModule implements AlcConstants {
             }
             int alpha = Math.round(Math.max(0, Math.min(255, s.value(pre + "opacity", mid, 0, 0.5f, now))));
             Grain gr = grain(s, l, pre, mid, now);
-            grad = move(s, pre, mid, now, paths, used, edge, grad);
+            GradientPaint edgeGrad = edge == null ? null : grad != null ? grad
+                    : (along || across) ? paint(region, across ? s.angle + 90 : s.angle, gs) : null;
+            float[] d = move(s, pre, mid, now, paths, used, edge);
+            grad = shift(grad, d);
+            edgeGrad = shift(edgeGrad, d);
             int last = s.slots - 1;
             for (int k = 0; k < last; k++) {
                 put(s, base + li * s.slots + k, k < used ? paths[k] : null, cols[k], alpha, grad, gr);
             }
-            outline(s, base + li * s.slots + last, edge, l, gs, pre, mid, alpha, grad, gr, now);
+            outline(s, base + li * s.slots + last, li, edge, l, gs, pre, mid, alpha, edgeGrad, gr, now);
         }
         return cost;
     }
@@ -1048,11 +1056,10 @@ public class BrushLab extends AlcModule implements AlcConstants {
      * Move X / Move Y: the layer's paths (and outline, and gradient) shifted by its offset now
      * (grain stays pinned to the canvas); the gradient to use
      */
-    private GradientPaint move(Stroke s, String pre, int i, long now, GeneralPath[] paths, int used, GeneralPath edge,
-            GradientPaint grad) {
+    private float[] move(Stroke s, String pre, int i, long now, GeneralPath[] paths, int used, GeneralPath edge) {
         float dx = s.value(pre + "movex", i, 0, 0.5f, now), dy = s.value(pre + "movey", i, 0, 0.5f, now);
         if (dx == 0 && dy == 0) {
-            return grad;
+            return null;
         }
         AffineTransform t = AffineTransform.getTranslateInstance(dx, dy);
         boolean edgeMoved = edge == null;
@@ -1065,12 +1072,22 @@ public class BrushLab extends AlcModule implements AlcConstants {
         if (!edgeMoved) {
             edge.transform(t);
         }
-        if (grad == null) {
-            return null;
+        return new float[]{dx, dy};
+    }
+
+    /** A gradient moved by d (null: as it is) */
+    private static GradientPaint shift(GradientPaint grad, float[] d) {
+        if (grad == null || d == null) {
+            return grad;
         }
         java.awt.geom.Point2D p1 = grad.getPoint1(), p2 = grad.getPoint2();
-        return new GradientPaint((float) (p1.getX() + dx), (float) (p1.getY() + dy), grad.getColor1(),
-                (float) (p2.getX() + dx), (float) (p2.getY() + dy), grad.getColor2(), grad.isCyclic());
+        return new GradientPaint((float) (p1.getX() + d[0]), (float) (p1.getY() + d[1]), grad.getColor1(),
+                (float) (p2.getX() + d[0]), (float) (p2.getY() + d[1]), grad.getColor2(), grad.isCyclic());
+    }
+
+    /** The layer's grain picture is there (a missing one draws plain colour, so no bands for it) */
+    private static boolean hasGrain(AlcRecipe.Layer l) {
+        return l.texture.length() > 0 && AlcGrain.grey(l.texture) != null;
     }
 
     /** A layer's grain settings now (texture null: none) */
@@ -1142,12 +1159,12 @@ public class BrushLab extends AlcModule implements AlcConstants {
     private int shapePaint(Stroke s, AlcRecipe.Layer l, int li, List<Color> gs, GeneralPath closed, float[] px, float[] py, int n,
             float angle, GeneralPath[] paths, Color[] cols, long now) {
         boolean along = "along".equals(l.colour), across = "across".equals(l.colour);
-        if ((along || across) && (gs.size() > 2 || l.texture.length() > 0) && n >= 3) {
+        if ((along || across) && (gs.size() > 2 || hasGrain(l)) && n >= 3) {
             // bands cut straight from the points (no Area: it gets slow on long strokes that cross themselves)
             float ga = across ? angle + 90 : angle;
             float[] e = AlcAreaFill.extent(px, py, n, ga);
             if (e[1] - e[0] >= 1) {
-                boolean tex = l.texture.length() > 0;
+                boolean tex = hasGrain(l);
                 for (int k = 0; k < s.steps; k++) {
                     float a = e[0] + (e[1] - e[0]) * k / s.steps, b = e[0] + (e[1] - e[0]) * (k + 1) / s.steps;
                     paths[k] = AlcAreaFill.strip(px, py, n, ga, a - seam(k, 0, tex, 0.5f), b + seam(k, s.steps - 1, tex, 1));
@@ -1165,14 +1182,14 @@ public class BrushLab extends AlcModule implements AlcConstants {
     }
 
     /** A shape layer's outline (Width wide) in its own slot, or nothing */
-    private void outline(Stroke s, int idx, GeneralPath edge, AlcRecipe.Layer l, List<Color> gs, String pre, int i,
+    private void outline(Stroke s, int idx, int li, GeneralPath edge, AlcRecipe.Layer l, List<Color> gs, String pre, int i,
             int alpha, GradientPaint grad, Grain gr, long now) {
         if (edge == null) {
             put(s, idx, null, null, alpha, null, NO_GRAIN);
             return;
         }
         Color c = "tint".equals(l.colour) ? AlcLab.gradient(gs, s.value(pre + "tint", i, 0, 0.5f, now) / 100f)
-                : "random".equals(l.colour) ? AlcLab.gradient(gs, (float) (hash(s.seed, 7 + idx) + 1) / 2)
+                : "random".equals(l.colour) ? AlcLab.gradient(gs, (float) (hash(s.seed, 7 + li) + 1) / 2)   // the fill's colour
                 : "along".equals(l.colour) || "across".equals(l.colour) ? gs.get(0) : colour(s, l, gs, 0, 1);
         float w = Math.max(0.5f, s.value(pre + "width", i, 0, 0.5f, now));
         put(s, idx, edge, c, alpha, grad, gr);

@@ -376,7 +376,8 @@ Toolbars, guides and the recording light are never sent, only the canvas.
 outline around your strokes, **on your screen only**. It is never sent to Spout, Syphon or NDI,
 and never saved or rendered. That helps with dark strokes on a dark background, or with a
 transparent output where the screen shows black. **Recent** outlines the stroke you are drawing
-and fades out a few seconds after you lift the pen. **All** outlines every stroke on the canvas.
+and fades out a few seconds after you lift the pen (4 by default; set 1 to 60 seconds with
+**Recent stroke outline lasts** in Preferences, General). **All** outlines every stroke on the canvas.
 
 **Transparent output:** with a transparent background, only your strokes reach Resolume, so you
 can lay them over other video.
