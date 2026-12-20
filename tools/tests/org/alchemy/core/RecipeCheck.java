@@ -181,6 +181,40 @@ public class RecipeCheck {
         AlcRecipe wet = AlcRecipes.get("Wet Ink");
         need(wet != null && !wet.wiresFor("L1.opacity").isEmpty() && "Pressure".equals(wet.wiresFor("L1.opacity").get(0).source), "Wet Ink: pressure sets its strength");
 
+        // shape layers, grain, recipe fill
+        AlcRecipe olden = AlcRecipe.parse("name = Old\nlayer = ribbon\nL1.width = 12\nlayer = stamps\nL2.size = 9\n");
+        String oldText = olden.write();
+        need(!oldText.contains("style") && !oldText.contains("texture") && !oldText.contains("grain")
+                && !oldText.contains("strength") && !oldText.contains("fill ="), "an older recipe writes no new settings:\n" + oldText);
+        AlcRecipe sh = AlcRecipe.parse("name = S\nlayer = shape\nL1.style = both\nL1.width = 4\n");
+        need("shape".equals(sh.layers[0].type) && "both".equals(sh.layers[0].style), "shape layer with style both");
+        AlcRecipe sh2 = AlcRecipe.parse(sh.write());
+        need("shape".equals(sh2.layers[0].type) && "both".equals(sh2.layers[0].style) && sh2.get("L1.width") == 4, "shape layer round-trips");
+        need("fill".equals(AlcRecipe.parse("layer = shape\nL1.style = wobbly\n").layers[0].style), "unknown style -> fill");
+        need(java.util.Arrays.asList(AlcRecipe.keysFor("shape")).containsAll(java.util.Arrays.asList("width", "tint", "opacity")),
+                "a shape layer has width, tint, opacity");
+        for (String t : AlcRecipe.TYPES) {
+            java.util.List<String> ks = java.util.Arrays.asList(AlcRecipe.keysFor(t));
+            need(ks.contains("grain") && ks.contains("strength"), t + " has grain and strength");
+        }
+        AlcRecipe tx = AlcRecipe.parse("name = T\nlayer = dots\nL1.texture = fill/my #1.png\nL1.grain = 50\n");
+        need("fill/my #1.png".equals(tx.layers[0].texture), "texture name with # kept: " + tx.layers[0].texture);
+        String txt = tx.write();
+        need(txt.contains("L1.texture = fill/my #1.png") && txt.contains("L1.grain = 50") && !txt.contains("strength"),
+                "texture and a changed grain written, default strength left out:\n" + txt);
+        need(AlcRecipe.parse(txt).get("L1.grain") == 50 && AlcRecipe.parse(txt).layers[0].texture.equals("fill/my #1.png"), "grain round-trips");
+        need(AlcRecipe.range("grain").min == 10 && AlcRecipe.range("grain").max == 400 && AlcRecipe.range("grain").def == 100, "grain 10..400, 100");
+        need(AlcRecipe.range("strength").min == 0 && AlcRecipe.range("strength").max == 100 && AlcRecipe.range("strength").def == 100, "strength 0..100, 100");
+        AlcRecipe fl = AlcRecipe.parse("name = F\nfill = loop\nlayer = ribbon\n");
+        need("loop".equals(fl.fill) && AlcRecipe.parse(fl.write()).fill.equals("loop"), "recipe fill round-trips");
+        need("".equals(AlcRecipe.parse("fill = sideways\n").fill), "unknown fill -> none");
+        need("".equals(fl.copy().fill) == false && "loop".equals(fl.copy().fill), "copy keeps fill");
+        sh.layers[0].texture = "paper.png";
+        sh.setType(0, "ribbon");
+        need("both".equals(sh.layers[0].style) && "paper.png".equals(sh.layers[0].texture), "setType keeps style and texture");
+        need(!sh.write().contains("style"), "style is written only for shape layers");
+        need("paper.png".equals(sh.copy().layers[0].texture), "copy keeps texture");
+
         System.out.println(fails == 0 ? "RecipeCheck OK" : "RecipeCheck FAILED " + fails);
         System.exit(fails == 0 ? 0 : 1);
     }
