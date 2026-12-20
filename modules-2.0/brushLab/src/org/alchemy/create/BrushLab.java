@@ -55,11 +55,15 @@ public class BrushLab extends AlcModule implements AlcConstants {
     private static final int OFF = 0, LOOP = 1, TAP = 2;
     private static final String[] FILLS = {"Off", "Loop", "Tap"};
     private static final int PARKED = 32;
-    private static final String[] LENGTHS = {"jitter", "wave", "wavelength", "width", "gap", "spacing", "size", "scatter"};
+    private static final String[] LENGTHS = {"jitter", "wave", "wavelength", "width", "gap", "spacing", "size", "scatter", "movex", "movey"};
 
     // ---- Settings
     private int sizePct = 100, reaction = 100;
     private int fillMode = OFF, fillAngle = 0, rowGap = 12, gapPx = 4, steps = 8;
+    private AlcSubComboBox fillBox;
+    /** the recipe Fill the toolbar shows (null: not shown yet) */
+    private String shownFill;
+    private boolean syncingFill;
     private boolean outline;
 
     /** One stroke: what was drawn, and its shapes */
@@ -343,19 +347,22 @@ public class BrushLab extends AlcModule implements AlcConstants {
         si.addChangeListener(l);
         re.addChangeListener(l);
         final AlcSubComboBox fi = new AlcSubComboBox("Fill");
+        fillBox = fi;
         for (String f : FILLS) {
             fi.addItem(f);
         }
         fi.getComboBox().setSelectedIndex(fillMode);
-        fi.setToolTipText("Off: strokes. Loop: draw round an area and it fills when you lift the pen (an open line closes straight). "
-                + "Tap: tap inside lines already on the canvas (any brush) to fill the area they enclose");
+        fi.setToolTipText(FILL_TIP);
         fi.addActionListener(new ActionListener() {
 
             public void actionPerformed(ActionEvent e) {
-                fillMode = Math.max(0, fi.getComboBox().getSelectedIndex());
+                if (!syncingFill) {
+                    fillMode = Math.max(0, fi.getComboBox().getSelectedIndex());
+                }
             }
         });
         subToolBarSection.add(fi);
+        syncFill();
         final AlcSubSlider an = new AlcSubSlider("Fill angle", 0, 180, fillAngle);
         an.setToolTipText("Fills: the direction marks are laid in rows, and gradients run (degrees; 0 = left to right)");
         subToolBarSection.add(an);
@@ -422,6 +429,37 @@ public class BrushLab extends AlcModule implements AlcConstants {
             recipeBox.getComboBox().setSelectedItem(AlcRecipes.current());
         } finally {
             fillingList = false;
+        }
+        syncFill();
+    }
+
+    private static final String FILL_TIP = "Off: strokes. Loop: draw round an area and it fills when you lift the pen (an open line closes straight). "
+            + "Tap: tap inside lines already on the canvas (any brush) to fill the area they enclose";
+
+    /**
+     * The toolbar's Fill shows what the next stroke does: a recipe with its own Fill shows that,
+     * locked (change it on the Brush Lab window's Path page); otherwise your toolbar choice
+     */
+    private void syncFill() {
+        if (fillBox == null) {
+            return;
+        }
+        AlcRecipe r = AlcRecipes.forDrawing();
+        String f = r == null ? "" : r.fill;
+        if (f.equals(shownFill)) {
+            return;
+        }
+        shownFill = f;
+        syncingFill = true;
+        try {
+            int own = f.length() > 0 ? Math.max(0, AlcRecipe.indexOf(AlcRecipe.FILLS, f)) : -1;
+            fillBox.getComboBox().setSelectedIndex(own >= 0 ? own : fillMode);
+            fillBox.setEnabled(own < 0);
+            fillBox.getComboBox().setEnabled(own < 0);
+            fillBox.setToolTipText(own >= 0 ? "This recipe sets its own Fill (" + FILLS[own] + "): change it on the Brush Lab window's Path page, "
+                    + "or set it to (toolbar) there to choose here. " + FILL_TIP : FILL_TIP);
+        } finally {
+            syncingFill = false;
         }
     }
 
@@ -772,6 +810,7 @@ public class BrushLab extends AlcModule implements AlcConstants {
             }
             int alpha = Math.round(Math.max(0, Math.min(255, s.value(pre + "opacity", n / 2, 0, 0.5f, now))));
             Grain gr = grain(s, l, pre, n / 2, now);
+            grad = move(s, pre, n / 2, now, paths, used, edge, grad);
             int last = s.slots - 1;
             for (int k = 0; k < last; k++) {
                 put(s, li * s.slots + k, k < used ? paths[k] : null, cols[k], alpha, grad, gr);
@@ -932,6 +971,7 @@ public class BrushLab extends AlcModule implements AlcConstants {
             }
             int alpha = Math.round(Math.max(0, Math.min(255, s.value(pre + "opacity", mid, 0, 0.5f, now))));
             Grain gr = grain(s, l, pre, mid, now);
+            grad = move(s, pre, mid, now, paths, used, edge, grad);
             int last = s.slots - 1;
             for (int k = 0; k < last; k++) {
                 put(s, base + li * s.slots + k, k < used ? paths[k] : null, cols[k], alpha, grad, gr);
@@ -1002,6 +1042,35 @@ public class BrushLab extends AlcModule implements AlcConstants {
                 }
             }
         }
+    }
+
+    /**
+     * Move X / Move Y: the layer's paths (and outline, and gradient) shifted by its offset now
+     * (grain stays pinned to the canvas); the gradient to use
+     */
+    private GradientPaint move(Stroke s, String pre, int i, long now, GeneralPath[] paths, int used, GeneralPath edge,
+            GradientPaint grad) {
+        float dx = s.value(pre + "movex", i, 0, 0.5f, now), dy = s.value(pre + "movey", i, 0, 0.5f, now);
+        if (dx == 0 && dy == 0) {
+            return grad;
+        }
+        AffineTransform t = AffineTransform.getTranslateInstance(dx, dy);
+        boolean edgeMoved = edge == null;
+        for (int k = 0; k < used; k++) {
+            if (paths[k] != null) {
+                paths[k].transform(t);
+                edgeMoved |= paths[k] == edge;   // a shape's fill and outline can be one path
+            }
+        }
+        if (!edgeMoved) {
+            edge.transform(t);
+        }
+        if (grad == null) {
+            return null;
+        }
+        java.awt.geom.Point2D p1 = grad.getPoint1(), p2 = grad.getPoint2();
+        return new GradientPaint((float) (p1.getX() + dx), (float) (p1.getY() + dy), grad.getColor1(),
+                (float) (p2.getX() + dx), (float) (p2.getY() + dy), grad.getColor2(), grad.isCyclic());
     }
 
     /** A layer's grain settings now (texture null: none) */

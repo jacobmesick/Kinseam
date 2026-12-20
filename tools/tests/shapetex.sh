@@ -105,7 +105,15 @@ recipe('Test Loop Recipe', 'fill = loop\nlayer = ribbon\nL1.width = 4\n'); fresh
 draw(square)
 im = img()
 need(at(im, 0.5, 0.5) and spread(im) < 4, "a recipe's fill = loop fills flat with the toolbar Fill Off (spread %.1f)" % spread(im))
+def fillctl():
+    for c in json.loads(kmcp.text('list_controls', brush='Brush Lab')):
+        if c['key'] == 'Brush Lab/Fill': return c
+fc = fillctl()
+need(fc['value'] == 'Loop' and fc.get('enabled') is False, "the toolbar's Fill shows the recipe's own Fill, locked (%s)" % fc)
 recipe('Test Tap Recipe', 'fill = tap\nlayer = ribbon\n'); fresh()
+fc = fillctl()
+need(fc['value'] == 'Tap' and fc.get('enabled') is False, "it follows the recipe: Tap (%s)" % fc)
+
 n1 = strokes()
 draw([[0.1, 0.1]], 100)
 need(strokes() == n1 and not at(img(), 0.1, 0.1), "a recipe's fill = tap in open space adds nothing")
@@ -115,7 +123,23 @@ draw([[0.1, 0.5], [0.9, 0.5]])
 time.sleep(3)
 need(at(img(), 0.5, 0.5), 'a textured layer with a Live wire keeps drawing')
 
-for n in ['Test Outline', 'Test Sketch', 'Test Loop Recipe', 'Test Tap Recipe', 'Test Grain Pulse']:
+setc('Recipe', 'Solid Shape'); time.sleep(0.3)
+fc = fillctl()
+need(fc['value'] == 'Off' and fc.get('enabled', True) is True, "a recipe without its own Fill gives the toolbar's back (%s)" % fc)
+
+# Move X / Move Y: a layer drawn away from the stroke, and swaying with a Live wire
+recipe('Test Move', 'layer = ribbon\nL1.width = 10\nL1.movey = 64\n'); fresh()
+draw([[0.2, 0.5], [0.8, 0.5]])
+im = img()
+need(not at(im, 0.5, 0.5) and any(at(im, 0.5, y / 100) for y in range(52, 71)), 'Move Y draws the layer below the stroke')
+recipe('Test Sway', 'layer = ribbon\nL1.width = 10\nL1.movex = 60\nwire = L1.movex <- Wave 1 beat, straight, -1 .. 1, live\n'); fresh()
+draw([[0.3, 0.5], [0.7, 0.5]])
+xs = set()
+for k in range(8):
+    b = box(inks(img())); xs.add(b[0] if b else None); time.sleep(0.13)
+need(len(xs) >= 3, 'a Live wire on Move X sways the layer (%d positions)' % len(xs))
+
+for n in ['Test Move', 'Test Sway', 'Test Outline', 'Test Sketch', 'Test Loop Recipe', 'Test Tap Recipe', 'Test Grain Pulse']:
     kmcp.text('brush_lab', action='delete', name=n)
 log = open(os.path.join(os.environ['KINSEAM_DIR'], 'shapetex-run.log')).read()
 need('Exception' not in log, 'no exceptions in the log')

@@ -424,6 +424,11 @@ edge (an overlap doubles the grain's alpha into a bright seam). Tiles are filled
 raster's array (XRender throws "Surface not cacheable" on a stolen image). SVG: Batik's PNG codec is
 not shipped, so `AlcSession` encodes pictures with ImageIO (one embedded tile per band). Tests:
 RecipeCheck, GrainCheck, LabWindowCheck, tools/tests/shapetex.sh. Grains made by tools/make-grains.py.
+Later: every layer has `movex` / `movey` (-400..400 px, scaled by Size, left out of the text at 0):
+`BrushLab.move` translates the layer's paths, outline and gradient after layout (grain stays pinned;
+a shape's fill and outline can be one path, moved once). The toolbar Fill follows the recipe
+(`syncFill` on AlcRecipes' change listener): a recipe's own fill shows locked, with a tooltip;
+`list_controls` reports `"enabled": false` for a disabled control.
 
 ## Brush Lab: wide fills (2026-12-20)
 

@@ -707,6 +707,9 @@ public final class AlcControl {
     static Map<String, Object> describe(String key, Component c) {
         Map<String, Object> m = new LinkedHashMap<String, Object>();
         m.put("key", key);
+        if (!c.isEnabled()) {
+            m.put("enabled", false);   // e.g. Brush Lab's Fill while the recipe sets its own
+        }
         if (c instanceof AlcSubSlider) {
             AlcSubSlider s = (AlcSubSlider) c;
             m.put("type", "slider");

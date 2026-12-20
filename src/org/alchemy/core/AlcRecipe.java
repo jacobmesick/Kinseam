@@ -82,6 +82,10 @@ public final class AlcRecipe {
         r("spin", 0, 360, 0, "Spin", "Turns each mark by up to this many degrees");
         r("tint", 0, 100, 0, "Tint", "Where the colour sits between your first colour (0) and second colour (100)");
         r("opacity", 0, 255, 255, "Opacity", "How solid the layer is");
+        r("movex", -400, 400, 0, "Move X", "Moves the layer right (left if negative) of the stroke, in pixels. "
+                + "Wire it Live (say Wave 1 bar, -1 .. 1) and it sways with the music");
+        r("movey", -400, 400, 0, "Move Y", "Moves the layer down (up if negative) from the stroke, in pixels. "
+                + "Wire it Live and it bounces with the music");
         r("grain", 10, 400, 100, "Grain size", "How big the texture's grain is, in percent (100: it repeats every 256 px)");
         r("strength", 0, 100, 100, "Strength", "How much the grain shows: 0 none, 100 its dark parts fully clear");
     }
@@ -105,14 +109,14 @@ public final class AlcRecipe {
         if ("path".equals(type)) {
             return PATH_KEYS.clone();
         } else if ("lines".equals(type)) {
-            return new String[]{"count", "gap", "width", "tint", "opacity", "grain", "strength"};
+            return new String[]{"count", "gap", "width", "tint", "opacity", "movex", "movey", "grain", "strength"};
         } else if ("dots".equals(type)) {
-            return new String[]{"spacing", "size", "stretch", "rough", "scatter", "tint", "opacity", "grain", "strength"};
+            return new String[]{"spacing", "size", "stretch", "rough", "scatter", "tint", "opacity", "movex", "movey", "grain", "strength"};
         } else if ("stamps".equals(type)) {
-            return new String[]{"spacing", "size", "stretch", "rough", "scatter", "spin", "tint", "opacity", "grain", "strength"};
+            return new String[]{"spacing", "size", "stretch", "rough", "scatter", "spin", "tint", "opacity", "movex", "movey", "grain", "strength"};
         }
         // ribbon and shape (a shape's width is its outline's)
-        return new String[]{"width", "tint", "opacity", "grain", "strength"};
+        return new String[]{"width", "tint", "opacity", "movex", "movey", "grain", "strength"};
     }
 
     /** One layer of marks */
@@ -346,7 +350,7 @@ public final class AlcRecipe {
             for (String k : keysFor(l.type)) {
                 float v = get(p + k);
                 // newer settings at their default are left out, so older recipes read the same
-                if (("stretch".equals(k) && v == 1) || ("rough".equals(k) && v == 0)
+                if (("stretch".equals(k) && v == 1) || (("rough".equals(k) || "movex".equals(k) || "movey".equals(k)) && v == 0)
                         || (("grain".equals(k) || "strength".equals(k)) && v == 100)) {
                     continue;
                 }

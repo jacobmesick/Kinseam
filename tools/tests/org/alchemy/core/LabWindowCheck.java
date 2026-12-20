@@ -83,6 +83,9 @@ public class LabWindowCheck {
         need(!w.hasSlider("L1.grain") && !w.hasSlider("L1.strength"), "no Grain size or Strength without a texture");
         need(w.comboItems("Marks").contains("shape"), "the Marks list offers shape");
         need(!w.hasCombo("Style"), "a ribbon layer has no Style");
+        need(w.hasSlider("L1.movex") && w.hasSlider("L1.movey"), "every layer shows Move X and Move Y");
+        w.setValue("L1.movex", -120);
+        need(w.working().get("L1.movex") == -120 && w.working().write().contains("L1.movex = -120"), "Move X goes left and is saved");
         w.setType(0, "shape");
         need(w.hasCombo("Style") && w.hasSlider("L1.width"), "a shape layer shows Style and Width");
         w.choose("Style", "outline");
