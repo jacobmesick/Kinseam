@@ -167,11 +167,11 @@ public final class McpTools {
                 + "Recipe text, one setting per line: name = X; fill = off|loop|tap (the recipe's own Fill; left out: the toolbar's); path.smooth|jitter|wave|wavelength|taper = n; "
                 + "layer = ribbon|lines|dots|stamps|shape (starts L1, L2... up to 4; shape: the stroke's outline closed and filled); "
                 + "Ln.style = fill|outline|both|sketch (shape); Ln.texture = <file in textures/grain, or fill/<Texture Fill picture>> (a greyscale grain pinned to the canvas); "
-                + "Ln.grain = 10..400 (grain size %); Ln.strength = 0..100; Ln.movex|movey = -400..400 (px the layer is moved; wire it Live to sway with the music); "
+                + "Ln.grain = 10..400 (grain size %); Ln.strength = 0..100; Ln.movex|movey = -400..400 (px the layer is moved; wire it Live to sway with the music); Ln.grainx|grainy = -400..400 (px the texture slides inside the layer, which stays put); "
                 + "Ln.colour = mine|second|across|along|spectrum|palette:<name>; Ln.shape = star|circle|triangle|diamond|spark|file:<shapes file> (stamps); "
                 + "Ln.width|count|gap|spacing|size|scatter|spin|opacity = n; wire = <setting> <- <source>, <straight|ease in|ease out|smooth|step|invert>, <from> .. <to>, <ink|live>[, decay <ms>] "
                 + "(two wires per setting; the wire multiplies the setting by from..to as the source goes 0..1). Sources: Pressure, Speed, Tilt, Along, "
-                + "Beat, Level, Bass, Kick, Snare, Hat, Highs, Bright, Change, Wave 1 beat, Wave 1 bar, Wave 4 bars, Wave 16 bars, Build, Drop, Breakdown, Age, Random, Noise.",
+                + "Beat, Level, Bass, Kick, Snare, Hat, Highs, Bright, Change, Wave 1 beat, Wave 1 bar, Wave 4 bars, Wave 16 bars, Build, Drop, Breakdown, Age, Random, Noise, Kick random, Beat random, Snare random, Hat random, Bar random (a new random amount per mark on each hit).",
                 "{\"action\":{\"type\":\"string\",\"enum\":[\"list\",\"get\",\"save\",\"delete\",\"use\",\"open\",\"edit\",\"wire\",\"unwire\",\"save_preset\"]},\"name\":{\"type\":\"string\"},"
                 + "\"text\":{\"type\":\"string\",\"description\":\"Recipe text (save)\"},\"key\":{\"type\":\"string\",\"description\":\"A slider of the edited brush (wire, unwire)\"},"
                 + "\"source\":{\"type\":\"string\"},\"depth\":{\"type\":\"integer\",\"minimum\":-100,\"maximum\":100},"

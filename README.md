@@ -137,10 +137,13 @@ computer can connect. The installer sets it up for Claude Desktop. See [MCP.md](
     **Charcoal Shape** come built in. Any layer can be painted through a **Texture**: a small greyscale grain
     (paper, canvas, charcoal, bristle, sponge, speckle, Texture Fill's pictures, or your own with **Add
     texture...**) tinted with the layer's colour and pinned to the canvas, with **Grain size** and
-    **Strength**. SVG and PDF keep the vector outline and fill it with the grain picture. A recipe can save
+    **Strength**; **Grain X** and **Grain Y** slide the texture inside the layer while it stays put (wire
+    them Live and the grain drifts). SVG and PDF keep the vector outline and fill it with the grain picture. A recipe can save
     its own **Fill** (off, loop or tap; otherwise the toolbar's is used); the toolbar's Fill then shows it,
     locked. **Move X** and **Move Y** shift a layer away from the stroke (a drop shadow, an offset outline);
-    wire them Live (say Wave 1 bar, -1 .. 1) and the layer sways or bounces with the music. Each
+    wire them Live (say Wave 1 bar, -1 .. 1) and the layer sways or bounces with the music.
+    **Kick random**, **Beat random**, **Snare random**, **Hat random** and **Bar random** give every mark a
+    new random amount on each hit: wire Hue, Size or Grain X to Kick random, Live, for a new look every kick. Each
     layer can run through a **Gradient** (your two colours, or a palette from the Colour Palette window;
     colour rule **random** picks a place on it for every mark), and marks can be **Stretched** into bars
     or ovals and given a **Rough** edge; Scatter reaches 300 px. **Fill** turns any recipe into a fill:

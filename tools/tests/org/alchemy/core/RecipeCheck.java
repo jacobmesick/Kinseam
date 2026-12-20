@@ -205,6 +205,14 @@ public class RecipeCheck {
         need(AlcRecipe.parse(txt).get("L1.grain") == 50 && AlcRecipe.parse(txt).layers[0].texture.equals("fill/my #1.png"), "grain round-trips");
         need(AlcRecipe.range("grain").min == 10 && AlcRecipe.range("grain").max == 400 && AlcRecipe.range("grain").def == 100, "grain 10..400, 100");
         need(AlcRecipe.range("strength").min == 0 && AlcRecipe.range("strength").max == 100 && AlcRecipe.range("strength").def == 100, "strength 0..100, 100");
+        for (String t : AlcRecipe.TYPES) {
+            java.util.List<String> ks = java.util.Arrays.asList(AlcRecipe.keysFor(t));
+            need(ks.contains("grainx") && ks.contains("grainy"), t + " has Grain X and Grain Y");
+        }
+        need(AlcRecipe.range("grainx").min == -400 && AlcRecipe.range("grainx").max == 400 && AlcRecipe.range("grainx").def == 0, "grainx -400..400, 0");
+        need("Grain X".equals(AlcRecipe.range("grainx").label) && "Grain Y".equals(AlcRecipe.range("grainy").label), "Grain X / Grain Y labels");
+        AlcRecipe gx = AlcRecipe.parse("name = G\nlayer = shape\nL1.texture = paper.png\nL1.grainx = 30\n");
+        need(gx.get("L1.grainx") == 30 && gx.write().contains("L1.grainx = 30") && !gx.write().contains("grainy"), "grainx saved, grainy at 0 left out");
         AlcRecipe fl = AlcRecipe.parse("name = F\nfill = loop\nlayer = ribbon\n");
         need("loop".equals(fl.fill) && AlcRecipe.parse(fl.write()).fill.equals("loop"), "recipe fill round-trips");
         need("".equals(AlcRecipe.parse("fill = sideways\n").fill), "unknown fill -> none");

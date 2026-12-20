@@ -242,7 +242,10 @@ name as a brush that comes with Kinseam, the built-in brush keeps the name.
   your second.
 - **+ wire** ties a setting to something that moves it: the pen (**Pressure**, **Speed**, **Tilt**,
   **Along** the stroke), the music (**Bass**, **Kick**, **Hat**, **Level**, the tempo **Waves**,
-  **Build**, **Drop**, **Breakdown**...), **Age**, or chance (**Random**, **Noise**). The wire
+  **Build**, **Drop**, **Breakdown**...), **Age**, chance (**Random**, **Noise**), or a random
+  that jumps on the music (**Kick random**, **Beat random**, **Snare random**, **Hat random**,
+  **Bar random**: every mark gets a new random amount on each hit; Live keeps rolling, Ink keeps
+  the roll each part was drawn on). The wire
   multiplies the setting by a number between **x** (input at 0) and **to** (input at 1). Two wires
   per setting at most.
 - A wire that is **Live** keeps moving the stroke with the music after you draw; one that isn't
@@ -376,7 +379,8 @@ Toolbars, guides and the recording light are never sent, only the canvas.
 outline around your strokes, **on your screen only**. It is never sent to Spout, Syphon or NDI,
 and never saved or rendered. That helps with dark strokes on a dark background, or with a
 transparent output where the screen shows black. **Recent** outlines the stroke you are drawing
-and fades out a few seconds after you lift the pen. **All** outlines every stroke on the canvas.
+and fades out a few seconds after you lift the pen (4 by default; set 1 to 60 seconds with
+**Recent stroke outline lasts** in Preferences, General). **All** outlines every stroke on the canvas.
 
 **Transparent output:** with a transparent background, only your strokes reach Resolume, so you
 can lay them over other video.

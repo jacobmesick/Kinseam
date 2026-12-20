@@ -29,9 +29,11 @@ import java.util.prefs.Preferences;
 public final class AlcOutline {
 
     public static final int OFF = 0, RECENT = 1, ALL = 2;
-    /** how long a finished stroke stays outlined in Recent */
-    public static final long RECENT_MS = 4000;
-    /** the part of RECENT_MS over which it fades */
+    /** how long a finished stroke stays outlined in Recent, by default, and its limits */
+    public static final long DEFAULT_RECENT_MS = 4000, MIN_RECENT_MS = 1000, MAX_RECENT_MS = 60000;
+    /** how long a finished stroke stays outlined in Recent (Preferences) */
+    private static volatile long recentMs = loadRecentMs();
+    /** the most of the Recent time it fades over (half of it, if that is shorter) */
     static final long FADE_MS = 1000;
     /** at most this many strokes are outlined in All (the newest) */
     public static final int MAX = 1500;
@@ -60,6 +62,31 @@ public final class AlcOutline {
             return m >= OFF && m <= ALL ? m : OFF;
         } catch (Throwable t) {
             return OFF;
+        }
+    }
+
+    /** how long a finished stroke stays outlined in Recent (ms) */
+    public static long recentMs() {
+        return recentMs;
+    }
+
+    /** Set how long Recent lasts (1 to 60 s), kept for next time */
+    public static void setRecentMs(long ms) {
+        recentMs = Math.max(MIN_RECENT_MS, Math.min(MAX_RECENT_MS, ms));
+        try {
+            prefs().putLong("strokeOutlineRecentMs", recentMs);
+        } catch (Throwable t) {
+            // not kept: fine
+        }
+    }
+
+    /** The Recent time saved last (ms) */
+    static long loadRecentMs() {
+        try {
+            long ms = prefs().getLong("strokeOutlineRecentMs", DEFAULT_RECENT_MS);
+            return Math.max(MIN_RECENT_MS, Math.min(MAX_RECENT_MS, ms));
+        } catch (Throwable t) {
+            return DEFAULT_RECENT_MS;
         }
     }
 
@@ -96,7 +123,7 @@ public final class AlcOutline {
         }
         for (int i = done.size() - 1; i >= 0 && i >= done.size() - 64; i--) {
             long age = now - done.get(i).born;
-            if (done.get(i).born > 0 && age >= 0 && age <= RECENT_MS) {
+            if (done.get(i).born > 0 && age >= 0 && age <= recentMs) {
                 return true;
             }
         }
@@ -125,6 +152,7 @@ public final class AlcOutline {
     /** The strokes to outline: finished ones (oldest first) and the ones being drawn */
     static List<AlcShape> pick(int m, List<AlcShape> done, List<AlcShape> live, long now) {
         ArrayList<AlcShape> out = new ArrayList<AlcShape>();
+        long recent = recentMs;
         if (m == OFF) {
             return out;
         }
@@ -136,9 +164,9 @@ public final class AlcOutline {
         } else {
             for (int i = done.size() - 1; i >= 0; i--) {
                 AlcShape s = done.get(i);
-                if (s.born > 0 && now - s.born <= RECENT_MS) {
+                if (s.born > 0 && now - s.born <= recent) {
                     out.add(0, s);
-                } else if (s.born > 0 && now - s.born > RECENT_MS + 60000) {
+                } else if (s.born > 0 && now - s.born > recent + 60000) {
                     break; // strokes are in order: everything before is older still
                 }
             }
@@ -154,12 +182,12 @@ public final class AlcOutline {
         if (m == ALL) {
             return 1f;
         }
-        long age = now - born;
-        if (age > RECENT_MS) {
+        long age = now - born, recent = recentMs, fadeMs = Math.min(FADE_MS, recent / 2);
+        if (age > recent) {
             return 0f;
         }
-        long left = RECENT_MS - age;
-        return left >= FADE_MS ? 1f : Math.max(0f, left / (float) FADE_MS);
+        long left = recent - age;
+        return left >= fadeMs ? 1f : Math.max(0f, left / (float) fadeMs);
     }
 
     static void paint(Graphics2D g, List<AlcShape> list, int m, long now) {

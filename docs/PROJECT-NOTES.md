@@ -429,6 +429,11 @@ Later: every layer has `movex` / `movey` (-400..400 px, scaled by Size, left out
 a shape's fill and outline can be one path, moved once). The toolbar Fill follows the recipe
 (`syncFill` on AlcRecipes' change listener): a recipe's own fill shows locked, with a tooltip;
 `list_controls` reports `"enabled": false` for a disabled control.
+Later still: a shape's outline takes the fill's random colour (seed 7 + layer) and an along/across
+gradient of its own (`edgeGrad`, moved with Move X/Y); along/across bands only when the grain
+picture exists (`hasGrain`), so a missing grain keeps the smooth gradient. AlcOutline's Recent
+time is a preference (`strokeOutlineRecentMs`, 1-60 s, default 4; fades over min(1 s, half));
+Preferences > General has the slider (`AlcPreferences.recentOutlineRow`, applies at once).
 
 ## Brush Lab: wide fills (2026-12-20)
 
@@ -938,3 +943,13 @@ screenshots; blend.sh with GPU=1.
   clip; strokes drawn over MCP are.
 - Tests: `ClipFileCheck`, `ClipSnapshotCheck`, `ClipStandInCheck`, `ClipScheduleCheck`,
   `ClipKeysCheck`, `ClipSongCheck`, `tools/tests/clips.sh`.
+
+### Grain X / Grain Y and hit randoms (claude/grain-move-random)
+- `Ln.grainx` / `Ln.grainy` (-400..400 px, 0 = not written) slide a layer's grain inside it: BrushLab passes them
+  through `Grain` to `AlcShape.setGrain(name, strength, size, ox, oy)`, and `AlcGrain.paint(..., ox, oy)` moves
+  the TexturePaint's anchor (whole px, within one tile, so the paint cache stays small; the tinted picture is
+  shared). The GPU path and SVG export both read the anchor. Shown in the Lab only with a texture.
+- `AlcLab.HITS` = Kick / Beat / Snare / Hat / Bar random. `AlcLab.hits(source)` is a count that rises on each
+  hit (kick/snare/hat from AlcAudio, beat/bar from the tempo clock's `beatsNow()`); the wire's input is
+  `hash(seed + mark, count)`, so every mark rolls again on each hit. Live reads the count now; Ink stores it per
+  point in `inked` as it is drawn. They are not music levels (`music()` gives 0, no envelope).

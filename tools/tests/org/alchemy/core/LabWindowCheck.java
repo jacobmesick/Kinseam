@@ -80,7 +80,7 @@ public class LabWindowCheck {
         w.load("Ribbon");
         w.selectItem("Layer 1");
         need(w.hasCombo("Texture"), "every layer shows Texture");
-        need(!w.hasSlider("L1.grain") && !w.hasSlider("L1.strength"), "no Grain size or Strength without a texture");
+        need(!w.hasSlider("L1.grain") && !w.hasSlider("L1.strength") && !w.hasSlider("L1.grainx") && !w.hasSlider("L1.grainy"), "no Grain size, Strength or Grain X/Y without a texture");
         need(w.comboItems("Marks").contains("shape"), "the Marks list offers shape");
         need(!w.hasCombo("Style"), "a ribbon layer has no Style");
         need(w.hasSlider("L1.movex") && w.hasSlider("L1.movey"), "every layer shows Move X and Move Y");
@@ -94,6 +94,7 @@ public class LabWindowCheck {
         w.choose("Texture", "charcoal.png");
         need("charcoal.png".equals(w.working().layers[0].texture), "Texture sets the layer's texture");
         need(w.hasSlider("L1.grain") && w.hasSlider("L1.strength"), "Grain size and Strength appear with a texture");
+        need(w.hasSlider("L1.grainx") && w.hasSlider("L1.grainy"), "Grain X and Grain Y appear with a texture");
         w.choose("Texture", "(none)");
         need("".equals(w.working().layers[0].texture) && !w.hasSlider("L1.grain"), "(none) takes the texture away");
         w.selectItem("Path");
