@@ -269,7 +269,38 @@ public class Alchemy implements AlcConstants {
     }
 
     public static void main(String[] args) {
-        // Set system look and feel
+        // Kinseam: the look and feel and the whole window are built on the Swing thread. Built on
+        // the main thread they raced the Swing thread (busy laying out and painting the first
+        // dialogs) for Nimbus's style tables, and about 1 start in 15 died with a
+        // ClassCastException (DerivedColor cannot be cast to Font) in a JComboBox or JButton.
+        try {
+            SwingUtilities.invokeAndWait(new Runnable() {
+
+                public void run() {
+                    installLookAndFeel();
+                    new Alchemy();
+                }
+            });
+        } catch (java.lang.reflect.InvocationTargetException e) {
+            // the window could not be built: say why and quit rather than linger with no window
+            e.getCause().printStackTrace();
+            System.exit(1);
+        } catch (InterruptedException e) {
+            e.printStackTrace();
+            System.exit(1);
+        }
+
+        // Kinseam: -Dkinseam.selfTestExit=true writes the self-test report and quits (0 = required parts passed, 2 = not)
+        if (Boolean.getBoolean("kinseam.selfTestExit")) {
+            String report = AlcSelfTest.run();
+            System.out.print(report);
+            System.out.flush();
+            Runtime.getRuntime().halt(AlcSelfTest.requiredPassed() ? 0 : 2);
+        }
+    }
+
+    /** Set the look and feel: on the Swing thread, before any component exists */
+    private static void installLookAndFeel() {
         try {
 
             //System.setProperty("java.library.path", System.getProperty("java.library.path") + File.pathSeparator + "lib");
@@ -305,16 +336,6 @@ public class Alchemy implements AlcConstants {
 
         } catch (Exception e) {
             e.printStackTrace();
-        }
-
-        new Alchemy();
-
-        // Kinseam: -Dkinseam.selfTestExit=true writes the self-test report and quits (0 = required parts passed, 2 = not)
-        if (Boolean.getBoolean("kinseam.selfTestExit")) {
-            String report = AlcSelfTest.run();
-            System.out.print(report);
-            System.out.flush();
-            Runtime.getRuntime().halt(AlcSelfTest.requiredPassed() ? 0 : 2);
         }
     }
 }
