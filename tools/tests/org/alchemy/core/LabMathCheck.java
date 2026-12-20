@@ -170,6 +170,21 @@ public class LabMathCheck {
         pp.remove("LabCheck Three");
         pp.remove("LabCheck Empty");
 
+        // a gradient name the palettes can't hold (too long, NUL): your two colours, no exception
+        StringBuilder longName = new StringBuilder();
+        for (int i = 0; i < 120; i++) {
+            longName.append('x');
+        }
+        boolean threw = false;
+        java.util.List<java.awt.Color> odd = null;
+        try {
+            odd = AlcLab.stops(longName.toString(), mc1, mc2);
+            odd = AlcLab.stops("bad\u0000name", mc1, mc2);
+        } catch (RuntimeException ex) {
+            threw = true;
+        }
+        need(!threw && two.equals(odd), "an impossible palette name falls back to your two colours");
+
         System.out.println(fails == 0 ? "LabMathCheck OK" : "LabMathCheck FAILED " + fails);
         System.exit(fails == 0 ? 0 : 1);
     }

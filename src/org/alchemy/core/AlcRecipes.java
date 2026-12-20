@@ -83,6 +83,7 @@ public final class AlcRecipes {
                 + "layer = stamps\nL1.shape = circle\nL1.size = 30\nL1.rough = 45\nL1.spacing = 4\nL1.opacity = 235\n"
                 + "layer = dots\nL2.size = 3\nL2.spacing = 3\nL2.scatter = 20\nL2.opacity = 70\n"
                 + "wire = L1.size <- Pressure, ease out, 0.3 .. 1.15, ink\n"
+                + "wire = L1.opacity <- Pressure, ease out, 0.5 .. 1, ink\n"
                 + "wire = L1.rough <- Random, straight, 0.6 .. 1.4, ink\n"
                 + "wire = L2.scatter <- Random, straight, 0.4 .. 1.2, ink\n");
         BUILT_IN.put("Broad Fill", "name = Broad Fill\npath.smooth = 60\npath.taper = 12\n"

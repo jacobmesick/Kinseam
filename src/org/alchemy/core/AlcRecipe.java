@@ -336,7 +336,9 @@ public final class AlcRecipe {
         List<String[]> values = new ArrayList<String[]>();
         for (String line : (text == null ? "" : text).split("\r?\n")) {
             int hash = line.indexOf('#');
-            if (hash >= 0 && !line.trim().startsWith("name")) {
+            String head = line.indexOf('=') >= 0 ? line.substring(0, line.indexOf('=')).trim() : "";
+            // a name, a gradient or a palette colour rule may hold '#' (palette names can)
+            if (hash >= 0 && !line.trim().startsWith("name") && !head.endsWith(".gradient") && !head.endsWith(".colour")) {
                 line = line.substring(0, hash);
             }
             int eq = line.indexOf('=');

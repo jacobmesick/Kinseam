@@ -173,6 +173,14 @@ public class RecipeCheck {
         need(shoal != null && !shoal.wiresFor("L1.scatter").isEmpty() && "Along".equals(shoal.wiresFor("L1.scatter").get(0).source), "Shoal: scatter grows along the stroke");
         need(AlcRecipes.get("Wet Ink") != null && AlcRecipes.get("Wet Ink").get("L1.rough") > 0, "Wet Ink: rough edges");
 
+        // review fixes: a '#' in a palette name survives saving; Wet Ink's strength follows pressure
+        AlcRecipe hash = AlcRecipe.parse("name = H\nlayer = stamps\nL1.gradient = Greens #2\nL1.colour = palette:Blues #3\n");
+        need("Greens #2".equals(hash.layers[0].gradient), "a gradient name with # survives: " + hash.layers[0].gradient);
+        need("palette:Blues #3".equals(hash.layers[0].colour), "a palette colour rule with # survives: " + hash.layers[0].colour);
+        need("Greens #2".equals(AlcRecipe.parse(hash.write()).layers[0].gradient), "and round-trips");
+        AlcRecipe wet = AlcRecipes.get("Wet Ink");
+        need(wet != null && !wet.wiresFor("L1.opacity").isEmpty() && "Pressure".equals(wet.wiresFor("L1.opacity").get(0).source), "Wet Ink: pressure sets its strength");
+
         System.out.println(fails == 0 ? "RecipeCheck OK" : "RecipeCheck FAILED " + fails);
         System.exit(fails == 0 ? 0 : 1);
     }

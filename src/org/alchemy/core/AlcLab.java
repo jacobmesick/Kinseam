@@ -355,9 +355,13 @@ public final class AlcLab {
     /** The colours a layer runs through: the named palette's, or (none, missing, empty) your two */
     public static java.util.List<java.awt.Color> stops(String gradient, java.awt.Color c1, java.awt.Color c2) {
         if (gradient != null && gradient.length() > 0) {
-            java.util.List<java.awt.Color> p = AlcPalettes.colours(gradient);
-            if (p != null && !p.isEmpty()) {
-                return p;
+            try {
+                java.util.List<java.awt.Color> p = AlcPalettes.colours(gradient);
+                if (p != null && !p.isEmpty()) {
+                    return p;
+                }
+            } catch (RuntimeException ex) {
+                // a name the palettes can't hold (too long, NUL...): your two colours
             }
         }
         return java.util.Arrays.asList(c1, c2);
