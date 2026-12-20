@@ -134,7 +134,15 @@ computer can connect. The installer sets it up for Claude Desktop. See [MCP.md](
     (ragged-edged blobs with a faint halo; pressure sets size) and **Broad Fill** (a plain wide band). Each
     layer can run through a **Gradient** (your two colours, or a palette from the Colour Palette window;
     colour rule **random** picks a place on it for every mark), and marks can be **Stretched** into bars
-    or ovals and given a **Rough** edge; Scatter reaches 300 px (Recipe, Size, Reaction)
+    or ovals and given a **Rough** edge; Scatter reaches 300 px. **Fill** turns any recipe into a fill:
+    **Loop** fills the inside of the loop you draw when you lift the pen (an open line closes straight;
+    **Outline** also draws the recipe along the edge), **Tap** fills the area enclosed by lines already on
+    the canvas, drawn with any brush (**Gap**: openings up to about twice this wide still count as
+    closed; a tap in open space or on a line does nothing). Ribbons paint the area itself, with a
+    gradient across it for the along and across colour rules; lines, dots and stamps are laid in rows
+    (**Rows** apart, at the **Fill angle**) and trimmed exactly at the edge. Fills are vector shapes and
+    one Undo step. **Steps** (6-32) sets how many colour steps gradients get (Recipe, Size, Reaction,
+    Fill, Fill angle, Rows, Gap, Outline, Steps)
   - **Harmonic Lattice**: the stroke lays down a lattice of points (Triangles or Squares) joined by
     strings, and every string vibrates in a standing wave pinned at its ends. The note being played picks
     the harmonic - a low note bows each string once, a high note makes several humps (with no clear note
