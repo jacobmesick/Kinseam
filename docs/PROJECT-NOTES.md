@@ -166,6 +166,17 @@ their land back. Freeze stops the motion; a frozen map still redraws when its la
 Measured: 10 overlapping strokes, Detail 10, Flow and Rough 100: 9.7 ms a frame (59 fps);
 Detail 6: 6.2 ms.
 
+Blend (2026-12-19): the owner-per-cell rule drew each cell wholly in its owner's colour, so
+where two colours met the switch followed the lattice (a staircase). Now each grid point also
+keeps a mixed colour: the own colours of every map with land there, weighted by own height to
+the power p = 1 + 12 (1 - Blend/100)^2 (Blend 100: linear, a wide fade; low: quick; 0: off, the
+old hard switch). At the seam both maps' weights are equal, so the hand-over is invisible. Each
+map has STEPS = 8 colour steps (a minor and an index shape each, all made at the press so one
+undo takes them); after each rebuild the drawn cells' colours (mean of their four corners) are
+sorted into steps picked farthest-first from the stroke's own colour, and the steps' shapes are
+recoloured. Steps closer than 6 (sum of RGBA differences) are not made. Test:
+tools/tests/topography.sh.
+
 ## Moire (2026-12-11)
 
 Each stroke is a `Band`: a distance-to-stroke grid (samples every 3 px) on a grid of 4-10 px
