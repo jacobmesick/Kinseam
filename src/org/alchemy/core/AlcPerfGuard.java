@@ -44,6 +44,19 @@ public final class AlcPerfGuard {
     private AlcPerfGuard() {
     }
 
+    /** Longest Brush Lab stroke: how many times its built-in length a stroke may run (1x: 8000 px of path, 1500 marks a layer) */
+    public static final int LONGEST_MAX = 8;
+    private int longest = Math.max(1, Math.min(LONGEST_MAX, prefs.getInt("longestStroke", 2)));
+
+    public int getLongestStroke() {
+        return longest;
+    }
+
+    public void setLongestStroke(int k) {
+        longest = Math.max(1, Math.min(LONGEST_MAX, k));
+        prefs.putInt("longestStroke", longest);
+    }
+
     public int getMode() {
         return mode;
     }

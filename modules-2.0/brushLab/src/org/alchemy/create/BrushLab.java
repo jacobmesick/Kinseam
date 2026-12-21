@@ -172,8 +172,11 @@ public class BrushLab extends AlcModule implements AlcConstants {
             return null;
         }
 
+        /** how many times the built-in length this stroke may run (Performance: Longest Brush Lab stroke, at pen-down) */
+        final int longest = AlcPerfGuard.get().getLongestStroke();
+
         void add(float x, float y, float p, float tl, long now) {
-            if (n >= MAX_POINTS) {
+            if (n >= MAX_POINTS * longest) {
                 return;
             }
             if (n == xs.length) {
@@ -1063,8 +1066,8 @@ public class BrushLab extends AlcModule implements AlcConstants {
                 cost += n * used / 8;
             } else {
                 float spacing = s.value(pre + "spacing", n / 2, 0, 0.5f, now);
-                float[] where = new float[MAX_MARKS];
-                int m = AlcLab.marks(px, py, n, spacing, where, MAX_MARKS);
+                float[] where = new float[MAX_MARKS * s.longest];
+                int m = AlcLab.marks(px, py, n, spacing, where, where.length);
                 boolean stamps = "stamps".equals(l.type);
                 GeneralPath u = stamps ? unit(l.shape) : null;
                 boolean steps = !solid(l.colour);

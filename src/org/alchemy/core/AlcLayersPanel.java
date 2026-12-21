@@ -165,6 +165,26 @@ final class AlcLayersPanel extends JDialog {
         fpsRow.add(fpsValue, BorderLayout.EAST);
         text.add(fpsRow);
         text.add(new JLabel("<html><small>Lower the cap (e.g. 30) to leave more of the computer for Resolume.</small></html>"));
+        // Kinseam: how long a Brush Lab stroke may run before it stops drawing
+        text.add(Box.createVerticalStrut(8));
+        final JLabel longValue = new JLabel(AlcPerfGuard.get().getLongestStroke() + "x");
+        final JSlider longest = new JSlider(1, AlcPerfGuard.LONGEST_MAX, AlcPerfGuard.get().getLongestStroke());
+        longest.addChangeListener(new ChangeListener() {
+
+            public void stateChanged(ChangeEvent e) {
+                longValue.setText(longest.getValue() + "x");
+                if (!longest.getValueIsAdjusting()) {
+                    AlcPerfGuard.get().setLongestStroke(longest.getValue());
+                }
+            }
+        });
+        JPanel longRow = new JPanel(new BorderLayout(8, 0));
+        longRow.add(new JLabel("Longest Brush Lab stroke"), BorderLayout.WEST);
+        longRow.add(longest, BorderLayout.CENTER);
+        longRow.add(longValue, BorderLayout.EAST);
+        text.add(longRow);
+        text.add(new JLabel("<html><small>How far one Brush Lab stroke draws before it stops (applies to the next strokes).<br>"
+                + "Very long strokes that move with the music can make the motion choppier.</small></html>"));
         // Kinseam: how many CPU cores draw the strokes
         text.add(Box.createVerticalStrut(8));
         final int maxCores = AlcParallel.maxCores();

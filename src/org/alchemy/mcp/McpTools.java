@@ -273,8 +273,10 @@ public final class McpTools {
                 + "\"to\":{\"type\":\"integer\"},\"show\":{\"type\":\"boolean\"}}");
         tool("performance", "Performance", false, false,
                 "Frame rate, ms per frame, render scale, Spout sends, CPU cores, memory and garbage collection, the GPU renderer's state, "
-                + "and the performance mode (Laptop / Standard / Beast). Give mode to change it.",
-                "{\"mode\":{\"type\":\"string\",\"enum\":[\"Laptop\",\"Standard\",\"Beast\"]}}");
+                + "and the performance mode (Laptop / Standard / Beast). Give mode to change it. "
+                + "longest_stroke (1-8, default 2) is how many times its built-in length a Brush Lab stroke may run before it stops drawing.",
+                "{\"mode\":{\"type\":\"string\",\"enum\":[\"Laptop\",\"Standard\",\"Beast\"]},"
+                + "\"longest_stroke\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":8}}");
         tool("read_log", "Read Kinseam's logs", true, false,
                 "The end of a Kinseam log file: log (kinseam-log.txt), errors (kinseam-err.txt) or perf (kinseam-perf.txt, the frame report). "
                 + "selftest runs the Kinseam Self-Test now and returns its report (graphics card, Spout/Syphon, NDI, music input, MIDI, recent errors).",

@@ -598,6 +598,9 @@ up. The read-out above the toolbar shows it: **FPS** and **ms** per frame. To ke
 - **Performance** (toolbar) shows where the time goes and sets the stroke limit, the render scale
   and the mode (*Laptop*, *Standard* or *Beast*). On Windows with a graphics card, choose
   *Draw with: Graphics card*.
+- **Longest Brush Lab stroke** (in the Performance window, 1x to 8x, default 2x) is how far one
+  Brush Lab stroke draws before it stops: raise it for long, unbroken lines. Very long strokes
+  that move with the music can make the motion choppier.
 - **Stroke Budget** (an Affect) keeps only your last strokes.
 - Kinseam runs on its own Java with a low-pause memory collector, so garbage collection never
   freezes a frame (it stops for well under a millisecond).

@@ -2167,6 +2167,9 @@ public final class AlcControl {
                 }
             }
         }
+        if (a.get("longest_stroke") != null) {
+            AlcPerfGuard.get().setLongestStroke((int) num(a, "longest_stroke", 2));
+        }
         Runtime rt = Runtime.getRuntime();
         Map<String, Object> m = new LinkedHashMap<String, Object>();
         m.put("fps", round(AlcPerf.getRendersPerSecond()));
@@ -2179,6 +2182,7 @@ public final class AlcControl {
         m.put("render_scale", round(Alchemy.canvas.getRenderScale()));
         m.put("mode", AlcPerfGuard.MODES[AlcPerfGuard.get().getMode()]);
         m.put("auto_resolution", AlcPerfGuard.AUTO[AlcPerfGuard.get().getAuto()]);
+        m.put("longest_stroke", AlcPerfGuard.get().getLongestStroke());
         m.put("strokes", Alchemy.canvas.shapes.size());
         m.put("gpu", plain(AlcGpu.status()));
         m.put("cpu_cores", rt.availableProcessors());
