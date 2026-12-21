@@ -972,3 +972,21 @@ screenshots; blend.sh with GPU=1.
   swatches are as wide as the click maths assumes.
 - Tests: `BrushListCheck`, `SliderBoxCheck`, RecipeCheck/LabWindowCheck additions, `brushlist.sh`,
   `palette_right.sh`, `puck.sh`.
+
+### Side panels inside the window (claude/side-bays, 2026-12-21)
+- `AlcSideBay`: a JPanel per edge in the main window's JLayeredPane (layer 2, bottom of the layer: over
+  the canvas, under the toolbar and colour bar). It holds a panel's content pane; the inner `Grip` drags
+  the width (min 230, laid out no wider than half the window) and clicks to slide shut (12 px strip,
+  150 ms). Prefs `org/alchemy/bay/left|right` (width, shut). Opaque with mouse listeners, so the canvas
+  under it never gets the pen.
+- `AlcSideBay.Host`: the dialog keeps all its state and code; `moveIn()` hands its content pane to the
+  bay (the dialog gets an empty one and hides), `moveOut()` takes it back. `AlcAudioDock` /
+  `AlcBrushPanel` gained `isInside()`, `setInside(boolean)` (pref `inside`, default false) and
+  `isOpen()`, which replaces `isVisible()` everywhere it meant "open".
+- `AlcWindow.layoutBays()` sets the bays' insets: with the toolbars pinned they sit between the top
+  toolbar and the colour bar; otherwise the bars slide over them. Re-run on window, toolbar and colour
+  bar component events.
+- `AlcHideAll` (Tab) also closes and reopens open bays. View menu items track the choice
+  (`AlcMenuBar.sidePanelsChanged`). MCP `show_panel` takes `inside` and returns `place`.
+- Tests: `SideBayCheck`, `tools/tests/sidebay.sh` (robot drags on this display leave only the pen's
+  guide line, so the "no stroke through a bay" check compares canvas pixels).

@@ -73,6 +73,15 @@ From left to right:
 - **The Brushes panel** (right). **Preview** plays the brush you are on, **Stroke** has Style,
   Over and Line Weight, and **Properties** holds the brush's own settings. Press **K** to open
   or close it.
+- **Inside the window or on their own.** Both side panels start as windows of their own that snap
+  to the main window's sides. To build one into the main window instead, tick **View > Brush List
+  and Audio Inside the Window** or **View > Brushes Panel Inside the Window** (or right-click the
+  BRUSHES / AUDIO tabs, or the PREVIEW title). Inside, a panel covers the edge of the drawing: the
+  canvas and what you send to Resolume keep their size, and strokes behind the panel are still
+  drawn and sent. Its inner edge is a **grip**: drag it to make the panel wider or narrower, click
+  it to slide the panel shut to a thin strip, and click the strip to slide it open. Right-click the
+  grip for *Separate window*. With **Keep Toolbars Open** on, the panels sit between the top toolbar
+  and the colour bar.
 
 On Windows and on the Mac it looks like this (the fourth button is **Spout** on Windows and
 **Syphon** on the Mac):
