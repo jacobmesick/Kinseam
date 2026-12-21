@@ -737,7 +737,7 @@ public final class AlcBrushLabWindow extends JDialog {
             colourBox.setSelectedItem(l.colour);
             colourBox.setToolTipText("Primary: your colour. Secondary: your second colour. Colour alternate 1 / 2: two colours of this layer's own "
                     + "(the squares below; also the Two colours gradient). across: centre to edge (lines), or the two in turn (marks). "
-                    + "along: start to end. spectrum: a rainbow, new for each stroke. tint: between your two colours, where the Tint setting says. random: each mark anywhere between them. palette: colours from the Colour Palette window in turn");
+                    + "along: start to end. Follow shape: rings from the edge to the middle that follow the outline (shapes, ribbons and fills; Steps sets how many). spectrum: a rainbow, new for each stroke. tint: between your two colours, where the Tint setting says. random: each mark anywhere between them. palette: colours from the Colour Palette window in turn");
             colourBox.addActionListener(new ActionListener() {
 
                 public void actionPerformed(ActionEvent e) {
@@ -929,9 +929,9 @@ public final class AlcBrushLabWindow extends JDialog {
         return "alt1".equals(rule) || "alt2".equals(rule);
     }
 
-    /** a colour rule Gradient start moves: along or across */
+    /** a colour rule Gradient start moves: along, across or Follow shape */
     static boolean usesGradient(String rule) {
-        return "along".equals(rule) || "across".equals(rule);
+        return "along".equals(rule) || "across".equals(rule) || "inward".equals(rule);
     }
 
     static String colourLabel(String rule) {
@@ -943,6 +943,8 @@ public final class AlcBrushLabWindow extends JDialog {
             return "Colour alternate 1";
         } else if ("alt2".equals(rule)) {
             return "Colour alternate 2";
+        } else if ("inward".equals(rule)) {
+            return "Follow shape";
         }
         return rule;
     }

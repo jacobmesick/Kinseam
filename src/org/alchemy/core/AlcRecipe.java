@@ -39,7 +39,7 @@ public final class AlcRecipe {
     public static final String[] STYLES = {"fill", "outline", "both", "sketch"};
     /** a recipe's own Fill (overrides the toolbar); "" leaves it to the toolbar */
     public static final String[] FILLS = {"off", "loop", "tap"};
-    public static final String[] COLOURS = {"mine", "second", "alt1", "alt2", "across", "along", "spectrum", "tint", "random"};
+    public static final String[] COLOURS = {"mine", "second", "alt1", "alt2", "across", "along", "inward", "spectrum", "tint", "random"};
     public static final String[] STAMPS = {"star", "circle", "triangle", "diamond", "spark", "bar", "square"};
     public static final String[] SHAPES = {"straight", "ease in", "ease out", "smooth", "step", "invert"};
     static final String[] PATH_KEYS = {"smooth", "jitter", "wave", "wavelength", "taper"};

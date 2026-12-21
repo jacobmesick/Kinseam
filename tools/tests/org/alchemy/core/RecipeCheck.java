@@ -271,6 +271,9 @@ public class RecipeCheck {
         // Colour alternate 1 and 2, and Gradient start
         need(java.util.Arrays.asList(AlcRecipe.COLOURS).indexOf("alt1") == 2 && java.util.Arrays.asList(AlcRecipe.COLOURS).indexOf("alt2") == 3,
                 "alt1 and alt2 come after mine and second");
+        AlcRecipe fs = AlcRecipe.parse("name = F\nlayer = shape\nL1.colour = inward\nL1.gradstart = 25\n");
+        need("inward".equals(fs.layers[0].colour) && fs.get("L1.gradstart") == 25 && AlcRecipe.parse(fs.write()).layers[0].colour.equals("inward"),
+                "Follow shape (inward) reads, keeps Gradient start, and saves");
         AlcRecipe al = AlcRecipe.parse("name = A\nlayer = ribbon\nL1.colour = alt2\nL1.alts = #FF0000, #00ff00\nL1.gradstart = 40\n");
         need("alt2".equals(al.layers[0].colour) && "#ff0000,#00ff00".equals(al.layers[0].alts), "alternates read (case and spaces tidied): " + al.layers[0].alts);
         need(al.layers[0].alt(0, java.awt.Color.BLACK).getRGB() == 0xffff0000 && al.layers[0].alt(1, java.awt.Color.BLACK).getRGB() == 0xff00ff00,

@@ -28,13 +28,16 @@ def need(ok, what):
     if not ok: fails += 1
 st = json.loads(kmcp.text('kinseam_status'))
 kmcp.text('set_colors', color='#FFFFFF', second_color='#808080', alpha=255, blend='normal')
-def draw(layer_lines):
-    kmcp.text('brush_lab', action='save', text='name = Colour Test\nlayer = ribbon\nL1.width = 40\n' + layer_lines)
+import math
+LINE = [[0.2, 0.5], [0.5, 0.5], [0.8, 0.5]]
+LOOP = [[0.5 + 0.15 * math.cos(a * math.pi / 24), 0.5 + 0.25 * math.sin(a * math.pi / 24)] for a in range(49)]
+def draw(layer_lines, layer='ribbon\nL1.width = 40', points=LINE):
+    kmcp.text('brush_lab', action='save', text='name = Colour Test\nlayer = ' + layer + '\n' + layer_lines)
     time.sleep(0.8)
     kmcp.text('select_brush', name='Colour Test')
     kmcp.text('clear_canvas')
     time.sleep(0.4)
-    kmcp.text('draw_stroke', points=[[0.2, 0.5], [0.5, 0.5], [0.8, 0.5]], duration_ms=400)
+    kmcp.text('draw_stroke', points=points, duration_ms=600)
     time.sleep(1.0)
     im = ImageGrab.grab(xdisplay=os.environ.get('DISPLAY', ':99')).convert('RGB')
     k = json.loads(kmcp.text('kinseam_status'))
@@ -56,6 +59,15 @@ a = px(0.45)
 need(a[0] > 200 and a[2] < 30, 'with Gradient start 60, 40%% along is still the first colour: %s' % (a,))
 z = px(0.78)
 need(z[2] > 180 and z[0] < 80, 'and near the end it has blended to the last: %s' % (z,))
+# Follow shape: rings that follow the loop, the first colour at its edge, the last in its middle
+px = draw('L1.colour = inward\nL1.gradient = two:#ff0000,#0000ff\n', layer='shape', points=LOOP)
+e, m, c = px(0.36), px(0.43), px(0.5)
+need(e[0] > 200 and e[2] < 60, 'Follow shape: red at the edge of the loop: %s' % (e,))
+need(c[2] > 200 and c[0] < 60, 'blue in its middle: %s' % (c,))
+need(60 < m[0] < 220 and 60 < m[2] < 220, 'and between the two half way in: %s' % (m,))
+px = draw('L1.colour = inward\nL1.gradient = two:#ff0000,#0000ff\nL1.gradstart = 70\n', layer='shape', points=LOOP)
+m2 = px(0.43)
+need(m2[0] > 200 and m2[2] < 40, 'with Gradient start 70, half way in is still the first colour: %s' % (m2,))
 kmcp.text('clear_canvas')
 kmcp.text('brush_lab', action='delete', name='Colour Test')
 kmcp.text('set_colors', color=st['color'], second_color=st['second_color'])

@@ -81,6 +81,291 @@ public final class AlcAreaFill {
         return a;
     }
 
+    /**
+     * How far each point of a region is from its edge, on a fine grid over it (Follow shape
+     * gradients). Its contours are the region's true insets: what is left after a disc rolls round
+     * the inside of the outline. Holes grow, narrow parts vanish, a shape that pinches splits in two.
+     */
+    public static final class Depths {
+
+        final int w, h;
+        final float cell;
+        final double ox, oy;
+        final float[] v;
+        private int[] next;
+        private float[] rowMax;
+        private int[] used = new int[1024];
+        /** the deepest point, px */
+        public final float depth;
+
+        Depths(Area a) {
+            Rectangle2D b = a.getBounds2D();
+            float c = (float) Math.max(b.getWidth(), b.getHeight()) / 480f;
+            cell = Math.max(0.5f, Math.min(4f, c));
+            w = (int) Math.ceil(b.getWidth() / cell) + 4;
+            h = (int) Math.ceil(b.getHeight() / cell) + 4;
+            ox = b.getX() - 2 * cell;
+            oy = b.getY() - 2 * cell;
+            BufferedImage img = new BufferedImage(w, h, BufferedImage.TYPE_BYTE_GRAY);
+            Graphics2D g = img.createGraphics();
+            g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_OFF);
+            g.scale(1 / cell, 1 / cell);
+            g.translate(-ox, -oy);
+            g.setColor(Color.WHITE);
+            g.fill(a);
+            g.dispose();
+            byte[] in = ((DataBufferByte) img.getRaster().getDataBuffer()).getData();
+            // squared distance (in cells) to the nearest outside cell: rows, then columns
+            float inf = (float) (w * w + h * h);
+            float[] f = new float[w * h];
+            for (int i = 0; i < f.length; i++) {
+                f[i] = in[i] != 0 ? inf : 0;
+            }
+            int m = Math.max(w, h);
+            float[] line = new float[m], out = new float[m], z = new float[m + 1];
+            int[] at = new int[m];
+            for (int y = 0; y < h; y++) {
+                System.arraycopy(f, y * w, line, 0, w);
+                edt(line, w, out, at, z);
+                System.arraycopy(out, 0, f, y * w, w);
+            }
+            for (int x = 0; x < w; x++) {
+                for (int y = 0; y < h; y++) {
+                    line[y] = f[y * w + x];
+                }
+                edt(line, h, out, at, z);
+                for (int y = 0; y < h; y++) {
+                    f[y * w + x] = out[y];
+                }
+            }
+            // to the edge (half a cell short of the outside cell's centre), outside below zero
+            float most = 0;
+            for (int i = 0; i < f.length; i++) {
+                f[i] = in[i] != 0 ? ((float) Math.sqrt(f[i]) - 0.5f) * cell : -0.5f * cell;
+                most = Math.max(most, f[i]);
+            }
+            v = f;
+            depth = most;
+            rowMax = new float[h];
+            for (int y = 0; y < h; y++) {
+                float r = -1;
+                for (int x = 0; x < w; x++) {
+                    r = Math.max(r, f[y * w + x]);
+                }
+                rowMax[y] = r;
+            }
+        }
+
+        /** 1D squared distance transform (Felzenszwalb and Huttenlocher) */
+        private static void edt(float[] f, int n, float[] d, int[] v, float[] z) {
+            int k = 0;
+            v[0] = 0;
+            z[0] = Float.NEGATIVE_INFINITY;
+            z[1] = Float.POSITIVE_INFINITY;
+            for (int q = 1; q < n; q++) {
+                float s;
+                while (true) {
+                    int p = v[k];
+                    s = ((f[q] + q * q) - (f[p] + p * p)) / (2f * q - 2f * p);
+                    if (s <= z[k] && k > 0) {
+                        k--;
+                    } else {
+                        break;
+                    }
+                }
+                if (s <= z[k]) {   // k == 0 and the new parabola wins everywhere
+                    v[0] = q;
+                    z[1] = Float.POSITIVE_INFINITY;
+                    continue;
+                }
+                k++;
+                v[k] = q;
+                z[k] = s;
+                z[k + 1] = Float.POSITIVE_INFINITY;
+            }
+            k = 0;
+            for (int q = 0; q < n; q++) {
+                while (z[k + 1] < q) {
+                    k++;
+                }
+                int p = v[k];
+                d[q] = (q - p) * (q - p) + f[p];
+            }
+        }
+
+        /** Where an edge's crossing of the level lies: horizontal edge (i,j)-(i+1,j) or vertical (i,j)-(i,j+1) */
+        private void point(int e, float level, float[] xy) {
+            int c = e >> 1, i = c % w, j = c / w;
+            boolean vert = (e & 1) != 0;
+            float a = v[c], b = vert ? v[c + w] : v[c + 1];
+            float t = b == a ? 0.5f : Math.max(0, Math.min(1, (level - a) / (b - a)));
+            xy[0] = (float) (ox + (i + 0.5f + (vert ? 0 : t)) * cell);
+            xy[1] = (float) (oy + (j + 0.5f + (vert ? t : 0)) * cell);
+        }
+
+        /**
+         * The outline of everything at least level deep, as closed paths (even-odd: holes come out as
+         * holes). Empty past the deepest point.
+         */
+        public GeneralPath contour(float level) {
+            GeneralPath g = new GeneralPath(Path2D.WIND_EVEN_ODD);
+            contour(level, g);
+            return g;
+        }
+
+        void contour(float level, GeneralPath g) {
+            if (next == null) {
+                next = new int[w * h * 2];
+                Arrays.fill(next, -1);
+            }
+            int[] ce = new int[4];
+            boolean[] cin = new boolean[4];
+            int[] cross = new int[4];
+            boolean[] entry = new boolean[4];
+            int any = 0;
+            for (int j = 0; j < h - 1; j++) {
+                if (rowMax[j] < level && rowMax[j + 1] < level) {
+                    continue;
+                }
+                for (int i = 0; i < w - 1; i++) {
+                    int c0 = j * w + i;
+                    boolean b0 = v[c0] >= level, b1 = v[c0 + 1] >= level, b2 = v[c0 + w + 1] >= level, b3 = v[c0 + w] >= level;
+                    if (b0 == b1 && b1 == b2 && b2 == b3) {
+                        continue;
+                    }
+                    // the cell's edges clockwise: top, right, bottom (right to left), left (bottom to top)
+                    ce[0] = c0 * 2;
+                    ce[1] = (c0 + 1) * 2 + 1;
+                    ce[2] = (c0 + w) * 2;
+                    ce[3] = c0 * 2 + 1;
+                    cin[0] = b0;
+                    cin[1] = b1;
+                    cin[2] = b2;
+                    cin[3] = b3;
+                    int nc = 0;
+                    for (int q = 0; q < 4; q++) {
+                        boolean from = cin[q], to = cin[(q + 1) % 4];
+                        if (from != to) {
+                            cross[nc] = ce[q];
+                            entry[nc] = to;   // outside to inside going clockwise
+                            nc++;
+                        }
+                    }
+                    boolean centre = (v[c0] + v[c0 + 1] + v[c0 + w + 1] + v[c0 + w]) / 4 >= level;
+                    for (int q = 0; q < nc; q++) {
+                        if (entry[q]) {
+                            // a saddle joins the inside corners when the middle is inside
+                            int x = nc == 2 ? (q + 1) % 2 : centre ? (q + nc - 1) % nc : (q + 1) % nc;
+                            next[cross[q]] = cross[x];
+                            if (any == used.length) {
+                                used = Arrays.copyOf(used, any * 2);
+                            }
+                            used[any++] = cross[q];
+                        }
+                    }
+                }
+            }
+            if (any == 0) {
+                return;
+            }
+            float[] xy = new float[2];
+            float tol = 0.2f;
+            for (int u = 0; u < any; u++) {
+                int s = used[u];
+                if (next[s] < 0) {
+                    continue;
+                }
+                // follow the loop, dropping points that sit on the line between their neighbours
+                point(s, level, xy);
+                float sx = xy[0], sy = xy[1], kx = sx, ky = sy;
+                g.moveTo(sx, sy);
+                int e = next[s];
+                next[s] = -1;
+                float px = Float.NaN, py = 0;
+                int count = 0;
+                while (e >= 0) {
+                    point(e, level, xy);
+                    if (!Float.isNaN(px)) {
+                        double dx = xy[0] - kx, dy = xy[1] - ky, len = Math.hypot(dx, dy);
+                        double off = len < 1e-6 ? 0 : Math.abs((px - kx) * dy - (py - ky) * dx) / len;
+                        if (off > tol || count > 24) {
+                            g.lineTo(px, py);
+                            kx = px;
+                            ky = py;
+                            count = 0;
+                        }
+                    }
+                    px = xy[0];
+                    py = xy[1];
+                    count++;
+                    int n = next[e];
+                    next[e] = -1;
+                    e = n;
+                }
+                if (!Float.isNaN(px)) {
+                    g.lineTo(px, py);
+                }
+                g.closePath();
+            }
+        }
+    }
+
+    /** The depths of a region (null for nothing) */
+    public static Depths depths(Area a) {
+        return a == null || a.isEmpty() ? null : new Depths(a);
+    }
+
+    /** How deep a region is: the most it can be pulled in before nothing is left. */
+    public static float depth(Area a) {
+        Depths d = depths(a);
+        return d == null ? 0 : d.depth;
+    }
+
+    /** The region pulled in by r from every edge (a true inset). A new Area; r of 0 or less gives a copy. */
+    public static Area inset(Area a, float r) {
+        if (r <= 0 || a.isEmpty()) {
+            return (Area) a.clone();
+        }
+        return new Area(new Depths(a).contour(r));
+    }
+
+    /**
+     * The region cut into rings that follow its outline, from the edge (0) to the middle (the last,
+     * all that is left at that depth), each an even depth thick: up to steps of them, fewer where the
+     * region is too thin for that many to show. Each ring reaches overlap px under the next one in,
+     * so drawn in order they meet without a hairline. The outer edge is the region's own outline.
+     */
+    public static GeneralPath[] rings(Area a, int steps, float overlap) {
+        steps = Math.max(1, steps);
+        if (a == null || a.isEmpty()) {
+            return new GeneralPath[steps];
+        }
+        if (steps == 1) {
+            return new GeneralPath[] {new GeneralPath(a)};
+        }
+        return rings(a, new Depths(a), steps, overlap);
+    }
+
+    /** rings from depths already worked out */
+    public static GeneralPath[] rings(Area a, Depths ds, int steps, float overlap) {
+        steps = Math.max(1, Math.min(steps, (int) (ds.depth / Math.max(1f, ds.cell))));
+        GeneralPath[] out = new GeneralPath[steps];
+        float d = ds.depth / steps;
+        for (int k = 0; k < steps; k++) {
+            GeneralPath g = new GeneralPath(Path2D.WIND_EVEN_ODD);
+            if (k == 0) {
+                g.append(a.getPathIterator(null), false);
+            } else {
+                ds.contour(k * d, g);
+            }
+            if (k < steps - 1) {
+                ds.contour((k + 1) * d + overlap, g);
+            }
+            out[k] = g;
+        }
+        return out;
+    }
+
     /** The area inside a region (sum of its outlines' areas). */
     public static double size(Area a) {
         double total = 0;
