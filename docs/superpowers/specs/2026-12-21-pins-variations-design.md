@@ -1,6 +1,6 @@
 # Brush Lab: pins and variations
 
-Status: draft for Jacob's review (2026-12-21). Nothing built yet.
+Status: approved by Jacob (2026-12-21).
 
 ## Intent
 
@@ -130,11 +130,10 @@ every variation.
   pen-up; Hold queues and applies the last waiting switch; Turn presets into variations keeps pads
   working.
 
-## Open for Jacob
+## Decided with Jacob
 
-1. When you move a pinned knob, should **live strokes** follow it (like Reaction does), or only the
-   next strokes? The design says next strokes only.
-2. Should **Hold** also hold a Scene's colours, or only the brush and variation (as written)?
+1. A pinned knob changes the **next strokes only**; live strokes on the canvas keep their values.
+2. **Hold** holds the brush and variation only; a Scene's colours, Motion and the rest still apply.
 
 ## Left to the builder
 
