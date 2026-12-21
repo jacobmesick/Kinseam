@@ -220,7 +220,14 @@ The [README](../README.md#what-kinseam-adds-to-alchemy) describes every one, and
   right-click it to **Rename**, **Delete**, save over it or learn a MIDI pad, and **+ Save as
   preset...** keeps the brush's settings now. The small arrow opens another brush's presets
   without changing brush. Typing in the search box never sets off a shortcut; **Escape** clears
-  it and **Enter** keeps it, and both give the keys back to the canvas.
+  it and **Enter** keeps it, and both give the keys back to the canvas. Your Brush Lab brushes
+  also list their **variations** (a small diamond; gold on the one drawing) and offer **+ Save as
+  variation...** instead of Save as preset (see *Pins and variations* below).
+- **Hold** (the **Hold** button at the top of the brush list, or **Shift+H**): while it is on,
+  brush and variation changes from Scenes and Songs wait. The rest of a Scene (colours, Motion,
+  affects) still changes. A gold ring on the button means a change is waiting; let go of Hold and
+  it happens. Even without Hold, a brush change from a Scene or Song never cuts a stroke: it waits
+  until you lift the pen. Right-click Hold to learn a MIDI pad for it.
 - **Choosing:** click a brush in the brush list, press its number key (**1** to **0**, then
   **Alt+1** and so on; see **Settings > Keyboard Shortcuts...**), or right-click the **Create**
   button for a list.
@@ -307,6 +314,40 @@ If one has the same name as a brush that comes with Kinseam, the built-in brush 
   your version; **Delete** brings the original back.
 - On the brush itself, **Size** scales the whole brush and **Reaction** turns all its Live wires
   up or down (0 holds every stroke still). Both work with MIDI, Modulation, presets and Scenes.
+
+#### Pins and variations
+
+**Pins** put the settings you reach for on the toolbar. In the Brush Lab window, right-click a
+setting's name and choose **Pin to the toolbar** (up to 8). They show on the Brush Lab brush's
+toolbar as sliders named after the setting (*Width*, *L2 Size* when the brush has more than one
+layer): pins 1 to 4 always, 5 to 8 behind **More pins**. The pinned settings also show in a row
+under the Lab's top bar, where **<** and **>** reorder them and **x** unpins. Moving a pin changes
+the strokes you draw **next**; strokes already on the canvas keep their look (Reaction still moves
+every Live stroke). Pins are ordinary toolbar sliders, so MIDI learn, Modulation, presets, Scenes
+and Songs all work on them. Every brush that comes with Kinseam has two to four pins already.
+
+**Variations** are named versions of one brush: an *Up tempo* and a *Smooth jazz* of the same
+ribbon, say. A variation keeps only what it changes from the brush (its **Base**): settings,
+colours, gradients, alternates, textures, shapes, styles, wires, pins, Fill and toolbar values. It
+never adds, removes or changes layers; do that in Base and every variation follows.
+
+- **In the Brush Lab window**, the **Variation** list in the top bar picks Base or a variation to
+  edit, and offers **New variation...** (starts from what the Lab shows), **Rename variation...**
+  and **Delete variation**. A setting the variation changes has a **gold dot**; right-click its
+  name and choose **Use the base value** to drop the change. Layer buttons are greyed out in a
+  variation.
+- **On the toolbar**, the Brush Lab brush gets a **Variation** list (once the brush has one).
+  Switching resets any pin you moved to the variation's value.
+- **In the brush list**, click a variation to draw it, right-click it to **Rename**, **Save current
+  settings here**, **Learn MIDI pad...** or **Delete**. **+ Save as variation...** keeps how the
+  brush draws now (its toolbar values and any pin you moved) as a new variation. A brush that has
+  presets offers **Turn presets into variations** (right-click the brush): after you say yes, each
+  preset becomes a variation of the same name with its toolbar values, and its MIDI pad moves to
+  the variation. The presets stay.
+- Scenes and Songs remember the variation like any other toolbar setting, and Claude can pick one
+  with *select_brush*.
+- The brush file keeps its variations as extra lines (`[Up tempo] L1.width = 20`); a Kinseam
+  without variations opens the file as its base.
 
 **Swath** (built in) draws the music as you draw: a band of bars that is small and in your first
 colour where the music is quiet, and big and in your second colour where it is loud, with a
@@ -588,6 +629,7 @@ Shortcuts...** (the **MIDI** tab there lists your MIDI mappings).
 | Shift+Tab | Show or hide the colour bar |
 | K | Open or close the Brushes panel (Preview, Stroke, Properties) |
 | L | Show or hide the brush list |
+| Shift+H | Hold: brush and variation changes from Scenes and Songs wait |
 | 1 ... 0, Alt+1 ... | Pick a brush |
 | Ctrl+1 ... | Turn an Affect on or off |
 | S | Style: outline or filled |

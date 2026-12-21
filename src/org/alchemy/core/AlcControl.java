@@ -285,13 +285,15 @@ public final class AlcControl {
         } else if (tool.equals("select_brush")) {
             // Kinseam: a brush by its exact name (a recipe brush too), else the closest module name
             AlcBrushEntries.Entry e = AlcBrushEntries.find(str(a, "name", null));
+            String v = str(a, "variation", null);
             if (e != null && e.isRecipe()) {
                 AlcBrushEntries.select(e);
-                return text("Brush: " + e.name() + " (a Brush Lab brush)");
+                return text("Brush: " + e.name() + " (a Brush Lab brush)" + variation(v));
             }
             int i = find(Alchemy.plugins.creates, str(a, "name", null), "brush");
             Alchemy.toolBar.selectCreate(i);
-            return text("Brush: " + Alchemy.plugins.creates[i].getName());
+            return text("Brush: " + Alchemy.plugins.creates[i].getName()
+                    + (AlcBrushEntries.LAB.equals(Alchemy.plugins.creates[i].getName()) ? variation(v) : ""));
         } else if (tool.equals("set_affect")) {
             int i = find(Alchemy.plugins.affects, str(a, "name", null), "affect");
             boolean on = bool(a, "on", true);
@@ -612,6 +614,19 @@ public final class AlcControl {
 
     static double round(double v) {
         return Math.round(v * 100) / 100.0;
+    }
+
+    /** select_brush's variation for the Brush Lab brush now in use: what it draws, as text */
+    private static String variation(String v) {
+        if (v == null) {
+            return "";
+        }
+        if (!"base".equalsIgnoreCase(v.trim()) && !AlcRecipes.variationNames(AlcRecipes.current()).contains(v.trim())) {
+            throw new IllegalArgumentException("No variation " + v + " - " + AlcRecipes.current() + " has: Base"
+                    + (AlcRecipes.variationNames(AlcRecipes.current()).isEmpty() ? "" : ", " + String.join(", ", AlcRecipes.variationNames(AlcRecipes.current()))));
+        }
+        AlcRecipes.setVariation(v.trim());
+        return ", variation " + (AlcRecipes.variation().length() == 0 ? "Base" : AlcRecipes.variation());
     }
 
     static Map<String, Object> brushes() {

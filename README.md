@@ -155,8 +155,12 @@ computer can connect. The installer sets it up for Claude Desktop. See [MCP.md](
     closed; a tap in open space or on a line does nothing). Ribbons paint the area itself, with a
     gradient across it for the along and across colour rules; lines, dots and stamps are laid in rows
     (**Rows** apart, at the **Fill angle**) and trimmed exactly at the edge. Fills are vector shapes and
-    one Undo step. **Steps** (6-32) sets how many colour steps gradients get (Recipe, Size, Reaction,
-    Fill, Fill angle, Rows, Gap, Outline, Steps)
+    one Undo step. **Steps** (6-32) sets how many colour steps gradients get. **Pins** put up to 8 of a
+    brush's settings on the toolbar (they change the next strokes), and **variations** keep named versions
+    of one brush (an *Up tempo* and a *Smooth jazz*) that you switch from the toolbar, the brush list, a
+    MIDI pad, a Scene or a Song; **Hold** (Shift+H) keeps the brush while Scenes and Songs play, and a
+    brush change never cuts a stroke (Recipe, Variation, Size, Reaction, Pin 1-8, Fill, Fill angle, Rows,
+    Gap, Outline, Steps)
   - **Harmonic Lattice**: the stroke lays down a lattice of points (Triangles or Squares) joined by
     strings, and every string vibrates in a standing wave pinned at its ends. The note being played picks
     the harmonic - a low note bows each string once, a high note makes several humps (with no clear note

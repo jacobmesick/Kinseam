@@ -40,8 +40,10 @@ public final class McpTools {
         tool("list_brushes", "List brushes and affects", true, false,
                 "Every brush (Create) and affect (modifier) Kinseam has, with which brush is selected and which affects are on.", null);
         tool("select_brush", "Select a brush", false, false,
-                "Switch to a brush by name (case doesn't matter, partial names work, e.g. \"inch\" for Inchworm).",
-                "{\"name\":{\"type\":\"string\",\"description\":\"Brush name\"}}", "name");
+                "Switch to a brush by name (case doesn't matter, partial names work, e.g. \"inch\" for Inchworm). "
+                + "variation: for a Brush Lab brush, which of its variations to draw (Base or left out: its base).",
+                "{\"name\":{\"type\":\"string\",\"description\":\"Brush name\"},"
+                + "\"variation\":{\"type\":\"string\",\"description\":\"A Brush Lab brush's variation (Base: its base)\"}}", "name");
         tool("set_affect", "Turn an affect on or off", false, false,
                 "Turn an affect (Mirror, Repeat, Displace, Gradient, Chromatic Aberration, Living Pulse...) on or off. Affects change the strokes of every brush.",
                 "{\"name\":{\"type\":\"string\"},\"on\":{\"type\":\"boolean\"}}", "name", "on");
@@ -174,6 +176,9 @@ public final class McpTools {
                 + "Ln.style = fill|outline|both|sketch (shape); Ln.texture = <file in textures/grain, or fill/<Texture Fill picture>> (a greyscale grain pinned to the canvas); "
                 + "Ln.grain = 10..400 (grain size %); Ln.strength = 0..100; Ln.movex|movey = -400..400 (px the layer is moved; wire it Live to sway with the music); Ln.grainx|grainy = -400..400 (px the texture slides inside the layer, which stays put); "
                 + "Ln.colour = mine|second|across|along|spectrum|palette:<name> (mine = Primary, second = Secondary; primary/secondary also read); Ln.gradient = (empty: Primary + Secondary)|two:#rrggbb,#rrggbb (two colours of the brush's own)|<palette name>; Ln.shape = star|circle|triangle|diamond|spark|file:<shapes file> (stamps); "
+                + "pins = <setting>, <setting>... (up to 8 settings shown on the toolbar as Pin 1..8; they change the strokes drawn next); "
+                + "toolbar.size|reaction|steps|angle|rows|gap|outline = n (toolbar values the brush brings); "
+                + "variation = <Name> then [<Name>] <key> = <value> lines (a named variation: only what it changes from the base; switch with select_brush variation or the toolbar's Variation list); "
                 + "Ln.width|count|gap|spacing|size|scatter|spin|opacity = n; wire = <setting> <- <source>, <straight|ease in|ease out|smooth|step|invert>, <from> .. <to>, <ink|live>[, decay <ms>] "
                 + "(four wires per setting; the wire multiplies the setting by from..to as the source goes 0..1). Sources: Pressure, Speed, Tilt, Along, "
                 + "Beat, Level, Bass, Kick, Snare, Hat, Highs, Bright, Change, Wave 1 beat, Wave 1 bar, Wave 4 bars, Wave 16 bars, Build, Drop, Breakdown, Age, Random, Noise, Kick random, Beat random, Snare random, Hat random, Bar random (a new random amount per mark on each hit).",

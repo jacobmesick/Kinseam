@@ -1019,3 +1019,24 @@ lines and marks treat it as across. While the pen is down a shape shows its firs
 cut at pen-up and kept per layer in the Stroke, cut again when the outline changes (at most every
 150 ms for a moving one). Gradient start holds the outer rings. Tests: FollowShapeCheck, RecipeCheck,
 LabWindowCheck, `tools/tests/labcolours.sh`.
+
+## Brush Lab: pins, variations and Hold (2026-12-21)
+
+Spec `docs/superpowers/specs/2026-12-21-pins-variations-design.md`, plan `docs/superpowers/plans/2026-12-21-pins-variations.md`.
+The brush file (`AlcRecipe`) keeps `pins = a, b` (up to 8 setting keys, dropped if the setting goes),
+`toolbar.<size|reaction|steps|angle|rows|gap|outline> = n`, and variations: `variation = Name` then
+`[Name] key = value` lines holding only what differs from the base (an old reader skips the bracketed
+lines and sees the base). `resolve(name)` applies them; `diff(base, edited)` makes them; layer moves and
+removals renumber pins and variation keys. Variations never change layers. `AlcRecipes.variation()` is the
+one in use ("" = base; reset on a brush change); the Lab's unsaved copy draws only while the toolbar is
+on the variation it edits. The Brush Lab toolbar has a **Variation** list and fixed sliders **Pin 1..8**
+(0..100 along the setting's range; `AlcSubSlider.setLabel` shows the setting's name while the title stays
+"Pin N" for MIDI, presets, Scenes and Songs). A moved pin lives in BrushLab's `pinLive` and goes into new
+strokes only; a new brush or variation clears it. Brush list: VARIATION rows, Save as variation
+(variation overrides + toolbar values + moved pins), MIDI key `variation:<brush>/<name>`, Turn presets into
+variations (pads move; presets stay; only pads name presets). `AlcHold`: brush changes from Scenes
+(the brush and its own values, as one change) and Songs (`B`, and brush-module `K` while Hold is on or a
+change waits) queue while the pen is down (run at pen-up from `AlcCanvas.mouseReleased`) or while Hold
+is on (run in order when let go). Hold button in the brush list header (MIDI "Toolbar/Hold"), Shift+H,
+MCP `hold`. Built-ins come with 2-4 pins. Tests: RecipeCheck, LabMathCheck, LabWindowCheck,
+BrushListCheck, HoldCheck, `tools/tests/pinsvariations.sh`.

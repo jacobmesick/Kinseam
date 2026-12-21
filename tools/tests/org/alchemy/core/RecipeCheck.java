@@ -27,6 +27,17 @@ public class RecipeCheck {
             AlcRecipe r = AlcRecipes.get(n);
             need(r != null && r.write().equals(AlcRecipe.parse(r.write()).write()), n + " round-trips");
         }
+        for (String n : names) {
+            if (!AlcRecipes.isBuiltIn(n)) {
+                continue;
+            }
+            AlcRecipe r = AlcRecipes.get(n);
+            boolean all = r.pins.size() >= 2 && r.pins.size() <= 4;
+            for (String k : r.pins) {
+                all &= r.isSetting(k);
+            }
+            need(all, n + " comes with 2-4 pins it has: " + r.pins);
+        }
 
         AlcRecipe r = AlcRecipe.parse("name = Test\n"
                 + "path.wave = 12\n"
