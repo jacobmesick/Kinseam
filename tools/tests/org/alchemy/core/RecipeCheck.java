@@ -385,6 +385,19 @@ public class RecipeCheck {
         need(rl.pins.contains("L2.size") && !rl.pins.contains("L3.size"), "a duplicate layer does not copy pins: " + rl.pins);
         AlcRecipe tbv = AlcRecipe.parse("name = TB\nlayer = ribbon\ntoolbar.size = 999\ntoolbar.bogus = 3\n");
         need(tbv.toolbar.get("size") == 300f && !tbv.toolbar.containsKey("bogus"), "toolbar values clamped, unknown ignored");
+        // layers switched off (the Lab's light bulb)
+        AlcRecipe lo = AlcRecipe.parse("name = LO\nlayer = ribbon\nlayer = dots\nL2.on = off\n");
+        need(lo.layers[0].on && !lo.layers[1].on, "a layer reads on unless it says L2.on = off");
+        need(lo.write().contains("L2.on = off") && !lo.write().contains("L1.on"), "an off layer is written, an on one is left out: " + lo.write());
+        need(!AlcRecipe.parse(lo.write()).layers[1].on && !lo.copy().layers[1].on, "it reads back and copies");
+        lo.setType(1, "stamps");
+        need(!lo.layers[1].on, "changing the layer's marks keeps it off");
+        lo.moveLayer(1, -1);
+        need(!lo.layers[0].on && lo.layers[1].on, "moving a layer takes its switch with it");
+        AlcRecipe lv = AlcRecipe.parse("name = LV\nlayer = ribbon\nlayer = dots\nL2.on = off\nvariation = Up\n[Up] L2.on = on\n");
+        need(!lv.layers[1].on && lv.resolve("Up").layers[1].on, "a variation can switch a layer on (or off)");
+        AlcRecipe both = AlcRecipe.parse(lv.write());
+        need("on".equals(both.variation("Up").over.get("L2.on")), "the variation keeps it: " + both.variation("Up").over);
         System.out.println(fails == 0 ? "RecipeCheck OK" : "RecipeCheck FAILED " + fails);
         System.exit(fails == 0 ? 0 : 1);
     }

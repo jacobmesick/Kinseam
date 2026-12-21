@@ -149,6 +149,8 @@ public final class AlcRecipe {
 
         /** shape layers: one of STYLES */
         public String style = "fill";
+        /** false: the layer draws nothing (the Lab's light bulb; "L2.on = off" in the file, a variation can change it) */
+        public boolean on = true;
         /** a grain picture ("" none): a file in textures/grain, or fill/file from textures/fill */
         public String texture = "";
         final Map<String, Float> values = new LinkedHashMap<String, Float>();
@@ -173,6 +175,7 @@ public final class AlcRecipe {
             l.alts = alts;
             l.style = style;
             l.texture = texture;
+            l.on = on;
             l.values.clear();
             l.values.putAll(values);
             return l;
@@ -434,6 +437,7 @@ public final class AlcRecipe {
             m.put(p + "texture", l.texture);
             m.put(p + "shape", l.shape);
             m.put(p + "style", l.style);
+            m.put(p + "on", l.on ? "on" : "off");
             for (String k : keysFor(l.type)) {
                 m.put(p + k, num(get(p + k)));
             }
@@ -804,6 +808,7 @@ public final class AlcRecipe {
         l.alts = old.alts;
         l.style = old.style;
         l.texture = old.texture;
+        l.on = old.on;
         for (Map.Entry<String, Float> e : old.values.entrySet()) {
             if (indexOf(keysFor(type), e.getKey()) >= 0) {
                 l.values.put(e.getKey(), e.getValue());
@@ -829,6 +834,9 @@ public final class AlcRecipe {
             Layer l = layers[i];
             String p = "L" + (i + 1) + ".";
             b.append("layer = ").append(l.type).append('\n');
+            if (!l.on) {
+                b.append(p).append("on = off\n");
+            }
             b.append(p).append("colour = ").append(l.colour).append('\n');
             if ("stamps".equals(l.type)) {
                 b.append(p).append("shape = ").append(l.shape).append('\n');
@@ -898,6 +906,9 @@ public final class AlcRecipe {
         } else if (l >= 0 && l < r.layers.length && key.endsWith(".style")) {
             String st = value.toLowerCase(Locale.ROOT);
             r.layers[l].style = indexOf(STYLES, st) >= 0 ? st : "fill";
+        } else if (l >= 0 && l < r.layers.length && key.endsWith(".on")) {
+            String o = value.trim().toLowerCase(Locale.ROOT);
+            r.layers[l].on = !("off".equals(o) || "0".equals(o) || "false".equals(o));
         } else if (l >= 0 && l < r.layers.length && key.endsWith(".texture")) {
             r.layers[l].texture = value.length() > 200 || value.indexOf('\0') >= 0 ? "" : value;
         } else if (l >= 0 && l < r.layers.length && key.endsWith(".shape")) {

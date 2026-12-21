@@ -144,8 +144,17 @@ public class LabWindowCheck {
         w.selectItem("Layer 2");
         w.clickLayerButton("Remove layer");
         need(w.working().layers.length == 2 && w.hasItem("Layer 2: dots"), "back to two layers");
+        // the light bulb: a layer off draws nothing, is saved, and its row says so
+        need(w.layerOn(1), "layers start on");
+        w.clickBulb(1);
+        need(!w.working().layers[1].on && w.getTitle().endsWith("*"), "clicking the bulb switches the layer off (unsaved)");
+        need(w.rows().get(1).contains("(off)"), "its row says it is off: " + w.rows());
+        w.clickBulb(1);
+        need(w.working().layers[1].on && !w.rows().get(1).contains("(off)"), "clicking again switches it back on");
+        w.clickBulb(1);
         w.working().name = "Test Lab";
         w.save();
+        need(!AlcRecipes.get("Test Lab").layers[1].on, "an off layer saves with the brush");
         File f = new File(dir, "Test Lab.brush");
         need(f.isFile(), "saved to the Brushes folder");
         AlcRecipe back = AlcRecipes.get("Test Lab");

@@ -991,6 +991,9 @@ public class BrushLab extends AlcModule implements AlcConstants {
         int cost = 0;
         for (int li = 0; li < r.layers.length; li++) {
             AlcRecipe.Layer l = r.layers[li];
+            if (!l.on) {
+                continue;   // switched off (the Lab's light bulb): draws nothing
+            }
             String pre = "L" + (li + 1) + ".";
             List<Color> gs = s.stops.get(li);
             float gst = gradStart(s, pre, s.n / 2, 0, 0.5f, now);   // Gradient start, hold then blend
@@ -1147,6 +1150,9 @@ public class BrushLab extends AlcModule implements AlcConstants {
         int cost = 0;
         for (int li = 0; li < r.layers.length; li++) {
             AlcRecipe.Layer l = r.layers[li];
+            if (!l.on) {
+                continue;   // switched off (the Lab's light bulb): draws nothing
+            }
             String pre = "L" + (li + 1) + ".";
             List<Color> gs = s.stops.get(li);
             float gst = gradStart(s, pre, s.n / 2, 0, 0.5f, now);   // Gradient start, hold then blend

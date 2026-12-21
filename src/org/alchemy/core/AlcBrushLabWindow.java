@@ -288,6 +288,39 @@ public final class AlcBrushLabWindow extends JDialog {
                 }
             }
         });
+        // a light bulb on each layer row: click it to switch the layer off or on (saved with the brush)
+        itemList.setCellRenderer(new javax.swing.DefaultListCellRenderer() {
+
+            @Override
+            public Component getListCellRendererComponent(JList list, Object value, int index, boolean sel, boolean focus) {
+                JLabel c = (JLabel) super.getListCellRendererComponent(list, value, index, sel, focus);
+                int li = w == null ? -1 : layerAt(index);
+                if (li >= 0) {
+                    boolean on = w.layers[li].on;
+                    c.setIcon(new Bulb(on));
+                    c.setIconTextGap(4);
+                    if (!on && !sel) {
+                        c.setForeground(AlcTheme.textDim());
+                    }
+                    c.setToolTipText(on ? "Click the bulb to switch this layer off" : "This layer is off: click the bulb to switch it on");
+                } else {
+                    c.setIcon(null);
+                    c.setToolTipText(null);
+                }
+                return c;
+            }
+        });
+        itemList.addMouseListener(new java.awt.event.MouseAdapter() {
+
+            @Override
+            public void mousePressed(java.awt.event.MouseEvent e) {
+                int row = itemList.locationToIndex(e.getPoint());
+                java.awt.Rectangle b = row < 0 ? null : itemList.getCellBounds(row, row);
+                if (b != null && b.contains(e.getPoint()) && e.getX() - b.x < BULB + 6 && layerAt(row) >= 0) {
+                    toggleLayer(layerAt(row));
+                }
+            }
+        });
         JScrollPane itemScroll = new JScrollPane(itemList);
         itemScroll.setPreferredSize(new Dimension(150, 200));
         addLayer = button("Add layer", "Another layer of marks on the same stroke (four at most)", new Runnable() {
@@ -855,11 +888,71 @@ public final class AlcBrushLabWindow extends JDialog {
         return row < 1 || row > w.layers.length ? -1 : w.layers.length - row;
     }
 
-    /** a layer's row: its number (1 = drawn first, at the bottom), its marks and its colour */
+    /** a layer's row: its number (1 = drawn first, at the bottom), its marks and its colour (and "(off)") */
     private String layerLabel(int i) {
         AlcRecipe.Layer l = w.layers[i];
         String c = l.colour.startsWith("palette:") ? "palette " + l.colour.substring(8) : colourLabel(l.colour);
-        return "Layer " + (i + 1) + ": " + l.type + ", " + c;
+        return "Layer " + (i + 1) + ": " + l.type + ", " + c + (l.on ? "" : " (off)");
+    }
+
+    /** the light bulb: switch a layer off or on (the next strokes; saved with the brush, or the variation) */
+    private void toggleLayer(int i) {
+        if (w == null || i < 0 || i >= w.layers.length) {
+            return;
+        }
+        w.layers[i].on = !w.layers[i].on;
+        changed();
+        itemList.repaint();
+    }
+
+    /** is a layer on (for tests) */
+    boolean layerOn(int i) {
+        return w.layers[i].on;
+    }
+
+    /** clicks a layer's light bulb (for tests) */
+    void clickBulb(int i) {
+        toggleLayer(i);
+    }
+
+    private static final int BULB = 14;
+
+    /** a small light bulb: lit (gold) when the layer is on, an outline when it is off */
+    private static final class Bulb implements javax.swing.Icon {
+
+        private final boolean on;
+
+        Bulb(boolean on) {
+            this.on = on;
+        }
+
+        public int getIconWidth() {
+            return BULB;
+        }
+
+        public int getIconHeight() {
+            return BULB;
+        }
+
+        public void paintIcon(Component c, java.awt.Graphics g, int x, int y) {
+            java.awt.Graphics2D g2 = (java.awt.Graphics2D) g.create();
+            g2.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING, java.awt.RenderingHints.VALUE_ANTIALIAS_ON);
+            g2.translate(x, y);
+            java.awt.geom.Ellipse2D glass = new java.awt.geom.Ellipse2D.Float(2.5f, 0.5f, 9, 9);
+            if (on) {
+                g2.setColor(new Color(255, 200, 60, 70));
+                g2.fill(new java.awt.geom.Ellipse2D.Float(0.5f, -1.5f, 13, 13));   // the glow
+                g2.setColor(AlcTheme.accent());
+                g2.fill(glass);
+            } else {
+                g2.setColor(AlcTheme.textDim());
+                g2.setStroke(new java.awt.BasicStroke(1.2f));
+                g2.draw(glass);
+            }
+            g2.setColor(on ? AlcTheme.accent().darker() : AlcTheme.textDim());
+            g2.fillRect(5, 10, 4, 3);   // the base
+            g2.dispose();
+        }
     }
 
     /** a layer's colour or marks changed: its row says so (without moving the selection) */
