@@ -109,6 +109,11 @@ public class LabWindowCheck {
         w.choose("Gradient", "Two colours");
         need("two:#ff0080,#00aa00".equals(w.working().layers[0].gradient), "Two colours starts from the alternates: " + w.working().layers[0].gradient);
         w.choose("Gradient", "Primary + Secondary");
+        w.choose("Colour", "inward");
+        need("40".equals(w.sliderValueText("L1.gradstart")) && "Follow shape".equals(AlcBrushLabWindow.colourLabel("inward")),
+                "Follow shape keeps Gradient start: " + w.sliderValueText("L1.gradstart"));
+        need(w.selectedItem().endsWith("Follow shape"), "and its row says Follow shape: " + w.selectedItem());
+        w.choose("Gradient", "Primary + Secondary");
         w.choose("Colour", "mine");
         need(w.sliderValueText("L1.gradstart") == null && !w.hasSwatches(), "Primary: no squares, no Gradient start");
         // duplicate and move layers (the buttons under the list)

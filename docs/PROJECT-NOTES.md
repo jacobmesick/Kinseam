@@ -1004,3 +1004,18 @@ gradient migrate their pair into `alts` on load. `gradstart` (0..100, default 0,
 when set): "hold then blend" via `AlcLab.hold(t, start)` = 0 up to start, then (t - start) / (1 - start).
 Used for along and across: ribbon GradientPaint start point, Steps bands, mark slots, fill paints.
 Tests: RecipeCheck, LabMathCheck, LabWindowCheck, `tools/tests/labcolours.sh`.
+
+## Brush Lab: Follow shape (2026-12-21)
+
+Colour rule `inward` ("Follow shape"): rings that follow the outline from the edge (first colour) to the
+middle (last), each an even depth thick. `AlcAreaFill.Depths`: the region rasterised on a grid (cell =
+longest side / 480, 0.5..4 px), an exact Euclidean distance transform (Felzenszwalb), and marching-squares
+contours at each depth, traced into closed even-odd paths (near-collinear points dropped). Ring 0's outer
+edge is the region's own outline; each ring reaches 0.5 px under the next (0 with grain). Fewer rings
+than Steps where the shape is too thin (depth / cell). A pure Area inset (subtracting a round-capped
+stroke) was tried first: 4.6 s for 32 rings of a 400-point loop, and wide strokes left wrong insides; the
+distance map takes about 40 ms. Used by shape layers, ribbons (rings of the ribbon outline) and fills;
+lines and marks treat it as across. While the pen is down a shape shows its first colour; the rings are
+cut at pen-up and kept per layer in the Stroke, cut again when the outline changes (at most every
+150 ms for a moving one). Gradient start holds the outer rings. Tests: FollowShapeCheck, RecipeCheck,
+LabWindowCheck, `tools/tests/labcolours.sh`.

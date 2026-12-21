@@ -111,6 +111,9 @@ public class BrushLab extends AlcModule implements AlcConstants {
         float speed;
         /** the layer being laid out: its Gradient start, 0..1 (hold then blend) */
         float gst;
+        /** Follow shape rings per layer, the outline they were cut from, and when */
+        GeneralPath[][] rings;
+        long[] ringKey, ringAt;
         /** Ink wires on music: the value as each point was drawn */
         final Map<AlcRecipe.Wire, float[]> inked = new IdentityHashMap<AlcRecipe.Wire, float[]>();
         /** Live wires on music: their decaying value now */
@@ -690,7 +693,7 @@ public class BrushLab extends AlcModule implements AlcConstants {
             return l.alt(1, s.c2);
         } else if ("along".equals(c) || "random".equals(c)) {
             return AlcLab.gradient(g, t);
-        } else if ("across".equals(c)) {
+        } else if ("across".equals(c) || "inward".equals(c)) {
             return AlcLab.gradient(g, count <= 1 ? 0 : AlcLab.hold(Math.abs(2 * t - 1), s.gst));
         } else if ("spectrum".equals(c)) {
             return Color.getHSBColor(s.hue + t * 0.6f, 0.7f, 1f);
@@ -787,6 +790,11 @@ public class BrushLab extends AlcModule implements AlcConstants {
                                 java.util.Arrays.copyOfRange(half, a, b + 1));
                         cols[k] = AlcLab.gradient(gs, AlcLab.hold(k / (float) (nsteps - 1), gst));
                     }
+                } else if ("inward".equals(l.colour) && "ribbon".equals(l.type) && n > 2 && s != drawing) {
+                    // Follow shape: rings of the ribbon's own outline, edge to middle
+                    GeneralPath whole = new GeneralPath(GeneralPath.WIND_NON_ZERO, n * 2 + 2);
+                    AlcLab.ribbon(whole, px, py, n, half);
+                    used = ringPaint(s, li, whole, tex, gs, gst, paths, cols);
                 } else if ("ribbon".equals(l.type)) {
                     paths[0] = new GeneralPath(GeneralPath.WIND_NON_ZERO, n * 2 + 2);
                     AlcLab.ribbon(paths[0], px, py, n, half);
@@ -814,7 +822,7 @@ public class BrushLab extends AlcModule implements AlcConstants {
                 GeneralPath u = stamps ? unit(l.shape) : null;
                 boolean steps = !solid(l.colour);
                 used = steps ? nsteps : 1;
-                boolean alternate = "across".equals(l.colour);   // marks: your two colours in turn
+                boolean alternate = "across".equals(l.colour) || "inward".equals(l.colour);   // marks: your two colours in turn
                 boolean tint = "tint".equals(l.colour);           // marks: each where its Tint says
                 boolean random = "random".equals(l.colour);       // marks: each a random place on the gradient
                 for (int k = 0; k < used; k++) {
@@ -905,7 +913,10 @@ public class BrushLab extends AlcModule implements AlcConstants {
             GeneralPath edge = null;
             if ("shape".equals(l.type) && !"outline".equals(l.style) || "ribbon".equals(l.type)) {
                 float ga = across ? s.angle + 90 : s.angle;
-                if ((along || across) && (gs.size() > 2 || tex)) {
+                if ("inward".equals(l.colour)) {
+                    // Follow shape: rings of the region, edge to middle
+                    used = ringPaint(s, li, region, tex, gs, gst, paths, cols);
+                } else if ((along || across) && (gs.size() > 2 || tex)) {
                     // three or more colours: Steps bands across the region, each a colour of the gradient
                     used = nsteps;
                     float[] e = AlcAreaFill.extent(region, ga);
@@ -929,6 +940,7 @@ public class BrushLab extends AlcModule implements AlcConstants {
             if ("shape".equals(l.type) && ("outline".equals(l.style) || "both".equals(l.style))) {
                 edge = new GeneralPath(region);
             }
+            across |= "inward".equals(l.colour);   // lines and marks: like across
             if ("shape".equals(l.type) || "ribbon".equals(l.type)) {
                 // painted above
             } else if ("lines".equals(l.type)) {
@@ -1214,6 +1226,9 @@ public class BrushLab extends AlcModule implements AlcConstants {
     private int shapePaint(Stroke s, AlcRecipe.Layer l, int li, List<Color> gs, GeneralPath closed, float[] px, float[] py, int n,
             float angle, GeneralPath[] paths, Color[] cols, long now) {
         boolean along = "along".equals(l.colour), across = "across".equals(l.colour);
+        if ("inward".equals(l.colour) && n >= 3 && s != drawing) {
+            return ringPaint(s, li, closed, hasGrain(l), gs, s.gst, paths, cols);
+        }
         if ((along || across) && (gs.size() > 2 || hasGrain(l)) && n >= 3) {
             // bands cut straight from the points (no Area: it gets slow on long strokes that cross themselves)
             float ga = across ? angle + 90 : angle;
@@ -1236,6 +1251,49 @@ public class BrushLab extends AlcModule implements AlcConstants {
         return along || across ? -1 : 1;
     }
 
+    /**
+     * Follow shape: the outline cut into Steps rings from the edge to the middle, each a colour of
+     * the gradient (Gradient start holds the outer ones); the slots used. The rings are kept and
+     * cut again only when the outline changes (at most every 150 ms while it keeps moving).
+     */
+    private int ringPaint(Stroke s, int li, Shape outline, boolean tex, List<Color> gs, float gst, GeneralPath[] paths, Color[] cols) {
+        int layers = s.recipe.layers.length;
+        if (s.rings == null) {
+            s.rings = new GeneralPath[layers][];
+            s.ringKey = new long[layers];
+            s.ringAt = new long[layers];
+        }
+        long key = shapeKey(outline), t = System.currentTimeMillis();
+        GeneralPath[] rg = s.rings[li];
+        if (rg == null || key != s.ringKey[li] && t - s.ringAt[li] >= 150) {
+            Area a = outline instanceof Area ? (Area) outline : new Area(outline);
+            rg = AlcAreaFill.rings(a, s.steps, tex ? 0 : 0.5f);
+            s.rings[li] = rg;
+            s.ringKey[li] = key;
+            s.ringAt[li] = t;
+        }
+        int m = Math.min(rg.length, paths.length);
+        for (int k = 0; k < m; k++) {
+            paths[k] = rg[k];
+            cols[k] = AlcLab.gradient(gs, m < 2 ? 0 : AlcLab.hold(k / (float) (m - 1), gst));
+        }
+        return Math.max(1, m);
+    }
+
+    /** a cheap fingerprint of an outline's points */
+    private static long shapeKey(Shape g) {
+        long h = 1125899906842597L;
+        double[] c = new double[6];
+        for (java.awt.geom.PathIterator it = g.getPathIterator(null); !it.isDone(); it.next()) {
+            int type = it.currentSegment(c);
+            h = h * 31 + type;
+            for (int i = 0; i < 6; i++) {
+                h = h * 31 + Double.doubleToLongBits(c[i]);
+            }
+        }
+        return h;
+    }
+
     /** A shape layer's outline (Width wide) in its own slot, or nothing */
     private void outline(Stroke s, int idx, int li, GeneralPath edge, AlcRecipe.Layer l, List<Color> gs, String pre, int i,
             int alpha, GradientPaint grad, Grain gr, long now) {
@@ -1245,7 +1303,7 @@ public class BrushLab extends AlcModule implements AlcConstants {
         }
         Color c = "tint".equals(l.colour) ? AlcLab.gradient(gs, s.value(pre + "tint", i, 0, 0.5f, now) / 100f)
                 : "random".equals(l.colour) ? AlcLab.gradient(gs, (float) (hash(s.seed, 7 + li) + 1) / 2)   // the fill's colour
-                : "along".equals(l.colour) || "across".equals(l.colour) ? gs.get(0) : colour(s, l, gs, 0, 1);
+                : "along".equals(l.colour) || "across".equals(l.colour) || "inward".equals(l.colour) ? gs.get(0) : colour(s, l, gs, 0, 1);
         float w = Math.max(0.5f, s.value(pre + "width", i, 0, 0.5f, now));
         put(s, idx, edge, c, alpha, grad, gr);
         AlcShape a = s.shapes[idx];

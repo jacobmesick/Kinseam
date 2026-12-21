@@ -275,12 +275,17 @@ If one has the same name as a brush that comes with Kinseam, the built-in brush 
   to edge, or the two in turn), *along* (start to end), *spectrum*, a *palette*, *tint*, or
   **Colour alternate 1** / **Colour alternate 2**: the layer's own two colours (the same two squares
   as *Two colours*), drawn solid, so layers can use four colours between them.
+  **Follow shape** cuts a shape, ribbon or fill into rings that follow its outline, from the edge
+  (the first colour) to the middle (the last), each the same depth, so a C stays a C all the way in
+  and a shape that pinches splits into two middles. **Steps** on the toolbar sets how many rings (32
+  looks almost smooth). The rings are worked out when you lift the pen. On lines, dots and stamps it
+  works like *across*.
 - **Gradient** is the colours *across*, *along*, *tint* and *random* run through: **Primary +
   Secondary** (your two colours, as they are when you draw), **Two colours** (two of the brush's
   own, saved with it), or a palette from the Colour Palette window. With **Two colours**, two
   squares appear: click one for Kinseam's colour drop-down (the colours, the eye dropper and the
   full selector), or right-click it to copy in your Primary or Secondary colour.
-- **Gradient start** (0-100, shown for *across* and *along*) holds the first colour until that far
+- **Gradient start** (0-100, shown for *across*, *along* and *Follow shape*) holds the first colour until that far
   along, then blends to the last colour by the end: at 60 the first 60% is solid and the blend
   happens in the last 40%. Wire it (say Bass, Live) and the blend slides with the music.
 - **Tint** places the colour between your first colour (0) and your second colour (100). Wire
