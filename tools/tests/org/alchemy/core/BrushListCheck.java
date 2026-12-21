@@ -120,6 +120,13 @@ public class BrushListCheck {
         need(Integer.valueOf(61).equals(AlcMidiMap.get().getBinding("variation:Two Tone/Loud"))
                 && AlcMidiMap.get().getBinding("preset:Check Lab/Loud") == null, "the pad moves to the variation");
         need(java.util.prefs.Preferences.userRoot().nodeExists("org/alchemy/presets/Check Lab/Loud"), "the preset is kept");
+        AlcRecipe tuned = AlcRecipes.get("Two Tone");
+        tuned.variation("Loud").over.put("L1.width", "33");
+        AlcRecipes.save(tuned);
+        List<String> skipped = new ArrayList<String>();
+        need(AlcBrushList.presetsToVariations("Two Tone", "Check Lab", Arrays.asList("Loud"), skipped) == 0 && skipped.equals(Arrays.asList("Loud"))
+                && "33".equals(AlcRecipes.get("Two Tone").variation("Loud").over.get("L1.width")),
+                "turning presets again keeps a variation already of that name: " + skipped);
         AlcRecipes.setVariation("Loud");
         need(AlcBrushList.renameVariation("Two Tone", "Loud", "Louder") && "Louder".equals(AlcRecipes.variation())
                 && Integer.valueOf(61).equals(AlcMidiMap.get().getBinding("variation:Two Tone/Louder"))

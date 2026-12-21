@@ -739,6 +739,11 @@ final class AlcBrushList extends JPanel implements AlcConstants {
      * stay. How many were turned.
      */
     static int presetsToVariations(String brush, String module, List<String> presets) {
+        return presetsToVariations(brush, module, presets, new ArrayList<String>());
+    }
+
+    /** ... skipping (and listing in skipped) a preset whose name a variation has already or can't be a variation's */
+    static int presetsToVariations(String brush, String module, List<String> presets, List<String> skipped) {
         AlcRecipe r = AlcRecipes.get(brush);
         if (r == null) {
             return 0;
@@ -747,8 +752,10 @@ final class AlcBrushList extends JPanel implements AlcConstants {
         Map<String, String> turned = new LinkedHashMap<String, String>();
         for (String p : presets) {
             String n = AlcRecipe.cleanVariationName(p);
-            if (n != null && r.putVariation(n, liveOver(base, AlcPresets.values(module, p)))) {
+            if (n != null && r.variation(n) == null && r.putVariation(n, liveOver(base, AlcPresets.values(module, p)))) {
                 turned.put(p, n);
+            } else {
+                skipped.add(p);
             }
         }
         if (turned.isEmpty()) {
@@ -948,9 +955,15 @@ final class AlcBrushList extends JPanel implements AlcConstants {
                         if (JOptionPane.showConfirmDialog(Alchemy.window, "Make a variation of " + b.name + " from each of its "
                                 + b.presets.length + " presets?\nEach keeps the preset's name and toolbar values, and MIDI pads move to it. "
                                 + "The presets stay.", "Turn presets into variations", JOptionPane.OK_CANCEL_OPTION) == JOptionPane.OK_OPTION) {
-                            presetsToVariations(recipeOf(b), m.getName(), Arrays.asList(b.presets));
+                            List<String> skipped = new ArrayList<String>();
+                            int made = presetsToVariations(recipeOf(b), m.getName(), Arrays.asList(b.presets), skipped);
                             opened.add(b.name);
                             refresh();
+                            if (!skipped.isEmpty()) {
+                                JOptionPane.showMessageDialog(Alchemy.window, "Made " + made + " variation" + (made == 1 ? "" : "s")
+                                        + ". Left as presets (a variation already has the name, or it can't be a variation's name): "
+                                        + String.join(", ", skipped) + ".", "Turn presets into variations", JOptionPane.PLAIN_MESSAGE);
+                            }
                         }
                     }
                 }));

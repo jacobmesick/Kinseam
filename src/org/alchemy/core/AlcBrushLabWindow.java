@@ -767,12 +767,15 @@ public final class AlcBrushLabWindow extends JDialog {
                 AlcRecipes.save(b);
             } else {
                 if (b != null && b != w) {
-                    w.variations.clear();   // variations saved since (the brush list) stay
+                    // variations saved since (the brush list) stay, following any layer moved here
+                    b.relayerLike(w);
+                    w.variations.clear();
                     for (AlcRecipe.Variation v : b.variations) {
                         w.variations.add(v);
                     }
                 }
                 AlcRecipes.save(w);
+                w.savedNow();
             }
             AlcRecipes.setCurrent(w.name);
             AlcRecipes.setWorking(w);

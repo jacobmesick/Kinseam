@@ -537,6 +537,29 @@ public class BrushLab extends AlcModule implements AlcConstants {
         return v == Math.rint(v) ? Integer.toString((int) v) : String.format(java.util.Locale.ROOT, "%.2f", v);
     }
 
+    /** the toolbar values a brush or variation replaced, as they were before it (key: TOOLBAR_KEYS) */
+    private final Map<String, Integer> toolbarBefore = new HashMap<String, Integer>();
+
+    private AlcSubSlider toolbarSlider(String k) {
+        return "size".equals(k) ? sizeSlider : "reaction".equals(k) ? reactionSlider : "steps".equals(k) ? stepsSlider
+                : "angle".equals(k) ? angleSlider : "rows".equals(k) ? rowsSlider : "gap".equals(k) ? gapSlider : null;
+    }
+
+    private int toolbarValue(String k) {
+        AlcSubSlider sl = toolbarSlider(k);
+        return sl != null ? sl.getValue() : "outline".equals(k) && outline ? 1 : 0;
+    }
+
+    private void setToolbarValue(String k, int val) {
+        AlcSubSlider sl = toolbarSlider(k);
+        if (sl != null) {
+            sl.setValue(val);
+        } else if ("outline".equals(k)) {
+            outline = val != 0;
+            outlineButton.setSelected(outline);
+        }
+    }
+
     /** Pins 1-4 always (as many as the brush has), 5-8 while More pins is on */
     private void showPins() {
         int n = pinKeys.size();
@@ -593,16 +616,17 @@ public class BrushLab extends AlcModule implements AlcConstants {
                 }
             }
             if (fresh) {
-                for (Map.Entry<String, Float> e : r.toolbar.entrySet()) {
-                    int val = Math.round(e.getValue());
-                    String k = e.getKey();
-                    AlcSubSlider sl = "size".equals(k) ? sizeSlider : "reaction".equals(k) ? reactionSlider : "steps".equals(k) ? stepsSlider
-                            : "angle".equals(k) ? angleSlider : "rows".equals(k) ? rowsSlider : "gap".equals(k) ? gapSlider : null;
-                    if (sl != null) {
-                        sl.setValue(val);
-                    } else if ("outline".equals(k)) {
-                        outline = val != 0;
-                        outlineButton.setSelected(outline);
+                // the brush's toolbar values go on; a value the last brush or variation set and this one
+                // doesn't goes back to what it was before (so Base looks like Base)
+                for (String k : AlcRecipe.TOOLBAR_KEYS) {
+                    Float want = r.toolbar.get(k);
+                    if (want != null) {
+                        if (!toolbarBefore.containsKey(k)) {
+                            toolbarBefore.put(k, toolbarValue(k));
+                        }
+                        setToolbarValue(k, Math.round(want));
+                    } else if (toolbarBefore.containsKey(k)) {
+                        setToolbarValue(k, toolbarBefore.remove(k));
                     }
                 }
             }

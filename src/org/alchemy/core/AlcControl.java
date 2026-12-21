@@ -285,7 +285,7 @@ public final class AlcControl {
         } else if (tool.equals("select_brush")) {
             // Kinseam: a brush by its exact name (a recipe brush too), else the closest module name
             AlcBrushEntries.Entry e = AlcBrushEntries.find(str(a, "name", null));
-            String v = str(a, "variation", null);
+            String v = a.get("variation") == null ? null : String.valueOf(a.get("variation"));
             if (e != null && e.isRecipe()) {
                 AlcBrushEntries.select(e);
                 return text("Brush: " + e.name() + " (a Brush Lab brush)" + variation(v));

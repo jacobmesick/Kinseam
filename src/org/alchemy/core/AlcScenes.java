@@ -287,6 +287,8 @@ public final class AlcScenes {
     }
 
     private Scene target;
+    /** this recall's brush sliders don't glide (it began while a brush change had to wait): set them when it switches */
+    private boolean brushValuesSkipped;
     private final List<Glide> glides = new ArrayList<Glide>();
     private Color fromColor, fromSecond, fromBack;
     private int fromAlpha;
@@ -361,6 +363,7 @@ public final class AlcScenes {
         // (loading switches to them and back: not something for Songs to record)
         applying = true;
         boolean holding = AlcHold.wouldWait();   // the brush's own values wait with the brush: no glide
+        brushValuesSkipped = holding;
         try {
             if (!holding) {
                 AlcControl.ensureLoaded(s.brush);   // (waiting: picking it later loads it; no switch mid-stroke)
@@ -505,7 +508,7 @@ public final class AlcScenes {
         final AlcPlugins p = Alchemy.plugins;
         // Kinseam: the brush and its own values go together, and wait for pen-up and for Hold;
         // waiting, its sliders stop gliding and are set when it happens
-        final boolean waits = AlcHold.wouldWait();
+        final boolean waits = AlcHold.wouldWait() || brushValuesSkipped;
         if (waits) {
             for (java.util.Iterator<Glide> it = glides.iterator(); it.hasNext();) {
                 if (brushScope(it.next().key, s.brush)) {
@@ -513,7 +516,7 @@ public final class AlcScenes {
                 }
             }
         }
-        AlcHold.brushChange(new Runnable() {
+        AlcHold.brushChange("brush", new Runnable() {
 
             public void run() {
                 boolean was = applying;

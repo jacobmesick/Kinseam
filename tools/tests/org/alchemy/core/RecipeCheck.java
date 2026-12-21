@@ -107,6 +107,9 @@ public class RecipeCheck {
         need(!"Stale".equals(AlcRecipes.current()) && AlcRecipes.forDrawing() != null && !"Stale".equals(AlcRecipes.forDrawing().name),
                 "deleting the recipe in use falls back to another");
 
+        AlcRecipe fv = AlcRecipe.parse("name = FV\nlayer = ribbon\nvariation = Filled\n[Filled] fill = loop\n");
+        need("loop".equals(fv.resolve("Filled").fill) && "".equals(fv.resolve("").fill), "a variation's Fill is drawn: " + fv.resolve("Filled").fill);
+
         // the variation in use
         AlcRecipe vb = AlcRecipe.parse("name = Var Test\nlayer = ribbon\nL1.width = 30\nvariation = Thin\n[Thin] L1.width = 4\n");
         AlcRecipes.save(vb);

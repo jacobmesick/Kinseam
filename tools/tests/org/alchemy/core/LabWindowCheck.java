@@ -229,6 +229,16 @@ public class LabWindowCheck {
         need(AlcRecipes.get("PV Lab").variation("Hair") != null && "Hair".equals(w.variation()), "rename");
         w.deleteVariation();
         need(AlcRecipes.get("PV Lab").variations.isEmpty() && "".equals(w.variation()), "delete goes back to Base");
+        // removing a layer in Base, then saving: the variations follow the layers (final review #1)
+        AlcRecipe two = AlcRecipe.parse("name = PV Lab\nlayer = ribbon\nL1.width = 30\nlayer = dots\nL2.size = 5\n"
+                + "variation = Big\n[Big] L2.size = 20\n[Big] L1.width = 4\n");
+        AlcRecipes.save(two);
+        w.load("PV Lab");
+        w.working().removeLayer(0);
+        w.save();
+        AlcRecipe.Variation big = AlcRecipes.get("PV Lab").variation("Big");
+        need(big != null && "20".equals(big.over.get("L1.size")) && !big.over.containsKey("L2.size") && !big.over.containsKey("L1.width"),
+                "saving Base after removing a layer moves the variation's keys with it: " + (big == null ? null : big.over));
         w.dispose();
         AlcRecipes.delete("PV Lab");
     }

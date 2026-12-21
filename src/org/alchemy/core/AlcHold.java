@@ -16,12 +16,15 @@ import java.util.concurrent.CopyOnWriteArrayList;
 /**
  * Kinseam: Hold, and brush switches that wait. A brush or variation change from a Scene or a Song
  * goes through {@link #brushChange}: it happens now unless the pen is down (then at pen-up, so a
- * stroke is never cut) or Hold is on (then when Hold is let go). Waiting changes run in order.
+ * stroke is never cut) or Hold is on (then when Hold is let go). Waiting changes run in order; of
+ * changes to the same thing (the brush, one control) only the last one waiting is kept.
  */
 public final class AlcHold {
 
     private static boolean held = false;
     private static final List<Runnable> QUEUE = new ArrayList<Runnable>();
+    /** what each waiting change changes (null: keep every one) */
+    private static final List<String> WHAT = new ArrayList<String>();
     private static final List<Runnable> LISTENERS = new CopyOnWriteArrayList<Runnable>();
     /** tests: pretend the pen is down */
     static boolean penDownForTest = false;
@@ -66,11 +69,22 @@ public final class AlcHold {
 
     /** a change to the brush or variation: now if nothing stops it, else when it can (in order) */
     public static void brushChange(Runnable r) {
+        brushChange(null, r);
+    }
+
+    /** ... a change to this thing ("brush", "value Module/K:Name"): a newer one waiting replaces it */
+    public static void brushChange(String what, Runnable r) {
         boolean now;
         synchronized (AlcHold.class) {
             now = !held && !penDown() && QUEUE.isEmpty();
             if (!now) {
+                int old = what == null ? -1 : WHAT.indexOf(what);
+                if (old >= 0) {
+                    QUEUE.remove(old);
+                    WHAT.remove(old);
+                }
                 QUEUE.add(r);
+                WHAT.add(what);
             }
         }
         if (now) {
@@ -93,6 +107,7 @@ public final class AlcHold {
             }
             go = new ArrayList<Runnable>(QUEUE);
             QUEUE.clear();
+            WHAT.clear();
         }
         for (Runnable r : go) {
             try {

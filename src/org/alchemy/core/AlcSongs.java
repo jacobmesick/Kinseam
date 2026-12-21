@@ -1088,7 +1088,7 @@ public final class AlcSongs {
                 // Kinseam: a brush change waits for pen-up and for Hold
                 final int i = indexOf(Alchemy.plugins.creates, a.a);
                 if (i >= 0) {
-                    AlcHold.brushChange(new Runnable() {
+                    AlcHold.brushChange("brush", new Runnable() {
 
                         public void run() {
                             if (i != Alchemy.plugins.currentCreate) {
@@ -1118,7 +1118,8 @@ public final class AlcSongs {
                 if (isBrushKey(a.a) && (AlcHold.held() || AlcHold.waiting())) {
                     // Kinseam: a brush's own value waits with the brush while Hold is on (or behind a brush change that waits)
                     final String spec = a.a;
-                    AlcHold.brushChange(new Runnable() {
+                    int eq = spec.indexOf("=@") >= 0 ? spec.indexOf("=@") : spec.lastIndexOf('=');
+                    AlcHold.brushChange("value " + (eq > 0 ? spec.substring(0, eq) : spec), new Runnable() {
 
                         public void run() {
                             quietly(new Runnable() {

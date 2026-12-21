@@ -65,6 +65,16 @@ public class HoldCheck {
         AlcHold.penUp();
         need(ran.toString().equals("[a, b, c, d, e, f]") && !AlcHold.waiting(), "then runs at pen-up");
 
+        // while held, only the last change to each thing waits (the spec: the last one waiting is applied)
+        ran.clear();
+        AlcHold.setHeld(true);
+        AlcHold.brushChange("brush", add(ran, "scene A"));
+        AlcHold.brushChange("value Brush Lab/s:Size", add(ran, "size 1"));
+        AlcHold.brushChange("value Brush Lab/s:Size", add(ran, "size 2"));
+        AlcHold.brushChange("brush", add(ran, "scene B"));
+        AlcHold.setHeld(false);
+        need(ran.toString().equals("[size 2, scene B]"), "let go: the last brush change and the last of each value: " + ran);
+
         System.out.println(fails == 0 ? "HoldCheck OK" : "HoldCheck FAILED " + fails);
         System.exit(fails == 0 ? 0 : 1);
     }

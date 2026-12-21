@@ -378,7 +378,10 @@ public final class AlcRecipe {
 
     /** One change of a variation (bad values are left out) */
     private void over(String key, String value) {
-        if (key.equals("pins")) {
+        if (key.equals("fill")) {
+            String f = value.trim().toLowerCase(Locale.ROOT);
+            fill = indexOf(FILLS, f) >= 0 ? f : "";
+        } else if (key.equals("pins")) {
             setPins(list(value));
         } else if (key.startsWith("toolbar.")) {
             String k = key.substring(8);
@@ -502,8 +505,34 @@ public final class AlcRecipe {
         return key.startsWith("wires ") ? "wires " + moved : moved;
     }
 
+    /** Where each layer as read from the file is now (null: none moved since); map[read] = now, -1 removed */
+    private int[] sinceRead;
+
+    /** Variations read before another copy's layers moved, removed or were copied: follow them the same way */
+    void relayerLike(AlcRecipe edited) {
+        if (edited.sinceRead != null) {
+            relayer(edited.sinceRead.clone());
+        }
+    }
+
+    /** this copy now matches its file (saved): no layer moves pending */
+    void savedNow() {
+        sinceRead = null;
+    }
+
     /** Pins and variations follow layers that moved (map[old] = new, -1 for removed) */
     private void relayer(int[] map) {
+        int[] was = sinceRead;
+        if (was == null) {
+            was = new int[map.length];
+            for (int i = 0; i < was.length; i++) {
+                was[i] = i;
+            }
+        }
+        sinceRead = new int[was.length];
+        for (int i = 0; i < was.length; i++) {
+            sinceRead[i] = was[i] < 0 ? -1 : was[i] < map.length ? map[was[i]] : was[i];
+        }
         List<String> p = new ArrayList<String>();
         for (String k : pins) {
             String m = moveKey(k, map);
@@ -573,6 +602,7 @@ public final class AlcRecipe {
         for (Variation v : variations) {
             r.variations.add(v.copy(v.name));
         }
+        r.sinceRead = sinceRead == null ? null : sinceRead.clone();
         return r;
     }
 
