@@ -162,7 +162,8 @@ public final class AlcBrushLabWindow extends JDialog {
     private AlcBrushLabWindow(Frame owner) {
         super(owner, "Brush Lab", false);
         // top: the recipe and what to do with it
-        JPanel top = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 2));
+        JPanel top = new JPanel(new AlcWrapLayout(FlowLayout.LEFT, 4, 2));   // wraps in a narrow window
+        topBar = top;
         top.add(new JLabel("Brush"));
         recipeBox.setToolTipText("The Brush Lab brush you are changing (it is also the one you draw with)");
         recipeBox.addActionListener(new ActionListener() {
@@ -798,6 +799,7 @@ public final class AlcBrushLabWindow extends JDialog {
     }
 
     private AlcNibEditor nibEditor;
+    private JPanel topBar;
 
     /** open the nib editor on a Dots layer (one at a time); returns it */
     AlcNibEditor openNib(final int li) {
@@ -834,6 +836,18 @@ public final class AlcBrushLabWindow extends JDialog {
             nibEditor.dispose();
             nibEditor = null;
         }
+    }
+
+    /** is the top button with this text inside the window, fully visible (for tests) */
+    boolean topButtonFits(String text) {
+        for (Component k : topBar.getComponents()) {
+            if (k instanceof JButton && text.equals(((JButton) k).getText())) {
+                java.awt.Rectangle b = k.getBounds(), bar = new java.awt.Rectangle(0, 0, topBar.getWidth(), topBar.getHeight());
+                java.awt.Rectangle onWindow = javax.swing.SwingUtilities.convertRectangle(topBar, b, getContentPane());
+                return k.isVisible() && bar.contains(b) && onWindow.x + onWindow.width <= getContentPane().getWidth();
+            }
+        }
+        return false;
     }
 
     /** is there a button with this text on the settings page (for tests) */

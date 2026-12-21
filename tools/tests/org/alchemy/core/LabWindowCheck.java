@@ -163,6 +163,11 @@ public class LabWindowCheck {
         need(AlcRecipes.names().contains("Test Lab") && "Test Lab".equals(AlcRecipes.current()), "listed and in use");
         AlcRecipes.setCurrent("Dot Trail");
         need("Dot Trail".equals(w.working().name), "the window follows the brush's Recipe list when nothing is unsaved");
+        // every top button is reachable in a narrow window (Update picture was cut off past the right edge)
+        w.setSize(900, 640);
+        w.validate();
+        need(w.topButtonFits("Update picture") && w.topButtonFits("Save") && w.topButtonFits("New..."),
+                "the top buttons all fit a 900 px window (they wrap to a second row)");
         // dot nibs: the nib editor on a Dots layer
         w.load("Dot Trail");
         w.selectItem("Layer 1");
