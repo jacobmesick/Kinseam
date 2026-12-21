@@ -297,6 +297,59 @@ public class RecipeCheck {
         dupA.setType(0, "dots");
         need("#ff0000,#00ff00".equals(dupA.layers[0].alts), "changing the marks keeps the alternates");
 
+        // ---- pins, toolbar values and variations
+        AlcRecipe pv = AlcRecipe.parse("name = PV\nlayer = ribbon\nL1.width = 30\npins = L1.width, path.jitter, L9.size, L1.width, L1.size\n"
+                + "toolbar.steps = 20\nvariation = Thin\n[Thin] L1.width = 4\n[Thin] toolbar.steps = 32\n[Thin] L1.colour = alt1\n"
+                + "[Thin] wires L1.width = L1.width <- Bass, straight, 1 .. 2, live\nvariation = Bad[name\n[Ghost] L1.width = 9\n");
+        need(pv.pins.equals(java.util.Arrays.asList("L1.width", "path.jitter")), "pins read; unknown, repeated and other-type keys dropped: " + pv.pins);
+        need(pv.toolbar.get("steps") == 20f && pv.variations.size() == 1 && "Thin".equals(pv.variations.get(0).name), "toolbar value and one good variation");
+        AlcRecipe thin = pv.resolve("Thin");
+        need(thin.get("L1.width") == 4 && thin.toolbar.get("steps") == 32f && "alt1".equals(thin.layers[0].colour) && thin.wiresFor("L1.width").size() == 1
+                && thin.variations.isEmpty(), "resolve applies the overrides");
+        need(pv.get("L1.width") == 30 && pv.resolve("Base").get("L1.width") == 30 && pv.resolve("Nope").get("L1.width") == 30 && pv.resolve(null).get("L1.width") == 30,
+                "base untouched; Base, unknown and null give the base");
+        need(AlcRecipe.parse(pv.write()).write().equals(pv.write()), "pins, toolbar and variations round-trip");
+        boolean leak = false;
+        for (String line : pv.write().split("\n")) {
+            if (line.startsWith("[") || line.startsWith("variation") || line.startsWith("toolbar.") || line.startsWith("pins")) {
+                String k = line.substring(0, line.indexOf('=')).trim();
+                leak |= pv.has(k) || "wire".equals(k) || "layer".equals(k) || "name".equals(k) || "fill".equals(k);
+            }
+        }
+        need(!leak, "old reader sees the base: no added line has a key it knows");
+        AlcRecipe ed = pv.resolve("Thin");
+        ed.set("path.jitter", 5);
+        java.util.Map<String, String> d = AlcRecipe.diff(pv, ed);
+        need(d.keySet().equals(new java.util.HashSet<String>(java.util.Arrays.asList("L1.width", "toolbar.steps", "L1.colour", "wires L1.width", "path.jitter"))),
+                "diff lists only what differs: " + d.keySet());
+        need(pv.putVariation("Thin", d) && pv.resolve("Thin").get("path.jitter") == 5 && pv.resolve("Thin").get("L1.width") == 4, "a diff saved as the variation");
+        need(!pv.putVariation("base", d) && !pv.putVariation("a=b", d) && !pv.putVariation("", d) && "Up tempo".equals(AlcRecipe.cleanVariationName("  Up tempo ")),
+                "names checked");
+        need(pv.renameVariation("Thin", "Hair") && pv.variation("Hair") != null && pv.variation("Thin") == null && pv.deleteVariation("Hair") && pv.variations.isEmpty(),
+                "rename and delete");
+        AlcRecipe twoL = AlcRecipe.parse("name = T\nlayer = ribbon\nlayer = dots\n");
+        boolean threw = false;
+        try {
+            AlcRecipe.diff(pv, twoL);
+        } catch (IllegalArgumentException ex) {
+            threw = true;
+        }
+        need(threw && !AlcRecipe.sameLayers(pv, twoL), "diff refuses different layers");
+        AlcRecipe nine = AlcRecipe.parse("name = N\nlayer = ribbon\npins = L1.width, L1.width, path.jitter, path.wave, path.smooth, path.taper, L1.opacity, path.wavelength, L1.movex, L1.movey\n");
+        need(nine.pins.size() == AlcRecipe.MAX_PINS, "at most 8 pins: " + nine.pins.size());
+        AlcRecipe cp = AlcRecipe.parse(pv.write());
+        cp.putVariation("V", java.util.Collections.singletonMap("L1.width", "7"));
+        need(cp.copy().write().equals(cp.write()) && cp.copy().variation("V") != cp.variation("V"), "copy keeps pins, toolbar and variations (its own)");
+        AlcRecipe rl = AlcRecipe.parse("name = R\nlayer = ribbon\nlayer = dots\npins = L1.width, L2.size, path.wave\n");
+        rl.removeLayer(0);
+        need(rl.pins.equals(java.util.Arrays.asList("L1.size", "path.wave")), "removing a layer drops its pins and renumbers: " + rl.pins);
+        rl.addLayer("ribbon");
+        rl.moveLayer(0, 1);
+        need(rl.pins.contains("L2.size"), "moving a layer moves its pins: " + rl.pins);
+        rl.duplicateLayer(1);
+        need(rl.pins.contains("L2.size") && !rl.pins.contains("L3.size"), "a duplicate layer does not copy pins: " + rl.pins);
+        AlcRecipe tbv = AlcRecipe.parse("name = TB\nlayer = ribbon\ntoolbar.size = 999\ntoolbar.bogus = 3\n");
+        need(tbv.toolbar.get("size") == 300f && !tbv.toolbar.containsKey("bogus"), "toolbar values clamped, unknown ignored");
         System.out.println(fails == 0 ? "RecipeCheck OK" : "RecipeCheck FAILED " + fails);
         System.exit(fails == 0 ? 0 : 1);
     }
