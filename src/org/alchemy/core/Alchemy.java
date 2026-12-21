@@ -269,7 +269,36 @@ public class Alchemy implements AlcConstants {
     }
 
     public static void main(String[] args) {
-        // Set system look and feel
+        // Kinseam: the look and the whole window are made on the Swing thread. Made on the main thread, a
+        // component built while the Swing thread was already busy could read Nimbus's half-made defaults and
+        // throw at start-up (about 1 launch in 15: "DerivedColor cannot be cast to Font").
+        try {
+            javax.swing.SwingUtilities.invokeAndWait(new Runnable() {
+
+                public void run() {
+                    lookAndFeel();
+                    new Alchemy();
+                }
+            });
+        } catch (java.lang.reflect.InvocationTargetException e) {
+            // no window: say why and quit, rather than leave Java running with nothing on screen
+            e.getCause().printStackTrace();
+            System.exit(1);
+        } catch (InterruptedException e) {
+            System.exit(1);
+        }
+
+        // Kinseam: -Dkinseam.selfTestExit=true writes the self-test report and quits (0 = required parts passed, 2 = not)
+        if (Boolean.getBoolean("kinseam.selfTestExit")) {
+            String report = AlcSelfTest.run();
+            System.out.print(report);
+            System.out.flush();
+            Runtime.getRuntime().halt(AlcSelfTest.requiredPassed() ? 0 : 2);
+        }
+    }
+
+    /** Set the look and feel (the Swing thread, before any window) */
+    private static void lookAndFeel() {
         try {
 
             //System.setProperty("java.library.path", System.getProperty("java.library.path") + File.pathSeparator + "lib");
@@ -305,16 +334,6 @@ public class Alchemy implements AlcConstants {
 
         } catch (Exception e) {
             e.printStackTrace();
-        }
-
-        new Alchemy();
-
-        // Kinseam: -Dkinseam.selfTestExit=true writes the self-test report and quits (0 = required parts passed, 2 = not)
-        if (Boolean.getBoolean("kinseam.selfTestExit")) {
-            String report = AlcSelfTest.run();
-            System.out.print(report);
-            System.out.flush();
-            Runtime.getRuntime().halt(AlcSelfTest.requiredPassed() ? 0 : 2);
         }
     }
 }
