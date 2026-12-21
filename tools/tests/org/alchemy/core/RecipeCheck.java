@@ -268,6 +268,32 @@ public class RecipeCheck {
         java.util.List<java.awt.Color> bad = AlcLab.stops("two:#nothex,#000000", java.awt.Color.BLACK, java.awt.Color.WHITE);
         need(bad.get(0).equals(java.awt.Color.BLACK) && bad.get(1).equals(java.awt.Color.WHITE), "a broken two-colour value uses your two colours");
 
+        // Colour alternate 1 and 2, and Gradient start
+        need(java.util.Arrays.asList(AlcRecipe.COLOURS).indexOf("alt1") == 2 && java.util.Arrays.asList(AlcRecipe.COLOURS).indexOf("alt2") == 3,
+                "alt1 and alt2 come after mine and second");
+        AlcRecipe al = AlcRecipe.parse("name = A\nlayer = ribbon\nL1.colour = alt2\nL1.alts = #FF0000, #00ff00\nL1.gradstart = 40\n");
+        need("alt2".equals(al.layers[0].colour) && "#ff0000,#00ff00".equals(al.layers[0].alts), "alternates read (case and spaces tidied): " + al.layers[0].alts);
+        need(al.layers[0].alt(0, java.awt.Color.BLACK).getRGB() == 0xffff0000 && al.layers[0].alt(1, java.awt.Color.BLACK).getRGB() == 0xff00ff00,
+                "alt(0) and alt(1) are the two colours");
+        need(al.get("L1.gradstart") == 40, "gradstart reads: " + al.get("L1.gradstart"));
+        AlcRecipe al2 = AlcRecipe.parse(al.write());
+        need(al2.write().equals(al.write()) && "#ff0000,#00ff00".equals(al2.layers[0].alts) && al2.get("L1.gradstart") == 40,
+                "alternates and gradstart save and load");
+        AlcRecipe none = AlcRecipe.parse("name = N\nlayer = ribbon\n");
+        need(none.layers[0].alt(0, java.awt.Color.BLUE).equals(java.awt.Color.BLUE) && !none.write().contains("alts") && !none.write().contains("gradstart"),
+                "no alternates: the fallback colour, and nothing new written (older brushes read the same)");
+        need(AlcRecipe.parse("name = B\nlayer = ribbon\nL1.alts = #12345\n").layers[0].alts.length() == 0, "a broken alternates value is dropped");
+        AlcRecipe old2 = AlcRecipe.parse("name = O\nlayer = ribbon\nL1.colour = along\nL1.gradient = two:#ff8800,#2040ff\n");
+        need("#ff8800,#2040ff".equals(old2.layers[0].alts), "an older Two colours brush: its squares are the alternates: " + old2.layers[0].alts);
+        need(AlcRecipe.range("L1.gradstart") != null && AlcRecipe.range("L1.gradstart").def == 0, "Gradient start has a range, default 0");
+        AlcRecipe wg = AlcRecipe.parse("name = W\nlayer = ribbon\nL1.colour = along\nwire = L1.gradstart <- Bass, straight, 0 .. 1, live\n");
+        need(wg.wires.size() == 1, "Gradient start takes wires");
+        AlcRecipe dupA = AlcRecipe.parse(al.write());
+        dupA.duplicateLayer(0);
+        need("#ff0000,#00ff00".equals(dupA.layers[1].alts), "a duplicated layer keeps its alternates");
+        dupA.setType(0, "dots");
+        need("#ff0000,#00ff00".equals(dupA.layers[0].alts), "changing the marks keeps the alternates");
+
         System.out.println(fails == 0 ? "RecipeCheck OK" : "RecipeCheck FAILED " + fails);
         System.exit(fails == 0 ? 0 : 1);
     }

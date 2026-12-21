@@ -735,13 +735,24 @@ public final class AlcBrushLabWindow extends JDialog {
                 }
             });
             colourBox.setSelectedItem(l.colour);
-            colourBox.setToolTipText("Primary: your colour. Secondary: your second colour. across: centre to edge (lines), or the two in turn (marks). "
+            colourBox.setToolTipText("Primary: your colour. Secondary: your second colour. Colour alternate 1 / 2: two colours of this layer's own "
+                    + "(the squares below; also the Two colours gradient). across: centre to edge (lines), or the two in turn (marks). "
                     + "along: start to end. spectrum: a rainbow, new for each stroke. tint: between your two colours, where the Tint setting says. random: each mark anywhere between them. palette: colours from the Colour Palette window in turn");
             colourBox.addActionListener(new ActionListener() {
 
                 public void actionPerformed(ActionEvent e) {
+                    String before = l.colour;
                     l.colour = (String) colourBox.getSelectedItem();
+                    if (isAlt(l.colour) && l.alts.length() == 0) {
+                        // first time: start from your two colours
+                        Color a = Alchemy.canvas != null ? Alchemy.canvas.getColor() : Color.BLACK;
+                        Color b = Alchemy.canvas != null ? Alchemy.canvas.getSecondColor() : Color.WHITE;
+                        l.alts = AlcRecipe.altsOf(a, b);
+                    }
                     changed();
+                    if (isAlt(before) != isAlt(l.colour) || usesGradient(before) != usesGradient(l.colour)) {
+                        showItem();   // the colour squares or the Gradient start slider come or go
+                    }
                 }
             });
             labelled("Colour", colourBox);
@@ -766,9 +777,11 @@ public final class AlcBrushLabWindow extends JDialog {
                     String before = l.gradient;
                     if (own.equals(o)) {
                         if (!l.gradient.startsWith("two:")) {
-                            Color a = Alchemy.canvas != null ? Alchemy.canvas.getColor() : Color.BLACK;
-                            Color b = Alchemy.canvas != null ? Alchemy.canvas.getSecondColor() : Color.WHITE;
+                            // the layer's alternates, or (none yet) your two colours
+                            Color a = l.alt(0, Alchemy.canvas != null ? Alchemy.canvas.getColor() : Color.BLACK);
+                            Color b = l.alt(1, Alchemy.canvas != null ? Alchemy.canvas.getSecondColor() : Color.WHITE);
                             l.gradient = AlcRecipe.twoGradient(a, b);
+                            l.alts = AlcRecipe.altsOf(a, b);
                         }
                     } else {
                         l.gradient = o == null || two.equals(o) ? "" : o.toString();
@@ -782,26 +795,32 @@ public final class AlcBrushLabWindow extends JDialog {
                 }
             });
             labelled("Gradient", gradBox);
-            if (isOwn) {
+            if (isOwn || isAlt(l.colour)) {
                 JPanel sq = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.LEFT, 4, 0));
                 swatches.clear();
                 for (int i = 0; i < 2; i++) {
                     final int which = i;
-                    AlcColourSwatch sw = new AlcColourSwatch(i == 0 ? "The gradient's first colour" : "The gradient's second colour",
+                    AlcColourSwatch sw = new AlcColourSwatch(i == 0 ? "Colour alternate 1 (and the Two colours gradient's first colour)"
+                            : "Colour alternate 2 (and the Two colours gradient's second colour)",
                             new AlcColourSwatch.Value() {
 
                         public Color get() {
-                            Color[] c = AlcRecipe.twoColours(l.gradient);
-                            return c == null ? Color.GRAY : c[which];
+                            return l.alt(which, Color.GRAY);
                         }
 
                         public void set(Color c) {
-                            Color[] cs = AlcRecipe.twoColours(l.gradient);
+                            Color[] cs = AlcRecipe.altColours(l.alts);
+                            if (cs == null) {
+                                cs = AlcRecipe.twoColours(l.gradient);
+                            }
                             if (cs == null) {
                                 cs = new Color[]{Color.BLACK, Color.WHITE};
                             }
                             cs[which] = c;
-                            l.gradient = AlcRecipe.twoGradient(cs[0], cs[1]);
+                            l.alts = AlcRecipe.altsOf(cs[0], cs[1]);
+                            if (l.gradient.startsWith("two:")) {
+                                l.gradient = AlcRecipe.twoGradient(cs[0], cs[1]);   // one pair of squares for both
+                            }
                             changed();
                         }
                     });
@@ -890,6 +909,9 @@ public final class AlcBrushLabWindow extends JDialog {
                 if (l.texture.length() == 0 && ("grain".equals(k) || "strength".equals(k) || "grainx".equals(k) || "grainy".equals(k))) {
                     continue;   // only with a texture
                 }
+                if ("gradstart".equals(k) && !usesGradient(l.colour)) {
+                    continue;   // only when the colour runs along or across the gradient
+                }
                 setting("L" + (li + 1) + "." + k);
             }
         }
@@ -902,11 +924,25 @@ public final class AlcBrushLabWindow extends JDialog {
     }
 
     /** A colour rule as the Lab shows it: mine and second are Primary and Secondary */
+    /** Colour alternate 1 or 2 */
+    static boolean isAlt(String rule) {
+        return "alt1".equals(rule) || "alt2".equals(rule);
+    }
+
+    /** a colour rule Gradient start moves: along or across */
+    static boolean usesGradient(String rule) {
+        return "along".equals(rule) || "across".equals(rule);
+    }
+
     static String colourLabel(String rule) {
         if ("mine".equals(rule)) {
             return "Primary";
         } else if ("second".equals(rule)) {
             return "Secondary";
+        } else if ("alt1".equals(rule)) {
+            return "Colour alternate 1";
+        } else if ("alt2".equals(rule)) {
+            return "Colour alternate 2";
         }
         return rule;
     }

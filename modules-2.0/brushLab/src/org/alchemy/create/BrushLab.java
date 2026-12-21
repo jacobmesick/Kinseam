@@ -109,6 +109,8 @@ public class BrushLab extends AlcModule implements AlcConstants {
         float[] xs = new float[64], ys = new float[64], ps = new float[64], sp = new float[64], tilt = new float[64], ts = new float[64];
         int n;
         float speed;
+        /** the layer being laid out: its Gradient start, 0..1 (hold then blend) */
+        float gst;
         /** Ink wires on music: the value as each point was drawn */
         final Map<AlcRecipe.Wire, float[]> inked = new IdentityHashMap<AlcRecipe.Wire, float[]>();
         /** Live wires on music: their decaying value now */
@@ -666,16 +668,30 @@ public class BrushLab extends AlcModule implements AlcConstants {
         return AlcLab.mix(a, b, t);
     }
 
+    /** a colour rule that is one colour (Primary, Secondary, Colour alternate 1 or 2) */
+    private static boolean solid(String c) {
+        return "mine".equals(c) || "second".equals(c) || "alt1".equals(c) || "alt2".equals(c);
+    }
+
+    /** Gradient start for a layer as 0..1 (hold then blend), read at point i / mark j */
+    private static float gradStart(Stroke s, String pre, int i, int j, float along, long now) {
+        return Math.max(0, Math.min(0.99f, s.value(pre + "gradstart", i, j, along, now) / 100f));
+    }
+
     /** The colour of slot k (of count) for a layer's colour rule */
     private Color colour(Stroke s, AlcRecipe.Layer l, List<Color> g, int k, int count) {
         float t = count <= 1 ? 0 : k / (float) (count - 1);
         String c = l.colour;
         if ("second".equals(c)) {
             return s.c2;
+        } else if ("alt1".equals(c)) {
+            return l.alt(0, s.c1);
+        } else if ("alt2".equals(c)) {
+            return l.alt(1, s.c2);
         } else if ("along".equals(c) || "random".equals(c)) {
             return AlcLab.gradient(g, t);
         } else if ("across".equals(c)) {
-            return AlcLab.gradient(g, count <= 1 ? 0 : Math.abs(2 * t - 1));
+            return AlcLab.gradient(g, count <= 1 ? 0 : AlcLab.hold(Math.abs(2 * t - 1), s.gst));
         } else if ("spectrum".equals(c)) {
             return Color.getHSBColor(s.hue + t * 0.6f, 0.7f, 1f);
         } else if (c.startsWith("palette:") && s.palette != null && !s.palette.isEmpty()) {
@@ -724,6 +740,8 @@ public class BrushLab extends AlcModule implements AlcConstants {
             AlcRecipe.Layer l = r.layers[li];
             String pre = "L" + (li + 1) + ".";
             List<Color> gs = s.stops.get(li);
+            float gst = gradStart(s, pre, s.n / 2, 0, 0.5f, now);   // Gradient start, hold then blend
+            s.gst = gst;
             GeneralPath[] paths = new GeneralPath[s.slots];
             Color[] cols = new Color[s.slots];
             int used = 1;
@@ -744,7 +762,7 @@ public class BrushLab extends AlcModule implements AlcConstants {
                     used = shapePaint(s, l, li, gs, closed, px, py, n, along(px, py, n), paths, cols, now);
                     if (used < 0) {
                         used = 1;
-                        grad = gradient(px, py, n, l, gs);
+                        grad = gradient(px, py, n, l, gs, gst);
                     }
                 }
                 cost += n / 8 + n * used / 16;
@@ -767,7 +785,7 @@ public class BrushLab extends AlcModule implements AlcConstants {
                         paths[k] = new GeneralPath(GeneralPath.WIND_NON_ZERO, m * 2 + 2);
                         AlcLab.ribbon(paths[k], java.util.Arrays.copyOfRange(px, a, b + 1), java.util.Arrays.copyOfRange(py, a, b + 1), m,
                                 java.util.Arrays.copyOfRange(half, a, b + 1));
-                        cols[k] = AlcLab.gradient(gs, k / (float) (nsteps - 1));
+                        cols[k] = AlcLab.gradient(gs, AlcLab.hold(k / (float) (nsteps - 1), gst));
                     }
                 } else if ("ribbon".equals(l.type)) {
                     paths[0] = new GeneralPath(GeneralPath.WIND_NON_ZERO, n * 2 + 2);
@@ -783,7 +801,9 @@ public class BrushLab extends AlcModule implements AlcConstants {
                     AlcLab.lines(paths, px, py, n, used, gap, half);
                 }
                 if ("along".equals(l.colour) && n > 1 && !bands) {
-                    grad = new GradientPaint(px[0], py[0], gs.get(0), px[n - 1], py[n - 1], gs.get(gs.size() - 1));
+                    // Gradient start: the first colour holds up to the start, then blends to the end
+                    grad = new GradientPaint(px[0] + (px[n - 1] - px[0]) * gst, py[0] + (py[n - 1] - py[0]) * gst, gs.get(0),
+                            px[n - 1], py[n - 1], gs.get(gs.size() - 1));
                 }
                 cost += n * used / 8;
             } else {
@@ -792,7 +812,7 @@ public class BrushLab extends AlcModule implements AlcConstants {
                 int m = AlcLab.marks(px, py, n, spacing, where, MAX_MARKS);
                 boolean stamps = "stamps".equals(l.type);
                 GeneralPath u = stamps ? unit(l.shape) : null;
-                boolean steps = !"mine".equals(l.colour) && !"second".equals(l.colour);
+                boolean steps = !solid(l.colour);
                 used = steps ? nsteps : 1;
                 boolean alternate = "across".equals(l.colour);   // marks: your two colours in turn
                 boolean tint = "tint".equals(l.colour);           // marks: each where its Tint says
@@ -822,7 +842,7 @@ public class BrushLab extends AlcModule implements AlcConstants {
                                 : tint ? AlcLab.tintSlot(s.value(pre + "tint", i, j, along, now), nsteps)
                                 : random ? Math.min(nsteps - 1, (int) ((hash(s.seed, j * 3 + 5) + 1) / 2 * nsteps))
                                 : l.colour.startsWith("palette:") ? j % nsteps
-                                : Math.min(nsteps - 1, (int) (along * nsteps));
+                                : Math.min(nsteps - 1, (int) (AlcLab.hold(along, gradStart(s, pre, i, j, along, now)) * nsteps));
                     }
                     if (stamps) {
                         float spin = s.value(pre + "spin", i, j, along, now);
@@ -839,7 +859,7 @@ public class BrushLab extends AlcModule implements AlcConstants {
             int alpha = Math.round(Math.max(0, Math.min(255, s.value(pre + "opacity", n / 2, 0, 0.5f, now))));
             Grain gr = grain(s, l, pre, n / 2, now);
             // the outline follows along / across even when the fill is bands or not drawn
-            GradientPaint edgeGrad = edge == null ? null : grad != null ? grad : gradient(px, py, n, l, gs);
+            GradientPaint edgeGrad = edge == null ? null : grad != null ? grad : gradient(px, py, n, l, gs, gst);
             float[] d = move(s, pre, n / 2, now, paths, used, edge);
             grad = shift(grad, d);
             edgeGrad = shift(edgeGrad, d);
@@ -871,6 +891,8 @@ public class BrushLab extends AlcModule implements AlcConstants {
             AlcRecipe.Layer l = r.layers[li];
             String pre = "L" + (li + 1) + ".";
             List<Color> gs = s.stops.get(li);
+            float gst = gradStart(s, pre, s.n / 2, 0, 0.5f, now);   // Gradient start, hold then blend
+            s.gst = gst;
             GeneralPath[] paths = new GeneralPath[s.slots];
             Color[] cols = new Color[s.slots];
             int used = 1;
@@ -891,13 +913,13 @@ public class BrushLab extends AlcModule implements AlcConstants {
                         float a = e[0] + (e[1] - e[0]) * k / nsteps, b = e[0] + (e[1] - e[0]) * (k + 1) / nsteps;
                         Area band = band(region, ga, a - seam(k, 0, tex, 0.5f), b + seam(k, nsteps - 1, tex, 1));
                         paths[k] = new GeneralPath(band);
-                        cols[k] = AlcLab.gradient(gs, k / (float) (nsteps - 1));
+                        cols[k] = AlcLab.gradient(gs, AlcLab.hold(k / (float) (nsteps - 1), gst));
                     }
                 } else {
                     paths[0] = new GeneralPath(region);
                     cols[0] = tinted != null ? tinted : (along || across) ? gs.get(0) : colour(s, l, gs, 0, 1);
                     if (along || across) {
-                        grad = paint(region, ga, gs);
+                        grad = paint(region, ga, gs, gst);
                     }
                 }
                 cost += 4 * used;
@@ -926,7 +948,7 @@ public class BrushLab extends AlcModule implements AlcConstants {
                 // each band is cut against the region: weigh it like a few marks, so the frame budget sees big fills
                 int rowCount = (int) ((side[1] - side[0]) / Math.max(1, rowSp)) + 1;
                 if (along) {
-                    grad = paint(region, s.angle, gs);
+                    grad = paint(region, s.angle, gs, gst);
                 }
                 cost += rowCount * used * 4;
             } else {
@@ -940,7 +962,7 @@ public class BrushLab extends AlcModule implements AlcConstants {
                 }
                 boolean stamps = "stamps".equals(l.type);
                 GeneralPath u = stamps ? unit(l.shape) : null;
-                boolean steps = !"mine".equals(l.colour) && !"second".equals(l.colour);
+                boolean steps = !solid(l.colour);
                 used = steps ? nsteps : 1;
                 boolean tint = "tint".equals(l.colour), random = "random".equals(l.colour);
                 AlcAreaFill.Region quick = s.quick();
@@ -978,7 +1000,7 @@ public class BrushLab extends AlcModule implements AlcConstants {
                                     : tint ? AlcLab.tintSlot(s.value(pre + "tint", mid, j, al, now), nsteps)
                                     : random ? Math.min(nsteps - 1, (int) ((hash(s.seed, j * 3 + 5) + 1) / 2 * nsteps))
                                     : l.colour.startsWith("palette:") ? j % nsteps
-                                    : Math.min(nsteps - 1, (int) (al * nsteps));
+                                    : Math.min(nsteps - 1, (int) (AlcLab.hold(al, gst) * nsteps));
                         }
                         one.reset();
                         if (stamps) {
@@ -1004,7 +1026,7 @@ public class BrushLab extends AlcModule implements AlcConstants {
             int alpha = Math.round(Math.max(0, Math.min(255, s.value(pre + "opacity", mid, 0, 0.5f, now))));
             Grain gr = grain(s, l, pre, mid, now);
             GradientPaint edgeGrad = edge == null ? null : grad != null ? grad
-                    : (along || across) ? paint(region, across ? s.angle + 90 : s.angle, gs) : null;
+                    : (along || across) ? paint(region, across ? s.angle + 90 : s.angle, gs, gst) : null;
             float[] d = move(s, pre, mid, now, paths, used, edge);
             grad = shift(grad, d);
             edgeGrad = shift(edgeGrad, d);
@@ -1035,11 +1057,12 @@ public class BrushLab extends AlcModule implements AlcConstants {
     }
 
     /** A gradient from the first to the last colour across the region along the angle (degrees) */
-    private static GradientPaint paint(Area region, float angle, List<Color> gs) {
+    private static GradientPaint paint(Area region, float angle, List<Color> gs, float start) {
         float[] e = AlcAreaFill.extent(region, angle);
         if (e[1] - e[0] < 1) {
             return null;
         }
+        e = new float[]{e[0] + (e[1] - e[0]) * start, e[1]};
         double th = Math.toRadians(angle), c = Math.cos(th), sn = Math.sin(th);
         Rectangle2D b = region.getBounds2D();
         double cx = b.getCenterX(), cy = b.getCenterY(), cp = cx * c + cy * sn;
@@ -1156,7 +1179,7 @@ public class BrushLab extends AlcModule implements AlcConstants {
         return far == 0 ? 0 : (float) Math.toDegrees(Math.atan2(py[far] - py[0], px[far] - px[0]));
     }
 
-    private static GradientPaint gradient(float[] px, float[] py, int n, AlcRecipe.Layer l, List<Color> gs) {
+    private static GradientPaint gradient(float[] px, float[] py, int n, AlcRecipe.Layer l, List<Color> gs, float start) {
         if (!"along".equals(l.colour) && !"across".equals(l.colour)) {
             return null;
         }
@@ -1169,7 +1192,8 @@ public class BrushLab extends AlcModule implements AlcConstants {
         // the gradient runs across the points' extent, through their middle
         float[] side = AlcAreaFill.extent(px, py, n, ga + 90);
         double mid = (side[0] + side[1]) / 2;
-        return new GradientPaint((float) (c * e[0] - sn * mid), (float) (sn * e[0] + c * mid), gs.get(0),
+        double e0 = e[0] + (e[1] - e[0]) * start;
+        return new GradientPaint((float) (c * e0 - sn * mid), (float) (sn * e0 + c * mid), gs.get(0),
                 (float) (c * e[1] - sn * mid), (float) (sn * e[1] + c * mid), gs.get(gs.size() - 1));
     }
 
@@ -1199,7 +1223,7 @@ public class BrushLab extends AlcModule implements AlcConstants {
                 for (int k = 0; k < s.steps; k++) {
                     float a = e[0] + (e[1] - e[0]) * k / s.steps, b = e[0] + (e[1] - e[0]) * (k + 1) / s.steps;
                     paths[k] = AlcAreaFill.strip(px, py, n, ga, a - seam(k, 0, tex, 0.5f), b + seam(k, s.steps - 1, tex, 1));
-                    cols[k] = AlcLab.gradient(gs, k / (float) (s.steps - 1));
+                    cols[k] = AlcLab.gradient(gs, AlcLab.hold(k / (float) (s.steps - 1), s.gst));
                 }
                 return s.steps;
             }

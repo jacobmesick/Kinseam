@@ -89,6 +89,28 @@ public class LabWindowCheck {
         need("two:#ff0080,#123456".equals(w.working().layers[0].gradient), "picking the first: " + w.working().layers[0].gradient);
         w.choose("Gradient", "Primary + Secondary");
         need("".equals(w.working().layers[0].gradient) && !w.hasSwatches(), "Primary + Secondary goes back to your colours");
+        // Colour alternate 1 and 2: the layer's own two colours (the same squares as Two colours)
+        need(w.comboItems("Colour").contains("alt1") && w.comboItems("Colour").contains("alt2"), "Colour offers the alternates");
+        need("Colour alternate 1".equals(AlcBrushLabWindow.colourLabel("alt1")) && "Colour alternate 2".equals(AlcBrushLabWindow.colourLabel("alt2")),
+                "shown as Colour alternate 1 and 2");
+        need(w.working().layers[0].alts.equals("#ff0080,#123456"), "the squares picked for Two colours are the alternates: " + w.working().layers[0].alts);
+        w.choose("Colour", "alt2");
+        need("alt2".equals(w.working().layers[0].colour) && w.hasSwatches(), "choosing Colour alternate 2 shows the two squares");
+        need(w.selectedItem().endsWith("Colour alternate 2"), "the layer's row says so: " + w.selectedItem());
+        w.setSwatch(1, new java.awt.Color(0x00, 0xaa, 0x00));
+        need("#ff0080,#00aa00".equals(w.working().layers[0].alts) && "".equals(w.working().layers[0].gradient),
+                "picking a square sets the alternate (the gradient stays your two): " + w.working().layers[0].alts);
+        need(w.sliderValueText("L1.gradstart") == null, "no Gradient start for a single colour");
+        // Gradient start: shown for along / across, takes a typed number
+        w.choose("Colour", "along");
+        need(!w.hasSwatches() && "0".equals(w.sliderValueText("L1.gradstart")), "along shows Gradient start at 0: " + w.sliderValueText("L1.gradstart"));
+        w.typeValue("L1.gradstart", "40");
+        need(w.working().get("L1.gradstart") == 40, "typing 40 sets it: " + w.working().get("L1.gradstart"));
+        w.choose("Gradient", "Two colours");
+        need("two:#ff0080,#00aa00".equals(w.working().layers[0].gradient), "Two colours starts from the alternates: " + w.working().layers[0].gradient);
+        w.choose("Gradient", "Primary + Secondary");
+        w.choose("Colour", "mine");
+        need(w.sliderValueText("L1.gradstart") == null && !w.hasSwatches(), "Primary: no squares, no Gradient start");
         // duplicate and move layers (the buttons under the list)
         w.selectItem("Path");
         need(!w.layerButtonEnabled("Duplicate layer") && !w.layerButtonEnabled("Move up") && !w.layerButtonEnabled("Move down"),

@@ -994,3 +994,13 @@ screenshots; blend.sh with GPU=1.
   layers panel; `rowOf`/`layerAt` map rows to layers. Move up = `moveLayer(i, +1)`. Rows read
   "Layer N: type, colour" and refresh on every change, so a move is visible. Rendering already
   followed the array order; `tools/tests/layerorder.sh` pins it (two ribbons, the later one's colour on top).
+
+## Brush Lab: colour alternates and Gradient start (2026-12-21)
+
+Colour rules `alt1` / `alt2` ("Colour alternate 1/2"): solid, from the layer's own pair `Ln.alts =
+#rrggbb,#rrggbb` (`Layer.alt(which, fallback)`; empty or broken falls back to Primary/Secondary). The
+Two colours squares edit `alts` (and the `two:` gradient when it is on); old recipes with a `two:`
+gradient migrate their pair into `alts` on load. `gradstart` (0..100, default 0, wireable, saved only
+when set): "hold then blend" via `AlcLab.hold(t, start)` = 0 up to start, then (t - start) / (1 - start).
+Used for along and across: ribbon GradientPaint start point, Steps bands, mark slots, fill paints.
+Tests: RecipeCheck, LabMathCheck, LabWindowCheck, `tools/tests/labcolours.sh`.

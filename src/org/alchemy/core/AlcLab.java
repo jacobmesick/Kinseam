@@ -414,6 +414,18 @@ public final class AlcLab {
         return java.util.Arrays.asList(c1, c2);
     }
 
+    /**
+     * Gradient start, hold then blend: a place t (0..1) along the stroke moved so the gradient starts at
+     * `start` (0..1): before it 0 (the first colour holds), after it 0..1 by the end.
+     */
+    public static float hold(float t, float start) {
+        float st = Float.isNaN(start) ? 0 : Math.max(0, Math.min(0.99f, start));
+        if (Float.isNaN(t) || t <= st) {
+            return 0;
+        }
+        return Math.min(1, (t - st) / (1 - st));
+    }
+
     /** A place t (0..1, clamped) on a gradient of evenly spaced stops (one stop: that colour) */
     public static java.awt.Color gradient(java.util.List<java.awt.Color> stops, float t) {
         int n = stops.size();

@@ -39,7 +39,7 @@ public final class AlcRecipe {
     public static final String[] STYLES = {"fill", "outline", "both", "sketch"};
     /** a recipe's own Fill (overrides the toolbar); "" leaves it to the toolbar */
     public static final String[] FILLS = {"off", "loop", "tap"};
-    public static final String[] COLOURS = {"mine", "second", "across", "along", "spectrum", "tint", "random"};
+    public static final String[] COLOURS = {"mine", "second", "alt1", "alt2", "across", "along", "spectrum", "tint", "random"};
     public static final String[] STAMPS = {"star", "circle", "triangle", "diamond", "spark", "bar", "square"};
     public static final String[] SHAPES = {"straight", "ease in", "ease out", "smooth", "step", "invert"};
     static final String[] PATH_KEYS = {"smooth", "jitter", "wave", "wavelength", "taper"};
@@ -81,6 +81,8 @@ public final class AlcRecipe {
         r("scatter", 0, 300, 0, "Scatter", "Throws marks off the line, in pixels");
         r("spin", 0, 360, 0, "Spin", "Turns each mark by up to this many degrees");
         r("tint", 0, 100, 0, "Tint", "Where the colour sits between your first colour (0) and second colour (100)");
+        r("gradstart", 0, 100, 0, "Gradient start", "Where the gradient starts along the stroke, in percent: before it the first colour "
+                + "holds, after it the colour blends to the last by the end. Wire it Live and the blend sweeps with the music");
         r("opacity", 0, 255, 255, "Opacity", "How solid the layer is");
         r("movex", -400, 400, 0, "Move X", "Moves the layer right (left if negative) of the stroke, in pixels. "
                 + "Wire it Live (say Wave 1 bar, -1 .. 1) and it sways with the music");
@@ -113,14 +115,14 @@ public final class AlcRecipe {
         if ("path".equals(type)) {
             return PATH_KEYS.clone();
         } else if ("lines".equals(type)) {
-            return new String[]{"count", "gap", "width", "tint", "opacity", "movex", "movey", "grain", "strength", "grainx", "grainy"};
+            return new String[]{"count", "gap", "width", "tint", "gradstart", "opacity", "movex", "movey", "grain", "strength", "grainx", "grainy"};
         } else if ("dots".equals(type)) {
-            return new String[]{"spacing", "size", "stretch", "rough", "scatter", "tint", "opacity", "movex", "movey", "grain", "strength", "grainx", "grainy"};
+            return new String[]{"spacing", "size", "stretch", "rough", "scatter", "tint", "gradstart", "opacity", "movex", "movey", "grain", "strength", "grainx", "grainy"};
         } else if ("stamps".equals(type)) {
-            return new String[]{"spacing", "size", "stretch", "rough", "scatter", "spin", "tint", "opacity", "movex", "movey", "grain", "strength", "grainx", "grainy"};
+            return new String[]{"spacing", "size", "stretch", "rough", "scatter", "spin", "tint", "gradstart", "opacity", "movex", "movey", "grain", "strength", "grainx", "grainy"};
         }
         // ribbon and shape (a shape's width is its outline's)
-        return new String[]{"width", "tint", "opacity", "movex", "movey", "grain", "strength", "grainx", "grainy"};
+        return new String[]{"width", "tint", "gradstart", "opacity", "movex", "movey", "grain", "strength", "grainx", "grainy"};
     }
 
     /** One layer of marks */
@@ -129,6 +131,22 @@ public final class AlcRecipe {
         public String type = "ribbon", colour = "mine", shape = "star";
         /** the colours the colour rule runs through: "" = your two colours, else a palette's name */
         public String gradient = "";
+        /** Colour alternate 1 and 2: the layer's own two colours, "#rrggbb,#rrggbb" ("" = your two) */
+        public String alts = "";
+        private String altsRead;
+        private java.awt.Color[] altsCache;
+
+        /** Colour alternate 1 (which 0) or 2 (which 1), or the fallback when the layer has none */
+        public java.awt.Color alt(int which, java.awt.Color fallback) {
+            String a = alts;
+            if (!a.equals(altsRead)) {
+                altsCache = altColours(a);
+                altsRead = a;
+            }
+            java.awt.Color[] c = altsCache;
+            return c == null ? fallback : c[which == 0 ? 0 : 1];
+        }
+
         /** shape layers: one of STYLES */
         public String style = "fill";
         /** a grain picture ("" none): a file in textures/grain, or fill/file from textures/fill */
@@ -152,6 +170,7 @@ public final class AlcRecipe {
             l.colour = colour;
             l.shape = shape;
             l.gradient = gradient;
+            l.alts = alts;
             l.style = style;
             l.texture = texture;
             l.values.clear();
@@ -303,6 +322,16 @@ public final class AlcRecipe {
         }
     }
 
+    /** Colour alternate 1 and 2 as saved: #rrggbb,#rrggbb */
+    public static String altsOf(java.awt.Color a, java.awt.Color b) {
+        return String.format(Locale.ROOT, "#%06x,#%06x", a.getRGB() & 0xffffff, b.getRGB() & 0xffffff);
+    }
+
+    /** The two colours of "#rrggbb,#rrggbb", or null */
+    public static java.awt.Color[] altColours(String alts) {
+        return alts == null ? null : twoColours("two:" + alts.trim());
+    }
+
     /** A gradient of two colours of the brush's own, as saved: two:#rrggbb,#rrggbb */
     public static String twoGradient(java.awt.Color a, java.awt.Color b) {
         return String.format(Locale.ROOT, "two:#%06x,#%06x", a.getRGB() & 0xffffff, b.getRGB() & 0xffffff);
@@ -381,6 +410,7 @@ public final class AlcRecipe {
         l.colour = old.colour;
         l.shape = old.shape;
         l.gradient = old.gradient;
+        l.alts = old.alts;
         l.style = old.style;
         l.texture = old.texture;
         for (Map.Entry<String, Float> e : old.values.entrySet()) {
@@ -417,13 +447,16 @@ public final class AlcRecipe {
             if (l.gradient.length() > 0) {
                 b.append(p).append("gradient = ").append(l.gradient).append('\n');
             }
+            if (l.alts.length() > 0) {
+                b.append(p).append("alts = ").append(l.alts).append('\n');
+            }
             if (l.texture.length() > 0) {
                 b.append(p).append("texture = ").append(l.texture).append('\n');
             }
             for (String k : keysFor(l.type)) {
                 float v = get(p + k);
                 // newer settings at their default are left out, so older recipes read the same
-                if (("stretch".equals(k) && v == 1) || (("rough".equals(k) || "movex".equals(k) || "movey".equals(k) || "grainx".equals(k) || "grainy".equals(k)) && v == 0)
+                if (("stretch".equals(k) && v == 1) || (("rough".equals(k) || "movex".equals(k) || "movey".equals(k) || "grainx".equals(k) || "grainy".equals(k) || "gradstart".equals(k)) && v == 0)
                         || (("grain".equals(k) || "strength".equals(k)) && v == 100)) {
                     continue;
                 }
@@ -445,7 +478,7 @@ public final class AlcRecipe {
             int hash = line.indexOf('#');
             String head = line.indexOf('=') >= 0 ? line.substring(0, line.indexOf('=')).trim() : "";
             // a name, a gradient or a palette colour rule may hold '#' (palette names can)
-            if (hash >= 0 && !line.trim().startsWith("name") && !head.endsWith(".gradient") && !head.endsWith(".colour")
+            if (hash >= 0 && !line.trim().startsWith("name") && !head.endsWith(".gradient") && !head.endsWith(".colour") && !head.endsWith(".alts")
                     && !head.endsWith(".texture")) {
                 line = line.substring(0, hash);
             }
@@ -490,6 +523,8 @@ public final class AlcRecipe {
                 }
             } else if (l >= 0 && l < r.layers.length && key.endsWith(".gradient")) {
                 r.layers[l].gradient = value;
+            } else if (l >= 0 && l < r.layers.length && key.endsWith(".alts")) {
+                r.layers[l].alts = altColours(value) != null ? value.toLowerCase(Locale.ROOT).replace(" ", "") : "";
             } else if (l >= 0 && l < r.layers.length && key.endsWith(".style")) {
                 String st = value.toLowerCase(Locale.ROOT);
                 r.layers[l].style = indexOf(STYLES, st) >= 0 ? st : "fill";
@@ -511,6 +546,12 @@ public final class AlcRecipe {
             Wire wire = parseWire(w);
             if (wire != null && r.has(wire.target) && r.wiresFor(wire.target).size() < MAX_WIRES) {
                 r.wires.add(wire);
+            }
+        }
+        // brushes saved before the alternates: a Two colours gradient's squares are the alternates
+        for (Layer l : r.layers) {
+            if (l.alts.length() == 0 && twoColours(l.gradient) != null) {
+                l.alts = l.gradient.substring(4).toLowerCase(Locale.ROOT);
             }
         }
         return r;
