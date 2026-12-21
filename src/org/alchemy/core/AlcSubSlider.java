@@ -29,6 +29,8 @@ public class AlcSubSlider extends JPanel implements AlcConstants {
     private AlcSliderCustom slider;
     private final String title;
     private final int min, max;
+    /** Kinseam: the value it was made with (a right-click in the Edit view puts it back) */
+    private final int defaultValue;
 
     /** Kinseam: name and range, for MIDI learn and presets */
     public String getTitle() {
@@ -37,6 +39,11 @@ public class AlcSubSlider extends JPanel implements AlcConstants {
 
     public int getMin() {
         return min;
+    }
+
+    /** Kinseam: the value it was made with */
+    public int getDefault() {
+        return defaultValue;
     }
 
     public int getMax() {
@@ -54,6 +61,7 @@ public class AlcSubSlider extends JPanel implements AlcConstants {
         this.title = title;
         this.min = min;
         this.max = max;
+        this.defaultValue = value;
 
         // Top Left Bottom Right
         this.setBorder(BorderFactory.createEmptyBorder(0, 2, 0, 2));

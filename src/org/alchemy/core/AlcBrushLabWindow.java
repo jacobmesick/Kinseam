@@ -37,6 +37,7 @@ import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JSlider;
+import javax.swing.JTextField;
 import javax.swing.JSpinner;
 import javax.swing.ListSelectionModel;
 import javax.swing.SpinnerNumberModel;
@@ -482,6 +483,33 @@ public final class AlcBrushLabWindow extends JDialog {
     /** the drop-down lists now showing, by label (for tests) */
     private final Map<String, JComboBox> combos = new HashMap<String, JComboBox>();
 
+    /** the number boxes beside the sliders, by setting */
+    private final Map<String, JTextField> boxes = new HashMap<String, JTextField>();
+
+    /** types into a setting's number box and presses Enter (for tests) */
+    void typeValue(String key, String text) {
+        JTextField f = boxes.get(key);
+        if (f != null) {
+            f.setText(text);
+            f.postActionEvent();
+        }
+    }
+
+    /** what a setting's number box shows (for tests) */
+    String sliderValueText(String key) {
+        JTextField f = boxes.get(key);
+        return f == null ? null : f.getText();
+    }
+
+    /** right-clicks a setting's slider (for tests) */
+    void rightClickSlider(String key) {
+        JSlider s = sliders.get(key);
+        if (s != null) {
+            s.dispatchEvent(new java.awt.event.MouseEvent(s, java.awt.event.MouseEvent.MOUSE_PRESSED, System.currentTimeMillis(),
+                    java.awt.event.InputEvent.BUTTON3_DOWN_MASK, 5, 5, 1, true, java.awt.event.MouseEvent.BUTTON3));
+        }
+    }
+
     void setValue(String key, float v) {
         JSlider s = sliders.get(key);
         if (s != null) {
@@ -510,6 +538,7 @@ public final class AlcBrushLabWindow extends JDialog {
         settings.removeAll();
         sliders.clear();
         wireButtons.clear();
+        boxes.clear();
         combos.clear();
         typeBox = null;
         row = 0;
@@ -565,8 +594,15 @@ public final class AlcBrushLabWindow extends JDialog {
                 cs.add(l.colour);
             }
             final JComboBox colourBox = new JComboBox(cs.toArray());
+            colourBox.setRenderer(new javax.swing.DefaultListCellRenderer() {
+
+                @Override
+                public Component getListCellRendererComponent(javax.swing.JList list, Object value, int index, boolean sel, boolean focus) {
+                    return super.getListCellRendererComponent(list, value == null ? null : colourLabel(value.toString()), index, sel, focus);
+                }
+            });
             colourBox.setSelectedItem(l.colour);
-            colourBox.setToolTipText("mine: your colour. second: your second colour. across: centre to edge (lines), or the two in turn (marks). "
+            colourBox.setToolTipText("Primary: your colour. Secondary: your second colour. across: centre to edge (lines), or the two in turn (marks). "
                     + "along: start to end. spectrum: a rainbow, new for each stroke. tint: between your two colours, where the Tint setting says. random: each mark anywhere between them. palette: colours from the Colour Palette window in turn");
             colourBox.addActionListener(new ActionListener() {
 
@@ -687,6 +723,16 @@ public final class AlcBrushLabWindow extends JDialog {
         settings.repaint();
     }
 
+    /** A colour rule as the Lab shows it: mine and second are Primary and Secondary */
+    static String colourLabel(String rule) {
+        if ("mine".equals(rule)) {
+            return "Primary";
+        } else if ("second".equals(rule)) {
+            return "Secondary";
+        }
+        return rule;
+    }
+
     private void heading(String text) {
         JLabel h = new JLabel(text);
         h.setFont(h.getFont().deriveFont(java.awt.Font.BOLD));
@@ -715,8 +761,6 @@ public final class AlcBrushLabWindow extends JDialog {
 
     private void setting(final String key) {
         final AlcRecipe.Range g = AlcRecipe.range(key);
-        final JLabel value = new JLabel(AlcRecipe.num(w.get(key)));
-        value.setPreferredSize(new Dimension(48, value.getPreferredSize().height));
         final JSlider s = new JSlider(0, STEPS, Math.round((w.get(key) - g.min) / (g.max - g.min) * STEPS));
         s.setToolTipText(g.tip);
         s.setPreferredSize(new Dimension(260, s.getPreferredSize().height));
@@ -730,13 +774,23 @@ public final class AlcBrushLabWindow extends JDialog {
                     v = Math.round(v * 10) / 10f;
                 }
                 w.set(key, v);
-                value.setText(AlcRecipe.num(w.get(key)));
                 changed();
             }
         });
         sliders.put(key, s);
+        final JTextField value = AlcSliderBox.attach(s, g.min, g.max, g.def, g.max - g.min >= 20, new AlcSliderBox.Value() {
+
+            public float get() {
+                return w.get(key);
+            }
+
+            public void set(float v) {
+                setValue(key, v);
+            }
+        });
+        boxes.put(key, value);
         final JButton plus = new JButton("+ wire");
-        plus.setToolTipText("Tie " + g.label + " to the pen, the music, time or chance (two wires at most)");
+        plus.setToolTipText("Tie " + g.label + " to the pen, the music, time or chance (four wires at most)");
         plus.setEnabled(w.wiresFor(key).size() < AlcRecipe.MAX_WIRES);
         plus.addActionListener(new ActionListener() {
 

@@ -33,7 +33,7 @@ import java.util.Map;
  */
 public final class AlcRecipe {
 
-    public static final int MAX_LAYERS = 4, MAX_WIRES = 2;
+    public static final int MAX_LAYERS = 4, MAX_WIRES = 4;
     public static final String[] TYPES = {"ribbon", "lines", "dots", "stamps", "shape"};
     /** how a shape layer draws: filled, its outline, both, or the outline while drawing then filled */
     public static final String[] STYLES = {"fill", "outline", "both", "sketch"};
@@ -409,6 +409,13 @@ public final class AlcRecipe {
             String key = kv[0], value = kv[1];
             int l = layerOf(key);
             if (l >= 0 && l < r.layers.length && key.endsWith(".colour")) {
+                // the Lab shows mine / second as Primary / Secondary: either word reads (files keep mine / second)
+                String lc = value.toLowerCase(Locale.ROOT);
+                if ("primary".equals(lc)) {
+                    value = "mine";
+                } else if ("secondary".equals(lc)) {
+                    value = "second";
+                }
                 if (indexOf(COLOURS, value) >= 0 || value.startsWith("palette:")) {
                     r.layers[l].colour = value;
                 }

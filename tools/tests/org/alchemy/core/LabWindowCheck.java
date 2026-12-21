@@ -51,11 +51,24 @@ public class LabWindowCheck {
         need(w.working().get("L1.width") == 33, "the slider sets the working recipe: " + w.working().get("L1.width"));
         need(AlcRecipes.forDrawing().get("L1.width") == 33, "the next stroke draws with the change before saving");
         need(w.getTitle().endsWith("*"), "unsaved changes show a star: " + w.getTitle());
+        // type a number beside any slider; right-click the slider for its default
+        w.typeValue("L1.width", "37");
+        need(w.working().get("L1.width") == 37 && w.sliderValueText("L1.width").equals("37"), "typing 37 sets Width to 37: "
+                + w.working().get("L1.width"));
+        w.typeValue("L1.width", "99999");
+        need(w.working().get("L1.width") == AlcRecipe.range("width").max, "a number past the top stops at the top: " + w.working().get("L1.width"));
+        w.typeValue("L1.width", "abc");
+        need(w.working().get("L1.width") == AlcRecipe.range("width").max && w.sliderValueText("L1.width").equals(AlcRecipe.num(AlcRecipe.range("width").max)),
+                "nonsense is ignored and the box shows the value again");
+        w.rightClickSlider("L1.width");
+        need(w.working().get("L1.width") == AlcRecipe.range("width").def, "right-click puts Width back to its default: " + w.working().get("L1.width"));
+        w.setValue("L1.width", 33);
         int before = w.working().wiresFor("L1.width").size();
-        w.addWire("L1.width");
-        w.addWire("L1.width");
-        w.addWire("L1.width");
-        need(before == 2 && w.working().wiresFor("L1.width").size() == 2, "two wires at most per setting");
+        for (int k = 0; k < 4; k++) {
+            w.addWire("L1.width");
+        }
+        need(before == 2 && w.working().wiresFor("L1.width").size() == 4, "four wires at most per setting: "
+                + w.working().wiresFor("L1.width").size());
         w.setType(0, "lines");
         need(w.hasSlider("L1.count"), "changing the type to Lines shows Lines");
         w.addLayer();
@@ -83,6 +96,8 @@ public class LabWindowCheck {
         need(!w.hasSlider("L1.grain") && !w.hasSlider("L1.strength") && !w.hasSlider("L1.grainx") && !w.hasSlider("L1.grainy"), "no Grain size, Strength or Grain X/Y without a texture");
         need(w.comboItems("Marks").contains("shape"), "the Marks list offers shape");
         need(!w.hasCombo("Style"), "a ribbon layer has no Style");
+        need("Primary".equals(AlcBrushLabWindow.colourLabel("mine")) && "Secondary".equals(AlcBrushLabWindow.colourLabel("second"))
+                && "along".equals(AlcBrushLabWindow.colourLabel("along")), "the colour rules read Primary and Secondary");
         need(w.hasSlider("L1.movex") && w.hasSlider("L1.movey"), "every layer shows Move X and Move Y");
         w.setValue("L1.movex", -120);
         need(w.working().get("L1.movex") == -120 && w.working().write().contains("L1.movex = -120"), "Move X goes left and is saved");

@@ -288,7 +288,7 @@ public final class AlcPuck extends JComponent {
         hueNow = (float) ((a / (Math.PI * 2) + 1.25) % 1.0);   // red at the top, round clockwise
         float[] hsb = hsb();
         setColor(hueNow, Math.max(hsb[1], 0.05f), Math.max(hsb[2], 0.05f));
-        readout = "Hue " + Math.round(hueNow * 360) + "°";
+        readout = "Hue " + Math.round(hueNow * 360) + "\u00b0";
     }
 
     private static float[] hsb() {
@@ -365,7 +365,7 @@ public final class AlcPuck extends JComponent {
                 g.setFont(getFont().deriveFont(Font.PLAIN, 9f));
                 FontMetrics fm = g.getFontMetrics();
                 if (fm.stringWidth(name) > s - RIM * 2 - 6) {
-                    name = name.substring(0, Math.min(name.length(), 10)) + "…";
+                    name = name.substring(0, Math.min(name.length(), 10)) + "\u2026";
                 }
                 g.setColor(AlcTheme.text());
                 g.drawString(name, c + 1 - fm.stringWidth(name) / 2f, s - RIM - 8);
