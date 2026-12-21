@@ -81,6 +81,20 @@ public class AlcSliderCustom extends JComponent implements MouseListener, MouseM
         dialog = new AlcNumberDialog(this);
     }
 
+    /** Kinseam: a new track size (the Dashboard draws its sliders larger); the value stays */
+    void setTrack(int w, int h) {
+        if (w == width && h == height) {
+            return;
+        }
+        width = w;
+        height = h;
+        step = scale / (float) width;
+        setPreferredSize(new Dimension(width, height));
+        setValue(trueValue);
+        revalidate();
+        repaint();
+    }
+
     public void setup(int min, int max) {
         this.min = min;
         this.max = max;

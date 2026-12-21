@@ -1085,9 +1085,22 @@ public final class AlcSongs {
                 break;
             }
             case 'B': {
-                int i = indexOf(Alchemy.plugins.creates, a.a);
-                if (i >= 0 && i != Alchemy.plugins.currentCreate) {
-                    Alchemy.toolBar.selectCreate(i);
+                // Kinseam: a brush change waits for pen-up and for Hold
+                final int i = indexOf(Alchemy.plugins.creates, a.a);
+                if (i >= 0) {
+                    AlcHold.brushChange("brush", new Runnable() {
+
+                        public void run() {
+                            if (i != Alchemy.plugins.currentCreate) {
+                                quietly(new Runnable() {
+
+                                    public void run() {
+                                        Alchemy.toolBar.selectCreate(i);
+                                    }
+                                });
+                            }
+                        }
+                    });
                 }
                 break;
             }
@@ -1102,7 +1115,24 @@ public final class AlcSongs {
                 break;
             }
             case 'K':
-                setControl(a.a);
+                if (isBrushKey(a.a) && (AlcHold.held() || AlcHold.waiting())) {
+                    // Kinseam: a brush's own value waits with the brush while Hold is on (or behind a brush change that waits)
+                    final String spec = a.a;
+                    int eq = spec.indexOf("=@") >= 0 ? spec.indexOf("=@") : spec.lastIndexOf('=');
+                    AlcHold.brushChange("value " + (eq > 0 ? spec.substring(0, eq) : spec), new Runnable() {
+
+                        public void run() {
+                            quietly(new Runnable() {
+
+                                public void run() {
+                                    setControl(spec);
+                                }
+                            });
+                        }
+                    });
+                } else {
+                    setControl(a.a);
+                }
                 break;
             case 'C':
                 c.setColor(new Color(rgb(a), true));
@@ -1174,10 +1204,10 @@ public final class AlcSongs {
     }
 
     /** Kinseam MCP: a pen event from Claude, fed like a song's (with pressure) */
-    void feedExternal(int id, int x, int y, float pressure) {
+    void feedExternal(int id, int x, int y, float pressure, int penType) {
         external = true;
         try {
-            feedPen(id, x, y, pressure, AlcConstants.PEN_CURSOR);
+            feedPen(id, x, y, pressure, penType);
         } finally {
             external = false;
         }
@@ -1217,6 +1247,35 @@ public final class AlcSongs {
     }
 
     /** "Module/K:Name=value" */
+    /** run a change Songs makes later (after Hold) without recording it again */
+    private void quietly(Runnable r) {
+        boolean was = applying;
+        applying = true;
+        try {
+            r.run();
+        } finally {
+            applying = was;
+        }
+    }
+
+    /** is a song's control value one of a brush's own (its toolbar or its Reactions) */
+    static boolean isBrushKey(String spec) {
+        int slash = spec.indexOf('/');
+        if (slash < 0 || Alchemy.plugins == null || Alchemy.plugins.creates == null) {
+            return false;
+        }
+        String module = AlcRenames.current(spec.substring(0, slash));
+        if (module.startsWith("Reactions ")) {
+            return true;
+        }
+        for (AlcModule m : Alchemy.plugins.creates) {
+            if (m.getName().equals(module)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     static void setControl(String spec) {
         int eq = spec.indexOf("=@");   // a list kept by name (the name may hold '=')
         if (eq < 0) {

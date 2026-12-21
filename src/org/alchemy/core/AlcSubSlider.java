@@ -27,10 +27,32 @@ import javax.swing.event.ChangeListener;
 public class AlcSubSlider extends JPanel implements AlcConstants {
 
     private AlcSliderCustom slider;
+    /** the name shown beside it (Kinseam: a pin shows its setting; the title stays for MIDI, presets and Songs) */
+    private JLabel label;
     private final String title;
     private final int min, max;
     /** Kinseam: the value it was made with (a right-click in the Edit view puts it back) */
     private final int defaultValue;
+
+    /** Kinseam: show another name beside the slider (the title MIDI, presets and Songs use stays) */
+    public void setLabel(String text) {
+        label.setText(text);
+    }
+
+    /** Kinseam: the track's size (75 x 15 on the toolbar; the Dashboard draws pins larger) */
+    public void setTrackSize(int w, int h) {
+        slider.setTrack(w, h);
+    }
+
+    /** Kinseam: the track's width */
+    public int getTrackWidth() {
+        return slider.width;
+    }
+
+    /** Kinseam: the name shown beside the slider */
+    public String getLabel() {
+        return label.getText();
+    }
 
     /** Kinseam: name and range, for MIDI learn and presets */
     public String getTitle() {
@@ -107,7 +129,7 @@ public class AlcSubSlider extends JPanel implements AlcConstants {
         });
                
 
-        JLabel label = new JLabel(title);
+        label = new JLabel(title);
         label.setFont(FONT_SMALL);
         label.setBorder(BorderFactory.createEmptyBorder(0, 3, 0, 0));
         //label.setPreferredSize(new Dimension(label.getPreferredSize().width, 26));

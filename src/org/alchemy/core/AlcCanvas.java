@@ -2939,6 +2939,8 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
                 }
             });
         }
+        // Kinseam: a brush change from a Scene or Song that waited for this stroke to end
+        AlcHold.penUp();
     }
 
     public void mouseDragged(MouseEvent event) {

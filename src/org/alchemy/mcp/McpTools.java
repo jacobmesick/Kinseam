@@ -40,8 +40,10 @@ public final class McpTools {
         tool("list_brushes", "List brushes and affects", true, false,
                 "Every brush (Create) and affect (modifier) Kinseam has, with which brush is selected and which affects are on.", null);
         tool("select_brush", "Select a brush", false, false,
-                "Switch to a brush by name (case doesn't matter, partial names work, e.g. \"inch\" for Inchworm).",
-                "{\"name\":{\"type\":\"string\",\"description\":\"Brush name\"}}", "name");
+                "Switch to a brush by name (case doesn't matter, partial names work, e.g. \"inch\" for Inchworm). "
+                + "variation: for a Brush Lab brush, which of its variations to draw (Base or left out: its base).",
+                "{\"name\":{\"type\":\"string\",\"description\":\"Brush name\"},"
+                + "\"variation\":{\"type\":\"string\",\"description\":\"A Brush Lab brush's variation (Base: its base)\"}}", "name");
         tool("set_affect", "Turn an affect on or off", false, false,
                 "Turn an affect (Mirror, Repeat, Displace, Gradient, Chromatic Aberration, Living Pulse...) on or off. Affects change the strokes of every brush.",
                 "{\"name\":{\"type\":\"string\"},\"on\":{\"type\":\"boolean\"}}", "name", "on");
@@ -73,11 +75,13 @@ public final class McpTools {
         tool("draw_stroke", "Draw a stroke", false, false,
                 "Draw one pen stroke with the current brush through the given points, as if drawn by hand over duration_ms "
                 + "(animated brushes react to the speed). Points are [x, y] or [x, y, pressure]; x and y are fractions of the canvas "
-                + "(0,0 top-left to 1,1 bottom-right) unless units is \"pixels\". Pressure is 0..1.",
+                + "(0,0 top-left to 1,1 bottom-right) unless units is \"pixels\". Pressure is 0..1. "
+                + "pen \"stylus\" draws as a tablet pen would (it reports no pressure as it touches down and lifts off).",
                 "{\"points\":{\"type\":\"array\",\"minItems\":1,\"items\":{\"type\":\"array\",\"items\":{\"type\":\"number\"},\"minItems\":2,\"maxItems\":3}},"
                 + "\"units\":{\"type\":\"string\",\"enum\":[\"fraction\",\"pixels\"]},"
                 + "\"duration_ms\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":60000,\"description\":\"Default 800\"},"
-                + "\"pressure\":{\"type\":\"number\",\"minimum\":0,\"maximum\":1,\"description\":\"For points without their own; default 0.8\"}}", "points");
+                + "\"pressure\":{\"type\":\"number\",\"minimum\":0,\"maximum\":1,\"description\":\"For points without their own; default 0.8\"},"
+                + "\"pen\":{\"type\":\"string\",\"enum\":[\"mouse\",\"stylus\"],\"description\":\"Default mouse\"}}", "points");
         tool("draw_shape", "Draw a shape", false, false,
                 "Draw a ready-made shape as one stroke with the current brush: line, circle, ellipse, rectangle, polygon, star, spiral, wave, zigzag, heart, infinity or scribble. "
                 + "x/y is the centre (fractions of the canvas, default 0.5), size is the radius as a fraction of the canvas height (default 0.3).",
@@ -96,6 +100,11 @@ public final class McpTools {
                 "{\"steps\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":100}}");
         tool("redo", "Redo", false, false, "Redo steps that were undone.",
                 "{\"steps\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":100}}");
+        tool("hold", "Hold the brush", false, false,
+                "Hold (Shift+H): while on, brush and variation changes from Scenes and Songs wait; the last ones apply when it is let go. "
+                + "Colours, Motion and the rest of a Scene still change. Changes also wait for the pen to lift. "
+                + "Give on to set it; returns {held, waiting}.",
+                "{\"on\":{\"type\":\"boolean\"}}");
         tool("freeze", "Freeze moving strokes", false, false,
                 "Freeze: animated strokes keep their current look and stop moving (same as Enter / the Freeze MIDI pad).", null);
         tool("screenshot", "See Kinseam", true, false,
@@ -169,6 +178,9 @@ public final class McpTools {
                 + "Ln.style = fill|outline|both|sketch (shape); Ln.texture = <file in textures/grain, or fill/<Texture Fill picture>> (a greyscale grain pinned to the canvas); "
                 + "Ln.grain = 10..400 (grain size %); Ln.strength = 0..100; Ln.movex|movey = -400..400 (px the layer is moved; wire it Live to sway with the music); Ln.grainx|grainy = -400..400 (px the texture slides inside the layer, which stays put); "
                 + "Ln.colour = mine|second|across|along|spectrum|palette:<name> (mine = Primary, second = Secondary; primary/secondary also read); Ln.gradient = (empty: Primary + Secondary)|two:#rrggbb,#rrggbb (two colours of the brush's own)|<palette name>; Ln.shape = star|circle|triangle|diamond|spark|file:<shapes file> (stamps); "
+                + "pins = <setting>, <setting>... (up to 8 settings shown on the toolbar as Pin 1..8; they change the strokes drawn next); "
+                + "toolbar.size|reaction|steps|angle|rows|gap|outline = n (toolbar values the brush brings); "
+                + "variation = <Name> then [<Name>] <key> = <value> lines (a named variation: only what it changes from the base; switch with select_brush variation or the toolbar's Variation list); "
                 + "Ln.width|count|gap|spacing|size|scatter|spin|opacity = n; wire = <setting> <- <source>, <straight|ease in|ease out|smooth|step|invert>, <from> .. <to>, <ink|live>[, decay <ms>] "
                 + "(four wires per setting; the wire multiplies the setting by from..to as the source goes 0..1). Sources: Pressure, Speed, Tilt, Along, "
                 + "Beat, Level, Bass, Kick, Snare, Hat, Highs, Bright, Change, Wave 1 beat, Wave 1 bar, Wave 4 bars, Wave 16 bars, Build, Drop, Breakdown, Age, Random, Noise, Kick random, Beat random, Snare random, Hat random, Bar random (a new random amount per mark on each hit).",
@@ -261,8 +273,10 @@ public final class McpTools {
                 + "\"to\":{\"type\":\"integer\"},\"show\":{\"type\":\"boolean\"}}");
         tool("performance", "Performance", false, false,
                 "Frame rate, ms per frame, render scale, Spout sends, CPU cores, memory and garbage collection, the GPU renderer's state, "
-                + "and the performance mode (Laptop / Standard / Beast). Give mode to change it.",
-                "{\"mode\":{\"type\":\"string\",\"enum\":[\"Laptop\",\"Standard\",\"Beast\"]}}");
+                + "and the performance mode (Laptop / Standard / Beast). Give mode to change it. "
+                + "longest_stroke (1-8, default 2) is how many times its built-in length a Brush Lab stroke may run before it stops drawing.",
+                "{\"mode\":{\"type\":\"string\",\"enum\":[\"Laptop\",\"Standard\",\"Beast\"]},"
+                + "\"longest_stroke\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":8}}");
         tool("read_log", "Read Kinseam's logs", true, false,
                 "The end of a Kinseam log file: log (kinseam-log.txt), errors (kinseam-err.txt) or perf (kinseam-perf.txt, the frame report). "
                 + "selftest runs the Kinseam Self-Test now and returns its report (graphics card, Spout/Syphon, NDI, music input, MIDI, recent errors).",

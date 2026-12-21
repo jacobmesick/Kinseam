@@ -215,6 +215,376 @@ public final class AlcRecipe {
     final Map<String, Float> path = new LinkedHashMap<String, Float>();
     public final List<Wire> wires = new ArrayList<Wire>();
 
+    // ---------------------------------------------------------------- pins, toolbar values, variations
+
+    /** Settings a brush can pin to the toolbar */
+    public static final int MAX_PINS = 8;
+    /** Toolbar values a brush (or a variation) can keep: Size, Reaction, Steps, Fill angle, Rows, Gap, Outline */
+    public static final String[] TOOLBAR_KEYS = {"size", "reaction", "steps", "angle", "rows", "gap", "outline"};
+    private static final float[][] TOOLBAR_RANGES = {{10, 300}, {0, 200}, {6, 32}, {0, 180}, {4, 120}, {0, 20}, {0, 1}};
+    /** The settings on the toolbar, in order (each one this brush has) */
+    public final List<String> pins = new ArrayList<String>();
+    /** Toolbar values this brush keeps (only the ones set) */
+    public final Map<String, Float> toolbar = new LinkedHashMap<String, Float>();
+    /** Named versions of the brush: each only what it changes */
+    public final List<Variation> variations = new ArrayList<Variation>();
+
+    /** A named version of a brush: the keys it changes (as canonical() writes them) and their values */
+    public static final class Variation {
+
+        public final String name;
+        public final LinkedHashMap<String, String> over = new LinkedHashMap<String, String>();
+
+        Variation(String name) {
+            this.name = name;
+        }
+
+        Variation copy(String as) {
+            Variation v = new Variation(as);
+            v.over.putAll(over);
+            return v;
+        }
+    }
+
+    /** A toolbar value clamped to its range; NaN for an unknown key */
+    public static float toolbarClamp(String key, float v) {
+        int i = indexOf(TOOLBAR_KEYS, key);
+        if (i < 0) {
+            return Float.NaN;
+        }
+        float c = Float.isNaN(v) ? TOOLBAR_RANGES[i][0] : Math.max(TOOLBAR_RANGES[i][0], Math.min(TOOLBAR_RANGES[i][1], v));
+        return "outline".equals(key) ? Math.round(c) : c;
+    }
+
+    /** Is this a setting of the path or of its layer's type (what a pin can show)? */
+    public boolean isSetting(String key) {
+        if (!has(key)) {
+            return false;
+        }
+        int l = layerOf(key);
+        return l == -1 || indexOf(keysFor(layers[l].type), base(key)) >= 0;
+    }
+
+    /** Pins from a list: settings of this brush, no repeats, eight at most */
+    public void setPins(List<String> keys) {
+        List<String> keep = new ArrayList<String>();
+        for (String k : keys) {
+            String t = k.trim();
+            if (keep.size() < MAX_PINS && isSetting(t) && !keep.contains(t)) {
+                keep.add(t);
+            }
+        }
+        pins.clear();
+        pins.addAll(keep);
+    }
+
+    private static List<String> list(String csv) {
+        List<String> out = new ArrayList<String>();
+        for (String k : csv.split(",")) {
+            if (k.trim().length() > 0) {
+                out.add(k.trim());
+            }
+        }
+        return out;
+    }
+
+    private static String join(List<String> l, String sep) {
+        StringBuilder b = new StringBuilder();
+        for (String k : l) {
+            if (b.length() > 0) {
+                b.append(sep);
+            }
+            b.append(k);
+        }
+        return b.toString();
+    }
+
+    /** A variation name as kept (trimmed), or null if it can't be one */
+    public static String cleanVariationName(String s) {
+        if (s == null) {
+            return null;
+        }
+        String t = s.trim();
+        if (t.length() == 0 || t.length() > 40 || "base".equalsIgnoreCase(t)) {
+            return null;
+        }
+        for (char c : t.toCharArray()) {
+            if ("[]=#;".indexOf(c) >= 0 || c < ' ') {
+                return null;
+            }
+        }
+        return t;
+    }
+
+    /** The variation by name, or null */
+    public Variation variation(String name) {
+        for (Variation v : variations) {
+            if (v.name.equals(name)) {
+                return v;
+            }
+        }
+        return null;
+    }
+
+    /** Add a variation, or replace what one changes; false for a name that can't be one */
+    public boolean putVariation(String name, Map<String, String> over) {
+        String n = cleanVariationName(name);
+        if (n == null) {
+            return false;
+        }
+        Variation v = variation(n);
+        if (v == null) {
+            v = new Variation(n);
+            variations.add(v);
+        }
+        LinkedHashMap<String, String> keep = new LinkedHashMap<String, String>(over);
+        v.over.clear();
+        v.over.putAll(keep);
+        return true;
+    }
+
+    public boolean renameVariation(String from, String to) {
+        String n = cleanVariationName(to);
+        Variation v = variation(from);
+        if (n == null || v == null || (variation(n) != null && !n.equals(from))) {
+            return false;
+        }
+        variations.set(variations.indexOf(v), v.copy(n));
+        return true;
+    }
+
+    public boolean deleteVariation(String name) {
+        Variation v = variation(name);
+        return v != null && variations.remove(v);
+    }
+
+    /** A copy with the variation's changes made (the base for Base, null, "" or a name it doesn't have); it has no variations of its own */
+    public AlcRecipe resolve(String variation) {
+        AlcRecipe r = copy();
+        r.variations.clear();
+        Variation v = variation == null ? null : variation(variation);
+        if (v != null) {
+            for (Map.Entry<String, String> e : v.over.entrySet()) {
+                r.over(e.getKey(), e.getValue());
+            }
+        }
+        return r;
+    }
+
+    /** One change as a variation keeps it (a canonical() key and its text; bad values are left out) */
+    public void applyOver(String key, String value) {
+        over(key, value);
+    }
+
+    /** One change of a variation (bad values are left out) */
+    private void over(String key, String value) {
+        if (key.equals("fill")) {
+            String f = value.trim().toLowerCase(Locale.ROOT);
+            fill = indexOf(FILLS, f) >= 0 ? f : "";
+        } else if (key.equals("pins")) {
+            setPins(list(value));
+        } else if (key.startsWith("toolbar.")) {
+            String k = key.substring(8);
+            if (value.trim().length() == 0) {
+                toolbar.remove(k);
+            } else {
+                try {
+                    float c = toolbarClamp(k, Float.parseFloat(value.trim()));
+                    if (!Float.isNaN(c)) {
+                        toolbar.put(k, c);
+                    }
+                } catch (NumberFormatException ex) {
+                    // keep the base
+                }
+            }
+        } else if (key.startsWith("wires ")) {
+            String t = key.substring(6).trim();
+            if (!has(t)) {
+                return;
+            }
+            for (java.util.Iterator<Wire> it = wires.iterator(); it.hasNext();) {
+                if (it.next().target.equals(t)) {
+                    it.remove();
+                }
+            }
+            for (String w : value.split(";")) {
+                Wire wire = w.trim().length() == 0 ? null : parseWire(w.trim());
+                if (wire != null && wire.target.equals(t) && wiresFor(t).size() < MAX_WIRES) {
+                    wires.add(wire);
+                }
+            }
+        } else {
+            value(key, value);
+        }
+    }
+
+    /** Everything a brush sets, as text by key: what a variation can change, and what diff() compares */
+    public Map<String, String> canonical() {
+        Map<String, String> m = new LinkedHashMap<String, String>();
+        m.put("fill", fill);
+        for (String k : PATH_KEYS) {
+            m.put("path." + k, num(get("path." + k)));
+        }
+        for (int i = 0; i < layers.length; i++) {
+            Layer l = layers[i];
+            String p = "L" + (i + 1) + ".";
+            m.put(p + "colour", l.colour);
+            m.put(p + "gradient", l.gradient);
+            m.put(p + "alts", l.alts);
+            m.put(p + "texture", l.texture);
+            m.put(p + "shape", l.shape);
+            m.put(p + "style", l.style);
+            for (String k : keysFor(l.type)) {
+                m.put(p + k, num(get(p + k)));
+            }
+        }
+        m.put("pins", join(pins, ", "));
+        for (String k : TOOLBAR_KEYS) {
+            if (toolbar.containsKey(k)) {
+                m.put("toolbar." + k, num(toolbar.get(k)));
+            }
+        }
+        Map<String, List<String>> byTarget = new LinkedHashMap<String, List<String>>();
+        for (Wire w : wires) {
+            List<String> l = byTarget.get(w.target);
+            if (l == null) {
+                l = new ArrayList<String>();
+                byTarget.put(w.target, l);
+            }
+            l.add(w.write());
+        }
+        for (Map.Entry<String, List<String>> e : byTarget.entrySet()) {
+            m.put("wires " + e.getKey(), join(e.getValue(), " ; "));
+        }
+        return m;
+    }
+
+    /** Same number of layers, of the same types */
+    public static boolean sameLayers(AlcRecipe a, AlcRecipe b) {
+        if (a.layers.length != b.layers.length) {
+            return false;
+        }
+        for (int i = 0; i < a.layers.length; i++) {
+            if (!a.layers[i].type.equals(b.layers[i].type)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** What the edited copy changes from the base, as a variation keeps it; the layers must be the same */
+    public static Map<String, String> diff(AlcRecipe base, AlcRecipe edited) {
+        if (!sameLayers(base, edited)) {
+            throw new IllegalArgumentException("a variation keeps the base's layers");
+        }
+        Map<String, String> b = base.canonical(), e = edited.canonical(), out = new LinkedHashMap<String, String>();
+        for (Map.Entry<String, String> x : e.entrySet()) {
+            if (!x.getValue().equals(b.get(x.getKey()))) {
+                out.put(x.getKey(), x.getValue());
+            }
+        }
+        for (String k : b.keySet()) {
+            if (!e.containsKey(k)) {
+                out.put(k, "");   // gone in the edit: no toolbar value, no wires
+            }
+        }
+        return out;
+    }
+
+    /** A key moved to another layer: map[old layer] = new layer, or -1 for gone; null if gone */
+    private static String moveKey(String key, int[] map) {
+        String k = key.startsWith("wires ") ? key.substring(6) : key;
+        int l = layerOf(k);
+        if (l < 0) {
+            return key;
+        }
+        if (l >= map.length || map[l] < 0) {
+            return null;
+        }
+        String moved = "L" + (map[l] + 1) + "." + base(k);
+        return key.startsWith("wires ") ? "wires " + moved : moved;
+    }
+
+    /** Where each layer as read from the file is now (null: none moved since); map[read] = now, -1 removed */
+    private int[] sinceRead;
+
+    /** Variations read before another copy's layers moved, removed or were copied: follow them the same way */
+    void relayerLike(AlcRecipe edited) {
+        if (edited.sinceRead != null) {
+            relayer(edited.sinceRead.clone());
+        }
+    }
+
+    /** this copy now matches its file (saved): no layer moves pending */
+    void savedNow() {
+        sinceRead = null;
+    }
+
+    /** Pins and variations follow layers that moved (map[old] = new, -1 for removed) */
+    private void relayer(int[] map) {
+        int[] was = sinceRead;
+        if (was == null) {
+            was = new int[map.length];
+            for (int i = 0; i < was.length; i++) {
+                was[i] = i;
+            }
+        }
+        sinceRead = new int[was.length];
+        for (int i = 0; i < was.length; i++) {
+            sinceRead[i] = was[i] < 0 ? -1 : was[i] < map.length ? map[was[i]] : was[i];
+        }
+        List<String> p = new ArrayList<String>();
+        for (String k : pins) {
+            String m = moveKey(k, map);
+            if (m != null) {
+                p.add(m);
+            }
+        }
+        pins.clear();
+        pins.addAll(p);
+        for (Variation v : variations) {
+            LinkedHashMap<String, String> o = new LinkedHashMap<String, String>();
+            for (Map.Entry<String, String> e : v.over.entrySet()) {
+                String m = moveKey(e.getKey(), map);
+                if (m == null) {
+                    continue;
+                }
+                String val = e.getValue();
+                if (m.startsWith("wires ")) {
+                    List<String> ws = new ArrayList<String>();
+                    for (String w : val.split(";")) {
+                        Wire wire = w.trim().length() == 0 ? null : parseWire(w.trim());
+                        if (wire != null) {
+                            wire.target = m.substring(6);
+                            ws.add(wire.write());
+                        }
+                    }
+                    val = join(ws, " ; ");
+                } else if (e.getKey().equals("pins")) {
+                    List<String> vp = new ArrayList<String>();
+                    for (String k : list(val)) {
+                        String mk = moveKey(k, map);
+                        if (mk != null) {
+                            vp.add(mk);
+                        }
+                    }
+                    val = join(vp, ", ");
+                }
+                o.put(m, val);
+            }
+            v.over.clear();
+            v.over.putAll(o);
+        }
+    }
+
+    private int[] identity(int n) {
+        int[] m = new int[n];
+        for (int i = 0; i < n; i++) {
+            m[i] = i;
+        }
+        return m;
+    }
+
     public AlcRecipe copy() {
         AlcRecipe r = new AlcRecipe();
         r.name = name;
@@ -227,6 +597,12 @@ public final class AlcRecipe {
         for (Wire w : wires) {
             r.wires.add(w.copy());
         }
+        r.pins.addAll(pins);
+        r.toolbar.putAll(toolbar);
+        for (Variation v : variations) {
+            r.variations.add(v.copy(v.name));
+        }
+        r.sinceRead = sinceRead == null ? null : sinceRead.clone();
         return r;
     }
 
@@ -308,6 +684,12 @@ public final class AlcRecipe {
         if (layers.length <= 1 || i < 0 || i >= layers.length) {
             return;
         }
+        int[] map = identity(layers.length);
+        map[i] = -1;
+        for (int k = i + 1; k < map.length; k++) {
+            map[k] = k - 1;
+        }
+        relayer(map);
         List<Layer> l = new ArrayList<Layer>(java.util.Arrays.asList(layers));
         l.remove(i);
         layers = l.toArray(new Layer[0]);
@@ -362,6 +744,11 @@ public final class AlcRecipe {
         if (layers.length >= MAX_LAYERS || i < 0 || i >= layers.length) {
             return null;
         }
+        int[] map = identity(layers.length);
+        for (int k = i + 1; k < map.length; k++) {
+            map[k] = k + 1;
+        }
+        relayer(map);
         List<Layer> l = new ArrayList<Layer>(java.util.Arrays.asList(layers));
         Layer copy = layers[i].copy();
         l.add(i + 1, copy);
@@ -387,6 +774,10 @@ public final class AlcRecipe {
         if ((by != 1 && by != -1) || i < 0 || i >= layers.length || j < 0 || j >= layers.length) {
             return false;
         }
+        int[] map = identity(layers.length);
+        map[i] = j;
+        map[j] = i;
+        relayer(map);
         Layer t = layers[i];
         layers[i] = layers[j];
         layers[j] = t;
@@ -419,6 +810,7 @@ public final class AlcRecipe {
             }
         }
         layers[i] = l;
+        setPins(new ArrayList<String>(pins));   // pins the new type doesn't have go
     }
 
     // ---------------------------------------------------------------- text
@@ -466,7 +858,59 @@ public final class AlcRecipe {
         for (Wire w : wires) {
             b.append("wire = ").append(w.write()).append('\n');
         }
+        // newer lines an older Kinseam passes over: it reads the base brush
+        if (!pins.isEmpty()) {
+            b.append("pins = ").append(join(pins, ", ")).append('\n');
+        }
+        for (String k : TOOLBAR_KEYS) {
+            if (toolbar.containsKey(k)) {
+                b.append("toolbar.").append(k).append(" = ").append(num(toolbar.get(k))).append('\n');
+            }
+        }
+        for (Variation v : variations) {
+            b.append("variation = ").append(v.name).append('\n');
+            for (Map.Entry<String, String> e : v.over.entrySet()) {
+                b.append('[').append(v.name).append("] ").append(e.getKey()).append(" = ").append(e.getValue()).append('\n');
+            }
+        }
         return b.toString();
+    }
+
+    /** One setting from text: a colour rule, gradient, alternates, style, texture, shape or number (bad values are left out) */
+    private void value(String key, String value) {
+        AlcRecipe r = this;
+        int l = layerOf(key);
+        if (l >= 0 && l < r.layers.length && key.endsWith(".colour")) {
+            // the Lab shows mine / second as Primary / Secondary: either word reads (files keep mine / second)
+            String lc = value.toLowerCase(Locale.ROOT);
+            if ("primary".equals(lc)) {
+                value = "mine";
+            } else if ("secondary".equals(lc)) {
+                value = "second";
+            }
+            if (indexOf(COLOURS, value) >= 0 || value.startsWith("palette:")) {
+                r.layers[l].colour = value;
+            }
+        } else if (l >= 0 && l < r.layers.length && key.endsWith(".gradient")) {
+            r.layers[l].gradient = value;
+        } else if (l >= 0 && l < r.layers.length && key.endsWith(".alts")) {
+            r.layers[l].alts = altColours(value) != null ? value.toLowerCase(Locale.ROOT).replace(" ", "") : "";
+        } else if (l >= 0 && l < r.layers.length && key.endsWith(".style")) {
+            String st = value.toLowerCase(Locale.ROOT);
+            r.layers[l].style = indexOf(STYLES, st) >= 0 ? st : "fill";
+        } else if (l >= 0 && l < r.layers.length && key.endsWith(".texture")) {
+            r.layers[l].texture = value.length() > 200 || value.indexOf('\0') >= 0 ? "" : value;
+        } else if (l >= 0 && l < r.layers.length && key.endsWith(".shape")) {
+            if (indexOf(STAMPS, value) >= 0 || value.startsWith("file:")) {
+                r.layers[l].shape = value;
+            }
+        } else if (r.has(key)) {
+            try {
+                r.set(key, Float.parseFloat(value));
+            } catch (NumberFormatException ex) {
+                // keep the default
+            }
+        }
     }
 
     public static AlcRecipe parse(String text) {
@@ -474,6 +918,9 @@ public final class AlcRecipe {
         List<Layer> layers = new ArrayList<Layer>();
         List<String> wireLines = new ArrayList<String>();
         List<String[]> values = new ArrayList<String[]>();
+        List<String> varNames = new ArrayList<String>();
+        List<String[]> varLines = new ArrayList<String[]>();
+        String pinLine = null;
         for (String line : (text == null ? "" : text).split("\r?\n")) {
             int hash = line.indexOf('#');
             String head = line.indexOf('=') >= 0 ? line.substring(0, line.indexOf('=')).trim() : "";
@@ -500,6 +947,25 @@ public final class AlcRecipe {
                 }
             } else if (key.equals("wire")) {
                 wireLines.add(value);
+            } else if (key.startsWith("[") && key.indexOf(']') > 1) {
+                // a variation's change: "[Smooth jazz] path.rough = 0"
+                varLines.add(new String[]{key.substring(1, key.indexOf(']')).trim(), key.substring(key.indexOf(']') + 1).trim(), value});
+            } else if (key.equals("variation")) {
+                String n = cleanVariationName(value);
+                if (n != null && !varNames.contains(n)) {
+                    varNames.add(n);
+                }
+            } else if (key.equals("pins")) {
+                pinLine = value;
+            } else if (key.startsWith("toolbar.")) {
+                try {
+                    float c = toolbarClamp(key.substring(8), Float.parseFloat(value));
+                    if (!Float.isNaN(c)) {
+                        r.toolbar.put(key.substring(8), c);
+                    }
+                } catch (NumberFormatException ex) {
+                    // leave it out
+                }
             } else {
                 values.add(new String[]{key, value});
             }
@@ -508,44 +974,24 @@ public final class AlcRecipe {
             r.layers = layers.toArray(new Layer[0]);
         }
         for (String[] kv : values) {
-            String key = kv[0], value = kv[1];
-            int l = layerOf(key);
-            if (l >= 0 && l < r.layers.length && key.endsWith(".colour")) {
-                // the Lab shows mine / second as Primary / Secondary: either word reads (files keep mine / second)
-                String lc = value.toLowerCase(Locale.ROOT);
-                if ("primary".equals(lc)) {
-                    value = "mine";
-                } else if ("secondary".equals(lc)) {
-                    value = "second";
-                }
-                if (indexOf(COLOURS, value) >= 0 || value.startsWith("palette:")) {
-                    r.layers[l].colour = value;
-                }
-            } else if (l >= 0 && l < r.layers.length && key.endsWith(".gradient")) {
-                r.layers[l].gradient = value;
-            } else if (l >= 0 && l < r.layers.length && key.endsWith(".alts")) {
-                r.layers[l].alts = altColours(value) != null ? value.toLowerCase(Locale.ROOT).replace(" ", "") : "";
-            } else if (l >= 0 && l < r.layers.length && key.endsWith(".style")) {
-                String st = value.toLowerCase(Locale.ROOT);
-                r.layers[l].style = indexOf(STYLES, st) >= 0 ? st : "fill";
-            } else if (l >= 0 && l < r.layers.length && key.endsWith(".texture")) {
-                r.layers[l].texture = value.length() > 200 || value.indexOf('\0') >= 0 ? "" : value;
-            } else if (l >= 0 && l < r.layers.length && key.endsWith(".shape")) {
-                if (indexOf(STAMPS, value) >= 0 || value.startsWith("file:")) {
-                    r.layers[l].shape = value;
-                }
-            } else if (r.has(key)) {
-                try {
-                    r.set(key, Float.parseFloat(value));
-                } catch (NumberFormatException ex) {
-                    // keep the default
-                }
-            }
+            r.value(kv[0], kv[1]);
         }
         for (String w : wireLines) {
             Wire wire = parseWire(w);
             if (wire != null && r.has(wire.target) && r.wiresFor(wire.target).size() < MAX_WIRES) {
                 r.wires.add(wire);
+            }
+        }
+        if (pinLine != null) {
+            r.setPins(list(pinLine));
+        }
+        for (String n : varNames) {
+            r.variations.add(new Variation(n));
+        }
+        for (String[] v : varLines) {
+            Variation var = r.variation(v[0]);
+            if (var != null && v[1].length() > 0) {
+                var.over.put(v[1], v[2]);
             }
         }
         // brushes saved before the alternates: a Two colours gradient's squares are the alternates

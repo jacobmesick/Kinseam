@@ -285,13 +285,15 @@ public final class AlcControl {
         } else if (tool.equals("select_brush")) {
             // Kinseam: a brush by its exact name (a recipe brush too), else the closest module name
             AlcBrushEntries.Entry e = AlcBrushEntries.find(str(a, "name", null));
+            String v = a.get("variation") == null ? null : String.valueOf(a.get("variation"));
             if (e != null && e.isRecipe()) {
                 AlcBrushEntries.select(e);
-                return text("Brush: " + e.name() + " (a Brush Lab brush)");
+                return text("Brush: " + e.name() + " (a Brush Lab brush)" + variation(v));
             }
             int i = find(Alchemy.plugins.creates, str(a, "name", null), "brush");
             Alchemy.toolBar.selectCreate(i);
-            return text("Brush: " + Alchemy.plugins.creates[i].getName());
+            return text("Brush: " + Alchemy.plugins.creates[i].getName()
+                    + (AlcBrushEntries.LAB.equals(Alchemy.plugins.creates[i].getName()) ? variation(v) : ""));
         } else if (tool.equals("set_affect")) {
             int i = find(Alchemy.plugins.affects, str(a, "name", null), "affect");
             boolean on = bool(a, "on", true);
@@ -326,6 +328,12 @@ public final class AlcControl {
             }
             return text((tool.equals("undo") ? "Undid " : "Redid ") + done + " step" + (done == 1 ? "" : "s")
                     + ". Can undo: " + AlcHistory.canUndo() + ", can redo: " + AlcHistory.canRedo());
+        } else if (tool.equals("hold")) {
+            // Kinseam: Hold - brush and variation changes from Scenes and Songs wait while on
+            if (a != null && a.get("on") != null) {
+                AlcHold.setHeld(bool(a, "on", false));
+            }
+            return text("{\"held\":" + AlcHold.held() + ",\"waiting\":" + AlcHold.waiting() + "}");
         } else if (tool.equals("freeze")) {
             AlcLive.get().freeze();
             return text("Frozen: the strokes keep their look and stop moving.");
@@ -606,6 +614,19 @@ public final class AlcControl {
 
     static double round(double v) {
         return Math.round(v * 100) / 100.0;
+    }
+
+    /** select_brush's variation for the Brush Lab brush now in use: what it draws, as text */
+    private static String variation(String v) {
+        if (v == null) {
+            return "";
+        }
+        if (!"base".equalsIgnoreCase(v.trim()) && !AlcRecipes.variationNames(AlcRecipes.current()).contains(v.trim())) {
+            throw new IllegalArgumentException("No variation " + v + " - " + AlcRecipes.current() + " has: Base"
+                    + (AlcRecipes.variationNames(AlcRecipes.current()).isEmpty() ? "" : ", " + String.join(", ", AlcRecipes.variationNames(AlcRecipes.current()))));
+        }
+        AlcRecipes.setVariation(v.trim());
+        return ", variation " + (AlcRecipes.variation().length() == 0 ? "Base" : AlcRecipes.variation());
     }
 
     static Map<String, Object> brushes() {
@@ -1235,8 +1256,22 @@ public final class AlcControl {
             pts.add(new float[]{((Number) l.get(0)).floatValue(), ((Number) l.get(1)).floatValue(),
                 l.size() > 2 ? ((Number) l.get(2)).floatValue() : defP});
         }
-        return stroke(pts, pixels, (int) num(a, "duration_ms", 800));
+        boolean stylus = "stylus".equals(a.get("pen"));
+        if (a.get("pen") != null && !stylus && !"mouse".equals(a.get("pen"))) {
+            throw new Oops("pen should be \"mouse\" or \"stylus\".");
+        }
+        synchronized (DRAW_LOCK) {
+            penStylus = stylus;
+            try {
+                return stroke(pts, pixels, (int) num(a, "duration_ms", 800));
+            } finally {
+                penStylus = false;
+            }
+        }
     }
+
+    /** draw_stroke with pen "stylus": fed as a tablet pen, which reports no pressure yet as it touches down and lifts */
+    private static boolean penStylus;
 
     static Map<String, Object> drawShape(Map<String, Object> a) throws Exception {
         String shape = str(a, "shape", null).toLowerCase();
@@ -1415,7 +1450,9 @@ public final class AlcControl {
         SwingUtilities.invokeAndWait(new Runnable() {
 
             public void run() {
-                AlcSongs.get().feedExternal(id, Math.round(p[0]), Math.round(p[1]), Math.max(0f, Math.min(1f, p[2])));
+                boolean touch = penStylus && id != MouseEvent.MOUSE_DRAGGED;
+                AlcSongs.get().feedExternal(id, Math.round(p[0]), Math.round(p[1]), touch ? 0f : Math.max(0f, Math.min(1f, p[2])),
+                        penStylus ? AlcConstants.PEN_STYLUS : AlcConstants.PEN_CURSOR);
             }
         });
     }
@@ -2130,6 +2167,9 @@ public final class AlcControl {
                 }
             }
         }
+        if (a.get("longest_stroke") != null) {
+            AlcPerfGuard.get().setLongestStroke((int) num(a, "longest_stroke", 2));
+        }
         Runtime rt = Runtime.getRuntime();
         Map<String, Object> m = new LinkedHashMap<String, Object>();
         m.put("fps", round(AlcPerf.getRendersPerSecond()));
@@ -2142,6 +2182,7 @@ public final class AlcControl {
         m.put("render_scale", round(Alchemy.canvas.getRenderScale()));
         m.put("mode", AlcPerfGuard.MODES[AlcPerfGuard.get().getMode()]);
         m.put("auto_resolution", AlcPerfGuard.AUTO[AlcPerfGuard.get().getAuto()]);
+        m.put("longest_stroke", AlcPerfGuard.get().getLongestStroke());
         m.put("strokes", Alchemy.canvas.shapes.size());
         m.put("gpu", plain(AlcGpu.status()));
         m.put("cpu_cores", rt.availableProcessors());
@@ -2217,7 +2258,9 @@ public final class AlcControl {
             } else {
                 bp.close();
             }
-            return Json.obj("panel", "brushes", "place", placeOf(bp.isInside(), bp.isOpen(), AlcWindow.rightBay));
+            Map<String, Object> o = Json.obj("panel", "brushes", "place", placeOf(bp.isInside(), bp.isOpen(), AlcWindow.rightBay));
+            o.putAll(bp.layoutReport());
+            return o;
         } else if (panel.equals("audio") || panel.equals("brush_list")) {
             // Kinseam: the left dock's two tabs
             String tab = panel.equals("audio") ? AlcAudioDock.AUDIO : AlcAudioDock.BRUSHES;

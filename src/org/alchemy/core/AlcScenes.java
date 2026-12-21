@@ -195,6 +195,16 @@ public final class AlcScenes {
 
     // ---------------------------------------------------------------- capture
 
+    /** Which control keys belong to the brush itself (its toolbar and its Reactions): Hold holds these */
+    static boolean brushScope(String key, String brush) {
+        int slash = key.indexOf('/');
+        if (slash < 0 || brush == null) {
+            return false;
+        }
+        String m = key.substring(0, slash);
+        return m.equals(brush) || m.equals("Reactions " + brush);
+    }
+
     /** Which control keys belong to a look with this brush and these affects */
     private static boolean inScope(String key, String brush, List<String> affects) {
         int slash = key.indexOf('/');
@@ -264,10 +274,12 @@ public final class AlcScenes {
 
     private static final class Glide {
 
+        final String key;
         final AlcSubSlider slider;
         final int from, to;
 
-        Glide(AlcSubSlider s, int from, int to) {
+        Glide(String key, AlcSubSlider s, int from, int to) {
+            this.key = key;
             slider = s;
             this.from = from;
             this.to = to;
@@ -275,6 +287,8 @@ public final class AlcScenes {
     }
 
     private Scene target;
+    /** this recall's brush sliders don't glide (it began while a brush change had to wait): set them when it switches */
+    private boolean brushValuesSkipped;
     private final List<Glide> glides = new ArrayList<Glide>();
     private Color fromColor, fromSecond, fromBack;
     private int fromAlpha;
@@ -348,8 +362,12 @@ public final class AlcScenes {
         // load the scene's brush and affects first, so their sliders exist to glide
         // (loading switches to them and back: not something for Songs to record)
         applying = true;
+        boolean holding = AlcHold.wouldWait();   // the brush's own values wait with the brush: no glide
+        brushValuesSkipped = holding;
         try {
-            AlcControl.ensureLoaded(s.brush);
+            if (!holding) {
+                AlcControl.ensureLoaded(s.brush);   // (waiting: picking it later loads it; no switch mid-stroke)
+            }
             for (String a : s.affects) {
                 AlcControl.ensureLoaded(a);
             }
@@ -364,11 +382,14 @@ public final class AlcScenes {
         glides.clear();
         for (Map.Entry<String, String> e : s.values.entrySet()) {
             Component comp = AlcControl.control(e.getKey());
+            if (holding && brushScope(e.getKey(), s.brush)) {
+                continue;
+            }
             if (comp instanceof AlcSubSlider) {
                 AlcSubSlider sl = (AlcSubSlider) comp;
                 try {
                     int to = Math.max(sl.getMin(), Math.min(sl.getMax(), (int) Math.round(Double.parseDouble(e.getValue()))));
-                    glides.add(new Glide(sl, AlcModulation.get().homeValue(e.getKey(), sl), to));
+                    glides.add(new Glide(e.getKey(), sl, AlcModulation.get().homeValue(e.getKey(), sl), to));
                 } catch (NumberFormatException ignore) {
                 }
             }
@@ -485,14 +506,36 @@ public final class AlcScenes {
     private void switchNow() {
         final Scene s = target;
         final AlcPlugins p = Alchemy.plugins;
+        // Kinseam: the brush and its own values go together, and wait for pen-up and for Hold;
+        // waiting, its sliders stop gliding and are set when it happens
+        final boolean waits = AlcHold.wouldWait() || brushValuesSkipped;
+        if (waits) {
+            for (java.util.Iterator<Glide> it = glides.iterator(); it.hasNext();) {
+                if (brushScope(it.next().key, s.brush)) {
+                    it.remove();
+                }
+            }
+        }
+        AlcHold.brushChange("brush", new Runnable() {
+
+            public void run() {
+                boolean was = applying;
+                applying = true;
+                try {
+                    AlcHistory.quietly(new Runnable() {
+
+                        public void run() {
+                            switchBrush(s, waits);
+                        }
+                    });
+                } finally {
+                    applying = was;
+                }
+            }
+        });
         AlcHistory.quietly(new Runnable() {
 
             public void run() {
-                for (int i = 0; i < p.creates.length; i++) {
-                    if (p.creates[i].getName().equals(s.brush) && p.currentCreate != i) {
-                        Alchemy.toolBar.selectCreate(i);
-                    }
-                }
                 for (int i = 0; i < p.affects.length; i++) {
                     boolean want = s.affects.contains(p.affects[i].getName());
                     if (p.currentAffects[i] != want) {
@@ -501,7 +544,7 @@ public final class AlcScenes {
                 }
                 for (Map.Entry<String, String> e : s.values.entrySet()) {
                     Component comp = AlcControl.control(e.getKey());
-                    if (comp instanceof AlcSubSlider || comp == null) {
+                    if (comp instanceof AlcSubSlider || comp == null || brushScope(e.getKey(), s.brush)) {
                         continue;
                     }
                     try {
@@ -557,6 +600,41 @@ public final class AlcScenes {
                 }
             }
         });
+    }
+
+    /** The scene's brush and its own values (sliders too when they didn't glide) */
+    private static void switchBrush(Scene s, boolean slidersToo) {
+        AlcPlugins p = Alchemy.plugins;
+        for (int i = 0; i < p.creates.length; i++) {
+            if (p.creates[i].getName().equals(s.brush) && p.currentCreate != i) {
+                Alchemy.toolBar.selectCreate(i);
+            }
+        }
+        for (Map.Entry<String, String> e : s.values.entrySet()) {
+            if (!brushScope(e.getKey(), s.brush)) {
+                continue;
+            }
+            Component comp = AlcControl.control(e.getKey());
+            try {
+                if (comp instanceof AlcSubSlider) {
+                    if (slidersToo) {
+                        AlcSubSlider sl = (AlcSubSlider) comp;
+                        sl.setValue(Math.max(sl.getMin(), Math.min(sl.getMax(), (int) Math.round(Double.parseDouble(e.getValue())))));
+                    }
+                } else if (comp instanceof JToggleButton) {
+                    if (((JToggleButton) comp).isSelected() != Boolean.parseBoolean(e.getValue())) {
+                        ((JToggleButton) comp).doClick(0);
+                    }
+                } else if (comp instanceof AlcSubComboBox) {
+                    JComboBox box = ((AlcSubComboBox) comp).getComboBox();
+                    if (!String.valueOf(box.getSelectedItem()).equals(e.getValue())) {
+                        AlcControl.setControl(e.getKey(), e.getValue());
+                    }
+                }
+            } catch (RuntimeException ex) {
+                // a choice the brush no longer has: keep what's there
+            }
+        }
     }
 
     private void finish(boolean landed) {

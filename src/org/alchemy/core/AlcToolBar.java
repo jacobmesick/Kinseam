@@ -773,6 +773,15 @@ public class AlcToolBar extends AlcAbstractToolBar implements AlcConstants{
 
         Alchemy.shortcuts.setShortcut(null, KeyEvent.VK_H, "toggleCursor", hideCursorAction);
 
+        // Kinseam: Shift+H - Hold (brush and variation changes from Scenes and Songs wait)
+        AbstractAction holdAction = new AbstractAction() {
+
+            public void actionPerformed(ActionEvent e) {
+                AlcHold.setHeld(!AlcHold.held());
+            }
+        };
+        Alchemy.shortcuts.setShortcut(null, KeyEvent.VK_H, "Hold", holdAction, KeyEvent.SHIFT_MASK);
+
         // Start the eyedropper with the I key
         AbstractAction eyedropperAction = new AbstractAction() {
 

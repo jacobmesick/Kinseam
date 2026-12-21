@@ -30,69 +30,87 @@ public final class AlcRecipes {
     private static final List<Runnable> LISTENERS = new CopyOnWriteArrayList<Runnable>();
     private static String current = "Ribbon";
     private static AlcRecipe working;
+    /** the variation the brush in use draws ("" for its base) */
+    private static String variation = "";
+    /** the variation the Lab's unsaved copy is of */
+    private static String workingVariation = "";
 
     static {
         BUILT_IN.put("Ribbon", "name = Ribbon\npath.taper = 30\npath.smooth = 20\n"
                 + "layer = ribbon\nL1.width = 12\n"
                 + "wire = L1.width <- Pressure, ease out, 0.3 .. 1.2, ink\n"
-                + "wire = L1.width <- Beat, straight, 1 .. 1.6, live, decay 250\n");
+                + "wire = L1.width <- Beat, straight, 1 .. 1.6, live, decay 250\n"
+                + "pins = L1.width, path.taper\n");
         BUILT_IN.put("Neon Lines", "name = Neon Lines\npath.smooth = 40\npath.wave = 12\npath.wavelength = 120\n"
                 + "layer = lines\nL1.count = 5\nL1.gap = 6\nL1.width = 2\nL1.colour = across\n"
                 + "wire = path.wave <- Bass, straight, 0 .. 1.5, live, decay 200\n"
-                + "wire = L1.gap <- Highs, smooth, 0.8 .. 1.6, live, decay 300\n");
+                + "wire = L1.gap <- Highs, smooth, 0.8 .. 1.6, live, decay 300\n"
+                + "pins = L1.gap, path.wave, L1.count\n");
         BUILT_IN.put("Dot Trail", "name = Dot Trail\npath.smooth = 30\n"
                 + "layer = dots\nL1.spacing = 14\nL1.size = 5\nL1.scatter = 4\nL1.colour = along\n"
                 + "wire = L1.size <- Kick, straight, 1 .. 2.5, live, decay 200\n"
-                + "wire = L1.scatter <- Random, straight, 0 .. 1.5, ink\n");
+                + "wire = L1.scatter <- Random, straight, 0 .. 1.5, ink\n"
+                + "pins = L1.size, L1.spacing, L1.scatter\n");
         BUILT_IN.put("Confetti", "name = Confetti\n"
                 + "layer = stamps\nL1.shape = star\nL1.spacing = 20\nL1.size = 10\nL1.scatter = 24\nL1.spin = 360\nL1.colour = spectrum\n"
                 + "wire = L1.size <- Hat, straight, 1 .. 1.8, live, decay 150\n"
-                + "wire = L1.size <- Random, straight, 0.5 .. 1.3, ink\n");
+                + "wire = L1.size <- Random, straight, 0.5 .. 1.3, ink\n"
+                + "pins = L1.size, L1.spacing, L1.scatter\n");
         BUILT_IN.put("Ink Brush", "name = Ink Brush\npath.smooth = 30\npath.jitter = 1\npath.taper = 60\n"
                 + "layer = ribbon\nL1.width = 12\n"
                 + "wire = L1.width <- Speed, invert, 0.3 .. 1.4, ink\n"
-                + "wire = L1.width <- Pressure, straight, 0.4 .. 1.2, ink\n");
+                + "wire = L1.width <- Pressure, straight, 0.4 .. 1.2, ink\n"
+                + "pins = L1.width, path.taper, path.jitter\n");
         BUILT_IN.put("Garland", "name = Garland\npath.smooth = 50\npath.wave = 10\npath.wavelength = 60\n"
                 + "layer = ribbon\nL1.width = 2\nL1.colour = second\n"
                 + "layer = stamps\nL2.shape = diamond\nL2.spacing = 26\nL2.size = 9\nL2.colour = across\n"
                 + "wire = L2.size <- Wave 1 beat, smooth, 0.7 .. 1.3, live\n"
-                + "wire = path.wave <- Level, straight, 0.5 .. 1.5, live, decay 400\n");
+                + "wire = path.wave <- Level, straight, 0.5 .. 1.5, live, decay 400\n"
+                + "pins = L2.size, L2.spacing, path.wave\n");
         // quiet: small bars in your first colour; loud: big bars in your second - drawn in, then breathing
         BUILT_IN.put("Swath", "name = Swath\npath.smooth = 60\npath.wave = 12\npath.wavelength = 220\n"
                 + "layer = stamps\nL1.shape = bar\nL1.colour = tint\nL1.tint = 100\nL1.size = 100\nL1.spacing = 3\nL1.opacity = 110\n"
                 + "wire = L1.size <- Level, smooth, 0.6 .. 1.4, ink\n"
                 + "wire = L1.size <- Level, straight, 0.95 .. 1.05, live, decay 400\n"
                 + "wire = L1.tint <- Level, smooth, 0 .. 1, ink\n"
-                + "wire = L1.tint <- Level, straight, 0.9 .. 1.1, live, decay 400\n");
+                + "wire = L1.tint <- Level, straight, 0.9 .. 1.1, live, decay 400\n"
+                + "pins = L1.size, L1.spacing, path.wave\n");
         // wide fills: still once drawn (no Live wires); colours from your two, or a palette (Gradient)
         BUILT_IN.put("Straw", "name = Straw\npath.smooth = 40\n"
                 + "layer = stamps\nL1.shape = bar\nL1.colour = random\nL1.size = 42\nL1.stretch = 0.45\nL1.spacing = 5\n"
                 + "L1.scatter = 34\nL1.spin = 360\nL1.opacity = 185\n"
                 + "wire = L1.size <- Random, straight, 0.5 .. 1.3, ink\n"
-                + "wire = L1.size <- Pressure, ease out, 0.5 .. 1.1, ink\n");
+                + "wire = L1.size <- Pressure, ease out, 0.5 .. 1.1, ink\n"
+                + "pins = L1.size, L1.spacing, L1.scatter\n");
         BUILT_IN.put("Shoal", "name = Shoal\npath.smooth = 50\n"
                 + "layer = stamps\nL1.shape = circle\nL1.colour = along\nL1.size = 9\nL1.stretch = 1.8\nL1.spin = 360\n"
                 + "L1.spacing = 2\nL1.scatter = 40\nL1.opacity = 220\n"
                 + "wire = L1.scatter <- Along, ease in, 0.15 .. 2.2, ink\n"
-                + "wire = L1.size <- Random, straight, 0.6 .. 1.2, ink\n");
+                + "wire = L1.size <- Random, straight, 0.6 .. 1.2, ink\n"
+                + "pins = L1.size, L1.spacing, L1.scatter\n");
         BUILT_IN.put("Crepe", "name = Crepe\npath.smooth = 40\n"
                 + "layer = stamps\nL1.shape = square\nL1.colour = along\nL1.size = 30\nL1.stretch = 0.3\nL1.spacing = 3\n"
                 + "wire = L1.size <- Random, straight, 0.75 .. 1.25, ink\n"
-                + "wire = L1.size <- Pressure, ease out, 0.5 .. 1.1, ink\n");
+                + "wire = L1.size <- Pressure, ease out, 0.5 .. 1.1, ink\n"
+                + "pins = L1.size, L1.spacing, L1.stretch\n");
         BUILT_IN.put("Wet Ink", "name = Wet Ink\npath.smooth = 30\n"
                 + "layer = stamps\nL1.shape = circle\nL1.size = 30\nL1.rough = 45\nL1.spacing = 4\nL1.opacity = 235\n"
                 + "layer = dots\nL2.size = 3\nL2.spacing = 3\nL2.scatter = 20\nL2.opacity = 70\n"
                 + "wire = L1.size <- Pressure, ease out, 0.3 .. 1.15, ink\n"
                 + "wire = L1.opacity <- Pressure, ease out, 0.5 .. 1, ink\n"
                 + "wire = L1.rough <- Random, straight, 0.6 .. 1.4, ink\n"
-                + "wire = L2.scatter <- Random, straight, 0.4 .. 1.2, ink\n");
+                + "wire = L2.scatter <- Random, straight, 0.4 .. 1.2, ink\n"
+                + "pins = L1.size, L1.spacing, L1.rough\n");
         BUILT_IN.put("Broad Fill", "name = Broad Fill\npath.smooth = 60\npath.taper = 12\n"
                 + "layer = ribbon\nL1.width = 70\n"
-                + "wire = L1.width <- Pressure, ease out, 0.5 .. 1.1, ink\n");
+                + "wire = L1.width <- Pressure, ease out, 0.5 .. 1.1, ink\n"
+                + "pins = L1.width, path.taper\n");
         BUILT_IN.put("Solid Shape", "name = Solid Shape\npath.smooth = 20\n"
-                + "layer = shape\nL1.style = fill\n");
+                + "layer = shape\nL1.style = fill\n"
+                + "pins = path.smooth, L1.opacity\n");
         BUILT_IN.put("Charcoal Shape", "name = Charcoal Shape\npath.smooth = 20\n"
-                + "layer = shape\nL1.style = fill\nL1.colour = along\nL1.texture = charcoal.png\nL1.grain = 80\n");
+                + "layer = shape\nL1.style = fill\nL1.colour = along\nL1.texture = charcoal.png\nL1.grain = 80\n"
+                + "pins = L1.grain, path.smooth\n");
     }
 
     private AlcRecipes() {
@@ -223,6 +241,7 @@ public final class AlcRecipes {
     public static void setCurrent(String name) {
         if (name != null && !name.equals(current) && names().contains(name)) {
             current = name;
+            variation = "";
             if (working != null && !working.name.equals(name)) {
                 working = null;
             }
@@ -233,20 +252,55 @@ public final class AlcRecipes {
     /** The Lab window's unsaved copy of the current recipe (null when there is none) */
     public static void setWorking(AlcRecipe r) {
         working = r;
+        workingVariation = variation;
         changed();
     }
 
-    /** What a new stroke draws with: the Lab's unsaved copy if it has one, else the saved recipe */
+    /** What a new stroke draws with: the Lab's unsaved copy if it has one, else the saved recipe in its variation */
     public static AlcRecipe forDrawing() {
-        if (working != null && working.name.equals(current)) {
-            return working.copy();
+        if (working != null && working.name.equals(current) && workingVariation.equals(variation())) {
+            return working.copy();   // (an unsaved copy of another variation waits in the Lab)
         }
         AlcRecipe r = get(current);
         if (r == null) {
             current = names().get(0);
+            variation = "";
             r = get(current);
         }
-        return r;
+        return r.resolve(variation());
+    }
+
+    /** The variation the brush in use draws ("" for its base; a variation since deleted is the base) */
+    public static String variation() {
+        if (variation.length() > 0) {
+            AlcRecipe r = get(current);
+            if (r == null || r.variation(variation) == null) {
+                variation = "";
+            }
+        }
+        return variation;
+    }
+
+    /** Draw the brush in use in this variation (Base, "", null or one it doesn't have: its base) */
+    public static void setVariation(String name) {
+        AlcRecipe r = get(current);
+        String v = name == null || r == null || r.variation(name) == null ? "" : name;
+        if (!v.equals(variation)) {
+            variation = v;
+            changed();
+        }
+    }
+
+    /** A brush's variations by name, in order */
+    public static List<String> variationNames(String brush) {
+        List<String> out = new ArrayList<String>();
+        AlcRecipe r = brush == null ? null : get(brush);
+        if (r != null) {
+            for (AlcRecipe.Variation v : r.variations) {
+                out.add(v.name);
+            }
+        }
+        return out;
     }
 
     /** The first recipe that comes with Kinseam */

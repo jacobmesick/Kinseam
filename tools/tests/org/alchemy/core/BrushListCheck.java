@@ -29,7 +29,7 @@ public class BrushListCheck {
         return s.toString();
     }
 
-    public static void main(String[] args) {
+    public static void main(String[] args) throws Exception {
         need("Line".equals(AlcBrushList.kind("Silk Ribbon")) && "Shape".equals(AlcBrushList.kind("Tessellation"))
                 && "Particles".equals(AlcBrushList.kind("Glitter")) && "Growth".equals(AlcBrushList.kind("Vine"))
                 && "Music".equals(AlcBrushList.kind("Frequency Bloom")), "brushes have kinds");
@@ -67,6 +67,74 @@ public class BrushListCheck {
                 "search finds a preset and opens its brush to it (any case): " + show(items));
         items = AlcBrushList.build(all, "zzz", "All", "Glitter", new HashSet<String>());
         need(items.isEmpty(), "nothing matches: an empty list");
+
+        // variations: rows under a Lab brush, after its presets, the one in use current
+        AlcBrushList.Brush tt = b("Two Tone", true, "Old");
+        tt.variations = new String[]{"A", "B"};
+        List<AlcBrushList.Brush> vs = new ArrayList<AlcBrushList.Brush>(Arrays.asList(tt));
+        items = AlcBrushList.build(vs, "", "All", "Two Tone", new HashSet<String>(), "B");
+        need(show(items).equals("header MY BRUSH LAB BRUSHES | brush Two Tone (1) open current | preset Two Tone/Old | variation Two Tone/A | "
+                + "variation Two Tone/B current | save Two Tone | "), "variations list under their brush after its presets: " + show(items));
+        items = AlcBrushList.build(vs, "b", "All", "Glitter", new HashSet<String>(), "");
+        need(show(items).equals("header MY BRUSH LAB BRUSHES | brush Two Tone (1) open | variation Two Tone/B | "),
+                "search finds a variation: " + show(items));
+
+        java.io.File dir = java.nio.file.Files.createTempDirectory("brushlist").toFile();
+        System.setProperty("kinseam.brushesDir", dir.getPath());
+        AlcRecipe r = AlcRecipe.parse("name = Two Tone\nlayer = ribbon\nL1.width = 40\npins = L1.width\nvariation = A\n[A] L1.width = 10\n"
+                + "variation = B\n[B] L1.width = 20\n");
+        r.name = "Two Tone";
+        AlcRecipes.save(r);
+        AlcRecipes.setCurrent("Two Tone");
+        AlcBrushList.chooseVariation(tt, "B");
+        need("B".equals(AlcRecipes.variation()), "clicking a variation draws it: " + AlcRecipes.variation());
+
+        AlcRecipe.Range wr = AlcRecipe.range("L1.width");
+        java.util.Map<String, String> ctl = new java.util.HashMap<String, String>();
+        ctl.put("Size", "150");
+        ctl.put("Pin 1", String.valueOf(AlcLab.toPin(wr, 20)));
+        need("C".equals(AlcBrushList.saveVariation("Two Tone", "C", ctl)), "Save as variation names it");
+        AlcRecipe.Variation c = AlcRecipes.get("Two Tone").variation("C");
+        need(c != null && "150".equals(c.over.get("toolbar.size")) && "20".equals(c.over.get("L1.width")),
+                "Save as variation keeps the toolbar and the variation it came from: " + (c == null ? null : c.over));
+        need("C".equals(AlcRecipes.variation()), "the saved variation is the one in use");
+        ctl.put("Pin 1", String.valueOf(AlcLab.toPin(wr, 60)));
+        AlcBrushList.saveVariation("Two Tone", "D", ctl);
+        AlcRecipe.Variation d = AlcRecipes.get("Two Tone").variation("D");
+        float dw = d == null || d.over.get("L1.width") == null ? -1 : Float.parseFloat(d.over.get("L1.width"));
+        need(Math.abs(dw - 60) < 2, "a moved pin is kept: " + (d == null ? null : d.over));
+        need(AlcBrushList.saveVariation("Two Tone", "Base", ctl) == null, "Base can't be a variation's name");
+
+        // a preset turned into a variation, its pad moved
+        java.util.prefs.Preferences pn = java.util.prefs.Preferences.userRoot().node("org/alchemy/presets/Check Lab/Loud");
+        pn.putInt("s:Size", 200);
+        pn.putBoolean("t:Outline", true);
+        pn.put("c:Recipe", "Two Tone");
+        pn.flush();
+        need("200".equals(AlcPresets.values("Check Lab", "Loud").get("Size")), "a preset's values: " + AlcPresets.values("Check Lab", "Loud"));
+        AlcMidiMap.get().bind("preset:Check Lab/Loud", 61);
+        need(AlcBrushList.presetsToVariations("Two Tone", "Check Lab", Arrays.asList("Loud")) == 1, "one preset turned");
+        AlcRecipe.Variation loud = AlcRecipes.get("Two Tone").variation("Loud");
+        need(loud != null && "200".equals(loud.over.get("toolbar.size")) && "1".equals(loud.over.get("toolbar.outline")),
+                "the preset's toolbar values are the variation's: " + (loud == null ? null : loud.over));
+        need(Integer.valueOf(61).equals(AlcMidiMap.get().getBinding("variation:Two Tone/Loud"))
+                && AlcMidiMap.get().getBinding("preset:Check Lab/Loud") == null, "the pad moves to the variation");
+        need(java.util.prefs.Preferences.userRoot().nodeExists("org/alchemy/presets/Check Lab/Loud"), "the preset is kept");
+        AlcRecipe tuned = AlcRecipes.get("Two Tone");
+        tuned.variation("Loud").over.put("L1.width", "33");
+        AlcRecipes.save(tuned);
+        List<String> skipped = new ArrayList<String>();
+        need(AlcBrushList.presetsToVariations("Two Tone", "Check Lab", Arrays.asList("Loud"), skipped) == 0 && skipped.equals(Arrays.asList("Loud"))
+                && "33".equals(AlcRecipes.get("Two Tone").variation("Loud").over.get("L1.width")),
+                "turning presets again keeps a variation already of that name: " + skipped);
+        AlcRecipes.setVariation("Loud");
+        need(AlcBrushList.renameVariation("Two Tone", "Loud", "Louder") && "Louder".equals(AlcRecipes.variation())
+                && Integer.valueOf(61).equals(AlcMidiMap.get().getBinding("variation:Two Tone/Louder"))
+                && AlcMidiMap.get().getBinding("variation:Two Tone/Loud") == null, "renaming the variation in use keeps it in use, its pad with it");
+        need(!AlcBrushList.renameVariation("Two Tone", "Louder", "A"), "a taken name is refused");
+        need(AlcBrushList.deleteVariation("Two Tone", "Louder") && "".equals(AlcRecipes.variation())
+                && AlcMidiMap.get().getBinding("variation:Two Tone/Louder") == null, "deleting the variation in use: the base, and no pad");
+        java.util.prefs.Preferences.userRoot().node("org/alchemy/presets/Check Lab").removeNode();
 
         System.out.println(fails == 0 ? "BrushListCheck OK" : "BrushListCheck FAILED " + fails);
         System.exit(fails == 0 ? 0 : 1);
