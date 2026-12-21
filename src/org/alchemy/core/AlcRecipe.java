@@ -371,6 +371,11 @@ public final class AlcRecipe {
         return r;
     }
 
+    /** One change as a variation keeps it (a canonical() key and its text; bad values are left out) */
+    public void applyOver(String key, String value) {
+        over(key, value);
+    }
+
     /** One change of a variation (bad values are left out) */
     private void over(String key, String value) {
         if (key.equals("pins")) {

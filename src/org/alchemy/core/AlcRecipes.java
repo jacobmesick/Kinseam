@@ -32,6 +32,8 @@ public final class AlcRecipes {
     private static AlcRecipe working;
     /** the variation the brush in use draws ("" for its base) */
     private static String variation = "";
+    /** the variation the Lab's unsaved copy is of */
+    private static String workingVariation = "";
 
     static {
         BUILT_IN.put("Ribbon", "name = Ribbon\npath.taper = 30\npath.smooth = 20\n"
@@ -236,13 +238,14 @@ public final class AlcRecipes {
     /** The Lab window's unsaved copy of the current recipe (null when there is none) */
     public static void setWorking(AlcRecipe r) {
         working = r;
+        workingVariation = variation;
         changed();
     }
 
     /** What a new stroke draws with: the Lab's unsaved copy if it has one, else the saved recipe in its variation */
     public static AlcRecipe forDrawing() {
-        if (working != null && working.name.equals(current)) {
-            return working.copy();
+        if (working != null && working.name.equals(current) && workingVariation.equals(variation())) {
+            return working.copy();   // (an unsaved copy of another variation waits in the Lab)
         }
         AlcRecipe r = get(current);
         if (r == null) {

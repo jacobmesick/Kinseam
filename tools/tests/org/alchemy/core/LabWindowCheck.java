@@ -35,6 +35,7 @@ public class LabWindowCheck {
     }
 
     static void test(File dir) throws Exception {
+        pinsAndVariations();
         // review #2: a window opened on a built-in brush has no recipe yet; the recipe view loads one first
         AlcBrushLabWindow fresh = AlcBrushLabWindow.forTest();
         need(fresh.working() == null, "a window opened on a brush has no recipe loaded");
@@ -190,5 +191,45 @@ public class LabWindowCheck {
         w.choose("Fill", "(toolbar)");
         need("".equals(w.working().fill), "(toolbar) leaves Fill to the toolbar");
         w.dispose();
+    }
+
+    /** pins row, Variation drop-down, gold dots, layer lock */
+    static void pinsAndVariations() throws Exception {
+        AlcRecipe b = AlcRecipe.parse("name = PV Lab\nlayer = ribbon\nL1.width = 30\n");
+        AlcRecipes.save(b);
+        AlcBrushLabWindow w = AlcBrushLabWindow.forTest();
+        w.load("PV Lab");
+        w.pin("L1.width");
+        w.pin("path.jitter");
+        w.movePin("path.jitter", -1);
+        need(w.pinRow().equals(java.util.Arrays.asList("path.jitter", "L1.width")), "pins in order, moved: " + w.pinRow());
+        w.unpin("path.jitter");
+        need(w.pinRow().equals(java.util.Arrays.asList("L1.width")), "unpin: " + w.pinRow());
+        w.save();
+        need(AlcRecipes.get("PV Lab").pins.equals(java.util.Arrays.asList("L1.width")), "pins saved with the brush");
+        need(w.variationItems().get(0).equals("Base") && w.variationItems().contains("New variation..."), "Variation list: " + w.variationItems());
+        w.newVariation("Thin");
+        need(w.variationItems().contains("Thin") && "Thin".equals(w.variation()) && "Thin".equals(AlcRecipes.variation()), "a new variation is chosen: " + w.variationItems());
+        w.selectItem("Layer 1");
+        w.setValue("L1.width", 6);
+        need(w.hasDot("L1.width") && !w.hasDot("path.jitter"), "a changed setting has a gold dot");
+        need(!w.layerButtonsEnabled(), "layers are locked in a variation");
+        need(AlcRecipes.forDrawing().get("L1.width") == 6, "the variation's unsaved change draws");
+        w.save();
+        AlcRecipe saved = AlcRecipes.get("PV Lab");
+        need(saved.get("L1.width") == 30 && saved.variation("Thin") != null && "6".equals(saved.variation("Thin").over.get("L1.width"))
+                && saved.variation("Thin").over.size() == 1, "saving keeps the base and stores only the change: " + (saved.variation("Thin") == null ? null : saved.variation("Thin").over));
+        w.useBase("L1.width");
+        need(!w.hasDot("L1.width") && w.working().get("L1.width") == 30, "Use the base value");
+        w.chooseVariation("Base");
+        need(w.layerButtonsEnabled() && w.working().get("L1.width") == 30 && "".equals(AlcRecipes.variation()), "Base unlocks layers and shows the base");
+        w.chooseVariation("Thin");
+        need(w.working().get("L1.width") == 6, "back on Thin (the unsaved Use the base value was dropped)");
+        w.renameVariation("Hair");
+        need(AlcRecipes.get("PV Lab").variation("Hair") != null && "Hair".equals(w.variation()), "rename");
+        w.deleteVariation();
+        need(AlcRecipes.get("PV Lab").variations.isEmpty() && "".equals(w.variation()), "delete goes back to Base");
+        w.dispose();
+        AlcRecipes.delete("PV Lab");
     }
 }
