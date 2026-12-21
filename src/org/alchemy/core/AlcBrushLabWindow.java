@@ -541,6 +541,15 @@ public final class AlcBrushLabWindow extends JDialog {
     }
 
     /** the list item selected (for tests) */
+    /** the list's rows, top to bottom (for tests) */
+    List<String> rows() {
+        List<String> r = new ArrayList<String>();
+        for (int i = 0; i < items.size(); i++) {
+            r.add(items.get(i).toString());
+        }
+        return r;
+    }
+
     String selectedItem() {
         Object o = itemList.getSelectedValue();
         return o == null ? "" : o.toString();

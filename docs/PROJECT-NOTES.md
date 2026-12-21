@@ -990,3 +990,7 @@ screenshots; blend.sh with GPU=1.
   (`AlcMenuBar.sidePanelsChanged`). MCP `show_panel` takes `inside` and returns `place`.
 - Tests: `SideBayCheck`, `tools/tests/sidebay.sh` (robot drags on this display leave only the pen's
   guide line, so the "no stroke through a bay" check compares canvas pixels).
+- Brush Lab layer list (same branch): rows are shown top = last layer (drawn over the others), like a
+  layers panel; `rowOf`/`layerAt` map rows to layers. Move up = `moveLayer(i, +1)`. Rows read
+  "Layer N: type, colour" and refresh on every change, so a move is visible. Rendering already
+  followed the array order; `tools/tests/layerorder.sh` pins it (two ribbons, the later one's colour on top).

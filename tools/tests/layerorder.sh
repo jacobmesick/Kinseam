@@ -40,10 +40,12 @@ def top_colour(first, second):
     time.sleep(1.0)
     im = ImageGrab.grab(xdisplay=os.environ.get('DISPLAY', ':99')).convert('RGB')
     # the canvas fills the main window at the screen's top-left; sample the stroke's middle
-    sz = [int(v) for v in json.loads(kmcp.text('performance'))['canvas'].split()[0].split('x')]
+    k = json.loads(kmcp.text('kinseam_status'))
+    sz = [int(v) for v in k['canvas'].split()[0].split('x')]
+    o = k.get('canvas_on_screen') or {'x': 0, 'y': 0}
     r = g = b = 0
     for dx in range(-30, 31, 10):
-        p = im.getpixel((int(sz[0] * 0.5) + dx, int(sz[1] * 0.5)))
+        p = im.getpixel((o['x'] + int(sz[0] * 0.5) + dx, o['y'] + int(sz[1] * 0.5)))
         r += p[0]; b += p[2]
     return 'red' if r > b * 2 else 'blue' if b > r * 2 else 'mixed %d/%d' % (r, b)
 c = top_colour('mine', 'second')

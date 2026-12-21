@@ -262,10 +262,13 @@ If one has the same name as a brush that comes with Kinseam, the built-in brush 
 
 - **Path** shapes the line before anything goes on it: **Smooth**, **Jitter** (a shake), **Wave**
   and **Wave length**, **Taper** (thin ends).
-- **Layers** (up to four) are what the stroke lays down. **Add layer**, **Duplicate layer** (a copy
-  just below, with its own copies of the wires), **Move up** / **Move down** (layer 1 is drawn
-  first, under the others) and **Remove layer** sit under the list; settings and wires go with
-  the layer. A layer is a **ribbon**, **lines** (1-8 side by
+- **Layers** (up to four) are what the stroke lays down. The list reads like a layers panel: the
+  top row is drawn last, over the others, and Layer 1 is the bottom row. Each row shows its marks
+  and its colour (for example *Layer 2: ribbon, Secondary*). **Add layer** (on top), **Duplicate
+  layer** (a copy just above, with its own copies of the wires), **Move up** (drawn later, over the
+  layers below it) / **Move down** (drawn earlier, under) and **Remove layer** sit under the list;
+  settings and wires go with the layer. Two layers along the same line: the one higher in the list
+  is the colour you see. Strokes already drawn keep their order. A layer is a **ribbon**, **lines** (1-8 side by
   side), **dots**, or **stamps** (a star, circle, triangle, diamond, spark, or any SVG or PDF you
   added with *Add Shapes*, plus a **bar** and a **square** that make blocky swaths). Each layer has
   a **Colour** rule: *Primary* (your colour), *Secondary* (your second colour), *across* (centre
