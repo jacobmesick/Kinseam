@@ -60,6 +60,8 @@ need(s2['color'] == hexof(cb), 'left click still sets the drawing colour: %s (sw
 need(s2['second_color'] == s['second_color'], 'left click leaves the Secondary colour')
 log = open(os.path.join(os.environ['KINSEAM_DIR'], 'palette-run.log')).read()
 need('Exception' not in log, 'no exceptions')
+# leave the colours as they were (later tests draw with them)
+kmcp.text('set_colors', color=before['color'], second_color=before['second_color'])
 print('PALETTE RIGHT-CLICK OK' if fails == 0 else 'PALETTE RIGHT-CLICK FAILED %d' % fails)
 sys.exit(1 if fails else 0)
 PYEOF

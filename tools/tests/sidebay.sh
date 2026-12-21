@@ -9,6 +9,8 @@ JBIN=$(dirname "$JAVA")
 D=$(mktemp -d); "$JBIN/javac" -d "$D" tools/tests/org/alchemy/core/RobotDrag.java || { echo "FAIL compile RobotDrag"; exit 1; }
 pkill -f -- "-Dkinseam.bayRun=true"; sleep 1
 rm -f "$KINSEAM_DIR/mcp/port.txt"
+# start the bays at their default width and open (a width saved by an earlier run would move them)
+rm -rf "$HOME/.java/.userPrefs/org/alchemy/bay"
 (cd "$KINSEAM_DIR" && nohup "$JAVA" --enable-native-access=ALL-UNNAMED -Djava.library.path=lib -Dkinseam.mcp=true \
    -Dkinseam.bayRun=true -jar Kinseam.jar > bay-run.log 2>&1 &)
 up=0
@@ -41,7 +43,8 @@ def gold(box):
     im = ImageGrab.grab(xdisplay=os.environ.get('DISPLAY', ':99')).crop(box).convert('RGB')
     return sum(1 for (r, g, b) in im.getdata() if r > 150 and g > 100 and b < 110 and r - b > 80)
 
-# start from windows of their own
+# start from windows of their own (and leave the brush as it was at the end)
+brush0 = json.loads(kmcp.text('kinseam_status'))['brush']
 panel('brush_list', inside=False)
 panel('brushes', inside=False)
 c0 = place('brushes')['canvas']
@@ -136,6 +139,7 @@ need(not L['inside'] and L['open'] and 'bay' not in L, 'the brush list goes back
 R = panel('brushes', inside=False)['place']
 need(not R['inside'] and R['open'], 'the Brushes panel goes back to its own window')
 kmcp.text('clear_canvas')
+kmcp.text('select_brush', name=brush0)
 
 log = open(os.path.join(os.environ['KINSEAM_DIR'], 'bay-run.log')).read()
 need('Exception' not in log, 'no exceptions' + ('' if 'Exception' not in log else ': ' + log[log.index('Exception') - 200:log.index('Exception') + 300]))
