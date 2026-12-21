@@ -118,6 +118,8 @@ public class BrushLab extends AlcModule implements AlcConstants {
             }
             return q;
         }
+        /** a tablet pen touched down and hasn't reported its pressure yet: the points so far hold -1 */
+        boolean waiting;
         float[] xs = new float[64], ys = new float[64], ps = new float[64], sp = new float[64], tilt = new float[64], ts = new float[64];
         int n;
         float speed;
@@ -693,9 +695,20 @@ public class BrushLab extends AlcModule implements AlcConstants {
 
     // ---------------------------------------------------------------- drawing
 
+    /** 0.2-1 (a mouse: 1), or -1 while a pen that has just touched down hasn't reported its pressure yet */
     private float pressure() {
-        float p = canvas.getPenPressure();
-        return p <= 0 ? 1f : Math.min(1f, p);
+        return penPressure.next(canvas);
+    }
+    private final AlcStrokePressure penPressure = new AlcStrokePressure();
+
+    /** The stroke's first points, laid before the pen reported, take its first real pressure */
+    private static void fillWaiting(Stroke s, float p) {
+        for (int i = 0; i < s.n; i++) {
+            if (s.ps[i] < 0) {
+                s.ps[i] = p;
+            }
+        }
+        s.waiting = false;
     }
 
     private float tilt() {
@@ -721,7 +734,13 @@ public class BrushLab extends AlcModule implements AlcConstants {
         s.region = tapped;
         drawing = s;
         live.add(s);
-        s.add(e.getX(), e.getY(), pressure(), tilt(), AlcTime.ms());
+        penPressure.start();
+        float p = pressure();
+        s.waiting = p < 0;
+        s.add(e.getX(), e.getY(), p, tilt(), AlcTime.ms());
+        if (s.waiting) {
+            return;   // a tablet pen reports its pressure a moment after it touches down: draw then
+        }
         layout(s, AlcTime.ms());
         canvas.redraw();
     }
@@ -739,10 +758,17 @@ public class BrushLab extends AlcModule implements AlcConstants {
         }
         long now = AlcTime.ms();
         float p = pressure(), tl = tilt();
+        if (s.waiting && p >= 0) {
+            fillWaiting(s, p);
+            lp = p;
+        }
         int k = (int) (d / STEP);
         for (int i = 1; i <= k; i++) {
             float f = (float) (i * STEP / d);
-            s.add(lx + (e.getX() - lx) * f, ly + (e.getY() - ly) * f, lp + (p - lp) * f, tl, now);
+            s.add(lx + (e.getX() - lx) * f, ly + (e.getY() - ly) * f, s.waiting ? -1f : lp + (p - lp) * f, tl, now);
+        }
+        if (s.waiting) {
+            return;   // the pen still hasn't reported: these points are drawn once it does
         }
         layout(s, now);
         canvas.redraw();
@@ -755,6 +781,9 @@ public class BrushLab extends AlcModule implements AlcConstants {
             return;
         }
         drawing = null;
+        if (s.waiting) {
+            fillWaiting(s, penPressure.settle(-1f));   // a quick tap: the pen never reported
+        }
         if (s.fill == LOOP) {
             s.region = AlcAreaFill.loop(s.xs, s.ys, s.n, MIN_LOOP);
         }

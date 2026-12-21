@@ -1256,8 +1256,22 @@ public final class AlcControl {
             pts.add(new float[]{((Number) l.get(0)).floatValue(), ((Number) l.get(1)).floatValue(),
                 l.size() > 2 ? ((Number) l.get(2)).floatValue() : defP});
         }
-        return stroke(pts, pixels, (int) num(a, "duration_ms", 800));
+        boolean stylus = "stylus".equals(a.get("pen"));
+        if (a.get("pen") != null && !stylus && !"mouse".equals(a.get("pen"))) {
+            throw new Oops("pen should be \"mouse\" or \"stylus\".");
+        }
+        synchronized (DRAW_LOCK) {
+            penStylus = stylus;
+            try {
+                return stroke(pts, pixels, (int) num(a, "duration_ms", 800));
+            } finally {
+                penStylus = false;
+            }
+        }
     }
+
+    /** draw_stroke with pen "stylus": fed as a tablet pen, which reports no pressure yet as it touches down and lifts */
+    private static boolean penStylus;
 
     static Map<String, Object> drawShape(Map<String, Object> a) throws Exception {
         String shape = str(a, "shape", null).toLowerCase();
@@ -1436,7 +1450,9 @@ public final class AlcControl {
         SwingUtilities.invokeAndWait(new Runnable() {
 
             public void run() {
-                AlcSongs.get().feedExternal(id, Math.round(p[0]), Math.round(p[1]), Math.max(0f, Math.min(1f, p[2])));
+                boolean touch = penStylus && id != MouseEvent.MOUSE_DRAGGED;
+                AlcSongs.get().feedExternal(id, Math.round(p[0]), Math.round(p[1]), touch ? 0f : Math.max(0f, Math.min(1f, p[2])),
+                        penStylus ? AlcConstants.PEN_STYLUS : AlcConstants.PEN_CURSOR);
             }
         });
     }

@@ -1204,10 +1204,10 @@ public final class AlcSongs {
     }
 
     /** Kinseam MCP: a pen event from Claude, fed like a song's (with pressure) */
-    void feedExternal(int id, int x, int y, float pressure) {
+    void feedExternal(int id, int x, int y, float pressure, int penType) {
         external = true;
         try {
-            feedPen(id, x, y, pressure, AlcConstants.PEN_CURSOR);
+            feedPen(id, x, y, pressure, penType);
         } finally {
             external = false;
         }
