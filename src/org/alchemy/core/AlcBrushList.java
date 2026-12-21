@@ -82,6 +82,19 @@ final class AlcBrushList extends JPanel implements AlcConstants {
     }
 
     /** a brush's kind: Line, Shape, Particles, Growth or Music (one not known is a Line) */
+    /** the icon a Brush Lab brush gets: the kind of mark its first layer that's on makes */
+    static String look(AlcRecipe r) {
+        if (r == null) {
+            return "Mine";
+        }
+        for (AlcRecipe.Layer l : r.layers) {
+            if (l.on) {
+                return "shape".equals(l.type) ? "Shape" : "dots".equals(l.type) || "stamps".equals(l.type) ? "Particles" : "Line";
+            }
+        }
+        return "Mine";
+    }
+
     static String kind(String brush) {
         String k = brush == null ? null : KINDS.get(brush.toLowerCase(Locale.ROOT));
         return k == null ? "Line" : k;
@@ -99,6 +112,8 @@ final class AlcBrushList extends JPanel implements AlcConstants {
         String[] variations = new String[0];
         /** the brush to select (null in tests) */
         AlcBrushEntries.Entry entry;
+        /** the kind of mark it makes, for its icon (a Brush Lab brush: from its first layer) */
+        String look;
 
         Brush(String name, String kind, boolean mine, String[] presets) {
             this.name = name;
@@ -214,7 +229,7 @@ final class AlcBrushList extends JPanel implements AlcConstants {
 
     // ---------------------------------------------------------------- the panel
 
-    private static final int BRUSH_H = 40, PRESET_H = 26, HEADER_H = 30, STILL_W = 64, STILL_H = 30;
+    private static final int BRUSH_H = 40, PRESET_H = 26, HEADER_H = 30, STILL_W = 120, STILL_H = 40;
     private final JTextField search = new JTextField() {
 
         /** typing here must not also fire Kinseam's single-key shortcuts (L would close the list) */
@@ -364,6 +379,12 @@ final class AlcBrushList extends JPanel implements AlcConstants {
 
         AlcPresets.addListener(later());
         AlcRecipes.addListener(later());
+        AlcBrushPictures.onMade = new Runnable() {
+
+            public void run() {
+                rows.repaint();
+            }
+        };
         refresh();
     }
 
@@ -402,8 +423,10 @@ final class AlcBrushList extends JPanel implements AlcConstants {
             }
             Brush b = new Brush(e.name(), e.isRecipe() ? "Mine" : kind(e.module.getName()), e.isRecipe(), presets);
             b.entry = e;
+            b.look = b.kind;
             if (e.isRecipe()) {
                 b.variations = AlcRecipes.variationNames(e.recipe).toArray(new String[0]);
+                b.look = look(AlcRecipes.get(e.recipe));
             }
             out.add(b);
         }
@@ -507,6 +530,39 @@ final class AlcBrushList extends JPanel implements AlcConstants {
         return i.type == BRUSH ? BRUSH_H : i.type == HEADER ? HEADER_H : PRESET_H;
     }
 
+    /**
+     * Built-in brushes without a picture yet get one drawn, one brush at a time between frames so the
+     * app stays smooth; kept in Brushes/Pictures/Built-in, so this happens once.
+     */
+    private void drawMissing(final List<AlcModule> mods) {
+        if (java.awt.GraphicsEnvironment.isHeadless() || Boolean.getBoolean("kinseam.noPictures")) {
+            return;
+        }
+        final java.util.Iterator<AlcModule> it = mods.iterator();
+        final javax.swing.Timer t = new javax.swing.Timer(120, null);
+        t.addActionListener(new java.awt.event.ActionListener() {
+
+            public void actionPerformed(java.awt.event.ActionEvent e) {
+                while (it.hasNext()) {
+                    AlcModule m = it.next();
+                    if (m == null || AlcBrushPictures.builtInFile(m).isFile()) {
+                        continue;
+                    }
+                    try {
+                        if (AlcBrushPictures.drawBuiltIn(m)) {
+                            rows.repaint();
+                        }
+                    } catch (Throwable ex) {
+                        System.err.println("Kinseam: no picture for " + m.getName() + " - " + ex);
+                    }
+                    return;   // one a tick
+                }
+                t.stop();
+            }
+        });
+        t.start();
+    }
+
     private void askStills() {
         if (stillsAsked || Alchemy.plugins == null || Alchemy.plugins.creates == null) {
             return;
@@ -529,7 +585,8 @@ final class AlcBrushList extends JPanel implements AlcConstants {
                     g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
                     // the middle of the frame, cut to the row's shape
                     int sw = Math.min(cw, ch * STILL_W / STILL_H), sx = (cw - sw) / 2;
-                    g.drawImage(sheet, 0, 0, STILL_W * 2, STILL_H * 2, sx, f * ch, sx + sw, (f + 1) * ch, null);
+                    int sh = sw * STILL_H / STILL_W, sy = (ch - sh) / 2;
+                    g.drawImage(sheet, 0, 0, STILL_W * 2, STILL_H * 2, sx, f * ch + sy, sx + sw, f * ch + sy + sh, null);
                     g.dispose();
                     STILLS.put(m, still);
                 }
@@ -537,6 +594,7 @@ final class AlcBrushList extends JPanel implements AlcConstants {
 
                     public void run() {
                         rows.repaint();
+                        drawMissing(mods);
                     }
                 });
             }
@@ -795,6 +853,7 @@ final class AlcBrushList extends JPanel implements AlcConstants {
             return false;
         }
         AlcMidiMap.get().move(variationKey(brush, from), variationKey(brush, n));
+        AlcBrushPictures.renamed(brush, from, n);
         if (inUse) {
             AlcRecipes.setVariation(n);
         }
@@ -813,6 +872,7 @@ final class AlcBrushList extends JPanel implements AlcConstants {
             return false;
         }
         AlcMidiMap.get().unbind(variationKey(brush, name));
+        AlcBrushPictures.deleted(brush, name);
         return true;
     }
 
@@ -1156,7 +1216,9 @@ final class AlcBrushList extends JPanel implements AlcConstants {
             }
             String about = i.brush.entry != null && !i.brush.mine && i.brush.entry.module.getDescription() != null
                     ? i.brush.entry.module.getDescription() : i.brush.mine ? "Your Brush Lab brush" : "";
-            return "<html><b>" + i.brush.name + "</b>" + (about.length() > 0 ? "<br>" + about : "") + "</html>";
+            String cost = costText(i.brush);
+            return "<html><b>" + i.brush.name + "</b>" + (about.length() > 0 ? "<br>" + about : "")
+                    + (cost.length() > 0 ? "<br><i>" + cost + "</i>" : "") + "</html>";
         }
 
         @Override
@@ -1238,6 +1300,16 @@ final class AlcBrushList extends JPanel implements AlcConstants {
                 g.setColor(line);
                 g.drawLine(0, y + h - 1, w, y + h - 1);
                 int mid = y + h / 2;
+                Color rowBg = i.current ? AlcTheme.highlight() : sub ? blend(bg, AlcTheme.highlight(), 0.45f) : bg;
+                BufferedImage pic = picture(i);
+                if (pic != null) {
+                    int ph = h - 1, pw = ph * 3;
+                    backdrop(g, pic, i.current ? 3 : 0, y, pw, ph, rowBg);
+                    if (n == hover) {
+                        g.setColor(new Color(255, 255, 255, 18));
+                        g.fillRect(0, y, pw + 3, ph);
+                    }
+                }
                 if (i.type == BRUSH) {
                     Brush b = i.brush;
                     if (b.presets.length + b.variations.length > 0 || i.open) {
@@ -1256,27 +1328,19 @@ final class AlcBrushList extends JPanel implements AlcConstants {
                         g.fill(tri);
                     }
                     Color ic = i.current ? gold : blend(dim, text, 0.5f);
-                    icon(g, b.mine ? "Mine" : b.kind, 30, mid, ic);
+                    icon(g, b.look != null ? b.look : b.mine ? "Mine" : b.kind, 30, mid, ic);
                     int tx = 46;
-                    BufferedImage still = b.mine || b.entry == null ? null : STILLS.get(b.entry.module);
-                    if (still != null) {
-                        int sy = y + (h - STILL_H) / 2;
-                        g.drawImage(still, tx, sy, STILL_W, STILL_H, null);
-                        g.setColor(i.current ? gold : line);
-                        g.drawRect(tx, sy, STILL_W - 1, STILL_H - 1);
-                        tx += STILL_W + 8;
-                    }
                     g.setFont(i.current ? bold : name);
-                    g.setColor(i.current ? gold : text);
                     int kept = b.presets.length + b.variations.length;
                     String count = kept > 0 ? String.valueOf(kept) : "";
-                    int cw = count.length() > 0 ? g.getFontMetrics(small).stringWidth(count) + 14 : 6;
-                    g.drawString(fit(g, b.name, w - tx - cw), tx, mid + 4);
+                    int cw = (count.length() > 0 ? g.getFontMetrics(small).stringWidth(count) + 8 : 0) + 22;
+                    shadowed(g, fit(g, b.name, w - tx - cw), tx, mid + 4, i.current ? gold : text);
                     if (count.length() > 0) {
                         g.setFont(small);
                         g.setColor(dim);
-                        g.drawString(count, w - cw + 4, mid + 4);
+                        g.drawString(count, w - cw + 2, mid + 4);
                     }
+                    costDot(g, b, w - 14, mid);
                 } else {
                     boolean loaded = i.type == PRESET && i.brush.entry != null && isCurrent(i.brush)
                             && i.preset.equals(AlcPresets.lastLoaded(i.brush.entry.module));
@@ -1307,13 +1371,79 @@ final class AlcBrushList extends JPanel implements AlcConstants {
                         g.draw(dot);
                     }
                     g.setFont(i.type == SAVE ? small.deriveFont(Font.ITALIC) : small.deriveFont(11.5f));
-                    g.setColor(loaded ? gold : i.type == SAVE ? dim : text);
                     String t = i.type == SAVE ? (i.brush.mine ? "+ Save as variation..." : "+ Save as preset...") : i.preset;
-                    g.drawString(fit(g, t, w - 74), i.type == SAVE ? 52 : 68, mid + 4);
+                    shadowed(g, fit(g, t, w - 74), i.type == SAVE ? 52 : 68, mid + 4, loaded ? gold : i.type == SAVE ? dim : text);
                 }
                 y += h;
             }
         }
+    }
+
+    /** a row's picture: a brush's (Base) or a variation's; null for presets and brushes with none */
+    private static BufferedImage picture(Item i) {
+        Brush b = i.brush;
+        if (b == null || (i.type != BRUSH && i.type != VARIATION)) {
+            return null;
+        }
+        if (b.mine) {
+            return AlcBrushPictures.get(b.name, i.type == VARIATION ? i.preset : "");
+        }
+        if (i.type != BRUSH || b.entry == null) {
+            return null;
+        }
+        BufferedImage own = AlcBrushPictures.builtIn(b.entry.module);
+        return own != null ? own : STILLS.get(b.entry.module);
+    }
+
+    /** the picture behind a row's title: full height from the left, fading into the row towards the right */
+    private static void backdrop(Graphics2D g, BufferedImage pic, int x, int y, int pw, int ph, Color rowBg) {
+        g.drawImage(pic, x, y, x + pw, y + ph, 0, 0, pic.getWidth(), pic.getHeight(), null);
+        // a light veil so the name reads, then the right end melts into the row
+        g.setColor(new Color(rowBg.getRed(), rowBg.getGreen(), rowBg.getBlue(), 70));
+        g.fillRect(x, y, pw, ph);
+        Color clear = new Color(rowBg.getRed(), rowBg.getGreen(), rowBg.getBlue(), 0);
+        g.setPaint(new java.awt.GradientPaint(x + pw * 0.55f, 0, clear, x + pw, 0, rowBg));
+        g.fillRect(x, y, pw + 1, ph);
+        g.setPaint(null);
+    }
+
+    /** text with a dark edge, readable over a picture */
+    private static void shadowed(Graphics2D g, String s, int x, int y, Color c) {
+        g.setColor(new Color(0, 0, 0, 170));
+        g.drawString(s, x + 1, y + 1);
+        g.setColor(c);
+        g.drawString(s, x, y);
+    }
+
+    /** the brush's cost: green, amber or red; a Brush Lab brush not drawn enough yet: an empty ring */
+    private static void costDot(Graphics2D g, Brush b, int cx, int cy) {
+        if (b.entry == null) {
+            return;
+        }
+        int lv = b.mine ? AlcBrushCost.recipeLevel(b.name) : AlcBrushCost.level(b.entry.module);
+        g.setColor(new Color(0, 0, 0, 150));
+        g.fillOval(cx - 5, cy - 5, 10, 10);
+        if (lv < 0) {
+            g.setColor(AlcTheme.textDim());
+            g.setStroke(new BasicStroke(1.2f));
+            g.drawOval(cx - 3, cy - 3, 7, 7);
+        } else {
+            g.setColor(AlcBrushCost.colorOf(lv));
+            g.fillOval(cx - 4, cy - 4, 8, 8);
+        }
+    }
+
+    /** the cost line of a brush's tooltip */
+    static String costText(Brush b) {
+        if (b.entry == null) {
+            return "";
+        }
+        if (!b.mine) {
+            return AlcBrushCost.describe(b.entry.module);
+        }
+        float ms = AlcBrushCost.recipeMeasured(b.name);
+        return ms < 0 ? "Cost: not measured yet (draw with it for a few seconds)"
+                : String.format("Cost here: %s (about %.1f ms a frame)", new String[]{"light", "medium", "heavy"}[AlcBrushCost.recipeLevel(b.name)], ms);
     }
 
     private static String fit(Graphics2D g, String s, int room) {

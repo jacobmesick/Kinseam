@@ -59,9 +59,44 @@ public final class AlcBrushCost {
         if (m == null) {
             return;
         }
-        float[] v = MEASURED.get(key(m));
+        if (m.getClass().getSimpleName().equals("BrushLab") && AlcRecipes.current() != null) {
+            put(recipeKey(AlcRecipes.current()), ms);   // each Brush Lab brush measured on its own
+        }
+        put(key(m), ms);
+    }
+
+    /** the key a Brush Lab brush's own reading is kept under */
+    static String recipeKey(String brush) {
+        return "BrushLab/" + brush;
+    }
+
+    /** a Brush Lab brush's cost measured here (LIGHT, MEDIUM, HEAVY), or -1 if not drawn enough yet */
+    public static synchronized int recipeLevel(String brush) {
+        float[] v = MEASURED.get(recipeKey(brush));
+        if (v == null || v[1] < 30) {
+            return -1;
+        }
+        return levelOf(v[0]);
+    }
+
+    public static synchronized float recipeMeasured(String brush) {
+        float[] v = MEASURED.get(recipeKey(brush));
+        return v != null && v[1] >= 30 ? v[0] : -1;
+    }
+
+    static Color colorOf(int level) {
+        return COLORS[Math.max(0, Math.min(2, level))];
+    }
+
+    private static int levelOf(float ms) {
+        float period = 1000f / Math.max(10, Alchemy.canvas != null ? Alchemy.canvas.getMaxFps() : 60);
+        return ms > period * 0.6f ? HEAVY : ms > period * 0.3f ? MEDIUM : LIGHT;
+    }
+
+    private static void put(String k, float ms) {
+        float[] v = MEASURED.get(k);
         if (v == null) {
-            MEASURED.put(key(m), new float[]{ms, 1});
+            MEASURED.put(k, new float[]{ms, 1});
         } else {
             v[0] = v[0] * 0.95f + ms * 0.05f;
             v[1]++;

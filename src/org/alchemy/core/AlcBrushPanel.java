@@ -1312,6 +1312,13 @@ final class AlcBrushPanel extends JDialog implements AlcConstants {
 
         /** Draw shapes as the canvas does: filled, or outlined at their line weight */
         private static void paintLive(Graphics2D g2, java.util.List<AlcShape> list) {
+            paintShapes(g2, list);
+        }
+    }
+
+    /** a canvas's shapes drawn as they are (live preview, brush pictures) */
+    static void paintShapes(Graphics2D g2, java.util.List<AlcShape> list) {
+        {
             AlcShape[] all = list.toArray(new AlcShape[0]);
             for (AlcShape sh : all) {
                 if (sh == null || sh.path == null) {

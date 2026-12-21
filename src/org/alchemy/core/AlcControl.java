@@ -467,6 +467,10 @@ public final class AlcControl {
         }
         if (action.equals("get")) {
             return AlcRecipes.get(name).write();
+        } else if (action.equals("picture")) {
+            int n = AlcBrushPictures.make(name, true);
+            return n == 0 ? "Couldn't draw a picture of " + name + "." : "Drew " + n + (n == 1 ? " picture" : " pictures")
+                    + " of " + name + " (its Base and each variation) in " + AlcBrushPictures.folder().getPath() + ".";
         } else if (action.equals("delete")) {
             if (AlcRecipes.isBuiltIn(name)) {
                 throw new Oops(name + " is built in and can't be deleted.");
