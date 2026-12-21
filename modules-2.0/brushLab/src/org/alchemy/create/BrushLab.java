@@ -55,6 +55,14 @@ public class BrushLab extends AlcModule implements AlcConstants {
     private static final int OFF = 0, LOOP = 1, TAP = 2;
     private static final String[] FILLS = {"Off", "Loop", "Tap"};
     private static final int PARKED = 32;
+    /** Size, for the Brush Puck and the [ and ] keys */
+    private AlcSubSlider sizeSlider;
+
+    @Override
+    public AlcSubSlider sizeSlider() {
+        return sizeSlider;
+    }
+
     private static final String[] LENGTHS = {"jitter", "wave", "wavelength", "width", "gap", "spacing", "size", "scatter", "movex", "movey"};
 
     // ---- Settings
@@ -346,6 +354,7 @@ public class BrushLab extends AlcModule implements AlcConstants {
         });
         subToolBarSection.add(recipeBox);
         final AlcSubSlider si = new AlcSubSlider("Size", 10, 300, sizePct);
+        sizeSlider = si;
         si.setToolTipText("Scales the whole recipe: widths, sizes, gaps, spacing, waves (new strokes; percent)");
         subToolBarSection.add(si);
         final AlcSubSlider re = new AlcSubSlider("Reaction", 0, 200, reaction);

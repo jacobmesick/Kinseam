@@ -1430,6 +1430,12 @@ public class AlcToolBar extends AlcAbstractToolBar implements AlcConstants{
         AbstractAction lineWidthDownAction = new AbstractAction() {
 
             public void actionPerformed(ActionEvent e) {
+                // Kinseam: a brush with its own Size (Brush Lab) gets bigger or smaller by 10%
+                AlcSubSlider size = AlcPuck.sizeSlider();
+                if (size != null) {
+                    size.setValue(Math.max(size.getMin(), Math.min(size.getMax(), size.getValue() - 10)));
+                    return;
+                }
                 lineWidthSpinner.setPreviousValue();
                 Alchemy.canvas.setLineWidth(lineWidthSpinner.getValue());
             }
@@ -1438,6 +1444,12 @@ public class AlcToolBar extends AlcAbstractToolBar implements AlcConstants{
         AbstractAction lineWidthUpAction = new AbstractAction() {
 
             public void actionPerformed(ActionEvent e) {
+                // Kinseam: a brush with its own Size (Brush Lab) gets bigger or smaller by 10%
+                AlcSubSlider size = AlcPuck.sizeSlider();
+                if (size != null) {
+                    size.setValue(Math.max(size.getMin(), Math.min(size.getMax(), size.getValue() + 10)));
+                    return;
+                }
                 lineWidthSpinner.setNextValue();
                 Alchemy.canvas.setLineWidth(lineWidthSpinner.getValue());
             }

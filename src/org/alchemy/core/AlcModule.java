@@ -457,4 +457,12 @@ public abstract class AlcModule implements AlcConstants {
      */
     public void keyTyped(KeyEvent e) {
     }
+
+    /**
+     * Kinseam: the slider that sets how big this brush draws, if it has its own (Brush Lab's Size);
+     * the Brush Puck and the [ and ] keys move it instead of Line Weight. Null: Line Weight sizes it.
+     */
+    public AlcSubSlider sizeSlider() {
+        return null;
+    }
 }
