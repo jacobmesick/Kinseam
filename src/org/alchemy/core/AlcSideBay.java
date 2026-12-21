@@ -85,6 +85,87 @@ final class AlcSideBay extends JPanel {
         return left;
     }
 
+    private Runnable separate;
+
+    /** what the grip's right-click "Separate window" does */
+    void setOnSeparate(Runnable r) {
+        separate = r;
+    }
+
+    /**
+     * What a side panel (a JDialog) keeps to move between its own window and a bay. The dialog keeps
+     * all its state; only where its content pane lives changes.
+     */
+    static final class Host {
+
+        private final javax.swing.JDialog dialog;
+        private final AlcSideBay bay;
+        private boolean inside;
+        private JComponent content;
+
+        Host(javax.swing.JDialog dialog, AlcSideBay bay) {
+            this.dialog = dialog;
+            this.bay = bay;
+        }
+
+        /** there is a bay to go into (not when the main window has none, as in some tests) */
+        boolean canGoInside() {
+            return bay != null;
+        }
+
+        boolean isInside() {
+            return inside;
+        }
+
+        AlcSideBay bay() {
+            return bay;
+        }
+
+        /** open: the bay holds this panel and is open, or the window is showing */
+        boolean isOpen() {
+            return inside ? bay.isOpen() && bay.body() == content : dialog.isVisible();
+        }
+
+        /** move the content into the bay (closed); the window hides */
+        void moveIn() {
+            if (inside || bay == null) {
+                return;
+            }
+            dialog.setVisible(false);
+            content = (JComponent) dialog.getContentPane();
+            dialog.setContentPane(new JPanel());
+            bay.setBody(content);
+            inside = true;
+        }
+
+        /** take the content back into the window (hidden) */
+        void moveOut() {
+            if (!inside) {
+                return;
+            }
+            if (bay.body() == content) {
+                bay.takeBody();
+            }
+            dialog.setContentPane(content);
+            content.setVisible(true);
+            inside = false;
+            dialog.validate();
+        }
+
+        void show() {
+            if (inside) {
+                bay.open();
+                content.revalidate();
+            }
+        }
+
+        void hide() {
+            if (inside) {
+                bay.close();
+            }
+        }
+    }
+
     /** called after the bay changes size or opens or closes, so its window can lay it out */
     void setOnLayout(Runnable r) {
         onLayout = r;
@@ -220,12 +301,21 @@ final class AlcSideBay extends JPanel {
         return Math.max(SHUT_W, Math.min(width, Math.max(MIN_W, windowWidth / 2)));
     }
 
-    /** put the bay at its edge of a window this size: full height, hidden when closed */
+    private int top, bottom;
+
+    /** room kept free above and below (the toolbar and colour bar when they are kept open) */
+    void setInsets(int top, int bottom) {
+        this.top = Math.max(0, top);
+        this.bottom = Math.max(0, bottom);
+    }
+
+    /** put the bay at its edge of a window this size: full height (less the insets), hidden when closed */
     void layoutIn(Dimension window) {
         boolean show = isOpen();
         if (show) {
             int w = Math.min(shownWidth(window.width), window.width);
-            setBounds(left ? 0 : window.width - w, 0, w, window.height);
+            int h = Math.max(100, window.height - top - bottom);
+            setBounds(left ? 0 : window.width - w, Math.min(top, Math.max(0, window.height - h)), w, h);
         }
         if (isVisible() != show) {
             setVisible(show);
@@ -271,6 +361,10 @@ final class AlcSideBay extends JPanel {
 
                 @Override
                 public void mousePressed(MouseEvent e) {
+                    if (e.isPopupTrigger() || SwingUtilities.isRightMouseButton(e)) {
+                        showMenu(e);
+                        return;
+                    }
                     pressX = e.getXOnScreen();
                     pressW = width;
                     dragged = false;
@@ -296,6 +390,9 @@ final class AlcSideBay extends JPanel {
 
                 @Override
                 public void mouseReleased(MouseEvent e) {
+                    if (e.isPopupTrigger() || SwingUtilities.isRightMouseButton(e)) {
+                        return;
+                    }
                     if (!dragged && SwingUtilities.isLeftMouseButton(e) && contains(e.getPoint())) {
                         setShut(!shut, true);
                     }
@@ -304,6 +401,31 @@ final class AlcSideBay extends JPanel {
             };
             addMouseListener(m);
             addMouseMotionListener(m);
+        }
+
+        private void showMenu(MouseEvent e) {
+            if (separate == null) {
+                return;
+            }
+            javax.swing.JPopupMenu menu = new javax.swing.JPopupMenu();
+            javax.swing.JMenuItem item = new javax.swing.JMenuItem(shut ? "Slide open" : "Slide shut");
+            item.addActionListener(new ActionListener() {
+
+                public void actionPerformed(ActionEvent ev) {
+                    setShut(!shut, true);
+                }
+            });
+            menu.add(item);
+            item = new javax.swing.JMenuItem("Separate window");
+            item.setToolTipText("Put this panel back in a window of its own");
+            item.addActionListener(new ActionListener() {
+
+                public void actionPerformed(ActionEvent ev) {
+                    separate.run();
+                }
+            });
+            menu.add(item);
+            menu.show(this, e.getX(), e.getY());
         }
 
         @Override

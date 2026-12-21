@@ -377,7 +377,7 @@ public final class AlcControl {
             }
             return text(readLog(str(a, "which", "log"), (int) num(a, "lines", 80)));
         } else if (tool.equals("show_panel")) {
-            return text(showPanel(str(a, "panel", null), bool(a, "show", true)));
+            return text(showPanel(str(a, "panel", null), bool(a, "show", true), a.containsKey("inside") ? Boolean.valueOf(bool(a, "inside", false)) : null));
         } else if (tool.equals("render_video")) {
             return text(renderVideo(a));
         } else if (tool.equals("canvas_size")) {
@@ -2182,23 +2182,52 @@ public final class AlcControl {
 
     // ------------------------------------------------------------ panels, size, background
 
+    /** Kinseam: where a side panel is - its own window, or a bay inside the main window */
+    static Map<String, Object> placeOf(boolean inside, boolean open, AlcSideBay bay) {
+        Map<String, Object> o = new LinkedHashMap<String, Object>();
+        o.put("inside", inside);
+        o.put("open", open);
+        if (bay != null) {
+            o.put("bay_width", bay.bayWidth());
+            o.put("shut", bay.isShut());
+            if (bay.isShowing()) {
+                java.awt.Point p = bay.getLocationOnScreen();
+                o.put("bay", Json.arr(p.x, p.y, bay.getWidth(), bay.getHeight()));
+            }
+        }
+        java.awt.Dimension c = Alchemy.canvas.getSize();
+        o.put("canvas", Json.arr(c.width, c.height));
+        return o;
+    }
+
     static Object showPanel(String panel, boolean show) throws Exception {
+        return showPanel(panel, show, null);
+    }
+
+    static Object showPanel(String panel, boolean show, Boolean inside) throws Exception {
         if (panel.equals("brushes")) {
             java.lang.reflect.Method m = AlcToolBar.class.getDeclaredMethod("brushPanel");
             m.setAccessible(true);
             AlcBrushPanel bp = (AlcBrushPanel) m.invoke(Alchemy.toolBar);
+            if (inside != null) {
+                bp.setInside(inside.booleanValue());
+            }
             if (show) {
                 bp.open();
             } else {
                 bp.close();
             }
+            return Json.obj("panel", "brushes", "place", placeOf(bp.isInside(), bp.isOpen(), AlcWindow.rightBay));
         } else if (panel.equals("audio") || panel.equals("brush_list")) {
             // Kinseam: the left dock's two tabs
             String tab = panel.equals("audio") ? AlcAudioDock.AUDIO : AlcAudioDock.BRUSHES;
             AlcAudioDock d = ((AlcToolBar) Alchemy.toolBar).audioDock();
+            if (inside != null) {
+                d.setInside(inside.booleanValue());
+            }
             if (show) {
                 d.openTab(tab);
-            } else if (d.isVisible() && tab.equals(d.tab())) {
+            } else if (d.isOpen() && tab.equals(d.tab())) {
                 d.close();
             }
             if (show && panel.equals("brush_list")) {
@@ -2208,8 +2237,10 @@ public final class AlcControl {
                 }
                 int[] sb = d.brushList().screenSearch();
                 return Json.obj("tab", d.tab(), "query", d.brushList().query(), "rows", d.brushList().shown(), "screen", where,
-                        "search", sb == null ? null : Json.arr(sb[0], sb[1], sb[2], sb[3]));
+                        "search", sb == null ? null : Json.arr(sb[0], sb[1], sb[2], sb[3]),
+                        "place", placeOf(d.isInside(), d.isOpen(), AlcWindow.leftBay));
             }
+            return Json.obj("panel", panel, "tab", d.tab(), "place", placeOf(d.isInside(), d.isOpen(), AlcWindow.leftBay));
         } else if (panel.equals("effects")) {
             if (AlcGpuFx.isPanelVisible() != show) {
                 AlcGpuFx.togglePanel(Alchemy.window);

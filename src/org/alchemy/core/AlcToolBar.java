@@ -145,8 +145,23 @@ public class AlcToolBar extends AlcAbstractToolBar implements AlcConstants{
         return audioDock;
     }
 
+    /** Kinseam: is the left dock (left = true) or the Brushes panel set to sit inside the main window? */
+    static boolean panelInside(boolean left) {
+        return java.util.prefs.Preferences.userRoot().node(left ? "org/alchemy/audiodock" : "org/alchemy/brushpanel").getBoolean("inside", false);
+    }
+
+    /** Kinseam: move the left dock (left = true) or the Brushes panel inside the main window, or out */
+    void setPanelInside(boolean left, boolean in) {
+        if (left) {
+            audioDock().setInside(in);
+        } else {
+            brushPanel().setInside(in);
+        }
+        AlcMenuBar.sidePanelsChanged();
+    }
+
     private boolean brushPanelOpen() {
-        return brushPanel != null && brushPanel.isVisible();
+        return brushPanel != null && brushPanel.isOpen();
     }
 
     @Override
@@ -1841,7 +1856,7 @@ public class AlcToolBar extends AlcAbstractToolBar implements AlcConstants{
         AlcToolHighlight.watch(audioButton, new AlcToolHighlight.Test() {
 
             public boolean get() {
-                return audioDock != null && audioDock.isVisible();
+                return audioDock != null && audioDock.isOpen();
             }
         }, new AlcToolHighlight.Test() {
 

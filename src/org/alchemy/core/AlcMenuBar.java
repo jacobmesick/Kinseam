@@ -35,6 +35,16 @@ class AlcMenuBar extends JMenuBar implements AlcConstants {
 
     /** Kinseam: the View menu's puck items (kept in step when a puck is closed on screen) */
     private static final AlcCheckBoxMenuItem[] PUCK_ITEMS = new AlcCheckBoxMenuItem[2];
+    private static final AlcCheckBoxMenuItem[] SIDE_ITEMS = new AlcCheckBoxMenuItem[2];
+
+    /** Kinseam: a side panel moved inside the window or out: tick the View menu to match */
+    static void sidePanelsChanged() {
+        for (int k = 0; k < 2; k++) {
+            if (SIDE_ITEMS[k] != null) {
+                SIDE_ITEMS[k].setSelected(AlcToolBar.panelInside(k == 0));
+            }
+        }
+    }
     private static final AlcRadioButtonMenuItem[] OUTLINE_ITEMS = new AlcRadioButtonMenuItem[3];
 
     /** Kinseam: keeps View > Stroke Outline in step with the O key, and shows the change */
@@ -353,6 +363,25 @@ class AlcMenuBar extends JMenuBar implements AlcConstants {
             item.setup(kind == AlcPuck.BRUSH ? "Brush Puck" : "Color Puck");
             item.setSelected(AlcPuck.isShown(kind));
             PUCK_ITEMS[kind] = item;
+            viewMenu.add(item);
+        }
+
+        // Kinseam: the side panels inside the main window's edges, or windows of their own
+        for (int k = 0; k < 2; k++) {
+            final boolean left = k == 0;
+            final AlcCheckBoxMenuItem item = new AlcCheckBoxMenuItem();
+            item.setAction(new AbstractAction() {
+
+                public void actionPerformed(ActionEvent e) {
+                    ((AlcToolBar) Alchemy.toolBar).setPanelInside(left, item.isSelected());
+                }
+            });
+            item.setup(left ? "Brush List and Audio Inside the Window" : "Brushes Panel Inside the Window");
+            item.setToolTipText(left
+                    ? "On: the brush list and Audio sit inside the main window's left edge (they cover the edge of the canvas; the canvas keeps its size). Off: a window of their own."
+                    : "On: the Brushes panel sits inside the main window's right edge (it covers the edge of the canvas; the canvas keeps its size). Off: a window of its own.");
+            item.setSelected(AlcToolBar.panelInside(left));
+            SIDE_ITEMS[k] = item;
             viewMenu.add(item);
         }
 

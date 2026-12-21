@@ -42,6 +42,7 @@ final class AlcHideAll {
     private boolean hidden;
     private boolean hadTool, hadColour, hadMenu;
     private final List<Window> hadPanels = new ArrayList<Window>();
+    private final List<AlcSideBay> hadBays = new ArrayList<AlcSideBay>();
 
     AlcHideAll(Window owner, Bars bars) {
         this.owner = owner;
@@ -75,6 +76,14 @@ final class AlcHideAll {
         for (Window w : hadPanels) {
             w.setVisible(false);
         }
+        // Kinseam: and the side panels sitting inside the window
+        hadBays.clear();
+        for (AlcSideBay b : AlcSideBay.all()) {
+            if (b.isOpen() && b.isShowing()) {
+                hadBays.add(b);
+                b.close();
+            }
+        }
         bars.colourBar(false);
         bars.toolBar(false);
         bars.menuBar(false);
@@ -102,6 +111,10 @@ final class AlcHideAll {
             }
         }
         hadPanels.clear();
+        for (AlcSideBay b : hadBays) {
+            b.open();
+        }
+        hadBays.clear();
         // the keys go back to the main window (the panels stay in front of it)
         javax.swing.SwingUtilities.invokeLater(new Runnable() {
 
