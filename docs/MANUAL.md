@@ -341,7 +341,8 @@ never adds, removes or changes layers; do that in Base and every variation follo
   variation.
 - **On the toolbar**, the Brush Lab brush gets a **Variation** list (once the brush has one).
   Switching resets any pin you moved to the variation's value.
-- **In the brush list**, click a variation to draw it, right-click it to **Rename**, **Save current
+- **In the brush list**, click a variation to draw it (click the brush's own name to go back to
+  its Base), right-click it to **Rename**, **Save current
   settings here**, **Learn MIDI pad...** or **Delete**. **+ Save as variation...** keeps how the
   brush draws now (its toolbar values and any pin you moved) as a new variation. A brush that has
   presets offers **Turn presets into variations** (right-click the brush): after you say yes, each
