@@ -102,7 +102,7 @@ final class AlcAudioDock extends JDialog implements AlcConstants {
         tabBar.repaint();
         if (BRUSHES.equals(tab)) {
             brushList.refresh();
-        } else if (isOpen()) {
+        } else if (host != null && isOpen()) {   // (while it is being built there is no host yet: open() starts the audio)
             audio.use();
             fillInputs();
             showBrush(currentBrush());
