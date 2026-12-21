@@ -162,7 +162,8 @@ public final class AlcBrushLabWindow extends JDialog {
     private AlcBrushLabWindow(Frame owner) {
         super(owner, "Brush Lab", false);
         // top: the recipe and what to do with it
-        JPanel top = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 2));
+        JPanel top = new JPanel(new AlcWrapLayout(FlowLayout.LEFT, 4, 2));   // wraps in a narrow window
+        topBar = top;
         top.add(new JLabel("Brush"));
         recipeBox.setToolTipText("The Brush Lab brush you are changing (it is also the one you draw with)");
         recipeBox.addActionListener(new ActionListener() {
@@ -472,6 +473,7 @@ public final class AlcBrushLabWindow extends JDialog {
         try {
             AlcRecipes.setCurrent(name);
             variation = AlcRecipes.variation();
+            closeNib();
             w = variation.length() == 0 ? r : r.resolve(variation);
             dirty = false;
             AlcRecipes.setWorking(w);
@@ -539,6 +541,7 @@ public final class AlcBrushLabWindow extends JDialog {
         try {
             variation = v;
             AlcRecipes.setVariation(v);
+            closeNib();
             w = v.length() == 0 ? b : b.resolve(v);
             dirty = false;
             AlcRecipes.setWorking(w);
@@ -793,6 +796,111 @@ public final class AlcBrushLabWindow extends JDialog {
     /** are the layer buttons usable (not in a variation) (for tests) */
     boolean layerButtonsEnabled() {
         return addLayer.isEnabled();
+    }
+
+    private AlcNibEditor nibEditor;
+    private JPanel topBar;
+
+    /** open the nib editor on a Dots layer (one at a time); returns it */
+    AlcNibEditor openNib(final int li) {
+        closeNib();
+        if (li < 0 || li >= w.layers.length) {
+            return null;
+        }
+        final AlcRecipe target = w;
+        nibEditor = new AlcNibEditor(this, "Nib: " + w.name + ", Layer " + (li + 1), w.layers[li].nib, new AlcNibEditor.Listener() {
+
+            public void nibChanged(String nib) {
+                if (w != target || li >= w.layers.length) {
+                    return;   // another brush or variation since: this editor is stale
+                }
+                w.layers[li].nib = nib;
+                changed();
+                if (layerAt(itemList.getSelectedIndex()) == li) {
+                    showItem();   // the layer's page: the Nib picture and Pick follow
+                }
+            }
+        });
+        nibEditor.setVisible(true);
+        return nibEditor;
+    }
+
+    @Override
+    public void dispose() {
+        closeNib();
+        super.dispose();
+    }
+
+    private void closeNib() {
+        if (nibEditor != null) {
+            nibEditor.dispose();
+            nibEditor = null;
+        }
+    }
+
+    /** is the top button with this text inside the window, fully visible (for tests) */
+    boolean topButtonFits(String text) {
+        for (Component k : topBar.getComponents()) {
+            if (k instanceof JButton && text.equals(((JButton) k).getText())) {
+                java.awt.Rectangle b = k.getBounds(), bar = new java.awt.Rectangle(0, 0, topBar.getWidth(), topBar.getHeight());
+                java.awt.Rectangle onWindow = javax.swing.SwingUtilities.convertRectangle(topBar, b, getContentPane());
+                return k.isVisible() && bar.contains(b) && onWindow.x + onWindow.width <= getContentPane().getWidth();
+            }
+        }
+        return false;
+    }
+
+    /** is there a button with this text on the settings page (for tests) */
+    boolean hasButton(String text) {
+        return findButton(settings, text);
+    }
+
+    private static boolean findButton(java.awt.Container c, String text) {
+        for (Component k : c.getComponents()) {
+            if (k instanceof JButton && text.equals(((JButton) k).getText())) {
+                return true;
+            }
+            if (k instanceof java.awt.Container && findButton((java.awt.Container) k, text)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** a small picture of a Dots layer's nib (a round dot when it has none) */
+    private static final class NibIcon implements javax.swing.Icon {
+
+        private final java.util.List<java.awt.geom.GeneralPath> shapes;
+
+        NibIcon(String nib) {
+            shapes = AlcNib.units(nib);
+        }
+
+        public int getIconWidth() {
+            return Math.max(1, shapes.size()) * 22;
+        }
+
+        public int getIconHeight() {
+            return 20;
+        }
+
+        public void paintIcon(Component c, java.awt.Graphics g0, int x, int y) {
+            java.awt.Graphics2D g = (java.awt.Graphics2D) g0.create();
+            g.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING, java.awt.RenderingHints.VALUE_ANTIALIAS_ON);
+            g.setColor(new java.awt.Color(0x0F1613));
+            g.fillRoundRect(x, y, getIconWidth(), getIconHeight(), 6, 6);
+            g.setColor(new java.awt.Color(232, 226, 212));
+            if (shapes.isEmpty()) {
+                g.fillOval(x + 4, y + 3, 14, 14);
+            }
+            for (int i = 0; i < shapes.size(); i++) {
+                java.awt.geom.AffineTransform t = new java.awt.geom.AffineTransform();
+                t.translate(x + 11 + i * 22, y + 10);
+                t.scale(15, 15);
+                g.fill(t.createTransformedShape(shapes.get(i)));
+            }
+            g.dispose();
+        }
     }
 
     /** redraw the saved brush's pictures (Base and each variation); how many were drawn */
@@ -1346,6 +1454,34 @@ public final class AlcBrushLabWindow extends JDialog {
                 }
                 labelled("Colours", sq);
             }
+            if ("dots".equals(l.type)) {
+                JPanel np = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.LEFT, 6, 0));
+                np.setOpaque(false);
+                JLabel pic = new JLabel(new NibIcon(l.nib));
+                pic.setToolTipText(l.nib.length() == 0 ? "Round dots" : "The drawn nib's shapes");
+                np.add(pic);
+                np.add(button("Draw nib...", "Draw the dots' shape: up to five shapes the dots take in turn or at random, "
+                        + "made of points, lines and curves, polygons or stars, with Randomize for varied copies", new Runnable() {
+
+                    public void run() {
+                        openNib(li);
+                    }
+                }));
+                labelled("Nib", np);
+                if (AlcNib.parse(l.nib).size() > 1) {
+                    final JComboBox pickBox = new JComboBox(AlcNib.PICKS);
+                    pickBox.setSelectedItem(l.pick);
+                    pickBox.setToolTipText("order: the dots take the nib's shapes in turn. random: each dot a shape at random");
+                    pickBox.addActionListener(new ActionListener() {
+
+                        public void actionPerformed(ActionEvent e) {
+                            l.pick = (String) pickBox.getSelectedItem();
+                            changed();
+                        }
+                    });
+                    labelled("Pick", pickBox);
+                }
+            }
             if ("stamps".equals(l.type)) {
                 List<String> ss = new ArrayList<String>(java.util.Arrays.asList(AlcRecipe.STAMPS));
                 for (String f : AlcStamps.files()) {
@@ -1486,7 +1622,8 @@ public final class AlcBrushLabWindow extends JDialog {
         String key = "Fill".equals(label) ? "fill" : layerPrefix.length() == 0 ? null
                 : "Colour".equals(label) ? layerPrefix + "colour" : "Gradient".equals(label) ? layerPrefix + "gradient"
                 : "Colours".equals(label) ? layerPrefix + "alts" : "Shape".equals(label) ? layerPrefix + "shape"
-                : "Style".equals(label) ? layerPrefix + "style" : "Texture".equals(label) ? layerPrefix + "texture" : null;
+                : "Style".equals(label) ? layerPrefix + "style" : "Texture".equals(label) ? layerPrefix + "texture"
+                : "Nib".equals(label) ? layerPrefix + "nib" : "Pick".equals(label) ? layerPrefix + "pick" : null;
         if (key != null) {
             nameMenu(name, key);
         }
