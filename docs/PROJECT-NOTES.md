@@ -953,3 +953,22 @@ screenshots; blend.sh with GPU=1.
   hit (kick/snare/hat from AlcAudio, beat/bar from the tempo clock's `beatsNow()`); the wire's input is
   `hash(seed + mark, count)`, so every mark rolls again on each hit. Live reads the count now; Ink stores it per
   point in `inked` as it is drawn. They are not music levels (`music()` gives 0, no envelope).
+
+### Brush list, Brush Lab adjustments (claude/brush-list, 2026-12-21)
+- `AlcBrushList` (BRUSHES tab of `AlcAudioDock`, key **L**; B stays Repeat): rows built by the static,
+  testable `build(brushes, query, chip, current, opened)`; kind icons from `KINDS`, stills from
+  `AlcBrushPanel.loadPreview` (frame `STILL_FRAME`). Brush Lab presets are grouped per recipe with
+  `AlcPresets.listValue(m, p, "Recipe")`. `AlcPresets` gained listeners, `lastLoaded`, `rename` (moves the
+  MIDI binding too). `AlcBrushPanel` now shows only Preview / Stroke / Properties (no tile list, no still
+  loading or row timer). Search swallows plain keys in `processKeyBinding` so shortcuts don't fire.
+- "Recipe" is shown as "Brush" (`AlcSubComboBox.setLabel`); the stored key stays `Recipe`, so old presets,
+  scenes and songs load.
+- `AlcRecipe.MAX_WIRES = 4`; `primary`/`secondary` parse as `mine`/`second`. `duplicateLayer`, `moveLayer`
+  keep wire targets in step. Gradient `two:#rrggbb,#rrggbb` (`twoGradient`/`twoColours`), picked with
+  `AlcColourSwatch` (an `AlcColorPicker` in target mode: it never touches the drawing colour).
+- `AlcSliderBox.attach` gives Lab and Edit sliders a typed number box and right-click back to default.
+- `AlcModule.sizeSlider()` lets the Puck and `[` / `]` drive Brush Lab's Size.
+- Palette strip right-click sets Secondary; the strip's paint loop now advances `mCounter` (was `m`), so
+  swatches are as wide as the click maths assumes.
+- Tests: `BrushListCheck`, `SliderBoxCheck`, RecipeCheck/LabWindowCheck additions, `brushlist.sh`,
+  `palette_right.sh`, `puck.sh`.

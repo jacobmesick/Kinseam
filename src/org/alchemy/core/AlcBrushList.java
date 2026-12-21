@@ -1,0 +1,986 @@
+/*
+ *  This file is part of the Alchemy project - http://al.chemy.org
+ *  Kinseam: the brush list on the left (BRUSHES tab of the left dock).
+ *
+ *  Alchemy is free software: you can redistribute it and/or modify
+ *  it under the terms of the GNU General Public License as published by
+ *  the Free Software Foundation, either version 3 of the License, or
+ *  (at your option) any later version.
+ */
+package org.alchemy.core;
+
+import java.awt.BasicStroke;
+import java.awt.BorderLayout;
+import java.awt.Color;
+import java.awt.Dimension;
+import java.awt.FlowLayout;
+import java.awt.Font;
+import java.awt.Graphics;
+import java.awt.Graphics2D;
+import java.awt.Rectangle;
+import java.awt.RenderingHints;
+import java.awt.event.ActionEvent;
+import java.awt.event.ActionListener;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
+import java.awt.geom.Ellipse2D;
+import java.awt.geom.GeneralPath;
+import java.awt.image.BufferedImage;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import javax.swing.BorderFactory;
+import javax.swing.JComponent;
+import javax.swing.JMenuItem;
+import javax.swing.JOptionPane;
+import javax.swing.JPanel;
+import javax.swing.JPopupMenu;
+import javax.swing.JScrollPane;
+import javax.swing.JTextField;
+import javax.swing.JToggleButton;
+import javax.swing.Scrollable;
+import javax.swing.SwingUtilities;
+import javax.swing.border.EmptyBorder;
+import javax.swing.event.DocumentEvent;
+import javax.swing.event.DocumentListener;
+
+/**
+ * Every brush in one list, like a layers panel: a kind icon and a still of each
+ * brush, the one in use highlighted and opened to its presets (click one to load
+ * it, right-click to rename or delete), then "+ Save as preset...". The artist's
+ * Brush Lab brushes come last under their own heading. A search box and chips
+ * (All, Line, Shape, Particles, Growth, Music, Mine) narrow it.
+ */
+final class AlcBrushList extends JPanel implements AlcConstants {
+
+    static final String[] CHIPS = {"All", "Line", "Shape", "Particles", "Growth", "Music", "Mine"};
+    static final String MINE_HEADING = "MY BRUSH LAB BRUSHES";
+
+    // ---------------------------------------------------------------- kinds
+
+    private static final Map<String, String> KINDS = new java.util.HashMap<String, String>();
+
+    private static void kinds(String kind, String... names) {
+        for (String n : names) {
+            KINDS.put(n.toLowerCase(Locale.ROOT), kind);
+        }
+    }
+
+    static {
+        kinds("Shape", "Shapes", "Speed Shapes", "X Shapes", "Pressure Shapes", "Scrawl Shapes", "Detach Shapes", "Type Shapes",
+                "Spin Shapes", "Splatter Shapes", "Tessellation", "Voronoi Cellular Weave", "Voronoi Shatter", "Texture Fill", "Moire");
+        kinds("Particles", "Glitter", "Particle Burst", "Christmas Lights", "Smoke Drift", "Harmonic Smoke", "Stipple and Grain",
+                "Frost", "Storm Clouds");
+        kinds("Growth", "Roots", "Vine", "Mycelium", "Topography");
+        kinds("Music", "Mic Shapes", "Pulse Shapes", "Oscilloscope Ribbon", "Frequency Comb", "Frequency Bloom", "Harmonic Lattice",
+                "MIDI Brush", "Transient Stamp", "Waveform Calligraphy");
+    }
+
+    /** a brush's kind: Line, Shape, Particles, Growth or Music (one not known is a Line) */
+    static String kind(String brush) {
+        String k = brush == null ? null : KINDS.get(brush.toLowerCase(Locale.ROOT));
+        return k == null ? "Line" : k;
+    }
+
+    // ---------------------------------------------------------------- the model
+
+    /** a brush as the list sees it */
+    static final class Brush {
+
+        final String name, kind;
+        final boolean mine;
+        final String[] presets;
+        /** the brush to select (null in tests) */
+        AlcBrushEntries.Entry entry;
+
+        Brush(String name, String kind, boolean mine, String[] presets) {
+            this.name = name;
+            this.kind = kind;
+            this.mine = mine;
+            this.presets = presets == null ? new String[0] : presets;
+        }
+    }
+
+    static final int BRUSH = 0, PRESET = 1, SAVE = 2, HEADER = 3;
+
+    /** one row */
+    static final class Item {
+
+        final int type;
+        final Brush brush;
+        final String preset;
+        final boolean open, current;
+
+        Item(int type, Brush brush, String preset, boolean open, boolean current) {
+            this.type = type;
+            this.brush = brush;
+            this.preset = preset;
+            this.open = open;
+            this.current = current;
+        }
+
+        @Override
+        public String toString() {
+            switch (type) {
+                case BRUSH:
+                    return "brush " + brush.name + " (" + brush.presets.length + ")" + (open ? " open" : "") + (current ? " current" : "");
+                case PRESET:
+                    return "preset " + brush.name + "/" + preset;
+                case SAVE:
+                    return "save " + brush.name;
+                default:
+                    return "header " + MINE_HEADING;
+            }
+        }
+    }
+
+    /**
+     * The rows: Kinseam's brushes, then the artist's under a heading. A chip keeps
+     * one kind ("Mine": the artist's); the search keeps brushes whose name or a
+     * preset's name holds it (a preset match opens its brush to just those presets).
+     * The brush in use and any opened by hand show their presets and Save as preset.
+     */
+    static List<Item> build(List<Brush> brushes, String query, String chip, String current, Set<String> opened) {
+        String q = query == null ? "" : query.trim().toLowerCase(Locale.ROOT);
+        List<Item> theirs = new ArrayList<Item>(), mine = new ArrayList<Item>();
+        for (Brush b : brushes) {
+            if (chip != null && !"All".equals(chip) && !(b.mine ? "Mine" : b.kind).equals(chip)) {
+                continue;
+            }
+            List<Item> to = b.mine ? mine : theirs;
+            boolean isCurrent = b.name.equals(current);
+            if (q.length() > 0) {
+                boolean byName = b.name.toLowerCase(Locale.ROOT).contains(q);
+                List<String> hits = new ArrayList<String>();
+                for (String p : b.presets) {
+                    if (p.toLowerCase(Locale.ROOT).contains(q)) {
+                        hits.add(p);
+                    }
+                }
+                if (byName) {
+                    to.add(new Item(BRUSH, b, null, false, isCurrent));
+                } else if (!hits.isEmpty()) {
+                    to.add(new Item(BRUSH, b, null, true, isCurrent));
+                    for (String p : hits) {
+                        to.add(new Item(PRESET, b, p, false, false));
+                    }
+                }
+                continue;
+            }
+            boolean open = isCurrent || opened.contains(b.name);
+            to.add(new Item(BRUSH, b, null, open, isCurrent));
+            if (open) {
+                for (String p : b.presets) {
+                    to.add(new Item(PRESET, b, p, false, false));
+                }
+                to.add(new Item(SAVE, b, null, false, false));
+            }
+        }
+        List<Item> out = new ArrayList<Item>(theirs);
+        if (!mine.isEmpty()) {
+            out.add(new Item(HEADER, null, null, false, false));
+            out.addAll(mine);
+        }
+        return out;
+    }
+
+    // ---------------------------------------------------------------- the panel
+
+    private static final int BRUSH_H = 40, PRESET_H = 26, HEADER_H = 30, STILL_W = 64, STILL_H = 30;
+    private final JTextField search = new JTextField() {
+
+        /** typing here must not also fire Kinseam's single-key shortcuts (L would close the list) */
+        @Override
+        protected boolean processKeyBinding(javax.swing.KeyStroke ks, java.awt.event.KeyEvent e, int condition, boolean pressed) {
+            boolean done = super.processKeyBinding(ks, e, condition, pressed);
+            int mods = java.awt.event.InputEvent.CTRL_DOWN_MASK | java.awt.event.InputEvent.ALT_DOWN_MASK | java.awt.event.InputEvent.META_DOWN_MASK;
+            int k = e.getKeyCode();
+            if (!done && condition == WHEN_FOCUSED && (e.getModifiersEx() & mods) == 0
+                    && k != java.awt.event.KeyEvent.VK_TAB && k != java.awt.event.KeyEvent.VK_ESCAPE) {
+                return true;
+            }
+            return done;
+        }
+
+        @Override
+        protected void paintComponent(Graphics g0) {
+            super.paintComponent(g0);
+            if (getText().length() == 0 && !isFocusOwner()) {
+                Graphics2D g = (Graphics2D) g0;
+                g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+                g.setColor(AlcTheme.textDim());
+                g.setFont(getFont().deriveFont(Font.ITALIC));
+                java.awt.Insets in = getInsets();
+                g.drawString("Find a brush...", in.left + 2, (getHeight() + g.getFontMetrics().getAscent() - g.getFontMetrics().getDescent()) / 2);
+            }
+        }
+    };
+    private final List<Chip> chips = new ArrayList<Chip>();
+    private String chip = "All";
+    private final Set<String> opened = new HashSet<String>();
+    private final Rows rows = new Rows();
+    private final JScrollPane scroll;
+    private List<Item> items = new ArrayList<Item>();
+    private String shownCurrent;
+    /** stills of each brush (one frame of its preview clip), read in the background */
+    private static final Map<AlcModule, BufferedImage> STILLS =
+            java.util.Collections.synchronizedMap(new java.util.HashMap<AlcModule, BufferedImage>());
+    private static boolean stillsAsked;
+
+    AlcBrushList() {
+        super(new BorderLayout());
+        Color bg = AlcTheme.bg();
+        setBackground(bg);
+        JPanel top = new JPanel();
+        top.setLayout(new javax.swing.BoxLayout(top, javax.swing.BoxLayout.PAGE_AXIS));
+        top.setOpaque(false);
+        top.setBorder(new EmptyBorder(8, 10, 6, 10));
+        search.setFont(FONT_MEDIUM);
+        search.setToolTipText("Find a brush or a preset by name");
+        search.addFocusListener(new java.awt.event.FocusAdapter() {
+
+            @Override
+            public void focusGained(java.awt.event.FocusEvent e) {
+                search.repaint();
+            }
+
+            @Override
+            public void focusLost(java.awt.event.FocusEvent e) {
+                search.repaint();
+            }
+        });
+        search.getDocument().addDocumentListener(new DocumentListener() {
+
+            public void insertUpdate(DocumentEvent e) {
+                refresh();
+            }
+
+            public void removeUpdate(DocumentEvent e) {
+                refresh();
+            }
+
+            public void changedUpdate(DocumentEvent e) {
+                refresh();
+            }
+        });
+        // Escape in the box: clear it and give the keys back to the canvas
+        search.addKeyListener(new java.awt.event.KeyAdapter() {
+
+            @Override
+            public void keyPressed(java.awt.event.KeyEvent e) {
+                int k = e.getKeyCode();
+                if (k == java.awt.event.KeyEvent.VK_ESCAPE || k == java.awt.event.KeyEvent.VK_ENTER) {
+                    // Escape clears; Enter keeps the search; both give the keys back to the canvas
+                    if (k == java.awt.event.KeyEvent.VK_ESCAPE) {
+                        search.setText("");
+                    }
+                    if (Alchemy.window != null) {
+                        Alchemy.window.requestFocus();
+                    }
+                }
+            }
+        });
+        JPanel searchRow = new JPanel(new BorderLayout()) {
+
+            @Override
+            public Dimension getMaximumSize() {
+                return new Dimension(Integer.MAX_VALUE, getPreferredSize().height);
+            }
+        };
+        searchRow.setOpaque(false);
+        searchRow.setAlignmentX(LEFT_ALIGNMENT);
+        searchRow.add(search, BorderLayout.CENTER);
+        searchRow.add(new Hint(), BorderLayout.EAST);
+        top.add(searchRow);
+        javax.swing.ButtonGroup g = new javax.swing.ButtonGroup();
+        JPanel chipRow = null;
+        for (int k = 0; k < CHIPS.length; k++) {
+            final String c = CHIPS[k];
+            if (k == 0 || k == 4) {
+                // two rows: All Line Shape Particles / Growth Music Mine
+                chipRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 0)) {
+
+                    @Override
+                    public Dimension getMaximumSize() {
+                        return new Dimension(Integer.MAX_VALUE, getPreferredSize().height);
+                    }
+                };
+                chipRow.setOpaque(false);
+                chipRow.setBorder(new EmptyBorder(5, -4, 0, 0));
+                chipRow.setAlignmentX(LEFT_ALIGNMENT);
+                top.add(chipRow);
+            }
+            Chip b = new Chip(c, "All".equals(c));
+            b.setToolTipText("Mine".equals(c) ? "Your Brush Lab brushes" : "All".equals(c) ? "Every brush" : c + " brushes");
+            b.addActionListener(new ActionListener() {
+
+                public void actionPerformed(ActionEvent e) {
+                    chip = c;
+                    refresh();
+                }
+            });
+            g.add(b);
+            chipRow.add(b);
+            chips.add(b);
+        }
+        add(top, BorderLayout.NORTH);
+        scroll = new JScrollPane(rows, JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED, JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
+        scroll.setBorder(BorderFactory.createMatteBorder(1, 0, 0, 0, AlcTheme.line()));
+        scroll.getViewport().setBackground(bg);
+        scroll.getVerticalScrollBar().setUnitIncrement(16);
+        add(scroll, BorderLayout.CENTER);
+
+        AlcPresets.addListener(later());
+        AlcRecipes.addListener(later());
+        refresh();
+    }
+
+    private Runnable later() {
+        return new Runnable() {
+
+            public void run() {
+                SwingUtilities.invokeLater(new Runnable() {
+
+                    public void run() {
+                        refresh();
+                    }
+                });
+            }
+        };
+    }
+
+    /** the brushes, with their presets (a Brush Lab brush: the Brush Lab presets saved with it) */
+    static List<Brush> brushes() {
+        List<Brush> out = new ArrayList<Brush>();
+        List<String> userRecipes = AlcRecipes.userNames();
+        for (AlcBrushEntries.Entry e : AlcBrushEntries.list()) {
+            String[] presets;
+            if (AlcBrushEntries.LAB.equals(e.module.getName())) {
+                List<String> keep = new ArrayList<String>();
+                for (String p : AlcPresets.names(e.module)) {
+                    String r = AlcPresets.listValue(e.module, p, "Recipe");
+                    boolean theirs = r != null && userRecipes.contains(r);
+                    if (e.isRecipe() ? e.recipe.equals(r) : !theirs) {
+                        keep.add(p);
+                    }
+                }
+                presets = keep.toArray(new String[0]);
+            } else {
+                presets = AlcPresets.names(e.module);
+            }
+            Brush b = new Brush(e.name(), e.isRecipe() ? "Mine" : kind(e.module.getName()), e.isRecipe(), presets);
+            b.entry = e;
+            out.add(b);
+        }
+        return out;
+    }
+
+    /** read the list again (the brush in use, presets, the artist's brushes) */
+    void refresh() {
+        AlcBrushEntries.Entry cur = AlcBrushEntries.current();
+        String current = cur == null ? null : cur.name();
+        items = build(brushes(), search.getText(), chip, current, opened);
+        rows.revalidate();
+        rows.repaint();
+        askStills();
+        // the brush in use, or how many rows it has open, changed: bring it into view
+        int open = 0;
+        for (Item i : items) {
+            if (i.type != BRUSH && i.type != HEADER && i.brush != null && i.brush.name.equals(current)) {
+                open++;
+            }
+        }
+        String key = current + "#" + open;
+        if (current != null && !key.equals(shownCurrent)) {
+            shownCurrent = key;
+            scrollToCurrent();
+        }
+    }
+
+    /** the brush in use changed (keys, MIDI, Scenes, the toolbar) */
+    void brushChanged() {
+        refresh();
+    }
+
+    private void scrollToCurrent() {
+        SwingUtilities.invokeLater(new Runnable() {
+
+            public void run() {
+                int y = 0, start = -1;
+                for (Item i : items) {
+                    int h = height(i);
+                    if (start >= 0 && (i.type == BRUSH || i.type == HEADER)) {
+                        break;
+                    }
+                    if (i.type == BRUSH && i.current) {
+                        start = y;
+                    }
+                    y += h;
+                }
+                if (start >= 0) {
+                    // the brush and its presets; the brush itself first if they don't all fit
+                    int room = scroll.getViewport().getExtentSize().height;
+                    rows.scrollRectToVisible(new Rectangle(0, start, 10, Math.min(y - start, Math.max(BRUSH_H, room))));
+                }
+            }
+        });
+    }
+
+    /** the rows now showing, as text (for tests) */
+    List<String> shown() {
+        List<String> out = new ArrayList<String>();
+        for (Item i : items) {
+            boolean loaded = i.type == PRESET && i.brush.entry != null && isCurrent(i.brush)
+                    && i.preset.equals(AlcPresets.lastLoaded(i.brush.entry.module));
+            out.add(i.toString() + (loaded ? " loaded" : ""));
+        }
+        return out;
+    }
+
+    /** where each row is on the screen, [x, y, width, height] (null for a row scrolled out of view) */
+    List<int[]> screenRows() {
+        List<int[]> out = new ArrayList<int[]>();
+        if (!rows.isShowing()) {
+            return out;
+        }
+        java.awt.Point o = rows.getLocationOnScreen();
+        Rectangle view = rows.getVisibleRect();
+        int y = 0;
+        for (Item i : items) {
+            int h = height(i);
+            out.add(y >= view.y && y + h <= view.y + view.height ? new int[]{o.x, o.y + y, rows.getWidth(), h} : null);
+            y += h;
+        }
+        return out;
+    }
+
+    /** what the search box holds */
+    String query() {
+        return search.getText();
+    }
+
+    /** where the search box is on the screen, [x, y, width, height] */
+    int[] screenSearch() {
+        if (!search.isShowing()) {
+            return null;
+        }
+        java.awt.Point o = search.getLocationOnScreen();
+        return new int[]{o.x, o.y, search.getWidth(), search.getHeight()};
+    }
+
+    private static int height(Item i) {
+        return i.type == BRUSH ? BRUSH_H : i.type == HEADER ? HEADER_H : PRESET_H;
+    }
+
+    private void askStills() {
+        if (stillsAsked || Alchemy.plugins == null || Alchemy.plugins.creates == null) {
+            return;
+        }
+        stillsAsked = true;
+        final List<AlcModule> mods = new ArrayList<AlcModule>(Arrays.asList(Alchemy.plugins.creates));
+        Thread t = new Thread(new Runnable() {
+
+            public void run() {
+                for (AlcModule m : mods) {
+                    BufferedImage sheet = AlcBrushPanel.loadPreview(m, "anim", "jpg");
+                    if (sheet == null) {
+                        continue;
+                    }
+                    int ch = AlcBrushPanel.CLIP_H, cw = AlcBrushPanel.CLIP_W;
+                    int frames = sheet.getHeight() / ch;
+                    int f = Math.min(AlcBrushPanel.STILL_FRAME, Math.max(0, frames - 1));
+                    BufferedImage still = new BufferedImage(STILL_W * 2, STILL_H * 2, BufferedImage.TYPE_INT_RGB);
+                    Graphics2D g = still.createGraphics();
+                    g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+                    // the middle of the frame, cut to the row's shape
+                    int sw = Math.min(cw, ch * STILL_W / STILL_H), sx = (cw - sw) / 2;
+                    g.drawImage(sheet, 0, 0, STILL_W * 2, STILL_H * 2, sx, f * ch, sx + sw, (f + 1) * ch, null);
+                    g.dispose();
+                    STILLS.put(m, still);
+                }
+                SwingUtilities.invokeLater(new Runnable() {
+
+                    public void run() {
+                        rows.repaint();
+                    }
+                });
+            }
+        }, "Kinseam brush list stills");
+        t.setDaemon(true);
+        t.setPriority(Thread.MIN_PRIORITY);
+        t.start();
+    }
+
+    // ---------------------------------------------------------------- actions
+
+    private Item at(int y) {
+        int top = 0;
+        for (Item i : items) {
+            int h = height(i);
+            if (y >= top && y < top + h) {
+                return i;
+            }
+            top += h;
+        }
+        return null;
+    }
+
+    private static boolean isCurrent(Brush b) {
+        AlcBrushEntries.Entry cur = AlcBrushEntries.current();
+        return cur != null && b.entry != null && cur.equals(b.entry);
+    }
+
+    private void click(Item i, int x) {
+        if (i == null || i.type == HEADER) {
+            return;
+        }
+        Brush b = i.brush;
+        if (i.type == BRUSH) {
+            if (x < 20 && !i.current) {
+                // the arrow: open or close without changing brush
+                if (!opened.remove(b.name)) {
+                    opened.add(b.name);
+                }
+                refresh();
+                return;
+            }
+            AlcBrushEntries.select(b.entry);
+            refresh();
+        } else if (i.type == PRESET) {
+            if (!isCurrent(b)) {
+                AlcBrushEntries.select(b.entry);
+            }
+            AlcPresets.load(b.entry.module, i.preset);
+            refresh();
+        } else if (i.type == SAVE) {
+            saveAs(b);
+        }
+    }
+
+    private void saveAs(Brush b) {
+        String name = JOptionPane.showInputDialog(Alchemy.window, "Name for this " + b.name + " preset:", "Save as preset",
+                JOptionPane.PLAIN_MESSAGE);
+        if (name == null || name.trim().length() == 0) {
+            return;
+        }
+        if (!isCurrent(b)) {
+            AlcBrushEntries.select(b.entry);
+        }
+        AlcPresets.save(b.entry.module, name.trim());
+        opened.add(b.name);
+        refresh();
+    }
+
+    private void menu(final Item i, int x, int y) {
+        if (i == null || i.brush == null || i.brush.entry == null) {
+            return;
+        }
+        final Brush b = i.brush;
+        final AlcModule m = b.entry.module;
+        JPopupMenu pop = new JPopupMenu();
+        if (i.type == PRESET) {
+            pop.add(item("Load", new Runnable() {
+
+                public void run() {
+                    click(i, 99);
+                }
+            }));
+            pop.add(item("Rename...", new Runnable() {
+
+                public void run() {
+                    Object to = JOptionPane.showInputDialog(Alchemy.window, "New name for " + i.preset + ":", "Rename preset",
+                            JOptionPane.PLAIN_MESSAGE, null, null, i.preset);
+                    if (to != null && !AlcPresets.rename(m, i.preset, to.toString())) {
+                        if (to.toString().trim().length() > 0 && !to.toString().trim().equals(i.preset)) {
+                            JOptionPane.showMessageDialog(Alchemy.window, "There is already a preset called " + to.toString().trim() + ".",
+                                    "Rename preset", JOptionPane.PLAIN_MESSAGE);
+                        }
+                    }
+                }
+            }));
+            pop.add(item("Save current settings here", new Runnable() {
+
+                public void run() {
+                    if (!isCurrent(b)) {
+                        AlcBrushEntries.select(b.entry);
+                    }
+                    AlcPresets.save(m, i.preset);
+                }
+            }));
+            pop.add(item("Learn MIDI pad...", new Runnable() {
+
+                public void run() {
+                    AlcMidiMap.get().learn(AlcPresets.MIDI_PREFIX + m.getName().replace('/', '-').trim() + "/" + i.preset, rows);
+                }
+            }));
+            pop.addSeparator();
+            pop.add(item("Delete", new Runnable() {
+
+                public void run() {
+                    if (JOptionPane.showConfirmDialog(Alchemy.window, "Delete the preset " + i.preset + "?", "Delete preset",
+                            JOptionPane.OK_CANCEL_OPTION) == JOptionPane.OK_OPTION) {
+                        AlcPresets.delete(m, i.preset);
+                    }
+                }
+            }));
+        } else {
+            pop.add(item("Save as preset...", new Runnable() {
+
+                public void run() {
+                    saveAs(b);
+                }
+            }));
+            pop.add(item("Edit in the Brush Lab...", new Runnable() {
+
+                public void run() {
+                    if (!isCurrent(b)) {
+                        AlcBrushEntries.select(b.entry);
+                    }
+                    AlcBrushLabWindow.openFor(m);
+                }
+            }));
+        }
+        pop.show(rows, x, y);
+    }
+
+    private static JMenuItem item(String text, final Runnable r) {
+        JMenuItem i = new JMenuItem(text);
+        i.addActionListener(new ActionListener() {
+
+            public void actionPerformed(ActionEvent e) {
+                r.run();
+            }
+        });
+        return i;
+    }
+
+    // ---------------------------------------------------------------- drawing
+
+    /** a filter pill */
+    private static final class Chip extends JToggleButton {
+
+        Chip(String text, boolean on) {
+            super(text, on);
+            setFont(FONT_MEDIUM);
+            setFocusable(false);
+            setContentAreaFilled(false);
+            setBorderPainted(false);
+            setOpaque(false);
+            setRolloverEnabled(true);
+            java.awt.FontMetrics fm = getFontMetrics(getFont());
+            setPreferredSize(new Dimension(fm.stringWidth(text) + 18, 20));
+        }
+
+        @Override
+        protected void paintComponent(Graphics g0) {
+            Graphics2D g = (Graphics2D) g0;
+            g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+            int w = getWidth() - 1, h = getHeight() - 1;
+            if (isSelected()) {
+                g.setColor(AlcTheme.highlight());
+                g.fillRoundRect(0, 0, w, h, h, h);
+            } else if (getModel().isRollover()) {
+                g.setColor(new Color(255, 255, 255, 16));
+                g.fillRoundRect(0, 0, w, h, h, h);
+            }
+            g.setColor(isSelected() ? AlcTheme.accent() : AlcTheme.textDim());
+            g.drawRoundRect(0, 0, w, h, h, h);
+            g.setFont(getFont());
+            java.awt.FontMetrics fm = g.getFontMetrics();
+            g.setColor(isSelected() ? AlcTheme.text() : AlcTheme.textDim());
+            g.drawString(getText(), (getWidth() - fm.stringWidth(getText())) / 2, (getHeight() + fm.getAscent() - fm.getDescent()) / 2);
+        }
+    }
+
+    /** the "L" key hint beside the search box */
+    private static final class Hint extends JComponent {
+
+        Hint() {
+            setPreferredSize(new Dimension(22, 18));
+            setToolTipText("L shows or hides this list; Tab hides everything");
+        }
+
+        @Override
+        protected void paintComponent(Graphics g0) {
+            Graphics2D g = (Graphics2D) g0;
+            g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            g.setColor(AlcTheme.textDim());
+            g.drawRoundRect(5, 2, 14, getHeight() - 5, 4, 4);
+            g.setFont(FONT_SMALL_BOLD);
+            g.drawString("L", 9, getHeight() - 6);
+        }
+    }
+
+    private final class Rows extends JComponent implements Scrollable {
+
+        private int hover = -1;
+
+        Rows() {
+            setOpaque(true);
+            setToolTipText("");
+            MouseAdapter ma = new MouseAdapter() {
+
+                @Override
+                public void mousePressed(MouseEvent e) {
+                    Item i = at(e.getY());
+                    if (SwingUtilities.isRightMouseButton(e) || e.isPopupTrigger()) {
+                        menu(i, e.getX(), e.getY());
+                    } else if (SwingUtilities.isLeftMouseButton(e)) {
+                        click(i, e.getX());
+                    }
+                }
+
+                @Override
+                public void mouseMoved(MouseEvent e) {
+                    int h = items.indexOf(at(e.getY()));
+                    if (h != hover) {
+                        hover = h;
+                        repaint();
+                    }
+                }
+
+                @Override
+                public void mouseExited(MouseEvent e) {
+                    hover = -1;
+                    repaint();
+                }
+            };
+            addMouseListener(ma);
+            addMouseMotionListener(ma);
+        }
+
+        @Override
+        public String getToolTipText(MouseEvent e) {
+            Item i = at(e.getY());
+            if (i == null || i.type == HEADER) {
+                return null;
+            }
+            if (i.type == PRESET) {
+                return "Click: load " + i.preset + ". Right-click: rename, delete, MIDI pad";
+            }
+            if (i.type == SAVE) {
+                return "Keep this brush's settings and wires under a name";
+            }
+            String about = i.brush.entry != null && !i.brush.mine && i.brush.entry.module.getDescription() != null
+                    ? i.brush.entry.module.getDescription() : i.brush.mine ? "Your Brush Lab brush" : "";
+            return "<html><b>" + i.brush.name + "</b>" + (about.length() > 0 ? "<br>" + about : "") + "</html>";
+        }
+
+        @Override
+        public Dimension getPreferredSize() {
+            int h = 0;
+            for (Item i : items) {
+                h += height(i);
+            }
+            return new Dimension(200, Math.max(h, 40));
+        }
+
+        public Dimension getPreferredScrollableViewportSize() {
+            return getPreferredSize();
+        }
+
+        public int getScrollableUnitIncrement(Rectangle r, int o, int d) {
+            return 16;
+        }
+
+        public int getScrollableBlockIncrement(Rectangle r, int o, int d) {
+            return r.height - 20;
+        }
+
+        public boolean getScrollableTracksViewportWidth() {
+            return true;
+        }
+
+        public boolean getScrollableTracksViewportHeight() {
+            return false;
+        }
+
+        @Override
+        protected void paintComponent(Graphics g0) {
+            Graphics2D g = (Graphics2D) g0;
+            g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+            g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+            int w = getWidth();
+            Color bg = AlcTheme.bg(), line = AlcTheme.line(), text = AlcTheme.text(), dim = AlcTheme.textDim(), gold = AlcTheme.accent();
+            g.setColor(bg);
+            g.fillRect(0, 0, w, getHeight());
+            Rectangle clip = g.getClipBounds();
+            Font name = FONT_MEDIUM.deriveFont(12f), bold = name.deriveFont(Font.BOLD), small = FONT_MEDIUM;
+            if (items.isEmpty()) {
+                g.setColor(dim);
+                g.setFont(small);
+                g.drawString("No brush by that name", 14, 24);
+                return;
+            }
+            int y = 0;
+            for (int n = 0; n < items.size(); n++) {
+                Item i = items.get(n);
+                int h = height(i);
+                if (clip != null && (y + h < clip.y || y > clip.y + clip.height)) {
+                    y += h;
+                    continue;
+                }
+                if (i.type == HEADER) {
+                    g.setColor(gold);
+                    g.setFont(FONT_SMALL_BOLD.deriveFont(10.5f));
+                    g.drawString(MINE_HEADING, 12, y + h - 10);
+                    y += h;
+                    continue;
+                }
+                boolean sub = i.type != BRUSH;
+                if (i.current) {
+                    g.setColor(AlcTheme.highlight());
+                    g.fillRect(0, y, w, h);
+                    g.setColor(gold);
+                    g.fillRect(0, y, 3, h);
+                } else if (sub) {
+                    g.setColor(blend(bg, AlcTheme.highlight(), 0.45f));
+                    g.fillRect(0, y, w, h);
+                }
+                if (n == hover) {
+                    g.setColor(new Color(255, 255, 255, 18));
+                    g.fillRect(0, y, w, h);
+                }
+                g.setColor(line);
+                g.drawLine(0, y + h - 1, w, y + h - 1);
+                int mid = y + h / 2;
+                if (i.type == BRUSH) {
+                    Brush b = i.brush;
+                    if (b.presets.length > 0 || i.open) {
+                        g.setColor(dim);
+                        GeneralPath tri = new GeneralPath();
+                        if (i.open) {
+                            tri.moveTo(7, mid - 2);
+                            tri.lineTo(13, mid - 2);
+                            tri.lineTo(10, mid + 2);
+                        } else {
+                            tri.moveTo(8, mid - 3);
+                            tri.lineTo(12, mid);
+                            tri.lineTo(8, mid + 3);
+                        }
+                        tri.closePath();
+                        g.fill(tri);
+                    }
+                    Color ic = i.current ? gold : blend(dim, text, 0.5f);
+                    icon(g, b.mine ? "Mine" : b.kind, 30, mid, ic);
+                    int tx = 46;
+                    BufferedImage still = b.mine || b.entry == null ? null : STILLS.get(b.entry.module);
+                    if (still != null) {
+                        int sy = y + (h - STILL_H) / 2;
+                        g.drawImage(still, tx, sy, STILL_W, STILL_H, null);
+                        g.setColor(i.current ? gold : line);
+                        g.drawRect(tx, sy, STILL_W - 1, STILL_H - 1);
+                        tx += STILL_W + 8;
+                    }
+                    g.setFont(i.current ? bold : name);
+                    g.setColor(i.current ? gold : text);
+                    String count = b.presets.length > 0 ? String.valueOf(b.presets.length) : "";
+                    int cw = count.length() > 0 ? g.getFontMetrics(small).stringWidth(count) + 14 : 6;
+                    g.drawString(fit(g, b.name, w - tx - cw), tx, mid + 4);
+                    if (count.length() > 0) {
+                        g.setFont(small);
+                        g.setColor(dim);
+                        g.drawString(count, w - cw + 4, mid + 4);
+                    }
+                } else {
+                    boolean loaded = i.type == PRESET && i.brush.entry != null && isCurrent(i.brush)
+                            && i.preset.equals(AlcPresets.lastLoaded(i.brush.entry.module));
+                    Ellipse2D dot = new Ellipse2D.Float(52, mid - 4, 8, 8);
+                    if (loaded) {
+                        g.setColor(gold);
+                        g.fill(dot);
+                    } else if (i.type == PRESET) {
+                        g.setColor(dim);
+                        g.setStroke(new BasicStroke(1.2f));
+                        g.draw(dot);
+                    }
+                    g.setFont(i.type == SAVE ? small.deriveFont(Font.ITALIC) : small.deriveFont(11.5f));
+                    g.setColor(loaded ? gold : i.type == SAVE ? dim : text);
+                    String t = i.type == SAVE ? "+ Save as preset..." : i.preset;
+                    g.drawString(fit(g, t, w - 74), i.type == SAVE ? 52 : 68, mid + 4);
+                }
+                y += h;
+            }
+        }
+    }
+
+    private static String fit(Graphics2D g, String s, int room) {
+        if (g.getFontMetrics().stringWidth(s) <= room) {
+            return s;
+        }
+        while (s.length() > 1 && g.getFontMetrics().stringWidth(s + "...") > room) {
+            s = s.substring(0, s.length() - 1);
+        }
+        return s + "...";
+    }
+
+    private static Color blend(Color a, Color b, float t) {
+        return new Color(Math.round(a.getRed() + (b.getRed() - a.getRed()) * t), Math.round(a.getGreen() + (b.getGreen() - a.getGreen()) * t),
+                Math.round(a.getBlue() + (b.getBlue() - a.getBlue()) * t));
+    }
+
+    /** a small kind icon centred on (cx, cy), drawn as vectors */
+    static void icon(Graphics2D g, String kind, int cx, int cy, Color c) {
+        g.setColor(c);
+        java.awt.Stroke was = g.getStroke();
+        g.setStroke(new BasicStroke(1.8f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        if ("Shape".equals(kind)) {
+            GeneralPath p = new GeneralPath();
+            for (int k = 0; k < 5; k++) {
+                double a = -Math.PI / 2 + k * 2 * Math.PI / 5;
+                float x = (float) (cx + 7 * Math.cos(a)), y = (float) (cy + 1 + 7 * Math.sin(a));
+                if (k == 0) {
+                    p.moveTo(x, y);
+                } else {
+                    p.lineTo(x, y);
+                }
+            }
+            p.closePath();
+            g.fill(p);
+        } else if ("Particles".equals(kind)) {
+            int[][] d = {{-6, -5}, {1, -7}, {6, -2}, {-2, 0}, {-7, 4}, {3, 5}, {7, 6}};
+            for (int[] p : d) {
+                g.fill(new Ellipse2D.Float(cx + p[0] - 1.4f, cy + p[1] - 1.4f, 2.8f, 2.8f));
+            }
+        } else if ("Growth".equals(kind)) {
+            GeneralPath p = new GeneralPath();
+            p.moveTo(cx, cy + 8);
+            p.lineTo(cx, cy);
+            p.quadTo(cx - 1, cy - 4, cx - 6, cy - 8);
+            p.moveTo(cx, cy);
+            p.quadTo(cx + 1, cy - 4, cx + 6, cy - 8);
+            g.draw(p);
+        } else if ("Music".equals(kind)) {
+            int[] hs = {5, 10, 14, 8, 12};
+            for (int k = 0; k < hs.length; k++) {
+                int x = cx - 8 + k * 4;
+                g.fillRect(x, cy + 7 - hs[k], 2, hs[k]);
+            }
+        } else if ("Mine".equals(kind)) {
+            // a flask
+            GeneralPath p = new GeneralPath();
+            p.moveTo(cx - 3, cy - 8);
+            p.lineTo(cx - 3, cy - 2);
+            p.lineTo(cx - 8, cy + 7);
+            p.lineTo(cx + 8, cy + 7);
+            p.lineTo(cx + 3, cy - 2);
+            p.lineTo(cx + 3, cy - 8);
+            g.draw(p);
+            g.drawLine(cx - 5, cy - 8, cx + 5, cy - 8);
+            g.drawLine(cx - 5, cy + 3, cx + 5, cy + 3);
+        } else {
+            // a line
+            GeneralPath p = new GeneralPath();
+            p.moveTo(cx - 8, cy + 3);
+            p.curveTo(cx - 4, cy - 6, cx, cy + 6, cx + 8, cy - 3);
+            g.draw(p);
+        }
+        g.setStroke(was);
+    }
+}

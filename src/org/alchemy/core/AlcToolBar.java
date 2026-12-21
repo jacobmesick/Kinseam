@@ -521,7 +521,7 @@ public class AlcToolBar extends AlcAbstractToolBar implements AlcConstants{
                     }
                     JRadioButtonMenuItem item = new JRadioButtonMenuItem(n + "  (Lab)");
                     item.setFont(FONT_MEDIUM);
-                    item.setToolTipText("A Brush Lab recipe of yours");
+                    item.setToolTipText("A Brush Lab brush of yours");
                     item.addActionListener(new ActionListener() {
 
                         public void actionPerformed(ActionEvent ev) {
@@ -1430,6 +1430,12 @@ public class AlcToolBar extends AlcAbstractToolBar implements AlcConstants{
         AbstractAction lineWidthDownAction = new AbstractAction() {
 
             public void actionPerformed(ActionEvent e) {
+                // Kinseam: a brush with its own Size (Brush Lab) gets bigger or smaller by 10%
+                AlcSubSlider size = AlcPuck.sizeSlider();
+                if (size != null) {
+                    size.setValue(Math.max(size.getMin(), Math.min(size.getMax(), size.getValue() - 10)));
+                    return;
+                }
                 lineWidthSpinner.setPreviousValue();
                 Alchemy.canvas.setLineWidth(lineWidthSpinner.getValue());
             }
@@ -1438,6 +1444,12 @@ public class AlcToolBar extends AlcAbstractToolBar implements AlcConstants{
         AbstractAction lineWidthUpAction = new AbstractAction() {
 
             public void actionPerformed(ActionEvent e) {
+                // Kinseam: a brush with its own Size (Brush Lab) gets bigger or smaller by 10%
+                AlcSubSlider size = AlcPuck.sizeSlider();
+                if (size != null) {
+                    size.setValue(Math.max(size.getMin(), Math.min(size.getMax(), size.getValue() + 10)));
+                    return;
+                }
                 lineWidthSpinner.setNextValue();
                 Alchemy.canvas.setLineWidth(lineWidthSpinner.getValue());
             }
@@ -1815,6 +1827,13 @@ public class AlcToolBar extends AlcAbstractToolBar implements AlcConstants{
                 audioDock().toggle();
             }
         };
+        // Kinseam: L shows or hides the brush list (the BRUSHES tab of the left dock)
+        Alchemy.shortcuts.setShortcut(null, KeyEvent.VK_L, "Brush List", new AbstractAction() {
+
+            public void actionPerformed(ActionEvent e) {
+                audioDock().toggleTab(AlcAudioDock.BRUSHES);
+            }
+        });
         AlcButton audioButton = new AlcButton(audioAction);
         audioButton.setup("Audio", "The Audio panel: input, spectrum, bands, genre presets and this brush's music settings",
                 AlcUtil.getUrlPath("audio.png"));

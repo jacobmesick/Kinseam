@@ -117,15 +117,15 @@ computer can connect. The installer sets it up for Claude Desktop. See [MCP.md](
     On a drop, petals (and with a high Shed, some leaves) come off and drift down, then grow back. In a
     breakdown it droops a little; in silence it wilts, leaves hanging and turning brown, and comes back to
     life with the music (Colours, Size, Leaves, Flowers, Grow, Shed, Wilt)
-  - **Brush Lab**: draws with a recipe you make yourself in the Brush Lab window (**Session > Brush
-    Lab...**, the toolbar's **Brush Lab** button or the brush's **Edit...**). Each saved recipe becomes
+  - **Brush Lab**: draws with a brush you make yourself in the Brush Lab window (**Session > Brush
+    Lab...**, the toolbar's **Brush Lab** button or the brush's **Edit...**). Each saved brush becomes
     a brush of its own in the list; **Edit...** on any other brush opens its settings with music wires
-    and Save as preset (presets keep the wires). A recipe is up to four layers of vector marks along the stroke
+    and Save as preset (presets keep the wires). A Lab brush is up to four layers of vector marks along the stroke
     (a ribbon, 1-8 lines, dots, or stamps of any shape, including SVGs from the shapes folder), a path
-    that can be smoothed, shaken, waved and tapered, and colour rules. Any setting can have two **wires**
+    that can be smoothed, shaken, waved and tapered, and colour rules. Any setting can have up to four **wires**
     from the pen (pressure, speed, tilt, along the stroke), the music (bass, kick, hats, the tempo waves,
     build, drop, breakdown...), time or chance. **Ink** wires are decided as you draw; **Live** wires
-    keep moving the stroke with the music. Recipes are small text files in the `Brushes` folder, easy
+    keep moving the stroke with the music. Lab brushes are small text files in the `Brushes` folder, easy
     to share. Seven come built in: Ribbon, Neon Lines, Dot Trail, Confetti, Ink Brush, Garland, and
     **Swath** - a band of bars drawn by the music as you draw, small and in your first colour where it is
     quiet, big and in your second colour where it is loud (the **Tint** colour rule). Five more paint wide
@@ -144,9 +144,10 @@ computer can connect. The installer sets it up for Claude Desktop. See [MCP.md](
     wire them Live (say Wave 1 bar, -1 .. 1) and the layer sways or bounces with the music.
     **Kick random**, **Beat random**, **Snare random**, **Hat random** and **Bar random** give every mark a
     new random amount on each hit: wire Hue, Size or Grain X to Kick random, Live, for a new look every kick. Each
-    layer can run through a **Gradient** (your two colours, or a palette from the Colour Palette window;
+    layer can run through a **Gradient** (Primary + Secondary, **Two colours** of its own picked
+    with the colour picker, or a palette from the Colour Palette window;
     colour rule **random** picks a place on it for every mark), and marks can be **Stretched** into bars
-    or ovals and given a **Rough** edge; Scatter reaches 300 px. **Fill** turns any recipe into a fill:
+    or ovals and given a **Rough** edge; Scatter reaches 300 px. **Fill** turns any Lab brush into a fill:
     **Loop** fills the inside of the loop you draw when you lift the pen (an open line closes straight;
     **Outline** also draws the recipe along the edge), **Tap** fills the area enclosed by lines already on
     the canvas, drawn with any brush (**Gap**: openings up to about twice this wide still count as
@@ -206,7 +207,7 @@ computer can connect. The installer sets it up for Claude Desktop. See [MCP.md](
   starts on, so picking a colour keeps your transparency.
 - **Two colours**: the small square next to the colour square is your second colour (the End colour for brushes
   with Start/End). Click it or press **W** to swap the two. Right-click any colour in the colour drop-down (or
-  control-click on the Mac) to make it the second colour; in the Colour Palette window, right-click a colour >
+  control-click on the Mac), or any colour on the palette strip, to make it the second colour; in the Colour Palette window, right-click a colour >
   *Use as second colour*.
 - **Celadon theme**: the interface uses the logo's colours (dark lacquer, celadon green, gold for anything
   switched on). Settings > Theme switches back to Alchemy's classic grey (applies on restart).
@@ -217,12 +218,15 @@ computer can connect. The installer sets it up for Claude Desktop. See [MCP.md](
   [ndi.video](https://ndi.video). NDI® is a registered trademark of Vizrt NDI AB.
 - **Help > Kinseam Self-Test...**: one report of what works on this computer (graphics card, Spout or
   Syphon, NDI, music input, MIDI, recent errors) to copy and send.
-- **Brushes panel** (*Create* button or **K**): every brush as an icon tile in a side window that snaps to the
-  right of the main window (250 px to start, resizable - the tiles keep their size and wrap). The *Properties* box
-  under it shows the selected brush's settings. Right-click *Create* for the old brush list. Each tile is a
-  little picture of what the brush draws, and *Preview* above the settings plays the chosen brush on a loop
-  (recorded with [`tools/PreviewGen.java`](tools/PreviewGen.java); a brush can ship its own `data/preview-thumb.png`
-  and `data/preview-anim.jpg`).
+- **Brush list** (**L**, the BRUSHES tab of the left dock): every brush in a list like a layers panel,
+  with a kind icon (line, shape, particles, growth, music) and a still of what it draws. Its presets sit
+  under each brush (click the arrow to open them); click a preset to load it, right-click to rename,
+  overwrite, learn a MIDI pad or delete. A search box and chips narrow the list, and the brush you are on
+  is highlighted. Your Brush Lab brushes have their own group.
+- **Brushes panel** (*Create* button or **K**): a side window that snaps to the right of the main window,
+  now just the chosen brush - *Preview* (the brush on a loop, recorded with
+  [`tools/PreviewGen.java`](tools/PreviewGen.java)), *Stroke* and *Properties*. Right-click *Create* for
+  the old brush list.
 - Toolbar rework: *Clear* moved to the right edge, away from the other tools.
 - Fix: startup no longer fails when no Affect modules are installed.
 

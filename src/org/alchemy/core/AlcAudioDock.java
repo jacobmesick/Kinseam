@@ -75,9 +75,107 @@ final class AlcAudioDock extends JDialog implements AlcConstants {
         return ms == 0 ? "React late: off" : "React late: " + ms + " ms";
     }
 
+    // ---------------------------------------------------------------- Kinseam: the BRUSHES / AUDIO tabs
+
+    static final String BRUSHES = "brushes", AUDIO = "audio";
+    private final java.awt.CardLayout cardLayout = new java.awt.CardLayout();
+    private final JPanel cards = new JPanel(cardLayout);
+    private AlcBrushList brushList;
+    private String tab = AUDIO.equals(PREFS.get("tab", BRUSHES)) ? AUDIO : BRUSHES;
+    private final TabBar tabBar = new TabBar();
+
+    /** the tab showing: "brushes" or "audio" */
+    String tab() {
+        return tab;
+    }
+
+    /** the brush list (BRUSHES tab) */
+    AlcBrushList brushList() {
+        return brushList;
+    }
+
+    private void showTab(String t) {
+        tab = BRUSHES.equals(t) ? BRUSHES : AUDIO;
+        PREFS.put("tab", tab);
+        cardLayout.show(cards, tab);
+        setTitle(BRUSHES.equals(tab) ? "Brushes" : "Audio");
+        tabBar.repaint();
+        if (BRUSHES.equals(tab)) {
+            brushList.refresh();
+        } else if (isVisible()) {
+            audio.use();
+            fillInputs();
+            showBrush(currentBrush());
+        }
+    }
+
+    /** open on a tab */
+    void openTab(String t) {
+        if (!isVisible()) {
+            tab = BRUSHES.equals(t) ? BRUSHES : AUDIO;
+            open();
+        }
+        showTab(t);
+    }
+
+    /** a tab's key or button: show that tab, or close the dock if it is already showing */
+    void toggleTab(String t) {
+        if (isVisible() && tab.equals(BRUSHES.equals(t) ? BRUSHES : AUDIO)) {
+            close();
+        } else {
+            openTab(t);
+        }
+    }
+
+    /** BRUSHES | AUDIO along the top */
+    private final class TabBar extends javax.swing.JComponent {
+
+        TabBar() {
+            setPreferredSize(new Dimension(MIN_W, 30));
+            setToolTipText("L: the brush list. The Audio button: input, bands and this brush's music settings");
+            addMouseListener(new java.awt.event.MouseAdapter() {
+
+                @Override
+                public void mousePressed(java.awt.event.MouseEvent e) {
+                    showTab(e.getX() < split() ? BRUSHES : AUDIO);
+                }
+            });
+        }
+
+        private int split() {
+            return getFontMetrics(FONT_MEDIUM.deriveFont(Font.BOLD, 11.5f)).stringWidth("BRUSHES") + 32;
+        }
+
+        @Override
+        protected void paintComponent(java.awt.Graphics g0) {
+            java.awt.Graphics2D g = (java.awt.Graphics2D) g0;
+            g.setRenderingHint(java.awt.RenderingHints.KEY_TEXT_ANTIALIASING, java.awt.RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+            g.setColor(AlcTheme.bg());
+            g.fillRect(0, 0, getWidth(), getHeight());
+            Font f = FONT_MEDIUM.deriveFont(Font.BOLD, 11.5f);
+            g.setFont(f);
+            int a = split();
+            String[] names = {"BRUSHES", "AUDIO"};
+            int[] xs = {0, a};
+            int[] ws = {a, g.getFontMetrics().stringWidth("AUDIO") + 32};
+            for (int i = 0; i < 2; i++) {
+                boolean on = (i == 0) == BRUSHES.equals(tab);
+                g.setColor(on ? AlcTheme.accent() : AlcTheme.textDim());
+                g.drawString(names[i], xs[i] + 16, getHeight() - 11);
+                if (on) {
+                    g.fillRect(xs[i], getHeight() - 3, ws[i], 3);
+                }
+            }
+            g.setColor(AlcTheme.line());
+            g.drawLine(0, getHeight() - 1, getWidth(), getHeight() - 1);
+        }
+    }
+
     AlcAudioDock(Frame owner) {
         super(owner, "Audio", false);
         setDefaultCloseOperation(HIDE_ON_CLOSE);
+        // Kinseam: showing the dock leaves the keys with the canvas (click the search box to type)
+        setAutoRequestFocus(false);
         Color bg = AlcTheme.bg();
 
         JPanel col = new Column();
@@ -325,7 +423,14 @@ final class AlcAudioDock extends JDialog implements AlcConstants {
         scroll.getViewport().setBackground(bg);
         scroll.getVerticalScrollBar().setUnitIncrement(16);
         getContentPane().setBackground(bg);
-        getContentPane().add(scroll, BorderLayout.CENTER);
+        // Kinseam: two tabs share the left dock - BRUSHES (the brush list) and AUDIO
+        brushList = new AlcBrushList();
+        cards.setOpaque(false);
+        cards.add(brushList, BRUSHES);
+        cards.add(scroll, AUDIO);
+        getContentPane().add(tabBar, BorderLayout.NORTH);
+        getContentPane().add(cards, BorderLayout.CENTER);
+        showTab(tab);
 
         bands.addListener(new Runnable() {
 
@@ -410,18 +515,19 @@ final class AlcAudioDock extends JDialog implements AlcConstants {
 
     // ---------------------------------------------------------------- open / close
 
+    /** the Audio button */
     void toggle() {
-        if (isVisible()) {
-            close();
-        } else {
-            open();
-        }
+        toggleTab(AUDIO);
     }
 
     void open() {
-        audio.use();
-        fillInputs();
-        showBrush(currentBrush());
+        if (AUDIO.equals(tab)) {
+            audio.use();
+            fillInputs();
+            showBrush(currentBrush());
+        } else {
+            brushList.refresh();
+        }
         copyShortcuts();
         if (docked) {
             dock();
@@ -466,6 +572,9 @@ final class AlcAudioDock extends JDialog implements AlcConstants {
 
     /** The brush in use changed */
     void brushChanged() {
+        if (brushList != null) {
+            brushList.brushChanged();
+        }
         if (isVisible()) {
             showBrush(currentBrush());
         }
@@ -1016,10 +1125,10 @@ final class AlcAudioDock extends JDialog implements AlcConstants {
             });
             box.setFont(FONT_SMALL);
             box.setToolTipText(orig.getToolTipText());
-            undoCombo(box, orig.getTitle());
+            undoCombo(box, orig.getLabel());
             JPanel row = new JPanel(new BorderLayout(6, 0));
             row.setOpaque(false);
-            row.add(dim(orig.getTitle()), BorderLayout.WEST);
+            row.add(dim(orig.getLabel()), BorderLayout.WEST);
             row.add(box, BorderLayout.CENTER);
             to.add(gap(2));
             to.add(full(row));

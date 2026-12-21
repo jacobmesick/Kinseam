@@ -287,7 +287,7 @@ public final class AlcControl {
             AlcBrushEntries.Entry e = AlcBrushEntries.find(str(a, "name", null));
             if (e != null && e.isRecipe()) {
                 AlcBrushEntries.select(e);
-                return text("Brush: " + e.name() + " (a Brush Lab recipe)");
+                return text("Brush: " + e.name() + " (a Brush Lab brush)");
             }
             int i = find(Alchemy.plugins.creates, str(a, "name", null), "brush");
             Alchemy.toolBar.selectCreate(i);
@@ -612,7 +612,7 @@ public final class AlcControl {
         List<Object> br = new ArrayList<Object>();
         AlcBrushEntries.Entry cur = AlcBrushEntries.current();
         for (AlcBrushEntries.Entry e : AlcBrushEntries.list()) {
-            br.add(e.name() + (e.isRecipe() ? "  (Brush Lab recipe)" : "") + (e.equals(cur) ? "  <- selected" : ""));
+            br.add(e.name() + (e.isRecipe() ? "  (Brush Lab)" : "") + (e.equals(cur) ? "  <- selected" : ""));
         }
         List<Object> af = new ArrayList<Object>();
         for (int i = 0; i < Alchemy.plugins.affects.length; i++) {
@@ -1942,7 +1942,7 @@ public final class AlcControl {
         AlcModule m = a.get("brush") == null ? Alchemy.plugins.creates[Alchemy.plugins.currentCreate]
                 : Alchemy.plugins.creates[find(Alchemy.plugins.creates, str(a, "brush", null), "brush")];
         ensureLoaded(m.getName());
-        if (act.equals("load") || act.equals("save") || act.equals("delete")) {
+        if (act.equals("load") || act.equals("save") || act.equals("delete") || act.equals("rename")) {
             String name = str(a, "name", null);
             if (act.equals("save")) {
                 AlcPresets.save(m, name);
@@ -1959,6 +1959,11 @@ public final class AlcControl {
                 }
                 if (act.equals("load")) {
                     AlcPresets.load(m, name);
+                } else if (act.equals("rename")) {
+                    String to = str(a, "to", "");
+                    if (!AlcPresets.rename(m, name, to)) {
+                        throw new Oops("Can't rename " + name + " to \"" + to + "\": the new name is empty or already a preset of " + m.getName() + ".");
+                    }
                 } else {
                     AlcPresets.delete(m, name);
                 }
@@ -2187,12 +2192,23 @@ public final class AlcControl {
             } else {
                 bp.close();
             }
-        } else if (panel.equals("audio")) {
+        } else if (panel.equals("audio") || panel.equals("brush_list")) {
+            // Kinseam: the left dock's two tabs
+            String tab = panel.equals("audio") ? AlcAudioDock.AUDIO : AlcAudioDock.BRUSHES;
             AlcAudioDock d = ((AlcToolBar) Alchemy.toolBar).audioDock();
             if (show) {
-                d.open();
-            } else {
+                d.openTab(tab);
+            } else if (d.isVisible() && tab.equals(d.tab())) {
                 d.close();
+            }
+            if (show && panel.equals("brush_list")) {
+                List<Object> where = new ArrayList<Object>();
+                for (int[] r : d.brushList().screenRows()) {
+                    where.add(r == null ? null : Json.arr(r[0], r[1], r[2], r[3]));
+                }
+                int[] sb = d.brushList().screenSearch();
+                return Json.obj("tab", d.tab(), "query", d.brushList().query(), "rows", d.brushList().shown(), "screen", where,
+                        "search", sb == null ? null : Json.arr(sb[0], sb[1], sb[2], sb[3]));
             }
         } else if (panel.equals("effects")) {
             if (AlcGpuFx.isPanelVisible() != show) {

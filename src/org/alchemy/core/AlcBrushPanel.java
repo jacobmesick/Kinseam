@@ -34,9 +34,9 @@ final class AlcBrushPanel extends JDialog implements AlcConstants {
     private static final int ROW_H = THUMB;
     private static final float ROW_PREVIEW = 0.75f;
     /** The frame of a brush's clip shown while its row is still */
-    private static final int STILL_FRAME = 30;
+    static final int STILL_FRAME = 30;
     /** Size of one frame of a brush's preview clip, and its frame rate */
-    private static final int CLIP_W = 230, CLIP_H = 110, CLIP_FPS = 12;
+    static final int CLIP_W = 230, CLIP_H = 110, CLIP_FPS = 12;
     private final List<Tile> tiles = new ArrayList<Tile>();
     private final List<Row> rows = new ArrayList<Row>();
     /** "list" (rows with a preview and the name) or "grid" (square tiles) */
@@ -101,7 +101,7 @@ final class AlcBrushPanel extends JDialog implements AlcConstants {
             }
         });
         gridScroll = scroller(listView ? list : grid, surface);
-        loadStills(brushes);
+        // (the stills are read by the brush list on the left)
         // the selected row and the one under the pen play their clip
         rowTimer = new javax.swing.Timer(1000 / CLIP_FPS, new ActionListener() {
 
@@ -138,7 +138,7 @@ final class AlcBrushPanel extends JDialog implements AlcConstants {
         edit.setFont(FONT_SMALL);
         edit.setFocusable(false);
         edit.setMargin(new Insets(1, 6, 1, 6));
-        edit.setToolTipText("Open this brush in the Brush Lab: its settings, music wires and presets (a recipe brush: its recipe)");
+        edit.setToolTipText("Open this brush in the Brush Lab: its settings, music wires and presets (a Brush Lab brush: its layers and wires)");
         edit.addActionListener(new ActionListener() {
 
             public void actionPerformed(ActionEvent e) {
@@ -193,12 +193,15 @@ final class AlcBrushPanel extends JDialog implements AlcConstants {
         north.add(((BorderLayout) brushesTop.getLayout()).getLayoutComponent(BorderLayout.NORTH), BorderLayout.NORTH);
         north.add(switchRow, BorderLayout.SOUTH);
         brushesTop.add(north, BorderLayout.NORTH);
-        split = new JSplitPane(JSplitPane.VERTICAL_SPLIT, brushesTop, lower);
+        // Kinseam: the brushes themselves are listed on the left now (the BRUSHES tab, key L); this
+        // panel keeps Preview, Stroke and Properties for the brush in use. The tiles stay built
+        // (unseen) so nothing that reads them changes.
+        split = new JSplitPane(JSplitPane.VERTICAL_SPLIT, brushesTop, new JPanel());
         split.setBorder(null);
         split.setDividerSize(6);
         split.setResizeWeight(0.45);
         split.setContinuousLayout(true);
-        setContentPane(split);
+        setContentPane(lower);
 
         // ------------------------------------------------ size and docking
         int w = Math.max(MIN_W, PREFS.getInt("width", 250));
@@ -309,7 +312,7 @@ final class AlcBrushPanel extends JDialog implements AlcConstants {
         }
         setVisible(true);
         preview.start();
-        rowTimer.start();
+        // (the rows are not shown any more: their clip timer stays off)
         PREFS.putBoolean("open", true);
         Alchemy.toolBar.brushPanelChanged();
         getOwner().requestFocus();
@@ -595,7 +598,7 @@ final class AlcBrushPanel extends JDialog implements AlcConstants {
 
     private static String tip(AlcBrushEntries.Entry e) {
         if (e.isRecipe()) {
-            return "<html><b>" + e.recipe + "</b><br>A Brush Lab recipe of yours<br><small>"
+            return "<html><b>" + e.recipe + "</b><br>A Brush Lab brush of yours<br><small>"
                     + AlcBrushCost.describe(e.module) + "</small></html>";
         }
         return tip(e.module);
@@ -727,7 +730,7 @@ final class AlcBrushPanel extends JDialog implements AlcConstants {
      * stacked top to bottom, jpg). A brush can carry its own next to its icon
      * (data/preview-thumb.png, data/preview-anim.jpg); otherwise Kinseam's own are used.
      */
-    private static java.awt.image.BufferedImage loadPreview(AlcModule m, String kind, String ext) {
+    static java.awt.image.BufferedImage loadPreview(AlcModule m, String kind, String ext) {
         java.util.List<java.net.URL> where = new ArrayList<java.net.URL>();
         try {
             java.net.URL icon = m.getIconUrl();

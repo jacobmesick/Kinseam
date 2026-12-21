@@ -33,7 +33,7 @@ import java.util.Map;
  */
 public final class AlcRecipe {
 
-    public static final int MAX_LAYERS = 4, MAX_WIRES = 2;
+    public static final int MAX_LAYERS = 4, MAX_WIRES = 4;
     public static final String[] TYPES = {"ribbon", "lines", "dots", "stamps", "shape"};
     /** how a shape layer draws: filled, its outline, both, or the outline while drawing then filled */
     public static final String[] STYLES = {"fill", "outline", "both", "sketch"};
@@ -303,6 +303,75 @@ public final class AlcRecipe {
         }
     }
 
+    /** A gradient of two colours of the brush's own, as saved: two:#rrggbb,#rrggbb */
+    public static String twoGradient(java.awt.Color a, java.awt.Color b) {
+        return String.format(Locale.ROOT, "two:#%06x,#%06x", a.getRGB() & 0xffffff, b.getRGB() & 0xffffff);
+    }
+
+    /** The two colours of a two:#rrggbb,#rrggbb gradient, or null if it is anything else */
+    public static java.awt.Color[] twoColours(String gradient) {
+        if (gradient == null || !gradient.startsWith("two:")) {
+            return null;
+        }
+        String[] p = gradient.substring(4).split(",");
+        if (p.length != 2) {
+            return null;
+        }
+        java.awt.Color[] out = new java.awt.Color[2];
+        for (int i = 0; i < 2; i++) {
+            String h = p[i].trim();
+            if (!h.matches("#[0-9a-fA-F]{6}")) {
+                return null;
+            }
+            out[i] = new java.awt.Color(Integer.parseInt(h.substring(1), 16));
+        }
+        return out;
+    }
+
+    /** Copy a layer just below itself, with its own copies of its wires (four layers at most); null if full */
+    public Layer duplicateLayer(int i) {
+        if (layers.length >= MAX_LAYERS || i < 0 || i >= layers.length) {
+            return null;
+        }
+        List<Layer> l = new ArrayList<Layer>(java.util.Arrays.asList(layers));
+        Layer copy = layers[i].copy();
+        l.add(i + 1, copy);
+        layers = l.toArray(new Layer[0]);
+        List<Wire> copies = new ArrayList<Wire>();
+        for (Wire w : wires) {
+            int k = layerOf(w.target);
+            if (k == i) {
+                Wire c = w.copy();
+                c.target = "L" + (i + 2) + "." + base(w.target);
+                copies.add(c);
+            } else if (k > i) {
+                w.target = "L" + (k + 2) + "." + base(w.target);
+            }
+        }
+        wires.addAll(copies);
+        return copy;
+    }
+
+    /** Move a layer one place up (by -1) or down (by +1), its wires going with it; false at the ends */
+    public boolean moveLayer(int i, int by) {
+        int j = i + by;
+        if ((by != 1 && by != -1) || i < 0 || i >= layers.length || j < 0 || j >= layers.length) {
+            return false;
+        }
+        Layer t = layers[i];
+        layers[i] = layers[j];
+        layers[j] = t;
+        for (Wire w : wires) {
+            int k = layerOf(w.target);
+            if (k == i) {
+                w.target = "L" + (j + 1) + "." + base(w.target);
+            } else if (k == j) {
+                w.target = "L" + (i + 1) + "." + base(w.target);
+            }
+        }
+        return true;
+    }
+
     /** Change a layer's type, keeping the values the new type shares */
     public void setType(int i, String type) {
         if (i < 0 || i >= layers.length || indexOf(TYPES, type) < 0) {
@@ -409,6 +478,13 @@ public final class AlcRecipe {
             String key = kv[0], value = kv[1];
             int l = layerOf(key);
             if (l >= 0 && l < r.layers.length && key.endsWith(".colour")) {
+                // the Lab shows mine / second as Primary / Secondary: either word reads (files keep mine / second)
+                String lc = value.toLowerCase(Locale.ROOT);
+                if ("primary".equals(lc)) {
+                    value = "mine";
+                } else if ("secondary".equals(lc)) {
+                    value = "second";
+                }
                 if (indexOf(COLOURS, value) >= 0 || value.startsWith("palette:")) {
                     r.layers[l].colour = value;
                 }

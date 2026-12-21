@@ -77,6 +77,34 @@ class AlcColorPicker extends JMenuItem implements MouseListener, AlcConstants {
         }
     }
 
+    /** Kinseam: where a picked colour goes instead of the drawing colour (null: the drawing colour) */
+    private java.util.function.Consumer<Color> target;
+    /** Kinseam: the colour the full selector opens on, for a target */
+    private java.util.function.Supplier<Color> targetNow;
+    /** Kinseam: run after a colour is picked for a target (closes its pop-up) */
+    private Runnable picked;
+
+    /** Kinseam: a picker that hands its colour to someone else, e.g. a Brush Lab colour square */
+    AlcColorPicker(java.util.function.Consumer<Color> target, java.util.function.Supplier<Color> now, Runnable picked) {
+        setup(null, 0);
+        this.target = target;
+        this.targetNow = now;
+        this.picked = picked;
+        setToolTipText("Click a colour - the dropper picks one off the screen, the last square opens the full selector");
+    }
+
+    /** Kinseam: give a picked colour to its place */
+    private void give(Color c) {
+        if (target != null) {
+            target.accept(c);
+            if (picked != null) {
+                picked.run();
+            }
+        } else {
+            Alchemy.canvas.setColor(c);
+        }
+    }
+
     private void setup(AlcPopupInterface parent, int type) {
         this.parent = parent;
         this.setPreferredSize(new Dimension(512, 320));
@@ -227,7 +255,7 @@ class AlcColorPicker extends JMenuItem implements MouseListener, AlcConstants {
                     c = new Color(screenShots[currentDevice].getRGB(mouseLoc.x - origin.x - 6, mouseLoc.y - origin.y + 6));
                 }
 
-                Alchemy.canvas.setColor(c);
+                give(c);
 
                 Alchemy.toolBar.refreshColorButton();
 
@@ -263,13 +291,14 @@ class AlcColorPicker extends JMenuItem implements MouseListener, AlcConstants {
                 if (background) {
                     Alchemy.canvas.setBackgroundColor(Alchemy.colorSelector.getColor());
                 } else {
-                  Alchemy.canvas.setColor(Alchemy.colorSelector.getColor());
+                    give(Alchemy.colorSelector.getColor());
                 }
                 Alchemy.toolBar.refreshColorButton();
             }
         };
 
-        Color color = (background) ? Alchemy.canvas.getBackgroundColor() : Alchemy.canvas.getColor();
+        Color color = (background) ? Alchemy.canvas.getBackgroundColor()
+                : targetNow != null ? targetNow.get() : Alchemy.canvas.getColor();
         Alchemy.colorSelector.show(colorAction, null, color);
     }
 
@@ -295,7 +324,12 @@ class AlcColorPicker extends JMenuItem implements MouseListener, AlcConstants {
         // Launch Color Picker
         if (x >= 470 && x < 491 && y <= 20) {
 
-            if (!Alchemy.preferences.paletteAttached) {
+            if (target != null) {
+                // a colour square's pop-up: close it so the dropper sees what is under it
+                if (picked != null) {
+                    picked.run();
+                }
+            } else if (!Alchemy.preferences.paletteAttached) {
                 Alchemy.toolBar.setToolBarVisible(false);
             }
 
@@ -318,16 +352,20 @@ class AlcColorPicker extends JMenuItem implements MouseListener, AlcConstants {
         // Launch color Selector
         } else if (e.getX() >= 491 && e.getY() <= 20) {
 
-            if (!background && AlcTwoColour.isSecondClick(e)) {
+            if (!background && target == null && AlcTwoColour.isSecondClick(e)) {
                 AlcTwoColour.chooseSecond(this);
             } else {
                 startColorSelector();
             }
 
         // Kinseam: right-click a colour to make it the second colour
-        } else if (!background && AlcTwoColour.isSecondClick(e)) {
+        } else if (!background && target == null && AlcTwoColour.isSecondClick(e)) {
 
             AlcTwoColour.setSecond(this.getColor(e.getX(), e.getY()));
+
+        } else if (target != null) {
+
+            give(this.getColor(e.getX(), e.getY()));
 
         } else {
 

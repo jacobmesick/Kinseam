@@ -51,15 +51,66 @@ public class LabWindowCheck {
         need(w.working().get("L1.width") == 33, "the slider sets the working recipe: " + w.working().get("L1.width"));
         need(AlcRecipes.forDrawing().get("L1.width") == 33, "the next stroke draws with the change before saving");
         need(w.getTitle().endsWith("*"), "unsaved changes show a star: " + w.getTitle());
+        // type a number beside any slider; right-click the slider for its default
+        w.typeValue("L1.width", "37");
+        need(w.working().get("L1.width") == 37 && w.sliderValueText("L1.width").equals("37"), "typing 37 sets Width to 37: "
+                + w.working().get("L1.width"));
+        w.typeValue("L1.width", "99999");
+        need(w.working().get("L1.width") == AlcRecipe.range("width").max, "a number past the top stops at the top: " + w.working().get("L1.width"));
+        w.typeValue("L1.width", "abc");
+        need(w.working().get("L1.width") == AlcRecipe.range("width").max && w.sliderValueText("L1.width").equals(AlcRecipe.num(AlcRecipe.range("width").max)),
+                "nonsense is ignored and the box shows the value again");
+        w.rightClickSlider("L1.width");
+        need(w.working().get("L1.width") == AlcRecipe.range("width").def, "right-click puts Width back to its default: " + w.working().get("L1.width"));
+        w.setValue("L1.width", 33);
         int before = w.working().wiresFor("L1.width").size();
-        w.addWire("L1.width");
-        w.addWire("L1.width");
-        w.addWire("L1.width");
-        need(before == 2 && w.working().wiresFor("L1.width").size() == 2, "two wires at most per setting");
+        for (int k = 0; k < 4; k++) {
+            w.addWire("L1.width");
+        }
+        need(before == 2 && w.working().wiresFor("L1.width").size() == 4, "four wires at most per setting: "
+                + w.working().wiresFor("L1.width").size());
         w.setType(0, "lines");
         need(w.hasSlider("L1.count"), "changing the type to Lines shows Lines");
         w.addLayer();
         need(w.working().layers.length == 2 && w.hasItem("Layer 2"), "add a layer");
+        // Gradient: Primary + Secondary, palettes, or Two colours of the brush's own
+        w.selectItem("Layer 1");
+        need(w.comboItems("Gradient").contains("Primary + Secondary") && w.comboItems("Gradient").contains("Two colours")
+                && !w.comboItems("Gradient").contains("(your two colours)"), "Gradient offers Primary + Secondary and Two colours: "
+                + w.comboItems("Gradient"));
+        need(!w.hasSwatches(), "no colour squares until Two colours is chosen");
+        w.choose("Gradient", "Two colours");
+        need(w.working().layers[0].gradient.startsWith("two:") && w.hasSwatches(), "Two colours shows two colour squares: "
+                + w.working().layers[0].gradient);
+        w.setSwatch(1, new java.awt.Color(0x12, 0x34, 0x56));
+        need(w.working().layers[0].gradient.endsWith(",#123456") && w.hasSwatches(), "picking the second square's colour: "
+                + w.working().layers[0].gradient);
+        w.setSwatch(0, new java.awt.Color(0xff, 0x00, 0x80));
+        need("two:#ff0080,#123456".equals(w.working().layers[0].gradient), "picking the first: " + w.working().layers[0].gradient);
+        w.choose("Gradient", "Primary + Secondary");
+        need("".equals(w.working().layers[0].gradient) && !w.hasSwatches(), "Primary + Secondary goes back to your colours");
+        // duplicate and move layers (the buttons under the list)
+        w.selectItem("Path");
+        need(!w.layerButtonEnabled("Duplicate layer") && !w.layerButtonEnabled("Move up") && !w.layerButtonEnabled("Move down"),
+                "Duplicate layer and Move are off on the Path");
+        w.selectItem("Layer 1");
+        need(w.layerButtonEnabled("Duplicate layer") && !w.layerButtonEnabled("Move up") && w.layerButtonEnabled("Move down"),
+                "on the top layer: Duplicate and Move down, not Move up");
+        w.clickLayerButton("Duplicate layer");
+        need(w.working().layers.length == 3 && w.hasItem("Layer 2: lines") && w.selectedItem().startsWith("Layer 2"),
+                "Duplicate copies the layer just below and selects the copy: " + w.selectedItem());
+        w.clickLayerButton("Move down");
+        need(w.hasItem("Layer 3: lines") && w.hasItem("Layer 2: dots") && w.selectedItem().startsWith("Layer 3"),
+                "Move down moves it and keeps it selected: " + w.selectedItem());
+        need(!w.layerButtonEnabled("Move down") && w.layerButtonEnabled("Move up"), "on the bottom layer: Move up, not Move down");
+        w.clickLayerButton("Move up");
+        need(w.selectedItem().startsWith("Layer 2: lines"), "Move up moves it back: " + w.selectedItem());
+        w.addLayer();
+        need(w.working().layers.length == 4 && !w.layerButtonEnabled("Duplicate layer"), "no Duplicate with four layers");
+        w.clickLayerButton("Remove layer");
+        w.selectItem("Layer 2");
+        w.clickLayerButton("Remove layer");
+        need(w.working().layers.length == 2 && w.hasItem("Layer 2: dots"), "back to two layers");
         w.working().name = "Test Lab";
         w.save();
         File f = new File(dir, "Test Lab.brush");
@@ -83,6 +134,8 @@ public class LabWindowCheck {
         need(!w.hasSlider("L1.grain") && !w.hasSlider("L1.strength") && !w.hasSlider("L1.grainx") && !w.hasSlider("L1.grainy"), "no Grain size, Strength or Grain X/Y without a texture");
         need(w.comboItems("Marks").contains("shape"), "the Marks list offers shape");
         need(!w.hasCombo("Style"), "a ribbon layer has no Style");
+        need("Primary".equals(AlcBrushLabWindow.colourLabel("mine")) && "Secondary".equals(AlcBrushLabWindow.colourLabel("second"))
+                && "along".equals(AlcBrushLabWindow.colourLabel("along")), "the colour rules read Primary and Secondary");
         need(w.hasSlider("L1.movex") && w.hasSlider("L1.movey"), "every layer shows Move X and Move Y");
         w.setValue("L1.movex", -120);
         need(w.working().get("L1.movex") == -120 && w.working().write().contains("L1.movex = -120"), "Move X goes left and is saved");

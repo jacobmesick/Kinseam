@@ -72,6 +72,7 @@ class AlcSwatchColorButton extends JComponent implements MouseListener, AlcConst
 
         });
         
+        colorPanel.setToolTipText("Click: draw with this colour. Right-click: make it the Secondary colour");
         colorPanel.setAlignmentX(Component.CENTER_ALIGNMENT);
         colorPanel.addMouseListener(this);
 
@@ -156,9 +157,11 @@ class AlcSwatchColorButton extends JComponent implements MouseListener, AlcConst
                h2 = highlightSize;
            }
            
+           // Kinseam: count the wider swatches (was m++: every swatch came out a pixel wider than
+           // the clicks reckon, so a click on the right of the strip picked the next colour)
            if(mCounter<m){
                w=baseWidth+1;
-               m++;
+               mCounter++;
            }else{
                w=baseWidth;
            }
@@ -192,6 +195,9 @@ class AlcSwatchColorButton extends JComponent implements MouseListener, AlcConst
     }
 
     public void mousePressed(MouseEvent e) {
+        if (Alchemy.canvas.swatch.isEmpty()) {
+            return;
+        }
         int x = e.getX();
         //int y = e.getY();
         Dimension d = colorPanel.getSize();
@@ -208,8 +214,15 @@ class AlcSwatchColorButton extends JComponent implements MouseListener, AlcConst
             n = ((x-modSize)/baseWidth)+m;
         }
              
+        n = Math.max(0, Math.min(Alchemy.canvas.swatch.size() - 1, n));
         trans = Alchemy.canvas.swatch.get(n);
-        
+
+        // Kinseam: right-click makes it the Secondary colour
+        if (AlcTwoColour.isSecondClick(e)) {
+            AlcTwoColour.setSecond(trans);
+            return;
+        }
+
         Alchemy.canvas.setColor(trans);
         
         if(Alchemy.canvas.isAlphaLocked()){

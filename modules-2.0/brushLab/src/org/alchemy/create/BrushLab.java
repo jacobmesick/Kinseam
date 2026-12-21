@@ -55,6 +55,14 @@ public class BrushLab extends AlcModule implements AlcConstants {
     private static final int OFF = 0, LOOP = 1, TAP = 2;
     private static final String[] FILLS = {"Off", "Loop", "Tap"};
     private static final int PARKED = 32;
+    /** Size, for the Brush Puck and the [ and ] keys */
+    private AlcSubSlider sizeSlider;
+
+    @Override
+    public AlcSubSlider sizeSlider() {
+        return sizeSlider;
+    }
+
     private static final String[] LENGTHS = {"jitter", "wave", "wavelength", "width", "gap", "spacing", "size", "scatter", "movex", "movey"};
 
     // ---- Settings
@@ -330,8 +338,10 @@ public class BrushLab extends AlcModule implements AlcConstants {
 
     private void createSubToolBarSection() {
         subToolBarSection = new AlcToolBarSubSection(this);
+        // saved in presets, scenes and songs as "Recipe"; shown as "Brush"
         recipeBox = new AlcSubComboBox("Recipe");
-        recipeBox.setToolTipText("Which recipe to draw with: a dozen come built in (Straw, Shoal, Crepe, Wet Ink and Broad Fill paint wide); make your own in the Brush Lab window (Edit...)");
+        recipeBox.setLabel("Brush");
+        recipeBox.setToolTipText("Which Brush Lab brush to draw with: a dozen come built in (Straw, Shoal, Crepe, Wet Ink and Broad Fill paint wide); make your own in the Brush Lab window (Edit...)");
         fillRecipeList();
         recipeBox.addActionListener(new ActionListener() {
 
@@ -346,7 +356,8 @@ public class BrushLab extends AlcModule implements AlcConstants {
         });
         subToolBarSection.add(recipeBox);
         final AlcSubSlider si = new AlcSubSlider("Size", 10, 300, sizePct);
-        si.setToolTipText("Scales the whole recipe: widths, sizes, gaps, spacing, waves (new strokes; percent)");
+        sizeSlider = si;
+        si.setToolTipText("Scales the whole brush: widths, sizes, gaps, spacing, waves (new strokes; percent)");
         subToolBarSection.add(si);
         final AlcSubSlider re = new AlcSubSlider("Reaction", 0, 200, reaction);
         re.setToolTipText("How strongly the Live wires move strokes with the music (all strokes). 0: still; 200: double");
@@ -388,7 +399,7 @@ public class BrushLab extends AlcModule implements AlcConstants {
         subToolBarSection.add(ga);
         final AlcSubToggleButton ou = new AlcSubToggleButton("Outline", null);
         ou.setSelected(outline);
-        ou.setToolTipText("Loop fills: also draw the recipe along the loop's edge (off: a clean edge)");
+        ou.setToolTipText("Loop fills: also draw the brush along the loop's edge (off: a clean edge)");
         ou.addActionListener(new ActionListener() {
 
             public void actionPerformed(ActionEvent e) {
@@ -413,7 +424,7 @@ public class BrushLab extends AlcModule implements AlcConstants {
         ga.addChangeListener(fl);
         st.addChangeListener(fl);
         AlcSubButton edit = new AlcSubButton("Edit...", null);
-        edit.setToolTipText("Open the Brush Lab window: change this recipe or make your own (also in the Session menu)");
+        edit.setToolTipText("Open the Brush Lab window: change this brush or make your own (also in the Session menu)");
         edit.addActionListener(new ActionListener() {
 
             public void actionPerformed(ActionEvent e) {
@@ -470,7 +481,7 @@ public class BrushLab extends AlcModule implements AlcConstants {
             fillBox.getComboBox().setSelectedIndex(own >= 0 ? own : fillMode);
             fillBox.setEnabled(own < 0);
             fillBox.getComboBox().setEnabled(own < 0);
-            fillBox.setToolTipText(own >= 0 ? "This recipe sets its own Fill (" + FILLS[own] + "): change it on the Brush Lab window's Path page, "
+            fillBox.setToolTipText(own >= 0 ? "This brush sets its own Fill (" + FILLS[own] + "): change it on the Brush Lab window's Path page, "
                     + "or set it to (toolbar) there to choose here. " + FILL_TIP : FILL_TIP);
         } finally {
             syncingFill = false;

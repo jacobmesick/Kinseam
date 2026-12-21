@@ -10,6 +10,7 @@
 package org.alchemy.core;
 
 import java.awt.BorderLayout;
+import java.awt.Color;
 import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
@@ -37,6 +38,7 @@ import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JSlider;
+import javax.swing.JTextField;
 import javax.swing.JSpinner;
 import javax.swing.ListSelectionModel;
 import javax.swing.SpinnerNumberModel;
@@ -64,7 +66,7 @@ public final class AlcBrushLabWindow extends JDialog {
     private final Map<String, JSlider> sliders = new HashMap<String, JSlider>();
     private final Map<String, JButton> wireButtons = new HashMap<String, JButton>();
     private JComboBox typeBox;
-    private JButton addLayer, removeLayer;
+    private JButton addLayer, removeLayer, duplicateLayer, moveUp, moveDown;
 
     /** Open (or bring forward) the window, on the brush's current recipe */
     public static void open() {
@@ -153,8 +155,8 @@ public final class AlcBrushLabWindow extends JDialog {
         super(owner, "Brush Lab", false);
         // top: the recipe and what to do with it
         JPanel top = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 2));
-        top.add(new JLabel("Recipe"));
-        recipeBox.setToolTipText("The recipe the Brush Lab brush draws with");
+        top.add(new JLabel("Brush"));
+        recipeBox.setToolTipText("The Brush Lab brush you are changing (it is also the one you draw with)");
         recipeBox.addActionListener(new ActionListener() {
 
             public void actionPerformed(ActionEvent e) {
@@ -170,13 +172,13 @@ public final class AlcBrushLabWindow extends JDialog {
             }
         });
         top.add(recipeBox);
-        top.add(button("New...", "Start a new recipe from a plain ribbon: it joins the brush list", new Runnable() {
+        top.add(button("New...", "Start a new brush from a plain ribbon: it joins the brush list", new Runnable() {
 
             public void run() {
                 newRecipe();
             }
         }));
-        top.add(button("Duplicate...", "Save a copy of this recipe under a new name", new Runnable() {
+        top.add(button("Duplicate...", "Save a copy of this brush under a new name", new Runnable() {
 
             public void run() {
                 String n = ask("Name for the copy", w.name + " copy");
@@ -187,7 +189,7 @@ public final class AlcBrushLabWindow extends JDialog {
                 }
             }
         }));
-        top.add(button("Rename...", "Give this recipe a new name", new Runnable() {
+        top.add(button("Rename...", "Give this brush a new name", new Runnable() {
 
             public void run() {
                 String old = w.name;
@@ -201,11 +203,11 @@ public final class AlcBrushLabWindow extends JDialog {
                 }
             }
         }));
-        top.add(button("Delete", "Delete this recipe from the Brushes folder (a built-in you changed goes back to how it came)", new Runnable() {
+        top.add(button("Delete", "Delete this brush from the Brushes folder (a built-in you changed goes back to how it came)", new Runnable() {
 
             public void run() {
                 if (AlcRecipes.isBuiltIn(w.name)) {
-                    message("The six built-in recipes can't be deleted. Change one and Save to keep your version.");
+                    message("The built-in Brush Lab brushes can't be deleted. Change one and Save to keep your version.");
                     return;
                 }
                 if (JOptionPane.showConfirmDialog(AlcBrushLabWindow.this, "Delete " + w.name + "?", "Brush Lab",
@@ -252,10 +254,37 @@ public final class AlcBrushLabWindow extends JDialog {
                 }
             }
         });
+        duplicateLayer = button("Duplicate layer", "Copy the selected layer, its settings and wires, just below it", new Runnable() {
+
+            public void run() {
+                int i = itemList.getSelectedIndex() - 1;
+                if (i >= 0 && w.duplicateLayer(i) != null) {
+                    changed();
+                    fillItems(i + 2);
+                }
+            }
+        });
+        moveUp = button("Move up", "Move the selected layer up the stack (drawn earlier, under the others)", new Runnable() {
+
+            public void run() {
+                moveSelected(-1);
+            }
+        });
+        moveDown = button("Move down", "Move the selected layer down the stack (drawn later, over the others)", new Runnable() {
+
+            public void run() {
+                moveSelected(1);
+            }
+        });
         JPanel left = new JPanel(new BorderLayout(0, 4));
         left.add(itemScroll, BorderLayout.CENTER);
         JPanel lb = new JPanel(new java.awt.GridLayout(0, 1, 0, 2));
         lb.add(addLayer);
+        lb.add(duplicateLayer);
+        JPanel ud = new JPanel(new java.awt.GridLayout(1, 2, 2, 0));
+        ud.add(moveUp);
+        ud.add(moveDown);
+        lb.add(ud);
         lb.add(removeLayer);
         left.add(lb, BorderLayout.SOUTH);
 
@@ -316,7 +345,7 @@ public final class AlcBrushLabWindow extends JDialog {
 
     private boolean saveAs(AlcRecipe r) {
         if (AlcRecipes.names().contains(r.name) && isShowing() && JOptionPane.showConfirmDialog(this,
-                "There is already a recipe called " + r.name + ". Replace it?", "Brush Lab", JOptionPane.OK_CANCEL_OPTION) != JOptionPane.OK_OPTION) {
+                "There is already a brush called " + r.name + ". Replace it?", "Brush Lab", JOptionPane.OK_CANCEL_OPTION) != JOptionPane.OK_OPTION) {
             return false;
         }
         try {
@@ -441,6 +470,43 @@ public final class AlcBrushLabWindow extends JDialog {
         }
     }
 
+    private void moveSelected(int by) {
+        int i = itemList.getSelectedIndex() - 1;
+        if (i >= 0 && w.moveLayer(i, by)) {
+            changed();
+            fillItems(i + 1 + by);
+        }
+    }
+
+    private JButton layerButton(String label) {
+        for (JButton b : new JButton[]{addLayer, duplicateLayer, moveUp, moveDown, removeLayer}) {
+            if (b.getText().equals(label)) {
+                return b;
+            }
+        }
+        return null;
+    }
+
+    /** is a button under the list on (for tests) */
+    boolean layerButtonEnabled(String label) {
+        JButton b = layerButton(label);
+        return b != null && b.isEnabled();
+    }
+
+    /** presses a button under the list (for tests) */
+    void clickLayerButton(String label) {
+        JButton b = layerButton(label);
+        if (b != null && b.isEnabled()) {
+            b.doClick(0);
+        }
+    }
+
+    /** the list item selected (for tests) */
+    String selectedItem() {
+        Object o = itemList.getSelectedValue();
+        return o == null ? "" : o.toString();
+    }
+
     void addLayer() {
         if (w.addLayer("dots") != null) {
             changed();
@@ -482,6 +548,48 @@ public final class AlcBrushLabWindow extends JDialog {
     /** the drop-down lists now showing, by label (for tests) */
     private final Map<String, JComboBox> combos = new HashMap<String, JComboBox>();
 
+    /** the Two colours squares now showing */
+    private final List<AlcColourSwatch> swatches = new ArrayList<AlcColourSwatch>();
+
+    /** are the Two colours squares showing (for tests) */
+    boolean hasSwatches() {
+        return !swatches.isEmpty();
+    }
+
+    /** picks a colour for one of the Two colours squares (for tests) */
+    void setSwatch(int i, Color c) {
+        if (i >= 0 && i < swatches.size()) {
+            swatches.get(i).pick(c);
+        }
+    }
+
+    /** the number boxes beside the sliders, by setting */
+    private final Map<String, JTextField> boxes = new HashMap<String, JTextField>();
+
+    /** types into a setting's number box and presses Enter (for tests) */
+    void typeValue(String key, String text) {
+        JTextField f = boxes.get(key);
+        if (f != null) {
+            f.setText(text);
+            f.postActionEvent();
+        }
+    }
+
+    /** what a setting's number box shows (for tests) */
+    String sliderValueText(String key) {
+        JTextField f = boxes.get(key);
+        return f == null ? null : f.getText();
+    }
+
+    /** right-clicks a setting's slider (for tests) */
+    void rightClickSlider(String key) {
+        JSlider s = sliders.get(key);
+        if (s != null) {
+            s.dispatchEvent(new java.awt.event.MouseEvent(s, java.awt.event.MouseEvent.MOUSE_PRESSED, System.currentTimeMillis(),
+                    java.awt.event.InputEvent.BUTTON3_DOWN_MASK, 5, 5, 1, true, java.awt.event.MouseEvent.BUTTON3));
+        }
+    }
+
     void setValue(String key, float v) {
         JSlider s = sliders.get(key);
         if (s != null) {
@@ -510,11 +618,16 @@ public final class AlcBrushLabWindow extends JDialog {
         settings.removeAll();
         sliders.clear();
         wireButtons.clear();
+        boxes.clear();
+        swatches.clear();
         combos.clear();
         typeBox = null;
         row = 0;
         int sel = itemList.getSelectedIndex();
         removeLayer.setEnabled(sel > 0 && w.layers.length > 1);
+        duplicateLayer.setEnabled(sel > 0 && w.layers.length < AlcRecipe.MAX_LAYERS);
+        moveUp.setEnabled(sel > 1);
+        moveDown.setEnabled(sel > 0 && sel < w.layers.length);
         if (sel <= 0) {
             heading("Path: how the stroke's line is shaped before marks go on it");
             final String toolbar = "(toolbar)";
@@ -565,8 +678,15 @@ public final class AlcBrushLabWindow extends JDialog {
                 cs.add(l.colour);
             }
             final JComboBox colourBox = new JComboBox(cs.toArray());
+            colourBox.setRenderer(new javax.swing.DefaultListCellRenderer() {
+
+                @Override
+                public Component getListCellRendererComponent(javax.swing.JList list, Object value, int index, boolean sel, boolean focus) {
+                    return super.getListCellRendererComponent(list, value == null ? null : colourLabel(value.toString()), index, sel, focus);
+                }
+            });
             colourBox.setSelectedItem(l.colour);
-            colourBox.setToolTipText("mine: your colour. second: your second colour. across: centre to edge (lines), or the two in turn (marks). "
+            colourBox.setToolTipText("Primary: your colour. Secondary: your second colour. across: centre to edge (lines), or the two in turn (marks). "
                     + "along: start to end. spectrum: a rainbow, new for each stroke. tint: between your two colours, where the Tint setting says. random: each mark anywhere between them. palette: colours from the Colour Palette window in turn");
             colourBox.addActionListener(new ActionListener() {
 
@@ -576,26 +696,71 @@ public final class AlcBrushLabWindow extends JDialog {
                 }
             });
             labelled("Colour", colourBox);
-            final String two = "(your two colours)";
+            final String two = "Primary + Secondary", own = "Two colours";
             List<String> gs = new ArrayList<String>();
             gs.add(two);
+            gs.add(own);
             gs.addAll(AlcPalettes.names());
-            if (l.gradient.length() > 0 && !gs.contains(l.gradient)) {
+            final boolean isOwn = l.gradient.startsWith("two:");
+            if (l.gradient.length() > 0 && !isOwn && !gs.contains(l.gradient)) {
                 gs.add(l.gradient);
             }
             final JComboBox gradBox = new JComboBox(gs.toArray());
-            gradBox.setSelectedItem(l.gradient.length() == 0 ? two : l.gradient);
-            gradBox.setToolTipText("The colours along, across, tint and random run through: your first and second colour, "
-                    + "or a palette from the Colour Palette window (a missing palette uses your two colours)");
+            gradBox.setSelectedItem(l.gradient.length() == 0 ? two : isOwn ? own : l.gradient);
+            gradBox.setToolTipText("<html>The colours along, across, tint and random run through:<br>"
+                    + "Primary + Secondary: your two colours. Two colours: two of this brush's own, saved with it.<br>"
+                    + "Or a palette from the Colour Palette window (a missing palette uses your two colours)</html>");
             gradBox.addActionListener(new ActionListener() {
 
                 public void actionPerformed(ActionEvent e) {
                     Object o = gradBox.getSelectedItem();
-                    l.gradient = o == null || two.equals(o) ? "" : o.toString();
-                    changed();
+                    String before = l.gradient;
+                    if (own.equals(o)) {
+                        if (!l.gradient.startsWith("two:")) {
+                            Color a = Alchemy.canvas != null ? Alchemy.canvas.getColor() : Color.BLACK;
+                            Color b = Alchemy.canvas != null ? Alchemy.canvas.getSecondColor() : Color.WHITE;
+                            l.gradient = AlcRecipe.twoGradient(a, b);
+                        }
+                    } else {
+                        l.gradient = o == null || two.equals(o) ? "" : o.toString();
+                    }
+                    if (!before.equals(l.gradient)) {
+                        changed();
+                        if (before.startsWith("two:") != l.gradient.startsWith("two:")) {
+                            showItem();   // the colour squares come or go
+                        }
+                    }
                 }
             });
             labelled("Gradient", gradBox);
+            if (isOwn) {
+                JPanel sq = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.LEFT, 4, 0));
+                swatches.clear();
+                for (int i = 0; i < 2; i++) {
+                    final int which = i;
+                    AlcColourSwatch sw = new AlcColourSwatch(i == 0 ? "The gradient's first colour" : "The gradient's second colour",
+                            new AlcColourSwatch.Value() {
+
+                        public Color get() {
+                            Color[] c = AlcRecipe.twoColours(l.gradient);
+                            return c == null ? Color.GRAY : c[which];
+                        }
+
+                        public void set(Color c) {
+                            Color[] cs = AlcRecipe.twoColours(l.gradient);
+                            if (cs == null) {
+                                cs = new Color[]{Color.BLACK, Color.WHITE};
+                            }
+                            cs[which] = c;
+                            l.gradient = AlcRecipe.twoGradient(cs[0], cs[1]);
+                            changed();
+                        }
+                    });
+                    swatches.add(sw);
+                    sq.add(sw);
+                }
+                labelled("Colours", sq);
+            }
             if ("stamps".equals(l.type)) {
                 List<String> ss = new ArrayList<String>(java.util.Arrays.asList(AlcRecipe.STAMPS));
                 for (String f : AlcStamps.files()) {
@@ -687,6 +852,16 @@ public final class AlcBrushLabWindow extends JDialog {
         settings.repaint();
     }
 
+    /** A colour rule as the Lab shows it: mine and second are Primary and Secondary */
+    static String colourLabel(String rule) {
+        if ("mine".equals(rule)) {
+            return "Primary";
+        } else if ("second".equals(rule)) {
+            return "Secondary";
+        }
+        return rule;
+    }
+
     private void heading(String text) {
         JLabel h = new JLabel(text);
         h.setFont(h.getFont().deriveFont(java.awt.Font.BOLD));
@@ -715,8 +890,6 @@ public final class AlcBrushLabWindow extends JDialog {
 
     private void setting(final String key) {
         final AlcRecipe.Range g = AlcRecipe.range(key);
-        final JLabel value = new JLabel(AlcRecipe.num(w.get(key)));
-        value.setPreferredSize(new Dimension(48, value.getPreferredSize().height));
         final JSlider s = new JSlider(0, STEPS, Math.round((w.get(key) - g.min) / (g.max - g.min) * STEPS));
         s.setToolTipText(g.tip);
         s.setPreferredSize(new Dimension(260, s.getPreferredSize().height));
@@ -730,13 +903,23 @@ public final class AlcBrushLabWindow extends JDialog {
                     v = Math.round(v * 10) / 10f;
                 }
                 w.set(key, v);
-                value.setText(AlcRecipe.num(w.get(key)));
                 changed();
             }
         });
         sliders.put(key, s);
+        final JTextField value = AlcSliderBox.attach(s, g.min, g.max, g.def, g.max - g.min >= 20, new AlcSliderBox.Value() {
+
+            public float get() {
+                return w.get(key);
+            }
+
+            public void set(float v) {
+                setValue(key, v);
+            }
+        });
+        boxes.put(key, value);
         final JButton plus = new JButton("+ wire");
-        plus.setToolTipText("Tie " + g.label + " to the pen, the music, time or chance (two wires at most)");
+        plus.setToolTipText("Tie " + g.label + " to the pen, the music, time or chance (four wires at most)");
         plus.setEnabled(w.wiresFor(key).size() < AlcRecipe.MAX_WIRES);
         plus.addActionListener(new ActionListener() {
 

@@ -164,12 +164,9 @@ final class AlcBrushEditView extends JPanel {
         final String key = key(module, name);
         final JSlider s = new JSlider(real.getMin(), real.getMax(), real.getValue());
         s.setPreferredSize(new Dimension(260, s.getPreferredSize().height));
-        final JLabel value = new JLabel(String.valueOf(real.getValue()));
-        value.setPreferredSize(new Dimension(40, value.getPreferredSize().height));
         s.addChangeListener(new ChangeListener() {
 
             public void stateChanged(ChangeEvent e) {
-                value.setText(String.valueOf(s.getValue()));
                 if (!syncing && s.getValue() != real.getValue()) {
                     // a move by hand: while wired, the music moves round this new place
                     real.setValue(s.getValue());
@@ -189,6 +186,16 @@ final class AlcBrushEditView extends JPanel {
                 }
             }
         };
+        final javax.swing.JTextField value = AlcSliderBox.attach(s, real.getMin(), real.getMax(), real.getDefault(), true, new AlcSliderBox.Value() {
+
+            public float get() {
+                return s.getValue();
+            }
+
+            public void set(float v) {
+                s.setValue(Math.round(v));
+            }
+        });
         real.addChangeListener(back);
         detach.add(new Runnable() {
 
@@ -336,7 +343,7 @@ final class AlcBrushEditView extends JPanel {
         c.gridy = row;
         c.anchor = GridBagConstraints.WEST;
         c.insets = new Insets(4, 4, 0, 4);
-        settings.add(new JLabel(real.getTitle()), c);
+        settings.add(new JLabel(real.getLabel()), c);
         c.gridx = 1;
         c.gridwidth = 3;
         settings.add(box, c);

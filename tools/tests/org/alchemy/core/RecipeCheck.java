@@ -39,6 +39,8 @@ public class RecipeCheck {
                 + "wire = L1.width <- Pressure, ease in, 0.2 .. 1.5, ink\n"
                 + "wire = L1.width <- Bass, straight, 0 .. 2, live, decay 200\n"
                 + "wire = L1.width <- Kick, straight, 1 .. 3, live\n"
+                + "wire = L1.width <- Hat, straight, 1 .. 2, live\n"
+                + "wire = L1.width <- Snare, straight, 1 .. 2, live\n"
                 + "wire = nonsense\n"
                 + "wire = L9.width <- Bass, straight, 0 .. 1, live\n");
         need("Test".equals(r.name), "name");
@@ -47,8 +49,8 @@ public class RecipeCheck {
         need(r.layers.length == 4, "layers capped at 4, got " + r.layers.length);
         need(r.get("L1.width") == 80, "L1.width clamped to 80, got " + r.get("L1.width"));
         need("lines".equals(r.layers[0].type) && "across".equals(r.layers[0].colour), "layer 1 lines, across");
-        need(r.wiresFor("L1.width").size() == 2, "2 wires per setting");
-        need(r.wires.size() == 2, "junk and unknown-target wires dropped, got " + r.wires.size());
+        need(r.wiresFor("L1.width").size() == 4, "4 wires per setting (the fifth dropped), got " + r.wiresFor("L1.width").size());
+        need(r.wires.size() == 4, "junk and unknown-target wires dropped, got " + r.wires.size());
         AlcRecipe.Wire w = r.wiresFor("L1.width").get(1);
         need("Bass".equals(w.source) && w.live && w.decay == 200 && w.from == 0 && w.to == 2, "wire fields");
         AlcRecipe back = AlcRecipe.parse(r.write());
@@ -56,7 +58,7 @@ public class RecipeCheck {
         AlcRecipe c = r.copy();
         c.set("L1.width", 5);
         c.wires.clear();
-        need(r.get("L1.width") == 80 && r.wires.size() == 2, "copy is deep");
+        need(r.get("L1.width") == 80 && r.wires.size() == 4, "copy is deep");
         need(AlcRecipe.parse("").layers.length == 1, "empty text -> one ribbon layer");
 
         // folder
@@ -213,6 +215,9 @@ public class RecipeCheck {
         need("Grain X".equals(AlcRecipe.range("grainx").label) && "Grain Y".equals(AlcRecipe.range("grainy").label), "Grain X / Grain Y labels");
         AlcRecipe gx = AlcRecipe.parse("name = G\nlayer = shape\nL1.texture = paper.png\nL1.grainx = 30\n");
         need(gx.get("L1.grainx") == 30 && gx.write().contains("L1.grainx = 30") && !gx.write().contains("grainy"), "grainx saved, grainy at 0 left out");
+        AlcRecipe pc = AlcRecipe.parse("name = P\nlayer = ribbon\nlayer = dots\nL1.colour = primary\nL2.colour = Secondary\n");
+        need("mine".equals(pc.layers[0].colour) && "second".equals(pc.layers[1].colour), "primary / secondary read as the two colours: "
+                + pc.layers[0].colour + ", " + pc.layers[1].colour);
         AlcRecipe fl = AlcRecipe.parse("name = F\nfill = loop\nlayer = ribbon\n");
         need("loop".equals(fl.fill) && AlcRecipe.parse(fl.write()).fill.equals("loop"), "recipe fill round-trips");
         need("".equals(AlcRecipe.parse("fill = sideways\n").fill), "unknown fill -> none");
@@ -222,6 +227,46 @@ public class RecipeCheck {
         need("both".equals(sh.layers[0].style) && "paper.png".equals(sh.layers[0].texture), "setType keeps style and texture");
         need(!sh.write().contains("style"), "style is written only for shape layers");
         need("paper.png".equals(sh.copy().layers[0].texture), "copy keeps texture");
+
+        // layers: duplicate and move, settings and wires going with the layer
+        AlcRecipe dm = AlcRecipe.parse("name = D\nlayer = ribbon\nlayer = dots\nL1.width = 9\nL2.colour = second\n"
+                + "wire = L1.width <- Bass, straight, 1 .. 2, live\nwire = L2.tint <- Kick, straight, 0 .. 1, ink\n");
+        AlcRecipe.Layer dup = dm.duplicateLayer(0);
+        need(dup != null && dm.layers.length == 3 && "ribbon".equals(dm.layers[1].type) && dm.get("L2.width") == 9,
+                "duplicate puts a copy just below: " + dm.write());
+        need(dm.wiresFor("L1.width").size() == 1 && dm.wiresFor("L2.width").size() == 1 && dm.wiresFor("L3.tint").size() == 1,
+                "the copy gets its own wires and the layer below shifts down");
+        dm.wiresFor("L2.width").get(0).to = 5;
+        need(dm.wiresFor("L1.width").get(0).to == 2, "the copy's wires are its own");
+        dm.duplicateLayer(2);
+        need(dm.layers.length == 4 && dm.duplicateLayer(0) == null && dm.layers.length == 4, "no duplicate past four layers");
+        AlcRecipe mv = AlcRecipe.parse("name = M\nlayer = ribbon\nlayer = dots\nlayer = lines\nL1.width = 9\nL2.colour = second\n"
+                + "wire = L1.width <- Bass, straight, 1 .. 2, live\nwire = L2.tint <- Kick, straight, 0 .. 1, ink\n");
+        need(mv.moveLayer(0, 1) && "dots".equals(mv.layers[0].type) && "ribbon".equals(mv.layers[1].type)
+                && "second".equals(mv.layers[0].colour) && mv.get("L2.width") == 9, "move down swaps with the layer below");
+        need(mv.wiresFor("L2.width").size() == 1 && mv.wiresFor("L1.tint").size() == 1 && mv.wiresFor("L1.width").isEmpty(),
+                "wires move with their layer");
+        need(mv.moveLayer(2, -1) && "lines".equals(mv.layers[1].type) && "ribbon".equals(mv.layers[2].type)
+                && mv.wiresFor("L3.width").size() == 1, "move up swaps with the layer above");
+        need(!mv.moveLayer(0, -1) && !mv.moveLayer(2, 1) && !mv.moveLayer(5, 1), "no move past the ends");
+        need(AlcRecipe.parse(mv.write()).wiresFor("L3.width").size() == 1, "moved layers save and load");
+
+        // Gradient: Two colours of the brush's own
+        String tg = AlcRecipe.twoGradient(new java.awt.Color(255, 136, 0), new java.awt.Color(32, 64, 255));
+        need("two:#ff8800,#2040ff".equals(tg), "two colours are written as two:#rrggbb,#rrggbb: " + tg);
+        java.awt.Color[] tc = AlcRecipe.twoColours(tg);
+        need(tc != null && tc[0].getRGB() == new java.awt.Color(255, 136, 0).getRGB() && tc[1].getRGB() == new java.awt.Color(32, 64, 255).getRGB(),
+                "two colours read back");
+        need(AlcRecipe.twoColours("Sunset") == null && AlcRecipe.twoColours("two:#zz,#00") == null && AlcRecipe.twoColours("") == null,
+                "a palette name or a broken value is not two colours");
+        AlcRecipe tw = AlcRecipe.parse("name = T\nlayer = ribbon\nL1.colour = along\nL1.gradient = two:#ff8800,#2040ff\n");
+        need(tg.equals(tw.layers[0].gradient) && AlcRecipe.parse(tw.write()).layers[0].gradient.equals(tg), "two colours save and load: "
+                + tw.layers[0].gradient);
+        java.util.List<java.awt.Color> st = AlcLab.stops(tg, java.awt.Color.BLACK, java.awt.Color.WHITE);
+        need(st.size() == 2 && st.get(0).getRGB() == tc[0].getRGB() && st.get(1).getRGB() == tc[1].getRGB(),
+                "the brush draws through its own two colours, not yours");
+        java.util.List<java.awt.Color> bad = AlcLab.stops("two:#nothex,#000000", java.awt.Color.BLACK, java.awt.Color.WHITE);
+        need(bad.get(0).equals(java.awt.Color.BLACK) && bad.get(1).equals(java.awt.Color.WHITE), "a broken two-colour value uses your two colours");
 
         System.out.println(fails == 0 ? "RecipeCheck OK" : "RecipeCheck FAILED " + fails);
         System.exit(fails == 0 ? 0 : 1);

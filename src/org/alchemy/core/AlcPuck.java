@@ -28,7 +28,7 @@ import javax.swing.JWindow;
 /**
  * Kinseam pucks (after Sketchbook Pro): small round floating controls.
  *
- * Brush Puck: drag across - line weight; drag up and down - transparency; tap - Brushes panel.
+ * Brush Puck: drag across - size (line weight, or the brush's own Size, as Brush Lab has); drag up and down - transparency; tap - Brushes panel.
  * Color Puck: drag across - saturation; drag up and down - brightness; drag round the ring -
  * hue; tap - the colour picker.
  * Drag the rim to move a puck; the dot at the top right closes it (View menu brings it back).
@@ -74,7 +74,7 @@ public final class AlcPuck extends JComponent {
         }
         window.setLocation(onScreen(x, y));
         setToolTipText(kind == BRUSH
-                ? "Brush Puck - drag across: line weight, up and down: transparency, tap: Brushes. Drag the rim to move it."
+                ? "Brush Puck - drag across: size (line weight, or a Brush Lab brush's Size), up and down: transparency, tap: Brushes. Drag the rim to move it."
                 : "Color Puck - drag across: saturation, up and down: brightness, round the ring: hue, tap: colour picker.");
         MouseAdapter m = new MouseAdapter() {
 
@@ -111,6 +111,15 @@ public final class AlcPuck extends JComponent {
             }
         });
         t.start();
+    }
+
+    /** The current brush's own size slider (Brush Lab's Size), or null: Line Weight sizes it */
+    static AlcSubSlider sizeSlider() {
+        AlcPlugins p = Alchemy.plugins;
+        if (p == null || p.creates == null || p.currentCreate < 0 || p.currentCreate >= p.creates.length) {
+            return null;
+        }
+        return p.creates[p.currentCreate].sizeSlider();
     }
 
     /** Keep a saved position on some screen (a monitor may have been unplugged) */
@@ -185,7 +194,8 @@ public final class AlcPuck extends JComponent {
         }
         AlcCanvas cv = Alchemy.canvas;
         if (kind == BRUSH) {
-            startA = cv.getLineWidth();
+            AlcSubSlider size = sizeSlider();
+            startA = size != null ? size.getValue() : cv.getLineWidth();
             startB = cv.getAlpha();
         } else {
             float[] hsb = hsb();
@@ -217,17 +227,29 @@ public final class AlcPuck extends JComponent {
                     return;
                 }
                 if (kind == BRUSH) {
-                    // across: line weight (bigger steps as it grows), up and down: transparency
-                    float w = Math.max(1, Math.min(75, startA * (float) Math.pow(1.012, dx)));
-                    if (Math.round(w) != Math.round(cv.getLineWidth())) {
-                        cv.setLineWidth(Math.round(w));
-                        Alchemy.toolBar.refreshStroke();
+                    // across: size - the brush's own Size if it has one, else line weight (bigger steps as
+                    // it grows); up and down: transparency
+                    AlcSubSlider size = sizeSlider();
+                    String sized;
+                    if (size != null) {
+                        int v = Math.max(size.getMin(), Math.min(size.getMax(), Math.round(startA * (float) Math.pow(1.012, dx))));
+                        if (v != size.getValue()) {
+                            size.setValue(v);
+                        }
+                        sized = "Size " + size.getValue() + "%";
+                    } else {
+                        float w = Math.max(1, Math.min(75, startA * (float) Math.pow(1.012, dx)));
+                        if (Math.round(w) != Math.round(cv.getLineWidth())) {
+                            cv.setLineWidth(Math.round(w));
+                            Alchemy.toolBar.refreshStroke();
+                        }
+                        sized = "Weight " + Math.round(cv.getLineWidth());
                     }
                     int a = Math.max(0, Math.min(255, Math.round(startB - dy * 1.2f)));
                     if (a != cv.getAlpha()) {
                         cv.setAlpha(a);
                     }
-                    readout = "Weight " + Math.round(cv.getLineWidth()) + "   " + Math.round(cv.getAlpha() / 2.55f) + "%";
+                    readout = sized + "   " + Math.round(cv.getAlpha() / 2.55f) + "%";
                 } else {
                     float s = Math.max(0, Math.min(1, startA + dx / 220f));
                     float b = Math.max(0, Math.min(1, startB - dy / 220f));
@@ -266,7 +288,7 @@ public final class AlcPuck extends JComponent {
         hueNow = (float) ((a / (Math.PI * 2) + 1.25) % 1.0);   // red at the top, round clockwise
         float[] hsb = hsb();
         setColor(hueNow, Math.max(hsb[1], 0.05f), Math.max(hsb[2], 0.05f));
-        readout = "Hue " + Math.round(hueNow * 360) + "°";
+        readout = "Hue " + Math.round(hueNow * 360) + "\u00b0";
     }
 
     private static float[] hsb() {
@@ -332,7 +354,8 @@ public final class AlcPuck extends JComponent {
             g.setStroke(new BasicStroke(RIM - 3));
             g.draw(new Ellipse2D.Float(1 + RIM / 2f, 1 + RIM / 2f, s - 4 - RIM, s - 4 - RIM));
             // the brush as a dot: its size (to scale, up to the puck) and transparency
-            float w = Math.min(s - RIM * 2 - 14, Math.max(3, cv.getLineWidth()));
+            AlcSubSlider size = sizeSlider();
+            float w = Math.min(s - RIM * 2 - 14, Math.max(3, size != null ? size.getValue() / 6f : cv.getLineWidth()));
             Color col = cv.getColor();
             g.setColor(new Color(col.getRed(), col.getGreen(), col.getBlue(), Math.max(20, cv.getAlpha())));
             g.fill(new Ellipse2D.Float(c + 1 - w / 2, c + 1 - w / 2, w, w));
@@ -342,7 +365,7 @@ public final class AlcPuck extends JComponent {
                 g.setFont(getFont().deriveFont(Font.PLAIN, 9f));
                 FontMetrics fm = g.getFontMetrics();
                 if (fm.stringWidth(name) > s - RIM * 2 - 6) {
-                    name = name.substring(0, Math.min(name.length(), 10)) + "…";
+                    name = name.substring(0, Math.min(name.length(), 10)) + "\u2026";
                 }
                 g.setColor(AlcTheme.text());
                 g.drawString(name, c + 1 - fm.stringWidth(name) / 2f, s - RIM - 8);
