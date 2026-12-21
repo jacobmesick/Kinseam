@@ -30,6 +30,8 @@ public final class AlcRecipes {
     private static final List<Runnable> LISTENERS = new CopyOnWriteArrayList<Runnable>();
     private static String current = "Ribbon";
     private static AlcRecipe working;
+    /** the variation the brush in use draws ("" for its base) */
+    private static String variation = "";
 
     static {
         BUILT_IN.put("Ribbon", "name = Ribbon\npath.taper = 30\npath.smooth = 20\n"
@@ -223,6 +225,7 @@ public final class AlcRecipes {
     public static void setCurrent(String name) {
         if (name != null && !name.equals(current) && names().contains(name)) {
             current = name;
+            variation = "";
             if (working != null && !working.name.equals(name)) {
                 working = null;
             }
@@ -236,7 +239,7 @@ public final class AlcRecipes {
         changed();
     }
 
-    /** What a new stroke draws with: the Lab's unsaved copy if it has one, else the saved recipe */
+    /** What a new stroke draws with: the Lab's unsaved copy if it has one, else the saved recipe in its variation */
     public static AlcRecipe forDrawing() {
         if (working != null && working.name.equals(current)) {
             return working.copy();
@@ -244,9 +247,43 @@ public final class AlcRecipes {
         AlcRecipe r = get(current);
         if (r == null) {
             current = names().get(0);
+            variation = "";
             r = get(current);
         }
-        return r;
+        return r.resolve(variation());
+    }
+
+    /** The variation the brush in use draws ("" for its base; a variation since deleted is the base) */
+    public static String variation() {
+        if (variation.length() > 0) {
+            AlcRecipe r = get(current);
+            if (r == null || r.variation(variation) == null) {
+                variation = "";
+            }
+        }
+        return variation;
+    }
+
+    /** Draw the brush in use in this variation (Base, "", null or one it doesn't have: its base) */
+    public static void setVariation(String name) {
+        AlcRecipe r = get(current);
+        String v = name == null || r == null || r.variation(name) == null ? "" : name;
+        if (!v.equals(variation)) {
+            variation = v;
+            changed();
+        }
+    }
+
+    /** A brush's variations by name, in order */
+    public static List<String> variationNames(String brush) {
+        List<String> out = new ArrayList<String>();
+        AlcRecipe r = brush == null ? null : get(brush);
+        if (r != null) {
+            for (AlcRecipe.Variation v : r.variations) {
+                out.add(v.name);
+            }
+        }
+        return out;
     }
 
     /** The first recipe that comes with Kinseam */

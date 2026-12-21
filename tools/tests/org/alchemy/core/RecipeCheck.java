@@ -96,6 +96,27 @@ public class RecipeCheck {
         need(!"Stale".equals(AlcRecipes.current()) && AlcRecipes.forDrawing() != null && !"Stale".equals(AlcRecipes.forDrawing().name),
                 "deleting the recipe in use falls back to another");
 
+        // the variation in use
+        AlcRecipe vb = AlcRecipe.parse("name = Var Test\nlayer = ribbon\nL1.width = 30\nvariation = Thin\n[Thin] L1.width = 4\n");
+        AlcRecipes.save(vb);
+        AlcRecipes.setCurrent("Var Test");
+        need("".equals(AlcRecipes.variation()) && AlcRecipes.forDrawing().get("L1.width") == 30, "a brush starts on its base");
+        AlcRecipes.setVariation("Thin");
+        need("Thin".equals(AlcRecipes.variation()) && AlcRecipes.forDrawing().get("L1.width") == 4, "the variation draws");
+        need(AlcRecipes.variationNames("Var Test").equals(java.util.Arrays.asList("Thin")) && AlcRecipes.variationNames("Nope").isEmpty(), "variation names");
+        AlcRecipes.setVariation("Nope");
+        need("".equals(AlcRecipes.variation()), "an unknown variation is the base");
+        AlcRecipes.setVariation("Thin");
+        AlcRecipes.setCurrent("Ribbon");
+        AlcRecipes.setCurrent("Var Test");
+        need("".equals(AlcRecipes.variation()), "changing brush goes back to the base");
+        AlcRecipes.setVariation("Thin");
+        AlcRecipe gone = AlcRecipes.get("Var Test");
+        gone.deleteVariation("Thin");
+        AlcRecipes.save(gone);
+        need("".equals(AlcRecipes.variation()) && AlcRecipes.forDrawing().get("L1.width") == 30, "a deleted variation in use falls back to the base");
+        AlcRecipes.delete("Var Test");
+
         // Swath round: Tint, bar and square stamps, the Swath built-in
         AlcRecipe.Range tr = AlcRecipe.range("L1.tint");
         need(tr != null && tr.min == 0 && tr.max == 100 && tr.def == 0, "Tint is a 0..100 setting, default 0");
