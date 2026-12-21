@@ -73,8 +73,44 @@ public class AlcToolBarSubSection {
         return controls.toArray(new Component[controls.size()]);
     }
 
+    /**
+     * Kinseam Dashboard: a control with this client property set (to Boolean.TRUE) is one of the brush's live
+     * controls; the Properties panel shows those first, larger, above the rest.
+     */
+    public static final String DASHBOARD = "kinseam.dashboard";
+    /** the toolbar's slider size (the Dashboard's is larger) */
+    static final int TRACK_W = 75, TRACK_H = 15;
+    private boolean inPanel;
+    private final java.util.List<Runnable> placement = new java.util.ArrayList<Runnable>();
+
+    /** Kinseam: true while the Properties panel shows this section's controls (not the toolbar) */
+    public boolean isInPanel() {
+        return inPanel;
+    }
+
+    /** Kinseam: run when the controls move between the toolbar and the Properties panel */
+    public void onPlacement(Runnable r) {
+        placement.add(r);
+    }
+
+    void setInPanel(boolean on) {
+        if (on == inPanel) {
+            return;
+        }
+        inPanel = on;
+        for (Runnable r : placement) {
+            r.run();
+        }
+    }
+
     /** Take back any controls the Brushes panel was showing */
     void restoreControls() {
+        for (Component c : controls) {
+            if (c instanceof AlcSubSlider) {
+                ((AlcSubSlider) c).setTrackSize(TRACK_W, TRACK_H);
+            }
+        }
+        setInPanel(false);
         boolean moved = false;
         for (Component c : controls) {
             if (c.getParent() != contentPanel) {

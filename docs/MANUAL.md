@@ -320,7 +320,10 @@ If one has the same name as a brush that comes with Kinseam, the built-in brush 
 **Pins** put the settings you reach for on the toolbar. In the Brush Lab window, right-click a
 setting's name and choose **Pin to the toolbar** (up to 8). They show on the Brush Lab brush's
 toolbar as sliders named after the setting (*Width*, *L2 Size* when the brush has more than one
-layer): pins 1 to 4 always, 5 to 8 behind **More pins**. The pinned settings also show in a row
+layer): pins 1 to 4 always, 5 to 8 behind **More pins**. With the Properties panel open (on the
+right), the pins and the **Variation** list sit at its top in a gold-edged **Dashboard**, with
+larger sliders and all eight pins, above **All settings** (the rest of the brush's controls); a
+Brush Lab brush with no pins shows how to add one there. The pinned settings also show in a row
 under the Lab's top bar, where **<** and **>** reorder them and **x** unpins. Moving a pin changes
 the strokes you draw **next**; strokes already on the canvas keep their look (Reaction still moves
 every Live stroke). Pins are ordinary toolbar sliders, so MIDI learn, Modulation, presets, Scenes

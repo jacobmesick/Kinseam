@@ -449,13 +449,37 @@ final class AlcBrushPanel extends JDialog implements AlcConstants {
         }
         section = s;
         body.removeAll();
+        dashboard.removeAll();
         if (s != null && isOpen()) {
+            s.setInPanel(true);   // (the brush shows all its pins here, and its hint)
             GridBagConstraints g = new GridBagConstraints();
             g.gridx = 0;
             g.anchor = GridBagConstraints.WEST;
             g.weightx = 1;
             g.insets = new Insets(3, 0, 3, 0);
+            List<Component> rest = new ArrayList<Component>();
             for (Component c : s.getControls()) {
+                if (isDashboard(c)) {
+                    if (c instanceof AlcSubSlider) {
+                        ((AlcSubSlider) c).setTrackSize(DASH_W, DASH_H);
+                    }
+                    dashboard.add(c, g);
+                } else {
+                    rest.add(c);
+                }
+            }
+            if (dashboard.getComponentCount() > 0) {
+                // the brush's live controls first, larger, in a gold-edged box; everything else under All settings
+                GridBagConstraints f = new GridBagConstraints();
+                f.gridx = 0;
+                f.weightx = 1;
+                f.fill = GridBagConstraints.HORIZONTAL;
+                f.insets = new Insets(0, 0, 8, 0);
+                body.add(dashBox, f);
+                f.insets = new Insets(0, 0, 2, 0);
+                body.add(allSettings, f);
+            }
+            for (Component c : rest) {
                 body.add(c, g);
             }
             g.weighty = 1;
@@ -473,6 +497,78 @@ final class AlcBrushPanel extends JDialog implements AlcConstants {
         preview.show(current());
         body.revalidate();
         body.repaint();
+    }
+
+    /** the Dashboard's slider size (the toolbar's is 75 x 15) */
+    static final int DASH_W = 120, DASH_H = 20;
+    /** the brush's live controls (its pins, its Variation list) at the top of Properties */
+    private final JPanel dashboard = new JPanel(new GridBagLayout());
+    private final JPanel dashBox = dashBox(dashboard);
+    private final JLabel allSettings = sectionLabel("ALL SETTINGS", null);
+
+    private static boolean isDashboard(Component c) {
+        return c instanceof JComponent && Boolean.TRUE.equals(((JComponent) c).getClientProperty(AlcToolBarSubSection.DASHBOARD));
+    }
+
+    private static JLabel sectionLabel(String text, Color colour) {
+        JLabel l = new JLabel(text);
+        l.setFont(FONT_SMALL_BOLD);
+        l.setForeground(colour != null ? colour : AlcTheme.textDim());
+        return l;
+    }
+
+    private static JPanel dashBox(JPanel content) {
+        JPanel box = new JPanel(new BorderLayout());
+        box.setOpaque(false);
+        box.setBorder(javax.swing.BorderFactory.createCompoundBorder(
+                javax.swing.BorderFactory.createMatteBorder(0, 3, 0, 0, AlcTheme.accent()),
+                new EmptyBorder(2, 8, 4, 0)));
+        JLabel t = sectionLabel("DASHBOARD", AlcTheme.accent());
+        t.setToolTipText("This brush's pinned settings: they change the strokes you draw next (pin more in the Brush Lab: right-click a setting > Pin to the toolbar)");
+        t.setBorder(new EmptyBorder(0, 0, 3, 0));
+        box.add(t, BorderLayout.NORTH);
+        content.setOpaque(false);
+        box.add(content, BorderLayout.CENTER);
+        return box;
+    }
+
+    /** Kinseam MCP: what Properties shows now - the Dashboard's controls and the rest (each: label, kind, width) */
+    java.util.Map<String, Object> layoutReport() {
+        List<Object> d = new ArrayList<Object>(), r = new ArrayList<Object>();
+        if (section != null && isOpen()) {
+            for (Component c : section.getControls()) {
+                if (c.isVisible() && c.getParent() != null) {
+                    (c.getParent() == dashboard ? d : r).add(describe(c));
+                }
+            }
+        }
+        java.util.Map<String, Object> m = new java.util.LinkedHashMap<String, Object>();
+        m.put("dashboard", d);
+        m.put("settings", r);
+        return m;
+    }
+
+    private static Object describe(Component c) {
+        String label, kind;
+        int w = 0;
+        if (c instanceof AlcSubSlider) {
+            label = ((AlcSubSlider) c).getLabel();
+            kind = "slider";
+            w = ((AlcSubSlider) c).getTrackWidth();
+        } else if (c instanceof AlcSubComboBox) {
+            label = ((AlcSubComboBox) c).getLabel();
+            kind = "list";
+        } else if (c instanceof JLabel) {
+            label = ((JLabel) c).getText();
+            kind = "hint";
+        } else if (c instanceof javax.swing.AbstractButton) {
+            label = ((javax.swing.AbstractButton) c).getText();
+            kind = "button";
+        } else {
+            label = c.getName();
+            kind = "other";
+        }
+        return org.alchemy.mcp.Json.obj("label", label, "kind", kind, "width", w);
     }
 
     /** The modules this panel lists (the artist's recipe brushes follow them) */

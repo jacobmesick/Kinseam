@@ -156,7 +156,7 @@ computer can connect. The installer sets it up for Claude Desktop. See [MCP.md](
     gradient across it for the along and across colour rules; lines, dots and stamps are laid in rows
     (**Rows** apart, at the **Fill angle**) and trimmed exactly at the edge. Fills are vector shapes and
     one Undo step. **Steps** (6-32) sets how many colour steps gradients get. **Pins** put up to 8 of a
-    brush's settings on the toolbar (they change the next strokes), and **variations** keep named versions
+    brush's settings on the toolbar and at the top of the Properties panel, the **Dashboard** (they change the next strokes), and **variations** keep named versions
     of one brush (an *Up tempo* and a *Smooth jazz*) that you switch from the toolbar, the brush list, a
     MIDI pad, a Scene or a Song; **Hold** (Shift+H) keeps the brush while Scenes and Songs play, and a
     brush change never cuts a stroke (Recipe, Variation, Size, Reaction, Pin 1-8, Fill, Fill angle, Rows,

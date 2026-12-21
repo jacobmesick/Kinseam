@@ -76,6 +76,8 @@ public class BrushLab extends AlcModule implements AlcConstants {
     private AlcSubComboBox variationBox;
     private final AlcSubSlider[] pinSliders = new AlcSubSlider[AlcRecipe.MAX_PINS];
     private AlcSubToggleButton morePins;
+    /** the Dashboard's hint for a brush with no pins */
+    private javax.swing.JLabel noPins;
     private AlcSubSlider reactionSlider, angleSlider, rowsSlider, gapSlider, stepsSlider;
     private AlcSubToggleButton outlineButton;
     /** the settings the pins show now, and the ones moved by hand (they go to the next strokes) */
@@ -387,6 +389,7 @@ public class BrushLab extends AlcModule implements AlcConstants {
                 }
             }
         });
+        variationBox.putClientProperty(AlcToolBarSubSection.DASHBOARD, Boolean.TRUE);
         subToolBarSection.add(variationBox);
         final AlcSubSlider si = new AlcSubSlider("Size", 10, 300, sizePct);
         sizeSlider = si;
@@ -436,8 +439,23 @@ public class BrushLab extends AlcModule implements AlcConstants {
                 }
             });
             pinSliders[i] = ps;
+            ps.putClientProperty(AlcToolBarSubSection.DASHBOARD, Boolean.TRUE);
             subToolBarSection.add(ps);
         }
+        // the Dashboard of a brush with no pins (shown only in the Properties panel)
+        noPins = new javax.swing.JLabel("<html>No pins yet. In the Brush Lab, right-click a setting &gt; Pin to the toolbar</html>");
+        noPins.setFont(FONT_SMALL);
+        noPins.setForeground(AlcTheme.textDim());
+        noPins.setPreferredSize(new java.awt.Dimension(170, 30));
+        noPins.putClientProperty(AlcToolBarSubSection.DASHBOARD, Boolean.TRUE);
+        noPins.setVisible(false);
+        subToolBarSection.add(noPins);
+        subToolBarSection.onPlacement(new Runnable() {
+
+            public void run() {
+                showPins();
+            }
+        });
         final AlcSubComboBox fi = new AlcSubComboBox("Fill");
         fillBox = fi;
         for (String f : FILLS) {
@@ -562,13 +580,15 @@ public class BrushLab extends AlcModule implements AlcConstants {
         }
     }
 
-    /** Pins 1-4 always (as many as the brush has), 5-8 while More pins is on */
+    /** On the toolbar: pins 1-4 always (as many as the brush has), 5-8 while More pins is on. On the Dashboard: all */
     private void showPins() {
         int n = pinKeys.size();
+        boolean panel = subToolBarSection.isInPanel();
         for (int i = 0; i < pinSliders.length; i++) {
-            pinSliders[i].setVisible(i < n && (i < 4 || morePins.isSelected()));
+            pinSliders[i].setVisible(i < n && (i < 4 || panel || morePins.isSelected()));
         }
-        morePins.setVisible(n > 4);
+        morePins.setVisible(n > 4 && !panel);
+        noPins.setVisible(n == 0 && panel);
         subToolBarSection.refit();
     }
 

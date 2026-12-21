@@ -39,6 +39,16 @@ public class AlcSubSlider extends JPanel implements AlcConstants {
         label.setText(text);
     }
 
+    /** Kinseam: the track's size (75 x 15 on the toolbar; the Dashboard draws pins larger) */
+    public void setTrackSize(int w, int h) {
+        slider.setTrack(w, h);
+    }
+
+    /** Kinseam: the track's width */
+    public int getTrackWidth() {
+        return slider.width;
+    }
+
     /** Kinseam: the name shown beside the slider */
     public String getLabel() {
         return label.getText();

@@ -2254,7 +2254,9 @@ public final class AlcControl {
             } else {
                 bp.close();
             }
-            return Json.obj("panel", "brushes", "place", placeOf(bp.isInside(), bp.isOpen(), AlcWindow.rightBay));
+            Map<String, Object> o = Json.obj("panel", "brushes", "place", placeOf(bp.isInside(), bp.isOpen(), AlcWindow.rightBay));
+            o.putAll(bp.layoutReport());
+            return o;
         } else if (panel.equals("audio") || panel.equals("brush_list")) {
             // Kinseam: the left dock's two tabs
             String tab = panel.equals("audio") ? AlcAudioDock.AUDIO : AlcAudioDock.BRUSHES;
