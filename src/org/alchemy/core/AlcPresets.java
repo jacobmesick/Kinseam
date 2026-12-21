@@ -58,7 +58,7 @@ public final class AlcPresets {
         AlcRenames.migrate();
     }
 
-    private static String safe(String s) {
+    static String safe(String s) {
         String t = s.replace('/', '-').trim();
         return t.length() > 70 ? t.substring(0, 70) : t;
     }
@@ -128,6 +128,30 @@ public final class AlcPresets {
         }
         changed();
         return true;
+    }
+
+    /** A preset's saved slider and toggle values by control name (sliders as whole numbers, toggles "true"/"false"); empty if there's no such preset */
+    static java.util.Map<String, String> values(AlcModule m, String preset) {
+        return values(m.getName(), preset);
+    }
+
+    static java.util.Map<String, String> values(String module, String preset) {
+        java.util.Map<String, String> out = new java.util.LinkedHashMap<String, String>();
+        try {
+            Preferences brush = ROOT.node(safe(module));
+            if (!brush.nodeExists(safe(preset))) {
+                return out;
+            }
+            Preferences node = brush.node(safe(preset));
+            for (String k : node.keys()) {
+                if (k.startsWith("s:") || k.startsWith("t:")) {
+                    out.put(k.substring(2), node.get(k, ""));
+                }
+            }
+        } catch (Exception ex) {
+            // no preferences: no values
+        }
+        return out;
     }
 
     static String[] names(AlcModule m) {

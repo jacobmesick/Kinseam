@@ -29,6 +29,7 @@ import java.awt.image.BufferedImage;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -94,6 +95,8 @@ final class AlcBrushList extends JPanel implements AlcConstants {
         final String name, kind;
         final boolean mine;
         final String[] presets;
+        /** a Brush Lab brush's variations, by name */
+        String[] variations = new String[0];
         /** the brush to select (null in tests) */
         AlcBrushEntries.Entry entry;
 
@@ -105,7 +108,9 @@ final class AlcBrushList extends JPanel implements AlcConstants {
         }
     }
 
-    static final int BRUSH = 0, PRESET = 1, SAVE = 2, HEADER = 3;
+    static final int BRUSH = 0, PRESET = 1, SAVE = 2, HEADER = 3, VARIATION = 4;
+    /** a MIDI pad's key for a variation: this, then "brush/variation" */
+    static final String VARIATION_PREFIX = "variation:";
 
     /** one row */
     static final class Item {
@@ -132,6 +137,8 @@ final class AlcBrushList extends JPanel implements AlcConstants {
                     return "preset " + brush.name + "/" + preset;
                 case SAVE:
                     return "save " + brush.name;
+                case VARIATION:
+                    return "variation " + brush.name + "/" + preset + (current ? " current" : "");
                 default:
                     return "header " + MINE_HEADING;
             }
@@ -145,6 +152,11 @@ final class AlcBrushList extends JPanel implements AlcConstants {
      * The brush in use and any opened by hand show their presets and Save as preset.
      */
     static List<Item> build(List<Brush> brushes, String query, String chip, String current, Set<String> opened) {
+        return build(brushes, query, chip, current, opened, "");
+    }
+
+    /** ... with the brush in use drawing this variation ("" its base): its row current */
+    static List<Item> build(List<Brush> brushes, String query, String chip, String current, Set<String> opened, String variation) {
         String q = query == null ? "" : query.trim().toLowerCase(Locale.ROOT);
         List<Item> theirs = new ArrayList<Item>(), mine = new ArrayList<Item>();
         for (Brush b : brushes) {
@@ -161,12 +173,21 @@ final class AlcBrushList extends JPanel implements AlcConstants {
                         hits.add(p);
                     }
                 }
+                List<String> vhits = new ArrayList<String>();
+                for (String v : b.variations) {
+                    if (v.toLowerCase(Locale.ROOT).contains(q)) {
+                        vhits.add(v);
+                    }
+                }
                 if (byName) {
                     to.add(new Item(BRUSH, b, null, false, isCurrent));
-                } else if (!hits.isEmpty()) {
+                } else if (!hits.isEmpty() || !vhits.isEmpty()) {
                     to.add(new Item(BRUSH, b, null, true, isCurrent));
                     for (String p : hits) {
                         to.add(new Item(PRESET, b, p, false, false));
+                    }
+                    for (String v : vhits) {
+                        to.add(new Item(VARIATION, b, v, false, isCurrent && v.equals(variation)));
                     }
                 }
                 continue;
@@ -176,6 +197,9 @@ final class AlcBrushList extends JPanel implements AlcConstants {
             if (open) {
                 for (String p : b.presets) {
                     to.add(new Item(PRESET, b, p, false, false));
+                }
+                for (String v : b.variations) {
+                    to.add(new Item(VARIATION, b, v, false, isCurrent && v.equals(variation)));
                 }
                 to.add(new Item(SAVE, b, null, false, false));
             }
@@ -374,6 +398,9 @@ final class AlcBrushList extends JPanel implements AlcConstants {
             }
             Brush b = new Brush(e.name(), e.isRecipe() ? "Mine" : kind(e.module.getName()), e.isRecipe(), presets);
             b.entry = e;
+            if (e.isRecipe()) {
+                b.variations = AlcRecipes.variationNames(e.recipe).toArray(new String[0]);
+            }
             out.add(b);
         }
         return out;
@@ -383,7 +410,7 @@ final class AlcBrushList extends JPanel implements AlcConstants {
     void refresh() {
         AlcBrushEntries.Entry cur = AlcBrushEntries.current();
         String current = cur == null ? null : cur.name();
-        items = build(brushes(), search.getText(), chip, current, opened);
+        items = build(brushes(), search.getText(), chip, current, opened, cur != null && cur.isRecipe() ? AlcRecipes.variation() : "");
         rows.revalidate();
         rows.repaint();
         askStills();
@@ -556,9 +583,238 @@ final class AlcBrushList extends JPanel implements AlcConstants {
             }
             AlcPresets.load(b.entry.module, i.preset);
             refresh();
+        } else if (i.type == VARIATION) {
+            chooseVariation(b, i.preset);
+            refresh();
         } else if (i.type == SAVE) {
-            saveAs(b);
+            if (b.mine) {
+                saveAsVariation(b, null);
+            } else {
+                saveAs(b);
+            }
         }
+    }
+
+    // ---------------------------------------------------------------- variations
+
+    /** the recipe a Brush Lab brush draws */
+    private static String recipeOf(Brush b) {
+        return b.entry != null && b.entry.recipe != null ? b.entry.recipe : b.name;
+    }
+
+    /** a MIDI pad's key for a brush's variation */
+    static String variationKey(String brush, String variation) {
+        return VARIATION_PREFIX + brush + "/" + variation;
+    }
+
+    /** draw this brush in this variation (picking the brush first if it isn't in use) */
+    static void chooseVariation(Brush b, String name) {
+        if (b.entry != null && !isCurrent(b)) {
+            AlcBrushEntries.select(b.entry);
+        }
+        AlcRecipes.setCurrent(recipeOf(b));
+        AlcRecipes.setVariation(name);
+    }
+
+    /** a MIDI pad: "brush/variation" - picks the brush if needed, then the variation */
+    static void variationFromKey(String key) {
+        int slash = key.indexOf('/');
+        if (slash < 0) {
+            return;
+        }
+        AlcBrushEntries.Entry e = AlcBrushEntries.find(key.substring(0, slash));
+        if (e == null || !e.isRecipe()) {
+            return;
+        }
+        Brush b = new Brush(e.name(), "Mine", true, null);
+        b.entry = e;
+        chooseVariation(b, key.substring(slash + 1));
+    }
+
+    /** the toolbar controls whose values a variation keeps, by title, and the key each keeps them under */
+    private static final String[][] TOOLBAR_TITLES = {{"Size", "size"}, {"Reaction", "reaction"}, {"Steps", "steps"}, {"Fill angle", "angle"},
+        {"Rows", "rows"}, {"Gap", "gap"}, {"Outline", "outline"}};
+
+    private static float number(String v) {
+        if (v == null) {
+            return Float.NaN;
+        }
+        if ("true".equalsIgnoreCase(v.trim())) {
+            return 1;
+        }
+        if ("false".equalsIgnoreCase(v.trim())) {
+            return 0;
+        }
+        try {
+            return Float.parseFloat(v.trim());
+        } catch (NumberFormatException ex) {
+            return Float.NaN;
+        }
+    }
+
+    /**
+     * What toolbar controls (by title: Size, Pin 1...; toggles 1/0 or true/false) add to a variation of
+     * this recipe: every toolbar value, and each pin moved away from the recipe's value.
+     */
+    static Map<String, String> liveOver(AlcRecipe drawn, Map<String, String> controls) {
+        Map<String, String> out = new LinkedHashMap<String, String>();
+        for (String[] t : TOOLBAR_TITLES) {
+            float v = number(controls.get(t[0]));
+            if (!Float.isNaN(v)) {
+                out.put("toolbar." + t[1], AlcRecipe.num(AlcRecipe.toolbarClamp(t[1], v)));
+            }
+        }
+        for (int i = 0; i < drawn.pins.size(); i++) {
+            String k = drawn.pins.get(i);
+            AlcRecipe.Range g = AlcRecipe.range(k);
+            float v = number(controls.get("Pin " + (i + 1)));
+            if (g != null && !Float.isNaN(v) && Math.round(v) != AlcLab.toPin(g, drawn.get(k))) {
+                out.put(k, AlcRecipe.num(AlcLab.fromPin(g, Math.round(v))));
+            }
+        }
+        return out;
+    }
+
+    /** the Brush Lab toolbar's values by title (a modulated slider: its home) */
+    static Map<String, String> controls(AlcModule m) {
+        Map<String, String> out = new LinkedHashMap<String, String>();
+        AlcToolBarSubSection sec = m == null ? null : AlcToolBarSubSection.forModule(m);
+        if (sec == null) {
+            return out;
+        }
+        for (java.awt.Component c : sec.getControls()) {
+            String n = AlcMidiMap.name(c);
+            if (n == null) {
+                continue;
+            }
+            if (c instanceof AlcSubSlider) {
+                out.put(n, String.valueOf(AlcModulation.get().homeValue(m.getName() + "/" + n, (AlcSubSlider) c)));
+            } else if (c instanceof javax.swing.JToggleButton) {
+                out.put(n, ((javax.swing.JToggleButton) c).isSelected() ? "1" : "0");
+            }
+        }
+        return out;
+    }
+
+    /**
+     * Keep the brush as it draws now as a variation: what the variation in use changes, the toolbar's
+     * values and any pin moved by hand. The brush in use then draws it. The name kept, or null if
+     * the name can't be one or the brush couldn't be saved.
+     */
+    static String saveVariation(String brush, String name, Map<String, String> controls) {
+        AlcRecipe r = AlcRecipes.get(brush);
+        String n = AlcRecipe.cleanVariationName(name);
+        if (r == null || n == null) {
+            return null;
+        }
+        boolean inUse = brush.equals(AlcRecipes.current());
+        String from = inUse ? AlcRecipes.variation() : "";
+        Map<String, String> over = new LinkedHashMap<String, String>();
+        AlcRecipe.Variation fv = r.variation(from);
+        if (fv != null) {
+            over.putAll(fv.over);
+        }
+        over.putAll(liveOver(r.resolve(from), controls));
+        if (!r.putVariation(n, over)) {
+            return null;
+        }
+        try {
+            AlcRecipes.save(r);
+        } catch (java.io.IOException ex) {
+            return null;
+        }
+        if (inUse) {
+            AlcRecipes.setVariation(n);
+        }
+        return n;
+    }
+
+    /**
+     * Each of a Lab brush's presets (kept by the module of that name) becomes a variation of the
+     * same name holding its toolbar values; pads move from the preset to the variation; the presets
+     * stay. How many were turned.
+     */
+    static int presetsToVariations(String brush, String module, List<String> presets) {
+        AlcRecipe r = AlcRecipes.get(brush);
+        if (r == null) {
+            return 0;
+        }
+        AlcRecipe base = r.resolve("");
+        Map<String, String> turned = new LinkedHashMap<String, String>();
+        for (String p : presets) {
+            String n = AlcRecipe.cleanVariationName(p);
+            if (n != null && r.putVariation(n, liveOver(base, AlcPresets.values(module, p)))) {
+                turned.put(p, n);
+            }
+        }
+        if (turned.isEmpty()) {
+            return 0;
+        }
+        try {
+            AlcRecipes.save(r);
+        } catch (java.io.IOException ex) {
+            return 0;
+        }
+        for (Map.Entry<String, String> t : turned.entrySet()) {
+            AlcMidiMap.get().move(AlcPresets.MIDI_PREFIX + AlcPresets.safe(module) + "/" + AlcPresets.safe(t.getKey()),
+                    variationKey(brush, t.getValue()));
+        }
+        return turned.size();
+    }
+
+    /** rename a brush's variation, its pad with it; false if the name can't be one or is taken */
+    static boolean renameVariation(String brush, String from, String to) {
+        AlcRecipe r = AlcRecipes.get(brush);
+        String n = AlcRecipe.cleanVariationName(to);
+        boolean inUse = brush.equals(AlcRecipes.current()) && from.equals(AlcRecipes.variation());
+        if (r == null || n == null || !r.renameVariation(from, n)) {
+            return false;
+        }
+        try {
+            AlcRecipes.save(r);
+        } catch (java.io.IOException ex) {
+            return false;
+        }
+        AlcMidiMap.get().move(variationKey(brush, from), variationKey(brush, n));
+        if (inUse) {
+            AlcRecipes.setVariation(n);
+        }
+        return true;
+    }
+
+    /** delete a brush's variation and its pad (the brush in use drawing it goes back to its base) */
+    static boolean deleteVariation(String brush, String name) {
+        AlcRecipe r = AlcRecipes.get(brush);
+        if (r == null || !r.deleteVariation(name)) {
+            return false;
+        }
+        try {
+            AlcRecipes.save(r);
+        } catch (java.io.IOException ex) {
+            return false;
+        }
+        AlcMidiMap.get().unbind(variationKey(brush, name));
+        return true;
+    }
+
+    private void saveAsVariation(Brush b, String name) {
+        if (name == null) {
+            Object n = JOptionPane.showInputDialog(Alchemy.window, "Name for this " + b.name + " variation:", "Save as variation",
+                    JOptionPane.PLAIN_MESSAGE);
+            if (n == null || n.toString().trim().length() == 0) {
+                return;
+            }
+            name = n.toString();
+        }
+        if (!isCurrent(b)) {
+            chooseVariation(b, "");
+        }
+        if (saveVariation(recipeOf(b), name, controls(b.entry.module)) == null) {
+            JOptionPane.showMessageDialog(Alchemy.window, "Couldn't keep it as " + name.trim()
+                    + " (1 to 40 characters, not Base, none of [ ] = # ;).", "Save as variation", JOptionPane.PLAIN_MESSAGE);
+        }
+        opened.add(b.name);
+        refresh();
     }
 
     private void saveAs(Brush b) {
@@ -627,13 +883,74 @@ final class AlcBrushList extends JPanel implements AlcConstants {
                     }
                 }
             }));
-        } else {
-            pop.add(item("Save as preset...", new Runnable() {
+        } else if (i.type == VARIATION) {
+            final String brush = recipeOf(b);
+            pop.add(item("Load", new Runnable() {
 
                 public void run() {
-                    saveAs(b);
+                    click(i, 99);
                 }
             }));
+            pop.add(item("Rename...", new Runnable() {
+
+                public void run() {
+                    Object to = JOptionPane.showInputDialog(Alchemy.window, "New name for " + i.preset + ":", "Rename variation",
+                            JOptionPane.PLAIN_MESSAGE, null, null, i.preset);
+                    if (to != null && !to.toString().trim().equals(i.preset) && !renameVariation(brush, i.preset, to.toString())) {
+                        JOptionPane.showMessageDialog(Alchemy.window, "Couldn't rename it to " + to.toString().trim()
+                                + " (the name is taken, empty, Base, or has [ ] = # ;).", "Rename variation", JOptionPane.PLAIN_MESSAGE);
+                    }
+                    refresh();
+                }
+            }));
+            pop.add(item("Save current settings here", new Runnable() {
+
+                public void run() {
+                    saveAsVariation(b, i.preset);
+                }
+            }));
+            pop.add(item("Learn MIDI pad...", new Runnable() {
+
+                public void run() {
+                    AlcMidiMap.get().learn(variationKey(brush, i.preset), rows);
+                }
+            }));
+            pop.addSeparator();
+            pop.add(item("Delete", new Runnable() {
+
+                public void run() {
+                    if (JOptionPane.showConfirmDialog(Alchemy.window, "Delete the variation " + i.preset + "?", "Delete variation",
+                            JOptionPane.OK_CANCEL_OPTION) == JOptionPane.OK_OPTION) {
+                        deleteVariation(brush, i.preset);
+                        refresh();
+                    }
+                }
+            }));
+        } else {
+            pop.add(item(b.mine ? "Save as variation..." : "Save as preset...", new Runnable() {
+
+                public void run() {
+                    if (b.mine) {
+                        saveAsVariation(b, null);
+                    } else {
+                        saveAs(b);
+                    }
+                }
+            }));
+            if (b.mine && b.presets.length > 0) {
+                pop.add(item("Turn presets into variations", new Runnable() {
+
+                    public void run() {
+                        if (JOptionPane.showConfirmDialog(Alchemy.window, "Make a variation of " + b.name + " from each of its "
+                                + b.presets.length + " presets?\nEach keeps the preset's name and toolbar values, and MIDI pads move to it. "
+                                + "The presets stay.", "Turn presets into variations", JOptionPane.OK_CANCEL_OPTION) == JOptionPane.OK_OPTION) {
+                            presetsToVariations(recipeOf(b), m.getName(), Arrays.asList(b.presets));
+                            opened.add(b.name);
+                            refresh();
+                        }
+                    }
+                }));
+            }
             pop.add(item("Edit in the Brush Lab...", new Runnable() {
 
                 public void run() {
@@ -763,8 +1080,12 @@ final class AlcBrushList extends JPanel implements AlcConstants {
             if (i.type == PRESET) {
                 return "Click: load " + i.preset + ". Right-click: rename, delete, MIDI pad";
             }
+            if (i.type == VARIATION) {
+                return "Click: draw " + i.preset + ". Right-click: rename, save here, delete, MIDI pad";
+            }
             if (i.type == SAVE) {
-                return "Keep this brush's settings and wires under a name";
+                return i.brush.mine ? "Keep how this brush draws now (toolbar, pins, variation) as a variation"
+                        : "Keep this brush's settings and wires under a name";
             }
             String about = i.brush.entry != null && !i.brush.mine && i.brush.entry.module.getDescription() != null
                     ? i.brush.entry.module.getDescription() : i.brush.mine ? "Your Brush Lab brush" : "";
@@ -852,7 +1173,7 @@ final class AlcBrushList extends JPanel implements AlcConstants {
                 int mid = y + h / 2;
                 if (i.type == BRUSH) {
                     Brush b = i.brush;
-                    if (b.presets.length > 0 || i.open) {
+                    if (b.presets.length + b.variations.length > 0 || i.open) {
                         g.setColor(dim);
                         GeneralPath tri = new GeneralPath();
                         if (i.open) {
@@ -880,7 +1201,8 @@ final class AlcBrushList extends JPanel implements AlcConstants {
                     }
                     g.setFont(i.current ? bold : name);
                     g.setColor(i.current ? gold : text);
-                    String count = b.presets.length > 0 ? String.valueOf(b.presets.length) : "";
+                    int kept = b.presets.length + b.variations.length;
+                    String count = kept > 0 ? String.valueOf(kept) : "";
                     int cw = count.length() > 0 ? g.getFontMetrics(small).stringWidth(count) + 14 : 6;
                     g.drawString(fit(g, b.name, w - tx - cw), tx, mid + 4);
                     if (count.length() > 0) {
@@ -891,8 +1213,25 @@ final class AlcBrushList extends JPanel implements AlcConstants {
                 } else {
                     boolean loaded = i.type == PRESET && i.brush.entry != null && isCurrent(i.brush)
                             && i.preset.equals(AlcPresets.lastLoaded(i.brush.entry.module));
+                    if (i.type == VARIATION) {
+                        loaded = i.current;
+                    }
                     Ellipse2D dot = new Ellipse2D.Float(52, mid - 4, 8, 8);
-                    if (loaded) {
+                    GeneralPath diamond = new GeneralPath();
+                    diamond.moveTo(56, mid - 5);
+                    diamond.lineTo(61, mid);
+                    diamond.lineTo(56, mid + 5);
+                    diamond.lineTo(51, mid);
+                    diamond.closePath();
+                    if (i.type == VARIATION) {
+                        g.setColor(loaded ? gold : dim);
+                        g.setStroke(new BasicStroke(1.2f));
+                        if (loaded) {
+                            g.fill(diamond);
+                        } else {
+                            g.draw(diamond);
+                        }
+                    } else if (loaded) {
                         g.setColor(gold);
                         g.fill(dot);
                     } else if (i.type == PRESET) {
@@ -902,7 +1241,7 @@ final class AlcBrushList extends JPanel implements AlcConstants {
                     }
                     g.setFont(i.type == SAVE ? small.deriveFont(Font.ITALIC) : small.deriveFont(11.5f));
                     g.setColor(loaded ? gold : i.type == SAVE ? dim : text);
-                    String t = i.type == SAVE ? "+ Save as preset..." : i.preset;
+                    String t = i.type == SAVE ? (i.brush.mine ? "+ Save as variation..." : "+ Save as preset...") : i.preset;
                     g.drawString(fit(g, t, w - 74), i.type == SAVE ? 52 : 68, mid + 4);
                 }
                 y += h;

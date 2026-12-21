@@ -375,6 +375,18 @@ public final class AlcMidiMap {
         AlcMidi.get().use();
     }
 
+    /** Kinseam: give a pad's mapping to another key (same knob, channel and controller); nothing if it had none */
+    public void move(String from, String to) {
+        Integer id = bindings.get(from);
+        if (id == null || from.equals(to)) {
+            return;
+        }
+        Object[] src = getSource(from);
+        unbind(from);
+        refreshTips(from);
+        bind(to, id, (Integer) src[0], (String) src[1]);
+    }
+
     public void unbind(String key) {
         bindings.remove(key);
         prefs.remove(key);
@@ -461,6 +473,12 @@ public final class AlcMidiMap {
                     } else {
                         AlcClips.fromMidi(key.substring(AlcClips.MIDI_PREFIX.length()));
                     }
+                }
+                continue;
+            }
+            if (key.startsWith(AlcBrushList.VARIATION_PREFIX)) {
+                if (value > 0 && prev == 0 || id < AlcMidi.CC && value > 0) {
+                    AlcBrushList.variationFromKey(key.substring(AlcBrushList.VARIATION_PREFIX.length()));
                 }
                 continue;
             }

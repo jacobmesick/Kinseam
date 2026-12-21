@@ -535,18 +535,22 @@ public final class AlcBrushLabWindow extends JDialog {
     void renameVariation(String to) {
         AlcRecipe b = base();
         String n = AlcRecipe.cleanVariationName(to);
-        if (n == null || !b.renameVariation(variation, n)) {
+        String from = variation;
+        if (n == null || !b.renameVariation(from, n)) {
             message("Couldn't rename it to " + to + " (the name is taken, empty, Base, or has [ ] = # ;).");
             return;
         }
         if (keep(b)) {
+            AlcMidiMap.get().move(AlcBrushList.variationKey(b.name, from), AlcBrushList.variationKey(b.name, n));
             chooseVariation(n);
         }
     }
 
     void deleteVariation() {
         AlcRecipe b = base();
-        if (b.deleteVariation(variation) && keep(b)) {
+        String gone = variation;
+        if (b.deleteVariation(gone) && keep(b)) {
+            AlcMidiMap.get().unbind(AlcBrushList.variationKey(b.name, gone));
             chooseVariation("Base");
         }
     }
