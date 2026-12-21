@@ -178,7 +178,7 @@ public class AlcToolBarSubSection {
 
                     public void actionPerformed(ActionEvent e) {
                         if (Alchemy.toolBar instanceof AlcToolBar) {
-                            ((AlcToolBar) Alchemy.toolBar).audioDock().open();
+                            ((AlcToolBar) Alchemy.toolBar).audioDock().openTab(AlcAudioDock.AUDIO);
                         }
                     }
                 });

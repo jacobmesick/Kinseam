@@ -1,0 +1,156 @@
+#!/bin/bash
+# The brush list on the left (BRUSHES tab): the brush in use is highlighted and opened to its presets,
+# the highlight follows other ways of changing brush, clicking rows changes brush and loads presets,
+# presets rename and delete, search, the L key, and the right panel without its tiles.
+#   KINSEAM_DIR=<run folder> JAVA=<java 22+> PY=<python> DISPLAY=:99 tools/tests/brushlist.sh
+set -u
+cp dist/Kinseam.jar "$KINSEAM_DIR/"
+JBIN=$(dirname "$JAVA")
+D=$(mktemp -d); "$JBIN/javac" -d "$D" tools/tests/org/alchemy/core/RobotDrag.java || { echo "FAIL compile RobotDrag"; exit 1; }
+pkill -f -- "-Dkinseam.listRun=true"; sleep 1
+rm -f "$KINSEAM_DIR/mcp/port.txt"
+(cd "$KINSEAM_DIR" && nohup "$JAVA" --enable-native-access=ALL-UNNAMED -Djava.library.path=lib -Dkinseam.mcp=true \
+   -Dkinseam.listRun=true -jar Kinseam.jar > list-run.log 2>&1 &)
+up=0
+for i in $(seq 45); do
+  KINSEAM_DIR="$KINSEAM_DIR" "$PY" -c "import sys; sys.path.insert(0,'tools/tests'); import kmcp; kmcp.call('performance')" >/dev/null 2>&1 && { up=1; break; }
+  sleep 2
+done
+if [ $up = 0 ]; then echo "FAIL Kinseam starts with MCP"; exit 1; fi
+sleep 2
+KINSEAM_DIR="$KINSEAM_DIR" ROBOT="$JBIN/java -cp $D org.alchemy.core.RobotDrag" timeout 300 "$PY" - <<'PYEOF'
+import sys, os, json, time, subprocess
+sys.path.insert(0, 'tools/tests'); import kmcp
+fails = 0
+def need(ok, what):
+    global fails
+    print(('ok   ' if ok else 'FAIL ') + what)
+    if not ok: fails += 1
+def robot(*a):
+    subprocess.run(os.environ['ROBOT'].split() + [str(x) for x in a], stderr=subprocess.DEVNULL, check=True)
+    time.sleep(0.7)
+def lst():
+    return json.loads(kmcp.text('show_panel', panel='brush_list'))
+def row(r, text):
+    for i, t in enumerate(r['rows']):
+        if t.startswith(text):
+            return i
+    return -1
+def click_row(text, kind='click'):
+    r = lst()
+    i = row(r, text)
+    if i < 0 or r['screen'][i] is None:
+        return False
+    x, y, w, h = r['screen'][i]
+    robot(kind, x + w // 2, y + h // 2)
+    return True
+def status():
+    return json.loads(kmcp.text('kinseam_status'))
+def slider(brush):
+    t = kmcp.text('list_controls', brush=brush)
+    if not t.startswith('['):
+        return None
+    for c in json.loads(t):
+        if c.get('type') == 'slider':
+            return c
+    return None
+def value(key):
+    t = kmcp.text('list_controls', brush=key.split('/')[0], filter=key.split('/')[1])
+    if not t.startswith('['):
+        return None
+    for c in json.loads(t):
+        if c['key'] == key:
+            return c.get('value')
+    return None
+
+# clean presets for the test brushes
+for b in ('Glitter', 'Vine'):
+    for p in json.loads(kmcp.text('brush_presets', action='list', brush=b))['presets']:
+        kmcp.text('brush_presets', action='delete', brush=b, name=p)
+
+kmcp.text('select_brush', name='Glitter')
+r = lst()
+need(r['tab'] == 'brushes', 'the brush list opens on the BRUSHES tab')
+need(row(r, 'brush Glitter (0) open current') >= 0 and row(r, 'save Glitter') == row(r, 'brush Glitter') + 1,
+     'the brush in use is highlighted and open, with Save as preset')
+need(r['screen'][row(r, 'brush Glitter')] is not None, 'and scrolled into view')
+
+# presets nest under their brush
+s = slider('Glitter')
+need(s is not None, 'Glitter has a slider: %s' % (s and s['key']))
+lo, hi = s['min'] + (s['max'] - s['min']) // 5, s['max'] - (s['max'] - s['min']) // 5
+kmcp.text('set_control', key=s['key'], value=lo); kmcp.text('brush_presets', action='save', brush='Glitter', name='Low')
+kmcp.text('set_control', key=s['key'], value=hi); kmcp.text('brush_presets', action='save', brush='Glitter', name='High')
+time.sleep(0.5)
+r = lst()
+g = row(r, 'brush Glitter')
+need(r['rows'][g:g + 4] == ['brush Glitter (2) open current', 'preset Glitter/High loaded', 'preset Glitter/Low', 'save Glitter'],
+     'presets nest under the brush, the one last saved marked: %s' % r['rows'][g:g + 4])
+
+# click a preset: it loads
+need(click_row('preset Glitter/Low'), 'the Low row is on screen')
+need(value(s['key']) == lo, 'clicking a preset loads it: %s (want %s)' % (value(s['key']), lo))
+need(row(lst(), 'preset Glitter/Low loaded') >= 0, 'and it is marked as loaded')
+
+# rename and delete (the right-click menu uses these)
+kmcp.text('brush_presets', action='rename', brush='Glitter', name='Low', to='Soft')
+time.sleep(0.5)
+r = lst()
+need(row(r, 'preset Glitter/Soft loaded') >= 0 and row(r, 'preset Glitter/Low') < 0, 'a renamed preset keeps its place as loaded: %s' % r['rows'][g:g + 4])
+kmcp.text('brush_presets', action='delete', brush='Glitter', name='High')
+time.sleep(0.5)
+need(row(lst(), 'preset Glitter/High') < 0 and row(lst(), 'brush Glitter (1)') >= 0, 'a deleted preset leaves the list')
+
+# the highlight follows other ways of choosing a brush (keys, MIDI, Scenes all select the brush like this)
+kmcp.text('select_brush', name='Vine')
+time.sleep(0.5)
+r = lst()
+need(row(r, 'brush Vine (0) open current') >= 0 and row(r, 'brush Glitter (1)') >= 0 and row(r, 'brush Glitter (1) open') < 0,
+     'the highlight follows the brush in use')
+
+# click a brush row on screen: that brush is used
+r = lst()
+pick = next((t for i, t in enumerate(r['rows']) if t.startswith('brush ') and 'current' not in t and r['screen'][i] is not None), None)
+name = pick[6:pick.rindex(' (')] if pick else None
+need(pick is not None and click_row(pick), 'a brush row is on screen: %s' % name)
+need(status()['brush'] == name, 'clicking a brush uses it: %s (want %s)' % (status()['brush'], name))
+kmcp.text('select_brush', name='Glitter')
+
+# a Brush Lab brush of the artist's sits under MY BRUSH LAB BRUSHES
+kmcp.text('brush_lab', action='save', text='name = List Test\nlayer = ribbon\n')
+time.sleep(0.8)
+r = lst()
+h = row(r, 'header MY BRUSH LAB BRUSHES')
+need(h >= 0 and row(r, 'brush List Test') > h, 'your Brush Lab brushes come under their own heading')
+kmcp.text('brush_lab', action='delete', name='List Test')
+
+# search
+sb = lst()['search']
+robot('type', sb[0] + 20, sb[1] + sb[3] // 2, 'glitt')
+r = lst()
+need(r['rows'] == ['brush Glitter (1) open current', 'preset Glitter/Soft'] or r['rows'] == ['brush Glitter (1) current'],
+     'search keeps the matching brush: %s' % r['rows'])
+robot('key', sb[0] + 20, sb[1] + sb[3] // 2, 27)   # Escape clears and gives the keys back
+r = lst()
+need(len(r['rows']) > 20, 'Escape clears the search: %d rows' % len(r['rows']))
+
+# the L key hides and shows the list
+from PIL import ImageGrab
+def dock_shown():
+    # the gold BRUSHES tab title (the menu bar there when the list is hidden is grey and white)
+    im = ImageGrab.grab(xdisplay=os.environ.get('DISPLAY', ':99')).crop((5, 2, 120, 28)).convert('RGB')
+    return sum(1 for (r, g, b) in im.getdata() if r > 150 and g > 100 and b < 110 and r - b > 80) > 15
+need(dock_shown(), 'the list is on screen')
+robot('key', 650, 300, 76)
+need(not dock_shown(), 'L hides it')
+robot('key', 650, 300, 76)
+need(dock_shown(), 'L shows it again')
+
+log = open(os.path.join(os.environ['KINSEAM_DIR'], 'list-run.log')).read()
+need('Exception' not in log, 'no exceptions' + ('' if 'Exception' not in log else ': ' + log[log.index('Exception') - 200:log.index('Exception') + 300]))
+print('BRUSH LIST OK' if fails == 0 else 'BRUSH LIST FAILED %d' % fails)
+sys.exit(1 if fails else 0)
+PYEOF
+r=$?
+pkill -f -- "-Dkinseam.listRun=true"
+exit $r

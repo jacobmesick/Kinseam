@@ -155,8 +155,8 @@ public final class McpTools {
                 + "\"path\":{\"type\":\"string\"},\"view\":{\"type\":\"string\",\"enum\":[\"output\",\"canvas\"]},"
                 + "\"format\":{\"type\":\"string\",\"enum\":[\"svg\",\"pdf\"]}}", "action");
         tool("brush_presets", "Brush presets", false, false,
-                "A brush's saved presets: list, load, save (the brush's current settings) or delete. Defaults to the current brush.",
-                "{\"action\":{\"type\":\"string\",\"enum\":[\"list\",\"load\",\"save\",\"delete\"]},\"brush\":{\"type\":\"string\"},\"name\":{\"type\":\"string\"}}", "action");
+                "A brush's saved presets: list, load, save (the brush's current settings), rename (name -> to) or delete. Defaults to the current brush.",
+                "{\"action\":{\"type\":\"string\",\"enum\":[\"list\",\"load\",\"save\",\"rename\",\"delete\"]},\"brush\":{\"type\":\"string\"},\"name\":{\"type\":\"string\"},\"to\":{\"type\":\"string\",\"description\":\"New name (rename)\"}}", "action");
         tool("brush_lab", "Brush Lab recipes", false, false,
                 "Recipes for the Brush Lab brush (vector layers: ribbon, lines, dots, stamps, shape; wires tie settings to the pen, the music, time or chance). "
                 + "list: every recipe. get: a recipe's text. save: write a recipe from text (name overrides the text's name). delete: a saved recipe "
@@ -268,8 +268,8 @@ public final class McpTools {
                 + "selftest runs the Kinseam Self-Test now and returns its report (graphics card, Spout/Syphon, NDI, music input, MIDI, recent errors).",
                 "{\"which\":{\"type\":\"string\",\"enum\":[\"log\",\"errors\",\"perf\",\"selftest\"]},\"lines\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":2000}}");
         tool("show_panel", "Show or hide a panel", false, false,
-                "Open or close a Kinseam panel or puck: brushes, audio, effects, songs, player, clips, spout, layers (Visual Performance), midi, preferences, shortcuts, brush_puck, color_puck.",
-                "{\"panel\":{\"type\":\"string\",\"enum\":[\"brushes\",\"audio\",\"effects\",\"songs\",\"player\",\"clips\",\"spout\",\"layers\",\"midi\",\"preferences\",\"shortcuts\",\"brush_puck\",\"color_puck\"]},"
+                "Open or close a Kinseam panel or puck: brushes (Preview, Stroke, Properties on the right), brush_list (the brush list on the left, with presets; returns its rows), audio, effects, songs, player, clips, spout, layers (Visual Performance), midi, preferences, shortcuts, brush_puck, color_puck.",
+                "{\"panel\":{\"type\":\"string\",\"enum\":[\"brushes\",\"brush_list\",\"audio\",\"effects\",\"songs\",\"player\",\"clips\",\"spout\",\"layers\",\"midi\",\"preferences\",\"shortcuts\",\"brush_puck\",\"color_puck\"]},"
                 + "\"show\":{\"type\":\"boolean\",\"description\":\"Default true\"}}", "panel");
         tool("canvas_size", "Canvas size", false, false,
                 "Set a fixed canvas size in pixels (e.g. 1920x1080), or fit = true to fill the window. With no arguments, reports the size.",

@@ -1827,6 +1827,13 @@ public class AlcToolBar extends AlcAbstractToolBar implements AlcConstants{
                 audioDock().toggle();
             }
         };
+        // Kinseam: L shows or hides the brush list (the BRUSHES tab of the left dock)
+        Alchemy.shortcuts.setShortcut(null, KeyEvent.VK_L, "Brush List", new AbstractAction() {
+
+            public void actionPerformed(ActionEvent e) {
+                audioDock().toggleTab(AlcAudioDock.BRUSHES);
+            }
+        });
         AlcButton audioButton = new AlcButton(audioAction);
         audioButton.setup("Audio", "The Audio panel: input, spectrum, bands, genre presets and this brush's music settings",
                 AlcUtil.getUrlPath("audio.png"));

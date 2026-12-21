@@ -63,6 +63,73 @@ public final class AlcPresets {
         return t.length() > 70 ? t.substring(0, 70) : t;
     }
 
+    // ---------------------------------------------------------- Kinseam: for the brush list
+
+    private static final List<Runnable> LISTENERS = new java.util.concurrent.CopyOnWriteArrayList<Runnable>();
+    /** the preset last loaded or saved, by brush */
+    private static final java.util.Map<String, String> LAST = new java.util.concurrent.ConcurrentHashMap<String, String>();
+
+    /** told when a preset is saved, loaded, renamed or deleted */
+    static void addListener(Runnable r) {
+        LISTENERS.add(r);
+    }
+
+    private static void changed() {
+        for (Runnable r : LISTENERS) {
+            r.run();
+        }
+    }
+
+    /** the preset of this brush last loaded or saved, or null */
+    static String lastLoaded(AlcModule m) {
+        return m == null ? null : LAST.get(m.getName());
+    }
+
+    /** a list's saved item in a preset (lists are kept by their saved name, e.g. "Recipe"), or null */
+    static String listValue(AlcModule m, String name, String list) {
+        try {
+            if (!ROOT.node(safe(m.getName())).nodeExists(safe(name))) {
+                return null;
+            }
+            return ROOT.node(safe(m.getName())).node(safe(name)).get("c:" + list, null);
+        } catch (Exception ex) {
+            return null;
+        }
+    }
+
+    /** give a preset a new name, keeping its settings and MIDI pad; false if the name is taken or empty */
+    static boolean rename(AlcModule m, String from, String to) {
+        to = to == null ? "" : to.trim();
+        if (to.length() == 0 || safe(to).equals(safe(from))) {
+            return false;
+        }
+        try {
+            Preferences brush = ROOT.node(safe(m.getName()));
+            if (!brush.nodeExists(safe(from)) || brush.nodeExists(safe(to))) {
+                return false;
+            }
+            Preferences a = brush.node(safe(from)), b = brush.node(safe(to));
+            for (String k : a.keys()) {
+                b.put(k, a.get(k, ""));
+            }
+            b.flush();
+            Integer pad = AlcMidiMap.get().getBinding(MIDI_PREFIX + safe(m.getName()) + "/" + safe(from));
+            a.removeNode();
+            brush.flush();
+            AlcMidiMap.get().unbind(MIDI_PREFIX + safe(m.getName()) + "/" + safe(from));
+            if (pad != null) {
+                AlcMidiMap.get().bind(MIDI_PREFIX + safe(m.getName()) + "/" + safe(to), pad);
+            }
+            if (safe(from).equals(LAST.get(m.getName()))) {
+                LAST.put(m.getName(), safe(to));
+            }
+        } catch (Exception ex) {
+            return false;
+        }
+        changed();
+        return true;
+    }
+
     static String[] names(AlcModule m) {
         try {
             String[] n = ROOT.node(safe(m.getName())).childrenNames();
@@ -159,6 +226,8 @@ public final class AlcPresets {
             node.flush();
         } catch (Exception ex) {
         }
+        LAST.put(m.getName(), safe(name));
+        changed();
     }
 
     static void load(AlcModule m, String name) {
@@ -167,6 +236,7 @@ public final class AlcPresets {
             return;
         }
         Preferences node = ROOT.node(safe(m.getName())).node(safe(name));
+        LAST.put(m.getName(), safe(name));
         // the wires first: a wire taken off puts its slider home, then the preset's value goes on
         // top; a wire put on takes the preset's value as its home on the next frame
         loadWires(m.getName(), sliderNames(sec), node);
@@ -195,6 +265,7 @@ public final class AlcPresets {
                 }
             }
         }
+        changed();
     }
 
     static void delete(AlcModule m, String name) {
@@ -203,6 +274,10 @@ public final class AlcPresets {
         } catch (Exception ex) {
         }
         AlcMidiMap.get().unbind(MIDI_PREFIX + safe(m.getName()) + "/" + safe(name));
+        if (safe(name).equals(LAST.get(m.getName()))) {
+            LAST.remove(m.getName());
+        }
+        changed();
     }
 
     /** MIDI pad: "Module/Preset" - switches to that brush if needed, then loads. */
