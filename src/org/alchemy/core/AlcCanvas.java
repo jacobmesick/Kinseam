@@ -1318,6 +1318,10 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
     }
 
     public void setSecondColor(Color c) {
+        if (sandbox) {
+            AlcTwoColour.sandboxSecond = new Color(c.getRed(), c.getGreen(), c.getBlue());
+            return;
+        }
         AlcTwoColour.setSecond(c);
     }
 

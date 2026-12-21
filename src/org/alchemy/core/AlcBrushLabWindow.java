@@ -277,6 +277,13 @@ public final class AlcBrushLabWindow extends JDialog {
                 save();
             }
         }));
+        top.add(button("Update picture", "Draw this brush's picture for the brush list again, and one for each of its variations "
+                + "(from the brush as saved). A brush gets one the first time it's saved; after that, only when you ask", new Runnable() {
+
+            public void run() {
+                updatePicture();
+            }
+        }));
 
         // left: the path and the layers
         itemList.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
@@ -575,6 +582,7 @@ public final class AlcBrushLabWindow extends JDialog {
         }
         if (keep(b)) {
             AlcMidiMap.get().move(AlcBrushList.variationKey(b.name, from), AlcBrushList.variationKey(b.name, n));
+            AlcBrushPictures.renamed(b.name, from, n);
             chooseVariation(n);
         }
     }
@@ -584,6 +592,7 @@ public final class AlcBrushLabWindow extends JDialog {
         String gone = variation;
         if (b.deleteVariation(gone) && keep(b)) {
             AlcMidiMap.get().unbind(AlcBrushList.variationKey(b.name, gone));
+            AlcBrushPictures.deleted(b.name, gone);
             chooseVariation("Base");
         }
     }
@@ -784,6 +793,18 @@ public final class AlcBrushLabWindow extends JDialog {
     /** are the layer buttons usable (not in a variation) (for tests) */
     boolean layerButtonsEnabled() {
         return addLayer.isEnabled();
+    }
+
+    /** redraw the saved brush's pictures (Base and each variation); how many were drawn */
+    int updatePicture() {
+        int n = AlcBrushPictures.make(w.name, true);
+        if (n == 0) {
+            message("Save the brush first: the picture is drawn from the brush as saved.");
+        } else if (dirty) {
+            message("Drew " + n + (n == 1 ? " picture" : " pictures") + " from the brush as saved. Your unsaved changes aren't in "
+                    + (n == 1 ? "it" : "them") + " yet: Save, then Update picture again.");
+        }
+        return n;
     }
 
     void save() {

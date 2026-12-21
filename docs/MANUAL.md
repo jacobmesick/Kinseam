@@ -66,8 +66,8 @@ From left to right:
   **View > Canvas Size**; *Fit Window* fills the window, or pick 1920 x 1080 to match a projector.
 - **The colour bar** (bottom). Your colour, your second colour and the palette. More in
   [chapter 4](#4-colours).
-- **The brush list** (left). Every brush in one list, like a layers panel: a small icon for its
-  kind and a still picture of it. Click one to draw with it. The brush you are on is highlighted
+- **The brush list** (left). Every brush in one list, like a layers panel: a picture of its
+  stroke behind its name, a small icon for its kind, and a dot for its cost. Click one to draw with it. The brush you are on is highlighted
   and opens to its **presets** (more in [chapter 5](#5-brushes-and-affects)). Press **L** to show or hide it.
   It shares the left side with the **Audio** panel: click **BRUSHES** or **AUDIO** at the top.
 - **The Brushes panel** (right). **Preview** plays the brush you are on, **Stroke** has Style,
@@ -211,8 +211,13 @@ A **brush** decides what a stroke becomes. Kinseam comes with dozens. A few to s
 
 The [README](../README.md#what-kinseam-adds-to-alchemy) describes every one, and [BRUSHES.md](BRUSHES.md) shows a picture of each.
 
-- **The brush list** (left, **L**): one row per brush with its kind (line, shape, particles,
-  growth, music) and a still of it, and the number of presets it has. **Find a brush...** searches
+- **The brush list** (left, **L**): one row per brush. A picture of its stroke fills the row
+  from the left, behind its name; then the icon for its kind (line, shape, particles, growth,
+  music; a Brush Lab brush shows the kind of mark its first layer makes), the number of presets
+  or variations it has and, on the right, its **cost dot**: green light, amber medium, red heavy,
+  measured on your computer once you have drawn with it (hover a row to read it). A Brush Lab
+  brush is measured on its own; an empty ring means you haven't drawn with it long enough yet.
+  Each variation of a Brush Lab brush has its own small picture behind its name. **Find a brush...** searches
   brush and preset names; the chips **All**, **Line**, **Shape**, **Particles**, **Growth**,
   **Music** and **Mine** narrow the list. Your own Brush Lab brushes come last, under **My Brush
   Lab brushes**. The brush you are on is highlighted however you chose it (a key, MIDI, a Scene,
@@ -316,6 +321,11 @@ If one has the same name as a brush that comes with Kinseam, the built-in brush 
 - **Save** keeps the brush as a small text file in the **Brushes** folder, next to Songs and
   Scenes. Send the file to a friend and it shows up in their brush list. Saving a built-in keeps
   your version; **Delete** brings the original back.
+- **Update picture** draws the brush's picture in the brush list again, and one for each of its
+  variations, from the brush as saved. A new brush gets its picture the first time you save it;
+  after that, saving leaves the picture alone, so quick tweaks in a show never stop to draw one.
+  Update the pictures when you have a moment. They are kept in **Brushes/Pictures** (the
+  built-in brushes' are drawn once, the first time Kinseam opens, in **Brushes/Pictures/Built-in**).
 - On the brush itself, **Size** scales the whole brush and **Reaction** turns all its Live wires
   up or down (0 holds every stroke still). Both work with MIDI, Modulation, presets and Scenes.
 

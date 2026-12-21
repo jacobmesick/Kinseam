@@ -169,7 +169,7 @@ public final class McpTools {
         tool("brush_lab", "Brush Lab recipes", false, false,
                 "Recipes for the Brush Lab brush (vector layers: ribbon, lines, dots, stamps, shape; wires tie settings to the pen, the music, time or chance). "
                 + "list: every recipe. get: a recipe's text. save: write a recipe from text (name overrides the text's name). delete: a saved recipe "
-                + "(built-ins can't be deleted). use: select the Brush Lab brush with that recipe. open: show the Brush Lab window. "
+                + "(built-ins can't be deleted). picture: redraw the brush-list pictures of a recipe and each of its variations. use: select the Brush Lab brush with that recipe. open: show the Brush Lab window. "
                 + "edit: open the window for the brush in use and return {view: recipe|brush, brush, sliders}. wire: tie a slider of the edited "
                 + "brush (key = slider name) to a music source (depth -100..100, smooth 0..100), as Modulation does. unwire: take it off. "
                 + "save_preset: save the edited brush's settings and wires as a preset (name). "
@@ -184,7 +184,7 @@ public final class McpTools {
                 + "Ln.width|count|gap|spacing|size|scatter|spin|opacity = n; wire = <setting> <- <source>, <straight|ease in|ease out|smooth|step|invert>, <from> .. <to>, <ink|live>[, decay <ms>] "
                 + "(four wires per setting; the wire multiplies the setting by from..to as the source goes 0..1). Sources: Pressure, Speed, Tilt, Along, "
                 + "Beat, Level, Bass, Kick, Snare, Hat, Highs, Bright, Change, Wave 1 beat, Wave 1 bar, Wave 4 bars, Wave 16 bars, Build, Drop, Breakdown, Age, Random, Noise, Kick random, Beat random, Snare random, Hat random, Bar random (a new random amount per mark on each hit).",
-                "{\"action\":{\"type\":\"string\",\"enum\":[\"list\",\"get\",\"save\",\"delete\",\"use\",\"open\",\"edit\",\"wire\",\"unwire\",\"save_preset\"]},\"name\":{\"type\":\"string\"},"
+                "{\"action\":{\"type\":\"string\",\"enum\":[\"list\",\"get\",\"save\",\"delete\",\"picture\",\"use\",\"open\",\"edit\",\"wire\",\"unwire\",\"save_preset\"]},\"name\":{\"type\":\"string\"},"
                 + "\"text\":{\"type\":\"string\",\"description\":\"Recipe text (save)\"},\"key\":{\"type\":\"string\",\"description\":\"A slider of the edited brush (wire, unwire)\"},"
                 + "\"source\":{\"type\":\"string\"},\"depth\":{\"type\":\"integer\",\"minimum\":-100,\"maximum\":100},"
                 + "\"smooth\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":100}}", "action");

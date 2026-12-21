@@ -211,6 +211,7 @@ public final class AlcRecipes {
             throw new java.io.IOException("Couldn't make the folder " + dir);
         }
         Files.write(fileFor(r.name).toPath(), r.write().getBytes(StandardCharsets.UTF_8));
+        AlcBrushPictures.firstSave(r.name);   // a picture the first time only; later ones when asked
         if (working != null && working != r && working.name.equals(r.name)) {
             working = null;   // saved from somewhere else (Claude): the newer file wins
         }
@@ -222,6 +223,7 @@ public final class AlcRecipes {
         File f = fileFor(name);
         boolean ok = f.isFile() && f.delete();
         if (ok) {
+            AlcBrushPictures.deleted(name, null);
             if (working != null && working.name.equals(name)) {
                 working = null;
             }
@@ -257,7 +259,13 @@ public final class AlcRecipes {
     }
 
     /** What a new stroke draws with: the Lab's unsaved copy if it has one, else the saved recipe in its variation */
+    /** a recipe for a private copy of the Brush Lab to draw (brush pictures), while it runs */
+    static AlcRecipe sandboxRecipe;
+
     public static AlcRecipe forDrawing() {
+        if (sandboxRecipe != null && AlcPreviewSandbox.current != null) {
+            return sandboxRecipe.copy();
+        }
         if (working != null && working.name.equals(current) && workingVariation.equals(variation())) {
             return working.copy();   // (an unsaved copy of another variation waits in the Lab)
         }

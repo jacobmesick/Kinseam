@@ -417,13 +417,15 @@ public class AlcShape implements AlcConstants, Cloneable, Serializable {
      *  to the current values of the canvas
      */
     public void setup() {
-        this.alpha = Alchemy.canvas.getAlpha();
-        setColor(Alchemy.canvas.getColor());
-        this.style = Alchemy.canvas.getStyle();
-        if (Alchemy.canvas.getLineWidth() < 0) {
+        // a brush running on a private canvas (live preview, brush pictures) takes that canvas's values
+        AlcCanvas c = AlcPreviewSandbox.current != null ? AlcPreviewSandbox.current.canvas : Alchemy.canvas;
+        this.alpha = c.getAlpha();
+        setColor(c.getColor());
+        this.style = c.getStyle();
+        if (c.getLineWidth() < 0) {
             this.lineWidth = 0;
         } else {
-            this.lineWidth = Alchemy.canvas.getLineWidth();
+            this.lineWidth = c.getLineWidth();
         }
     }
 

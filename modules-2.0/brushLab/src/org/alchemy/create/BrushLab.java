@@ -446,10 +446,11 @@ public class BrushLab extends AlcModule implements AlcConstants {
             subToolBarSection.add(ps);
         }
         // the Dashboard of a brush with no pins (shown only in the Properties panel)
-        noPins = new javax.swing.JLabel("<html>No pins yet. In the Brush Lab, right-click a setting &gt; Pin to the toolbar</html>");
+        // (a set width so it wraps onto as many lines as it needs, never cut off)
+        noPins = new javax.swing.JLabel("<html><body style='width:140px'>No pins yet. In the Brush Lab, right-click a setting's name "
+                + "&gt; Pin to the toolbar</body></html>");
         noPins.setFont(FONT_SMALL);
         noPins.setForeground(AlcTheme.textDim());
-        noPins.setPreferredSize(new java.awt.Dimension(170, 30));
         noPins.putClientProperty(AlcToolBarSubSection.DASHBOARD, Boolean.TRUE);
         noPins.setVisible(false);
         subToolBarSection.add(noPins);

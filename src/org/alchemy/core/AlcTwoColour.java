@@ -94,7 +94,14 @@ class AlcTwoColour extends JComponent {
         c.fireColourListeners();
     }
 
+    /** a private canvas's own second colour while its brush runs (brush pictures); null: the artist's */
+    static Color sandboxSecond;
+
     static Color second() {
+        Color s = sandboxSecond;
+        if (s != null && AlcPreviewSandbox.current != null) {
+            return s;
+        }
         return new Color(second.getRed(), second.getGreen(), second.getBlue());
     }
 
