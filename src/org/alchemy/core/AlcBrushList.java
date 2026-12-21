@@ -318,7 +318,11 @@ final class AlcBrushList extends JPanel implements AlcConstants {
         searchRow.setOpaque(false);
         searchRow.setAlignmentX(LEFT_ALIGNMENT);
         searchRow.add(search, BorderLayout.CENTER);
-        searchRow.add(new Hint(), BorderLayout.EAST);
+        JPanel east = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
+        east.setOpaque(false);
+        east.add(holdButton());
+        east.add(new Hint());
+        searchRow.add(east, BorderLayout.EAST);
         top.add(searchRow);
         javax.swing.ButtonGroup g = new javax.swing.ButtonGroup();
         JPanel chipRow = null;
@@ -978,7 +982,7 @@ final class AlcBrushList extends JPanel implements AlcConstants {
     // ---------------------------------------------------------------- drawing
 
     /** a filter pill */
-    private static final class Chip extends JToggleButton {
+    private static class Chip extends JToggleButton {
 
         Chip(String text, boolean on) {
             super(text, on);
@@ -1012,6 +1016,48 @@ final class AlcBrushList extends JPanel implements AlcConstants {
             g.setColor(isSelected() ? AlcTheme.text() : AlcTheme.textDim());
             g.drawString(getText(), (getWidth() - fm.stringWidth(getText())) / 2, (getHeight() + fm.getAscent() - fm.getDescent()) / 2);
         }
+    }
+
+    /** Hold: brush and variation changes from Scenes and Songs wait while it's on (gold ring: one is waiting) */
+    private static JToggleButton holdButton() {
+        final JToggleButton b = new Chip("Hold", AlcHold.held()) {
+
+            @Override
+            protected void paintComponent(Graphics g0) {
+                super.paintComponent(g0);
+                if (AlcHold.waiting()) {
+                    Graphics2D g = (Graphics2D) g0;
+                    g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                    g.setColor(AlcTheme.accent());
+                    g.setStroke(new BasicStroke(2f));
+                    int h = getHeight() - 2;
+                    g.drawRoundRect(1, 1, getWidth() - 3, h - 1, h, h);
+                }
+            }
+        };
+        b.setToolTipText("Hold (Shift+H): brush and variation changes from Scenes and Songs wait until you let go. "
+                + "Colours, Motion and the rest still change. A gold ring: a change is waiting");
+        b.putClientProperty(AlcMidiMap.NAME_PROPERTY, "Hold");
+        b.addActionListener(new ActionListener() {
+
+            public void actionPerformed(ActionEvent e) {
+                AlcHold.setHeld(b.isSelected());
+            }
+        });
+        AlcHold.addListener(new Runnable() {
+
+            public void run() {
+                SwingUtilities.invokeLater(new Runnable() {
+
+                    public void run() {
+                        b.setSelected(AlcHold.held());
+                        b.repaint();
+                    }
+                });
+            }
+        });
+        AlcMidiMap.get().register("Toolbar", b);
+        return b;
     }
 
     /** the "L" key hint beside the search box */

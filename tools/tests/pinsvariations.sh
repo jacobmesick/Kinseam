@@ -1,6 +1,7 @@
 #!/bin/bash
 # Pins and variations: the toolbar's Variation list draws a brush's variation, a pin changes the
-# next strokes only, and a switch back resets moved pins. (Part 2, Hold, is added with Hold.)
+# next strokes only, and a switch back resets moved pins. Part 2: Hold keeps the brush through a
+# Scene (its colour still applies) and a Scene recalled mid-stroke changes the brush at pen-up.
 #   KINSEAM_DIR=<run folder> JAVA=<java 22+> PY=<python> DISPLAY=:99 tools/tests/pinsvariations.sh
 set -u
 cp dist/Kinseam.jar "$KINSEAM_DIR/"
@@ -84,6 +85,47 @@ if vk and pk:
     need(json.loads(kmcp.text('kinseam_status'))['brush'] is not None, 'saving without the variation in use carries on')
 kmcp.text('clear_canvas')
 kmcp.text('brush_lab', action='delete', name='PV Test')
+
+# part 2: Hold, and a switch that waits for pen-up (classic brushes)
+import threading
+def brush():
+    return json.loads(kmcp.text('kinseam_status'))['brush']
+def hold(**a):
+    return json.loads(kmcp.text('hold', **a))
+names = [b.split('  ')[0] for b in json.loads(kmcp.text('list_brushes')).get('brushes', [])]
+A, B = 'Silk Ribbon', 'Glitter'
+need(A in names and B in names, 'two classic brushes to switch between: %s' % names[:6])
+kmcp.text('select_brush', name=B)
+kmcp.text('set_colors', color='#FF0000')
+kmcp.text('scenes', action='save', name='PV Scene')
+kmcp.text('set_colors', color='#FFFFFF')
+kmcp.text('select_brush', name=A)
+need(hold(on=True)['held'], 'Hold goes on')
+kmcp.text('scenes', action='go', name='PV Scene', bars=0)
+time.sleep(0.5)
+h = hold()
+need(brush() == A and h['waiting'], 'held: the Scene leaves the brush and waits: %s %s' % (brush(), h))
+need(json.loads(kmcp.text('kinseam_status'))['color'].upper().startswith('#FF0000'), 'held: the Scene colour still applies: %s'
+     % json.loads(kmcp.text('kinseam_status'))['color'])
+hold(on=False)
+time.sleep(0.5)
+need(brush() == B and not hold()['waiting'], 'let go: the Scene brush: %s' % brush())
+kmcp.text('select_brush', name=A)
+kmcp.text('clear_canvas')
+pts = [[0.2 + 0.6 * i / 40.0, 0.5] for i in range(41)]
+t = threading.Thread(target=lambda: kmcp.text('draw_stroke', points=pts, duration_ms=2000))
+t.start()
+time.sleep(0.8)
+kmcp.text('scenes', action='go', name='PV Scene', bars=0)
+time.sleep(0.3)
+mid = brush()
+need(mid == A and hold()['waiting'], 'mid-stroke: the brush waits for pen-up: %s' % mid)
+t.join(10)
+time.sleep(0.6)
+need(brush() == B and not hold()['waiting'], 'after pen-up: the Scene brush: %s' % brush())
+need(json.loads(kmcp.text('kinseam_status')).get('strokes', 1) >= 1, 'the stroke was drawn')
+kmcp.text('scenes', action='delete', name='PV Scene')
+kmcp.text('clear_canvas')
 kmcp.text('set_colors', color=st['color'], second_color=st['second_color'])
 kmcp.text('select_brush', name=st['brush'])
 log = open(os.path.join(os.environ['KINSEAM_DIR'], 'pins-run.log')).read()

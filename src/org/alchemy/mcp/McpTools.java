@@ -96,6 +96,11 @@ public final class McpTools {
                 "{\"steps\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":100}}");
         tool("redo", "Redo", false, false, "Redo steps that were undone.",
                 "{\"steps\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":100}}");
+        tool("hold", "Hold the brush", false, false,
+                "Hold (Shift+H): while on, brush and variation changes from Scenes and Songs wait; the last ones apply when it is let go. "
+                + "Colours, Motion and the rest of a Scene still change. Changes also wait for the pen to lift. "
+                + "Give on to set it; returns {held, waiting}.",
+                "{\"on\":{\"type\":\"boolean\"}}");
         tool("freeze", "Freeze moving strokes", false, false,
                 "Freeze: animated strokes keep their current look and stop moving (same as Enter / the Freeze MIDI pad).", null);
         tool("screenshot", "See Kinseam", true, false,

@@ -326,6 +326,12 @@ public final class AlcControl {
             }
             return text((tool.equals("undo") ? "Undid " : "Redid ") + done + " step" + (done == 1 ? "" : "s")
                     + ". Can undo: " + AlcHistory.canUndo() + ", can redo: " + AlcHistory.canRedo());
+        } else if (tool.equals("hold")) {
+            // Kinseam: Hold - brush and variation changes from Scenes and Songs wait while on
+            if (a != null && a.get("on") != null) {
+                AlcHold.setHeld(bool(a, "on", false));
+            }
+            return text("{\"held\":" + AlcHold.held() + ",\"waiting\":" + AlcHold.waiting() + "}");
         } else if (tool.equals("freeze")) {
             AlcLive.get().freeze();
             return text("Frozen: the strokes keep their look and stop moving.");
