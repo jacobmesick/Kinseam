@@ -272,12 +272,17 @@ If one has the same name as a brush that comes with Kinseam, the built-in brush 
   side), **dots**, or **stamps** (a star, circle, triangle, diamond, spark, or any SVG or PDF you
   added with *Add Shapes*, plus a **bar** and a **square** that make blocky swaths). Each layer has
   a **Colour** rule: *Primary* (your colour), *Secondary* (your second colour), *across* (centre
-  to edge, or the two in turn), *along* (start to end), *spectrum*, a *palette*, or *tint*.
+  to edge, or the two in turn), *along* (start to end), *spectrum*, a *palette*, *tint*, or
+  **Colour alternate 1** / **Colour alternate 2**: the layer's own two colours (the same two squares
+  as *Two colours*), drawn solid, so layers can use four colours between them.
 - **Gradient** is the colours *across*, *along*, *tint* and *random* run through: **Primary +
   Secondary** (your two colours, as they are when you draw), **Two colours** (two of the brush's
   own, saved with it), or a palette from the Colour Palette window. With **Two colours**, two
   squares appear: click one for Kinseam's colour drop-down (the colours, the eye dropper and the
   full selector), or right-click it to copy in your Primary or Secondary colour.
+- **Gradient start** (0-100, shown for *across* and *along*) holds the first colour until that far
+  along, then blends to the last colour by the end: at 60 the first 60% is solid and the blend
+  happens in the last 40%. Wire it (say Bass, Live) and the blend slides with the music.
 - **Tint** places the colour between your first colour (0) and your second colour (100). Wire
   Tint to the music and the colour follows it: quiet parts in your first colour, loud parts in
   your second.

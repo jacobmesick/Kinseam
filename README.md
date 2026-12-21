@@ -146,7 +146,8 @@ computer can connect. The installer sets it up for Claude Desktop. See [MCP.md](
     new random amount on each hit: wire Hue, Size or Grain X to Kick random, Live, for a new look every kick. Each
     layer can run through a **Gradient** (Primary + Secondary, **Two colours** of its own picked
     with the colour picker, or a palette from the Colour Palette window;
-    colour rule **random** picks a place on it for every mark), and marks can be **Stretched** into bars
+    colour rule **random** picks a place on it for every mark); **Gradient start** holds the first colour, then blends (wireable), and **Colour alternate 1 / 2**
+    draw a layer solid in its own two colours, and marks can be **Stretched** into bars
     or ovals and given a **Rough** edge; Scatter reaches 300 px. **Fill** turns any Lab brush into a fill:
     **Loop** fills the inside of the loop you draw when you lift the pen (an open line closes straight;
     **Outline** also draws the recipe along the edge), **Tap** fills the area enclosed by lines already on

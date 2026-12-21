@@ -195,6 +195,12 @@ public class LabMathCheck {
         need(src.indexOf("Kick random") > src.indexOf("Noise"), "hit randoms come after Noise");
         need(!AlcLab.isHit("Random") && !AlcLab.isHit("Kick") && AlcLab.hits("Kick") == 0, "other sources are not hit randoms");
         need(AlcLab.music("Kick random", 0) == 0, "a hit random is not a music level");
+        // Gradient start: hold then blend
+        need(AlcLab.hold(0.3f, 0) == 0.3f && AlcLab.hold(1, 0) == 1, "start 0 leaves the gradient as it was");
+        need(AlcLab.hold(0.2f, 0.4f) == 0 && AlcLab.hold(0.4f, 0.4f) == 0, "before the start the first colour holds");
+        need(Math.abs(AlcLab.hold(0.7f, 0.4f) - 0.5f) < 1e-4f && AlcLab.hold(1, 0.4f) == 1, "after it, it blends to the last by the end");
+        need(AlcLab.hold(0.5f, 1) == 0 && AlcLab.hold(1, 1) == 1 && AlcLab.hold(0.5f, -1) == 0.5f, "start clamps");
+        need(AlcLab.hold(Float.NaN, 0.2f) == 0 && AlcLab.hold(0.5f, Float.NaN) == 0.5f, "NaN is safe");
         System.out.println(fails == 0 ? "LabMathCheck OK" : "LabMathCheck FAILED " + fails);
         System.exit(fails == 0 ? 0 : 1);
     }
