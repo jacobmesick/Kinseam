@@ -66,9 +66,13 @@ From left to right:
   **View > Canvas Size**; *Fit Window* fills the window, or pick 1920 x 1080 to match a projector.
 - **The colour bar** (bottom). Your colour, your second colour and the palette. More in
   [chapter 4](#4-colours).
-- **The Brushes panel** (right). Every brush as a picture. Click one to draw with it. Under it,
-  **Preview** plays the brush on a loop, **Stroke** has Style, Over and Line Weight, and
-  **Properties** holds the brush's own settings. Press **K** to open or close it.
+- **The brush list** (left). Every brush in one list, like a layers panel: a small icon for its
+  kind and a still picture of it. Click one to draw with it. The brush you are on is highlighted
+  and opens to its **presets** (more in [chapter 5](#5-brushes-and-affects)). Press **L** to show or hide it.
+  It shares the left side with the **Audio** panel: click **BRUSHES** or **AUDIO** at the top.
+- **The Brushes panel** (right). **Preview** plays the brush you are on, **Stroke** has Style,
+  Over and Line Weight, and **Properties** holds the brush's own settings. Press **K** to open
+  or close it.
 
 On Windows and on the Mac it looks like this (the fourth button is **Spout** on Windows and
 **Syphon** on the Mac):
@@ -82,7 +86,8 @@ on a **right-click**.
 
 ## 3. Your first drawing
 
-1. Click a brush in the Brushes panel. *Silk Ribbon* or *Glitter* are good first choices.
+1. Click a brush in the brush list on the left (**L** shows it). *Silk Ribbon* or *Glitter* are
+   good first choices.
 2. Draw on the canvas: press, drag, let go. That is one **stroke**.
 3. Draw a few more. Try drawing fast and slow: many brushes react to your speed.
 4. Made a mistake? **Ctrl+Z** (Cmd+Z on the Mac) undoes it. **Ctrl+Shift+Z** or **Ctrl+Y**
@@ -126,7 +131,8 @@ At the left of the colour bar:
     the second colour, without changing the colour you draw with.
   - Right-click the second colour itself to choose it in a colour chooser.
 - **+** adds your colour to the palette strip; **x** removes the selected one.
-- **The palette strip** is your row of saved colours. Click one to draw with it. The arrows at
+- **The palette strip** is your row of saved colours. Click one to draw with it; **right-click**
+  one to make it your second colour. The arrows at
   each end scroll through it. On a number pad, **0-9** pick palette colours, **+** and **-** step
   through them, and **\*** and **/** make it less or more see-through.
 - **The Colour Palette window** (**View > Colour Palette...**) holds whole palettes you can name
@@ -196,12 +202,24 @@ A **brush** decides what a stroke becomes. Kinseam comes with dozens. A few to s
 
 The [README](../README.md#what-kinseam-adds-to-alchemy) describes every one, and [BRUSHES.md](BRUSHES.md) shows a picture of each.
 
-- **Choosing:** click a tile in the Brushes panel, press its number key (**1** to **0**, then
+- **The brush list** (left, **L**): one row per brush with its kind (line, shape, particles,
+  growth, music) and a still of it, and the number of presets it has. **Find a brush...** searches
+  brush and preset names; the chips **All**, **Line**, **Shape**, **Particles**, **Growth**,
+  **Music** and **Mine** narrow the list. Your own Brush Lab brushes come last, under **My Brush
+  Lab brushes**. The brush you are on is highlighted however you chose it (a key, MIDI, a Scene,
+  a Song) and opens to its presets: click one to load it (the loaded one has a gold dot),
+  right-click it to **Rename**, **Delete**, save over it or learn a MIDI pad, and **+ Save as
+  preset...** keeps the brush's settings now. The small arrow opens another brush's presets
+  without changing brush. Typing in the search box never sets off a shortcut; **Escape** clears
+  it and **Enter** keeps it, and both give the keys back to the canvas.
+- **Choosing:** click a brush in the brush list, press its number key (**1** to **0**, then
   **Alt+1** and so on; see **Settings > Keyboard Shortcuts...**), or right-click the **Create**
   button for a list.
 - **Settings:** each brush's sliders, lists and switches are under **Properties**. Change them
   while you draw. Right-click any slider to *Learn MIDI* or *Modulate* it (chapters 6 and 9).
-- **Presets** (in the Brushes panel) save a brush's settings under a name, so you can get back to
+- **Size with the Brush Puck:** on a Brush Lab brush the puck and **[** / **]** change the brush's
+  own **Size** (the whole brush grows or shrinks), not Line Weight.
+- **Presets** (in the brush list, or **Presets** in the Brushes panel) save a brush's settings under a name, so you can get back to
   a look you like. A preset also keeps the brush's music wires (see *Editing a brush* below);
   presets saved before wires were kept leave the wires as they are.
 
@@ -217,26 +235,37 @@ button in the top toolbar (the flask, after Performance) does the same for the b
   the new place. **x** takes the wire off and the slider goes back to where you left it.
 - **Save as preset...** keeps the settings and the wires as a preset of that brush.
 - **New brush...** starts a brush of your own in the Brush Lab (below).
-- On the Brush Lab brush, or one of your own brushes, Edit opens its recipe.
+- On the Brush Lab brush, or one of your own brushes, Edit opens it in the Brush Lab.
+- Every slider in the Brush Lab window has a **number box**: type a value and press **Enter**
+  (it is kept between the slider's ends). **Right-click** a slider to put it back to its
+  default.
 
 ### Making your own brushes: the Brush Lab
 
-Pick the **Brush Lab** brush and choose a **Recipe** (seven come built in), or press **Edit...** (also
+Pick the **Brush Lab** brush and choose a **Brush** from its list (a dozen come built in), or press **Edit...** (also
 **Session > Brush Lab...** or the toolbar's **Brush Lab** button) to open the Brush Lab window and make
 your own. Keep the window open and draw on the canvas: every change is used by your next stroke.
 
-Every recipe you save is a brush of its own: it shows up at the end of the Brushes list and the
-Create menu with a small **LAB** mark, and you can pick it like any other brush (MIDI pads, Scenes
-and Claude can too). Delete or rename the recipe and the list follows. If a recipe has the same
-name as a brush that comes with Kinseam, the built-in brush keeps the name.
+Every brush you save is a brush of its own: it shows up under **My Brush Lab brushes** in the
+brush list and at the end of the Create menu with a small **LAB** mark, and you can pick it like
+any other brush (MIDI pads, Scenes and Claude can too). Delete or rename it and the list follows.
+If one has the same name as a brush that comes with Kinseam, the built-in brush keeps the name.
 
 - **Path** shapes the line before anything goes on it: **Smooth**, **Jitter** (a shake), **Wave**
   and **Wave length**, **Taper** (thin ends).
-- **Layers** (up to four) are what the stroke lays down: a **ribbon**, **lines** (1-8 side by
+- **Layers** (up to four) are what the stroke lays down. **Add layer**, **Duplicate layer** (a copy
+  just below, with its own copies of the wires), **Move up** / **Move down** (layer 1 is drawn
+  first, under the others) and **Remove layer** sit under the list; settings and wires go with
+  the layer. A layer is a **ribbon**, **lines** (1-8 side by
   side), **dots**, or **stamps** (a star, circle, triangle, diamond, spark, or any SVG or PDF you
   added with *Add Shapes*, plus a **bar** and a **square** that make blocky swaths). Each layer has
-  a **Colour** rule: *mine*, *second*, *across* (centre to edge, or your two colours in turn),
-  *along* (start to end), *spectrum*, a *palette*, or *tint*.
+  a **Colour** rule: *Primary* (your colour), *Secondary* (your second colour), *across* (centre
+  to edge, or the two in turn), *along* (start to end), *spectrum*, a *palette*, or *tint*.
+- **Gradient** is the colours *across*, *along*, *tint* and *random* run through: **Primary +
+  Secondary** (your two colours, as they are when you draw), **Two colours** (two of the brush's
+  own, saved with it), or a palette from the Colour Palette window. With **Two colours**, two
+  squares appear: click one for Kinseam's colour drop-down (the colours, the eye dropper and the
+  full selector), or right-click it to copy in your Primary or Secondary colour.
 - **Tint** places the colour between your first colour (0) and your second colour (100). Wire
   Tint to the music and the colour follows it: quiet parts in your first colour, loud parts in
   your second.
@@ -246,15 +275,15 @@ name as a brush that comes with Kinseam, the built-in brush keeps the name.
   that jumps on the music (**Kick random**, **Beat random**, **Snare random**, **Hat random**,
   **Bar random**: every mark gets a new random amount on each hit; Live keeps rolling, Ink keeps
   the roll each part was drawn on). The wire
-  multiplies the setting by a number between **x** (input at 0) and **to** (input at 1). Two wires
-  per setting at most.
+  multiplies the setting by a number between **x** (input at 0) and **to** (input at 1). Up to
+  four wires per setting.
 - A wire that is **Live** keeps moving the stroke with the music after you draw; one that isn't
   (**Ink**) is decided as you draw and then stays. **fall ms** makes a hit (a kick) fall away
   smoothly.
-- **Save** keeps the recipe as a small text file in the **Brushes** folder, next to Songs and
-  Scenes. Send the file to a friend and it shows up in their Recipe list. Saving a built-in keeps
+- **Save** keeps the brush as a small text file in the **Brushes** folder, next to Songs and
+  Scenes. Send the file to a friend and it shows up in their brush list. Saving a built-in keeps
   your version; **Delete** brings the original back.
-- On the brush itself, **Size** scales the whole recipe and **Reaction** turns all its Live wires
+- On the brush itself, **Size** scales the whole brush and **Reaction** turns all its Live wires
   up or down (0 holds every stroke still). Both work with MIDI, Modulation, presets and Scenes.
 
 **Swath** (built in) draws the music as you draw: a band of bars that is small and in your first
@@ -535,7 +564,8 @@ Shortcuts...** (the **MIDI** tab there lists your MIDI mappings).
 | Space | Hide or show the toolbars |
 | Tab | Hide everything (toolbars, menu bar, panels); again to bring it back |
 | Shift+Tab | Show or hide the colour bar |
-| K | Open or close the Brushes panel |
+| K | Open or close the Brushes panel (Preview, Stroke, Properties) |
+| L | Show or hide the brush list |
 | 1 ... 0, Alt+1 ... | Pick a brush |
 | Ctrl+1 ... | Turn an Affect on or off |
 | S | Style: outline or filled |
