@@ -153,6 +153,8 @@ public final class AlcRecipe {
         public boolean on = true;
         /** a grain picture ("" none): a file in textures/grain, or fill/file from textures/fill */
         public String texture = "";
+        /** dots: the drawn nib (AlcNib text, up to five shapes; "" = round dots) and how the dots pick its shapes */
+        public String nib = "", pick = "order";
         final Map<String, Float> values = new LinkedHashMap<String, Float>();
 
         Layer(String type) {
@@ -175,6 +177,8 @@ public final class AlcRecipe {
             l.alts = alts;
             l.style = style;
             l.texture = texture;
+            l.nib = nib;
+            l.pick = pick;
             l.on = on;
             l.values.clear();
             l.values.putAll(values);
@@ -438,6 +442,8 @@ public final class AlcRecipe {
             m.put(p + "shape", l.shape);
             m.put(p + "style", l.style);
             m.put(p + "on", l.on ? "on" : "off");
+            m.put(p + "nib", l.nib);
+            m.put(p + "pick", l.pick);
             for (String k : keysFor(l.type)) {
                 m.put(p + k, num(get(p + k)));
             }
@@ -808,6 +814,8 @@ public final class AlcRecipe {
         l.alts = old.alts;
         l.style = old.style;
         l.texture = old.texture;
+        l.nib = old.nib;
+        l.pick = old.pick;
         l.on = old.on;
         for (Map.Entry<String, Float> e : old.values.entrySet()) {
             if (indexOf(keysFor(type), e.getKey()) >= 0) {
@@ -843,6 +851,12 @@ public final class AlcRecipe {
             }
             if ("shape".equals(l.type)) {
                 b.append(p).append("style = ").append(l.style).append('\n');
+            }
+            if ("dots".equals(l.type) && l.nib.length() > 0) {
+                b.append(p).append("nib = ").append(l.nib).append('\n');
+            }
+            if ("dots".equals(l.type) && !"order".equals(l.pick)) {
+                b.append(p).append("pick = ").append(l.pick).append('\n');
             }
             if (l.gradient.length() > 0) {
                 b.append(p).append("gradient = ").append(l.gradient).append('\n');
@@ -909,6 +923,12 @@ public final class AlcRecipe {
         } else if (l >= 0 && l < r.layers.length && key.endsWith(".on")) {
             String o = value.trim().toLowerCase(Locale.ROOT);
             r.layers[l].on = !("off".equals(o) || "0".equals(o) || "false".equals(o));
+        } else if (l >= 0 && l < r.layers.length && key.endsWith(".nib")) {
+            String t = value.trim();
+            r.layers[l].nib = AlcNib.valid(t) ? t : "";
+        } else if (l >= 0 && l < r.layers.length && key.endsWith(".pick")) {
+            String pk = value.trim().toLowerCase(Locale.ROOT);
+            r.layers[l].pick = indexOf(AlcNib.PICKS, pk) >= 0 ? pk : "order";
         } else if (l >= 0 && l < r.layers.length && key.endsWith(".texture")) {
             r.layers[l].texture = value.length() > 200 || value.indexOf('\0') >= 0 ? "" : value;
         } else if (l >= 0 && l < r.layers.length && key.endsWith(".shape")) {

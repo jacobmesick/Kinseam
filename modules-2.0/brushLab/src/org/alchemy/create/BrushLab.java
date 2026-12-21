@@ -918,6 +918,16 @@ public class BrushLab extends AlcModule implements AlcConstants {
         return g;
     }
 
+    /** the shape of a drawn nib mark j draws: the nib's shapes in turn, or one at random (Pick) */
+    private static GeneralPath nibFor(List<GeneralPath> nib, AlcRecipe.Layer l, long seed, int j) {
+        int k = nib.size();
+        if (k == 1) {
+            return nib.get(0);
+        }
+        int i = "random".equals(l.pick) ? Math.min(k - 1, (int) ((hash(seed, j * 3 + 7) + 1) / 2 * k)) : j % k;
+        return nib.get(i);
+    }
+
     private static Color mix(Color a, Color b, float t) {
         return AlcLab.mix(a, b, t);
     }
@@ -1074,6 +1084,10 @@ public class BrushLab extends AlcModule implements AlcConstants {
                 int m = AlcLab.marks(px, py, n, spacing, where, where.length);
                 boolean stamps = "stamps".equals(l.type);
                 GeneralPath u = stamps ? unit(l.shape) : null;
+                List<GeneralPath> nib = !stamps && l.nib.length() > 0 ? AlcNib.units(l.nib) : null;
+                if (nib != null && nib.isEmpty()) {
+                    nib = null;
+                }
                 boolean steps = !solid(l.colour);
                 used = steps ? nsteps : 1;
                 boolean alternate = "across".equals(l.colour) || "inward".equals(l.colour);   // marks: your two colours in turn
@@ -1110,6 +1124,8 @@ public class BrushLab extends AlcModule implements AlcConstants {
                         float spin = s.value(pre + "spin", i, j, along, now);
                         float a = at[2] + (float) Math.toRadians(spin * hash(s.seed, j * 3 + 3));
                         AlcLab.mark(paths[slot], u, x, y, size, stretch, a, rough, markSeed);
+                    } else if (nib != null) {
+                        AlcLab.mark(paths[slot], nibFor(nib, l, s.seed, j), x, y, size, stretch, at[2], rough, markSeed);
                     } else if (stretch != 1 || rough > 0) {
                         AlcLab.mark(paths[slot], AlcLab.circleUnit(), x, y, size, stretch, at[2], rough, markSeed);
                     } else {
@@ -1231,6 +1247,10 @@ public class BrushLab extends AlcModule implements AlcConstants {
                 }
                 boolean stamps = "stamps".equals(l.type);
                 GeneralPath u = stamps ? unit(l.shape) : null;
+                List<GeneralPath> nib = !stamps && l.nib.length() > 0 ? AlcNib.units(l.nib) : null;
+                if (nib != null && nib.isEmpty()) {
+                    nib = null;
+                }
                 boolean steps = !solid(l.colour);
                 used = steps ? nsteps : 1;
                 boolean tint = "tint".equals(l.colour), random = "random".equals(l.colour);
@@ -1276,6 +1296,8 @@ public class BrushLab extends AlcModule implements AlcConstants {
                             float spin = s.value(pre + "spin", mid, j, al, now);
                             float a = (float) th + (float) Math.toRadians(spin * hash(s.seed, j * 3 + 3));
                             AlcLab.mark(one, u, x, y, size, stretch, a, rough, markSeed);
+                        } else if (nib != null) {
+                            AlcLab.mark(one, nibFor(nib, l, s.seed, j), x, y, size, stretch, (float) th, rough, markSeed);
                         } else if (stretch != 1 || rough > 0) {
                             AlcLab.mark(one, AlcLab.circleUnit(), x, y, size, stretch, (float) th, rough, markSeed);
                         } else {

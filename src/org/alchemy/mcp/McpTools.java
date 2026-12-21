@@ -178,6 +178,7 @@ public final class McpTools {
                 + "Ln.style = fill|outline|both|sketch (shape); Ln.texture = <file in textures/grain, or fill/<Texture Fill picture>> (a greyscale grain pinned to the canvas); "
                 + "Ln.grain = 10..400 (grain size %); Ln.strength = 0..100; Ln.movex|movey = -400..400 (px the layer is moved; wire it Live to sway with the music); Ln.grainx|grainy = -400..400 (px the texture slides inside the layer, which stays put); "
                 + "Ln.colour = mine|second|across|along|spectrum|palette:<name> (mine = Primary, second = Secondary; primary/secondary also read); Ln.gradient = (empty: Primary + Secondary)|two:#rrggbb,#rrggbb (two colours of the brush's own)|<palette name>; Ln.shape = star|circle|triangle|diamond|spark|file:<shapes file> (stamps); "
+                + "Ln.nib = <SVG path text: M x y, L x y, C x1 y1 x2 y2 x y, Z; points in -0.5..0.5, the stroke running left to right; up to 5 closed shapes separated by |> (dots: their drawn shape; left out: round); Ln.pick = order|random (dots with several nib shapes); "
                 + "pins = <setting>, <setting>... (up to 8 settings shown on the toolbar as Pin 1..8; they change the strokes drawn next); "
                 + "toolbar.size|reaction|steps|angle|rows|gap|outline = n (toolbar values the brush brings); "
                 + "variation = <Name> then [<Name>] <key> = <value> lines (a named variation: only what it changes from the base; switch with select_brush variation or the toolbar's Variation list); "

@@ -296,6 +296,24 @@ If one has the same name as a brush that comes with Kinseam, the built-in brush 
   and a shape that pinches splits into two middles. **Steps** on the toolbar sets how many rings (32
   looks almost smooth). The rings are worked out when you lift the pen. On lines, dots and stamps it
   works like *across*.
+- **Nib** (dots): dots are round until you draw their shape. **Draw nib...** opens the nib
+  editor. The box is one dot's **Size**, and the stroke runs left to right through its middle, so
+  the shape turns with the stroke (*Stretch* still stretches it, *Rough* still roughs each one up
+  differently, and both can be wired to the music).
+  - Click to add a point after the selected one; drag as you click to pull out a curve. Drag a
+    point or its handles to move them (hold **Alt** to move one handle alone). Double-click a point
+    to make it smooth or a corner; right-click it or press **Delete** to remove it.
+  - **Start from** a **Circle**, or a **Polygon** of 3-12 sides (**Star** pulls every other corner
+    in).
+  - Up to **five shapes** (the buttons along the top; **+ Shape**, **Remove**). **Randomize** adds a
+    copy of the shape shown with its points moved by **Amount**: build a family of slightly
+    different nibs in a few clicks. With two or more shapes, the layer's **Pick** sets how the dots
+    use them: in **order** or at **random**.
+  - **Import SVG...** brings in shapes from an SVG (curves stay curves); **Export SVG...** saves the
+    nib as an SVG, one path per shape.
+  - Every change shows in your next stroke at once. The nib is saved inside the brush file, so a
+    brush you send to a friend brings its nib, and a variation can have its own nib. **Round dots**
+    goes back to round.
 - **Gradient** is the colours *across*, *along*, *tint* and *random* run through: **Primary +
   Secondary** (your two colours, as they are when you draw), **Two colours** (two of the brush's
   own, saved with it), or a palette from the Colour Palette window. With **Two colours**, two

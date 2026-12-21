@@ -163,6 +163,41 @@ public class LabWindowCheck {
         need(AlcRecipes.names().contains("Test Lab") && "Test Lab".equals(AlcRecipes.current()), "listed and in use");
         AlcRecipes.setCurrent("Dot Trail");
         need("Dot Trail".equals(w.working().name), "the window follows the brush's Recipe list when nothing is unsaved");
+        // dot nibs: the nib editor on a Dots layer
+        w.load("Dot Trail");
+        w.selectItem("Layer 1");
+        need(w.hasButton("Draw nib..."), "a Dots layer has Draw nib...");
+        need(!w.hasCombo("Pick"), "no Pick for round dots");
+        AlcNibEditor ne = w.openNib(0);
+        need(ne != null && ne.isShowing() && ne.slots() == 1, "Draw nib opens the editor with one shape");
+        ne.makePolygon(5, 0.5f);
+        String nib = w.working().layers[0].nib;
+        need(AlcNib.parse(nib).size() == 1 && AlcNib.parse(nib).get(0).pts.size() == 10 && w.getTitle().endsWith("*"),
+                "Polygon puts a star in the layer at once (unsaved): " + nib);
+        int pts = ne.points();
+        ne.click(0.42f, 0.42f, 1);
+        need(ne.points() == pts + 1 && ne.selected() >= 0, "clicking empty space adds a point (" + ne.points() + ")");
+        int sel = ne.selected();
+        ne.click(ne.shape().pts.get(sel).x, ne.shape().pts.get(sel).y, 2);
+        need(ne.points() == pts + 1 && ne.shape().pts.get(sel).smooth(), "double-clicking a point makes it smooth");
+        float x0 = ne.shape().pts.get(sel).x;
+        ne.drag(x0, ne.shape().pts.get(sel).y, x0 - 0.1f, ne.shape().pts.get(sel).y);
+        need(Math.abs(ne.shape().pts.get(sel).x - (x0 - 0.1f)) < 0.02f, "dragging a point moves it");
+        ne.deleteSelected();
+        need(ne.points() == pts, "Delete takes the point away");
+        ne.randomize(0.5f);
+        need(ne.slots() == 2 && AlcNib.parse(w.working().layers[0].nib).size() == 2, "Randomize adds a varied copy as shape 2");
+        need(w.hasCombo("Pick"), "with two shapes the layer shows Pick");
+        w.choose("Pick", "random");
+        need("random".equals(w.working().layers[0].pick), "Pick sets the layer's pick");
+        for (int i = 0; i < 6; i++) {
+            ne.addSlot();
+        }
+        need(ne.slots() == AlcNib.MAX_SLOTS, "five shapes at most (" + ne.slots() + ")");
+        ne.removeSlot();
+        need(ne.slots() == 4, "Remove takes the shape shown away");
+        ne.roundDots();
+        need(w.working().layers[0].nib.isEmpty() && !ne.isShowing() && !w.hasCombo("Pick"), "Round dots goes back to round and closes");
         w.load("Confetti");
         w.selectItem("Path");
         need(w.hasSlider("path.wave"), "the Path item shows the path settings");
