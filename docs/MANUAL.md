@@ -275,7 +275,11 @@ If one has the same name as a brush that comes with Kinseam, the built-in brush 
   layer** (a copy just above, with its own copies of the wires), **Move up** (drawn later, over the
   layers below it) / **Move down** (drawn earlier, under) and **Remove layer** sit under the list;
   settings and wires go with the layer. Two layers along the same line: the one higher in the list
-  is the colour you see. Strokes already drawn keep their order. A layer is a **ribbon**, **lines** (1-8 side by
+  is the colour you see. Strokes already drawn keep their order. The **light bulb** on each
+  layer's row switches it off (the bulb goes dark, the row says *(off)*) and on again; a layer
+  that is off draws nothing in the strokes you draw next. It is saved with the brush, and a
+  variation can switch a layer on or off (keep a spare layer in the brush, and let *Up tempo*
+  bring it in). A layer is a **ribbon**, **lines** (1-8 side by
   side), **dots**, or **stamps** (a star, circle, triangle, diamond, spark, or any SVG or PDF you
   added with *Add Shapes*, plus a **bar** and a **square** that make blocky swaths). Each layer has
   a **Colour** rule: *Primary* (your colour), *Secondary* (your second colour), *across* (centre
