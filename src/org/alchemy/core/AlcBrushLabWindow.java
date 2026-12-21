@@ -65,7 +65,7 @@ public final class AlcBrushLabWindow extends JDialog {
     private final Map<String, JSlider> sliders = new HashMap<String, JSlider>();
     private final Map<String, JButton> wireButtons = new HashMap<String, JButton>();
     private JComboBox typeBox;
-    private JButton addLayer, removeLayer;
+    private JButton addLayer, removeLayer, duplicateLayer, moveUp, moveDown;
 
     /** Open (or bring forward) the window, on the brush's current recipe */
     public static void open() {
@@ -253,10 +253,37 @@ public final class AlcBrushLabWindow extends JDialog {
                 }
             }
         });
+        duplicateLayer = button("Duplicate", "Copy the selected layer, its settings and wires, just below it", new Runnable() {
+
+            public void run() {
+                int i = itemList.getSelectedIndex() - 1;
+                if (i >= 0 && w.duplicateLayer(i) != null) {
+                    changed();
+                    fillItems(i + 2);
+                }
+            }
+        });
+        moveUp = button("Move up", "Move the selected layer up the stack (drawn earlier, under the others)", new Runnable() {
+
+            public void run() {
+                moveSelected(-1);
+            }
+        });
+        moveDown = button("Move down", "Move the selected layer down the stack (drawn later, over the others)", new Runnable() {
+
+            public void run() {
+                moveSelected(1);
+            }
+        });
         JPanel left = new JPanel(new BorderLayout(0, 4));
         left.add(itemScroll, BorderLayout.CENTER);
         JPanel lb = new JPanel(new java.awt.GridLayout(0, 1, 0, 2));
         lb.add(addLayer);
+        lb.add(duplicateLayer);
+        JPanel ud = new JPanel(new java.awt.GridLayout(1, 2, 2, 0));
+        ud.add(moveUp);
+        ud.add(moveDown);
+        lb.add(ud);
         lb.add(removeLayer);
         left.add(lb, BorderLayout.SOUTH);
 
@@ -442,6 +469,43 @@ public final class AlcBrushLabWindow extends JDialog {
         }
     }
 
+    private void moveSelected(int by) {
+        int i = itemList.getSelectedIndex() - 1;
+        if (i >= 0 && w.moveLayer(i, by)) {
+            changed();
+            fillItems(i + 1 + by);
+        }
+    }
+
+    private JButton layerButton(String label) {
+        for (JButton b : new JButton[]{addLayer, duplicateLayer, moveUp, moveDown, removeLayer}) {
+            if (b.getText().equals(label)) {
+                return b;
+            }
+        }
+        return null;
+    }
+
+    /** is a button under the list on (for tests) */
+    boolean layerButtonEnabled(String label) {
+        JButton b = layerButton(label);
+        return b != null && b.isEnabled();
+    }
+
+    /** presses a button under the list (for tests) */
+    void clickLayerButton(String label) {
+        JButton b = layerButton(label);
+        if (b != null && b.isEnabled()) {
+            b.doClick(0);
+        }
+    }
+
+    /** the list item selected (for tests) */
+    String selectedItem() {
+        Object o = itemList.getSelectedValue();
+        return o == null ? "" : o.toString();
+    }
+
     void addLayer() {
         if (w.addLayer("dots") != null) {
             changed();
@@ -544,6 +608,9 @@ public final class AlcBrushLabWindow extends JDialog {
         row = 0;
         int sel = itemList.getSelectedIndex();
         removeLayer.setEnabled(sel > 0 && w.layers.length > 1);
+        duplicateLayer.setEnabled(sel > 0 && w.layers.length < AlcRecipe.MAX_LAYERS);
+        moveUp.setEnabled(sel > 1);
+        moveDown.setEnabled(sel > 0 && sel < w.layers.length);
         if (sel <= 0) {
             heading("Path: how the stroke's line is shaped before marks go on it");
             final String toolbar = "(toolbar)";

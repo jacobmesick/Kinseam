@@ -303,6 +303,50 @@ public final class AlcRecipe {
         }
     }
 
+    /** Copy a layer just below itself, with its own copies of its wires (four layers at most); null if full */
+    public Layer duplicateLayer(int i) {
+        if (layers.length >= MAX_LAYERS || i < 0 || i >= layers.length) {
+            return null;
+        }
+        List<Layer> l = new ArrayList<Layer>(java.util.Arrays.asList(layers));
+        Layer copy = layers[i].copy();
+        l.add(i + 1, copy);
+        layers = l.toArray(new Layer[0]);
+        List<Wire> copies = new ArrayList<Wire>();
+        for (Wire w : wires) {
+            int k = layerOf(w.target);
+            if (k == i) {
+                Wire c = w.copy();
+                c.target = "L" + (i + 2) + "." + base(w.target);
+                copies.add(c);
+            } else if (k > i) {
+                w.target = "L" + (k + 2) + "." + base(w.target);
+            }
+        }
+        wires.addAll(copies);
+        return copy;
+    }
+
+    /** Move a layer one place up (by -1) or down (by +1), its wires going with it; false at the ends */
+    public boolean moveLayer(int i, int by) {
+        int j = i + by;
+        if ((by != 1 && by != -1) || i < 0 || i >= layers.length || j < 0 || j >= layers.length) {
+            return false;
+        }
+        Layer t = layers[i];
+        layers[i] = layers[j];
+        layers[j] = t;
+        for (Wire w : wires) {
+            int k = layerOf(w.target);
+            if (k == i) {
+                w.target = "L" + (j + 1) + "." + base(w.target);
+            } else if (k == j) {
+                w.target = "L" + (i + 1) + "." + base(w.target);
+            }
+        }
+        return true;
+    }
+
     /** Change a layer's type, keeping the values the new type shares */
     public void setType(int i, String type) {
         if (i < 0 || i >= layers.length || indexOf(TYPES, type) < 0) {

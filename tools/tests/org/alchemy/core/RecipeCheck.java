@@ -228,6 +228,29 @@ public class RecipeCheck {
         need(!sh.write().contains("style"), "style is written only for shape layers");
         need("paper.png".equals(sh.copy().layers[0].texture), "copy keeps texture");
 
+        // layers: duplicate and move, settings and wires going with the layer
+        AlcRecipe dm = AlcRecipe.parse("name = D\nlayer = ribbon\nlayer = dots\nL1.width = 9\nL2.colour = second\n"
+                + "wire = L1.width <- Bass, straight, 1 .. 2, live\nwire = L2.tint <- Kick, straight, 0 .. 1, ink\n");
+        AlcRecipe.Layer dup = dm.duplicateLayer(0);
+        need(dup != null && dm.layers.length == 3 && "ribbon".equals(dm.layers[1].type) && dm.get("L2.width") == 9,
+                "duplicate puts a copy just below: " + dm.write());
+        need(dm.wiresFor("L1.width").size() == 1 && dm.wiresFor("L2.width").size() == 1 && dm.wiresFor("L3.tint").size() == 1,
+                "the copy gets its own wires and the layer below shifts down");
+        dm.wiresFor("L2.width").get(0).to = 5;
+        need(dm.wiresFor("L1.width").get(0).to == 2, "the copy's wires are its own");
+        dm.duplicateLayer(2);
+        need(dm.layers.length == 4 && dm.duplicateLayer(0) == null && dm.layers.length == 4, "no duplicate past four layers");
+        AlcRecipe mv = AlcRecipe.parse("name = M\nlayer = ribbon\nlayer = dots\nlayer = lines\nL1.width = 9\nL2.colour = second\n"
+                + "wire = L1.width <- Bass, straight, 1 .. 2, live\nwire = L2.tint <- Kick, straight, 0 .. 1, ink\n");
+        need(mv.moveLayer(0, 1) && "dots".equals(mv.layers[0].type) && "ribbon".equals(mv.layers[1].type)
+                && "second".equals(mv.layers[0].colour) && mv.get("L2.width") == 9, "move down swaps with the layer below");
+        need(mv.wiresFor("L2.width").size() == 1 && mv.wiresFor("L1.tint").size() == 1 && mv.wiresFor("L1.width").isEmpty(),
+                "wires move with their layer");
+        need(mv.moveLayer(2, -1) && "lines".equals(mv.layers[1].type) && "ribbon".equals(mv.layers[2].type)
+                && mv.wiresFor("L3.width").size() == 1, "move up swaps with the layer above");
+        need(!mv.moveLayer(0, -1) && !mv.moveLayer(2, 1) && !mv.moveLayer(5, 1), "no move past the ends");
+        need(AlcRecipe.parse(mv.write()).wiresFor("L3.width").size() == 1, "moved layers save and load");
+
         System.out.println(fails == 0 ? "RecipeCheck OK" : "RecipeCheck FAILED " + fails);
         System.exit(fails == 0 ? 0 : 1);
     }

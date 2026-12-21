@@ -73,6 +73,28 @@ public class LabWindowCheck {
         need(w.hasSlider("L1.count"), "changing the type to Lines shows Lines");
         w.addLayer();
         need(w.working().layers.length == 2 && w.hasItem("Layer 2"), "add a layer");
+        // duplicate and move layers (the buttons under the list)
+        w.selectItem("Path");
+        need(!w.layerButtonEnabled("Duplicate") && !w.layerButtonEnabled("Move up") && !w.layerButtonEnabled("Move down"),
+                "Duplicate and Move are off on the Path");
+        w.selectItem("Layer 1");
+        need(w.layerButtonEnabled("Duplicate") && !w.layerButtonEnabled("Move up") && w.layerButtonEnabled("Move down"),
+                "on the top layer: Duplicate and Move down, not Move up");
+        w.clickLayerButton("Duplicate");
+        need(w.working().layers.length == 3 && w.hasItem("Layer 2: lines") && w.selectedItem().startsWith("Layer 2"),
+                "Duplicate copies the layer just below and selects the copy: " + w.selectedItem());
+        w.clickLayerButton("Move down");
+        need(w.hasItem("Layer 3: lines") && w.hasItem("Layer 2: dots") && w.selectedItem().startsWith("Layer 3"),
+                "Move down moves it and keeps it selected: " + w.selectedItem());
+        need(!w.layerButtonEnabled("Move down") && w.layerButtonEnabled("Move up"), "on the bottom layer: Move up, not Move down");
+        w.clickLayerButton("Move up");
+        need(w.selectedItem().startsWith("Layer 2: lines"), "Move up moves it back: " + w.selectedItem());
+        w.addLayer();
+        need(w.working().layers.length == 4 && !w.layerButtonEnabled("Duplicate"), "no Duplicate with four layers");
+        w.clickLayerButton("Remove layer");
+        w.selectItem("Layer 2");
+        w.clickLayerButton("Remove layer");
+        need(w.working().layers.length == 2 && w.hasItem("Layer 2: dots"), "back to two layers");
         w.working().name = "Test Lab";
         w.save();
         File f = new File(dir, "Test Lab.brush");
