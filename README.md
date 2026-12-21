@@ -227,6 +227,10 @@ computer can connect. The installer sets it up for Claude Desktop. See [MCP.md](
   now just the chosen brush - *Preview* (the brush on a loop, recorded with
   [`tools/PreviewGen.java`](tools/PreviewGen.java)), *Stroke* and *Properties*. Right-click *Create* for
   the old brush list.
+- **Side panels inside the window** (*View* menu, or right-click the panel's tabs or PREVIEW title): the
+  brush list / Audio dock and the Brushes panel can each sit inside the main window's left or right edge
+  instead of a window of their own. They cover the edge of the canvas, so the canvas and the Spout / NDI
+  output keep their size. Drag the inner grip to set the width; click it to slide the panel shut to a strip.
 - Toolbar rework: *Clear* moved to the right edge, away from the other tools.
 - Fix: startup no longer fails when no Affect modules are installed.
 

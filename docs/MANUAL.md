@@ -73,6 +73,15 @@ From left to right:
 - **The Brushes panel** (right). **Preview** plays the brush you are on, **Stroke** has Style,
   Over and Line Weight, and **Properties** holds the brush's own settings. Press **K** to open
   or close it.
+- **Inside the window or on their own.** Both side panels start as windows of their own that snap
+  to the main window's sides. To build one into the main window instead, tick **View > Brush List
+  and Audio Inside the Window** or **View > Brushes Panel Inside the Window** (or right-click the
+  BRUSHES / AUDIO tabs, or the PREVIEW title). Inside, a panel covers the edge of the drawing: the
+  canvas and what you send to Resolume keep their size, and strokes behind the panel are still
+  drawn and sent. Its inner edge is a **grip**: drag it to make the panel wider or narrower, click
+  it to slide the panel shut to a thin strip, and click the strip to slide it open. Right-click the
+  grip for *Separate window*. With **Keep Toolbars Open** on, the panels sit between the top toolbar
+  and the colour bar.
 
 On Windows and on the Mac it looks like this (the fourth button is **Spout** on Windows and
 **Syphon** on the Mac):
@@ -253,10 +262,13 @@ If one has the same name as a brush that comes with Kinseam, the built-in brush 
 
 - **Path** shapes the line before anything goes on it: **Smooth**, **Jitter** (a shake), **Wave**
   and **Wave length**, **Taper** (thin ends).
-- **Layers** (up to four) are what the stroke lays down. **Add layer**, **Duplicate layer** (a copy
-  just below, with its own copies of the wires), **Move up** / **Move down** (layer 1 is drawn
-  first, under the others) and **Remove layer** sit under the list; settings and wires go with
-  the layer. A layer is a **ribbon**, **lines** (1-8 side by
+- **Layers** (up to four) are what the stroke lays down. The list reads like a layers panel: the
+  top row is drawn last, over the others, and Layer 1 is the bottom row. Each row shows its marks
+  and its colour (for example *Layer 2: ribbon, Secondary*). **Add layer** (on top), **Duplicate
+  layer** (a copy just above, with its own copies of the wires), **Move up** (drawn later, over the
+  layers below it) / **Move down** (drawn earlier, under) and **Remove layer** sit under the list;
+  settings and wires go with the layer. Two layers along the same line: the one higher in the list
+  is the colour you see. Strokes already drawn keep their order. A layer is a **ribbon**, **lines** (1-8 side by
   side), **dots**, or **stamps** (a star, circle, triangle, diamond, spark, or any SVG or PDF you
   added with *Add Shapes*, plus a **bar** and a **square** that make blocky swaths). Each layer has
   a **Colour** rule: *Primary* (your colour), *Secondary* (your second colour), *across* (centre

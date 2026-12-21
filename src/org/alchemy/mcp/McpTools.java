@@ -270,7 +270,8 @@ public final class McpTools {
         tool("show_panel", "Show or hide a panel", false, false,
                 "Open or close a Kinseam panel or puck: brushes (Preview, Stroke, Properties on the right), brush_list (the brush list on the left, with presets; returns its rows), audio, effects, songs, player, clips, spout, layers (Visual Performance), midi, preferences, shortcuts, brush_puck, color_puck.",
                 "{\"panel\":{\"type\":\"string\",\"enum\":[\"brushes\",\"brush_list\",\"audio\",\"effects\",\"songs\",\"player\",\"clips\",\"spout\",\"layers\",\"midi\",\"preferences\",\"shortcuts\",\"brush_puck\",\"color_puck\"]},"
-                + "\"show\":{\"type\":\"boolean\",\"description\":\"Default true\"}}", "panel");
+                + "\"show\":{\"type\":\"boolean\",\"description\":\"Default true\"},"
+                + "\"inside\":{\"type\":\"boolean\",\"description\":\"brushes, brush_list, audio: true = sit inside the main window's edge (left for brush_list/audio, right for brushes), false = a window of its own. 'place' in the result says where it is.\"}}", "panel");
         tool("canvas_size", "Canvas size", false, false,
                 "Set a fixed canvas size in pixels (e.g. 1920x1080), or fit = true to fill the window. With no arguments, reports the size.",
                 "{\"width\":{\"type\":\"integer\",\"minimum\":64,\"maximum\":8192},\"height\":{\"type\":\"integer\",\"minimum\":64,\"maximum\":8192},\"fit\":{\"type\":\"boolean\"}}");

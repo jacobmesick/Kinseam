@@ -143,6 +143,42 @@ public class AlcWindow extends JFrame implements AlcConstants, WindowStateListen
             layeredPane.add(Alchemy.toolBar.getColorBar(), new Integer(2));
         }
 
+        // Kinseam: bays inside the left and right edges for the side panels set to sit inside the
+        // window. Above the canvas (they cover its edge, the canvas keeps its size), under the toolbar.
+        leftBay = new AlcSideBay(true, java.util.prefs.Preferences.userRoot().node("org/alchemy/bay/left"));
+        rightBay = new AlcSideBay(false, java.util.prefs.Preferences.userRoot().node("org/alchemy/bay/right"));
+        layeredPane.add(leftBay, new Integer(2), -1);
+        layeredPane.add(rightBay, new Integer(2), -1);
+        bayPane = layeredPane;
+        // lay the bays out when the window or a bar kept open changes
+        java.awt.event.ComponentListener relayout = new java.awt.event.ComponentAdapter() {
+
+            @Override
+            public void componentResized(java.awt.event.ComponentEvent e) {
+                layoutBays();
+            }
+
+            @Override
+            public void componentMoved(java.awt.event.ComponentEvent e) {
+                layoutBays();
+            }
+
+            @Override
+            public void componentShown(java.awt.event.ComponentEvent e) {
+                layoutBays();
+            }
+
+            @Override
+            public void componentHidden(java.awt.event.ComponentEvent e) {
+                layoutBays();
+            }
+        };
+        layeredPane.addComponentListener(relayout);
+        Alchemy.toolBar.addComponentListener(relayout);
+        if (Alchemy.toolBar.getColorBar() != null) {
+            Alchemy.toolBar.getColorBar().addComponentListener(relayout);
+        }
+
         // FRAME
         layeredPane.setPreferredSize(windowSize);
         // Set the layered pane as the main content pane
@@ -183,6 +219,35 @@ public class AlcWindow extends JFrame implements AlcConstants, WindowStateListen
     //////////////////////////////////////////////////////////////
     // WINDOW
     //////////////////////////////////////////////////////////////
+    /** Kinseam: the bays inside the left and right edges */
+    static AlcSideBay leftBay, rightBay;
+    private static JLayeredPane bayPane;
+
+    /**
+     * Kinseam: put the bays at the window's edges. When the toolbars are kept open the bays sit between
+     * the top toolbar and the colour bar; when the bars come and go they slide over the bays.
+     */
+    static void layoutBays() {
+        if (bayPane == null || leftBay == null) {
+            return;
+        }
+        int top = 0, bottom = 0;
+        if (Alchemy.toolBar != null && Alchemy.toolBar.isPinned()) {
+            if (Alchemy.toolBar.isVisible()) {
+                top = Alchemy.toolBar.getY() + Alchemy.toolBar.getHeight();
+            }
+            java.awt.Component cb = Alchemy.toolBar.getColorBar();
+            if (cb != null && cb.isVisible()) {
+                bottom = bayPane.getHeight() - cb.getY();
+            }
+        }
+        for (AlcSideBay b : new AlcSideBay[]{leftBay, rightBay}) {
+            b.setInsets(top, bottom);
+            b.layoutIn(bayPane.getSize());
+        }
+        bayPane.repaint();
+    }
+
     /** Get the Window Size as a Dimension */
     Dimension getWindowSize() {
         return windowSize;

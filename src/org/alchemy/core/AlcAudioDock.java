@@ -102,7 +102,7 @@ final class AlcAudioDock extends JDialog implements AlcConstants {
         tabBar.repaint();
         if (BRUSHES.equals(tab)) {
             brushList.refresh();
-        } else if (isVisible()) {
+        } else if (isOpen()) {
             audio.use();
             fillInputs();
             showBrush(currentBrush());
@@ -111,7 +111,7 @@ final class AlcAudioDock extends JDialog implements AlcConstants {
 
     /** open on a tab */
     void openTab(String t) {
-        if (!isVisible()) {
+        if (!isOpen()) {
             tab = BRUSHES.equals(t) ? BRUSHES : AUDIO;
             open();
         }
@@ -120,7 +120,7 @@ final class AlcAudioDock extends JDialog implements AlcConstants {
 
     /** a tab's key or button: show that tab, or close the dock if it is already showing */
     void toggleTab(String t) {
-        if (isVisible() && tab.equals(BRUSHES.equals(t) ? BRUSHES : AUDIO)) {
+        if (isOpen() && tab.equals(BRUSHES.equals(t) ? BRUSHES : AUDIO)) {
             close();
         } else {
             openTab(t);
@@ -137,6 +137,10 @@ final class AlcAudioDock extends JDialog implements AlcConstants {
 
                 @Override
                 public void mousePressed(java.awt.event.MouseEvent e) {
+                    if (e.isPopupTrigger() || SwingUtilities.isRightMouseButton(e)) {
+                        placeMenu().show(TabBar.this, e.getX(), e.getY());
+                        return;
+                    }
                     showTab(e.getX() < split() ? BRUSHES : AUDIO);
                 }
             });
@@ -511,6 +515,74 @@ final class AlcAudioDock extends JDialog implements AlcConstants {
             }
         });
         getRootPane().getActionMap().setParent(((JFrame) owner).getRootPane().getActionMap());
+
+        // Kinseam: or inside the main window's left edge
+        host = new AlcSideBay.Host(this, AlcWindow.leftBay);
+        if (host.canGoInside()) {
+            host.bay().setOnSeparate(new Runnable() {
+
+                public void run() {
+                    setInside(false);
+                }
+            });
+            if (PREFS.getBoolean("inside", false)) {
+                host.moveIn();
+            }
+        }
+    }
+
+    // ---------------------------------------------------------------- inside the window or its own
+
+    private final AlcSideBay.Host host;
+
+    /** sitting inside the main window's left edge (not a window of its own) */
+    boolean isInside() {
+        return host.isInside();
+    }
+
+    /** open: showing in its window, or in the bay */
+    boolean isOpen() {
+        return host.isOpen();
+    }
+
+    /** move into the main window's left edge, or back into a window of its own; stays open if open */
+    void setInside(boolean in) {
+        if (in == host.isInside() || (in && !host.canGoInside())) {
+            return;
+        }
+        boolean was = isOpen();
+        if (was) {
+            close();
+        }
+        if (in) {
+            host.moveIn();
+        } else {
+            host.moveOut();
+        }
+        PREFS.putBoolean("inside", in);
+        AlcWindowMemory.flushSoon();
+        AlcMenuBar.sidePanelsChanged();
+        if (was) {
+            open();
+        }
+    }
+
+    /** right-click on the tabs */
+    private javax.swing.JPopupMenu placeMenu() {
+        javax.swing.JPopupMenu menu = new javax.swing.JPopupMenu();
+        final boolean in = isInside();
+        javax.swing.JMenuItem item = new javax.swing.JMenuItem(in ? "Separate window" : "Inside the window");
+        item.setToolTipText(in ? "Put the brush list and Audio back in a window of their own"
+                : "Put the brush list and Audio inside the main window's left edge (covers the edge of the canvas; the canvas keeps its size)");
+        item.setEnabled(in || host.canGoInside());
+        item.addActionListener(new ActionListener() {
+
+            public void actionPerformed(ActionEvent e) {
+                setInside(!in);
+            }
+        });
+        menu.add(item);
+        return menu;
     }
 
     // ---------------------------------------------------------------- open / close
@@ -528,30 +600,38 @@ final class AlcAudioDock extends JDialog implements AlcConstants {
         } else {
             brushList.refresh();
         }
-        copyShortcuts();
-        if (docked) {
-            dock();
+        if (host.isInside()) {
+            host.show();
         } else {
-            Point p = new Point(PREFS.getInt("x", 0), PREFS.getInt("y", 0));
-            if (!onScreen(p)) {
-                docked = true;
+            copyShortcuts();
+            if (docked) {
                 dock();
             } else {
-                placing = true;
-                setBounds(p.x, p.y, getWidth(), userHeight > 0 ? userHeight : getHeight());
-                placing = false;
+                Point p = new Point(PREFS.getInt("x", 0), PREFS.getInt("y", 0));
+                if (!onScreen(p)) {
+                    docked = true;
+                    dock();
+                } else {
+                    placing = true;
+                    setBounds(p.x, p.y, getWidth(), userHeight > 0 ? userHeight : getHeight());
+                    placing = false;
+                }
             }
+            setVisible(true);
         }
-        setVisible(true);
         refresh.start();
         PREFS.putBoolean("open", true);
         getOwner().requestFocus();
     }
 
     void close() {
-        PREFS.putInt("x", getX());
-        PREFS.putInt("y", getY());
-        setVisible(false);
+        if (host.isInside()) {
+            host.hide();
+        } else {
+            PREFS.putInt("x", getX());
+            PREFS.putInt("y", getY());
+            setVisible(false);
+        }
         refresh.stop();
         PREFS.putBoolean("open", false);
     }
@@ -575,7 +655,7 @@ final class AlcAudioDock extends JDialog implements AlcConstants {
         if (brushList != null) {
             brushList.brushChanged();
         }
-        if (isVisible()) {
+        if (isOpen()) {
             showBrush(currentBrush());
         }
     }
@@ -697,7 +777,7 @@ final class AlcAudioDock extends JDialog implements AlcConstants {
         AlcMusic.setListener(new AlcMusic.Listener() {
 
             public void musicChanged(AlcMusic m) {
-                if (dockEdit || musicRefreshQueued || !isVisible() || m != AlcMusic.of(shownBrush)) {
+                if (dockEdit || musicRefreshQueued || !isOpen() || m != AlcMusic.of(shownBrush)) {
                     return;
                 }
                 musicRefreshQueued = true;

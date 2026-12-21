@@ -93,18 +93,23 @@ public class LabWindowCheck {
         w.selectItem("Path");
         need(!w.layerButtonEnabled("Duplicate layer") && !w.layerButtonEnabled("Move up") && !w.layerButtonEnabled("Move down"),
                 "Duplicate layer and Move are off on the Path");
+        // like a layers panel: the top row is drawn last, over the others; Layer 1 is the bottom row
+        need(w.rows().get(1).startsWith("Layer 2: ") && w.rows().get(2).startsWith("Layer 1: lines, "),
+                "the top row is the layer drawn on top, rows say marks and colour: " + w.rows());
         w.selectItem("Layer 1");
-        need(w.layerButtonEnabled("Duplicate layer") && !w.layerButtonEnabled("Move up") && w.layerButtonEnabled("Move down"),
-                "on the top layer: Duplicate and Move down, not Move up");
+        need(w.layerButtonEnabled("Duplicate layer") && w.layerButtonEnabled("Move up") && !w.layerButtonEnabled("Move down"),
+                "on the bottom layer: Duplicate and Move up, not Move down");
         w.clickLayerButton("Duplicate layer");
         need(w.working().layers.length == 3 && w.hasItem("Layer 2: lines") && w.selectedItem().startsWith("Layer 2"),
-                "Duplicate copies the layer just below and selects the copy: " + w.selectedItem());
-        w.clickLayerButton("Move down");
-        need(w.hasItem("Layer 3: lines") && w.hasItem("Layer 2: dots") && w.selectedItem().startsWith("Layer 3"),
-                "Move down moves it and keeps it selected: " + w.selectedItem());
-        need(!w.layerButtonEnabled("Move down") && w.layerButtonEnabled("Move up"), "on the bottom layer: Move up, not Move down");
+                "Duplicate copies the layer just above and selects the copy: " + w.selectedItem());
         w.clickLayerButton("Move up");
-        need(w.selectedItem().startsWith("Layer 2: lines"), "Move up moves it back: " + w.selectedItem());
+        need(w.hasItem("Layer 3: lines") && w.hasItem("Layer 2: dots") && w.selectedItem().startsWith("Layer 3")
+                && w.rows().get(1).startsWith("Layer 3: lines"),
+                "Move up brings it to the top (drawn last) and keeps it selected: " + w.rows());
+        need(w.working().layers[2].type.equals("lines"), "the layer really moved in the stack");
+        need(!w.layerButtonEnabled("Move up") && w.layerButtonEnabled("Move down"), "on the top layer: Move down, not Move up");
+        w.clickLayerButton("Move down");
+        need(w.selectedItem().startsWith("Layer 2: lines"), "Move down sends it back: " + w.selectedItem());
         w.addLayer();
         need(w.working().layers.length == 4 && !w.layerButtonEnabled("Duplicate layer"), "no Duplicate with four layers");
         w.clickLayerButton("Remove layer");

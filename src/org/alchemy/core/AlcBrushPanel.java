@@ -90,7 +90,7 @@ final class AlcBrushPanel extends JDialog implements AlcConstants {
                             fill();
                         }
                         markSelected();
-                        if (isVisible()) {
+                        if (isOpen()) {
                             AlcBrushEntries.Entry cur = AlcBrushEntries.current();
                             if (cur != null && section != null && section.getModule() == cur.module) {
                                 title.setText(titleOf(cur));
@@ -106,7 +106,7 @@ final class AlcBrushPanel extends JDialog implements AlcConstants {
         rowTimer = new javax.swing.Timer(1000 / CLIP_FPS, new ActionListener() {
 
             public void actionPerformed(ActionEvent e) {
-                if (!listView || !isVisible()) {
+                if (!listView || !isOpen()) {
                     return;
                 }
                 for (Row r : rows) {
@@ -177,8 +177,25 @@ final class AlcBrushPanel extends JDialog implements AlcConstants {
         JPanel top = new JPanel();
         top.setOpaque(false);
         top.setLayout(new BoxLayout(top, BoxLayout.PAGE_AXIS));
-        top.add(titled("PREVIEW", preview, bg));
+        JPanel previewBox = titled("PREVIEW", preview, bg);
+        top.add(previewBox);
         top.add(titled("STROKE", strokeRow, bg));
+        // Kinseam: right-click the PREVIEW title (or the panel's background): inside the window or its own
+        java.awt.event.MouseAdapter placeClick = new java.awt.event.MouseAdapter() {
+
+            @Override
+            public void mousePressed(java.awt.event.MouseEvent e) {
+                if (e.isPopupTrigger() || SwingUtilities.isRightMouseButton(e)) {
+                    placeMenu().show(e.getComponent(), e.getX(), e.getY());
+                }
+            }
+        };
+        java.awt.Component previewTitle = ((BorderLayout) previewBox.getLayout()).getLayoutComponent(BorderLayout.NORTH);
+        if (previewTitle != null) {
+            previewTitle.addMouseListener(placeClick);
+        }
+        top.addMouseListener(placeClick);
+        lower.addMouseListener(placeClick);
         lower.add(top, BorderLayout.NORTH);
         lower.add(titled("PROPERTIES", propScroll, bg), BorderLayout.CENTER);
         // BRUSHES, with the Tiles / List switch under the title
@@ -275,19 +292,87 @@ final class AlcBrushPanel extends JDialog implements AlcConstants {
         split.addPropertyChangeListener(JSplitPane.DIVIDER_LOCATION_PROPERTY, new java.beans.PropertyChangeListener() {
 
             public void propertyChange(java.beans.PropertyChangeEvent evt) {
-                if (isVisible()) {
+                if (isOpen()) {
                     PREFS.putInt("divider", split.getDividerLocation());
                 }
             }
         });
         // close with Escape; the app's own shortcuts (1-9 for brushes etc.) still work in here
         getRootPane().getActionMap().setParent(((JFrame) owner).getRootPane().getActionMap());
+
+        // Kinseam: or inside the main window's right edge
+        host = new AlcSideBay.Host(this, AlcWindow.rightBay);
+        if (host.canGoInside()) {
+            host.bay().setOnSeparate(new Runnable() {
+
+                public void run() {
+                    setInside(false);
+                }
+            });
+            if (PREFS.getBoolean("inside", false)) {
+                host.moveIn();
+            }
+        }
+    }
+
+    // ---------------------------------------------------------------- inside the window or its own
+
+    private final AlcSideBay.Host host;
+
+    /** sitting inside the main window's right edge (not a window of its own) */
+    boolean isInside() {
+        return host.isInside();
+    }
+
+    /** open: showing in its window, or in the bay */
+    boolean isOpen() {
+        return host.isOpen();
+    }
+
+    /** move into the main window's right edge, or back into a window of its own; stays open if open */
+    void setInside(boolean in) {
+        if (in == host.isInside() || (in && !host.canGoInside())) {
+            return;
+        }
+        boolean was = isOpen();
+        if (was) {
+            close();
+        }
+        if (in) {
+            host.moveIn();
+        } else {
+            host.moveOut();
+        }
+        PREFS.putBoolean("inside", in);
+        AlcWindowMemory.flushSoon();
+        AlcMenuBar.sidePanelsChanged();
+        if (was) {
+            open();
+        }
+    }
+
+    /** right-click on the PREVIEW title */
+    private javax.swing.JPopupMenu placeMenu() {
+        javax.swing.JPopupMenu menu = new javax.swing.JPopupMenu();
+        final boolean in = isInside();
+        javax.swing.JMenuItem item = new javax.swing.JMenuItem(in ? "Separate window" : "Inside the window");
+        item.setToolTipText(in ? "Put the Brushes panel back in a window of its own"
+                : "Put the Brushes panel inside the main window's right edge (covers the edge of the canvas; the canvas keeps its size)");
+        item.setEnabled(in || host.canGoInside());
+        item.addActionListener(new ActionListener() {
+
+            public void actionPerformed(ActionEvent e) {
+                setInside(!in);
+            }
+        });
+        menu.add(item);
+        return menu;
     }
 
     // ---------------------------------------------------------------- open / close
 
     void toggle() {
-        if (isVisible()) {
+        if (isOpen()) {
             close();
         } else {
             open();
@@ -295,22 +380,26 @@ final class AlcBrushPanel extends JDialog implements AlcConstants {
     }
 
     void open() {
-        copyShortcuts();
-        if (docked) {
-            dock();
+        if (host.isInside()) {
+            host.show();
         } else {
-            Point p = new Point(PREFS.getInt("x", 0), PREFS.getInt("y", 0));
-            if (!onScreen(p)) {
-                docked = true;
+            copyShortcuts();
+            if (docked) {
                 dock();
             } else {
-                // floating: back where it was left, at the size it was
-                placing = true;
-                setBounds(p.x, p.y, getWidth(), userHeight > 0 ? userHeight : getHeight());
-                placing = false;
+                Point p = new Point(PREFS.getInt("x", 0), PREFS.getInt("y", 0));
+                if (!onScreen(p)) {
+                    docked = true;
+                    dock();
+                } else {
+                    // floating: back where it was left, at the size it was
+                    placing = true;
+                    setBounds(p.x, p.y, getWidth(), userHeight > 0 ? userHeight : getHeight());
+                    placing = false;
+                }
             }
+            setVisible(true);
         }
-        setVisible(true);
         preview.start();
         // (the rows are not shown any more: their clip timer stays off)
         PREFS.putBoolean("open", true);
@@ -319,9 +408,13 @@ final class AlcBrushPanel extends JDialog implements AlcConstants {
     }
 
     void close() {
-        PREFS.putInt("x", getX());
-        PREFS.putInt("y", getY());
-        setVisible(false);
+        if (host.isInside()) {
+            host.hide();
+        } else {
+            PREFS.putInt("x", getX());
+            PREFS.putInt("y", getY());
+            setVisible(false);
+        }
         preview.stop();
         rowTimer.stop();
         PREFS.putBoolean("open", false);
@@ -356,7 +449,7 @@ final class AlcBrushPanel extends JDialog implements AlcConstants {
         }
         section = s;
         body.removeAll();
-        if (s != null && isVisible()) {
+        if (s != null && isOpen()) {
             GridBagConstraints g = new GridBagConstraints();
             g.gridx = 0;
             g.anchor = GridBagConstraints.WEST;
