@@ -72,6 +72,18 @@ public class BrushLab extends AlcModule implements AlcConstants {
     /** the recipe Fill the toolbar shows (null: not shown yet) */
     private String shownFill;
     private boolean syncingFill;
+    /** the toolbar's Variation list and pins (Pin 1..8: the title MIDI, presets and Songs use; the label shows the setting) */
+    private AlcSubComboBox variationBox;
+    private final AlcSubSlider[] pinSliders = new AlcSubSlider[AlcRecipe.MAX_PINS];
+    private AlcSubToggleButton morePins;
+    private AlcSubSlider reactionSlider, angleSlider, rowsSlider, gapSlider, stepsSlider;
+    private AlcSubToggleButton outlineButton;
+    /** the settings the pins show now, and the ones moved by hand (they go to the next strokes) */
+    private List<String> pinKeys = new ArrayList<String>();
+    private final Map<String, Float> pinLive = new HashMap<String, Float>();
+    /** the brush and variation the toolbar was last set for */
+    private String syncedFor = "";
+    private boolean syncing;
     private boolean outline;
 
     /** One stroke: what was drawn, and its shapes */
@@ -360,6 +372,20 @@ public class BrushLab extends AlcModule implements AlcConstants {
             }
         });
         subToolBarSection.add(recipeBox);
+        variationBox = new AlcSubComboBox("Variation");
+        variationBox.setToolTipText("Which version of this brush to draw with: Base, or one of the variations made in the Brush Lab "
+                + "(Songs, Scenes, presets and MIDI pads can switch it too)");
+        variationBox.addItem("Base");
+        variationBox.addActionListener(new ActionListener() {
+
+            public void actionPerformed(ActionEvent e) {
+                if (!syncing && !fillingList) {
+                    Object o = variationBox.getComboBox().getSelectedItem();
+                    AlcRecipes.setVariation(o == null || "Base".equals(o) ? "" : o.toString());
+                }
+            }
+        });
+        subToolBarSection.add(variationBox);
         final AlcSubSlider si = new AlcSubSlider("Size", 10, 300, sizePct);
         sizeSlider = si;
         si.setToolTipText("Scales the whole brush: widths, sizes, gaps, spacing, waves (new strokes; percent)");
@@ -376,6 +402,40 @@ public class BrushLab extends AlcModule implements AlcConstants {
         };
         si.addChangeListener(l);
         re.addChangeListener(l);
+        reactionSlider = re;
+        for (int i = 0; i < pinSliders.length; i++) {
+            if (i == 4) {
+                morePins = new AlcSubToggleButton("More pins", null);
+                morePins.setToolTipText("Show this brush's pins 5 to 8");
+                morePins.addActionListener(new ActionListener() {
+
+                    public void actionPerformed(ActionEvent e) {
+                        showPins();
+                    }
+                });
+                subToolBarSection.add(morePins);
+            }
+            final int n = i;
+            final AlcSubSlider ps = new AlcSubSlider("Pin " + (i + 1), 0, 100, 0);
+            ps.setToolTipText("A setting this brush pinned to the toolbar (pin settings in the Brush Lab: right-click > Pin to the toolbar). "
+                    + "It changes the strokes you draw next");
+            ps.addChangeListener(new ChangeListener() {
+
+                public void stateChanged(ChangeEvent e) {
+                    if (syncing || n >= pinKeys.size()) {
+                        return;
+                    }
+                    String k = pinKeys.get(n);
+                    AlcRecipe.Range g = AlcRecipe.range(k);
+                    if (g != null) {
+                        pinLive.put(k, AlcLab.fromPin(g, ps.getValue()));
+                        pinTip(n);
+                    }
+                }
+            });
+            pinSliders[i] = ps;
+            subToolBarSection.add(ps);
+        }
         final AlcSubComboBox fi = new AlcSubComboBox("Fill");
         fillBox = fi;
         for (String f : FILLS) {
@@ -404,6 +464,7 @@ public class BrushLab extends AlcModule implements AlcConstants {
         subToolBarSection.add(ga);
         final AlcSubToggleButton ou = new AlcSubToggleButton("Outline", null);
         ou.setSelected(outline);
+        outlineButton = ou;
         ou.setToolTipText("Loop fills: also draw the brush along the loop's edge (off: a clean edge)");
         ou.addActionListener(new ActionListener() {
 
@@ -424,6 +485,10 @@ public class BrushLab extends AlcModule implements AlcConstants {
                 steps = st.getValue();
             }
         };
+        angleSlider = an;
+        rowsSlider = ro;
+        gapSlider = ga;
+        stepsSlider = st;
         an.addChangeListener(fl);
         ro.addChangeListener(fl);
         ga.addChangeListener(fl);
@@ -437,6 +502,114 @@ public class BrushLab extends AlcModule implements AlcConstants {
             }
         });
         subToolBarSection.add(edit);
+        syncToolbar();
+    }
+
+    /** A new stroke's recipe with the pins moved by hand */
+    private AlcRecipe withPins(AlcRecipe r) {
+        for (Map.Entry<String, Float> e : pinLive.entrySet()) {
+            if (r.isSetting(e.getKey())) {
+                r.set(e.getKey(), e.getValue());
+            }
+        }
+        return r;
+    }
+
+    /** A pin's name on the toolbar: the setting's, with its layer when the brush has more than one */
+    private static String pinLabel(AlcRecipe r, String key) {
+        AlcRecipe.Range g = AlcRecipe.range(key);
+        String n = g == null ? key : g.label;
+        return key.startsWith("L") && r.layers.length > 1 ? key.substring(0, key.indexOf('.')) + " " + n : n;
+    }
+
+    private void pinTip(int i) {
+        if (i < pinKeys.size()) {
+            String k = pinKeys.get(i);
+            AlcRecipe.Range g = AlcRecipe.range(k);
+            if (g != null) {
+                pinSliders[i].setToolTipText(pinSliders[i].getLabel() + ": " + num(AlcLab.fromPin(g, pinSliders[i].getValue()))
+                        + " (pinned in the Brush Lab; changes the strokes you draw next)");
+            }
+        }
+    }
+
+    private static String num(float v) {
+        return v == Math.rint(v) ? Integer.toString((int) v) : String.format(java.util.Locale.ROOT, "%.2f", v);
+    }
+
+    /** Pins 1-4 always (as many as the brush has), 5-8 while More pins is on */
+    private void showPins() {
+        int n = pinKeys.size();
+        for (int i = 0; i < pinSliders.length; i++) {
+            pinSliders[i].setVisible(i < n && (i < 4 || morePins.isSelected()));
+        }
+        morePins.setVisible(n > 4);
+        subToolBarSection.refit();
+    }
+
+    /**
+     * The toolbar for the brush and variation in use: the Variation list, the pins' names and values,
+     * and the toolbar values the brush keeps. A new brush or variation puts moved pins back; anything
+     * else (an edit in the Lab, another brush saved) keeps them.
+     */
+    private void syncToolbar() {
+        if (variationBox == null) {
+            return;
+        }
+        syncing = true;
+        try {
+            String cur = AlcRecipes.current(), v = AlcRecipes.variation();
+            AlcRecipe r = AlcRecipes.forDrawing();
+            boolean fresh = !(cur + "\n" + v).equals(syncedFor);
+            syncedFor = cur + "\n" + v;
+            List<String> names = AlcRecipes.variationNames(cur);
+            javax.swing.JComboBox box = variationBox.getComboBox();
+            boolean same = box.getItemCount() == names.size() + 1;
+            for (int i = 0; same && i < names.size(); i++) {
+                same = names.get(i).equals(box.getItemAt(i + 1));
+            }
+            if (!same) {
+                variationBox.removeAllItems();
+                variationBox.addItem("Base");
+                for (String n : names) {
+                    variationBox.addItem(n);
+                }
+            }
+            box.setSelectedItem(v.length() == 0 ? "Base" : v);
+            variationBox.setVisible(!names.isEmpty());
+            if (fresh || !pinKeys.equals(r.pins)) {
+                pinLive.keySet().retainAll(fresh ? java.util.Collections.<String>emptySet() : r.pins);
+            }
+            pinKeys = new ArrayList<String>(r.pins);
+            for (int i = 0; i < pinSliders.length; i++) {
+                if (i < pinKeys.size()) {
+                    String k = pinKeys.get(i);
+                    pinSliders[i].setLabel(pinLabel(r, k));
+                    Float moved = pinLive.get(k);
+                    pinSliders[i].setValue(AlcLab.toPin(AlcRecipe.range(k), moved != null ? moved : r.get(k)));
+                    pinTip(i);
+                } else {
+                    pinSliders[i].setLabel("Pin " + (i + 1));
+                }
+            }
+            if (fresh) {
+                for (Map.Entry<String, Float> e : r.toolbar.entrySet()) {
+                    int val = Math.round(e.getValue());
+                    String k = e.getKey();
+                    AlcSubSlider sl = "size".equals(k) ? sizeSlider : "reaction".equals(k) ? reactionSlider : "steps".equals(k) ? stepsSlider
+                            : "angle".equals(k) ? angleSlider : "rows".equals(k) ? rowsSlider : "gap".equals(k) ? gapSlider : null;
+                    if (sl != null) {
+                        sl.setValue(val);
+                    } else if ("outline".equals(k)) {
+                        outline = val != 0;
+                        outlineButton.setSelected(outline);
+                    }
+                }
+            }
+        } finally {
+            syncing = false;
+        }
+        showPins();
     }
 
     private void fillRecipeList() {
@@ -461,6 +634,7 @@ public class BrushLab extends AlcModule implements AlcConstants {
             fillingList = false;
         }
         syncFill();
+        syncToolbar();
     }
 
     private static final String FILL_TIP = "Off: strokes. Loop: draw round an area and it fills when you lift the pen (an open line closes straight). "
@@ -474,7 +648,7 @@ public class BrushLab extends AlcModule implements AlcConstants {
         if (fillBox == null) {
             return;
         }
-        AlcRecipe r = AlcRecipes.forDrawing();
+        AlcRecipe r = withPins(AlcRecipes.forDrawing());
         String f = r == null ? "" : r.fill;
         if (f.equals(shownFill)) {
             return;
@@ -507,7 +681,7 @@ public class BrushLab extends AlcModule implements AlcConstants {
 
     @Override
     public void mousePressed(MouseEvent e) {
-        AlcRecipe r = AlcRecipes.forDrawing();
+        AlcRecipe r = withPins(AlcRecipes.forDrawing());
         if (r == null) {
             return;
         }

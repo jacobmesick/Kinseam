@@ -274,6 +274,14 @@ public class AlcToolBarSubSection {
         contentWidth = contentPanel.getLayout().preferredLayoutSize(panel).width;
     }
 
+    /** Kinseam: controls were shown or hidden: measure again and lay out */
+    public void refit() {
+        contentWidth = contentPanel.getLayout().preferredLayoutSize(contentPanel).width;
+        contentPanel.revalidate();
+        panel.revalidate();
+        panel.repaint();
+    }
+
     /** Revalidate the content */
     public void revalidate() {
         contentPanel.revalidate();

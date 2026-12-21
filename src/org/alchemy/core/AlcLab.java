@@ -450,4 +450,18 @@ public final class AlcLab {
                 Math.round(a.getGreen() + (b.getGreen() - a.getGreen()) * t),
                 Math.round(a.getBlue() + (b.getBlue() - a.getBlue()) * t));
     }
+
+    /** A pin slider's place (0..100) for a setting's value along its range */
+    public static int toPin(AlcRecipe.Range g, float v) {
+        if (Float.isNaN(v) || g.max <= g.min) {
+            return 0;
+        }
+        return Math.max(0, Math.min(100, Math.round(100 * (v - g.min) / (g.max - g.min))));
+    }
+
+    /** A setting's value for a pin slider's place (0..100) */
+    public static float fromPin(AlcRecipe.Range g, int p) {
+        int c = Math.max(0, Math.min(100, p));
+        return c == 0 ? g.min : c == 100 ? g.max : g.min + (g.max - g.min) * c / 100f;
+    }
 }

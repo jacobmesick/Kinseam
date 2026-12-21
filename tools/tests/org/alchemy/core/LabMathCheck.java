@@ -201,6 +201,11 @@ public class LabMathCheck {
         need(Math.abs(AlcLab.hold(0.7f, 0.4f) - 0.5f) < 1e-4f && AlcLab.hold(1, 0.4f) == 1, "after it, it blends to the last by the end");
         need(AlcLab.hold(0.5f, 1) == 0 && AlcLab.hold(1, 1) == 1 && AlcLab.hold(0.5f, -1) == 0.5f, "start clamps");
         need(AlcLab.hold(Float.NaN, 0.2f) == 0 && AlcLab.hold(0.5f, Float.NaN) == 0.5f, "NaN is safe");
+        // pins: a slider 0..100 along the setting's range
+        AlcRecipe.Range sr = AlcRecipe.range("L1.stretch");
+        need(AlcLab.toPin(sr, 0.2f) == 0 && AlcLab.toPin(sr, 6) == 100 && AlcLab.toPin(sr, 3.1f) == 50, "toPin at the ends and the middle");
+        need(Math.abs(AlcLab.fromPin(sr, 50) - 3.1f) < 0.01f && AlcLab.fromPin(sr, 0) == 0.2f && AlcLab.fromPin(sr, 100) == 6f, "fromPin back");
+        need(AlcLab.toPin(sr, 99) == 100 && AlcLab.toPin(sr, -5) == 0 && AlcLab.toPin(sr, Float.NaN) == 0 && AlcLab.fromPin(sr, 300) == 6f, "clamped, NaN -> 0");
         System.out.println(fails == 0 ? "LabMathCheck OK" : "LabMathCheck FAILED " + fails);
         System.exit(fails == 0 ? 0 : 1);
     }
