@@ -37,6 +37,18 @@ public class AlcSubComboBox extends JPanel implements AlcConstants {
         return title;
     }
 
+    /** Kinseam: the name shown on screen when it differs from the saved name (the title) */
+    private String label;
+
+    public void setLabel(String label) {
+        this.label = label;
+    }
+
+    /** Kinseam: the name shown on screen */
+    public String getLabel() {
+        return label != null ? label : title;
+    }
+
     /** Kinseam: the list itself, so another view can share its items and selection */
     public JComboBox getComboBox() {
         return comboBox;
@@ -75,7 +87,7 @@ public class AlcSubComboBox extends JPanel implements AlcConstants {
                     public void run() {
                         final int after = comboBox.getSelectedIndex();
                         if (after != b && b >= 0 && !AlcHistory.isApplying()) {
-                            AlcHistory.setting(title != null ? title : "List", new Runnable() {
+                            AlcHistory.setting(title != null ? getLabel() : "List", new Runnable() {
 
                                 public void run() {
                                     if (b < comboBox.getItemCount()) {
@@ -138,7 +150,7 @@ public class AlcSubComboBox extends JPanel implements AlcConstants {
         comboBox.setSelectedIndex(index);
         final int after = comboBox.getSelectedIndex();
         if (after != before && before >= 0 && !AlcHistory.isApplying()) {
-            AlcHistory.setting(title != null ? title : "List", new Runnable() {
+            AlcHistory.setting(title != null ? getLabel() : "List", new Runnable() {
 
                 public void run() {
                     if (before < comboBox.getItemCount()) {

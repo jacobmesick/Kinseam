@@ -303,6 +303,31 @@ public final class AlcRecipe {
         }
     }
 
+    /** A gradient of two colours of the brush's own, as saved: two:#rrggbb,#rrggbb */
+    public static String twoGradient(java.awt.Color a, java.awt.Color b) {
+        return String.format(Locale.ROOT, "two:#%06x,#%06x", a.getRGB() & 0xffffff, b.getRGB() & 0xffffff);
+    }
+
+    /** The two colours of a two:#rrggbb,#rrggbb gradient, or null if it is anything else */
+    public static java.awt.Color[] twoColours(String gradient) {
+        if (gradient == null || !gradient.startsWith("two:")) {
+            return null;
+        }
+        String[] p = gradient.substring(4).split(",");
+        if (p.length != 2) {
+            return null;
+        }
+        java.awt.Color[] out = new java.awt.Color[2];
+        for (int i = 0; i < 2; i++) {
+            String h = p[i].trim();
+            if (!h.matches("#[0-9a-fA-F]{6}")) {
+                return null;
+            }
+            out[i] = new java.awt.Color(Integer.parseInt(h.substring(1), 16));
+        }
+        return out;
+    }
+
     /** Copy a layer just below itself, with its own copies of its wires (four layers at most); null if full */
     public Layer duplicateLayer(int i) {
         if (layers.length >= MAX_LAYERS || i < 0 || i >= layers.length) {

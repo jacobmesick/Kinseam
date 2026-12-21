@@ -396,6 +396,11 @@ public final class AlcLab {
 
     /** The colours a layer runs through: the named palette's, or (none, missing, empty) your two */
     public static java.util.List<java.awt.Color> stops(String gradient, java.awt.Color c1, java.awt.Color c2) {
+        if (gradient != null && gradient.startsWith("two:")) {
+            // the brush's own two colours (broken: yours)
+            java.awt.Color[] two = AlcRecipe.twoColours(gradient);
+            return two != null ? java.util.Arrays.asList(two) : java.util.Arrays.asList(c1, c2);
+        }
         if (gradient != null && gradient.length() > 0) {
             try {
                 java.util.List<java.awt.Color> p = AlcPalettes.colours(gradient);

@@ -1016,10 +1016,10 @@ final class AlcAudioDock extends JDialog implements AlcConstants {
             });
             box.setFont(FONT_SMALL);
             box.setToolTipText(orig.getToolTipText());
-            undoCombo(box, orig.getTitle());
+            undoCombo(box, orig.getLabel());
             JPanel row = new JPanel(new BorderLayout(6, 0));
             row.setOpaque(false);
-            row.add(dim(orig.getTitle()), BorderLayout.WEST);
+            row.add(dim(orig.getLabel()), BorderLayout.WEST);
             row.add(box, BorderLayout.CENTER);
             to.add(gap(2));
             to.add(full(row));

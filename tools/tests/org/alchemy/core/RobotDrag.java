@@ -3,7 +3,7 @@ package org.alchemy.core;
 import java.awt.Robot;
 import java.awt.event.InputEvent;
 
-/** Test helper: press a key over a window, or drag with the left button from (x1, y1) to (x2, y2) on the screen, in small steps */
+/** Test helper: press a key over a window, click or right-click, or drag with the left button from (x1, y1) to (x2, y2) on the screen, in small steps */
 public final class RobotDrag {
 
     public static void main(String[] a) throws Exception {
@@ -16,6 +16,17 @@ public final class RobotDrag {
             r.keyPress(k);
             r.keyRelease(k);
             r.delay(200);
+            return;
+        }
+        if ("click".equals(a[0]) || "rclick".equals(a[0])) {
+            // "click <x> <y>" or "rclick <x> <y>": one click of the left or right button
+            int b = "click".equals(a[0]) ? InputEvent.BUTTON1_DOWN_MASK : InputEvent.BUTTON3_DOWN_MASK;
+            Robot r = new Robot();
+            r.setAutoDelay(40);
+            r.mouseMove(Integer.parseInt(a[1]), Integer.parseInt(a[2]));
+            r.mousePress(b);
+            r.mouseRelease(b);
+            r.delay(300);
             return;
         }
         int x1 = Integer.parseInt(a[0]), y1 = Integer.parseInt(a[1]), x2 = Integer.parseInt(a[2]), y2 = Integer.parseInt(a[3]);

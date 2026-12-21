@@ -73,14 +73,30 @@ public class LabWindowCheck {
         need(w.hasSlider("L1.count"), "changing the type to Lines shows Lines");
         w.addLayer();
         need(w.working().layers.length == 2 && w.hasItem("Layer 2"), "add a layer");
+        // Gradient: Primary + Secondary, palettes, or Two colours of the brush's own
+        w.selectItem("Layer 1");
+        need(w.comboItems("Gradient").contains("Primary + Secondary") && w.comboItems("Gradient").contains("Two colours")
+                && !w.comboItems("Gradient").contains("(your two colours)"), "Gradient offers Primary + Secondary and Two colours: "
+                + w.comboItems("Gradient"));
+        need(!w.hasSwatches(), "no colour squares until Two colours is chosen");
+        w.choose("Gradient", "Two colours");
+        need(w.working().layers[0].gradient.startsWith("two:") && w.hasSwatches(), "Two colours shows two colour squares: "
+                + w.working().layers[0].gradient);
+        w.setSwatch(1, new java.awt.Color(0x12, 0x34, 0x56));
+        need(w.working().layers[0].gradient.endsWith(",#123456") && w.hasSwatches(), "picking the second square's colour: "
+                + w.working().layers[0].gradient);
+        w.setSwatch(0, new java.awt.Color(0xff, 0x00, 0x80));
+        need("two:#ff0080,#123456".equals(w.working().layers[0].gradient), "picking the first: " + w.working().layers[0].gradient);
+        w.choose("Gradient", "Primary + Secondary");
+        need("".equals(w.working().layers[0].gradient) && !w.hasSwatches(), "Primary + Secondary goes back to your colours");
         // duplicate and move layers (the buttons under the list)
         w.selectItem("Path");
-        need(!w.layerButtonEnabled("Duplicate") && !w.layerButtonEnabled("Move up") && !w.layerButtonEnabled("Move down"),
-                "Duplicate and Move are off on the Path");
+        need(!w.layerButtonEnabled("Duplicate layer") && !w.layerButtonEnabled("Move up") && !w.layerButtonEnabled("Move down"),
+                "Duplicate layer and Move are off on the Path");
         w.selectItem("Layer 1");
-        need(w.layerButtonEnabled("Duplicate") && !w.layerButtonEnabled("Move up") && w.layerButtonEnabled("Move down"),
+        need(w.layerButtonEnabled("Duplicate layer") && !w.layerButtonEnabled("Move up") && w.layerButtonEnabled("Move down"),
                 "on the top layer: Duplicate and Move down, not Move up");
-        w.clickLayerButton("Duplicate");
+        w.clickLayerButton("Duplicate layer");
         need(w.working().layers.length == 3 && w.hasItem("Layer 2: lines") && w.selectedItem().startsWith("Layer 2"),
                 "Duplicate copies the layer just below and selects the copy: " + w.selectedItem());
         w.clickLayerButton("Move down");
@@ -90,7 +106,7 @@ public class LabWindowCheck {
         w.clickLayerButton("Move up");
         need(w.selectedItem().startsWith("Layer 2: lines"), "Move up moves it back: " + w.selectedItem());
         w.addLayer();
-        need(w.working().layers.length == 4 && !w.layerButtonEnabled("Duplicate"), "no Duplicate with four layers");
+        need(w.working().layers.length == 4 && !w.layerButtonEnabled("Duplicate layer"), "no Duplicate with four layers");
         w.clickLayerButton("Remove layer");
         w.selectItem("Layer 2");
         w.clickLayerButton("Remove layer");

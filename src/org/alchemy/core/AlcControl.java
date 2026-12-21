@@ -287,7 +287,7 @@ public final class AlcControl {
             AlcBrushEntries.Entry e = AlcBrushEntries.find(str(a, "name", null));
             if (e != null && e.isRecipe()) {
                 AlcBrushEntries.select(e);
-                return text("Brush: " + e.name() + " (a Brush Lab recipe)");
+                return text("Brush: " + e.name() + " (a Brush Lab brush)");
             }
             int i = find(Alchemy.plugins.creates, str(a, "name", null), "brush");
             Alchemy.toolBar.selectCreate(i);
@@ -612,7 +612,7 @@ public final class AlcControl {
         List<Object> br = new ArrayList<Object>();
         AlcBrushEntries.Entry cur = AlcBrushEntries.current();
         for (AlcBrushEntries.Entry e : AlcBrushEntries.list()) {
-            br.add(e.name() + (e.isRecipe() ? "  (Brush Lab recipe)" : "") + (e.equals(cur) ? "  <- selected" : ""));
+            br.add(e.name() + (e.isRecipe() ? "  (Brush Lab)" : "") + (e.equals(cur) ? "  <- selected" : ""));
         }
         List<Object> af = new ArrayList<Object>();
         for (int i = 0; i < Alchemy.plugins.affects.length; i++) {

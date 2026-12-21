@@ -343,7 +343,7 @@ final class AlcBrushEditView extends JPanel {
         c.gridy = row;
         c.anchor = GridBagConstraints.WEST;
         c.insets = new Insets(4, 4, 0, 4);
-        settings.add(new JLabel(real.getTitle()), c);
+        settings.add(new JLabel(real.getLabel()), c);
         c.gridx = 1;
         c.gridwidth = 3;
         settings.add(box, c);

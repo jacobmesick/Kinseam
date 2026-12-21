@@ -521,7 +521,7 @@ public class AlcToolBar extends AlcAbstractToolBar implements AlcConstants{
                     }
                     JRadioButtonMenuItem item = new JRadioButtonMenuItem(n + "  (Lab)");
                     item.setFont(FONT_MEDIUM);
-                    item.setToolTipText("A Brush Lab recipe of yours");
+                    item.setToolTipText("A Brush Lab brush of yours");
                     item.addActionListener(new ActionListener() {
 
                         public void actionPerformed(ActionEvent ev) {

@@ -251,6 +251,23 @@ public class RecipeCheck {
         need(!mv.moveLayer(0, -1) && !mv.moveLayer(2, 1) && !mv.moveLayer(5, 1), "no move past the ends");
         need(AlcRecipe.parse(mv.write()).wiresFor("L3.width").size() == 1, "moved layers save and load");
 
+        // Gradient: Two colours of the brush's own
+        String tg = AlcRecipe.twoGradient(new java.awt.Color(255, 136, 0), new java.awt.Color(32, 64, 255));
+        need("two:#ff8800,#2040ff".equals(tg), "two colours are written as two:#rrggbb,#rrggbb: " + tg);
+        java.awt.Color[] tc = AlcRecipe.twoColours(tg);
+        need(tc != null && tc[0].getRGB() == new java.awt.Color(255, 136, 0).getRGB() && tc[1].getRGB() == new java.awt.Color(32, 64, 255).getRGB(),
+                "two colours read back");
+        need(AlcRecipe.twoColours("Sunset") == null && AlcRecipe.twoColours("two:#zz,#00") == null && AlcRecipe.twoColours("") == null,
+                "a palette name or a broken value is not two colours");
+        AlcRecipe tw = AlcRecipe.parse("name = T\nlayer = ribbon\nL1.colour = along\nL1.gradient = two:#ff8800,#2040ff\n");
+        need(tg.equals(tw.layers[0].gradient) && AlcRecipe.parse(tw.write()).layers[0].gradient.equals(tg), "two colours save and load: "
+                + tw.layers[0].gradient);
+        java.util.List<java.awt.Color> st = AlcLab.stops(tg, java.awt.Color.BLACK, java.awt.Color.WHITE);
+        need(st.size() == 2 && st.get(0).getRGB() == tc[0].getRGB() && st.get(1).getRGB() == tc[1].getRGB(),
+                "the brush draws through its own two colours, not yours");
+        java.util.List<java.awt.Color> bad = AlcLab.stops("two:#nothex,#000000", java.awt.Color.BLACK, java.awt.Color.WHITE);
+        need(bad.get(0).equals(java.awt.Color.BLACK) && bad.get(1).equals(java.awt.Color.WHITE), "a broken two-colour value uses your two colours");
+
         System.out.println(fails == 0 ? "RecipeCheck OK" : "RecipeCheck FAILED " + fails);
         System.exit(fails == 0 ? 0 : 1);
     }

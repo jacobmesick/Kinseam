@@ -138,7 +138,7 @@ final class AlcBrushPanel extends JDialog implements AlcConstants {
         edit.setFont(FONT_SMALL);
         edit.setFocusable(false);
         edit.setMargin(new Insets(1, 6, 1, 6));
-        edit.setToolTipText("Open this brush in the Brush Lab: its settings, music wires and presets (a recipe brush: its recipe)");
+        edit.setToolTipText("Open this brush in the Brush Lab: its settings, music wires and presets (a Brush Lab brush: its layers and wires)");
         edit.addActionListener(new ActionListener() {
 
             public void actionPerformed(ActionEvent e) {
@@ -595,7 +595,7 @@ final class AlcBrushPanel extends JDialog implements AlcConstants {
 
     private static String tip(AlcBrushEntries.Entry e) {
         if (e.isRecipe()) {
-            return "<html><b>" + e.recipe + "</b><br>A Brush Lab recipe of yours<br><small>"
+            return "<html><b>" + e.recipe + "</b><br>A Brush Lab brush of yours<br><small>"
                     + AlcBrushCost.describe(e.module) + "</small></html>";
         }
         return tip(e.module);
