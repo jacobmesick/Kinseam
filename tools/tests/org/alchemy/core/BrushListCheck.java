@@ -98,6 +98,11 @@ public class BrushListCheck {
         need(c != null && "150".equals(c.over.get("toolbar.size")) && "20".equals(c.over.get("L1.width")),
                 "Save as variation keeps the toolbar and the variation it came from: " + (c == null ? null : c.over));
         need("C".equals(AlcRecipes.variation()), "the saved variation is the one in use");
+        AlcBrushList.chooseBrush(tt);
+        need("".equals(AlcRecipes.variation()), "clicking the brush's own name while on a variation goes back to Base: " + AlcRecipes.variation());
+        AlcBrushList.chooseVariation(tt, "A");
+        AlcBrushList.chooseBrush(tt);
+        need("".equals(AlcRecipes.variation()) && "Two Tone".equals(AlcRecipes.current()), "and stays on the brush");
         ctl.put("Pin 1", String.valueOf(AlcLab.toPin(wr, 60)));
         AlcBrushList.saveVariation("Two Tone", "D", ctl);
         AlcRecipe.Variation d = AlcRecipes.get("Two Tone").variation("D");

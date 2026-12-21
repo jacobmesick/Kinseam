@@ -579,7 +579,7 @@ final class AlcBrushList extends JPanel implements AlcConstants {
                 refresh();
                 return;
             }
-            AlcBrushEntries.select(b.entry);
+            chooseBrush(b);
             refresh();
         } else if (i.type == PRESET) {
             if (!isCurrent(b)) {
@@ -612,6 +612,14 @@ final class AlcBrushList extends JPanel implements AlcConstants {
     }
 
     /** draw this brush in this variation (picking the brush first if it isn't in use) */
+    /** Click a brush's name: draw with it, in its Base (so it is also the way back from one of its variations) */
+    static void chooseBrush(Brush b) {
+        AlcBrushEntries.select(b.entry);
+        if (recipeOf(b).equals(AlcRecipes.current())) {
+            AlcRecipes.setVariation("");
+        }
+    }
+
     static void chooseVariation(Brush b, String name) {
         if (b.entry != null && !isCurrent(b)) {
             AlcBrushEntries.select(b.entry);
