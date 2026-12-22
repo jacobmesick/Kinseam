@@ -85,6 +85,35 @@ final class AlcLayersPanel extends JDialog {
         perfTitle.setFont(perfTitle.getFont().deriveFont(java.awt.Font.BOLD));
         text.add(perfTitle);
         text.add(perf);
+        // Kinseam brush cost: what is costing now, by brush
+        text.add(Box.createVerticalStrut(6));
+        JLabel nowTitle = new JLabel("What is costing now");
+        nowTitle.setToolTipText("<html>The strokes drawn every frame, by the brush that drew them. Strokes that have stopped moving<br>"
+                + "are cached and cost almost nothing; moving ones (music, Live wires, growing brushes) cost every frame.</html>");
+        text.add(nowTitle);
+        text.add(costNow);
+        final JButton measure = new JButton("Measure every brush...");
+        measure.setToolTipText("Draws a test stroke of every brush in a private copy, scores it on this computer and saves a table (CSV)");
+        measure.addActionListener(new ActionListener() {
+
+            public void actionPerformed(ActionEvent e) {
+                measure.setEnabled(false);
+                AlcBrushCosts.measureAll(new AlcBrushCosts.Progress() {
+
+                    public void step(int done, int of) {
+                        measure.setText("Measuring " + done + " of " + of + "...");
+                    }
+                }, null, new Runnable() {
+
+                    public void run() {
+                        measure.setText("Measure every brush...");
+                        measure.setEnabled(true);
+                        saveCosts();
+                    }
+                });
+            }
+        });
+        text.add(measure);
         // Kinseam: draw on the graphics card or the processor
         text.add(Box.createVerticalStrut(6));
         final javax.swing.JComboBox engineBox = new javax.swing.JComboBox(new String[]{"Processor", "Graphics card"});
@@ -260,6 +289,7 @@ final class AlcLayersPanel extends JDialog {
 
     private void refresh() {
         gpuStatus.setText("<html><small>" + AlcGpu.status() + "</small></html>");
+        costNow.setText(costNowText());
         count.setText("On the canvas now: " + AlcLayerLimit.get().getStrokeCount() + " strokes");
         float r = AlcPerf.getRendersPerSecond(), ms = AlcPerf.getMsPerRender();
         int shapes = Alchemy.canvas.shapes.size(), cachedN = Math.min(shapes, Alchemy.canvas.getCachedCount());
@@ -268,6 +298,67 @@ final class AlcLayersPanel extends JDialog {
                 + "%d cores (%d in use), live resolution %d%%</html>",
                 r, ms, load, shapes, cachedN, AlcParallel.getCores(), Math.min(AlcParallel.getCores(), AlcParallel.getTunedThreads()),
                 Math.round(Alchemy.canvas.getRenderScale() * 100)));
+    }
+
+    private final JLabel costNow = new JLabel(" ");
+
+    private void saveCosts() {
+        javax.swing.JFileChooser fc = new javax.swing.JFileChooser();
+        fc.setSelectedFile(new java.io.File("Kinseam brush costs.csv"));
+        if (fc.showSaveDialog(this) != javax.swing.JFileChooser.APPROVE_OPTION) {
+            return;
+        }
+        java.io.File f = fc.getSelectedFile();
+        if (!f.getName().toLowerCase().endsWith(".csv")) {
+            f = new java.io.File(f.getParentFile(), f.getName() + ".csv");
+        }
+        try {
+            java.io.Writer out = new java.io.OutputStreamWriter(new java.io.FileOutputStream(f), "UTF-8");
+            try {
+                out.write(AlcBrushCosts.csv());
+            } finally {
+                out.close();
+            }
+        } catch (java.io.IOException ex) {
+            javax.swing.JOptionPane.showMessageDialog(this, "Couldn't save the table: " + ex.getMessage());
+        }
+    }
+
+    /** the live split as a few lines */
+    static String costNowText() {
+        java.util.List<java.util.Map.Entry<String, float[]>> by = Alchemy.canvas.costByBrush();
+        float total = 0;
+        int settled = 0;
+        for (java.util.Map.Entry<String, float[]> e : by) {
+            total += e.getValue()[0];
+            settled += (int) e.getValue()[2];
+        }
+        StringBuilder b = new StringBuilder("<html><small>");
+        int n = 0;
+        for (java.util.Map.Entry<String, float[]> e : by) {
+            float[] v = e.getValue();
+            if (v[1] == 0 && v[3] == 0) {
+                continue;
+            }
+            if (n++ == 4) {
+                break;
+            }
+            b.append(String.format("%s: %d%% (about %.1f ms a frame), %d moving", esc(e.getKey()), total > 0 ? Math.round(v[0] / total * 100) : 0,
+                    v[0] * AlcCost.msPerUnit(), (int) v[1]));
+            if (v[3] > 0) {
+                b.append(" - <b>its blend mode sends the frame to the processor</b>");
+            }
+            b.append("<br>");
+        }
+        if (n == 0) {
+            b.append("Nothing is moving: ");
+        }
+        b.append(settled).append(" settled strokes are cached (almost free)</small></html>");
+        return b.toString();
+    }
+
+    private static String esc(String s) {
+        return s.replace("&", "&amp;").replace("<", "&lt;");
     }
 
     void open() {

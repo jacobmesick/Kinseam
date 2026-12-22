@@ -155,6 +155,101 @@ public final class AlcBrushLabWindow extends JDialog {
     }
 
     /** A window of its own, not shown (tests) */
+    // ---------------------------------------------------------------- Kinseam brush cost: the Weight strip
+
+    /** tests: the brush to measure with, and a count of measurements */
+    static AlcModule costModule;
+    static int[] costProbes;
+    private JLabel weightHead, weightWhyLabel;
+    private String weightWhyText = "";
+    private javax.swing.Timer weighTimer;
+    private int weighing;   // which measurement is current (a newer edit makes older answers stale)
+
+    private JPanel weightStrip() {
+        weightHead = new JLabel(" ");
+        weightHead.setFont(weightHead.getFont().deriveFont(java.awt.Font.BOLD, 12f));
+        weightHead.setToolTipText("<html>What this brush costs to draw on this computer, measured with a test stroke in a private copy.<br>"
+                + "A stroke that stops moving is cached and costs almost nothing; one that keeps moving is drawn every frame.</html>");
+        weightWhyLabel = new JLabel(" ");
+        weightWhyLabel.setFont(weightWhyLabel.getFont().deriveFont(11f));
+        weightWhyLabel.setVerticalAlignment(javax.swing.SwingConstants.TOP);
+        JPanel p = new JPanel(new BorderLayout(2, 2));
+        p.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createTitledBorder("Weight"),
+                BorderFactory.createEmptyBorder(0, 4, 2, 4)));
+        p.add(weightHead, BorderLayout.NORTH);
+        p.add(weightWhyLabel, BorderLayout.CENTER);
+        weighTimer = new javax.swing.Timer(500, new java.awt.event.ActionListener() {
+
+            public void actionPerformed(java.awt.event.ActionEvent e) {
+                weighNow();
+            }
+        });
+        weighTimer.setRepeats(false);
+        return p;
+    }
+
+    /** measure again once the edits stop for half a second */
+    void weighSoon() {
+        if (weightHead == null || w == null) {
+            return;
+        }
+        weighing++;
+        weightHead.setForeground(java.awt.Color.GRAY);
+        weightHead.setText("Measuring...");
+        weighTimer.restart();
+    }
+
+    private void weighNow() {
+        AlcModule lab = costModule != null ? costModule
+                : Alchemy.plugins == null ? null : AlcBrushEntries.lab(Alchemy.plugins.creates);
+        if (w == null || !isDisplayable() && costModule == null) {
+            return;
+        }
+        final int mine = weighing;
+        if (costProbes != null) {
+            costProbes[0]++;
+        }
+        AlcCostProbe.probeRecipe(lab, w.copy(), new AlcCostProbe.Done() {
+
+            public void done(AlcCostProbe.Result r) {
+                if (mine == weighing) {
+                    showWeight(r);
+                }
+            }
+        });
+    }
+
+    private void showWeight(AlcCostProbe.Result r) {
+        java.awt.Color c = AlcBrushCosts.colour(r.level());
+        weightHead.setForeground(c == null ? java.awt.Color.GRAY : c.darker());
+        weightHead.setText(r.summary());
+        StringBuilder b = new StringBuilder();
+        StringBuilder plain = new StringBuilder();
+        int n = 0;
+        for (AlcCostProbe.Part p : r.causes) {
+            if (n++ == 5) {
+                break;
+            }
+            String share = p.moving ? "" : " (" + Math.round(p.share * 100) + "%)";
+            b.append("&bull; ").append(esc(p.what)).append(share).append(" &mdash; <i>").append(esc(p.fix)).append("</i><br>");
+            plain.append(p.what).append(share).append(" - ").append(p.fix).append('\n');
+        }
+        weightWhyText = plain.toString();
+        weightWhyLabel.setText(b.length() == 0 ? " " : "<html>" + b + "</html>");
+    }
+
+    private static String esc(String s) {
+        return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
+    }
+
+    String weightText() {
+        return weightHead == null ? "" : weightHead.getText();
+    }
+
+    String weightWhy() {
+        return weightWhyText;
+    }
+
     static AlcBrushLabWindow forTest() {
         return new AlcBrushLabWindow(null);
     }
@@ -397,7 +492,10 @@ public final class AlcBrushLabWindow extends JDialog {
         root.add(north, BorderLayout.NORTH);
         root.add(left, BorderLayout.WEST);
         root.add(right, BorderLayout.CENTER);
-        root.add(hint, BorderLayout.SOUTH);
+        JPanel south = new JPanel(new BorderLayout(2, 2));
+        south.add(weightStrip(), BorderLayout.CENTER);
+        south.add(hint, BorderLayout.SOUTH);
+        root.add(south, BorderLayout.SOUTH);
         brushView = new AlcBrushEditView(this);
         views.add(root, RECIPE);
         views.add(brushView, BRUSH);
@@ -484,6 +582,7 @@ public final class AlcBrushLabWindow extends JDialog {
         fillVariations();
         fillItems(1);
         title();
+        weighSoon();
     }
 
     // ---------------------------------------------------------------- variations and pins
@@ -551,6 +650,7 @@ public final class AlcBrushLabWindow extends JDialog {
         fillVariations();
         fillItems(Math.max(1, itemList.getSelectedIndex()));
         title();
+        weighSoon();
     }
 
     /** Save what the Lab shows as a new variation of the brush, and change it */
@@ -827,6 +927,10 @@ public final class AlcBrushLabWindow extends JDialog {
 
     @Override
     public void dispose() {
+        weighing++;
+        if (weighTimer != null) {
+            weighTimer.stop();
+        }
         closeNib();
         super.dispose();
     }
@@ -964,6 +1068,7 @@ public final class AlcBrushLabWindow extends JDialog {
             quiet = false;
         }
         title();
+        weighSoon();
     }
 
     private void title() {

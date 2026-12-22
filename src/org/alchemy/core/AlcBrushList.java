@@ -65,6 +65,11 @@ final class AlcBrushList extends JPanel implements AlcConstants {
 
     private static final Map<String, String> KINDS = new java.util.HashMap<String, String>();
 
+    /** the brush's kind chip ("Music", "Line"...), or null */
+    static String kindOf(String brush) {
+        return KINDS.get(brush);
+    }
+
     private static void kinds(String kind, String... names) {
         for (String n : names) {
             KINDS.put(n.toLowerCase(Locale.ROOT), kind);
@@ -535,10 +540,14 @@ final class AlcBrushList extends JPanel implements AlcConstants {
      * app stays smooth; kept in Brushes/Pictures/Built-in, so this happens once.
      */
     private void drawMissing(final List<AlcModule> mods) {
-        if (java.awt.GraphicsEnvironment.isHeadless() || Boolean.getBoolean("kinseam.noPictures")) {
+        if (java.awt.GraphicsEnvironment.isHeadless()) {
             return;
         }
         AlcIdle.watch();
+        if (Boolean.getBoolean("kinseam.noPictures")) {
+            weighMissing();
+            return;
+        }
         final java.util.Iterator<AlcModule> it = mods.iterator();
         final javax.swing.Timer t = new javax.swing.Timer(120, null);
         t.addActionListener(new java.awt.event.ActionListener() {
@@ -562,6 +571,44 @@ final class AlcBrushList extends JPanel implements AlcConstants {
                     return;   // one a tick
                 }
                 t.stop();
+                weighMissing();
+            }
+        });
+        t.start();
+    }
+
+    private boolean weighing;
+
+    /** Kinseam brush cost: once the pictures are drawn, measure the brushes not measured yet, one at a time while idle */
+    private void weighMissing() {
+        if (Boolean.getBoolean("kinseam.noCosts")) {
+            return;
+        }
+        final javax.swing.Timer t = new javax.swing.Timer(700, null);
+        t.addActionListener(new java.awt.event.ActionListener() {
+
+            public void actionPerformed(java.awt.event.ActionEvent e) {
+                if (weighing || !AlcIdle.quiet(System.currentTimeMillis()) || AlcTime.isVirtual()
+                        || !AlcBrushCosts.roomToMeasure(Alchemy.canvas, AlcPerf.getMsPerRender())) {
+                    return;
+                }
+                for (final AlcBrushEntries.Entry en : AlcBrushEntries.list()) {
+                    if (AlcBrushCosts.level(en) != null) {
+                        continue;
+                    }
+                    weighing = true;
+                    AlcCostProbe.score(en, new AlcCostProbe.Done() {
+
+                        public void done(AlcCostProbe.Result r) {
+                            weighing = false;
+                            AlcBrushCosts.remember(en, r);
+                            rows.repaint();
+                        }
+                    });
+                    return;   // one at a time
+                }
+                // all measured: look again now and then (an edited brush is measured afresh)
+                t.setDelay(5000);
             }
         });
         t.start();
@@ -1427,7 +1474,11 @@ final class AlcBrushList extends JPanel implements AlcConstants {
         int lv = b.mine ? AlcBrushCost.recipeLevel(b.name) : AlcBrushCost.level(b.entry.module);
         g.setColor(new Color(0, 0, 0, 150));
         g.fillOval(cx - 5, cy - 5, 10, 10);
-        if (lv < 0) {
+        Color scored = AlcBrushCosts.colour(AlcBrushCosts.level(b.entry));   // measured with a test stroke
+        if (scored != null) {
+            g.setColor(scored);
+            g.fillOval(cx - 4, cy - 4, 8, 8);
+        } else if (lv < 0) {
             g.setColor(AlcTheme.textDim());
             g.setStroke(new BasicStroke(1.2f));
             g.drawOval(cx - 3, cy - 3, 7, 7);
@@ -1441,6 +1492,11 @@ final class AlcBrushList extends JPanel implements AlcConstants {
     static String costText(Brush b) {
         if (b.entry == null) {
             return "";
+        }
+        String scored = AlcBrushCosts.summary(b.entry);
+        if (scored != null && !scored.startsWith("Can't")) {
+            String why = AlcBrushCosts.firstCause(b.entry);
+            return scored + (why == null ? "" : "<br>Most of it: " + why);
         }
         if (!b.mine) {
             return AlcBrushCost.describe(b.entry.module);
