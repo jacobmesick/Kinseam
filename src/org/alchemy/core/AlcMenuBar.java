@@ -46,6 +46,8 @@ class AlcMenuBar extends JMenuBar implements AlcConstants {
         }
     }
     private static final AlcRadioButtonMenuItem[] OUTLINE_ITEMS = new AlcRadioButtonMenuItem[3];
+    /** Settings > Steady Hand, one per strength (kept ticked when MCP changes it) */
+    static final AlcRadioButtonMenuItem[] STEADY_ITEMS = new AlcRadioButtonMenuItem[AlcSteady.LEVELS.length];
 
     /** Kinseam: keeps View > Stroke Outline in step with the O key, and shows the change */
     private static void outlineChanged() {
@@ -991,6 +993,30 @@ class AlcMenuBar extends JMenuBar implements AlcConstants {
         AlcShape.setLineSmoothing(Alchemy.preferences.lineSmoothing);
         lineSmoothingItem.setup(getS("lineSmoothingTitle"));
         settingsMenu.add(lineSmoothingItem);
+
+        // Kinseam: Steady Hand - the pen steadied before any brush sees it
+        AlcMenu steadyMenu = new AlcMenu("Steady Hand");
+        steadyMenu.setToolTipText("Steadies the pen: slow, shaky movement is smoothed, fast gestures stay sharp, and the line ends where you lift");
+        ButtonGroup steadyGroup = new ButtonGroup();
+        for (int k = AlcSteady.OFF; k <= AlcSteady.STRONG; k++) {
+            final int lv = k;
+            AlcRadioButtonMenuItem item = new AlcRadioButtonMenuItem(0, AlcSteady.LEVELS[k]);
+            item.setAction(new AbstractAction(AlcSteady.LEVELS[k]) {
+
+                public void actionPerformed(ActionEvent e) {
+                    AlcSteady.setLevel(lv);
+                }
+            });
+            item.setSelected(AlcSteady.level() == k);
+            item.setToolTipText(k == AlcSteady.OFF ? "The pen exactly as the tablet reports it"
+                    : k == AlcSteady.LIGHT ? "Takes out tablet jitter; you won't feel it otherwise"
+                    : k == AlcSteady.MEDIUM ? "Steadies a shaky hand; a quick stroke stays close to the pen"
+                    : "Smooth, calm lines; a quick stroke trails the pen by a few pixels until you lift");
+            STEADY_ITEMS[k] = item;
+            steadyGroup.add(item);
+            steadyMenu.add(item);
+        }
+        settingsMenu.add(steadyMenu);
 
         settingsMenu.add(new JSeparator());
 

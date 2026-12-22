@@ -295,6 +295,12 @@ public class AlcShape implements AlcConstants, Cloneable, Serializable {
     private double pointSpacing() {
         return style == STYLE_FILL ? 1.5 : minDistance;
     }
+    /**
+     * Kinseam: set by the canvas while it hands the brush the point where the pen lifted (Steady
+     * Hand's catch-up): the line goes all the way there, however close it is to the last point.
+     */
+    static volatile boolean finalPoint;
+
     /** Minimum distance until spine points are added */
     private final int minDistanceSpine = 3;
 
@@ -457,6 +463,11 @@ public class AlcShape implements AlcConstants, Cloneable, Serializable {
                 if (totalPoints < startPoints) {
 
                     path.lineTo(p.x, p.y);
+                    savePoints(p);
+
+                } else if (finalPoint) {
+                    // Kinseam: the end of the line, where the pen lifted - curve right to it
+                    path.quadTo(lastPoint.x, lastPoint.y, p.x, p.y);
                     savePoints(p);
 
                 } else {

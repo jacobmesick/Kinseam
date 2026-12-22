@@ -715,6 +715,30 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
         return new float[]{anchorX + t * sx, anchorY + t * sy};
     }
 
+    // ---- Kinseam: Steady Hand - the pen point and pressure steadied before any brush sees them
+    // (one filter for the tablet's own reports, one for the mouse events the brushes are given)
+    private AlcSteady.Stroke steadyMouse, steadyPen;
+    private boolean steadyPressureStarted, steadyCatchingUp;
+
+    /** steadying applies: a hand drawing live (not a song, a replay, a traced shape or the test canvas) */
+    private boolean steadying() {
+        return !sandbox && !AlcSongs.get().isFeeding() && !AlcAutoDraw.get().isReplaying() && !AlcGeometry.replaying;
+    }
+
+    /** the event the brushes see, steadied (Shift's straight line is already steady: it's left alone) */
+    private MouseEvent steady(MouseEvent e) {
+        if (steadyCatchingUp || steadyMouse == null || !steadyMouse.on() || shiftHeld || !steadying()) {
+            return e;
+        }
+        float[] c = steadyMouse.move(e.getX(), e.getY(), System.nanoTime());
+        int x = Math.round(c[0]), y = Math.round(c[1]);
+        if (x == e.getX() && y == e.getY()) {
+            return e;
+        }
+        return new MouseEvent(e.getComponent(), e.getID(), e.getWhen(), e.getModifiersEx(),
+                x, y, e.getClickCount(), e.isPopupTrigger(), e.getButton());
+    }
+
     /** With Shift held, the event the brushes see is moved onto the straight line */
     private MouseEvent constrain(MouseEvent e) {
         if (AlcSongs.get().isFeeding() || AlcAutoDraw.get().isReplaying() || !penDown) {
@@ -2844,6 +2868,18 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
         AlcAutoDraw.get().observe(event);
         setPenLocation(event);
         penDown = true;
+        // Kinseam: Steady Hand starts each stroke exactly where the pen touches down
+        steadyMouse = null;
+        steadyPen = null;
+        steadyPressureStarted = false;
+        if (steadying()) {
+            int level = AlcSteady.level();
+            long now = System.nanoTime();
+            steadyMouse = new AlcSteady.Stroke(level);
+            steadyMouse.start(event.getX(), event.getY(), now);
+            steadyPen = new AlcSteady.Stroke(level);
+            steadyPen.start(penLocation.x, penLocation.y, now);
+        }
         // Kinseam: Shift-constrained lines start here
         anchorX = penType == PEN_CURSOR ? event.getX() : penLocation.x;
         anchorY = penType == PEN_CURSOR ? event.getY() : penLocation.y;
@@ -2996,6 +3032,28 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
         if (AlcGeometry.released(this, event)) {
             return;
         }
+        // Kinseam: Steady Hand lags a touch behind the pen: the line is brought to where the pen lifted
+        if (steadyMouse != null && !shiftHeld && steadying()) {
+            float[] end = steadyMouse.end(event.getX(), event.getY());
+            if (end != null) {
+                if (penType != PEN_CURSOR && steadyPen != null) {
+                    penLocation.x = steadyPen.rawX();
+                    penLocation.y = steadyPen.rawY();
+                }
+                steadyCatchingUp = true;
+                AlcShape.finalPoint = true;
+                try {
+                    mouseDragged(new MouseEvent(event.getComponent(), MouseEvent.MOUSE_DRAGGED, event.getWhen(),
+                            event.getModifiersEx() | java.awt.event.InputEvent.BUTTON1_DOWN_MASK, event.getX(), event.getY(), 0, false,
+                            MouseEvent.NOBUTTON));
+                } finally {
+                    steadyCatchingUp = false;
+                    AlcShape.finalPoint = false;
+                }
+            }
+        }
+        steadyMouse = null;
+        steadyPen = null;
         event = constrain(event);
         AlcAutoDraw.get().observe(event);
         AlcSongs.get().pen(event, 'R');
@@ -3040,7 +3098,7 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
         if (AlcGeometry.dragged(this, event)) {
             return;
         }
-        event = constrain(event);
+        event = steady(constrain(event));
         AlcAutoDraw.get().observe(event);
         setPenLocation(event);
         if (shiftHeld) {
@@ -3093,15 +3151,32 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
                 penPressure = pm.pen.getLevelValue(PLevel.Type.PRESSURE);
                 // parabolic sensitivity
                 penPressure *= penPressure;
+                // Kinseam: Steady Hand calms a jumpy pressure sensor too
+                if (steadyPen != null && steadyPen.on() && steadying()) {
+                    long now = System.nanoTime();
+                    penPressure = steadyPressureStarted ? steadyPen.pressure(penPressure, now) : steadyPen.startPressure(penPressure, now);
+                    steadyPressureStarted = true;
+                }
                 penTilt.x = pm.pen.getLevelValue(PLevel.Type.TILT_X);
                 penTilt.y = pm.pen.getLevelValue(PLevel.Type.TILT_Y);
             }
             // If this event is a movement
             if (ev.isMovement()) {
                 // Register the pen location even when the mouse is up
+                boolean steadyThis = penDown && !shiftHeld && steadyPen != null && steadyPen.on() && steadying();
+                if (steadyThis) {
+                    // (a report can carry only x or only y: start from where the pen really is, not the steadied point)
+                    penLocation.x = steadyPen.rawX();
+                    penLocation.y = steadyPen.rawY();
+                }
                 setPenLocation(ev);
                 if (penDown && shiftHeld) {
                     float[] c = snap(penLocation.x, penLocation.y);
+                    penLocation.x = c[0];
+                    penLocation.y = c[1];
+                } else if (steadyThis) {
+                    // Kinseam: Steady Hand - brushes that read the pen's own position get it steadied
+                    float[] c = steadyPen.move(penLocation.x, penLocation.y, System.nanoTime());
                     penLocation.x = c[0];
                     penLocation.y = c[1];
                 }

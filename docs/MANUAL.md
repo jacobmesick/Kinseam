@@ -121,6 +121,13 @@ A few things to try straight away:
   - *Arc*: drag from one end to the other, then move the pen to bend it and click.
 - With a pen tablet, press harder for thicker lines (Windows; pen tablets aren't supported on
   the Mac yet).
+- **Settings > Steady Hand** steadies the pen before any brush sees it: *Off*, *Light* (the
+  start: takes out tablet jitter, you won't feel it otherwise), *Medium* (steadies a shaky hand)
+  or *Strong* (smooth, calm lines). It adapts to speed: moving slowly it smooths a lot, moving
+  fast it hardly smooths at all, so quick gestures stay sharp. Pressure is steadied too, so the
+  line's thickness doesn't flicker. On a fast stroke Strong trails the pen by a few pixels, and
+  the moment you lift, the line catches up and ends exactly where you lifted. Holding **Shift**
+  for a straight line, songs and replays are left as they are.
 - Everything you can click, you can tap with the pen: double-taps (play a song, go to a scene,
   finish a shape), right-clicks (the barrel button, or press and hold) and Ctrl-taps on a slider
   all work even though a pen's tip moves a little between touching down and lifting.
