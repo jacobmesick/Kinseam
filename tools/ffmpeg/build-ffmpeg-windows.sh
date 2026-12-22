@@ -45,8 +45,8 @@ PKG_CONFIG_PATH="$P/lib/pkgconfig" PKG_CONFIG_LIBDIR="$P/lib/pkgconfig" ./config
   --enable-libx264 --enable-ffnvcodec --enable-nvenc --enable-amf \
   --enable-encoder=libx264,h264_nvenc,h264_amf,aac,pcm_s16le,rawvideo \
   --enable-decoder=h264,hevc,aac,aac_latm,mp3,mp3float,flac,vorbis,opus,alac,pcm_s16le,pcm_s24le,pcm_s32le,pcm_f32le,pcm_s16be,pcm_s24be,rawvideo \
-  --enable-demuxer=rawvideo,mpegts,mov,mp3,wav,flac,aac,ogg,concat,s16le,aiff,matroska,lavfi \
-  --enable-muxer=mp4,mov,mpegts,segment,null,s16le,rawvideo,wav \
+  --enable-demuxer=rawvideo,mpegts,mov,mp3,wav,flac,aac,ogg,concat,pcm_s16le,aiff,matroska,lavfi \
+  --enable-muxer=mp4,mov,mpegts,segment,null,pcm_s16le,rawvideo,wav \
   --enable-parser=h264,aac,aac_latm,mpegaudio,flac,vorbis,opus \
   --enable-bsf=h264_mp4toannexb,aac_adtstoasc,extract_extradata \
   --enable-protocol=file,pipe,fd,concat \

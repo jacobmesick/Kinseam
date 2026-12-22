@@ -94,6 +94,8 @@ public class ReplayCheck {
         String r = String.join(" ", rec);
         need(r.contains("-f rawvideo -pix_fmt bgra -s 1920x1080 -r 30 -i -") && r.contains("-f segment") && r.contains("-segment_time 2")
                 && r.contains("-segment_list") && r.contains("-segment_wrap"), "recording: raw frames in, two-second pieces out");
+        need(r.contains("-sc_threshold 0") && r.contains("-segment_time_delta 0.05"),
+                "even pieces: no extra keyframes on scene changes, and the cut allows for rounding at 2.0 s");
         List<String> save = AlcReplay.saveCommand("ffmpeg", new File("/tmp/r/clip.ts"), 1.5, 30, new File("/tmp/a.wav"), fit, "high", new File("/tmp/o.mp4"));
         String sv = String.join(" ", save);
         need(sv.contains("-i /tmp/r/clip.ts") && !sv.contains("concat"),
@@ -144,6 +146,17 @@ public class ReplayCheck {
                 d[0].dispose();
             }
         });
+
+        // the encoder probe: a few raw frames on a pipe (as recording does), each candidate in turn
+        List<String> probe = AlcReplay.probeCommand("ffmpeg", "h264_nvenc");
+        String pr = String.join(" ", probe);
+        need(pr.contains("-f rawvideo -pix_fmt bgra -s 256x256") && pr.contains("-i -") && pr.contains("-c:v h264_nvenc")
+                && pr.contains("-f null") && !pr.contains("lavfi"), "the encoder probe sends raw frames (no test-pattern source needed)");
+        String ff = System.getenv("REPLAY_FFMPEG");
+        if (ff != null && ff.length() > 0) {
+            need("libx264".equals(AlcReplay.encoder(ff, new String[]{"no_such_encoder", "libx264"})),
+                    "the probe skips an encoder ffmpeg can't use and takes the next (" + ff + ")");
+        }
 
         System.out.println(fails == 0 ? "ReplayCheck OK" : "ReplayCheck FAILED " + fails);
         System.exit(fails == 0 ? 0 : 1);

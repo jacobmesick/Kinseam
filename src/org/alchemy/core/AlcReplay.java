@@ -283,8 +283,11 @@ public final class AlcReplay {
         } else {
             add(c, "-b:v", "16M");
         }
-        add(c, "-pix_fmt", "yuv420p", "-g", String.valueOf(FPS * PIECE_S), "-force_key_frames", "expr:gte(t,n_forced*" + PIECE_S + ")",
-                "-f", "segment", "-segment_time", String.valueOf(PIECE_S), "-segment_format", "mpegts",
+        // even pieces: a keyframe every PIECE_S and none on scene changes; the cut allows for the
+        // keyframe's time rounding just under PIECE_S (else that piece runs on to the next one)
+        add(c, "-pix_fmt", "yuv420p", "-g", String.valueOf(FPS * PIECE_S), "-sc_threshold", "0",
+                "-force_key_frames", "expr:gte(t,n_forced*" + PIECE_S + ")",
+                "-f", "segment", "-segment_time", String.valueOf(PIECE_S), "-segment_time_delta", "0.05", "-segment_format", "mpegts",
                 "-segment_wrap", String.valueOf(PIECES), "-segment_list", new File(dir, "list.csv").getPath(),
                 "-segment_list_type", "csv", "-segment_list_size", String.valueOf(PIECES), "-segment_list_flags", "+live",
                 new File(dir, "piece%03d.ts").getPath());
@@ -453,12 +456,26 @@ public final class AlcReplay {
             return forced;
         }
         String[] tryThese = Alchemy.OS == AlcConstants.OS_MAC ? new String[]{"h264_videotoolbox"}
-                : Alchemy.OS == AlcConstants.OS_WINDOWS ? new String[]{"h264_nvenc", "h264_qsv", "h264_amf"} : new String[0];
+                : Alchemy.OS == AlcConstants.OS_WINDOWS ? new String[]{"h264_nvenc", "h264_amf"} : new String[0];
+        return encoder(ff, tryThese);
+    }
+
+    /** the first of these encoders that ffmpeg can use here, else libx264 */
+    static String encoder(String ff, String[] tryThese) {
+        byte[] frame = new byte[256 * 256 * 4];
         for (String e : tryThese) {
             try {
-                Process p = new ProcessBuilder(ff, "-v", "error", "-f", "lavfi", "-i", "color=black:s=256x256:d=0.2", "-c:v", e,
-                        "-f", "null", "-").redirectErrorStream(true).start();
+                Process p = new ProcessBuilder(probeCommand(ff, e)).redirectErrorStream(true).start();
                 drain(p);
+                OutputStream in = p.getOutputStream();
+                try {
+                    for (int k = 0; k < 5; k++) {
+                        in.write(frame);
+                    }
+                    in.close();
+                } catch (IOException gone) {
+                    // ffmpeg stopped early: it can't use this one
+                }
                 if (p.waitFor(10, java.util.concurrent.TimeUnit.SECONDS) && p.exitValue() == 0) {
                     return e;
                 }
@@ -468,6 +485,14 @@ public final class AlcReplay {
             }
         }
         return "libx264";
+    }
+
+    /** can ffmpeg encode with this? A few raw frames on a pipe, as recording sends them */
+    static List<String> probeCommand(String ff, String encoder) {
+        List<String> c = new ArrayList<String>();
+        add(c, ff, "-v", "error", "-f", "rawvideo", "-pix_fmt", "bgra", "-s", "256x256", "-r", String.valueOf(FPS), "-i", "-",
+                "-c:v", encoder, "-pix_fmt", "yuv420p", "-f", "null", "-");
+        return c;
     }
 
     private static void drain(final Process p) {
