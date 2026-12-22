@@ -898,7 +898,9 @@ public class BrushLab extends AlcModule implements AlcConstants {
         for (Stroke s : live) {
             wanted |= s != drawing && s.flow != null && !s.flow.done && shapeWalls(s.recipe);
         }
-        AlcWalls.inUse = wanted;
+        if (!inPreview()) {   // a private copy (Brush Cost) keeps its walls to itself
+            AlcWalls.inUse = wanted;
+        }
         if (!wanted) {
             return;
         }
@@ -934,7 +936,9 @@ public class BrushLab extends AlcModule implements AlcConstants {
             if (old != null) {
                 walls.builds = old.builds;
             }
-            AlcWalls.current = walls;
+            if (!inPreview()) {
+                AlcWalls.current = walls;
+            }
         }
         walls.begin();
         for (AlcShape a : ws) {
@@ -964,7 +968,9 @@ public class BrushLab extends AlcModule implements AlcConstants {
         int w = canvas.getWidth(), h = canvas.getHeight(), across = AlcFluid.across();
         if (fluid == null || fluid.nx != across || fluid.width() != Math.max(1, w) || fluid.height() != Math.max(1, h)) {
             fluid = new AlcFluid(w, h, across);
-            AlcFluid.current = fluid;
+            if (!inPreview()) {   // a private copy (Brush Cost) keeps its fluid to itself
+                AlcFluid.current = fluid;
+            }
         }
         return fluid;
     }
@@ -991,7 +997,7 @@ public class BrushLab extends AlcModule implements AlcConstants {
                 if (fluidMs < 0) {
                     fluidMs = now;
                 }
-                AlcFluid.awake = true;
+                AlcFluid.awake |= !inPreview();
                 f.stir(x, y, vx, vy, Math.max(f.cell * 1.5f, s.value("flow.size", s.n - 1, 0, 1, now) * 0.25f), 0.5f * amount);
             }
         }
@@ -1017,12 +1023,15 @@ public class BrushLab extends AlcModule implements AlcConstants {
             if (fluidMs >= 0) {
                 fluid.clear();
                 fluidMs = -1;
-                AlcFluid.awake = false;
+                if (!inPreview()) {
+                    AlcFluid.awake = false;
+                }
             }
             return;
         }
         AlcFluid f = fluid();
-        AlcFluid.awake = true;
+        AlcFluid.awake |= !inPreview();
+        long t0 = System.nanoTime();
         if (fluidMs < 0) {
             fluidMs = now;
         }
@@ -1060,6 +1069,10 @@ public class BrushLab extends AlcModule implements AlcConstants {
                     s.flowDirty = true;
                 }
             }
+        }
+        if (!inPreview()) {   // the shared fluid's cost a frame, smoothed (brush_cost live)
+            double ms = (System.nanoTime() - t0) / 1e6;
+            AlcFluid.frameMs = AlcFluid.frameMs <= 0 ? ms : AlcFluid.frameMs * 0.9 + ms * 0.1;
         }
     }
 

@@ -87,8 +87,11 @@ final class AlcCostProbe {
         String blendName = "";
         final List<Part> causes = new ArrayList<Part>();
 
+        /** Flow: the stroke's own flow work a frame while it flows, ms (on top of drawing it) */
+        float flowMs;
+
         float msPerStroke() {
-            return units * AlcCost.msPerUnit();
+            return units * AlcCost.msPerUnit() + flowMs;
         }
 
         int strokes() {
@@ -389,6 +392,10 @@ final class AlcCostProbe {
                 c.put("fix", p.fix);
                 if (p.moving) {
                     c.put("keeps_it_moving", true);
+                } else if (p.flow) {
+                    if (p.ms > 0) {
+                        c.put("ms_per_frame", Math.round(p.ms * 1000) / 1000.0);
+                    }
                 } else {
                     c.put("share_pct", Math.round(p.share * 100));
                 }
@@ -468,6 +475,26 @@ final class AlcCostProbe {
                         + ": the stroke never stops moving", "turn Live off on this wire if it needn't move after you let go", 0, true));
             }
         }
+        // Flow: how long it flows is set by the brush, not watched (the watch is short and flow is exact),
+        // and each control's cost is timed on this computer
+        List<Part> flow = AlcFlowCost.causes(r, AlcFlowCost.PROBE_POINTS);
+        if (!flow.isEmpty()) {
+            for (java.util.Iterator<Part> it = all.causes.iterator(); it.hasNext();) {
+                Part p = it.next();
+                if (p.moving && !p.what.startsWith("Live wire")) {
+                    it.remove();   // the Flow causes say how long it moves, and why
+                }
+            }
+            boolean lively = false;
+            for (Part p : all.causes) {
+                lively |= p.what.startsWith("Live wire");
+            }
+            float time = r.get("flow.time");
+            if (!lively) {
+                all.settle = time >= AlcFlow.NEVER ? Float.POSITIVE_INFINITY : time + r.get("flow.easeout");
+            }
+            all.flowMs = (float) AlcFlowCost.strokeMs(r, AlcFlowCost.PROBE_POINTS);
+        }
         boolean named = false;
         for (Part p : all.causes) {
             named |= p.what.startsWith("Live wire");
@@ -480,6 +507,24 @@ final class AlcCostProbe {
                 }
             }
         }
+        for (Part p : flow) {
+            if (p.moving) {
+                all.causes.add(p);
+            }
+        }
+        List<Part> timed = new ArrayList<Part>();
+        for (Part p : flow) {
+            if (!p.moving) {
+                timed.add(p);
+            }
+        }
+        java.util.Collections.sort(timed, new java.util.Comparator<Part>() {
+
+            public int compare(Part a, Part b) {
+                return Float.compare(b.ms, a.ms);
+            }
+        });
+        all.causes.addAll(timed);
         float sum = 0;
         for (int i : layers) {
             Result lr = got.get("L" + i);

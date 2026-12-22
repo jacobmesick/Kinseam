@@ -1987,6 +1987,12 @@ public final class AlcControl {
             o.put("effects_ms", AlcGpuFx.active() ? "not timed (needs Draw with: Graphics card)" : (Object) 0);
         }
         o.put("everything_else_ms", Math.round(AlcFxCost.restMs(AlcPerf.getMsPerRender(), total * AlcCost.msPerUnit(), now) * 10) / 10.0);
+        // Flow's shared parts, not any one brush's: the canvas fluid, and the wall map (built when the canvas changes)
+        o.put("canvas_fluid", AlcFluid.awake && AlcFluid.current != null
+                ? String.format(java.util.Locale.ROOT, "%.2f ms a frame", AlcFluid.frameMs) : "asleep");
+        AlcWalls wm = AlcWalls.current;
+        o.put("walls", wm != null && AlcWalls.inUse
+                ? String.format(java.util.Locale.ROOT, "%.1f ms when the canvas changes", wm.buildMs) : "unused");
         if (rows.isEmpty()) {
             o.put("note", "nothing drawn");
         }

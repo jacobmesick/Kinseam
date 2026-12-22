@@ -167,6 +167,34 @@ under = [y for x, y in pts if 0.05 * W + 12 < x < 0.95 * W - 12]
 inside = [(round(x), round(y)) for x, y in pts if 0.05 * W + 12 < x < 0.95 * W - 12 and 0.3 * H + 6 < y < 0.36 * H - 6]
 need(under and min(under) > 0.36 * H - 6 and min(under) < 0.36 * H + 30 and not inside,
      'a rising stroke under a filled bar rises to it and stops there (top y %.0f under the bar, bar bottom %.0f, inside it: %s)' % (min(under) if under else -1, 0.36 * H, inside[:4]))
+# ---- Brush Cost for Flow (part 4)
+kmcp.text('clear_canvas')
+time.sleep(1.5)
+need(perf().get('canvas_fluid') == 'asleep', 'nothing flows: the canvas fluid is asleep')
+costy = ('name = Cost Flow\nflow.source = fluid\nflow.walls = both\nflow.time = 60\nflow.stir = 150\nlayer = ribbon\nL1.width = 3\n')
+kmcp.text('brush_lab', action='save', name='Cost Flow', text=costy)
+bc = kmcp.obj('brush_cost', action='brush', brush='Cost Flow')
+b0 = bc['brushes'][0]
+whats = [c['what'] for c in b0.get('causes', [])]
+print('     ' + b0.get('summary', ''))
+for c in b0.get('causes', []):
+    print('       - %s (%s) -- %s' % (c['what'], c.get('ms_per_frame', c.get('share_pct', 'moving')), c['fix']))
+need(any(w.startswith('Flow time: Never') for w in whats), 'brush_cost names Flow time: Never, with its fix')
+need(any(w.startswith('Canvas fluid') for w in whats) and any(w.startswith('Walls: Shapes') for w in whats), 'and the canvas fluid and the wall map')
+need(any('ms_per_frame' in c for c in b0.get('causes', [])), 'Flow causes are timed in ms a frame')
+need(b0.get('settles_after_s') == 'never', 'a Flow time Never brush never settles: %s' % b0.get('settles_after_s'))
+time.sleep(0.5)
+need(perf().get('canvas_fluid') == 'asleep', "Brush Cost's private test copy leaves the real canvas fluid asleep: %s" % perf().get('canvas_fluid'))
+need(perf().get('walls') == 'unused', "and the real wall map unused: %s" % perf().get('walls'))
+short = ('name = Cost Short\nflow.source = rise\nflow.time = 1\nflow.easeout = 2\nlayer = ribbon\nL1.width = 3\n')
+kmcp.text('brush_lab', action='save', name='Cost Short', text=short)
+b1 = kmcp.obj('brush_cost', action='brush', brush='Cost Short')['brushes'][0]
+need(b1.get('settles_after_s') == 3.0, 'a flow that stops settles after Flow time + Ease out: %s' % b1.get('settles_after_s'))
+need(not any(c['what'].startswith('Flow time: Never') for c in b1.get('causes', [])), 'and has no Flow time: Never cause')
+live = kmcp.obj('brush_cost', action='live')
+need('canvas_fluid' in live and 'walls' in live, 'brush_cost live reports the canvas fluid and the wall map: %s / %s' % (live.get('canvas_fluid'), live.get('walls')))
+for n in ('Cost Flow', 'Cost Short'):
+    kmcp.text('brush_lab', action='delete', name=n)
 for n in ('Wall Pen', 'Storm Test', 'Bar Pen', 'Rise Test'):
     kmcp.text('brush_lab', action='delete', name=n)
 kmcp.text('brush_lab', action='delete', name='Flow Test')
