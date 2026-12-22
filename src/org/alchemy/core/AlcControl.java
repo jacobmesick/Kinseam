@@ -244,6 +244,9 @@ public final class AlcControl {
             if (tool.equals("draw_shape")) {
                 return drawShape(a);
             }
+            if (tool.equals("replay")) {
+                return text(replay(a));   // starts ffmpeg and waits for saves: not on the Swing thread
+            }
             final Object[] box = new Object[1];
             final Throwable[] err = new Throwable[1];
             final java.util.concurrent.CountDownLatch done = new java.util.concurrent.CountDownLatch(1);
@@ -1850,6 +1853,44 @@ public final class AlcControl {
             l.add(Json.obj("title", song.title, "length", song.lengthText(), "start_osc", song.osc));
         }
         return Json.obj("songs", l, "folder", AlcSongs.folder().getPath(), "state", s.isRecording() ? "recording" : s.isPlaying() ? "playing" : s.isArmed() ? "armed" : "idle");
+    }
+
+    // Kinseam: replay - the replay buffer (the last 15-60 s of the output, saved as an MP4)
+    private static String replay(Map<String, Object> a) throws Exception {
+        String action = str(a, "action", "status");
+        if (action.equals("start") || action.equals("stop")) {
+            String why = AlcReplay.setOn(action.equals("start"));
+            if (why != null) {
+                return why;
+            }
+        } else if (action.equals("save")) {
+            final int secs = (int) num(a, "seconds", AlcReplay.seconds());
+            final String format = str(a, "format", AlcReplay.format());
+            final String quality = str(a, "quality", AlcReplay.quality());
+            final boolean fit = a.containsKey("fit") ? bool(a, "fit", true) : AlcReplay.fit();
+            final boolean sound = a.containsKey("sound") ? bool(a, "sound", true) : AlcReplay.sound();
+            final Object[] got = new Object[2];
+            final java.util.concurrent.CountDownLatch done = new java.util.concurrent.CountDownLatch(1);
+            AlcReplay.save(secs, format, quality, fit, sound, new AlcReplay.Saved() {
+
+                public void done(java.io.File clip, String problem) {
+                    got[0] = clip;
+                    got[1] = problem;
+                    done.countDown();
+                }
+            });
+            if (!done.await(180, java.util.concurrent.TimeUnit.SECONDS)) {
+                return "Still saving: look in " + AlcReplay.folder() + " in a moment.";
+            }
+            if (got[0] == null) {
+                return String.valueOf(got[1]);
+            }
+            return Json.write(Json.obj("file", ((java.io.File) got[0]).getPath(), "note", got[1] == null ? "" : got[1]));
+        }
+        return Json.write(Json.obj("on", AlcReplay.isOn(), "kept_seconds", AlcReplay.keptSeconds(), "seconds", AlcReplay.seconds(),
+                "format", AlcReplay.format(), "quality", AlcReplay.quality(), "fit", AlcReplay.fit(), "sound", AlcReplay.sound(),
+                "folder", AlcReplay.folder().getPath(), "ffmpeg", AlcRender.findFfmpeg() != null,
+                "error", AlcReplay.lastError() == null ? "" : AlcReplay.lastError()));
     }
 
     // Kinseam: render_video - one render at a time, in the background

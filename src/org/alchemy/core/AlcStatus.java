@@ -32,6 +32,7 @@ final class AlcStatus extends JPanel {
         super(new FlowLayout(FlowLayout.RIGHT, 12, 0));
         setOpaque(false);
         setBorder(BorderFactory.createEmptyBorder(0, 0, 0, 10));
+        add(AlcReplayUi.indicator());   // the replay buffer's REC dot, while it is on
         add(bpm);
         add(fps);
         add(ms);

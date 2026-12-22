@@ -319,6 +319,7 @@ final class AlcMidiPanel extends JPanel {
         List<String> pads = presetKeys();
         pads.addAll(AlcScenes.midiKeys());
         pads.addAll(AlcClips.midiKeys());
+        pads.add(AlcReplayUi.MIDI_KEY);
         for (String p : pads) {
             if (!all.contains(p)) {
                 all.add(p);
@@ -514,6 +515,8 @@ final class AlcMidiPanel extends JPanel {
             return "Scene: " + k.substring(AlcScenes.MIDI_PREFIX.length());
         } else if (k.equals(AlcClips.RECORD_KEY)) {
             return "Record clip (press again to stop)";
+        } else if (k.equals(AlcReplayUi.MIDI_KEY)) {
+            return "Save replay (the last seconds as a video)";
         } else if (k.startsWith(AlcClips.MIDI_PREFIX)) {
             return "Clip: " + k.substring(AlcClips.MIDI_PREFIX.length());
         }

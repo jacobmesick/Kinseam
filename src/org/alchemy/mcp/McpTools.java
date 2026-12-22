@@ -146,6 +146,16 @@ public final class McpTools {
                 + "stop_recording (saves as title), play (cue a song by title; start = now / first_sound / osc), go, stop.",
                 "{\"action\":{\"type\":\"string\",\"enum\":[\"list\",\"record\",\"stop_recording\",\"play\",\"go\",\"stop\"]},"
                 + "\"title\":{\"type\":\"string\"},\"start\":{\"type\":\"string\",\"enum\":[\"now\",\"first_sound\",\"osc\"]}}", "action");
+        tool("replay", "Replay buffer (save the last seconds as a video)", false, false,
+                "While on, Kinseam keeps the last minute of its output picture and the music it hears. action: status, start, stop, "
+                + "save (an MP4 of the last seconds in the Videos/Kinseam folder; waits and returns the file). seconds: 15, 30, 45 or 60. "
+                + "format: vertical (9:16 TikTok/Reels/Shorts), portrait (4:5 feed), square, wide (16:9), screen (the canvas's shape). "
+                + "fit true: the whole canvas, the rest filled with the background colour; false: crop to fill. quality high (1080) or small (720). "
+                + "sound false: no sound track. Left out, the choices saved in the app are used. Needs ffmpeg.",
+                "{\"action\":{\"type\":\"string\",\"enum\":[\"status\",\"start\",\"stop\",\"save\"]},"
+                + "\"seconds\":{\"type\":\"integer\",\"minimum\":3,\"maximum\":60},"
+                + "\"format\":{\"type\":\"string\",\"enum\":[\"vertical\",\"portrait\",\"square\",\"wide\",\"screen\"]},"
+                + "\"quality\":{\"type\":\"string\",\"enum\":[\"high\",\"small\"]},\"fit\":{\"type\":\"boolean\"},\"sound\":{\"type\":\"boolean\"}}", "action");
         tool("render_video", "Render a video of a set", false, false,
                 "Make an MP4 of recorded Songs played against the DJ's recorded mix: frame by frame, with the brushes hearing the mix, "
                 + "the mix as the sound. Needs ffmpeg. songs: titles, played one after another; mix: the audio file; offset_ms: where the first "

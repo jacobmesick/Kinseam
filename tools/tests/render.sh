@@ -15,7 +15,7 @@ ffmpeg -v error -f lavfi -i "anullsrc=r=44100:cl=mono:d=2" -f lavfi -i "sine=f=7
   -f lavfi -i "sine=f=55:r=44100:d=6" -filter_complex \
   "[1]volume=0.02[q];[2]volume='if(lt(mod(t,0.5),0.09),0.9,0)':eval=frame[k];[0][q][k]concat=n=3:v=0:a=1" "$W/mix.wav"
 (cd "$KINSEAM_DIR" && nohup "$JAVA" --enable-native-access=ALL-UNNAMED -Djava.library.path=lib -Dkinseam.mcp=true \
-   -Dkinseam.renderRun=true -jar Kinseam.jar > render-run.log 2>&1 &)
+   -Dkinseam.renderRun=true ${FFMPEG:+-Dkinseam.ffmpeg=$FFMPEG} -jar Kinseam.jar > render-run.log 2>&1 &)
 up=0
 for i in $(seq 60); do
   KINSEAM_DIR="$KINSEAM_DIR" "$PY" -c "import sys; sys.path.insert(0,'tools/tests'); import kmcp; kmcp.call('performance')" >/dev/null 2>&1 && { up=1; break; }

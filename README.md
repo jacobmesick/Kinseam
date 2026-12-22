@@ -351,11 +351,12 @@ The Alchemy API documentation can be found in the [javadocs folder](javadocs).
   **In songs**: a recall made while a song records goes in as one action, and plays back as the same morph (in time
   with the tempo playing then). In the song editor, *Scene here...* puts a recall at the playhead; the timeline
   shows it as a copper line, and Delete selection removes it like a Clear
-- **Clips** - Session > Clips...: record a drawing once (a logo, an eye) and fire it from a MIDI pad as a small
+- **Gesture Clips** - Session > Gesture Clips...: record a drawing once (a logo, an eye) and fire it from a MIDI pad as a small
   copy at the pen or mouse, drawn stroke by stroke at the Clip speed (or Instant) and Clip size you set, with each
   brush still animating it. Keep drawing while it plays; up to 8 animate at once, Undo takes a clip away in one
   step, and a clip fired while a song records plays back with the song. Sets carry your clips.
-- **Render Video** - Session > Render Video...: a video of the set. Your recorded Songs play against the DJ's recording of the mix, frame by frame with the brushes hearing that mix, saved as an MP4 with the mix as its sound (needs ffmpeg). Also the MCP tool `render_video`.
+- **Replay Buffer** - Session > Replay Buffer keeps the last minute of the output and the music; Save Replay (Ctrl+Shift+R, the red REC at the top, or a MIDI pad) saves the last 15 s, 30 s, 45 s or 1 min as an MP4 shaped for posting: Vertical 9:16, Portrait 4:5, Square, Wide 16:9 or as on screen, with Fit (the rest of the frame in the background colour) or Crop, High (1080) or Smaller (720), with or without sound. Save Replay As... picks these. Recording runs off the drawing thread and repeats a frame rather than slow the show. ffmpeg comes with the Windows installer (a small build: tools/ffmpeg). Also the MCP tool `replay`.
+- **Render Video** - Session > Render Video...: a video of the set. Your recorded Songs play against the DJ's recording of the mix, frame by frame with the brushes hearing that mix, saved as an MP4 with the mix as its sound (uses ffmpeg). Also the MCP tool `render_video`.
 - **Player** - Session > Player...: play recorded songs for the audience, from MIDI pads. Arrange the songs in
   the order you want (drag, or Up/Down) and right-click a song to learn a pad for it; pressing it plays the song.
   When a song ends the picture stays, unless *Auto-play* starts the next one (*Loop* goes back to the top;

@@ -551,7 +551,7 @@ and more. Learn them the same way, from a right-click.
     and bass together.
 - **Songs** (toolbar): **record** what you draw while a song plays, then **play it back** in
   time with the song later. A song can start on the first sound it hears, or from OSC.
-- **Clips** (**Session > Clips...**): draw a logo, an eye, a signature once and fire it again
+- **Gesture Clips** (**Session > Gesture Clips...**): draw a logo, an eye, a signature once and fire it again
   whenever you like, as a small copy right where your pen or mouse is.
   - **Record**, draw it with any brushes, then **Stop** and give it a name.
   - **Learn MIDI** on a clip gives it a pad. Press the pad and the clip draws itself at the
@@ -606,9 +606,38 @@ Kinseam draws the video frame by frame with the brushes hearing the mix, so it i
 a slow laptop, and it looks like the night: the kicks land where they should. It takes longer
 than the set on a slow computer and less on a fast one. Kinseam is not live while it renders.
 The brushes draw at the canvas's size, so make the window big (or set **View > Canvas Size**)
-for a sharp video. Rendering needs **ffmpeg**, a free program: on Windows download it from
-[ffmpeg.org](https://ffmpeg.org/download.html) and put `ffmpeg.exe` in Kinseam's folder; on the
-Mac install it with Homebrew (`brew install ffmpeg`).
+for a sharp video. Rendering uses **ffmpeg**, a free program that comes with Kinseam on Windows;
+on the Mac install it with Homebrew (`brew install ffmpeg`).
+
+### Replay: save the last seconds as a clip
+
+Something great just happened on the canvas? The **replay buffer** keeps the last minute of what
+Kinseam sends out (the canvas, without the panels) together with the music, so you can save it
+*after* the moment, ready to post.
+
+1. Turn on **Session > Replay Buffer** before the set. A red **REC** appears at the top right; it
+   counts up to the length you save.
+2. When something happens worth keeping, press **Ctrl+Shift+R** (or **Session > Save Replay**,
+   or click **REC**, or a MIDI pad: Learn **Save replay** in the MIDI panel). Kinseam saves the
+   last seconds in the background and says when the file is ready. Keep drawing: the show never
+   waits for it.
+3. **Session > Save Replay As...** (or right-click **REC**) chooses how replays are saved; the
+   choices are kept for Ctrl+Shift+R:
+   - **The last** 15 s, 30 s, 45 s or 1 min.
+   - **Shape**: *Vertical 9:16* (TikTok, Reels, Shorts, Stories), *Portrait 4:5* (Instagram and
+     Facebook feeds), *Square 1:1*, *Wide 16:9* (YouTube, Facebook, X) or *As on screen*.
+   - **Fit** keeps the whole canvas and fills the rest of the frame with your background colour,
+     so the drawing floats in a taller space. **Crop** fills the frame and cuts the sides.
+   - **Quality**: *High* (1080) or *Smaller file* (720, for messages and slow uploads).
+   - **Sound**: the music the Audio panel hears. Turn it off to post without it (platforms may
+     mute or flag clips with someone else's music).
+
+Clips are MP4 (H.264 and AAC, 30 frames a second) in your **Videos/Kinseam** folder (**Open
+folder** in Save Replay As...), named with the date, time, length and shape. The buffer only
+keeps the minute in a temporary folder and deletes it when you turn it off or quit. It keeps a
+CPU core busy while it is on (less with a graphics card that encodes video), so turn it on for
+the sets you want clips of. If the computer falls behind, the recording repeats a frame; your
+drawing and Spout never slow down for it.
 
 ## 12. Claude
 
