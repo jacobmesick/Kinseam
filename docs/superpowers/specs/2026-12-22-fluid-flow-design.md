@@ -33,8 +33,10 @@ Each technique arrives in the Brush Lab as:
     Canvas-fluid stroke floats in, so strokes already drawn swirl in the wake of new ones.
 - Music can drive it: every Flow setting is wireable, and the canvas fluid can be gusted by
   the music.
-- **Settle after**: a stroke's flow eases to a stop after N seconds. A settled stroke stops
-  being laid out and is cached like any still stroke. This is the main cost control.
+- **Flow time and Ease out** (asked for by Jacob: "run for a specified time and then stop its
+  flow smoothly"): a stroke flows at full strength for *Flow time* seconds, then slows to a
+  stop over *Ease out* seconds. A stopped stroke is no longer laid out and is cached like any
+  still stroke. This is the main cost control.
 - Pure vector output: flow moves vector points. Saved SVG/PDF, Spout and video stay vector.
 - Same result live, in Replay and in Render Video (runs on Kinseam's clock, fixed steps).
 
@@ -103,7 +105,8 @@ Flow
   Thickness    --o--------   20    + wire      (Canvas fluid: thin like smoke .. thick like honey;
                                                 per stroke: how quickly a gust dies away)
   Stir         -----o-----  100    + wire      (Canvas fluid: how hard your pen pushes the fluid)
-  Settle after -----o-----   4 s   + wire      (right end: Never)
+  Flow time    -----o-----   3 s   + wire      (full strength for this long; right end: Never)
+  Ease out     ---o-------   2 s   + wire      (then slows to a stop over this long; 0 = stops dead)
 ```
 
 Only the settings that apply to the chosen Source are shown. Every one has a "+ wire".
@@ -140,9 +143,17 @@ while its dots drift, or the reverse.
   cost. Strokes read the velocity at each point (bilinear) and move with it.
 - **The pen stirs** the canvas fluid while drawing with a Canvas-fluid brush; other brushes
   don't stir it.
-- **Settle after N s.** From the moment the pen lifts, a stroke's flow eases to zero over the
-  last 30% of N (smooth step), then stops for good: the stroke is no longer laid out each
-  frame and is cached. *Never* keeps it flowing for as long as it's on the canvas.
+- **Flow time T, Ease out E.** From the moment the pen lifts, a stroke flows at full strength
+  for T seconds, then its speed eases from full to zero over E seconds (smooth step, so there's
+  no jolt at either end), then it stops for good: the stroke is no longer laid out each frame
+  and is cached. *Never* (Flow time at its right end) keeps it flowing for as long as it's on
+  the canvas, and Ease out is then unused. Both are wireable: wired to a pen source they're
+  set per stroke when it's drawn (a hard press could flow longer); a Live music wire on them
+  is ignored (a stroke's timing is fixed when the pen lifts, so it always stops).
+- **The canvas fluid calms too.** The shared fluid's own motion fades once nothing stirs it,
+  over the longest Flow time + Ease out among the Canvas-fluid strokes still flowing (a
+  smooth fade, as for strokes), and the solver stops stepping when it's still. Stirring or a
+  music gust wakes it again.
 - **While drawing**, the stroke being drawn doesn't flow (the line follows your pen); flow
   starts when the pen lifts.
 - **Staying on the canvas.** A point can't flow further than 1.5 x `Swirl size` from where it
@@ -156,8 +167,8 @@ causes to the Lab's Weight strip and `brush_cost`, each with its cheapest fix:
 
 | Control | Cost behaviour | Fix suggested |
 |---|---|---|
-| Settle after: Never | every flowing stroke is laid out every frame for ever | "Settle after 4 s: stops costing after 4 s" |
-| Settle after: N s | costs only for N s, then cached | (none: this is the cheap way) |
+| Flow time: Never | every flowing stroke is laid out every frame for ever | "Flow time 3 s: stops costing after 3 s + Ease out" |
+| Flow time T + Ease out E | costs only for T + E seconds, then cached | "Ease out 4 s -> 1 s" if the tail is most of the cost |
 | Detail | per point, per frame, grows with octaves (1 to 4) | "Detail 3 -> 1" with the measured saving |
 | Source: Turbulence / Rise / Whirlpool | per point, per frame | Whirlpool is cheapest, then Rise, then Turbulence |
 | Canvas fluid (shared) | one grid cost per frame for the whole canvas, while any Canvas-fluid stroke flows, plus a cheap lookup per point | "Canvas Fluid: Coarse" if the grid is the dear part |
@@ -170,12 +181,12 @@ because it's shared and not any one brush's.
 
 | Brush | Recipe in words |
 |---|---|
-| Ink in Water | Canvas fluid, Thickness 30, Curl 50, Settle 6 s; ribbon layer with taper, gradient along |
-| Smoke Ribbon | Rise, Strength 40, Detail 2, Settle 8 s; thin outline ribbon, see-through, Follow 100% |
-| Whirl Dots | Whirlpool, Swirl size 90, Settle 5 s; dots layer Follow 100% and a still line layer Follow 0% |
-| Wisp | Turbulence, Detail 3, Strength wired to Bass (Live), Settle Never; thin lines layer |
+| Ink in Water | Canvas fluid, Thickness 30, Curl 50, Flow time 4 s, Ease out 3 s; ribbon layer with taper, gradient along |
+| Smoke Ribbon | Rise, Strength 40, Detail 2, Flow time 5 s, Ease out 4 s; thin outline ribbon, see-through, Follow 100% |
+| Whirl Dots | Whirlpool, Swirl size 90, Flow time 3 s, Ease out 2 s; dots layer Follow 100% and a still line layer Follow 0% |
+| Wisp | Turbulence, Detail 3, Strength wired to Bass (Live), Flow time Never; thin lines layer |
 
-Wisp is deliberately the dear one ("Never"), so Brush Cost has a real example to explain.
+Wisp is deliberately the dear one (Flow time "Never"), so Brush Cost has a real example to explain.
 
 ## Files
 
@@ -201,19 +212,21 @@ Wisp is deliberately the dear one ("Never"), so Brush Cost has a real example to
   - Turbulence is divergence-free (numerical divergence near 0);
   - the same stroke at the same clock time lands in the same place whether stepped in 1
     frame or 100;
-  - Settle after: moving before, exactly still after, and the "moves" flag drops;
+  - Flow time / Ease out: full speed until T, speed falls smoothly (no jump) through T..T+E,
+    exactly still after T+E, and the "moves" flag drops; Ease out 0 stops dead at T;
   - wander stays within the limit;
   - Follow 0% doesn't move a layer.
 - `FluidCheck` (unit):
   - a push spreads and fades;
   - projection leaves divergence small;
   - Curl keeps more swirl than without;
-  - an empty fluid costs nothing (doesn't step).
+  - an empty fluid costs nothing (doesn't step);
+  - an unstirred fluid fades smoothly to still and stops stepping; a stir wakes it.
 - `flow.sh` (whole app through MCP):
   - draw with each example brush;
   - export SVG at two times: they differ while flowing and are identical after settling;
   - the export is all vector paths;
-  - `brush_cost` names "Settle after" for Wisp and not for the others.
+  - `brush_cost` names "Flow time" for Wisp and not for the others.
 - Added to the full suite; ASCII check; installer as usual.
 
 ## Left to the builder
@@ -225,7 +238,7 @@ Wisp is deliberately the dear one ("Never"), so Brush Cost has a real example to
 
 ## The build, in three parts (each its own installer)
 
-1. Per-stroke Flow (Turbulence, Whirlpool, Rise), Settle after, Follow, the Lab section,
+1. Per-stroke Flow (Turbulence, Whirlpool, Rise), Flow time and Ease out, Follow, the Lab section,
    wires, tests.
 2. Canvas fluid (Stam + Curl), pen stirring, music gust, Settings > Canvas Fluid, tests.
 3. Brush Cost causes and fixes, the four example brushes, MCP, manual, full suite.
