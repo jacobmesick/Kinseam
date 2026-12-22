@@ -20,6 +20,62 @@ public class ReplayCheck {
         return s[0] + "x" + s[1];
     }
 
+    /** with ffmpeg and ffprobe on the PATH: real pieces, cut at awkward offsets, keep picture and sound together */
+    static void offsetsRun() throws Exception {
+        String saver = System.getenv("REPLAY_FFMPEG") != null ? System.getenv("REPLAY_FFMPEG") : "ffmpeg";
+        if (run(null, "ffmpeg", "-version") != 0 || run(null, "ffprobe", "-version") != 0) {
+            System.out.println("skip the offsets run (no ffmpeg/ffprobe)");
+            return;
+        }
+        File d = java.nio.file.Files.createTempDirectory("replaycheck").toFile();
+        need(run(d, "ffmpeg", "-v", "error", "-f", "lavfi", "-i", "testsrc2=s=320x240:r=30", "-t", "12", "-c:v", "libx264", "-preset", "veryfast",
+                "-bf", "3", "-g", "60", "-sc_threshold", "0", "-force_key_frames", "expr:gte(t,n_forced*2)", "-f", "segment", "-segment_time", "2",
+                "-segment_time_delta", "0.05", "-segment_list", "list.csv", "-segment_format", "mpegts", "p%02d.ts") == 0
+                && run(d, "ffmpeg", "-v", "error", "-f", "lavfi", "-i", "sine=f=440:r=44100", "-t", "6", "a.wav") == 0, "made test pieces");
+        File joined = new File(d, "clip.ts");
+        java.io.OutputStream o = new java.io.FileOutputStream(joined);
+        for (String n : new String[]{"p02.ts", "p03.ts", "p04.ts"}) {
+            java.nio.file.Files.copy(new File(d, n).toPath(), o);
+        }
+        o.close();
+        for (double off : new double[]{0, 0.5, 1.37, 2.5}) {
+            File out = new File(d, "o.mp4");
+            run(d, AlcReplay.saveCommand(saver, joined, off, 3, new File(d, "a.wav"), "scale=320:240,setsar=1", "small", out).toArray(new String[0]));
+            String probe = output(d, "ffprobe", "-v", "error", "-select_streams", "v", "-show_entries", "stream=start_time,duration", "-of", "csv=p=0", out.getPath());
+            String[] w = probe.trim().split(",");
+            boolean ok = w.length == 2 && Math.abs(Double.parseDouble(w[0])) < 0.001 && Math.abs(Double.parseDouble(w[1]) - 3) < 0.05;
+            need(ok, "cut at " + off + " s: the picture starts with the sound and runs the whole clip (" + probe.trim() + ")");
+        }
+    }
+
+    static int run(File dir, String... cmd) {
+        try {
+            ProcessBuilder pb = new ProcessBuilder(cmd).redirectErrorStream(true);
+            if (dir != null) {
+                pb.directory(dir);
+            }
+            Process p = pb.start();
+            java.io.InputStream in = p.getInputStream();
+            while (in.read() >= 0) {
+            }
+            return p.waitFor();
+        } catch (Exception e) {
+            return -1;
+        }
+    }
+
+    static String output(File dir, String... cmd) throws Exception {
+        Process p = new ProcessBuilder(cmd).directory(dir).start();
+        java.io.ByteArrayOutputStream b = new java.io.ByteArrayOutputStream();
+        java.io.InputStream in = p.getInputStream();
+        int c;
+        while ((c = in.read()) >= 0) {
+            b.write(c);
+        }
+        p.waitFor();
+        return b.toString("UTF-8");
+    }
+
     public static void main(String[] args) throws Exception {
         // sizes
         need("1080x1920".equals(size(AlcReplay.size("vertical", "high", 1920, 1080))), "Vertical 9:16, High: 1080x1920");
@@ -100,8 +156,13 @@ public class ReplayCheck {
         String sv = String.join(" ", save);
         need(sv.contains("-i /tmp/r/clip.ts") && !sv.contains("concat"),
                 "saving reads the pieces joined into one file (the concat list guesses each piece's length and drops frames)");
-        need(sv.contains("-ss 1.500") && sv.contains("-t 30.000") && sv.contains("-c:v libx264") && sv.contains("-pix_fmt yuv420p")
+        // (an input -ss into the joined pieces loses the picture's start against the sound: a 0.5 s cut
+        // left 1.5 s with no picture; the picture is trimmed from its own first frame instead)
+        need(!sv.contains("-ss") && sv.contains("-vf setpts=PTS-STARTPTS,trim=start=1.500,setpts=PTS-STARTPTS,"),
+                "saving trims the picture from its first frame (no -ss seek into the pieces)");
+        need(sv.contains("-t 30.000") && sv.contains("-c:v libx264") && sv.contains("-pix_fmt yuv420p")
                 && sv.contains("-c:a aac") && sv.contains("+faststart") && sv.contains(fit), "saving: cut, shaped, H.264 + AAC, ready to post");
+        offsetsRun();
         List<String> silent = AlcReplay.saveCommand("ffmpeg", new File("/tmp/r/clip.ts"), 0, 15, null, fit, "small", new File("/tmp/o.mp4"));
         need(!String.join(" ", silent).contains("aac") && String.join(" ", silent).contains("-an"), "Sound off: no sound track");
 

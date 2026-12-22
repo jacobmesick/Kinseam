@@ -298,7 +298,9 @@ public final class AlcReplay {
     static List<String> saveCommand(String ff, File joined, double offset, double length, File wav, String filter, String quality, File out) {
         boolean small = "small".equals(quality);
         List<String> c = new ArrayList<String>();
-        add(c, ff, "-v", "error", "-y", "-ss", AlcRender.seconds(Math.round(offset * 1000)), "-i", joined.getPath());
+        // (no -ss seek into the joined pieces: ffmpeg then loses where the picture starts against the
+        // sound - a cut 0.5 s in left 1.5 s without picture. The picture is trimmed from its own first frame.)
+        add(c, ff, "-v", "error", "-y", "-i", joined.getPath());
         if (wav != null) {
             add(c, "-i", wav.getPath());
         }
@@ -306,7 +308,8 @@ public final class AlcReplay {
         if (wav != null) {
             add(c, "-map", "1:a:0");
         }
-        add(c, "-vf", filter, "-r", String.valueOf(FPS), "-c:v", "libx264", "-preset", "fast", "-crf", small ? "23" : "20",
+        String trim = "setpts=PTS-STARTPTS,trim=start=" + AlcRender.seconds(Math.round(offset * 1000)) + ",setpts=PTS-STARTPTS,";
+        add(c, "-vf", trim + filter, "-r", String.valueOf(FPS), "-c:v", "libx264", "-preset", "fast", "-crf", small ? "23" : "20",
                 "-maxrate", small ? "5M" : "10M", "-bufsize", small ? "10M" : "20M", "-pix_fmt", "yuv420p",
                 "-profile:v", "high", "-level", "4.1");
         if (wav != null) {
