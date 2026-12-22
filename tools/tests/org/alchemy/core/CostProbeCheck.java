@@ -115,6 +115,22 @@ public class CostProbeCheck {
         need(named, "the reasons say it keeps moving");
         AlcCostProbe.Result none = run(0, false);
         need(none != null && !none.measured && none.summary().startsWith("Can't measure"), "a brush that draws nothing can't be measured");
+        // a Live wire on the music keeps a Brush Lab stroke moving on stage, even if it was measured in silence
+        AlcRecipe rec = AlcRecipe.parse("name = W\nlayer = ribbon\nL1.width = 10\nwire = L1.width <- Bass, straight, 0.2 .. 3, live\n");
+        AlcCostProbe.Result whole = new AlcCostProbe.Result(), one = new AlcCostProbe.Result();
+        whole.measured = one.measured = true;
+        whole.units = one.units = 100;
+        whole.shapes = one.shapes = 1;
+        whole.settle = one.settle = 0;
+        java.util.Map<String, AlcCostProbe.Result> got = new java.util.HashMap<String, AlcCostProbe.Result>();
+        got.put("all", whole);
+        got.put("L0", one);
+        AlcCostProbe.Result c = AlcCostProbe.combine(rec, got, java.util.Arrays.asList(0));
+        boolean wire = false;
+        for (AlcCostProbe.Part p : c.causes) {
+            wire |= p.moving && p.what.startsWith("Live wire Bass");
+        }
+        need(c.never() && wire, "a Live wire on Bass: never settles, and the wire is named");
         need(AlcPreviewSandbox.current == null && AlcModule.canvas == null, "the real canvas was never swapped out");
         System.exit(bad == 0 ? 0 : 1);
     }

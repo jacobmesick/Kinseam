@@ -65,6 +65,11 @@ final class AlcBrushList extends JPanel implements AlcConstants {
 
     private static final Map<String, String> KINDS = new java.util.HashMap<String, String>();
 
+    /** the brush's kind chip ("Music", "Line"...), or null */
+    static String kindOf(String brush) {
+        return KINDS.get(brush);
+    }
+
     private static void kinds(String kind, String... names) {
         for (String n : names) {
             KINDS.put(n.toLowerCase(Locale.ROOT), kind);

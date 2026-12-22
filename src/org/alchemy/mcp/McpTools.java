@@ -146,6 +146,13 @@ public final class McpTools {
                 + "stop_recording (saves as title), play (cue a song by title; start = now / first_sound / osc), go, stop.",
                 "{\"action\":{\"type\":\"string\",\"enum\":[\"list\",\"record\",\"stop_recording\",\"play\",\"go\",\"stop\"]},"
                 + "\"title\":{\"type\":\"string\"},\"start\":{\"type\":\"string\",\"enum\":[\"now\",\"first_sound\",\"osc\"]}}", "action");
+        tool("brush_cost", "What a brush costs to draw", true, false,
+                "Measures brushes on this computer: draws a test stroke of a brush in a private copy, watches whether it keeps moving "
+                + "(a stroke that stops is cached and costs almost nothing; one that moves is drawn every frame), and says how many moving "
+                + "strokes like it fill a 60 FPS frame, its level (Light, Medium, Heavy, Very heavy) and the causes ranked by share with "
+                + "the cheapest fix (Brush Lab brushes layer by layer: pieces, textures, Live wires, stacked see-through layers, blend). "
+                + "action: brush (one, by name), all (every brush; takes a while), live (the frame now, split by the brush that drew each stroke).",
+                "{\"action\":{\"type\":\"string\",\"enum\":[\"brush\",\"all\",\"live\"]},\"brush\":{\"type\":\"string\"}}");
         tool("replay", "Replay buffer (save the last seconds as a video)", false, false,
                 "While on, Kinseam keeps the last minute of its output picture and the music it hears. action: status, start, stop, "
                 + "save (an MP4 of the last seconds in the Videos/Kinseam folder; waits and returns the file). seconds: 15, 30, 45 or 60. "

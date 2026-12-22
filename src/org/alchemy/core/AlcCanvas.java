@@ -913,10 +913,15 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
         // Kinseam Live Mirror: these strokes went through Mirror already (or it was off)
         String brushName = echoBrush != null ? echoBrush : Alchemy.plugins != null && Alchemy.plugins.currentCreate >= 0
                 ? Alchemy.plugins.creates[Alchemy.plugins.currentCreate].getName() : null;
+        AlcBrushEntries.Entry entry = echoBrush == null ? AlcBrushEntries.current() : null;
+        String costName = entry != null ? entry.name() : brushName;
         for (AlcShape s : createShapes) {
             s.mirrorChecked = true;
             if (s.brush == null) {
                 s.brush = brushName;
+            }
+            if (s.costName == null) {
+                s.costName = costName;
             }
         }
         for (AlcShape s : affectShapes) {
@@ -2261,6 +2266,49 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
             u += AlcCost.units(sh);
         }
         return u;
+    }
+
+    /**
+     * Kinseam brush cost, the live split: per brush (worst first) {units drawn every frame,
+     * moving shapes, settled shapes, 1 if a shape's blend sends the frame to the processor}
+     */
+    java.util.List<java.util.Map.Entry<String, float[]>> costByBrush() {
+        java.util.Map<String, float[]> by = new java.util.HashMap<String, float[]>();
+        boolean fx = AlcCost.effectsOrSeeThrough();
+        AlcBrushEntries.Entry cur = AlcBrushEntries.current();
+        String now = cur != null ? cur.name() : "the brush in hand";
+        java.util.List<AlcShape> all = new java.util.ArrayList<AlcShape>(shapes);
+        int committed = all.size();
+        all.addAll(createShapes);
+        all.addAll(affectShapes);
+        for (int i = 0; i < all.size(); i++) {
+            AlcShape sh = all.get(i);
+            boolean live = i >= committed;
+            String name = live ? now : sh.costName != null ? sh.costName : sh.brush != null ? sh.brush : "older strokes";
+            float[] v = by.get(name);
+            if (v == null) {
+                v = new float[4];
+                by.put(name, v);
+            }
+            if (live || !isStable(sh)) {
+                v[0] += AlcCost.units(sh);
+                v[1]++;
+            } else {
+                v[2]++;
+            }
+            if (AlcCost.leavesCard(sh.blend, fx)) {
+                v[3] = 1;
+            }
+        }
+        java.util.List<java.util.Map.Entry<String, float[]>> out = new java.util.ArrayList<java.util.Map.Entry<String, float[]>>(by.entrySet());
+        java.util.Collections.sort(out, new java.util.Comparator<java.util.Map.Entry<String, float[]>>() {
+
+            public int compare(java.util.Map.Entry<String, float[]> a, java.util.Map.Entry<String, float[]> b) {
+                int c = Float.compare(b.getValue()[3], a.getValue()[3]);
+                return c != 0 ? c : Float.compare(b.getValue()[0], a.getValue()[0]);
+            }
+        });
+        return out;
     }
 
     /** Number of strokes currently served from the cache (for the performance readout) */

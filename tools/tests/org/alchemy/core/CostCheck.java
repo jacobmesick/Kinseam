@@ -81,7 +81,8 @@ public class CostCheck {
         need("Light".equals(AlcCost.level(60, 99, false)) && "Medium".equals(AlcCost.level(59, 99, false))
                 && "Medium".equals(AlcCost.level(20, 99, false)) && "Heavy".equals(AlcCost.level(19, 99, false))
                 && "Heavy".equals(AlcCost.level(8, 99, false)) && "Very heavy".equals(AlcCost.level(7, 99, false)), "levels at 60 / 20 / 8");
-        need("Light".equals(AlcCost.level(3, 1f, false)), "a stroke that settles within a second is Light");
+        need("Light".equals(AlcCost.level(30, 1f, false)) && "Medium".equals(AlcCost.level(10, 0.5f, false))
+                && "Heavy".equals(AlcCost.level(3, 0f, false)), "a stroke that settles within a second is one level lighter");
         need("Very heavy".equals(AlcCost.level(500, 0, true)), "leaving the card is Very heavy");
 
         float before = AlcCost.msPerUnit();

@@ -66,6 +66,8 @@ final class AlcCostProbe {
         /** seconds after letting go until it stops changing; infinite: it never does */
         float settle;
         boolean leavesCard;
+        /** a music brush measured while nothing played: on stage it may keep moving */
+        boolean silentMusic;
         String blendName = "";
         final List<Part> causes = new ArrayList<Part>();
 
@@ -91,7 +93,7 @@ final class AlcCostProbe {
                 return "Can't measure: " + why;
             }
             int n = strokes();
-            String moving = never() ? "keeps moving" : settle < 0.15f ? "still once drawn" : String.format("settles after %.1f s", settle);
+            String moving = never() ? "keeps moving" : settle < 0.15f ? "still once drawn, costs only while drawn" : String.format("settles after %.1f s", settle);
             String count = n >= 1000 ? "1000+" : String.valueOf(n);
             return level() + ": about " + count + " moving strokes fill a 60 FPS frame on this computer (" + moving + ")";
         }
@@ -229,6 +231,8 @@ final class AlcCostProbe {
         final long start = System.currentTimeMillis();
         final Watch w = new Watch(start);
         final boolean fxOrClear = AlcCost.effectsOrSeeThrough();
+        final boolean music = "Music".equals(AlcBrushList.kindOf(m.getName())) || AlcAudioMap.of(m) != null;
+        final float[] loudest = {0};
         w.sample(start, shapesOf(box.canvas));
         measure(res, shapesOf(box.canvas), fxOrClear);
         final javax.swing.Timer timer = new javax.swing.Timer((int) SAMPLE_MS, null);
@@ -236,6 +240,7 @@ final class AlcCostProbe {
 
             public void actionPerformed(ActionEvent e) {
                 long now = System.currentTimeMillis();
+                loudest[0] = Math.max(loudest[0], AlcAudio.get().getLevel());
                 List<AlcShape> shapes = shapesOf(box.canvas);
                 w.sample(now, shapes);
                 measure(res, shapes, fxOrClear);
@@ -249,6 +254,7 @@ final class AlcCostProbe {
                         res.why = "it drew nothing in a test stroke (it may need music, MIDI or a click)";
                     } else {
                         res.measured = true;
+                        res.silentMusic = music && r == null && loudest[0] < 0.02f && !res.never();
                         explain(res);
                     }
                     done.done(res);
@@ -298,6 +304,10 @@ final class AlcCostProbe {
             res.causes.add(new Part(String.format("It moves for %.1f s after you let go, drawn every frame until then", res.settle),
                     "only a few strokes at once while they move", 0, true));
         }
+        if (res.silentMusic) {
+            res.causes.add(new Part("Measured without music: this brush reacts to the music, so on stage it may keep moving",
+                    "measure again with music playing for the stage number", 0, true));
+        }
         String[] fixes = {"fewer points: smoother or shorter strokes, or fewer pieces",
             "a smaller size", "fewer see-through layers on top of each other, or more opacity",
             "drop the texture or gradient, or keep it on one layer", "fill or outline alone, or a thinner line"};
@@ -306,7 +316,7 @@ final class AlcCostProbe {
         for (int i = 0; i < res.parts.length; i++) {
             float share = res.parts[i] / total;
             if (share >= 0.05f) {
-                String what = i == AlcCost.EDGES ? res.shapes + " pieces with their edges"
+                String what = i == AlcCost.EDGES ? res.shapes + (res.shapes == 1 ? " piece" : " pieces") + " with their edges"
                         : i == AlcCost.AREA ? "Filled area" : "The " + AlcCost.PARTS[i];
                 parts.add(new Part(what, fixes[i], share, false));
             }
@@ -322,6 +332,48 @@ final class AlcCostProbe {
                 return Float.compare(b.share, a.share);
             }
         });
+    }
+
+    /** Score a brush from the brush list: a Brush Lab brush layer by layer, any other as it is set */
+    static void score(AlcBrushEntries.Entry e, Done done) {
+        if (e != null && e.isRecipe()) {
+            AlcRecipe r = AlcRecipes.get(e.recipe);
+            if (r != null) {
+                probeRecipe(e.module, r, done);
+                return;
+            }
+        }
+        probe(e == null ? null : e.module, null, done);
+    }
+
+    /** a result as plain values (MCP, export) */
+    static java.util.Map<String, Object> json(String name, Result r) {
+        java.util.Map<String, Object> o = new java.util.LinkedHashMap<String, Object>();
+        o.put("brush", name);
+        o.put("level", r.level());
+        o.put("summary", r.summary());
+        if (r.measured) {
+            o.put("strokes_per_frame", r.strokes() >= 1000 ? 1000 : r.strokes());
+            o.put("ms_per_moving_stroke", Math.round(r.msPerStroke() * 1000) / 1000.0);
+            o.put("settles_after_s", r.never() ? "never" : (Object) (Math.round(r.settle * 10) / 10.0));
+            o.put("pieces", r.shapes);
+            o.put("units", Math.round(r.units));
+            o.put("leaves_graphics_card", r.leavesCard);
+            List<Object> causes = new ArrayList<Object>();
+            for (Part p : r.causes) {
+                java.util.Map<String, Object> c = new java.util.LinkedHashMap<String, Object>();
+                c.put("what", p.what);
+                c.put("fix", p.fix);
+                if (p.moving) {
+                    c.put("keeps_it_moving", true);
+                } else {
+                    c.put("share_pct", Math.round(p.share * 100));
+                }
+                causes.add(c);
+            }
+            o.put("causes", causes);
+        }
+        return o;
     }
 
     // ------------------------------------------------------------ Brush Lab: per layer
@@ -382,9 +434,10 @@ final class AlcCostProbe {
         }
         all.causes.clear();
         all.causes.addAll(moving);
-        // the Live wires keep a stroke moving: name them
+        // the Live wires keep a stroke moving with the music, playing or not right now: name them
         for (AlcRecipe.Wire wi : r.wires) {
-            if (wi.live) {
+            if (wi.live && !AlcLab.isPen(wi.source)) {
+                all.settle = Float.POSITIVE_INFINITY;
                 AlcRecipe.Range g = AlcRecipe.range(wi.target);
                 String target = g != null ? g.label : wi.target;
                 int l = AlcRecipe.layerOf(wi.target);
@@ -413,8 +466,8 @@ final class AlcCostProbe {
                 parts.add(new Part(name + " texture (" + l.texture + ")", "drop the texture or keep it on one layer", ts, false));
                 share -= ts;
             }
-            parts.add(new Part(name + ": " + lr.shapes + " pieces per stroke", fixFor(l), share, false));
-            if ("both".equals(l.style)) {
+            parts.add(new Part(name + ": about " + Math.round(lr.parts[AlcCost.EDGES]) + " points to draw per stroke", fixFor(l), share, false));
+            if ("both".equals(l.style) && lr.parts[AlcCost.OUTLINE] / sum >= 0.03f) {
                 parts.add(new Part(name + " draws fill and outline", "Fill or Outline alone", lr.parts[AlcCost.OUTLINE] / sum, false));
             }
             if (lr.parts[AlcCost.SEE_THROUGH] > 0) {

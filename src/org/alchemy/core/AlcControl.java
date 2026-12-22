@@ -244,6 +244,9 @@ public final class AlcControl {
             if (tool.equals("draw_shape")) {
                 return drawShape(a);
             }
+            if (tool.equals("brush_cost")) {
+                return text(brushCost(a));   // probes watch test strokes for seconds: not on the Swing thread
+            }
             if (tool.equals("replay")) {
                 return text(replay(a));   // starts ffmpeg and waits for saves: not on the Swing thread
             }
@@ -1856,6 +1859,106 @@ public final class AlcControl {
     }
 
     // Kinseam: replay - the replay buffer (the last 15-60 s of the output, saved as an MP4)
+    /** Kinseam brush cost: score one brush, every brush, or split the live frame by brush */
+    private static Object brushCost(Map<String, Object> a) throws Exception {
+        String action = str(a, "action", a.containsKey("brush") ? "brush" : "live");
+        if (action.equals("live")) {
+            final Object[] box = new Object[1];
+            SwingUtilities.invokeAndWait(new Runnable() {
+
+                public void run() {
+                    box[0] = liveCost();
+                }
+            });
+            return box[0];
+        }
+        final List<AlcBrushEntries.Entry> todo = new ArrayList<AlcBrushEntries.Entry>();
+        if (action.equals("all")) {
+            todo.addAll(AlcBrushEntries.list());
+        } else {
+            String want = str(a, "brush", "").replace("(Brush Lab)", "").trim();
+            AlcBrushEntries.Entry e = AlcBrushEntries.find(want);
+            if (e == null) {
+                throw new Oops("No brush called '" + str(a, "brush", "") + "'. list_brushes shows them all.");
+            }
+            todo.add(e);
+        }
+        List<Object> out = new ArrayList<Object>();
+        int batch = 6;
+        for (int from = 0; from < todo.size(); from += batch) {
+            final List<AlcBrushEntries.Entry> part = todo.subList(from, Math.min(todo.size(), from + batch));
+            final Map<String, Object>[] got = scoreAll(part);
+            for (Map<String, Object> g : got) {
+                out.add(g);
+            }
+        }
+        Map<String, Object> o = new java.util.LinkedHashMap<String, Object>();
+        o.put("ms_per_unit_on_this_computer", AlcCost.msPerUnit());
+        o.put("brushes", out);
+        return o;
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Map<String, Object>[] scoreAll(final List<AlcBrushEntries.Entry> part) throws Exception {
+        final Map<String, Object>[] got = new Map[part.size()];
+        final java.util.concurrent.CountDownLatch left = new java.util.concurrent.CountDownLatch(part.size());
+        SwingUtilities.invokeAndWait(new Runnable() {
+
+            public void run() {
+                for (int i = 0; i < part.size(); i++) {
+                    final int k = i;
+                    final String name = part.get(i).name();
+                    AlcCostProbe.score(part.get(i), new AlcCostProbe.Done() {
+
+                        public void done(AlcCostProbe.Result r) {
+                            got[k] = AlcCostProbe.json(name, r);
+                            AlcBrushCosts.remember(part.get(k), r);
+                            left.countDown();
+                        }
+                    });
+                }
+            }
+        });
+        left.await(AlcCostProbe.WATCH_MS * 3, java.util.concurrent.TimeUnit.MILLISECONDS);
+        for (int i = 0; i < got.length; i++) {
+            if (got[i] == null) {
+                got[i] = Json.obj("brush", part.get(i).name(), "level", "Not measured", "summary", "Can't measure: it took too long");
+            }
+        }
+        return got;
+    }
+
+    /** the live frame split by brush (Swing thread) */
+    static Map<String, Object> liveCost() {
+        List<Object> rows = new ArrayList<Object>();
+        float total = 0;
+        List<java.util.Map.Entry<String, float[]>> by = Alchemy.canvas.costByBrush();
+        for (java.util.Map.Entry<String, float[]> e : by) {
+            total += e.getValue()[0];
+        }
+        for (java.util.Map.Entry<String, float[]> e : by) {
+            float[] v = e.getValue();
+            Map<String, Object> r = new java.util.LinkedHashMap<String, Object>();
+            r.put("brush", e.getKey());
+            r.put("ms_per_frame", Math.round(v[0] * AlcCost.msPerUnit() * 100) / 100.0);
+            r.put("share_pct", total > 0 ? Math.round(v[0] / total * 100) : 0);
+            r.put("moving_pieces", (int) v[1]);
+            r.put("settled_pieces", (int) v[2]);
+            if (v[3] > 0) {
+                r.put("leaves_graphics_card", true);
+            }
+            rows.add(r);
+        }
+        Map<String, Object> o = new java.util.LinkedHashMap<String, Object>();
+        o.put("frame_ms_measured", Math.round(AlcPerf.getMsPerRender() * 10) / 10.0);
+        o.put("frame_ms_estimated", Math.round(total * AlcCost.msPerUnit() * 10) / 10.0);
+        o.put("by_brush", rows);
+        if (rows.isEmpty()) {
+            o.put("note", "nothing drawn");
+        }
+        return o;
+    }
+
     private static String replay(Map<String, Object> a) throws Exception {
         String action = str(a, "action", "status");
         if (action.equals("start") || action.equals("stop")) {

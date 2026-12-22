@@ -23,7 +23,7 @@ final class AlcCost {
     static final float FRAME_MS = 16.7f;
     /** levels: strokes that fill a 60 FPS frame */
     static final int LIGHT = 60, MEDIUM = 20, HEAVY = 8;
-    /** a stroke that settles within this many seconds is Light, whatever it costs while it moves */
+    /** a stroke that settles within this many seconds is one level lighter (it is cached at once) */
     static final float QUICK_SETTLE = 1f;
     /** the factor before any show has been seen (ms per unit) */
     static final float START_MS_PER_UNIT = 0.0001f;
@@ -112,16 +112,12 @@ final class AlcCost {
         if (leavesCard) {
             return "Very heavy";
         }
-        if (strokesPerFrame >= LIGHT || settleSeconds <= QUICK_SETTLE) {
-            return "Light";
+        String[] names = {"Light", "Medium", "Heavy", "Very heavy"};
+        int i = strokesPerFrame >= LIGHT ? 0 : strokesPerFrame >= MEDIUM ? 1 : strokesPerFrame >= HEAVY ? 2 : 3;
+        if (settleSeconds <= QUICK_SETTLE && i > 0) {
+            i--;   // still at once: it costs only while it is drawn and cached
         }
-        if (strokesPerFrame >= MEDIUM) {
-            return "Medium";
-        }
-        if (strokesPerFrame >= HEAVY) {
-            return "Heavy";
-        }
-        return "Very heavy";
+        return names[i];
     }
 
     /** ms per unit on this computer */
