@@ -15,6 +15,14 @@ public class CostCheck {
         }
     }
 
+    static float sum(float[] f) {
+        float t = 0;
+        for (float x : f) {
+            t += x;
+        }
+        return t;
+    }
+
     static AlcShape poly(int segments, float size, int alpha, int style) {
         GeneralPath p = new GeneralPath();
         p.moveTo(0, 0);
@@ -43,7 +51,10 @@ public class CostCheck {
         need(AlcCost.units(g) > AlcCost.units(poly(20, 200, 255, AlcConstants.STYLE_FILL)), "a gradient costs more than a flat colour");
         AlcShape t = poly(20, 200, 255, AlcConstants.STYLE_FILL);
         t.setGrain("paper", 1, 100);
-        need(AlcCost.units(t) > AlcCost.units(g), "a texture costs more than a gradient");
+        need(Math.abs(AlcCost.breakdown(t, false)[AlcCost.PAINT] - AlcCost.breakdown(g, false)[AlcCost.PAINT])
+                < AlcCost.breakdown(g, false)[AlcCost.AREA] * 0.2f, "on the processor a texture and a solid gradient cost about the same");
+        need(AlcCost.units(t) > AlcCost.breakdown(g, true)[AlcCost.AREA] + AlcCost.breakdown(g, true)[AlcCost.PAINT]
+                + AlcCost.breakdown(g, true)[AlcCost.EDGES], "on the graphics card a texture costs more than a gradient");
         need(AlcCost.units(null) == 0, "no shape costs nothing");
         float[] parts = AlcCost.breakdown(t);
         float sum = 0;
@@ -99,6 +110,22 @@ public class CostCheck {
             AlcCost.learn(13f, 1000f);   // effects turned on, one light stroke moving: says nothing about the strokes
         }
         need(Math.abs(AlcCost.msPerUnit() - k) < k * 0.1f, "a slow frame with little moving doesn't make every brush look heavy: " + AlcCost.msPerUnit());
+        // gradients: measured on the processor (Java2D, one 600x400 fill): about 3x a flat fill solid,
+        // 6.4x see-through; on the graphics card a gradient is a mode of the same shader: about free
+        AlcShape gs = poly(20, 400, 255, AlcConstants.STYLE_FILL);
+        gs.setGradientPaint(new java.awt.GradientPaint(0, 0, Color.ORANGE, 400, 0, Color.BLUE));
+        float[] cpu = AlcCost.breakdown(gs, false), card = AlcCost.breakdown(gs, true);
+        float area = cpu[AlcCost.AREA];
+        need(Math.abs((cpu[AlcCost.AREA] + cpu[AlcCost.PAINT]) / area - 3f) < 0.2f, "a solid gradient on the processor: about 3x a flat fill");
+        need(card[AlcCost.PAINT] < area * 0.1f, "on the graphics card a gradient costs about nothing more");
+        AlcShape gt = poly(20, 400, 120, AlcConstants.STYLE_FILL);
+        gt.setGradientPaint(new java.awt.GradientPaint(0, 0, Color.ORANGE, 400, 0, Color.BLUE));
+        float[] cpuT = AlcCost.breakdown(gt, false);
+        float fill = cpuT[AlcCost.AREA] + cpuT[AlcCost.PAINT] + cpuT[AlcCost.SEE_THROUGH];
+        need(Math.abs(fill / area - 6.4f) < 0.4f, "a see-through gradient on the processor: about 6.4x a solid flat fill: " + fill / area);
+        need(cpuT[AlcCost.PAINT] > 0, "and its gradient share is named, for the Weight box");
+        // with no graphics card in use (as in this check), shapes are scored as the processor draws them
+        need(AlcCost.units(gs) == sum(cpu), "units() follows where the frame is drawn");
         // the canvas teaches the factor: units of the strokes still moving (settled ones are cached)
         if (Alchemy.preferences == null) {
             Alchemy.preferences = new AlcPreferences();

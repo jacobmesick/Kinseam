@@ -47,7 +47,20 @@ final class AlcBrushCosts {
         return s;
     }
 
+    /** the scoring's version: a score kept by another is measured again (2: gradients by where they are drawn) */
+    static final String MODEL = "m2";
+
+    /** tests: read the file again */
+    static synchronized void forget() {
+        kept = null;
+        recent.clear();
+    }
+
     private static String fingerprint(AlcBrushEntries.Entry e) {
+        return MODEL + "-" + plainFingerprint(e);
+    }
+
+    private static String plainFingerprint(AlcBrushEntries.Entry e) {
         try {
             if (e.isRecipe()) {
                 AlcRecipe r = AlcRecipes.get(e.recipe);
@@ -213,6 +226,11 @@ final class AlcBrushCosts {
             }
             b.append(cell(top == null ? (r.measured ? "" : r.why) : top.what)).append(',').append(cell(top == null ? "" : top.fix)).append(',')
                     .append(String.format(java.util.Locale.ROOT, "%.6f", AlcCost.msPerUnit())).append('\n');
+        }
+        String fx = AlcFxCost.summary(System.currentTimeMillis());
+        if (fx.length() > 0) {   // the effects as set now: the same every frame, whichever brush
+            b.append(cell("(screen effects, as set now)")).append(",,,").append(String.format(java.util.Locale.ROOT, "%.4f", AlcFxCost.totalMs()))
+                    .append(",,,,").append(cell(fx)).append(",,\n");
         }
         return b.toString();
     }

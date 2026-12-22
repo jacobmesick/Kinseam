@@ -52,6 +52,21 @@ final class AlcCost {
 
     /** The work units of drawing one shape once, by part (PARTS) */
     static float[] breakdown(AlcShape s) {
+        return breakdown(s, s != null && onCard(s));
+    }
+
+    /** is this shape drawn on the graphics card now (not when the card is off, failed, or its blend sends the frame to the processor) */
+    static boolean onCard(AlcShape s) {
+        return AlcGpu.isActive() && !leavesCard(s.blend, effectsOrSeeThrough());
+    }
+
+    /**
+     * Gradients, against a solid flat fill (measured: Java2D, a 600x400 fill): on the processor 3x
+     * solid and 6.4x see-through; on the graphics card a mode of the shader that draws flat colour.
+     */
+    static final float GRADIENT_CPU = 3f, GRADIENT_CPU_SEE_THROUGH = 6.4f, GRADIENT_CARD = 1.02f;
+
+    static float[] breakdown(AlcShape s, boolean onCard) {
         float[] out = new float[PARTS.length];
         if (s == null || s.getPath() == null || s.getAlpha() <= 0 || s.getStyle() == AlcConstants.STYLE_CLIP) {
             return out;
@@ -69,15 +84,22 @@ final class AlcCost {
         if (style != AlcConstants.STYLE_STROKE) {
             float area = (float) (w * h) / AREA_PX;
             float paint = 1f;
+            boolean gradient = false;
             if (s.getGrain() != null || s.getTexturePaint() != null) {
                 paint = 3f;          // a texture tile, tinted and laid over the area
             } else if (s.getGradientPaint() != null) {
-                paint = 1.6f;
+                gradient = true;
+                paint = onCard ? GRADIENT_CARD : GRADIENT_CPU;
             }
             out[AREA] = area;
             out[PAINT] = area * (paint - 1);
             if (s.getAlpha() < 255) {
-                out[SEE_THROUGH] = area * paint * 0.6f;   // blended with everything under it
+                if (gradient && !onCard) {
+                    // the measured see-through gradient, beyond its solid cost, is the blending's
+                    out[SEE_THROUGH] = area * (GRADIENT_CPU_SEE_THROUGH - GRADIENT_CPU);
+                } else {
+                    out[SEE_THROUGH] = area * paint * 0.6f;   // blended with everything under it
+                }
             }
         }
         if (style == AlcConstants.STYLE_STROKE || style == AlcConstants.STYLE_BOTH) {

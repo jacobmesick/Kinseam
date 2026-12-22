@@ -36,6 +36,16 @@ public class BrushCostsCheck {
         need(AlcBrushCosts.firstCause(e) != null && AlcBrushCosts.firstCause(e).contains("raise Spacing"), "with its biggest cause and fix");
         need(new File(dir, "Costs.properties").isFile(), "kept in Brushes/Costs.properties");
         need(AlcBrushCosts.colour("Very heavy") == AlcTheme.CINNABAR && AlcBrushCosts.colour("Not measured") == null, "the dot's colours");
+        // a score kept by an older version of the scoring is measured again
+        java.util.Properties old = new java.util.Properties();
+        old.load(new java.io.FileInputStream(new File(dir, "Costs.properties")));
+        String now = old.getProperty("Heavy One.settings");
+        need(now.startsWith(AlcBrushCosts.MODEL + "-"), "a kept score names the scoring it was made with: " + now);
+        AlcBrushCosts.forget();
+        old.setProperty("Heavy One.settings", now.substring(now.indexOf('-') + 1));   // as 2026.12.21.17 kept it
+        old.store(new java.io.FileOutputStream(new File(dir, "Costs.properties")), null);
+        need(AlcBrushCosts.level(e) == null, "a score from the old scoring is measured again");
+        AlcBrushCosts.remember(e, res);
         Thread.sleep(2100);   // (the fingerprint is worked out at most every 2 s)
         AlcRecipes.save(AlcRecipe.parse("name = Heavy One\nlayer = dots\nL1.size = 8\n"));
         need(AlcBrushCosts.level(e) == null, "after an edit the kept score is stale: measure again");

@@ -1257,6 +1257,7 @@ public final class AlcGpu implements AlcConstants {
         private void effects(AlcGpuFx.FxFrame fx, int w, int h, boolean transparentOut, Color bg, Image bgImage, Point bgAt,
                 float rs, int quadAt) {
             ensureFx(w, h);
+            fxStamp(0);
             glDisable(GL_STENCIL_TEST);
             glDisable(GL_BLEND);
             // 1. the stroke layer out of the smoothing
@@ -1304,6 +1305,7 @@ public final class AlcGpu implements AlcConstants {
             } else {
                 accValid = false;
             }
+            fxStamp(1);
             // 3. glow (quarter size) and blur (half size)
             int glowTex = q2[0], softTex = b2[0];
             if (fx.glow > 0) {
@@ -1314,12 +1316,14 @@ public final class AlcGpu implements AlcConstants {
                 glClearColor(0, 0, 0, 0);
                 glClear(GL_COLOR_BUFFER_BIT);
             }
+            fxStamp(2);
             if (fx.blur > 0) {
                 blur2(accTex, b1, b2, 1.5f);
                 blur2(b2[0], b1, b2, 1.5f);
             } else {
                 softTex = accTex;
             }
+            fxStamp(3);
             // 4. background, then the layer with its glow on top
             glBindFramebuffer(GL_FRAMEBUFFER, outFbo);
             glViewport(0, 0, w, h);
@@ -1364,6 +1368,7 @@ public final class AlcGpu implements AlcConstants {
             glUniform1f(compBlur, fx.blur);
             glUniform1f(compGlow, fx.glow);
             glDrawArrays(GL_TRIANGLES, 0, 3);
+            fxStamp(4);
             if (post) {
                 glBindFramebuffer(GL_FRAMEBUFFER, outFbo);
                 glEnable(GL_BLEND);
@@ -1380,7 +1385,66 @@ public final class AlcGpu implements AlcConstants {
                 glUniform1f(postFlash, fx.flash);
                 glDrawArrays(GL_TRIANGLES, 0, 3);
             }
+            fxStamp(5);
+            fxTimed(new boolean[]{fx.trails, fx.glow > 0, fx.blur > 0, true, post});
             glUseProgram(program);
+        }
+
+        //------------------------------------------------------------
+        // Kinseam: what the effects cost, timed by the card (AlcFxCost). Timestamps go into
+        // one of three sets of queries; a set is read only once the card has its answers
+        // (a few frames later), so the frame never waits for them.
+        //------------------------------------------------------------
+        private int[][] fxQ;
+        private boolean[][] fxRan;
+        private int fxSet;
+        private boolean fxBroken;
+
+        private void fxStamp(int i) {
+            if (fxBroken) {
+                return;
+            }
+            try {
+                if (fxQ == null) {
+                    fxQ = new int[3][6];
+                    fxRan = new boolean[3][];
+                    for (int[] q : fxQ) {
+                        glGenQueries(q);
+                    }
+                }
+                if (i == 0 && fxRan[fxSet] != null) {
+                    // this set is still waiting for its answers: read them, or skip timing this frame
+                    if (glGetQueryObjecti(fxQ[fxSet][5], GL_QUERY_RESULT_AVAILABLE) == 0) {
+                        fxSkip = true;
+                        return;
+                    }
+                    long[] t = new long[6];
+                    for (int k = 0; k < 6; k++) {
+                        t[k] = glGetQueryObjecti64(fxQ[fxSet][k], GL_QUERY_RESULT);
+                    }
+                    AlcFxCost.frame(t, fxRan[fxSet], System.currentTimeMillis());
+                    fxRan[fxSet] = null;
+                }
+                if (i == 0) {
+                    fxSkip = false;
+                }
+                if (!fxSkip) {
+                    glQueryCounter(fxQ[fxSet][i], GL_TIMESTAMP);
+                }
+            } catch (Throwable t) {
+                fxBroken = true;   // no timer on this card: the effects simply aren't timed
+                System.err.println("Kinseam: the card can't time the effects - " + t);
+            }
+        }
+
+        private boolean fxSkip;
+
+        private void fxTimed(boolean[] ran) {
+            if (fxBroken || fxSkip || fxQ == null) {
+                return;
+            }
+            fxRan[fxSet] = ran;
+            fxSet = (fxSet + 1) % fxQ.length;
         }
 
         //------------------------------------------------------------

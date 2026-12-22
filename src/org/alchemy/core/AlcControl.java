@@ -1953,6 +1953,18 @@ public final class AlcControl {
         o.put("frame_ms_measured", Math.round(AlcPerf.getMsPerRender() * 10) / 10.0);
         o.put("frame_ms_estimated", Math.round(total * AlcCost.msPerUnit() * 10) / 10.0);
         o.put("by_brush", rows);
+        long now = System.currentTimeMillis();
+        if (AlcFxCost.measured(now)) {
+            Map<String, Object> fx = new java.util.LinkedHashMap<String, Object>();
+            for (int i = 0; i < AlcFxCost.STAGES.length; i++) {
+                fx.put(AlcFxCost.STAGES[i], Math.round(AlcFxCost.stageMs(i) * 100) / 100.0);
+            }
+            o.put("effects_ms", Math.round(AlcFxCost.totalMs() * 100) / 100.0);
+            o.put("effects_by_stage_ms", fx);
+        } else {
+            o.put("effects_ms", AlcGpuFx.active() ? "not timed (needs Draw with: Graphics card)" : (Object) 0);
+        }
+        o.put("everything_else_ms", Math.round(AlcFxCost.restMs(AlcPerf.getMsPerRender(), total * AlcCost.msPerUnit(), now) * 10) / 10.0);
         if (rows.isEmpty()) {
             o.put("note", "nothing drawn");
         }
