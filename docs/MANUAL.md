@@ -300,7 +300,12 @@ If one has the same name as a brush that comes with Kinseam, the built-in brush 
   - **Walls**: *Canvas edge* keeps it on the canvas: it slides along the edge or, with more
     **Bounce**, bounces back off it. *Off* lets it drift away off the canvas. *Shapes* turns
     what's already drawn into walls (see **Walls from shapes** below); *Edge and shapes* is both.
-    (A wall holds the stroke's middle line, so a wide ribbon can reach half its width past it.)
+  - **Gap**: how close the stroke comes to a wall or the canvas edge. At 0 the edge of the ink
+    stops at the wall (the stroke knows how wide its widest flowing layer is); raise it to keep a
+    margin of empty space, in px; below 0 the ink reaches past the wall, as much as you like.
+    Drawn walls are only as fine as the canvas fluid's grid (Settings > Canvas Fluid: *Fine* is
+    the tightest), so against a drawn wall the gap can be a few px off; at the canvas edge it's
+    exact.
   - Each layer has **Follow**: how much that layer flows (0 stays where you drew it, 100 flows
     fully), so a ribbon can stay put while its dots drift away from it.
 
@@ -330,16 +335,24 @@ If one has the same name as a brush that comes with Kinseam, the built-in brush 
     hold it.
   - Inside a container the box is the limit, so strokes can roam the whole box however small
     the swirl size.
-  - Strokes that are still flowing, or moving to the music with Live wires, aren't walls: only
-    shapes that sit still are. So a storm can't wall itself in.
+  - Strokes that are still flowing aren't walls, so a storm can't wall itself in.
+  - **Moving walls**: shapes that move are walls too, and they push. A box carried by **Motion**,
+    or one whose width is wired Live to the kick, sweeps the water and the strokes in its way
+    along with it; a box that swells on the beat sloshes what's inside it. **Push** says how
+    hard: 100 the water moves with the wall, 200 is twice as hard, 0 turns it off (then a shape
+    moving with Live wires isn't a wall at all, as before). A wall that jumps rather than moves,
+    a shape drawn or deleted, doesn't push: it's just there. The pulse has to be wider than
+    about one cell of the grid to move a wall, so a thin line that pulses by a pixel or two
+    doesn't push (wire a wider one).
   - A flowing stroke stretches like a thread, so it curls and bends but never jumps across a
     wall in one straight line.
   - The walls are worked out on the canvas fluid's grid (Settings > Canvas Fluid), only when the
-    shapes on the canvas change, so a canvas full of walls costs almost nothing while you draw.
+    shapes on the canvas change, so a canvas full of still walls costs almost nothing while you
+    draw. While shapes move, the map is built again every frame (a millisecond or two).
     A line thinner than a grid cell is still a whole wall; a gap narrower than about one cell
     may close up.
 
-  **Five example brushes** come with Brush Lab, each made only from the options above, so open
+  **Six example brushes** come with Brush Lab, each made only from the options above, so open
   one in the Lab to see how it's done, then make it yours:
   - **Ink in Water**: Canvas fluid. The pen stirs the water and the ink swirls in it, tapering,
     with a gradient along the stroke. It settles after 7 s.
@@ -353,6 +366,9 @@ If one has the same name as a brush that comes with Kinseam, the built-in brush 
   - **Bottled Storm**: Canvas fluid, Walls: Edge and shapes, Bounce 60, Strength wired Live to
     *Bass*, Flow time *Never*. Draw a box first (an outline with any brush), then draw this inside
     it: a storm in a bottle that churns with the music.
+  - **Kick Bottle**: a wide ribbon whose width is wired Live to the *Kick* (x3 on a kick, back
+    in 180 ms). Draw a box with it, then Bottled Storm (or any Canvas fluid brush with Walls:
+    Shapes) inside: each kick the walls swell and slosh the storm.
 
   Fills (Loop and Tap) don't flow yet. The output stays vector: a flowed stroke is the same
   strokes and shapes, moved.
@@ -783,6 +799,9 @@ on stage:
     the same however many strokes float in it. Fix: Settings > Canvas Fluid: Coarse.
   - **Walls: Shapes**: the wall map is built again whenever the canvas changes (a few ms), not
     every frame.
+  - **Moving walls**: while shapes move (Motion, Live wires) and Push is above 0, the wall map is
+    built again every frame (shared, a millisecond or two). Fix: Push 0, or Settings > Canvas
+    Fluid: Coarse.
 
   A Flow brush's score counts its own flow work per stroke; how long it moves comes from its Flow
   time and Ease out. In *What is costing now* (and `brush_cost live`) the canvas fluid and the
