@@ -254,7 +254,7 @@ public final class AlcBrushPictures {
     }
 
     /** the copy draws the brush as saved: Size 100% (or the brush's own), no pins moved by hand */
-    private static void plain(AlcModule m) {
+    static void plain(AlcModule m) {
         for (Class<?> c = m.getClass(); c != null && c != Object.class; c = c.getSuperclass()) {
             try {
                 java.lang.reflect.Field f = c.getDeclaredField("sizePct");

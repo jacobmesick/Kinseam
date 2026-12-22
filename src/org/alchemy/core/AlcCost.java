@@ -37,20 +37,34 @@ final class AlcCost {
     /** px of filled area per unit */
     private static final float AREA_PX = 400f;
 
+    /** the parts of a shape's cost, for explaining it */
+    static final String[] PARTS = {"edges", "filled area", "see-through", "texture or gradient", "outline"};
+    static final int EDGES = 0, AREA = 1, SEE_THROUGH = 2, PAINT = 3, OUTLINE = 4;
+
     /** The work units of drawing one shape once */
     static float units(AlcShape s) {
+        float u = 0;
+        for (float f : breakdown(s)) {
+            u += f;
+        }
+        return u;
+    }
+
+    /** The work units of drawing one shape once, by part (PARTS) */
+    static float[] breakdown(AlcShape s) {
+        float[] out = new float[PARTS.length];
         if (s == null || s.getPath() == null || s.getAlpha() <= 0 || s.getStyle() == AlcConstants.STYLE_CLIP) {
-            return 0;
+            return out;
         }
         int segments = 0;
+        float[] c = new float[6];
         for (PathIterator it = s.getPath().getPathIterator(null); !it.isDone(); it.next()) {
-            float[] c = new float[6];
             int t = it.currentSegment(c);
             segments += t == PathIterator.SEG_CUBICTO ? 4 : t == PathIterator.SEG_QUADTO ? 3 : 1;
         }
         Rectangle2D b = s.getPath().getBounds2D();
         double w = Math.min(1920, b.getWidth()), h = Math.min(1080, b.getHeight());
-        float u = segments;
+        out[EDGES] = segments;
         int style = s.getStyle();
         if (style != AlcConstants.STYLE_STROKE) {
             float area = (float) (w * h) / AREA_PX;
@@ -60,16 +74,22 @@ final class AlcCost {
             } else if (s.getGradientPaint() != null) {
                 paint = 1.6f;
             }
+            out[AREA] = area;
+            out[PAINT] = area * (paint - 1);
             if (s.getAlpha() < 255) {
-                paint *= 1.6f;       // see-through: blended with everything under it
+                out[SEE_THROUGH] = area * paint * 0.6f;   // blended with everything under it
             }
-            u += area * paint;
         }
         if (style == AlcConstants.STYLE_STROKE || style == AlcConstants.STYLE_BOTH) {
             float lw = Math.max(1f, s.getLineWidth());
-            u += segments * 2 + (float) (w + h) * 2 * lw / AREA_PX;
+            out[OUTLINE] = segments * 2 + (float) (w + h) * 2 * lw / AREA_PX;
         }
-        return u;
+        return out;
+    }
+
+    /** effects on, or a see-through background: Multiply leaves the card then */
+    static boolean effectsOrSeeThrough() {
+        return AlcGpuFx.active() || (Alchemy.window != null && Alchemy.window.isTransparent());
     }
 
     /** Does this blend send the whole frame to the processor (AlcGpu draws only these on the card)? */

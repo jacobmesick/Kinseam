@@ -45,6 +45,32 @@ public class CostCheck {
         t.setGrain("paper", 1, 100);
         need(AlcCost.units(t) > AlcCost.units(g), "a texture costs more than a gradient");
         need(AlcCost.units(null) == 0, "no shape costs nothing");
+        float[] parts = AlcCost.breakdown(t);
+        float sum = 0;
+        for (float f : parts) {
+            sum += f;
+        }
+        need(parts.length == AlcCost.PARTS.length && Math.abs(sum - AlcCost.units(t)) < 0.01f, "the breakdown adds up to the cost");
+        need(parts[AlcCost.PAINT] > 0 && AlcCost.breakdown(poly(20, 200, 255, AlcConstants.STYLE_FILL))[AlcCost.PAINT] == 0,
+                "the texture shows in the breakdown, a flat fill has none");
+        need(AlcCost.breakdown(poly(20, 200, 60, AlcConstants.STYLE_FILL))[AlcCost.SEE_THROUGH] > 0, "see-through shows in the breakdown");
+        AlcShape moving1 = poly(20, 200, 255, AlcConstants.STYLE_FILL), moving2 = poly(20, 200, 255, AlcConstants.STYLE_FILL);
+        need(AlcCostProbe.print(moving1) == AlcCostProbe.print(moving2), "the same shape prints the same");
+        moving2.setPath(poly(20, 210, 255, AlcConstants.STYLE_FILL).getPath());
+        need(AlcCostProbe.print(moving1) != AlcCostProbe.print(moving2), "a shape that moved prints differently");
+        AlcCostProbe.Watch w = new AlcCostProbe.Watch(1000);
+        java.util.List<AlcShape> list = new java.util.ArrayList<AlcShape>();
+        list.add(moving1);
+        w.sample(1000, list);
+        w.sample(1500, list);
+        list.set(0, moving2);
+        w.sample(1800, list);
+        w.sample(2500, list);
+        need(Math.abs(w.settleSeconds() - 0.8f) < 0.001f, "the watch finds the last change after letting go (0.8 s)");
+        need(!w.settled(3000) && w.settled(1800 + AlcCostProbe.QUIET_MS), "settled once quiet for a while");
+        list.add(poly(5, 5, 255, AlcConstants.STYLE_FILL));
+        w.sample(2600, list);
+        need(Math.abs(w.settleSeconds() - 1.6f) < 0.001f, "a new shape counts as a change");
 
         need(AlcCost.leavesCard(AlcConstants.BLEND_LIGHTEN, false), "Lighten always leaves the card");
         need(!AlcCost.leavesCard(AlcConstants.BLEND_MULTIPLY, false) && AlcCost.leavesCard(AlcConstants.BLEND_MULTIPLY, true),
@@ -66,6 +92,16 @@ public class CostCheck {
         need(Math.abs(AlcCost.msPerUnit() - 10f / 20000f) < 10f / 20000f * 0.05f, "the factor learns this computer's frames");
         AlcCost.learn(5f, 0.5f);
         need(Math.abs(AlcCost.msPerUnit() - 10f / 20000f) < 10f / 20000f * 0.05f, "frames with almost nothing drawn are ignored");
+        // the canvas teaches the factor: units of the strokes still moving (settled ones are cached)
+        if (Alchemy.preferences == null) {
+            Alchemy.preferences = new AlcPreferences();
+        }
+        AlcCanvas c = new AlcCanvas(true);
+        c.setSize(400, 300);
+        c.shapes.add(poly(20, 100, 255, AlcConstants.STYLE_FILL));
+        c.shapes.add(poly(20, 100, 60, AlcConstants.STYLE_FILL));
+        float u = c.movingUnits();
+        need(Math.abs(u - AlcCost.units(c.shapes.get(0)) - AlcCost.units(c.shapes.get(1))) < 0.01f, "new strokes count as moving");
         System.exit(bad == 0 ? 0 : 1);
     }
 }

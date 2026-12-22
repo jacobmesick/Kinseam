@@ -505,7 +505,12 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
                 } else {
                     canvasImage = renderCanvas(true);
                 }
-                AlcPerf.render(System.nanoTime() - t0);
+                long took = System.nanoTime() - t0;
+                AlcPerf.render(took);
+                // Kinseam brush cost: learn what a unit of drawing costs on this computer (every 10th frame)
+                if (++costFrames % 10 == 0) {
+                    AlcCost.learn(took / 1e6f, movingUnits());
+                }
             }
             this.repaint();
             // Something has happened on the canvas and the user is still active
@@ -2237,6 +2242,26 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
     /** per shape: {changes seen, frames without a change} */
     private final java.util.IdentityHashMap<AlcShape, int[]> stability = new java.util.IdentityHashMap<AlcShape, int[]>();
     private static final int STABLE_FRAMES = 12;
+
+    private int costFrames;
+
+    /** Kinseam brush cost: the work units of the strokes drawn every frame (not yet settled into the cache) */
+    float movingUnits() {
+        float u = 0;
+        for (int i = 0, n = shapes.size(); i < n; i++) {
+            AlcShape sh = shapes.get(i);
+            if (!isStable(sh)) {
+                u += AlcCost.units(sh);
+            }
+        }
+        for (AlcShape sh : createShapes) {
+            u += AlcCost.units(sh);
+        }
+        for (AlcShape sh : affectShapes) {
+            u += AlcCost.units(sh);
+        }
+        return u;
+    }
 
     /** Number of strokes currently served from the cache (for the performance readout) */
     int getCachedCount() {
