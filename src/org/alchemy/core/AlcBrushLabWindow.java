@@ -580,7 +580,7 @@ public final class AlcBrushLabWindow extends JDialog {
         }
         fillRecipes();
         fillVariations();
-        fillItems(1);
+        fillItems(FIRST_LAYER_ROW);
         title();
         weighSoon();
     }
@@ -648,7 +648,7 @@ public final class AlcBrushLabWindow extends JDialog {
             quiet = false;
         }
         fillVariations();
-        fillItems(Math.max(1, itemList.getSelectedIndex()));
+        fillItems(Math.max(FIRST_LAYER_ROW, itemList.getSelectedIndex()));
         title();
         weighSoon();
     }
@@ -1099,8 +1099,9 @@ public final class AlcBrushLabWindow extends JDialog {
         try {
             items.clear();
             items.addElement("Path");
+            items.addElement(flowLabel());
             // like a layers panel: the top row is drawn last, over the others (Layer 1 is at the bottom)
-            for (int r = 1; r <= w.layers.length; r++) {
+            for (int r = FIRST_LAYER_ROW; r < FIRST_LAYER_ROW + w.layers.length; r++) {
                 items.addElement(layerLabel(layerAt(r)));
             }
             itemList.setSelectedIndex(Math.max(0, Math.min(select, items.size() - 1)));
@@ -1113,13 +1114,25 @@ public final class AlcBrushLabWindow extends JDialog {
     }
 
     /** the list row of a layer: the top row (1, under Path) is the last layer, drawn over the others */
+    /** the list: Path, Flow, then the layers (top row drawn last) */
+    private static final int FLOW_ROW = 1, FIRST_LAYER_ROW = 2;
+
     private int rowOf(int layer) {
-        return w.layers.length - layer;
+        return w.layers.length - layer + FIRST_LAYER_ROW - 1;
     }
+
+    /** Flow's row: what the stroke flows with after the pen lifts */
+    private String flowLabel() {
+        int i = Math.max(0, AlcRecipe.indexOf(AlcFlow.SOURCES, w.flowSource));
+        return "Flow: " + FLOW_NAMES[i];
+    }
+
+    private static final String[] FLOW_NAMES = {"Off", "Turbulence", "Whirlpool", "Rise"};
+    private static final String[] WALL_NAMES = {"Off", "Canvas edge"};
 
     /** the layer in a list row, or -1 for the Path */
     private int layerAt(int row) {
-        return row < 1 || row > w.layers.length ? -1 : w.layers.length - row;
+        return row < FIRST_LAYER_ROW || row >= FIRST_LAYER_ROW + w.layers.length ? -1 : w.layers.length - (row - FIRST_LAYER_ROW + 1);
     }
 
     /** a layer's row: its number (1 = drawn first, at the bottom), its marks and its colour (and "(off)") */
@@ -1191,10 +1204,19 @@ public final class AlcBrushLabWindow extends JDialog {
 
     /** a layer's colour or marks changed: its row says so (without moving the selection) */
     private void refreshLabels() {
-        if (w == null || items.size() != w.layers.length + 1) {
+        if (w == null || items.size() != w.layers.length + FIRST_LAYER_ROW) {
             return;
         }
-        for (int r = 1; r <= w.layers.length; r++) {
+        if (!flowLabel().equals(items.get(FLOW_ROW))) {
+            boolean q = quiet;
+            quiet = true;
+            try {
+                items.set(FLOW_ROW, flowLabel());
+            } finally {
+                quiet = q;
+            }
+        }
+        for (int r = FIRST_LAYER_ROW; r < FIRST_LAYER_ROW + w.layers.length; r++) {
             String t = layerLabel(layerAt(r));
             if (!t.equals(items.get(r))) {
                 boolean q = quiet;
@@ -1428,6 +1450,8 @@ public final class AlcBrushLabWindow extends JDialog {
             for (String k : AlcRecipe.PATH_KEYS) {
                 setting("path." + k);
             }
+        } else if (sel == FLOW_ROW) {
+            showFlow();
         } else {
             final int li = selLayer;
             final AlcRecipe.Layer l = w.layers[li];
@@ -1705,6 +1729,61 @@ public final class AlcBrushLabWindow extends JDialog {
             return "Follow shape";
         }
         return rule;
+    }
+
+    /** Flow: after the pen lifts the stroke drifts in a flow field, then eases to a stop (AlcFlow) */
+    private void showFlow() {
+        heading("Flow: after the pen lifts, the stroke drifts, then eases to a stop");
+        final JComboBox source = new JComboBox(FLOW_NAMES);
+        source.setSelectedIndex(Math.max(0, AlcRecipe.indexOf(AlcFlow.SOURCES, w.flowSource)));
+        source.setToolTipText("Turbulence: swirls that never bunch up. Whirlpool: a spinning eddy round the stroke. "
+                + "Rise: lifts like smoke. Every layer flows with it (its Follow says how much)");
+        source.addActionListener(new ActionListener() {
+
+            public void actionPerformed(ActionEvent e) {
+                if (quiet) {
+                    return;
+                }
+                w.flowSource = AlcFlow.SOURCES[Math.max(0, source.getSelectedIndex())];
+                changed();
+                showItem();
+            }
+        });
+        labelled("Source", source);
+        int src = Math.max(0, AlcRecipe.indexOf(AlcFlow.SOURCES, w.flowSource));
+        if (src == AlcFlow.OFF) {
+            JLabel off = new JLabel("No flow: the stroke stays where you draw it. Pick a Source to make it drift.");
+            labelled("", off);
+            return;
+        }
+        final JComboBox walls = new JComboBox(WALL_NAMES);
+        walls.setSelectedIndex(Math.max(0, AlcRecipe.indexOf(AlcFlow.WALLS, w.walls)));
+        walls.setToolTipText("Canvas edge: the stroke can't flow off the canvas, it slides along the edge or bounces off it");
+        walls.addActionListener(new ActionListener() {
+
+            public void actionPerformed(ActionEvent e) {
+                if (quiet) {
+                    return;
+                }
+                w.walls = AlcFlow.WALLS[Math.max(0, walls.getSelectedIndex())];
+                changed();
+                showItem();
+            }
+        });
+        labelled("Walls", walls);
+        setting("flow.strength");
+        setting("flow.size");
+        if (src == AlcFlow.TURBULENCE) {
+            setting("flow.detail");
+        }
+        if (src != AlcFlow.WHIRLPOOL) {
+            setting("flow.change");
+        }
+        setting("flow.time");
+        setting("flow.easeout");
+        if (!"off".equals(w.walls)) {
+            setting("flow.bounce");
+        }
     }
 
     private void heading(String text) {
