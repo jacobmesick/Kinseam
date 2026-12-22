@@ -259,6 +259,20 @@ final class AlcReplayUi {
 
     // ------------------------------------------------------------ the REC dot
 
+    /** what the REC badge does (tests replace these) */
+    static Runnable saveAction = new Runnable() {
+
+        public void run() {
+            saveNow();
+        }
+    };
+    static Runnable choicesAction = new Runnable() {
+
+        public void run() {
+            openDialog();
+        }
+    };
+
     /** in the status readout: shown while the buffer is on; click to save */
     static JLabel indicator() {
         final JLabel l = new JLabel();
@@ -284,14 +298,28 @@ final class AlcReplayUi {
                 return 10;
             }
         });
+        // (on release over the badge, not on Java's "click": a pen's tip moves a pixel or two between
+        // press and release, and then no click comes at all)
         l.addMouseListener(new MouseAdapter() {
 
+            private boolean right;
+
             @Override
-            public void mouseClicked(MouseEvent e) {
-                if (SwingUtilities.isRightMouseButton(e)) {
-                    openDialog();
+            public void mousePressed(MouseEvent e) {
+                right = SwingUtilities.isRightMouseButton(e) || e.isPopupTrigger();
+            }
+
+            @Override
+            public void mouseReleased(MouseEvent e) {
+                boolean r = right || SwingUtilities.isRightMouseButton(e) || e.isPopupTrigger();
+                right = false;
+                if (!l.contains(e.getPoint())) {
+                    return;
+                }
+                if (r) {
+                    choicesAction.run();
                 } else {
-                    saveNow();
+                    saveAction.run();
                 }
             }
         });
