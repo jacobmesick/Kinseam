@@ -156,7 +156,10 @@ public final class McpTools {
                 + "(a stroke that stops is cached and costs almost nothing; one that moves is drawn every frame), and says how many moving "
                 + "strokes like it fill a 60 FPS frame, its level (Light, Medium, Heavy, Very heavy) and the causes ranked by share with "
                 + "the cheapest fix (Brush Lab brushes layer by layer: pieces, textures, Live wires, stacked see-through layers, blend). "
-                + "action: brush (one, by name), all (every brush; takes a while), live (the frame now, split by the brush that drew each stroke).",
+                + "Flow brushes also get each Flow control timed on this computer (ms_per_frame): Flow time Never, the source, Detail, "
+                + "the shared canvas fluid, Walls: Shapes; how long a Flow brush moves comes from Flow time + Ease out. "
+                + "action: brush (one, by name; built-in Brush Lab brushes such as Wisp too), all (every brush; takes a while), "
+                + "live (the frame now, split by the brush that drew each stroke, plus canvas_fluid and walls: Flow's shared parts).",
                 "{\"action\":{\"type\":\"string\",\"enum\":[\"brush\",\"all\",\"live\"]},\"brush\":{\"type\":\"string\"}}");
         tool("replay", "Replay buffer (save the last seconds as a video)", false, false,
                 "While on, Kinseam keeps the last minute of its output picture and the music it hears. action: status, start, stop, "
