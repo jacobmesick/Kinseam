@@ -48,7 +48,7 @@ claude mcp add kinseam -- "C:\Users\you\Kinseam\runtime\bin\java.exe" -cp "C:\Us
 | Status | `kinseam_status`, `start_kinseam`, `performance`, `read_log` (`which: "selftest"` runs the Kinseam Self-Test) |
 | Brushes | `list_brushes`, `select_brush`, `set_affect`, `brush_presets` |
 | Every setting | `list_controls`, `set_control`: every slider, toggle and list in every brush, the audio Reactions, the screen Effects, the toolbar and the Songs pads |
-| Colour and pen | `set_colors` (colour, second colour, background, alpha, swap), `set_pen` (line weight, Fill/Stroke, Over/Under, shape mode) |
+| Colour and pen | `set_colors` (colour, second colour, background, alpha, swap), `set_pen` (line weight, Fill/Stroke, Over/Under, shape mode, Steady Hand) |
 | Drawing | `draw_stroke` (any points, with pressure and speed), `draw_shape` (line, circle, ellipse, rectangle, polygon, star, spiral, wave, zigzag, heart, infinity, scribble), `clear_canvas`, `undo`, `redo`, `freeze` |
 | Seeing | `screenshot` in three views: `output` (what Spout sends), `canvas` (as on your screen) or `window` (with the toolbars) |
 | Output | `spout` (Spout on Windows, Syphon on the Mac: on/off, transparent, 1920x1080, premultiply, fps, flip on the Mac, `ndi` on/off; reports `output`, `ndi_status`, `frames_flowing`), `effects` (on/off, presets, every setting), `canvas_size`, `background_image` |

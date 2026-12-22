@@ -1241,9 +1241,20 @@ public final class AlcControl {
             String m = str(a, "shape_mode", null).toLowerCase();
             AlcGeometry.setMode(Math.max(0, AlcGeometry.modeFor(m)));
         }
+        if (a.get("steady_hand") != null) {
+            int lv = AlcSteady.byName(str(a, "steady_hand", null));
+            if (lv < 0) {
+                throw new Oops("steady_hand is off, light, medium or strong.");
+            }
+            AlcSteady.setLevel(lv);
+            if (AlcMenuBar.STEADY_ITEMS[lv] != null) {
+                AlcMenuBar.STEADY_ITEMS[lv].setSelected(true);
+            }
+        }
         Alchemy.toolBar.refreshStroke();
         return Json.obj("line_width", c.getLineWidth(), "style", c.getStyle() == AlcConstants.STYLE_FILL ? "fill" : "stroke",
-                "draw", c.getDrawUnder() ? "under" : "over", "shape_mode", AlcGeometry.KEYS[AlcGeometry.getMode()]);
+                "draw", c.getDrawUnder() ? "under" : "over", "shape_mode", AlcGeometry.KEYS[AlcGeometry.getMode()],
+                "steady_hand", AlcSteady.LEVELS[AlcSteady.level()].toLowerCase());
     }
 
     // ------------------------------------------------------------ drawing
