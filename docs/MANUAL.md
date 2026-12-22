@@ -684,6 +684,13 @@ on stage:
 - **Performance: What is costing now** splits the frame by the brush that drew each stroke, while
   you draw: *"Ink Bleed: 90% (about 38 ms a frame), 75 moving"*. This is the troubleshooting view:
   when the show slows down, it names the brush.
+- **Screen effects** are timed by the graphics card itself, stage by stage: Trails, Glow, Blur,
+  putting the picture together, and one stage for Kaleido, Split, Pixel, Edges and Strobe. They
+  cost about the same every frame however many strokes there are, so they are not part of any
+  brush's score. *What is costing now* and the Effects panel show them, e.g. *"Effects: 2.4 ms a
+  frame (Glow 1.6, Blur 0.8)"*. The card works alongside the processor, so its time and the
+  processor's overlap: the slower of the two sets the frame rate. Effects need *Draw with:
+  Graphics card*; with them on, a Multiply stroke sends the whole frame to the processor.
 - **Measure every brush...** (Performance window) scores every brush, about a minute, and saves a
   table (CSV) you can open in a spreadsheet: level, strokes per frame, how long each takes to
   settle, the biggest cause and its fix. Kept from show to show, it shows what to rebuild with

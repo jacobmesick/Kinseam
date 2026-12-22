@@ -775,7 +775,8 @@ public final class AlcGpuFx {
                         ? "<html><small><font color='#e0a050'>Effects need Draw with: Graphics card (Performance window).</font></small></html>"
                         : !AlcGpu.isActive() && AlcGpu.status().contains("not available")
                         ? "<html><small><font color='#e0a050'>The graphics card is not available - effects are off.</font></small></html>"
-                        : "<html><small>Effects run on the graphics card.</small></html>");
+                        : "<html><small>Effects run on the graphics card." + (AlcFxCost.measured(System.currentTimeMillis())
+                        ? "<br>" + AlcFxCost.summary(System.currentTimeMillis()) : "") + "</small></html>");
             }
         });
         t.start();

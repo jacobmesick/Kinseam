@@ -227,6 +227,11 @@ final class AlcBrushCosts {
             b.append(cell(top == null ? (r.measured ? "" : r.why) : top.what)).append(',').append(cell(top == null ? "" : top.fix)).append(',')
                     .append(String.format(java.util.Locale.ROOT, "%.6f", AlcCost.msPerUnit())).append('\n');
         }
+        String fx = AlcFxCost.summary(System.currentTimeMillis());
+        if (fx.length() > 0) {   // the effects as set now: the same every frame, whichever brush
+            b.append(cell("(screen effects, as set now)")).append(",,,").append(String.format(java.util.Locale.ROOT, "%.4f", AlcFxCost.totalMs()))
+                    .append(",,,,").append(cell(fx)).append(",,\n");
+        }
         return b.toString();
     }
 

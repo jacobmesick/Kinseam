@@ -353,7 +353,27 @@ final class AlcLayersPanel extends JDialog {
         if (n == 0) {
             b.append("Nothing is moving: ");
         }
-        b.append(settled).append(" settled strokes are cached (almost free)</small></html>");
+        b.append(settled).append(" settled strokes are cached (almost free)<br>");
+        long now = System.currentTimeMillis();
+        String fx = AlcFxCost.summary(now);
+        float rest = AlcFxCost.restMs(AlcPerf.getMsPerRender(), total * AlcCost.msPerUnit(), now);
+        if (fx.length() > 0) {
+            int cut = fx.indexOf(" (");
+            b.append(esc(cut > 0 ? fx.substring(0, cut) : fx)).append(" on the graphics card");
+            if (AlcFxCost.totalMs() > AlcCost.FRAME_MS) {
+                b.append(" - <b>slower than 60 FPS by themselves</b>");
+            }
+            b.append("<br>");
+            if (cut > 0) {
+                b.append("&nbsp;&nbsp;").append(esc(fx.substring(cut + 2, fx.length() - 1))).append("<br>");
+            }
+        }
+        if (fx.length() > 0 && rest < 0.05f) {
+            b.append("The card's effects and the processor's work overlap: the slower of the two sets the frame rate");
+        } else {
+            b.append(String.format("Everything else (copying the picture back, Spout): about %.1f ms", rest));
+        }
+        b.append("</small></html>");
         return b.toString();
     }
 
