@@ -653,8 +653,44 @@ Brush Lab brush of three neon lines that spread apart on the hats"*.
 
 ## 13. Keeping it fast
 
-Every stroke on the canvas is redrawn every frame, so the frame rate drops as the picture fills
-up. The read-out above the toolbar shows it: **FPS** and **ms** per frame. To keep it smooth:
+A stroke that is still moving (growing, reacting to the music, fading) is redrawn every frame;
+once it has been still for a moment it is cached and costs almost nothing. So the frame rate drops
+with the number of *moving* strokes, and with how heavy each one is. The read-out above the toolbar
+shows it: **FPS** and **ms** per frame.
+
+### A brush's weight, before the show
+
+Kinseam measures what each brush costs on *your* computer, so you can find out in the studio, not
+on stage:
+
+- **Brush list dots.** The dot at the right of each brush is its weight: green *Light*, gold
+  *Medium*, orange *Heavy*, red *Very heavy*. While you are not drawing, Kinseam draws a test stroke
+  of each brush in a private copy (never on your canvas), watches whether it keeps moving, and
+  scores it. Hover a brush to read the score and its biggest cause. Change a brush and it is
+  measured again.
+- **The score** says how many moving strokes like it fill one 60 FPS frame on this computer:
+  *Light* is 60 or more, *Medium* 20 or more, *Heavy* 8 or more, *Very heavy* fewer. A brush that
+  stops moving within a second is one level lighter, because it is cached almost at once. A brush
+  whose blend mode sends the frame to the processor is always *Very heavy*.
+- **Brush Lab: Weight.** Under the settings, the Weight box measures the brush you are editing
+  half a second after you stop changing it. It lists what costs most, with the share and the
+  cheapest fix: each layer (*"Layer 1 Dots: about 4464 points to draw per stroke (58%) - raise
+  Spacing or lower Size"*), a texture, outline and fill drawn together, see-through layers
+  stacked on each other, a blend mode, and **Live** wires, which keep a stroke moving with the
+  music for as long as it is on the canvas. Turn Live off on a wire that needn't move after you
+  let go, and the stroke becomes nearly free once drawn.
+- **Performance: What is costing now** splits the frame by the brush that drew each stroke, while
+  you draw: *"Ink Bleed: 90% (about 38 ms a frame), 75 moving"*. This is the troubleshooting view:
+  when the show slows down, it names the brush.
+- **Measure every brush...** (Performance window) scores every brush, about a minute, and saves a
+  table (CSV) you can open in a spreadsheet: level, strokes per frame, how long each takes to
+  settle, the biggest cause and its fix. Kept from show to show, it shows what to rebuild with
+  lighter tools.
+- The speed of *this* computer is learnt as you draw: Kinseam compares each frame's time with
+  what was on it. On a new computer the first scores are a fair guess; they settle after a few
+  minutes of drawing. Music brushes measured in silence are marked: on stage they may keep moving.
+
+### Keeping it smooth
 
 - **Freeze** (**Enter**) often: frozen strokes are cached and cost almost nothing.
 - **Performance** (toolbar) shows where the time goes and sets the stroke limit, the render scale
