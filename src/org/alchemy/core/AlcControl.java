@@ -2360,6 +2360,15 @@ public final class AlcControl {
         m.put("cpu_cores", rt.availableProcessors());
         m.put("memory_used_mb", (rt.totalMemory() - rt.freeMemory()) / 1048576);
         m.put("memory_max_mb", rt.maxMemory() / 1048576);
+        // Kinseam: windows the system is holding for Kinseam (Windows allows 10,000 window handles to a program:
+        // this should stay small and steady - one that keeps climbing is a leak)
+        int held = 0;
+        for (java.awt.Window w : java.awt.Window.getWindows()) {
+            if (w.isDisplayable()) {
+                held++;
+            }
+        }
+        m.put("windows_held", held);
         List<Object> gc = new ArrayList<Object>();
         for (java.lang.management.GarbageCollectorMXBean b : java.lang.management.ManagementFactory.getGarbageCollectorMXBeans()) {
             gc.add(b.getName() + ": " + b.getCollectionCount() + " runs, " + b.getCollectionTime() + " ms");

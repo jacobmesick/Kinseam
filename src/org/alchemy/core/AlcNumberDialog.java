@@ -62,12 +62,12 @@ class AlcNumberDialog extends JDialog implements AlcConstants {
         //this.setLocationRelativeTo(null);
         this.pack();
 
-        this.setDefaultCloseOperation(WindowConstants.HIDE_ON_CLOSE);
+        this.setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
 
         AlcUtil.registerWindowCloseKeys(this.getRootPane(), new AbstractAction() {
 
             public void actionPerformed(ActionEvent actionEvent) {
-                setVisible(false);
+                dispose();   // Kinseam: closed, its window is given back to Windows
             }
         });
     }
@@ -92,7 +92,7 @@ class AlcNumberDialog extends JDialog implements AlcConstants {
                 new ActionListener() {
 
                     public void actionPerformed(ActionEvent e) {
-                        setVisible(false);
+                        dispose();   // Kinseam: closed, its window is given back to Windows
                     }
                 });
 
@@ -106,7 +106,7 @@ class AlcNumberDialog extends JDialog implements AlcConstants {
                         Integer newMin = (Integer) minModel.getValue();
                         Integer newMax = (Integer) maxModel.getValue();
                         parent.setup(newMin.intValue(), newMax.intValue());
-                        setVisible(false);
+                        dispose();   // Kinseam: closed, its window is given back to Windows
                     }
                 });
 

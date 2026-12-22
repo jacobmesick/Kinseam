@@ -643,7 +643,7 @@ public class AlcUtil implements AlcConstants {
         // The popup window bounds
         Rectangle popupBounds = popup.getBounds();
         // The parent bounds
-        Rectangle parentBounds = Alchemy.window.getBounds();
+        Rectangle parentBounds = Alchemy.window != null ? Alchemy.window.getBounds() : mainWindowBounds;
         // If we want to popup in the palette window
         if(palette && Alchemy.preferences.paletteAttached){
             parentBounds = Alchemy.palette.getBounds();
