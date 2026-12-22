@@ -46,8 +46,9 @@ public class FlowCostCheck {
         double whirl = AlcFlowCost.msPerFrame(r("flow.source = whirlpool\n"), n);
         double turb1 = AlcFlowCost.msPerFrame(r("flow.source = turbulence\nflow.detail = 1\n"), n);
         double turb4 = AlcFlowCost.msPerFrame(r("flow.source = turbulence\nflow.detail = 4\n"), n);
-        System.out.println("     whirlpool " + whirl + " ms, turbulence detail 1 " + turb1 + ", detail 4 " + turb4);
-        need(whirl > 0 && turb1 > whirl, "Turbulence costs more a frame than Whirlpool");
+        double turb2 = AlcFlowCost.msPerFrame(r("flow.source = turbulence\nflow.detail = 2\n"), n);
+        System.out.println("     whirlpool " + whirl + " ms, turbulence detail 1 " + turb1 + ", 2 " + turb2 + ", 4 " + turb4);
+        need(whirl > 0 && turb2 > whirl, "Turbulence (Detail 2, as it comes) costs more a frame than Whirlpool");
         need(turb4 > turb1 * 1.3, "Detail 4 costs more than Detail 1");
         need(AlcFlowCost.msPerFrame(r("flow.source = whirlpool\n"), n) == whirl, "measured once, then remembered");
         // the shared fluid: Coarse cheaper than Fine; the wall map has a build time
@@ -70,7 +71,8 @@ public class FlowCostCheck {
         AlcCostProbe.Part det = find(wisp, "Detail 3");
         need(det != null && det.fix.contains("Detail 3 -> 1") && det.fix.contains("%") && det.ms > 0, "Detail 3 names Detail 3 -> 1 and its saving, in ms");
         need(find(ink, "Detail") == null || find(ink, "Detail 2") != null, "Detail is named only above 1");
-        need(find(AlcFlowCost.causes(r("flow.source = whirlpool\nflow.detail = 4\n"), n), "Detail") == null, "Detail only matters for Turbulence");
+        need(find(AlcFlowCost.causes(r("flow.source = whirlpool\nflow.detail = 4\n"), n), "Detail") == null, "Detail doesn't matter for Whirlpool");
+        need(find(AlcFlowCost.causes(r("flow.source = rise\nflow.detail = 3\n"), n), "Detail 3") != null, "and does for Rise (small swirls in the smoke)");
         // the flow line names the cheaper sources
         AlcCostProbe.Part line = find(wisp, "Flow (Turbulence)");
         need(line != null && line.fix.contains("Whirlpool") && line.ms > 0, "the flow line: Turbulence's ms a frame, Whirlpool named as cheaper");

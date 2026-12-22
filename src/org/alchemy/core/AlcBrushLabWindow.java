@@ -1777,7 +1777,7 @@ public final class AlcBrushLabWindow extends JDialog {
         labelled("Walls", walls);
         setting("flow.strength");
         setting("flow.size");
-        if (src == AlcFlow.TURBULENCE) {
+        if (src == AlcFlow.TURBULENCE || src == AlcFlow.RISE) {
             setting("flow.detail");
         }
         if (src != AlcFlow.WHIRLPOOL) {

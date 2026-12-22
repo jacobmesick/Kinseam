@@ -126,6 +126,26 @@ public class FlowCheck {
             up += -v[1] / 50;
         }
         need(up > rp.strength * 0.7, "rise lifts marks (" + Math.round(up) + " px/s up)");
+        // Rise wavers like smoke, and Detail adds small swirls inside the big ones (as for Turbulence)
+        double[] spread = new double[2];
+        for (int d = 0; d < 2; d++) {
+            AlcFlow.Params dp = params(RISE);
+            dp.size = 120;
+            dp.detail = d == 0 ? 1 : 3;
+            double s1 = 0, s2 = 0;
+            int m = 0;
+            for (int i = 0; i < 40; i++) {
+                for (int j = 0; j < 20; j++) {
+                    AlcFlow.velocity(dp, 20 + i * 7, 100 + j * 9, 0, v);
+                    s1 += v[0];
+                    s2 += v[0] * v[0];
+                    m++;
+                }
+            }
+            spread[d] = Math.sqrt(Math.max(0, s2 / m - (s1 / m) * (s1 / m)));
+        }
+        need(spread[0] > rp.strength * 0.15, "rise wavers sideways (" + Math.round(spread[0]) + " px/s spread)");
+        need(spread[1] > spread[0] * 1.15, "and Detail 3 wavers more than Detail 1 (" + Math.round(spread[1]) + " vs " + Math.round(spread[0]) + ")");
 
         // the canvas edge holds; a point drawn off the canvas isn't yanked in
         AlcFlow.Params ep = params(RISE);

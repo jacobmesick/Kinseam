@@ -111,16 +111,16 @@ public final class AlcRecipes {
         // Flow (Fluid Flow part 4): made only from Lab options, each showing one way to flow
         // ink dropped in water: the pen stirs one fluid shared by the canvas; a taper and a gradient along
         BUILT_IN.put("Ink in Water", "name = Ink in Water\npath.smooth = 30\npath.taper = 60\n"
-                + "flow.source = fluid\nflow.walls = edge\nflow.strength = 50\nflow.stir = 120\nflow.curl = 50\nflow.thickness = 30\n"
+                + "flow.source = fluid\nflow.walls = edge\nflow.strength = 140\nflow.size = 160\nflow.stir = 200\nflow.curl = 50\nflow.thickness = 30\n"
                 + "flow.time = 4\nflow.easeout = 3\n"
                 + "layer = ribbon\nL1.width = 7\nL1.colour = along\n"
                 + "wire = L1.width <- Pressure, ease out, 0.4 .. 1.2, ink\n"
                 + "pins = flow.stir, flow.curl, flow.thickness\n");
-        // smoke: rises and wavers, then settles; two thin see-through lines, a ribbon's outline
+        // smoke: rises and curls (Detail: small swirls in the big ones), then settles; two thin see-through lines, a ribbon's outline
         BUILT_IN.put("Smoke Ribbon", "name = Smoke Ribbon\npath.smooth = 40\n"
-                + "flow.source = rise\nflow.walls = edge\nflow.strength = 40\nflow.size = 140\nflow.change = 40\nflow.time = 5\nflow.easeout = 4\n"
-                + "layer = lines\nL1.count = 2\nL1.gap = 10\nL1.width = 1.5\nL1.opacity = 130\n"
-                + "pins = flow.strength, flow.time, L1.gap\n");
+                + "flow.source = rise\nflow.walls = edge\nflow.strength = 25\nflow.size = 140\nflow.detail = 2\nflow.change = 20\nflow.time = 5\nflow.easeout = 4\n"
+                + "layer = lines\nL1.count = 2\nL1.gap = 10\nL1.width = 1.5\nL1.opacity = 180\n"
+                + "pins = flow.strength, flow.detail, L1.gap\n");
         // dots whirl round the stroke's middle while a still line stays where you drew it (Follow 0)
         BUILT_IN.put("Whirl Dots", "name = Whirl Dots\npath.smooth = 30\n"
                 + "flow.source = whirlpool\nflow.walls = edge\nflow.strength = 90\nflow.size = 90\nflow.time = 3\nflow.easeout = 2\n"
@@ -129,8 +129,8 @@ public final class AlcRecipes {
                 + "pins = flow.size, flow.strength, L2.spacing\n");
         // the dear one: never stops, so every stroke is worked out every frame; the bass makes it surge
         BUILT_IN.put("Wisp", "name = Wisp\npath.smooth = 40\n"
-                + "flow.source = turbulence\nflow.walls = edge\nflow.strength = 50\nflow.size = 90\nflow.detail = 3\nflow.change = 40\nflow.time = 60\n"
-                + "layer = lines\nL1.count = 3\nL1.gap = 4\nL1.width = 1\nL1.opacity = 190\n"
+                + "flow.source = turbulence\nflow.walls = edge\nflow.strength = 25\nflow.size = 220\nflow.detail = 3\nflow.change = 20\nflow.time = 60\n"
+                + "layer = lines\nL1.count = 3\nL1.gap = 4\nL1.width = 1\nL1.opacity = 190\nL1.colour = along\n"
                 + "wire = flow.strength <- Bass, straight, 0.5 .. 2.5, live, decay 250\n"
                 + "pins = flow.strength, flow.detail, flow.time\n");
         // a storm in a bottle: draw a box (an outline, any brush), then draw this inside it

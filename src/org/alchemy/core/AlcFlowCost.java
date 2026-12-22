@@ -37,7 +37,7 @@ public final class AlcFlowCost {
     /** points in the test stroke (the probe draws one of about this many) */
     public static final int PROBE_POINTS = 91;
     private static final int W = AlcCostProbe.W, H = AlcCostProbe.H;
-    private static final int FRAMES = 40, BATCHES = 3;
+    private static final int FRAMES = 60, BATCHES = 5;
     private static final Map<String, Double> TIMES = new HashMap<String, Double>();
     private static boolean warm;
 
@@ -123,7 +123,7 @@ public final class AlcFlowCost {
                 AlcFlow.Params wp = params(r, s);
                 wp.fluid = s == AlcFlow.FLUID ? new AlcFluid(W, H, AlcFluid.CELLS[AlcFluid.COARSE]) : null;
                 AlcFlow.State ws = new AlcFlow.State(xs, ys, points, wp);
-                for (int k = 1; k <= 300; k++) {
+                for (int k = 1; k <= 1200; k++) {
                     if (wp.fluid != null) {
                         AlcFlow.gust(ws, wp, wp.fluid, k * AlcFluid.STEP_MS);
                     }
@@ -258,7 +258,7 @@ public final class AlcFlowCost {
         out.add(new AlcCostProbe.Part("Flow (" + sourceName(src) + "): about " + ms(mine) + " ms a frame for each flowing stroke ("
                 + points + " points)", fix, (float) mine));
         int d = Math.round(r.get("flow.detail"));
-        if (src == AlcFlow.TURBULENCE && d >= 2) {
+        if ((src == AlcFlow.TURBULENCE || src == AlcFlow.RISE) && d >= 2) {
             double one = strokeMs(r, src, 1, points);
             int saving = (int) Math.max(0, Math.round((mine - one) / mine * 100));
             out.add(new AlcCostProbe.Part("Detail " + d + ": " + d + " layers of swirls worked out for every point, every frame",
