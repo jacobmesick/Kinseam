@@ -81,7 +81,7 @@ final class AlcPlayerWindow extends JDialog {
     private final JCheckBox loop = new JCheckBox("Loop");
     private final Map<String, AlcSongs.Song> songs = new HashMap<String, AlcSongs.Song>();
     private boolean filling;
-    private int dragFrom = -1;
+    private int dragFrom = -1, pressY;
 
     private AlcPlayerWindow() {
         super(Alchemy.window, "Player", false);
@@ -101,23 +101,21 @@ final class AlcPlayerWindow extends JDialog {
                     return;
                 }
                 dragFrom = i;
+                pressY = e.getY();
             }
 
             @Override
             public void mouseReleased(MouseEvent e) {
                 int to = list.locationToIndex(e.getPoint());
-                if (dragFrom >= 0 && to >= 0 && to != dragFrom && javax.swing.SwingUtilities.isLeftMouseButton(e)) {
+                // (a pen's tap wobbles a pixel or two: only a real drag moves a song)
+                boolean drag = Math.abs(e.getY() - pressY) > AlcTap.SLOP;
+                if (drag && dragFrom >= 0 && to >= 0 && to != dragFrom && javax.swing.SwingUtilities.isLeftMouseButton(e)) {
                     player.move(dragFrom, to);
                     list.setSelectedIndex(to);
-                }
-                dragFrom = -1;
-            }
-
-            @Override
-            public void mouseClicked(MouseEvent e) {
-                if (e.getClickCount() == 2 && javax.swing.SwingUtilities.isLeftMouseButton(e)) {
+                } else if (!drag && AlcTap.doubleTap(e)) {   // (on release: a pen's tap sends no click)
                     playSelected();
                 }
+                dragFrom = -1;
             }
         });
         list.getInputMap(JComponent.WHEN_FOCUSED).put(KeyStroke.getKeyStroke(KeyEvent.VK_ENTER, 0), "play");

@@ -64,8 +64,8 @@ final class AlcScenesWindow extends JDialog {
         list.addMouseListener(new MouseAdapter() {
 
             @Override
-            public void mouseClicked(MouseEvent e) {
-                if (e.getClickCount() == 2) {
+            public void mouseReleased(MouseEvent e) {
+                if (AlcTap.doubleTap(e)) {   // (on release: a pen's tap sends no click)
                     go();
                 }
             }

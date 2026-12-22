@@ -127,13 +127,7 @@ public class Shapes extends AlcModule implements AlcConstants {
 
     @Override
     public void mouseClicked(MouseEvent e) {
-        // Detect a doubleclick
-        if (!e.isConsumed() && e.getButton() == 1 && e.getClickCount() > 1) {
-            reset();
-            canvas.redraw();
-            canvas.commitShapes();
-            e.consume();
-        }
+        // (a double-click finishes the shape on release, below: a pen's tap sends no click)
     }
 
     @Override
@@ -186,6 +180,13 @@ public class Shapes extends AlcModule implements AlcConstants {
     public void mouseReleased(MouseEvent e) {
         
         Point p = e.getPoint();
+        // a double-click (or a pen's double-tap) finishes the shape
+        if (e.getClickCount() > 1 && e.getButton() == 1) {
+            reset();
+            canvas.redraw();
+            canvas.commitShapes();
+            return;
+        }
         // Only if this is a single click
         if (e.getClickCount() <= 1) {
             if (straightShapes) {
