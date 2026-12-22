@@ -102,7 +102,7 @@ public class AlcSpinnerCustom extends JComponent implements MouseListener, Mouse
         this.setFocusable(true);
         this.setOpaque(false);
         this.setPreferredSize(new Dimension(width, height));
-        dialog = new AlcNumberDialog(this);
+        // (the minimum / maximum dialog is made when it's asked for - see AlcSliderCustom)
 
         // Override the number keys to do nothing when the slider is in focus
         Action doNothing = new AbstractAction() {
@@ -303,6 +303,9 @@ public class AlcSpinnerCustom extends JComponent implements MouseListener, Mouse
         // SHOW THE NUMBER DIALOG
         if (showDialog) {
             if (!Alchemy.preferences.simpleToolBar) {
+                if (dialog == null) {
+                    dialog = new AlcNumberDialog(this);
+                }
                 dialog.show(this.min, this.max);
             }
 

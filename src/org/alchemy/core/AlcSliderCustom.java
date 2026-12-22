@@ -78,7 +78,8 @@ public class AlcSliderCustom extends JComponent implements MouseListener, MouseM
         this.setPreferredSize(new Dimension(width, height));
         setup(min, max);
         setValue(initialSliderValue);
-        dialog = new AlcNumberDialog(this);
+        // (the minimum / maximum dialog is made when it's asked for: a window made for every slider,
+        // and Kinseam makes sliders all the time, used up Windows' 10,000 window handles)
     }
 
     /** Kinseam: a new track size (the Dashboard draws its sliders larger); the value stays */
@@ -240,8 +241,21 @@ public class AlcSliderCustom extends JComponent implements MouseListener, MouseM
         fireStateChanged();
         // Ctrl-tap (Cmd on the Mac): type a number. On release: a pen's tap sends no click.
         if (AlcTap.ctrlTap(e) && !Alchemy.preferences.simpleToolBar) {
-            dialog.show(this.min, this.max);
+            openNumberDialog();
         }
+    }
+
+    /** the minimum / maximum dialog, as a Ctrl-tap opens it */
+    void openNumberDialog() {
+        if (dialog == null) {
+            dialog = new AlcNumberDialog(this);
+        }
+        dialog.show(this.min, this.max);
+    }
+
+    /** (for the checks) */
+    javax.swing.JDialog numberDialog() {
+        return dialog;
     }
 
     public void mouseEntered(MouseEvent e) {
