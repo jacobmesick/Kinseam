@@ -1986,7 +1986,8 @@ public final class AlcControl {
             final boolean sound = a.containsKey("sound") ? bool(a, "sound", true) : AlcReplay.sound();
             final Object[] got = new Object[2];
             final java.util.concurrent.CountDownLatch done = new java.util.concurrent.CountDownLatch(1);
-            AlcReplay.save(secs, format, quality, fit, sound, new AlcReplay.Saved() {
+            final boolean loud = a.containsKey("loud") ? bool(a, "loud", true) : AlcReplay.loud();
+            AlcReplay.save(secs, format, quality, fit, sound, loud, new AlcReplay.Saved() {
 
                 public void done(java.io.File clip, String problem) {
                     got[0] = clip;
@@ -2003,7 +2004,7 @@ public final class AlcControl {
             return Json.write(Json.obj("file", ((java.io.File) got[0]).getPath(), "note", got[1] == null ? "" : got[1]));
         }
         return Json.write(Json.obj("on", AlcReplay.isOn(), "kept_seconds", AlcReplay.keptSeconds(), "seconds", AlcReplay.seconds(),
-                "format", AlcReplay.format(), "quality", AlcReplay.quality(), "fit", AlcReplay.fit(), "sound", AlcReplay.sound(),
+                "format", AlcReplay.format(), "quality", AlcReplay.quality(), "fit", AlcReplay.fit(), "sound", AlcReplay.sound(), "loud", AlcReplay.loud(),
                 "folder", AlcReplay.folder().getPath(), "ffmpeg", AlcRender.findFfmpeg() != null,
                 "error", AlcReplay.lastError() == null ? "" : AlcReplay.lastError()));
     }

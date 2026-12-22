@@ -48,6 +48,62 @@ public class ReplayCheck {
         }
     }
 
+    /** with ffmpeg on the PATH: a quiet clip saved Loud enough for social reads -14 LUFS in the finished MP4, as a platform measures it */
+    static void loudRun() throws Exception {
+        String saver = System.getenv("REPLAY_FFMPEG") != null ? System.getenv("REPLAY_FFMPEG") : "ffmpeg";
+        if (run(null, "ffmpeg", "-version") != 0) {
+            System.out.println("skip the loudness run (no ffmpeg)");
+            return;
+        }
+        File d = java.nio.file.Files.createTempDirectory("replayloud").toFile();
+        run(d, "ffmpeg", "-v", "error", "-f", "lavfi", "-i", "testsrc2=s=320x240:r=30", "-t", "8", "-c:v", "libx264", "-preset", "veryfast",
+                "-f", "mpegts", "clip.ts");
+        AlcReplay.Ring ring = new AlcReplay.Ring(AlcReplay.RATE, 10);
+        float[] x = new float[AlcReplay.RATE * 8];
+        java.util.Random rnd = new java.util.Random(3);
+        for (int i = 0; i < x.length; i++) {
+            double t = i / (double) AlcReplay.RATE, beat = t % 0.5;
+            x[i] = (float) (0.03 * (0.6 * Math.sin(2 * Math.PI * 55 * t) * Math.exp(-beat * 6)
+                    + (beat < 0.03 ? (rnd.nextDouble() * 2 - 1) * 0.9 : 0) + 0.25 * Math.sin(2 * Math.PI * 330 * t)));
+        }
+        ring.add(x, x.length, 8000);
+        for (boolean loud : new boolean[]{false, true}) {
+            AlcLoudness.Result[] r = loud ? new AlcLoudness.Result[1] : null;
+            File wav = new File(d, "a.wav"), out = new File(d, "o.mp4");
+            ring.writeWav(wav, 0, 8000, r);
+            run(d, AlcReplay.saveCommand(saver, new File(d, "clip.ts"), 0, 8, wav, "scale=320:240,setsar=1", "small", out).toArray(new String[0]));
+            Process p = new ProcessBuilder("ffmpeg", "-hide_banner", "-nostats", "-i", out.getPath(), "-af", "ebur128=peak=true", "-f", "null", "-")
+                    .redirectErrorStream(true).start();
+            String txt = new String(readAll(p.getInputStream()), "UTF-8");
+            p.waitFor();
+            java.util.regex.Matcher m = java.util.regex.Pattern.compile("I:\\s+(-?[0-9.]+) LUFS").matcher(txt);
+            java.util.regex.Matcher pk = java.util.regex.Pattern.compile("Peak:\\s+(-?[0-9.]+) dBFS").matcher(txt);
+            double lufs = -99, peak = 99;
+            while (m.find()) {
+                lufs = Double.parseDouble(m.group(1));
+            }
+            while (pk.find()) {
+                peak = Double.parseDouble(pk.group(1));
+            }
+            if (loud) {
+                need(Math.abs(lufs - AlcLoudness.TARGET) < 1, "Loud enough for social: the MP4 reads " + lufs + " LUFS (aim -14)");
+                need(peak < -1, "and its true peak stays under -1 dBFS: " + peak);
+            } else {
+                need(lufs < -30, "without it the quiet clip stays as heard: " + lufs + " LUFS");
+            }
+        }
+    }
+
+    static byte[] readAll(java.io.InputStream in) throws java.io.IOException {
+        java.io.ByteArrayOutputStream b = new java.io.ByteArrayOutputStream();
+        byte[] buf = new byte[8192];
+        int k;
+        while ((k = in.read(buf)) >= 0) {
+            b.write(buf, 0, k);
+        }
+        return b.toByteArray();
+    }
+
     static int run(File dir, String... cmd) {
         try {
             ProcessBuilder pb = new ProcessBuilder(cmd).redirectErrorStream(true);
@@ -163,6 +219,7 @@ public class ReplayCheck {
         need(sv.contains("-t 30.000") && sv.contains("-c:v libx264") && sv.contains("-pix_fmt yuv420p")
                 && sv.contains("-c:a aac") && sv.contains("+faststart") && sv.contains(fit), "saving: cut, shaped, H.264 + AAC, ready to post");
         offsetsRun();
+        loudRun();
         List<String> silent = AlcReplay.saveCommand("ffmpeg", new File("/tmp/r/clip.ts"), 0, 15, null, fit, "small", new File("/tmp/o.mp4"));
         need(!String.join(" ", silent).contains("aac") && String.join(" ", silent).contains("-an"), "Sound off: no sound track");
 
