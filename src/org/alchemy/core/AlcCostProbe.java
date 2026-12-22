@@ -46,11 +46,27 @@ final class AlcCostProbe {
         final float share;
         final boolean moving;
 
+        /** Flow: processor time a frame, ms (0 for the others); flow: one of Flow's causes, timed not shared */
+        final float ms;
+        final boolean flow;
+
         Part(String what, String fix, float share, boolean moving) {
             this.what = what;
             this.fix = fix;
             this.share = share;
             this.moving = moving;
+            this.ms = 0;
+            this.flow = false;
+        }
+
+        /** one of Flow's causes: ms a frame on this computer (0: not every frame) */
+        Part(String what, String fix, float ms) {
+            this.what = what;
+            this.fix = fix;
+            this.share = 0;
+            this.moving = false;
+            this.ms = ms;
+            this.flow = true;
         }
     }
 
