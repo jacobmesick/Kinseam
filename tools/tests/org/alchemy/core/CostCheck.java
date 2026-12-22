@@ -103,6 +103,14 @@ public class CostCheck {
         c.shapes.add(poly(20, 100, 60, AlcConstants.STYLE_FILL));
         float u = c.movingUnits();
         need(Math.abs(u - AlcCost.units(c.shapes.get(0)) - AlcCost.units(c.shapes.get(1))) < 0.01f, "new strokes count as moving");
+        // the live split, by the brush that drew each stroke
+        c.shapes.get(0).costName = "Ink Bleed";
+        c.shapes.get(1).costName = "Ribbon";
+        c.shapes.add(poly(10, 100, 255, AlcConstants.STYLE_FILL));
+        c.shapes.get(2).costName = "Ink Bleed";
+        java.util.List<java.util.Map.Entry<String, float[]>> by = c.costByBrush();
+        need(by.size() == 2 && by.get(0).getKey().equals("Ink Bleed") && by.get(0).getValue()[1] == 2,
+                "the live split: per brush, dearest first, with its moving strokes");
         System.exit(bad == 0 ? 0 : 1);
     }
 }

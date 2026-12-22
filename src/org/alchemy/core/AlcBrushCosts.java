@@ -33,8 +33,21 @@ final class AlcBrushCosts {
         return new File(AlcRecipes.folder(), "Costs.properties");
     }
 
-    /** what the brush's settings are now, as a short fingerprint */
+    private static final java.util.Map<String, Object[]> recent = new java.util.HashMap<String, Object[]>();
+
+    /** what the brush's settings are now, as a short fingerprint (worked out at most every 2 s: the list asks on every paint) */
     static String settings(AlcBrushEntries.Entry e) {
+        long now = System.currentTimeMillis();
+        Object[] r = recent.get(e.name());
+        if (r != null && now - (Long) r[1] < 2000) {
+            return (String) r[0];
+        }
+        String s = fingerprint(e);
+        recent.put(e.name(), new Object[]{s, now});
+        return s;
+    }
+
+    private static String fingerprint(AlcBrushEntries.Entry e) {
         try {
             if (e.isRecipe()) {
                 AlcRecipe r = AlcRecipes.get(e.recipe);
@@ -74,7 +87,23 @@ final class AlcBrushCosts {
         String k = e.name();
         p.setProperty(k + ".settings", settings(e));
         p.setProperty(k + ".level", r.level());
+        recent.remove(k);
+        p.setProperty(k + ".settings", settings(e));
         p.setProperty(k + ".summary", r.summary());
+        String first = null;
+        for (AlcCostProbe.Part c : r.causes) {
+            if (!c.moving || first == null) {
+                first = c.what + " (" + c.fix + ")";
+                if (!c.moving) {
+                    break;
+                }
+            }
+        }
+        if (first != null) {
+            p.setProperty(k + ".why", first);
+        } else {
+            p.remove(k + ".why");
+        }
         try {
             File f = file();
             f.getParentFile().mkdirs();
@@ -104,6 +133,93 @@ final class AlcBrushCosts {
         return level(e) == null ? null : kept().getProperty(e.name() + ".summary");
     }
 
+    interface Progress {
+
+        void step(int done, int of);
+    }
+
+    /** measure every brush, six at a time (Swing thread); then rows of the table, in brush list order */
+    static void measureAll(final Progress progress, final AlcCostProbe.Done each, final Runnable finished) {
+        final List<AlcBrushEntries.Entry> all = AlcBrushEntries.list();
+        final AlcCostProbe.Result[] got = new AlcCostProbe.Result[all.size()];
+        final int[] next = {0}, done = {0};
+        final Runnable[] start = new Runnable[1];
+        start[0] = new Runnable() {
+
+            public void run() {
+                if (next[0] >= all.size()) {
+                    return;
+                }
+                final int i = next[0]++;
+                AlcCostProbe.score(all.get(i), new AlcCostProbe.Done() {
+
+                    public void done(AlcCostProbe.Result r) {
+                        got[i] = r;
+                        remember(all.get(i), r);
+                        if (each != null) {
+                            each.done(r);
+                        }
+                        done[0]++;
+                        progress.step(done[0], all.size());
+                        if (done[0] == all.size()) {
+                            lastAll = all;
+                            lastResults = got;
+                            finished.run();
+                        } else {
+                            start[0].run();
+                        }
+                    }
+                });
+            }
+        };
+        for (int k = 0; k < 6; k++) {
+            start[0].run();
+        }
+        if (all.isEmpty()) {
+            finished.run();
+        }
+    }
+
+    static List<AlcBrushEntries.Entry> lastAll;
+    static AlcCostProbe.Result[] lastResults;
+
+    /** the last measureAll as CSV (a spreadsheet opens it) */
+    static String csv() {
+        StringBuilder b = new StringBuilder("brush,level,moving strokes per 60 FPS frame,ms per moving stroke,settles after (s),pieces,"
+                + "leaves graphics card,biggest cause,fix,ms per unit on this computer\n");
+        for (int i = 0; lastAll != null && i < lastAll.size(); i++) {
+            AlcCostProbe.Result r = lastResults[i];
+            AlcCostProbe.Part top = null;
+            for (AlcCostProbe.Part p : r.causes) {
+                if (top == null || !p.moving && top.moving) {
+                    top = p;
+                }
+                if (!p.moving) {
+                    break;
+                }
+            }
+            b.append(cell(lastAll.get(i).name())).append(',').append(cell(r.level())).append(',');
+            if (r.measured) {
+                b.append(Math.min(1000, r.strokes())).append(',').append(String.format(java.util.Locale.ROOT, "%.4f", r.msPerStroke())).append(',')
+                        .append(r.never() ? "never" : String.format(java.util.Locale.ROOT, "%.1f", r.settle)).append(',').append(r.shapes).append(',')
+                        .append(r.leavesCard ? "yes" : "no").append(',');
+            } else {
+                b.append(",,,,,");
+            }
+            b.append(cell(top == null ? (r.measured ? "" : r.why) : top.what)).append(',').append(cell(top == null ? "" : top.fix)).append(',')
+                    .append(String.format(java.util.Locale.ROOT, "%.6f", AlcCost.msPerUnit())).append('\n');
+        }
+        return b.toString();
+    }
+
+    private static String cell(String s) {
+        return "\"" + s.replace("\"", "\"\"") + "\"";
+    }
+
+    static synchronized String firstCause(AlcBrushEntries.Entry e) {
+        return level(e) == null ? null : kept().getProperty(e.name() + ".why");
+    }
+
     static synchronized void addListener(Runnable r) {
         listeners.add(r);
     }
@@ -114,16 +230,16 @@ final class AlcBrushCosts {
             return null;
         }
         if (level.equals("Light")) {
-            return new java.awt.Color(0x5C, 0xC8, 0x7A);
+            return AlcTheme.JADE;
         }
         if (level.equals("Medium")) {
-            return new java.awt.Color(0xE8, 0xC8, 0x4A);
+            return AlcTheme.GOLD;
         }
         if (level.equals("Heavy")) {
             return new java.awt.Color(0xF0, 0x8A, 0x3C);
         }
         if (level.equals("Very heavy")) {
-            return new java.awt.Color(0xE8, 0x48, 0x48);
+            return AlcTheme.CINNABAR;
         }
         return null;
     }

@@ -184,6 +184,13 @@ final class AlcCostProbe {
 
     /** Probe a brush (r: a Brush Lab recipe to draw, or null for the brush as set); done on the Swing thread */
     static void probe(AlcModule m, final AlcRecipe r, final Done done) {
+        probe(m, r, r == null ? WATCH_MS : RECIPE_WATCH_MS, done);
+    }
+
+    /** Brush Lab strokes stop at once unless a Live wire moves them: watch them less long */
+    static final long RECIPE_WATCH_MS = 3000;
+
+    static void probe(AlcModule m, final AlcRecipe r, final long watchMs, final Done done) {
         final Result res = new Result();
         if (m == null) {
             res.why = "no brush";
@@ -244,7 +251,7 @@ final class AlcCostProbe {
                 List<AlcShape> shapes = shapesOf(box.canvas);
                 w.sample(now, shapes);
                 measure(res, shapes, fxOrClear);
-                boolean timeUp = now - start >= WATCH_MS;
+                boolean timeUp = now - start >= watchMs;
                 if (w.settled(now) || timeUp || box.isDisposed()) {
                     timer.stop();
                     res.settle = w.settled(now) ? Math.max(0, w.settleSeconds()) : Float.POSITIVE_INFINITY;
@@ -443,6 +450,18 @@ final class AlcCostProbe {
                 int l = AlcRecipe.layerOf(wi.target);
                 all.causes.add(new Part("Live wire " + wi.source + " -> " + (l >= 0 ? "Layer " + (l + 1) + " " : "") + target
                         + ": the stroke never stops moving", "turn Live off on this wire if it needn't move after you let go", 0, true));
+            }
+        }
+        boolean named = false;
+        for (Part p : all.causes) {
+            named |= p.what.startsWith("Live wire");
+        }
+        if (named) {   // the wires say why it keeps moving: no need to say it twice
+            for (java.util.Iterator<Part> it = all.causes.iterator(); it.hasNext();) {
+                Part p = it.next();
+                if (p.moving && !p.what.startsWith("Live wire")) {
+                    it.remove();
+                }
             }
         }
         float sum = 0;
