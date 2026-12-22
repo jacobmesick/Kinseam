@@ -80,6 +80,14 @@ public class WallsCheck {
         thin.line(new Ellipse2D.Float(250, 150, 460, 300), 1);
         thin.end();
         need(thin.enclosed(480, 300), "a 1 px outline still makes an unbroken wall (thickened to the grid)");
+        // a box drawn with a ribbon brush is a thin filled band, thinner than a cell: still a wall line
+        java.awt.geom.Area ring = new java.awt.geom.Area(new Rectangle2D.Float(300, 200, 360, 240));
+        ring.subtract(new java.awt.geom.Area(new Rectangle2D.Float(305, 205, 350, 230)));
+        AlcWalls rb = new AlcWalls(W, H, 96);
+        rb.begin();
+        rb.fill(ring);
+        rb.end();
+        need(rb.enclosed(480, 320) && !rb.solidAt(480, 320), "a box drawn as a thin filled band (a ribbon) is a container");
         AlcWalls g = box(true);
         need(!g.enclosed(480, 320), "a box with a gap is open: it leaks");
 
@@ -161,6 +169,35 @@ public class WallsCheck {
         }
         need(in, "a stroke in a box stays in the box");
         need(cy[10] + cs.dy[10] < 260, "and inside a container the wander limit is off (the walls are the limit): y " + (cy[10] + cs.dy[10]));
+
+        // strokes are threads: a strong shearing flow doesn't pull neighbouring points far apart
+        // (a long straight gap could cut across a wall)
+        AlcFluid sh = new AlcFluid(W, H, 96);
+        float[] tx = new float[100], ty = new float[100];
+        for (int i = 0; i < 100; i++) {
+            tx[i] = 480;
+            ty[i] = 150 + i * 3;
+        }
+        AlcFlow.Params tp = params(AlcFlow.FLUID, null);
+        tp.fluid = sh;
+        AlcFlow.State ts = new AlcFlow.State(tx, ty, 100, tp);
+        double tms = 0;
+        for (int k = 0; k < 90; k++) {
+            sh.stir(480, 200, 600, 0, 60, 0.6f);
+            sh.stir(480, 400, -600, 0, 60, 0.6f);
+            sh.step();
+            tms += AlcFluid.STEP_MS;
+            AlcFlow.advance(ts, tp, tms);
+        }
+        float longest = 0, len = 0;
+        for (int i = 1; i < 100; i++) {
+            float gx = tx[i] + ts.dx[i] - tx[i - 1] - ts.dx[i - 1], gy = ty[i] + ts.dy[i] - ty[i - 1] - ts.dy[i - 1];
+            float d = (float) Math.hypot(gx, gy);
+            longest = Math.max(longest, d);
+            len += d;
+        }
+        need(len > 400, "a strong shearing flow stretches the stroke (297 px long when drawn, now " + len + ")");
+        need(longest <= AlcFlow.MAX_GAP + 0.5f, "but no two neighbouring points end up more than " + AlcFlow.MAX_GAP + " px apart: " + longest);
 
         // ---- the canvas fluid and walls
         AlcFluid fl = new AlcFluid(W, H, 96);

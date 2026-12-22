@@ -121,6 +121,48 @@ need('<image' not in fd_svg, 'all vector')
 kmcp.obj('set_pen', canvas_fluid='medium')
 kmcp.text('brush_lab', action='delete', name='Fluid Still')
 kmcp.text('brush_lab', action='delete', name='Fluid Stir')
+# ---- Walls from shapes (part 3): a drawn box is a container, a filled bar a solid wall
+kmcp.text('clear_canvas')
+time.sleep(0.4)
+need(perf().get('walls') == 'unused', 'no brush uses Shapes walls: no wall map: %s' % perf().get('walls'))
+kmcp.text('brush_lab', action='save', name='Wall Pen', text='name = Wall Pen\nlayer = ribbon\nL1.width = 4\n')
+kmcp.text('brush_lab', action='use', name='Wall Pen')
+box = [[0.3, 0.3], [0.7, 0.3], [0.7, 0.8], [0.3, 0.8], [0.3, 0.3], [0.32, 0.3]]
+kmcp.text('draw_stroke', points=box, duration_ms=400)
+storm = ('name = Storm Test\nflow.source = fluid\nflow.walls = both\nflow.bounce = 60\nflow.strength = 300\nflow.stir = 200\n'
+         'flow.time = 2\nflow.easeout = 1\nlayer = dots\nL1.width = 3\n')
+kmcp.text('brush_lab', action='save', name='Storm Test', text=storm)
+kmcp.text('brush_lab', action='use', name='Storm Test')
+kmcp.text('draw_stroke', points=[[0.4 + 0.2 * (i % 2), 0.45 + 0.2 * i / 10] for i in range(11)], duration_ms=400)
+time.sleep(0.5)
+wl = perf().get('walls', '')
+b1 = re.search(r'built (\d+)', wl)
+time.sleep(0.6)
+b2 = re.search(r'built (\d+)', perf().get('walls', ''))
+need(b1 is not None and b2 is not None and b1.group(1) == b2.group(1), 'the wall map is built, and not rebuilt while the walls stay the same: %s' % wl)
+time.sleep(3)
+sv, ps = svg('walls-box')
+need(len(ps) >= 2, 'the storm drew its dots: %d paths' % len(ps))
+xs = nums(ps[1:])[0::2]; ys = nums(ps[1:])[1::2]
+bx0, bx1, by0, by1 = 0.3 * W, 0.7 * W, 0.3 * H, 0.8 * H
+need(min(xs) > bx0 and max(xs) < bx1 and min(ys) > by0 and max(ys) < by1,
+     'a fluid storm drawn in a box stays in the box (x %.0f..%.0f in %.0f..%.0f, y %.0f..%.0f in %.0f..%.0f)' % (min(xs), max(xs), bx0, bx1, min(ys), max(ys), by0, by1))
+# a filled bar stops a rising brush
+kmcp.text('clear_canvas')
+kmcp.text('brush_lab', action='save', name='Bar Pen', text='name = Bar Pen\nlayer = shape\nL1.style = fill\n')
+kmcp.text('brush_lab', action='use', name='Bar Pen')
+kmcp.text('draw_stroke', points=[[0.2, 0.3], [0.8, 0.3], [0.8, 0.36], [0.2, 0.36], [0.2, 0.3]], duration_ms=300)
+rise = ('name = Rise Test\nflow.source = rise\nflow.walls = shapes\nflow.strength = 250\nflow.size = 400\nflow.time = 2\nflow.easeout = 0.5\n'
+        'layer = ribbon\nL1.width = 2\n')
+kmcp.text('brush_lab', action='save', name='Rise Test', text=rise)
+kmcp.text('brush_lab', action='use', name='Rise Test')
+kmcp.text('draw_stroke', points=[[0.3 + 0.4 * i / 20, 0.6] for i in range(21)], duration_ms=300)
+time.sleep(3.5)
+ps = svg('walls-bar')[1]
+ys = nums(ps[1:])[1::2]
+need(min(ys) > 0.36 * H - 4 and min(ys) < 0.36 * H + 30, 'a rising stroke under a filled bar rises to it and stops there (top y %.0f, bar bottom %.0f)' % (min(ys), 0.36 * H))
+for n in ('Wall Pen', 'Storm Test', 'Bar Pen', 'Rise Test'):
+    kmcp.text('brush_lab', action='delete', name=n)
 kmcp.text('brush_lab', action='delete', name='Flow Test')
 print('FLOWTEST OK' if fails == 0 else 'FLOWTEST FAILED %d' % fails)
 sys.exit(1 if fails else 0)

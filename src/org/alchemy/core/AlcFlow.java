@@ -32,6 +32,9 @@ public final class AlcFlow {
     public static final double STEP_MS = 1000.0 / 120;
     /** Flow time at or past this many seconds: it never stops */
     public static final float NEVER = 60;
+    /** neighbouring points of a flowing stroke stay this close, px: it stretches like a thread, never into long straight gaps */
+    public static final float MAX_GAP = 8;
+    private static final int THREAD_PASSES = 6;
     /** the most steps one advance catches up (a longer gap is skipped over, not replayed) */
     private static final int MAX_STEPS = 600;
     /** how fast a bounce off a wall dies away, in seconds */
@@ -383,12 +386,75 @@ public final class AlcFlow {
                 s.dx[i] = ndx;
                 s.dy[i] = ndy;
             }
+            thread(s, p, walls, nrm);
             s.ms += STEP_MS;
         }
         if (ease(s.ms / 1000, p.flowTime, p.easeOut) <= 0) {
             s.done = true;
         }
         return moved;
+    }
+
+    /**
+     * A flowing stroke is a thread: where the flow pulls two neighbouring points more than MAX_GAP
+     * apart, both are drawn back towards each other (a rope's constraint, as in Jakobsen's cloth),
+     * so the line stretches and curls but never jumps a long straight gap, which could cut across
+     * a wall. Points pulled into a wall are put back out of it.
+     */
+    private static void thread(State s, Params p, boolean walls, float[] nrm) {
+        for (int pass = 0; pass < THREAD_PASSES; pass++) {
+            for (int i = 1; i < s.n; i++) {
+                float ax = s.bx[i - 1] + s.dx[i - 1], ay = s.by[i - 1] + s.dy[i - 1];
+                float gx = s.bx[i] + s.dx[i] - ax, gy = s.by[i] + s.dy[i] - ay;
+                float d = (float) Math.sqrt(gx * gx + gy * gy);
+                if (d > MAX_GAP) {
+                    float k = (d - MAX_GAP) / d * 0.5f;
+                    s.dx[i - 1] += gx * k;
+                    s.dy[i - 1] += gy * k;
+                    s.dx[i] -= gx * k;
+                    s.dy[i] -= gy * k;
+                }
+            }
+        }
+        // what's left: from the middle outwards, each point is brought within MAX_GAP of the one before it
+        int mid = s.n / 2;
+        for (int i = mid + 1; i < s.n; i++) {
+            tie(s, i, i - 1);
+        }
+        for (int i = mid - 1; i >= 0; i--) {
+            tie(s, i, i + 1);
+        }
+        if (!walls && !p.edge) {
+            return;
+        }
+        for (int i = 0; i < s.n; i++) {
+            float x = s.bx[i] + s.dx[i], y = s.by[i] + s.dy[i];
+            if (walls && s.wallHeld[i]) {
+                float d = p.walls.distance(x, y);
+                if (d < 0) {
+                    p.walls.normal(x, y, nrm);
+                    x -= nrm[0] * d;
+                    y -= nrm[1] * d;
+                }
+            }
+            if (p.edge && s.held[i]) {
+                x = Math.max(0, Math.min(p.w, x));
+                y = Math.max(0, Math.min(p.h, y));
+            }
+            s.dx[i] = x - s.bx[i];
+            s.dy[i] = y - s.by[i];
+        }
+    }
+
+    /** point i moved to within MAX_GAP of point j */
+    private static void tie(State s, int i, int j) {
+        float jx = s.bx[j] + s.dx[j], jy = s.by[j] + s.dy[j];
+        float gx = s.bx[i] + s.dx[i] - jx, gy = s.by[i] + s.dy[i] - jy;
+        float d = (float) Math.sqrt(gx * gx + gy * gy);
+        if (d > MAX_GAP) {
+            s.dx[i] = jx + gx * MAX_GAP / d - s.bx[i];
+            s.dy[i] = jy + gy * MAX_GAP / d - s.by[i];
+        }
     }
 
     // ---------------------------------------------------------------- noise

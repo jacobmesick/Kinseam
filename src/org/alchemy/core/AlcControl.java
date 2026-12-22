@@ -2383,6 +2383,10 @@ public final class AlcControl {
         // Kinseam: the shared canvas fluid (Brush Lab, Flow: Canvas fluid): asleep costs nothing
         AlcFluid fl = AlcFluid.current;
         m.put("canvas_fluid", fl != null && AlcFluid.awake ? fl.nx + "x" + fl.ny + " cells, stepping (" + fl.steps + " steps)" : "asleep");
+        // the wall map (Flow, Walls: Shapes): built when the shapes change, not every frame
+        AlcWalls wm = AlcWalls.current;
+        m.put("walls", wm != null && AlcWalls.inUse ? wm.nx + "x" + wm.ny + " cells, built " + wm.builds + " times (last "
+                + String.format(java.util.Locale.ROOT, "%.1f", wm.buildMs) + " ms)" : "unused");
         List<Object> gc = new ArrayList<Object>();
         for (java.lang.management.GarbageCollectorMXBean b : java.lang.management.ManagementFactory.getGarbageCollectorMXBeans()) {
             gc.add(b.getName() + ": " + b.getCollectionCount() + " runs, " + b.getCollectionTime() + " ms");

@@ -39,6 +39,10 @@ import java.awt.image.BufferedImage;
  */
 public final class AlcWalls {
 
+    /** the map in use, and whether any brush is using it (for the performance report) */
+    public static volatile AlcWalls current;
+    public static volatile boolean inUse;
+
     public final int nx, ny;
     /** the size of a cell, px (the canvas fluid's) */
     public final float cell;
@@ -92,12 +96,40 @@ public final class AlcWalls {
             return;
         }
         g.fill(s);
-        java.awt.geom.Rectangle2D b = s.getBounds2D();
-        if (b.getWidth() < cell * 1.5 || b.getHeight() < cell * 1.5) {
-            // thinner than the grid could see: kept as a line, so it isn't lost
-            g.setStroke(new BasicStroke(cell, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        // a thin filled shape (a ribbon stroke: its area is small for its outline) can be thinner than a
+        // cell, and the grid would miss it: it is a wall line along itself instead, so it can't leak
+        float half = halfWidth(s);
+        if (half < cell * 0.75f) {
+            g.setStroke(new BasicStroke(cell * 1.5f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
             g.draw(s);
         }
+    }
+
+    /** about half the shape's thickness: its area over its outline's length (a band w wide: w / 2) */
+    private static float halfWidth(Shape s) {
+        // the signed area of all its outlines together (a hole counts against the shape round it)
+        double area = 0, len = 0, sx = 0, sy = 0, px = 0, py = 0;
+        double[] c = new double[6];
+        for (java.awt.geom.PathIterator it = s.getPathIterator(null, 1); !it.isDone(); it.next()) {
+            int t = it.currentSegment(c);
+            if (t == java.awt.geom.PathIterator.SEG_MOVETO) {
+                area += px * sy - sx * py;   // close the last outline
+                sx = px = c[0];
+                sy = py = c[1];
+            } else if (t == java.awt.geom.PathIterator.SEG_LINETO) {
+                area += px * c[1] - c[0] * py;
+                len += Math.hypot(c[0] - px, c[1] - py);
+                px = c[0];
+                py = c[1];
+            } else if (t == java.awt.geom.PathIterator.SEG_CLOSE) {
+                area += px * sy - sx * py;
+                len += Math.hypot(sx - px, sy - py);
+                px = sx;
+                py = sy;
+            }
+        }
+        area += px * sy - sx * py;
+        return len <= 0 ? 0 : (float) (Math.abs(area) / 2 / len);
     }
 
     /** a wall line along the shape's outline, its line width wide but at least 1.5 cells, so it can't leak */
