@@ -35,6 +35,7 @@ public class AlcSpinnerCustom extends JComponent implements MouseListener, Mouse
     private boolean upPressed = false;
     private boolean downPressed = false;
     private boolean drag = false;
+    private int pressY;
     //
     private final int width,  height,  halfHeight,  textAreaWidth,  stringY;
     private final FontMetrics metrics;
@@ -292,18 +293,12 @@ public class AlcSpinnerCustom extends JComponent implements MouseListener, Mouse
     }
 
     public void mouseClicked(MouseEvent e) {
+    }
 
-        // Check for a CTRL click
-        boolean showDialog = false;
-        if (Alchemy.OS == OS_MAC) {
-            if (e.isMetaDown()) {
-                showDialog = true;
-            }
-        } else {
-            if (e.isControlDown()) {
-                showDialog = true;
-            }
-        }
+    /** a tap on the number (on release: a pen's tap sends no click): Ctrl types a number in a box, else type it in place */
+    private void tapped(MouseEvent e) {
+
+        boolean showDialog = AlcTap.ctrlTap(e);
 
         // SHOW THE NUMBER DIALOG
         if (showDialog) {
@@ -350,8 +345,9 @@ public class AlcSpinnerCustom extends JComponent implements MouseListener, Mouse
             downPressed = true;
             this.repaint();
 
-        // DRAG
+        // DRAG (or a tap)
         } else if (e.getX() < textAreaWidth) {
+            pressY = e.getY();
         }
     }
 
@@ -361,9 +357,16 @@ public class AlcSpinnerCustom extends JComponent implements MouseListener, Mouse
             downPressed = false;
             upPressed = false;
             this.repaint();
-        } else if (drag) {
-            drag = false;
-            this.repaintNumber();
+        } else {
+            // (a pen's tap wobbles a pixel or two: that is still a tap, not a drag)
+            boolean dragged = drag && Math.abs(e.getY() - pressY) > AlcTap.SLOP;
+            if (drag) {
+                drag = false;
+                this.repaintNumber();
+            }
+            if (!dragged && e.getX() < textAreaWidth && e.getButton() == MouseEvent.BUTTON1) {
+                tapped(e);
+            }
         }
     }
 

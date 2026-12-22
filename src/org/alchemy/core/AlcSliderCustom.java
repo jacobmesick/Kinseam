@@ -227,24 +227,6 @@ public class AlcSliderCustom extends JComponent implements MouseListener, MouseM
     }
 
     public void mouseClicked(MouseEvent e) {
-        // Check for a CTRL click
-        boolean showDialog = false;
-        if (Alchemy.OS == OS_MAC) {
-            if (e.isMetaDown()) {
-                showDialog = true;
-            }
-        } else {
-            if (e.isControlDown()) {
-                showDialog = true;
-            }
-        }
-
-        // SHOW THE NUMBER DIALOG
-        if (showDialog) {
-            if (!Alchemy.preferences.simpleToolBar) {
-                dialog.show(this.min, this.max);
-            }
-        }
     }
 
     public void mousePressed(MouseEvent e) {
@@ -256,6 +238,10 @@ public class AlcSliderCustom extends JComponent implements MouseListener, MouseM
         moveSlider(e.getX());
         mouseDown = false;
         fireStateChanged();
+        // Ctrl-tap (Cmd on the Mac): type a number. On release: a pen's tap sends no click.
+        if (AlcTap.ctrlTap(e) && !Alchemy.preferences.simpleToolBar) {
+            dialog.show(this.min, this.max);
+        }
     }
 
     public void mouseEntered(MouseEvent e) {

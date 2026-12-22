@@ -377,15 +377,10 @@ public class AlcToolBar extends AlcAbstractToolBar implements AlcConstants{
 
             @Override
             public void mouseReleased(MouseEvent e) {
-                if (SwingUtilities.isLeftMouseButton(e)) {
-                    setColorBarSize(swatchToolBar.getHeight(), true);
-                }
-            }
-
-            @Override
-            public void mouseClicked(MouseEvent e) {
-                if (e.getClickCount() == 2 && SwingUtilities.isLeftMouseButton(e)) {
+                if (AlcTap.doubleTap(e)) {   // double-tap: back to the usual size (on release: a pen's tap sends no click)
                     setColorBarSize(BAR_DEFAULT, true);
+                } else if (SwingUtilities.isLeftMouseButton(e)) {
+                    setColorBarSize(swatchToolBar.getHeight(), true);
                 }
             }
         };

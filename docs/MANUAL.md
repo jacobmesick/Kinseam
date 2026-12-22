@@ -121,6 +121,9 @@ A few things to try straight away:
   - *Arc*: drag from one end to the other, then move the pen to bend it and click.
 - With a pen tablet, press harder for thicker lines (Windows; pen tablets aren't supported on
   the Mac yet).
+- Everything you can click, you can tap with the pen: double-taps (play a song, go to a scene,
+  finish a shape), right-clicks (the barrel button, or press and hold) and Ctrl-taps on a slider
+  all work even though a pen's tip moves a little between touching down and lifting.
 
 ## 4. Colours
 
