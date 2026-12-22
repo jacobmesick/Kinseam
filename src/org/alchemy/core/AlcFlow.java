@@ -23,8 +23,9 @@ package org.alchemy.core;
  */
 public final class AlcFlow {
 
-    public static final String[] SOURCES = {"off", "turbulence", "whirlpool", "rise"};
-    public static final int OFF = 0, TURBULENCE = 1, WHIRLPOOL = 2, RISE = 3;
+    public static final String[] SOURCES = {"off", "turbulence", "whirlpool", "rise", "fluid"};
+    /** FLUID: the canvas fluid (AlcFluid), shared by the whole canvas, which the pen stirs */
+    public static final int OFF = 0, TURBULENCE = 1, WHIRLPOOL = 2, RISE = 3, FLUID = 4;
     /** Walls: none, or the edge of the canvas (drawn shapes come later) */
     public static final String[] WALLS = {"off", "edge"};
     /** one step of the flow, in ms */
@@ -61,6 +62,10 @@ public final class AlcFlow {
         public long seed;
         /** the stroke's middle (the whirlpool turns round it) */
         public float cx, cy;
+        /** Canvas fluid: the shared fluid it floats in (null: none yet, nothing moves) */
+        public AlcFluid fluid;
+        /** Canvas fluid: Curl, Thickness (the shared fluid takes the newest stroke's), Stir */
+        public float curl = 40, thickness = 20, stir = 100;
     }
 
     /** 1 at full strength, easing smoothly to 0 over Ease out after Flow time; 0 once stopped */
@@ -95,6 +100,10 @@ public final class AlcFlow {
             double dir = ((p.seed >>> 3) & 1) == 0 ? 1 : -1;
             out[0] = (float) (-ry / r * speed * dir);
             out[1] = (float) (rx / r * speed * dir);
+        } else if (p.source == FLUID) {
+            if (p.fluid != null) {
+                p.fluid.sample(x, y, out);
+            }
         } else if (p.source == RISE) {
             curl(p, x, y, tSec, 1, p.strength * 0.35f, out);
             out[1] -= p.strength;

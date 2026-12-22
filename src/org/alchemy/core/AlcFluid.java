@@ -1,0 +1,354 @@
+/*
+ *  This file is part of the Alchemy project - http://al.chemy.org
+ *
+ *  Copyright (c) 2007-2010 Karl D.D. Willis
+ *
+ *  Alchemy is free software: you can redistribute it and/or modify
+ *  it under the terms of the GNU General Public License as published by
+ *  the Free Software Foundation, either version 3 of the License, or
+ *  (at your option) any later version.
+ *
+ *  Alchemy is distributed in the hope that it will be useful,
+ *  but WITHOUT ANY WARRANTY; without even the implied warranty of
+ *  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ *  GNU General Public License for more details.
+ *
+ *  You should have received a copy of the GNU General Public License
+ *  along with Alchemy.  If not, see <http://www.gnu.org/licenses/>.
+ */
+package org.alchemy.core;
+
+/**
+ * The canvas fluid: one fluid shared by the whole canvas, on a coarse grid. Pens stir it, strokes
+ * float in it (AlcFlow source FLUID), and it calms when left alone.
+ * <p>
+ * Each step follows Jos Stam's stable fluids (<i>The Art of Fluid Animation</i>, ch. 8: add
+ * forces, diffuse, advect, project) with the canvas edge as his boundary step, and puts back the
+ * small curls a coarse grid smooths away with vorticity confinement (Bridson, <i>Fluid Simulation
+ * for Computer Graphics</i>, 11.2). Velocities are in pixels a second. The fluid is invisible:
+ * only the strokes floating in it show it, and the output stays vector. Pure maths: no Swing.
+ */
+public final class AlcFluid {
+
+    /** cells across the canvas: Coarse, Medium, Fine (Settings > Canvas Fluid) */
+    public static final int[] CELLS = {48, 96, 160};
+    public static final int COARSE = 0, MEDIUM = 1, FINE = 2;
+    /** one step, in ms (the strokes floating in it step twice as often, reading it as it is) */
+    public static final double STEP_MS = 1000.0 / 60;
+    /** below this many px a second everywhere, it counts as still */
+    public static final float STILL = 0.5f;
+    /**
+     * solver passes. Stam uses 20 for the pressure from zero each time; here the pressure starts
+     * from the last step's (it changes little in 1/60 s), so fewer passes reach the same place.
+     */
+    private static final int PROJECT_PASSES = 12, DIFFUSE_PASSES = 6;
+
+    public final int nx, ny;
+    /** the size of a cell, px */
+    public final float cell;
+    /** Curl, 0..100: how much of the small swirling is put back */
+    public float curl = 40;
+    /** Thickness, 0..100: thin like smoke .. thick like honey (slows sooner, smooths more) */
+    public float thickness = 20;
+    /** the canvas edge is a wall (off: the fluid flows out freely) */
+    public boolean edge = true;
+    /** steps taken (a fluid nobody uses takes none) */
+    public long steps;
+
+    private final int sw;
+    private float[] u, v, u0, v0;
+    private final float[] fu, fv, p, div, w;
+    private final float width, height;
+
+    public AlcFluid(int width, int height, int across) {
+        this.width = Math.max(1, width);
+        this.height = Math.max(1, height);
+        nx = Math.max(8, across);
+        cell = this.width / nx;
+        ny = Math.max(8, Math.round(this.height / cell));
+        sw = nx + 2;
+        int size = sw * (ny + 2);
+        u = new float[size];
+        v = new float[size];
+        u0 = new float[size];
+        v0 = new float[size];
+        fu = new float[size];
+        fv = new float[size];
+        p = new float[size];
+        div = new float[size];
+        w = new float[size];
+    }
+
+    private int ix(int i, int j) {
+        return i + sw * j;
+    }
+
+    /**
+     * The pen stirs: the fluid near (x, y) is drawn towards the pen's velocity (vx, vy, px/s), by
+     * up to amount (0..1) at the middle, falling off over radius px.
+     */
+    public void stir(float x, float y, float vx, float vy, float radius, float amount) {
+        float r = Math.max(cell, radius);
+        int ci = (int) (x / cell) + 1, cj = (int) (y / cell) + 1, reach = (int) Math.ceil(r * 1.5f / cell);
+        for (int j = Math.max(1, cj - reach); j <= Math.min(ny, cj + reach); j++) {
+            for (int i = Math.max(1, ci - reach); i <= Math.min(nx, ci + reach); i++) {
+                float dx = (i - 0.5f) * cell - x, dy = (j - 0.5f) * cell - y;
+                float k = Math.min(1, amount * (float) Math.exp(-(dx * dx + dy * dy) / (r * r)));
+                if (k > 1e-4f) {
+                    int c = ix(i, j);
+                    u[c] += (vx - u[c]) * k;
+                    v[c] += (vy - v[c]) * k;
+                }
+            }
+        }
+    }
+
+    /** a push (px/s each second) near (x, y), falling off over radius px; used by the next step */
+    public void force(float x, float y, float ax, float ay, float radius) {
+        float r = Math.max(cell, radius);
+        int ci = (int) (x / cell) + 1, cj = (int) (y / cell) + 1, reach = (int) Math.ceil(r * 1.5f / cell);
+        for (int j = Math.max(1, cj - reach); j <= Math.min(ny, cj + reach); j++) {
+            for (int i = Math.max(1, ci - reach); i <= Math.min(nx, ci + reach); i++) {
+                float dx = (i - 0.5f) * cell - x, dy = (j - 0.5f) * cell - y;
+                float k = (float) Math.exp(-(dx * dx + dy * dy) / (r * r));
+                if (k > 1e-4f) {
+                    int c = ix(i, j);
+                    fu[c] += ax * k;
+                    fv[c] += ay * k;
+                }
+            }
+        }
+    }
+
+    /** one step of STEP_MS */
+    public void step() {
+        float dt = (float) (STEP_MS / 1000);
+        int size = u.length;
+        for (int c = 0; c < size; c++) {
+            u[c] += fu[c] * dt;
+            v[c] += fv[c] * dt;
+            fu[c] = 0;
+            fv[c] = 0;
+        }
+        confine(dt);
+        float th = Math.max(0, Math.min(100, thickness)) / 100f;
+        // calming: thin fluid coasts, thick fluid stops quickly
+        float damp = (float) Math.exp(-(0.25f + 3f * th) * dt);
+        for (int c = 0; c < size; c++) {
+            u[c] *= damp;
+            v[c] *= damp;
+        }
+        if (th > 0) {
+            float a = dt * 20f * th;   // the viscosity, in cells^2 a second
+            float[] t = u0;
+            u0 = u;
+            u = t;
+            t = v0;
+            v0 = v;
+            v = t;
+            diffuse(1, u, u0, a);
+            diffuse(2, v, v0, a);
+        }
+        float[] t = u0;
+        u0 = u;
+        u = t;
+        t = v0;
+        v0 = v;
+        v = t;
+        advect(1, u, u0, u0, v0, dt);
+        advect(2, v, v0, u0, v0, dt);
+        project();
+        steps++;
+    }
+
+    /** vorticity confinement (Bridson 11.2): f = Curl * cell * (N x w), N towards stronger swirl */
+    private void confine(float dt) {
+        if (curl <= 0) {
+            return;
+        }
+        float eps = Math.min(100, curl) / 100f * 2f;
+        for (int j = 1; j <= ny; j++) {
+            for (int i = 1; i <= nx; i++) {
+                w[ix(i, j)] = ((v[ix(i + 1, j)] - v[ix(i - 1, j)]) - (u[ix(i, j + 1)] - u[ix(i, j - 1)])) / (2 * cell);
+            }
+        }
+        for (int j = 2; j < ny; j++) {
+            for (int i = 2; i < nx; i++) {
+                float gx = (Math.abs(w[ix(i + 1, j)]) - Math.abs(w[ix(i - 1, j)])) / (2 * cell);
+                float gy = (Math.abs(w[ix(i, j + 1)]) - Math.abs(w[ix(i, j - 1)])) / (2 * cell);
+                float len = (float) Math.sqrt(gx * gx + gy * gy) + 1e-6f;
+                float wc = w[ix(i, j)];
+                int c = ix(i, j);
+                u[c] += dt * eps * cell * (gy / len) * wc;
+                v[c] -= dt * eps * cell * (gx / len) * wc;
+            }
+        }
+    }
+
+    private void diffuse(int b, float[] x, float[] x0, float a) {
+        float k = 1 + 4 * a;
+        for (int n = 0; n < DIFFUSE_PASSES; n++) {
+            for (int j = 1; j <= ny; j++) {
+                for (int i = 1; i <= nx; i++) {
+                    int c = ix(i, j);
+                    x[c] = (x0[c] + a * (x[c - 1] + x[c + 1] + x[c - sw] + x[c + sw])) / k;
+                }
+            }
+            bound(b, x);
+        }
+    }
+
+    private void advect(int b, float[] d, float[] d0, float[] uu, float[] vv, float dt) {
+        float s = dt / cell;
+        for (int j = 1; j <= ny; j++) {
+            for (int i = 1; i <= nx; i++) {
+                int c = ix(i, j);
+                float x = i - s * uu[c], y = j - s * vv[c];
+                x = Math.max(0.5f, Math.min(nx + 0.5f, x));
+                y = Math.max(0.5f, Math.min(ny + 0.5f, y));
+                int i0 = (int) x, j0 = (int) y;
+                float s1 = x - i0, s0 = 1 - s1, t1 = y - j0, t0 = 1 - t1;
+                d[c] = s0 * (t0 * d0[ix(i0, j0)] + t1 * d0[ix(i0, j0 + 1)]) + s1 * (t0 * d0[ix(i0 + 1, j0)] + t1 * d0[ix(i0 + 1, j0 + 1)]);
+            }
+        }
+        bound(b, d);
+    }
+
+    /** make the flow divergence-free (Stam's project, with spacing in cells) */
+    private void project() {
+        float h = cell;
+        for (int j = 1; j <= ny; j++) {
+            for (int i = 1; i <= nx; i++) {
+                int c = ix(i, j);
+                div[c] = -0.5f * h * (u[c + 1] - u[c - 1] + v[c + sw] - v[c - sw]);
+            }
+        }
+        bound(0, div);
+        boundP(p);
+        for (int n = 0; n < PROJECT_PASSES; n++) {
+            for (int j = 1; j <= ny; j++) {
+                for (int i = 1; i <= nx; i++) {
+                    int c = ix(i, j);
+                    p[c] = (div[c] + p[c - 1] + p[c + 1] + p[c - sw] + p[c + sw]) / 4;
+                }
+            }
+            boundP(p);
+        }
+        for (int j = 1; j <= ny; j++) {
+            for (int i = 1; i <= nx; i++) {
+                int c = ix(i, j);
+                u[c] -= 0.5f * (p[c + 1] - p[c - 1]) / h;
+                v[c] -= 0.5f * (p[c + sw] - p[c - sw]) / h;
+            }
+        }
+        bound(1, u);
+        bound(2, v);
+    }
+
+    /**
+     * The border cells. With the edge as a wall (Stam's set_bnd) the motion across it is turned
+     * back; without, the border copies its neighbour and the fluid flows out.
+     */
+    private void bound(int b, float[] x) {
+        boolean wall = edge;
+        for (int j = 1; j <= ny; j++) {
+            x[ix(0, j)] = wall && b == 1 ? -x[ix(1, j)] : x[ix(1, j)];
+            x[ix(nx + 1, j)] = wall && b == 1 ? -x[ix(nx, j)] : x[ix(nx, j)];
+        }
+        for (int i = 1; i <= nx; i++) {
+            x[ix(i, 0)] = wall && b == 2 ? -x[ix(i, 1)] : x[ix(i, 1)];
+            x[ix(i, ny + 1)] = wall && b == 2 ? -x[ix(i, ny)] : x[ix(i, ny)];
+        }
+        x[ix(0, 0)] = 0.5f * (x[ix(1, 0)] + x[ix(0, 1)]);
+        x[ix(0, ny + 1)] = 0.5f * (x[ix(1, ny + 1)] + x[ix(0, ny)]);
+        x[ix(nx + 1, 0)] = 0.5f * (x[ix(nx, 0)] + x[ix(nx + 1, 1)]);
+        x[ix(nx + 1, ny + 1)] = 0.5f * (x[ix(nx, ny + 1)] + x[ix(nx + 1, ny)]);
+    }
+
+    /** the pressure's border: a wall pushes back (copy); an open edge has no pressure (0) */
+    private void boundP(float[] x) {
+        if (edge) {
+            bound(0, x);
+            return;
+        }
+        for (int j = 0; j <= ny + 1; j++) {
+            x[ix(0, j)] = 0;
+            x[ix(nx + 1, j)] = 0;
+        }
+        for (int i = 0; i <= nx + 1; i++) {
+            x[ix(i, 0)] = 0;
+            x[ix(i, ny + 1)] = 0;
+        }
+    }
+
+    /** the velocity at (x, y), px/s (bilinear between cell middles; off the canvas: its nearest edge) */
+    public void sample(float x, float y, float[] out) {
+        float gx = Math.max(0.5f, Math.min(nx + 0.5f, x / cell + 0.5f));
+        float gy = Math.max(0.5f, Math.min(ny + 0.5f, y / cell + 0.5f));
+        if (Float.isNaN(gx) || Float.isNaN(gy)) {
+            out[0] = 0;
+            out[1] = 0;
+            return;
+        }
+        int i0 = Math.min(nx, (int) gx), j0 = Math.min(ny, (int) gy);
+        float s1 = gx - i0, s0 = 1 - s1, t1 = gy - j0, t0 = 1 - t1;
+        int a = ix(i0, j0), b = ix(i0 + 1, j0), c = ix(i0, j0 + 1), d = ix(i0 + 1, j0 + 1);
+        out[0] = s0 * (t0 * u[a] + t1 * u[c]) + s1 * (t0 * u[b] + t1 * u[d]);
+        out[1] = s0 * (t0 * v[a] + t1 * v[c]) + s1 * (t0 * v[b] + t1 * v[d]);
+    }
+
+    /** calm water again */
+    public void clear() {
+        java.util.Arrays.fill(u, 0);
+        java.util.Arrays.fill(v, 0);
+        java.util.Arrays.fill(fu, 0);
+        java.util.Arrays.fill(fv, 0);
+        java.util.Arrays.fill(p, 0);
+    }
+
+    public boolean still() {
+        return maxSpeed() < STILL;
+    }
+
+    public float maxSpeed() {
+        float m = 0;
+        for (int j = 1; j <= ny; j++) {
+            for (int i = 1; i <= nx; i++) {
+                int c = ix(i, j);
+                m = Math.max(m, u[c] * u[c] + v[c] * v[c]);
+            }
+        }
+        return (float) Math.sqrt(m);
+    }
+
+    /** the largest divergence, per second (for tests) */
+    public float maxDivergence() {
+        float m = 0;
+        for (int j = 1; j <= ny; j++) {
+            for (int i = 1; i <= nx; i++) {
+                int c = ix(i, j);
+                m = Math.max(m, Math.abs((u[c + 1] - u[c - 1] + v[c + sw] - v[c - sw]) / (2 * cell)));
+            }
+        }
+        return m;
+    }
+
+    /** the total swirl, |curl| summed over the cells (for tests) */
+    public float vorticity() {
+        float t = 0;
+        for (int j = 1; j <= ny; j++) {
+            for (int i = 1; i <= nx; i++) {
+                t += Math.abs(((v[ix(i + 1, j)] - v[ix(i - 1, j)]) - (u[ix(i, j + 1)] - u[ix(i, j - 1)])) / (2 * cell));
+            }
+        }
+        return t;
+    }
+
+    public float width() {
+        return width;
+    }
+
+    public float height() {
+        return height;
+    }
+}
