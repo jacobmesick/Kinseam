@@ -291,7 +291,8 @@ If one has the same name as a brush that comes with Kinseam, the built-in brush 
   - **Strength**: how fast it moves, in pixels a second. Wire it **Live** to *Bass* and the flow
     surges with the music while the stroke drifts.
   - **Swirl size**: how big the swirls are. A stroke never wanders more than one and a half
-    swirls from where you drew it. **Detail** (Turbulence): smaller swirls inside the big ones.
+    swirls from where you drew it. **Detail** (Turbulence and Rise): smaller swirls inside the big
+    ones, so smoke curls as it rises.
     **Change**: how fast the swirls themselves shift.
   - **Flow time**: seconds it flows at full strength after the pen lifts; **Ease out**: seconds it
     takes to slow to a stop after that, smoothly. A stroke that has stopped costs nothing more.
@@ -337,6 +338,21 @@ If one has the same name as a brush that comes with Kinseam, the built-in brush 
     shapes on the canvas change, so a canvas full of walls costs almost nothing while you draw.
     A line thinner than a grid cell is still a whole wall; a gap narrower than about one cell
     may close up.
+
+  **Five example brushes** come with Brush Lab, each made only from the options above, so open
+  one in the Lab to see how it's done, then make it yours:
+  - **Ink in Water**: Canvas fluid. The pen stirs the water and the ink swirls in it, tapering,
+    with a gradient along the stroke. It settles after 7 s.
+  - **Smoke Ribbon**: Rise with Detail 2. Two thin see-through lines rise and curl like smoke,
+    then settle after 9 s.
+  - **Whirl Dots**: Whirlpool. The dots whirl round the stroke's middle, while a still line (Follow
+    0) stays where you drew it.
+  - **Wisp**: Turbulence, Detail 3, Strength wired **Live** to *Bass*, Flow time *Never*. It
+    drifts for ever and surges on the bass. It's the dear one on purpose: Brush Cost shows why,
+    and how to make it cheaper.
+  - **Bottled Storm**: Canvas fluid, Walls: Edge and shapes, Bounce 60, Strength wired Live to
+    *Bass*, Flow time *Never*. Draw a box first (an outline with any brush), then draw this inside
+    it: a storm in a bottle that churns with the music.
 
   Fills (Loop and Tap) don't flow yet. The output stays vector: a flowed stroke is the same
   strokes and shapes, moved.
@@ -753,6 +769,24 @@ on stage:
   stacked on each other, a blend mode, and **Live** wires, which keep a stroke moving with the
   music for as long as it is on the canvas. Turn Live off on a wire that needn't move after you
   let go, and the stroke becomes nearly free once drawn.
+- **Flow** is work for the processor every frame while a stroke flows (not drawing), so the Weight
+  box times each Flow control on this computer, in ms a frame, with its cheapest fix:
+  - **Flow time: Never**: every stroke keeps flowing, worked out every frame, forever. Fix: a Flow
+    time (3 s), and it stops costing after Flow time + Ease out. A brush that stops says how long
+    it flows (*"It flows for 7.0 s after you let go"*), and when Ease out is most of it, suggests a
+    shorter one.
+  - **The source**: Whirlpool is the cheapest, then Rise, then Turbulence. Brush Cost says what
+    the others would cost.
+  - **Detail**: each level is another layer of swirls for every point; it shows the saving of
+    Detail 1.
+  - **Canvas fluid**: one shared grid for the whole canvas, while any Canvas fluid stroke flows,
+    the same however many strokes float in it. Fix: Settings > Canvas Fluid: Coarse.
+  - **Walls: Shapes**: the wall map is built again whenever the canvas changes (a few ms), not
+    every frame.
+
+  A Flow brush's score counts its own flow work per stroke; how long it moves comes from its Flow
+  time and Ease out. In *What is costing now* (and `brush_cost live`) the canvas fluid and the
+  wall map have their own lines, because they're shared, not any one brush's.
 - **Performance: What is costing now** splits the frame by the brush that drew each stroke, while
   you draw: *"Ink Bleed: 90% (about 38 ms a frame), 75 moving"*. This is the troubleshooting view:
   when the show slows down, it names the brush.

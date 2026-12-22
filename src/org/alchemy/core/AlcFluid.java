@@ -38,6 +38,8 @@ public final class AlcFluid {
     /** the fluid in use, and whether it is stepping (for the performance report) */
     public static volatile AlcFluid current;
     public static volatile boolean awake;
+    /** the canvas fluid's cost a frame, ms, smoothed (stepping it and the strokes in it) */
+    public static volatile double frameMs;
     /** one step, in ms (the strokes floating in it step twice as often, reading it as it is) */
     public static final double STEP_MS = 1000.0 / 60;
     /** below this many px a second everywhere, it counts as still */

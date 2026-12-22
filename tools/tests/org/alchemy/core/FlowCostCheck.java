@@ -1,0 +1,96 @@
+package org.alchemy.core;
+
+import java.util.List;
+
+/**
+ * Brush Cost for Flow (Fluid Flow part 4): AlcFlowCost times the flow maths on this computer and
+ * names each control's cost with its cheapest fix. Run headless.
+ */
+public class FlowCostCheck {
+
+    static int fails;
+
+    static void need(boolean ok, String what) {
+        System.out.println((ok ? "ok   " : "FAIL ") + what);
+        if (!ok) {
+            fails++;
+        }
+    }
+
+    static AlcRecipe r(String text) {
+        return AlcRecipe.parse("name = T\nlayer = ribbon\n" + text);
+    }
+
+    static String all(List<AlcCostProbe.Part> ps) {
+        StringBuilder b = new StringBuilder();
+        for (AlcCostProbe.Part p : ps) {
+            b.append(p.what).append(" | ").append(p.fix).append('\n');
+        }
+        return b.toString();
+    }
+
+    static AlcCostProbe.Part find(List<AlcCostProbe.Part> ps, String start) {
+        for (AlcCostProbe.Part p : ps) {
+            if (p.what.startsWith(start)) {
+                return p;
+            }
+        }
+        return null;
+    }
+
+    public static void main(String[] a) {
+        int n = AlcFlowCost.PROBE_POINTS;
+        // no flow: no flow causes, no flow cost
+        need(AlcFlowCost.causes(r(""), n).isEmpty() && AlcFlowCost.msPerFrame(r(""), n) == 0, "a brush without Flow has no flow causes and costs no flow time");
+        // turbulence costs more than whirlpool, and more with Detail
+        double whirl = AlcFlowCost.msPerFrame(r("flow.source = whirlpool\n"), n);
+        double turb1 = AlcFlowCost.msPerFrame(r("flow.source = turbulence\nflow.detail = 1\n"), n);
+        double turb4 = AlcFlowCost.msPerFrame(r("flow.source = turbulence\nflow.detail = 4\n"), n);
+        double turb2 = AlcFlowCost.msPerFrame(r("flow.source = turbulence\nflow.detail = 2\n"), n);
+        System.out.println("     whirlpool " + whirl + " ms, turbulence detail 1 " + turb1 + ", 2 " + turb2 + ", 4 " + turb4);
+        need(whirl > 0 && turb2 > whirl, "Turbulence (Detail 2, as it comes) costs more a frame than Whirlpool");
+        need(turb4 > turb1 * 1.3, "Detail 4 costs more than Detail 1");
+        need(AlcFlowCost.msPerFrame(r("flow.source = whirlpool\n"), n) == whirl, "measured once, then remembered");
+        // the shared fluid: Coarse cheaper than Fine; the wall map has a build time
+        double coarse = AlcFlowCost.fluidMs(AlcFluid.CELLS[AlcFluid.COARSE]), fine = AlcFlowCost.fluidMs(AlcFluid.CELLS[AlcFluid.FINE]);
+        System.out.println("     fluid coarse " + coarse + " ms, fine " + fine + "; walls " + AlcFlowCost.wallsMs(96) + " ms");
+        need(coarse > 0 && fine > coarse * 2, "the canvas fluid: Fine costs more than Coarse");
+        need(AlcFlowCost.wallsMs(96) > 0, "the wall map takes time to build");
+        // Flow time Never names itself, with the fix; a flow that stops says how long, without "Flow time: Never"
+        List<AlcCostProbe.Part> wisp = AlcFlowCost.causes(r("flow.source = turbulence\nflow.detail = 3\nflow.time = 60\n"), n);
+        System.out.print(all(wisp));
+        AlcCostProbe.Part never = find(wisp, "Flow time: Never");
+        need(never != null && never.moving && never.fix.contains("Flow time 3 s"), "Flow time Never is a cause, with the fix Flow time 3 s");
+        List<AlcCostProbe.Part> ink = AlcFlowCost.causes(r("flow.source = turbulence\nflow.time = 4\nflow.easeout = 3\n"), n);
+        System.out.print(all(ink));
+        need(find(ink, "Flow time: Never") == null && find(ink, "It flows for 7.0 s") != null, "a flow that stops: it flows for 7.0 s after you let go");
+        need(find(ink, "It flows for 7.0 s").moving, "and it counts as moving, not as a share of the drawing");
+        List<AlcCostProbe.Part> tail = AlcFlowCost.causes(r("flow.source = rise\nflow.time = 1\nflow.easeout = 6\n"), n);
+        need(find(tail, "It flows for").fix.contains("Ease out 6 s -> 1 s"), "when the ease out is most of it, the fix is a shorter Ease out: " + find(tail, "It flows for").fix);
+        // Detail: N -> 1 with the saving
+        AlcCostProbe.Part det = find(wisp, "Detail 3");
+        need(det != null && det.fix.contains("Detail 3 -> 1") && det.fix.contains("%") && det.ms > 0, "Detail 3 names Detail 3 -> 1 and its saving, in ms");
+        need(find(ink, "Detail") == null || find(ink, "Detail 2") != null, "Detail is named only above 1");
+        need(find(AlcFlowCost.causes(r("flow.source = whirlpool\nflow.detail = 4\n"), n), "Detail") == null, "Detail doesn't matter for Whirlpool");
+        need(find(AlcFlowCost.causes(r("flow.source = rise\nflow.detail = 3\n"), n), "Detail 3") != null, "and does for Rise (small swirls in the smoke)");
+        // the flow line names the cheaper sources
+        AlcCostProbe.Part line = find(wisp, "Flow (Turbulence)");
+        need(line != null && line.fix.contains("Whirlpool") && line.ms > 0, "the flow line: Turbulence's ms a frame, Whirlpool named as cheaper");
+        AlcCostProbe.Part wl = find(AlcFlowCost.causes(r("flow.source = whirlpool\n"), n), "Flow (Whirlpool)");
+        need(wl != null && wl.fix.contains("cheapest"), "Whirlpool is already the cheapest");
+        // walls from shapes and the canvas fluid
+        List<AlcCostProbe.Part> storm = AlcFlowCost.causes(r("flow.source = fluid\nflow.walls = both\nflow.time = 60\n"), n);
+        System.out.print(all(storm));
+        AlcCostProbe.Part ws = find(storm, "Walls: Shapes");
+        need(ws != null && ws.fix.contains("Canvas edge"), "Walls: Shapes names the wall map, fix Walls: Canvas edge");
+        need(find(AlcFlowCost.causes(r("flow.source = rise\nflow.walls = edge\n"), n), "Walls") == null, "Walls: Canvas edge costs nothing to name");
+        AlcCostProbe.Part fl = find(storm, "Canvas fluid");
+        need(fl != null && fl.ms > 0 && (AlcFluid.quality() == AlcFluid.COARSE ? fl.fix.contains("already") : fl.fix.contains("Coarse")),
+                "the canvas fluid: its shared grid's ms, fix Settings > Canvas Fluid: Coarse");
+        need(find(storm, "Flow time: Never") != null, "Bottled Storm's Never is named too");
+        // the per-stroke cost Brush Cost adds to the stroke (the shared fluid isn't one stroke's)
+        need(AlcFlowCost.strokeMs(r("flow.source = turbulence\nflow.time = 4\n"), n) > 0, "a flowing stroke's own ms a frame");
+        System.out.println(fails == 0 ? "FLOWCOST OK" : "FLOWCOST FAILED " + fails);
+        System.exit(fails == 0 ? 0 : 1);
+    }
+}

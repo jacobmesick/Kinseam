@@ -40,6 +40,15 @@ public abstract class AlcModule implements AlcConstants {
     //////////////////////////////////////////////////////////////
     /** Access to the Alchemy canvas */
     protected static AlcCanvas canvas;
+
+    /**
+     * Kinseam: true while this brush is a private copy (Brush Cost's test stroke, the live
+     * preview) rather than the brush drawing on the real canvas: shared readings (the
+     * performance report) are the real brush's to set.
+     */
+    protected static boolean inPreview() {
+        return AlcPreviewSandbox.current != null;
+    }
     /** Access to the Alchemy toolBar */
     protected static AlcAbstractToolBar toolBar;
     /** Access to the Alchemy math class */

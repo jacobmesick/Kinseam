@@ -112,7 +112,8 @@ public final class AlcFlow {
                 p.fluid.sample(x, y, out);
             }
         } else if (p.source == RISE) {
-            curl(p, x, y, tSec, 1, p.strength * 0.35f, out);
+            // smoke: lifted, and wavering (Detail adds small swirls inside the big ones, as for Turbulence)
+            curl(p, x, y, tSec, Math.max(1, Math.min(4, Math.round(p.detail))), p.strength * 0.6f, out);
             out[1] -= p.strength;
         }
     }
@@ -175,7 +176,7 @@ public final class AlcFlow {
                 arc[i] = arc[i - 1] + (float) Math.hypot(bx[i] - bx[i - 1], by[i] - by[i - 1]);
             }
             // the finest swirl decides how close together the flow is worked out (points are far closer)
-            int oct = p.source == TURBULENCE ? Math.max(1, Math.min(4, Math.round(p.detail))) : 1;
+            int oct = p.source == TURBULENCE || p.source == RISE ? Math.max(1, Math.min(4, Math.round(p.detail))) : 1;
             // the canvas fluid stretches strokes into long threads, so it is read at every point (a cheap
             // lookup): read sparsely, a stretched stretch between two readings goes straight
             float spacing = p.source == FLUID ? 0 : Math.max(2, Math.max(4, p.size) / (1 << (oct - 1)) / 8f);

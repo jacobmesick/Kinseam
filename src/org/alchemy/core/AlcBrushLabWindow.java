@@ -230,7 +230,8 @@ public final class AlcBrushLabWindow extends JDialog {
             if (n++ == 5) {
                 break;
             }
-            String share = p.moving ? "" : " (" + Math.round(p.share * 100) + "%)";
+            String share = p.moving ? "" : p.flow ? (p.ms > 0 ? String.format(java.util.Locale.ROOT, " (%.2f ms a frame)", p.ms) : "")
+                    : " (" + Math.round(p.share * 100) + "%)";
             b.append("&bull; ").append(esc(p.what)).append(share).append(" &mdash; <i>").append(esc(p.fix)).append("</i><br>");
             plain.append(p.what).append(share).append(" - ").append(p.fix).append('\n');
         }
@@ -1776,7 +1777,7 @@ public final class AlcBrushLabWindow extends JDialog {
         labelled("Walls", walls);
         setting("flow.strength");
         setting("flow.size");
-        if (src == AlcFlow.TURBULENCE) {
+        if (src == AlcFlow.TURBULENCE || src == AlcFlow.RISE) {
             setting("flow.detail");
         }
         if (src != AlcFlow.WHIRLPOOL) {
