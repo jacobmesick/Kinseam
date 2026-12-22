@@ -1251,10 +1251,21 @@ public final class AlcControl {
                 AlcMenuBar.STEADY_ITEMS[lv].setSelected(true);
             }
         }
+        if (a.get("canvas_fluid") != null) {
+            int q = AlcFluid.byName(str(a, "canvas_fluid", null));
+            if (q < 0) {
+                throw new Oops("canvas_fluid is coarse, medium or fine.");
+            }
+            AlcFluid.setQuality(q);
+            if (AlcMenuBar.FLUID_ITEMS[q] != null) {
+                AlcMenuBar.FLUID_ITEMS[q].setSelected(true);
+            }
+        }
         Alchemy.toolBar.refreshStroke();
         return Json.obj("line_width", c.getLineWidth(), "style", c.getStyle() == AlcConstants.STYLE_FILL ? "fill" : "stroke",
                 "draw", c.getDrawUnder() ? "under" : "over", "shape_mode", AlcGeometry.KEYS[AlcGeometry.getMode()],
-                "steady_hand", AlcSteady.LEVELS[AlcSteady.level()].toLowerCase());
+                "steady_hand", AlcSteady.LEVELS[AlcSteady.level()].toLowerCase(),
+                "canvas_fluid", AlcFluid.QUALITY[AlcFluid.quality()].toLowerCase());
     }
 
     // ------------------------------------------------------------ drawing
@@ -2369,6 +2380,9 @@ public final class AlcControl {
             }
         }
         m.put("windows_held", held);
+        // Kinseam: the shared canvas fluid (Brush Lab, Flow: Canvas fluid): asleep costs nothing
+        AlcFluid fl = AlcFluid.current;
+        m.put("canvas_fluid", fl != null && AlcFluid.awake ? fl.nx + "x" + fl.ny + " cells, stepping (" + fl.steps + " steps)" : "asleep");
         List<Object> gc = new ArrayList<Object>();
         for (java.lang.management.GarbageCollectorMXBean b : java.lang.management.ManagementFactory.getGarbageCollectorMXBeans()) {
             gc.add(b.getName() + ": " + b.getCollectionCount() + " runs, " + b.getCollectionTime() + " ms");

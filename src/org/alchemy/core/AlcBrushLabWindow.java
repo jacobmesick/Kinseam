@@ -1127,7 +1127,7 @@ public final class AlcBrushLabWindow extends JDialog {
         return "Flow: " + FLOW_NAMES[i];
     }
 
-    private static final String[] FLOW_NAMES = {"Off", "Turbulence", "Whirlpool", "Rise"};
+    private static final String[] FLOW_NAMES = {"Off", "Turbulence", "Whirlpool", "Rise", "Canvas fluid"};
     private static final String[] WALL_NAMES = {"Off", "Canvas edge"};
 
     /** the layer in a list row, or -1 for the Path */
@@ -1737,7 +1737,8 @@ public final class AlcBrushLabWindow extends JDialog {
         final JComboBox source = new JComboBox(FLOW_NAMES);
         source.setSelectedIndex(Math.max(0, AlcRecipe.indexOf(AlcFlow.SOURCES, w.flowSource)));
         source.setToolTipText("Turbulence: swirls that never bunch up. Whirlpool: a spinning eddy round the stroke. "
-                + "Rise: lifts like smoke. Every layer flows with it (its Follow says how much)");
+                + "Rise: lifts like smoke. Canvas fluid: one fluid shared by the whole canvas; your pen stirs it, and strokes "
+                + "already drawn swirl in the wake of new ones. Every layer flows with it (its Follow says how much)");
         source.addActionListener(new ActionListener() {
 
             public void actionPerformed(ActionEvent e) {
@@ -1778,6 +1779,11 @@ public final class AlcBrushLabWindow extends JDialog {
         }
         if (src != AlcFlow.WHIRLPOOL) {
             setting("flow.change");
+        }
+        if (src == AlcFlow.FLUID) {
+            setting("flow.curl");
+            setting("flow.thickness");
+            setting("flow.stir");
         }
         setting("flow.time");
         setting("flow.easeout");

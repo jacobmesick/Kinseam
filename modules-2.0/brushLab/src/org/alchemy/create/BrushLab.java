@@ -768,6 +768,8 @@ public class BrushLab extends AlcModule implements AlcConstants {
         float p = pressure();
         s.waiting = p < 0;
         s.add(e.getX(), e.getY(), p, tilt(), AlcTime.ms());
+        stirT = -1;
+        stir(s, e.getX(), e.getY(), AlcTime.ms());
         if (s.waiting) {
             return;   // a tablet pen reports its pressure a moment after it touches down: draw then
         }
@@ -797,6 +799,7 @@ public class BrushLab extends AlcModule implements AlcConstants {
             float f = (float) (i * STEP / d);
             s.add(lx + (e.getX() - lx) * f, ly + (e.getY() - ly) * f, s.waiting ? -1f : lp + (p - lp) * f, tl, now);
         }
+        stir(s, e.getX(), e.getY(), now);
         if (s.waiting) {
             return;   // the pen still hasn't reported: these points are drawn once it does
         }
@@ -848,6 +851,117 @@ public class BrushLab extends AlcModule implements AlcConstants {
      * any pen wires; a Live wire on Strength keeps working as it flows. Fills don't flow (yet): a
      * flowing outline would leave its fill behind.
      */
+    // ---------------------------------------------------------------- the canvas fluid
+
+    /** the fluid shared by every Canvas fluid stroke (made when first wanted) */
+    private AlcFluid fluid;
+    /** the time of its last step; -1 while it sleeps */
+    private double fluidMs = -1;
+    /** the pen's last place and time, for the stir */
+    private float stirX, stirY;
+    private long stirT = -1;
+
+    private static boolean isFluid(AlcRecipe r) {
+        return r != null && "fluid".equals(r.flowSource);
+    }
+
+    /** the shared fluid, at the chosen quality and the canvas's size (made again when either changes) */
+    private AlcFluid fluid() {
+        int w = canvas.getWidth(), h = canvas.getHeight(), across = AlcFluid.across();
+        if (fluid == null || fluid.nx != across || fluid.width() != Math.max(1, w) || fluid.height() != Math.max(1, h)) {
+            fluid = new AlcFluid(w, h, across);
+            AlcFluid.current = fluid;
+        }
+        return fluid;
+    }
+
+    /**
+     * The pen stirs the canvas fluid while drawing a Canvas fluid stroke: the fluid round the pen
+     * is drawn along with it, by Stir.
+     */
+    private void stir(Stroke s, float x, float y, long now) {
+        if (!isFluid(s.recipe)) {
+            return;
+        }
+        if (stirT >= 0 && now > stirT) {
+            float dt = Math.max(0.008f, (now - stirT) / 1000f);
+            float vx = (x - stirX) / dt, vy = (y - stirY) / dt;
+            double sp = Math.hypot(vx, vy);
+            if (sp > 3000) {
+                vx *= 3000 / sp;
+                vy *= 3000 / sp;
+            }
+            float amount = s.value("flow.stir", s.n - 1, 0, 1, now) / 100f;
+            if (amount > 0) {
+                AlcFluid f = fluid();
+                if (fluidMs < 0) {
+                    fluidMs = now;
+                }
+                AlcFluid.awake = true;
+                f.stir(x, y, vx, vy, Math.max(f.cell * 1.5f, s.value("flow.size", s.n - 1, 0, 1, now) * 0.25f), 0.5f * amount);
+            }
+        }
+        stirX = x;
+        stirY = y;
+        stirT = now;
+    }
+
+    /**
+     * Step the canvas fluid up to now, in fixed steps on Kinseam's clock, and after each step move
+     * every Canvas fluid stroke to that moment: the same whatever the frame rate. When no Canvas
+     * fluid stroke flows and no pen stirs it, it is cleared and sleeps (it costs nothing).
+     */
+    private void stepFluid(long now) {
+        List<Stroke> fs = new ArrayList<Stroke>();
+        for (Stroke s : live) {
+            if (s != drawing && s.flow != null && !s.flow.done && s.flowParams.source == AlcFlow.FLUID) {
+                fs.add(s);
+            }
+        }
+        boolean stirring = drawing != null && isFluid(drawing.recipe);
+        if (fs.isEmpty() && !stirring) {
+            if (fluidMs >= 0) {
+                fluid.clear();
+                fluidMs = -1;
+                AlcFluid.awake = false;
+            }
+            return;
+        }
+        AlcFluid f = fluid();
+        AlcFluid.awake = true;
+        if (fluidMs < 0) {
+            fluidMs = now;
+        }
+        if (now - fluidMs > 500) {
+            fluidMs = now - 500;   // a long gap (a frozen canvas): skip it rather than catch up
+        }
+        // the shared fluid's own settings: the newest stroke's (the one being drawn, or the last lifted)
+        AlcFlow.Params newest = fs.isEmpty() ? null : fs.get(fs.size() - 1).flowParams;
+        if (stirring) {
+            int m = drawing.n - 1;
+            f.curl = drawing.value("flow.curl", m, 0, 1, now);
+            f.thickness = drawing.value("flow.thickness", m, 0, 1, now);
+            f.edge = "edge".equals(drawing.recipe.walls);
+        } else {
+            f.curl = newest.curl;
+            f.thickness = newest.thickness;
+            f.edge = newest.edge;
+        }
+        while (fluidMs + AlcFluid.STEP_MS <= now) {
+            fluidMs += AlcFluid.STEP_MS;
+            for (Stroke s : fs) {
+                AlcFlow.gust(s.flow, s.flowParams, f, fluidMs - s.liftedAt);
+            }
+            f.step();
+            for (Stroke s : fs) {
+                s.flowParams.fluid = f;
+                if (AlcFlow.advance(s.flow, s.flowParams, fluidMs - s.liftedAt)) {
+                    s.flowDirty = true;
+                }
+            }
+        }
+    }
+
     private void startFlow(Stroke s) {
         AlcRecipe r = s.recipe;
         int src = AlcRecipe.indexOf(AlcFlow.SOURCES, r.flowSource);
@@ -865,6 +979,9 @@ public class BrushLab extends AlcModule implements AlcConstants {
         p.flowTime = s.value("flow.time", mid, 0, 0.5f, now);
         p.easeOut = s.value("flow.easeout", mid, 0, 0.5f, now);
         p.bounce = s.value("flow.bounce", mid, 0, 0.5f, now);
+        p.curl = s.value("flow.curl", mid, 0, 0.5f, now);
+        p.thickness = s.value("flow.thickness", mid, 0, 0.5f, now);
+        p.stir = s.value("flow.stir", mid, 0, 0.5f, now);
         p.edge = "edge".equals(r.walls);
         p.w = canvas.getWidth();
         p.h = canvas.getHeight();
@@ -901,6 +1018,7 @@ public class BrushLab extends AlcModule implements AlcConstants {
                 live.add(s);
             }
         }
+        stepFluid(now);
         Map<String, Float> music = new HashMap<String, Float>();
         int budget = BUDGET, count = live.size();
         boolean any = false;
@@ -938,8 +1056,8 @@ public class BrushLab extends AlcModule implements AlcConstants {
                     if (!s.recipe.wiresFor("flow.strength").isEmpty()) {
                         s.flowParams.strength = s.value("flow.strength", s.n / 2, 0, 0.5f, now);   // a Live wire: it surges with the music
                     }
-                    if (AlcFlow.advance(s.flow, s.flowParams, now - s.liftedAt)) {
-                        s.flowDirty = true;
+                    if (s.flowParams.source != AlcFlow.FLUID && AlcFlow.advance(s.flow, s.flowParams, now - s.liftedAt)) {
+                        s.flowDirty = true;   // (Canvas fluid strokes were moved with the fluid, above)
                     }
                 }
                 moves |= s.flowDirty;

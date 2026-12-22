@@ -48,6 +48,7 @@ class AlcMenuBar extends JMenuBar implements AlcConstants {
     private static final AlcRadioButtonMenuItem[] OUTLINE_ITEMS = new AlcRadioButtonMenuItem[3];
     /** Settings > Steady Hand, one per strength (kept ticked when MCP changes it) */
     static final AlcRadioButtonMenuItem[] STEADY_ITEMS = new AlcRadioButtonMenuItem[AlcSteady.LEVELS.length];
+    static final AlcRadioButtonMenuItem[] FLUID_ITEMS = new AlcRadioButtonMenuItem[AlcFluid.QUALITY.length];
 
     /** Kinseam: keeps View > Stroke Outline in step with the O key, and shows the change */
     private static void outlineChanged() {
@@ -1017,6 +1018,28 @@ class AlcMenuBar extends JMenuBar implements AlcConstants {
             steadyMenu.add(item);
         }
         settingsMenu.add(steadyMenu);
+
+        // Kinseam: Canvas Fluid - the grid of the fluid Brush Lab brushes with Flow: Canvas fluid share
+        AlcMenu fluidMenu = new AlcMenu("Canvas Fluid");
+        fluidMenu.setToolTipText("How fine the canvas fluid is (Brush Lab, Flow: Canvas fluid): finer shows smaller swirls and costs more");
+        ButtonGroup fluidGroup = new ButtonGroup();
+        for (int k = AlcFluid.COARSE; k <= AlcFluid.FINE; k++) {
+            final int q = k;
+            AlcRadioButtonMenuItem item = new AlcRadioButtonMenuItem(0, AlcFluid.QUALITY[k]);
+            item.setAction(new AbstractAction(AlcFluid.QUALITY[k]) {
+
+                public void actionPerformed(ActionEvent e) {
+                    AlcFluid.setQuality(q);
+                }
+            });
+            item.setSelected(AlcFluid.quality() == k);
+            item.setToolTipText(AlcFluid.CELLS[k] + " cells across the canvas" + (k == AlcFluid.COARSE ? ": big lazy swirls, the cheapest"
+                    : k == AlcFluid.MEDIUM ? ": the usual" : ": small detailed swirls, about three times the cost of Medium"));
+            FLUID_ITEMS[k] = item;
+            fluidGroup.add(item);
+            fluidMenu.add(item);
+        }
+        settingsMenu.add(fluidMenu);
 
         settingsMenu.add(new JSeparator());
 

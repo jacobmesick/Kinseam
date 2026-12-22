@@ -44,7 +44,7 @@ public final class AlcRecipe {
     public static final String[] SHAPES = {"straight", "ease in", "ease out", "smooth", "step", "invert"};
     static final String[] PATH_KEYS = {"smooth", "jitter", "wave", "wavelength", "taper"};
     /** Flow (after the pen lifts the stroke drifts, see AlcFlow): its numbers, as flow.strength and so on */
-    public static final String[] FLOW_KEYS = {"strength", "size", "detail", "change", "time", "easeout", "bounce"};
+    public static final String[] FLOW_KEYS = {"strength", "size", "detail", "change", "time", "easeout", "bounce", "curl", "thickness", "stir"};
 
     /** A setting's limits and words */
     public static final class Range {
@@ -99,7 +99,8 @@ public final class AlcRecipe {
         r("follow", 0, 100, 100, "Follow", "How much this layer flows with the stroke's Flow, in percent: 0 stays where you drew it, "
                 + "100 flows fully. A ribbon that stays while its dots drift, or the other way round");
         // Flow: kept by full key (flow.strength is not the grain's Strength)
-        r("flow.strength", 0, 400, 60, "Strength", "How fast the flow moves the stroke, in pixels a second. Wire it Live to the bass and it surges with the music");
+        r("flow.strength", 0, 400, 60, "Strength", "How fast the flow moves the stroke, in pixels a second. Canvas fluid: how hard the fluid keeps swirling round "
+                + "the stroke while it flows. Wire it Live to the bass and it surges (gusts) with the music");
         r("flow.size", 10, 600, 120, "Swirl size", "How big the swirls are, in pixels (a whirlpool's reach). A stroke never drifts more than 1.5 swirls from where you drew it");
         r("flow.detail", 1, 4, 2, "Detail", "Layers of smaller swirls inside the big ones (Turbulence). Each one adds cost: 1 is the cheapest");
         r("flow.change", 0, 100, 30, "Change", "How fast the swirls themselves change: 0 a steady current, 100 always shifting");
@@ -107,6 +108,9 @@ public final class AlcRecipe {
                 + "60: it never stops (and keeps costing every frame)");
         r("flow.easeout", 0, 30, 2, "Ease out", "Seconds it takes to slow to a stop after Flow time, smoothly. 0 stops dead. "
                 + "A stopped stroke costs almost nothing");
+        r("flow.curl", 0, 100, 40, "Curl", "Canvas fluid: how much of the fluid's small swirling is kept. 0 smooth and lazy, 100 full of little curls");
+        r("flow.thickness", 0, 100, 20, "Thickness", "Canvas fluid: thin like smoke (0, coasts for a long time) .. thick like honey (100, slows and stops quickly)");
+        r("flow.stir", 0, 200, 100, "Stir", "Canvas fluid: how hard your pen pushes the fluid while you draw, in percent. 0 draws without stirring");
         r("flow.bounce", 0, 100, 30, "Bounce", "At a wall (the canvas edge): 0 slides along it, 100 bounces straight back off it");
     }
 

@@ -77,6 +77,50 @@ time.sleep(0.2)
 g = svg('g')[1]
 time.sleep(0.8)
 need(g == svg('h')[1], 'a brush without Flow stays put, as before')
+# ---- Canvas fluid (part 2): one fluid for the whole canvas, stirred by the pen
+def perf():
+    return kmcp.obj('performance')
+r = kmcp.obj('set_pen', canvas_fluid='coarse')
+need(r.get('canvas_fluid') == 'coarse', 'set_pen canvas_fluid = coarse: %s' % r.get('canvas_fluid'))
+kmcp.text('clear_canvas')
+time.sleep(0.5)
+need(perf().get('canvas_fluid') == 'asleep', 'with nothing in it the canvas fluid sleeps: %s' % perf().get('canvas_fluid'))
+still = ('name = Fluid Still\nflow.source = fluid\nflow.strength = 0\nflow.stir = 0\nflow.time = 6\nflow.easeout = 1\nflow.size = 300\n'
+         'layer = ribbon\nL1.width = 4\n')
+stirrer = ('name = Fluid Stir\nflow.source = fluid\nflow.strength = 0\nflow.stir = 200\nflow.time = 1\nflow.easeout = 0.5\nflow.size = 300\n'
+           'layer = ribbon\nL1.width = 4\n')
+kmcp.text('brush_lab', action='save', name='Fluid Still', text=still)
+kmcp.text('brush_lab', action='save', name='Fluid Stir', text=stirrer)
+kmcp.text('brush_lab', action='use', name='Fluid Still')
+kmcp.text('draw_stroke', points=[[0.2 + 0.6 * i / 30, 0.5] for i in range(31)], duration_ms=300)
+time.sleep(0.3)
+pa = svg('fa')[1]
+cf = perf().get('canvas_fluid', '')
+need(cf.startswith('48x'), 'a Canvas fluid stroke wakes the fluid, Coarse: %s' % cf)
+time.sleep(0.6)
+pb = svg('fb')[1]
+need(len(pa) > 0 and pa[0] == pb[0], 'drawn without stirring, in calm water, it stays put')
+kmcp.obj('set_pen', canvas_fluid='fine')
+kmcp.text('brush_lab', action='use', name='Fluid Stir')
+kmcp.text('draw_stroke', points=[[0.5, 0.15 + 0.7 * i / 30] for i in range(31)], duration_ms=250)
+time.sleep(0.15)
+cf = perf().get('canvas_fluid', '')
+need(cf.startswith('160x'), 'Settings > Canvas Fluid: Fine, 160 cells across: %s' % cf)
+time.sleep(0.8)
+pc = svg('fc')[1]
+need(pa[0] != pc[0], 'a stirring stroke drawn across it sets it moving: strokes swirl in the wake of new ones')
+time.sleep(7.5)
+fd_svg, fd = svg('fd')
+time.sleep(0.8)
+fe = svg('fe')[1]
+need(fd == fe, 'after Flow time + Ease out everything is still')
+need(perf().get('canvas_fluid') == 'asleep', 'and the canvas fluid sleeps again (costs nothing): %s' % perf().get('canvas_fluid'))
+xs = nums(fd)[0::2]; ys = nums(fd)[1::2]
+need(min(xs) >= -4 and min(ys) >= -4 and max(xs) <= W + 4 and max(ys) <= H + 4, 'and it stayed on the canvas')
+need('<image' not in fd_svg, 'all vector')
+kmcp.obj('set_pen', canvas_fluid='medium')
+kmcp.text('brush_lab', action='delete', name='Fluid Still')
+kmcp.text('brush_lab', action='delete', name='Fluid Stir')
 kmcp.text('brush_lab', action='delete', name='Flow Test')
 print('FLOWTEST OK' if fails == 0 else 'FLOWTEST FAILED %d' % fails)
 sys.exit(1 if fails else 0)
