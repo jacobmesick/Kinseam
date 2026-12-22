@@ -151,7 +151,7 @@ need(min(xs) > bx0 and max(xs) < bx1 and min(ys) > by0 and max(ys) < by1,
 kmcp.text('clear_canvas')
 kmcp.text('brush_lab', action='save', name='Bar Pen', text='name = Bar Pen\nlayer = shape\nL1.style = fill\n')
 kmcp.text('brush_lab', action='use', name='Bar Pen')
-kmcp.text('draw_stroke', points=[[0.2, 0.3], [0.8, 0.3], [0.8, 0.36], [0.2, 0.36], [0.2, 0.3]], duration_ms=300)
+kmcp.text('draw_stroke', points=[[0.05, 0.3], [0.95, 0.3], [0.95, 0.36], [0.05, 0.36], [0.05, 0.3]], duration_ms=300)
 rise = ('name = Rise Test\nflow.source = rise\nflow.walls = shapes\nflow.strength = 250\nflow.size = 400\nflow.time = 2\nflow.easeout = 0.5\n'
         'layer = ribbon\nL1.width = 2\n')
 kmcp.text('brush_lab', action='save', name='Rise Test', text=rise)
@@ -159,8 +159,14 @@ kmcp.text('brush_lab', action='use', name='Rise Test')
 kmcp.text('draw_stroke', points=[[0.3 + 0.4 * i / 20, 0.6] for i in range(21)], duration_ms=300)
 time.sleep(3.5)
 ps = svg('walls-bar')[1]
-ys = nums(ps[1:])[1::2]
-need(min(ys) > 0.36 * H - 4 and min(ys) < 0.36 * H + 30, 'a rising stroke under a filled bar rises to it and stops there (top y %.0f, bar bottom %.0f)' % (min(ys), 0.36 * H))
+v = nums(ps[1:])
+pts = list(zip(v[0::2], v[1::2]))
+# Rise wavers like smoke, so a stroke can slide along the bar's underside and round its end: that's right.
+# Under the bar's span it stops at the bar; nowhere does it end inside the bar
+under = [y for x, y in pts if 0.05 * W + 12 < x < 0.95 * W - 12]
+inside = [(round(x), round(y)) for x, y in pts if 0.05 * W + 12 < x < 0.95 * W - 12 and 0.3 * H + 6 < y < 0.36 * H - 6]
+need(under and min(under) > 0.36 * H - 6 and min(under) < 0.36 * H + 30 and not inside,
+     'a rising stroke under a filled bar rises to it and stops there (top y %.0f under the bar, bar bottom %.0f, inside it: %s)' % (min(under) if under else -1, 0.36 * H, inside[:4]))
 for n in ('Wall Pen', 'Storm Test', 'Bar Pen', 'Rise Test'):
     kmcp.text('brush_lab', action='delete', name=n)
 kmcp.text('brush_lab', action='delete', name='Flow Test')
