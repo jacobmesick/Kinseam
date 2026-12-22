@@ -73,6 +73,89 @@ public final class AlcFlow {
         public AlcFluid fluid;
         /** Canvas fluid: Curl, Thickness (the shared fluid takes the newest stroke's), Stir */
         public float curl = 40, thickness = 20, stir = 100;
+        /** Push, 0..2: how hard moving walls shove the stroke (0: they only keep it out) */
+        public float push = 1;
+        /**
+         * Motion's carry: the stroke is drawn moved by this (null: where it is). Walls, the canvas
+         * edge and the canvas fluid are where it is drawn, so they are asked there.
+         */
+        public java.awt.geom.AffineTransform carry;
+        /** Gap, px: how far the ink keeps from walls and the canvas edge (negative: it overlaps them) */
+        public float gap;
+        /** half the ink's width, px: the gap is from the ink's outer edge, not its middle line */
+        public float inkHalf;
+    }
+
+    /** how far a stroke's middle line keeps from walls: Gap plus half its ink */
+    static float margin(Params p) {
+        return p.gap + p.inkHalf;
+    }
+
+    /** ... and from the canvas edge (never more than nearly half the canvas) */
+    static float edgeMargin(Params p) {
+        return Math.min(margin(p), Math.max(0, Math.min(p.w, p.h) / 2 - 1));
+    }
+
+    /** Motion's carry and its inverse for one advance (no carry, or one that can't be undone: none) */
+    private static final class Carry {
+        final java.awt.geom.AffineTransform to, back;
+
+        Carry(java.awt.geom.AffineTransform t) {
+            java.awt.geom.AffineTransform b = null;
+            if (t != null && !t.isIdentity()) {
+                try {
+                    b = t.createInverse();
+                } catch (java.awt.geom.NoninvertibleTransformException e) {
+                    b = null;
+                }
+            }
+            to = b == null ? null : t;
+            back = b;
+        }
+
+        /** where (x, y) is drawn */
+        void drawn(float x, float y, float[] out) {
+            if (to == null) {
+                out[0] = x;
+                out[1] = y;
+            } else {
+                out[0] = (float) (to.getScaleX() * x + to.getShearX() * y + to.getTranslateX());
+                out[1] = (float) (to.getShearY() * x + to.getScaleY() * y + to.getTranslateY());
+            }
+        }
+
+        /** the stroke's own place for a drawn place */
+        void own(float x, float y, float[] out) {
+            if (back == null) {
+                out[0] = x;
+                out[1] = y;
+            } else {
+                out[0] = (float) (back.getScaleX() * x + back.getShearX() * y + back.getTranslateX());
+                out[1] = (float) (back.getShearY() * x + back.getScaleY() * y + back.getTranslateY());
+            }
+        }
+
+        /** a drawn direction or velocity in the stroke's own terms */
+        void ownVector(float x, float y, float[] out) {
+            if (back == null) {
+                out[0] = x;
+                out[1] = y;
+            } else {
+                out[0] = (float) (back.getScaleX() * x + back.getShearX() * y);
+                out[1] = (float) (back.getShearY() * x + back.getScaleY() * y);
+            }
+        }
+
+        /** a velocity in the stroke's own terms, as drawn */
+        void drawnVector(float x, float y, float[] out) {
+            if (to == null) {
+                out[0] = x;
+                out[1] = y;
+            } else {
+                out[0] = (float) (to.getScaleX() * x + to.getShearX() * y);
+                out[1] = (float) (to.getShearY() * x + to.getScaleY() * y);
+            }
+        }
     }
 
     /** 1 at full strength, easing smoothly to 0 over Ease out after Flow time; 0 once stopped */
@@ -256,11 +339,15 @@ public final class AlcFlow {
         boolean wander = !(p.source == FLUID && p.edge);
         boolean walls = p.walls != null && !p.walls.empty();
         float half = walls ? p.walls.cell * 0.5f : 0;
-        float[] nrm = new float[2];
+        float[] nrm = new float[2], pt = new float[2], wv = new float[2];
+        Carry cy = new Carry(p.carry);
+        float mg = margin(p), em = edgeMargin(p);
+        boolean pushing = walls && p.push > 0 && p.walls.moving();
         if (walls && s.wallHeld == null) {
             s.wallHeld = new boolean[s.n];
             for (int i = 0; i < s.n; i++) {
-                s.wallHeld[i] = p.walls.distance(s.bx[i] + s.dx[i], s.by[i] + s.dy[i]) >= 0;
+                cy.drawn(s.bx[i] + s.dx[i], s.by[i] + s.dy[i], pt);
+                s.wallHeld[i] = p.walls.distance(pt[0], pt[1]) >= 0;
             }
         }
         float bounce = Math.max(0, Math.min(100, p.bounce)) / 100f;
@@ -277,7 +364,14 @@ public final class AlcFlow {
             }
             for (int j = 0; j < m; j++) {
                 int i = s.samples[j];
-                velocity(p, s.bx[i] + s.dx[i], s.by[i] + s.dy[i], t, v);
+                if (cy.to != null && p.source == FLUID) {
+                    // the canvas fluid is where the stroke is drawn
+                    cy.drawn(s.bx[i] + s.dx[i], s.by[i] + s.dy[i], pt);
+                    velocity(p, pt[0], pt[1], t, v);
+                    cy.ownVector(v[0], v[1], v);
+                } else {
+                    velocity(p, s.bx[i] + s.dx[i], s.by[i] + s.dy[i], t, v);
+                }
                 su[j] = v[0] * e;
                 sv[j] = v[1] * e;
             }
@@ -303,60 +397,7 @@ public final class AlcFlow {
                 s.ky[i] *= fade;
                 float ox = s.bx[i] + s.dx[i], oy = s.by[i] + s.dy[i];
                 float x = ox + u * dt, y = oy + w * dt;
-                if (walls) {
-                    // no tunnelling: at most half a cell a step
-                    float mx = x - ox, my = y - oy;
-                    double ml = Math.hypot(mx, my);
-                    if (ml > half) {
-                        x = ox + (float) (mx * half / ml);
-                        y = oy + (float) (my * half / ml);
-                    }
-                    float d = p.walls.distance(x, y);
-                    if (s.wallHeld[i]) {
-                        if (d < 0) {
-                            // into a wall: put it back on the near side, keep the motion along the wall,
-                            // and turn the motion into it back by Bounce (0 slides, 100 bounces straight back)
-                            p.walls.normal(x, y, nrm);
-                            x -= nrm[0] * d;
-                            y -= nrm[1] * d;
-                            float vn = u * nrm[0] + w * nrm[1];
-                            float kn = s.kx[i] * nrm[0] + s.ky[i] * nrm[1];
-                            if (kn < 0) {
-                                s.kx[i] -= kn * nrm[0];
-                                s.ky[i] -= kn * nrm[1];
-                            }
-                            if (vn < 0) {
-                                s.kx[i] += nrm[0] * -vn * (1 + bounce) * bounce;
-                                s.ky[i] += nrm[1] * -vn * (1 + bounce) * bounce;
-                            }
-                        }
-                    } else if (d > 0) {
-                        s.wallHeld[i] = true;   // drawn on top of a wall: free until it has left it, then held
-                    }
-                }
-                if (p.edge) {
-                    if (s.held[i]) {
-                        // the canvas edge is a wall: the motion into it is turned back by Bounce
-                        if (x < 0) {
-                            x = -x * bounce;
-                            s.kx[i] = Math.abs(u) * (1 + bounce) * bounce;
-                        } else if (x > p.w) {
-                            x = p.w - (x - p.w) * bounce;
-                            s.kx[i] = -Math.abs(u) * (1 + bounce) * bounce;
-                        }
-                        if (y < 0) {
-                            y = -y * bounce;
-                            s.ky[i] = Math.abs(w) * (1 + bounce) * bounce;
-                        } else if (y > p.h) {
-                            y = p.h - (y - p.h) * bounce;
-                            s.ky[i] = -Math.abs(w) * (1 + bounce) * bounce;
-                        }
-                        x = Math.max(0, Math.min(p.w, x));
-                        y = Math.max(0, Math.min(p.h, y));
-                    } else if (inside(p, x, y)) {
-                        s.held[i] = true;   // drawn off the canvas: free until it comes on, then held
-                    }
-                }
+                // the wander limit holds the flow's own motion; walls and the edge (below) have the last word
                 float ndx = x - s.bx[i], ndy = y - s.by[i];
                 if (wander && !(walls && p.walls.enclosed(s.bx[i], s.by[i]))) {   // in a container the walls are the limit
                     // it can't wander off: no further than 1.5 swirls from where it was drawn. A soft limit:
@@ -375,19 +416,127 @@ public final class AlcFlow {
                         ndx = s.dx[i] + mx;
                         ndy = s.dy[i] + my;
                         d = Math.hypot(ndx, ndy);
-                        if (d > limit) {
-                            ndx *= limit / d;
-                            ndy *= limit / d;
+                        // a wall may have pushed it further: the flow just can't take it further still
+                        double cap = Math.max(limit, Math.hypot(s.dx[i], s.dy[i]));
+                        if (d > cap) {
+                            ndx *= cap / d;
+                            ndy *= cap / d;
                         }
                     }
+                    x = s.bx[i] + ndx;
+                    y = s.by[i] + ndy;
                 }
+                if (walls) {
+                    // no tunnelling: at most half a cell a step
+                    float mx = x - ox, my = y - oy;
+                    double ml = Math.hypot(mx, my);
+                    if (ml > half) {
+                        x = ox + (float) (mx * half / ml);
+                        y = oy + (float) (my * half / ml);
+                    }
+                    cy.drawn(x, y, pt);
+                    float wx = pt[0], wy = pt[1];
+                    float d = p.walls.distance(wx, wy);
+                    if (s.wallHeld[i]) {
+                        if (d < mg) {
+                            // into a wall (or nearer than Gap): put it back on the near side, keep the motion
+                            // along the wall, and turn the motion into it back by Bounce (0 slides, 100
+                            // bounces straight back). All where it is drawn, then back to its own place
+                            p.walls.normal(wx, wy, nrm);
+                            if (pushing) {
+                                p.walls.velocity(wx, wy, wv);
+                            }
+                            cy.own(wx + nrm[0] * (mg - d), wy + nrm[1] * (mg - d), pt);
+                            x = pt[0];
+                            y = pt[1];
+                            if (cy.back != null) {
+                                cy.ownVector(nrm[0], nrm[1], nrm);
+                                float nl = (float) Math.hypot(nrm[0], nrm[1]);
+                                if (nl > 1e-6f) {
+                                    nrm[0] /= nl;
+                                    nrm[1] /= nl;
+                                }
+                            }
+                            float vn = u * nrm[0] + w * nrm[1];
+                            float kn = s.kx[i] * nrm[0] + s.ky[i] * nrm[1];
+                            if (kn < 0) {
+                                s.kx[i] -= kn * nrm[0];
+                                s.ky[i] -= kn * nrm[1];
+                            }
+                            if (vn < 0) {
+                                s.kx[i] += nrm[0] * -vn * (1 + bounce) * bounce;
+                                s.ky[i] += nrm[1] * -vn * (1 + bounce) * bounce;
+                            }
+                            if (pushing) {
+                                // a moving wall shoves it: it goes off at least as fast as the wall's face
+                                // comes on (times Push), and the push fades like a bounce
+                                cy.ownVector(wv[0] * p.push, wv[1] * p.push, wv);
+                                float want = wv[0] * nrm[0] + wv[1] * nrm[1];
+                                float have = s.kx[i] * nrm[0] + s.ky[i] * nrm[1];
+                                if (want > have) {
+                                    s.kx[i] += (want - have) * nrm[0];
+                                    s.ky[i] += (want - have) * nrm[1];
+                                }
+                            }
+                        }
+                    } else if (d > 0) {
+                        s.wallHeld[i] = true;   // drawn on top of a wall: free until it has left it, then held
+                    }
+                }
+                if (p.edge) {
+                    cy.drawn(x, y, pt);
+                    float ex = pt[0], ey = pt[1];
+                    if (s.held[i]) {
+                        // the canvas edge (less Gap) is a wall: the motion into it is turned back by Bounce,
+                        // where it is drawn
+                        float lo = em, hx = p.w - em, hy = p.h - em;
+                        if (ex < lo || ex > hx || ey < lo || ey > hy) {
+                            cy.drawnVector(u, w, wv);
+                            float ku = Float.NaN, kw = Float.NaN;
+                            if (ex < lo) {
+                                ex = lo + (lo - ex) * bounce;
+                                ku = Math.abs(wv[0]) * (1 + bounce) * bounce;
+                            } else if (ex > hx) {
+                                ex = hx - (ex - hx) * bounce;
+                                ku = -Math.abs(wv[0]) * (1 + bounce) * bounce;
+                            }
+                            if (ey < lo) {
+                                ey = lo + (lo - ey) * bounce;
+                                kw = Math.abs(wv[1]) * (1 + bounce) * bounce;
+                            } else if (ey > hy) {
+                                ey = hy - (ey - hy) * bounce;
+                                kw = -Math.abs(wv[1]) * (1 + bounce) * bounce;
+                            }
+                            ex = Math.max(lo, Math.min(hx, ex));
+                            ey = Math.max(lo, Math.min(hy, ey));
+                            cy.own(ex, ey, pt);
+                            x = pt[0];
+                            y = pt[1];
+                            // the kick, set where it is drawn on the side that hit, back in its own terms
+                            cy.drawnVector(s.kx[i], s.ky[i], wv);
+                            if (!Float.isNaN(ku)) {
+                                wv[0] = ku;
+                            }
+                            if (!Float.isNaN(kw)) {
+                                wv[1] = kw;
+                            }
+                            cy.ownVector(wv[0], wv[1], wv);
+                            s.kx[i] = wv[0];
+                            s.ky[i] = wv[1];
+                        }
+                    } else if (inside(p, ex, ey)) {
+                        s.held[i] = true;   // drawn off the canvas: free until it comes on, then held
+                    }
+                }
+                ndx = x - s.bx[i];
+                ndy = y - s.by[i];
                 if (ndx != s.dx[i] || ndy != s.dy[i]) {
                     moved = true;
                 }
                 s.dx[i] = ndx;
                 s.dy[i] = ndy;
             }
-            thread(s, p, walls, nrm);
+            thread(s, p, walls, nrm, cy, mg, em);
             s.ms += STEP_MS;
         }
         if (ease(s.ms / 1000, p.flowTime, p.easeOut) <= 0) {
@@ -402,7 +551,7 @@ public final class AlcFlow {
      * so the line stretches and curls but never jumps a long straight gap, which could cut across
      * a wall. Points pulled into a wall are put back out of it.
      */
-    private static void thread(State s, Params p, boolean walls, float[] nrm) {
+    private static void thread(State s, Params p, boolean walls, float[] nrm, Carry cy, float mg, float em) {
         for (int pass = 0; pass < THREAD_PASSES; pass++) {
             for (int i = 1; i < s.n; i++) {
                 float ax = s.bx[i - 1] + s.dx[i - 1], ay = s.by[i - 1] + s.dy[i - 1];
@@ -428,22 +577,31 @@ public final class AlcFlow {
         if (!walls && !p.edge) {
             return;
         }
+        float[] pt = new float[2];
         for (int i = 0; i < s.n; i++) {
-            float x = s.bx[i] + s.dx[i], y = s.by[i] + s.dy[i];
+            cy.drawn(s.bx[i] + s.dx[i], s.by[i] + s.dy[i], pt);
+            float x = pt[0], y = pt[1];
+            boolean moved = false;
             if (walls && s.wallHeld[i]) {
                 float d = p.walls.distance(x, y);
-                if (d < 0) {
+                if (d < mg) {
                     p.walls.normal(x, y, nrm);
-                    x -= nrm[0] * d;
-                    y -= nrm[1] * d;
+                    x += nrm[0] * (mg - d);
+                    y += nrm[1] * (mg - d);
+                    moved = true;
                 }
             }
             if (p.edge && s.held[i]) {
-                x = Math.max(0, Math.min(p.w, x));
-                y = Math.max(0, Math.min(p.h, y));
+                float cx = Math.max(em, Math.min(p.w - em, x)), cyy = Math.max(em, Math.min(p.h - em, y));
+                moved |= cx != x || cyy != y;
+                x = cx;
+                y = cyy;
             }
-            s.dx[i] = x - s.bx[i];
-            s.dy[i] = y - s.by[i];
+            if (moved) {
+                cy.own(x, y, pt);
+                s.dx[i] = pt[0] - s.bx[i];
+                s.dy[i] = pt[1] - s.by[i];
+            }
         }
     }
 

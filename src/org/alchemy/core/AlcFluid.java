@@ -65,6 +65,8 @@ public final class AlcFluid {
     private final int sw;
     /** Walls: Shapes - wall cells, by the fluid's own index (null: none) */
     private boolean[] solidCells;
+    /** the walls' velocity in their cells (moving walls, times Push), px/s; null: still */
+    private float[] solidU, solidV;
     private float[] u, v, u0, v0;
     private final float[] fu, fv, p, div, w;
     private final float width, height;
@@ -155,50 +157,79 @@ public final class AlcFluid {
         }
     }
 
-    /**
-     * The walls (Bridson ch. 5): wall cells are solid, nothing flows into or out of them. A map
-     * of another size (the canvas or the quality changed) is ignored. null: no walls.
-     */
+    /** still walls (or walls whose motion doesn't push) */
     public void setWalls(AlcWalls w) {
+        setWalls(w, 1);
+    }
+
+    /**
+     * The walls (Bridson ch. 5): wall cells are solid, nothing flows into or out of them faster
+     * than the wall itself moves. Moving walls (Bridson ch. 15's moving solids) carry their own
+     * velocity, times push (Push 0..2): the water by a wall's face moves with it, and the pressure
+     * solve spreads that, so a moving rock leaves a wake and a swelling box squeezes its water. A
+     * map of another size (the canvas or the quality changed) is ignored. null: no walls.
+     */
+    public void setWalls(AlcWalls w, float push) {
         if (w == null || w.empty() || w.nx != nx || w.ny != ny) {
             solidCells = null;
+            solidU = null;
+            solidV = null;
             return;
         }
         boolean[] src = w.cells(), dst = new boolean[u.length];
+        float[] wu = w.cellU(), wv = w.cellV();
+        boolean moving = w.moving() && push > 0;
+        float[] du = moving ? new float[u.length] : null, dv = moving ? new float[u.length] : null;
         for (int j = 1; j <= ny; j++) {
             for (int i = 1; i <= nx; i++) {
-                dst[ix(i, j)] = src[(i - 1) + nx * (j - 1)];
+                int s = (i - 1) + nx * (j - 1), c = ix(i, j);
+                dst[c] = src[s];
+                if (moving) {
+                    du[c] = wu[s] * push;
+                    dv[c] = wv[s] * push;
+                }
             }
         }
         solidCells = dst;
+        solidU = du;
+        solidV = dv;
         zeroSolid();
     }
 
-    /** wall cells hold no motion, and the fluid next to a wall doesn't flow into it */
+    /** wall cells move with the wall (still: not at all), and the fluid next to a wall doesn't flow into it faster than it moves */
     private void zeroSolid() {
         boolean[] sc = solidCells;
         if (sc == null) {
             return;
         }
+        float[] su = solidU, sv = solidV;
         for (int j = 1; j <= ny; j++) {
             for (int i = 1; i <= nx; i++) {
                 int c = ix(i, j);
                 if (sc[c]) {
-                    u[c] = 0;
-                    v[c] = 0;
+                    u[c] = su == null ? 0 : su[c];
+                    v[c] = sv == null ? 0 : sv[c];
                     continue;
                 }
-                if (sc[c + 1] && u[c] > 0 || sc[c - 1] && u[c] < 0) {
-                    u[c] = 0;
+                float r = su == null ? 0 : su[c + 1], l = su == null ? 0 : su[c - 1];
+                float d = sv == null ? 0 : sv[c + sw], t = sv == null ? 0 : sv[c - sw];
+                if (sc[c + 1] && u[c] > r) {
+                    u[c] = r;
                 }
-                if (sc[c + sw] && v[c] > 0 || sc[c - sw] && v[c] < 0) {
-                    v[c] = 0;
+                if (sc[c - 1] && u[c] < l) {
+                    u[c] = l;
+                }
+                if (sc[c + sw] && v[c] > d) {
+                    v[c] = d;
+                }
+                if (sc[c - sw] && v[c] < t) {
+                    v[c] = t;
                 }
             }
         }
     }
 
-    /** the fastest motion in a wall cell (for tests: 0) */
+    /** the fastest motion in a wall cell (for tests: 0 for still walls) */
     public float solidSpeed() {
         boolean[] sc = solidCells;
         float m = 0;

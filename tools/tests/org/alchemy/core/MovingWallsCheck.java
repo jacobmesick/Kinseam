@@ -30,6 +30,186 @@ public class MovingWallsCheck {
         }
     }
 
+    static final double STEP = AlcFluid.STEP_MS / 1000;
+
+    /** a rock (a filled circle r 40) at x, built as a moving wall */
+    static void rock(AlcWalls w, float x, boolean fresh) {
+        w.begin();
+        w.fill(new java.awt.geom.Ellipse2D.Float(x - 40, 260, 80, 80));
+        if (fresh) {
+            w.end();
+        } else {
+            w.end(STEP);
+        }
+    }
+
+    static AlcFluid water() {
+        AlcFluid f = new AlcFluid(W, H, 96);
+        f.curl = 0;
+        f.thickness = 0;
+        return f;
+    }
+
+    static void fluid() {
+        // still walls, still water
+        AlcFluid f = water();
+        AlcWalls w = new AlcWalls(W, H, 96);
+        rock(w, 300, true);
+        for (int k = 0; k < 60; k++) {
+            rock(w, 300, false);
+            f.setWalls(w, 1);
+            f.step();
+        }
+        need(f.maxSpeed() < 0.01f, "still walls leave still water still: " + f.maxSpeed());
+
+        // a rock moving right pushes the water ahead and swirls it behind
+        float[] push = new float[2];
+        float[] got = new float[2];
+        for (int run = 0; run < 2; run++) {
+            AlcFluid g = water();
+            AlcWalls r = new AlcWalls(W, H, 96);
+            float x = 300;
+            rock(r, x, true);
+            for (int k = 0; k < 30; k++) {
+                x += 4;
+                rock(r, x, false);
+                g.setWalls(r, run == 0 ? 1 : 0);
+                g.step();
+            }
+            float[] v = new float[2];
+            g.sample(x + 60, 300, v);
+            got[run] = v[0];
+            push[run] = g.vorticity();
+            if (run == 1) {
+                need(g.maxSpeed() < 0.01f, "Push 0: a moving rock pushes nothing: " + g.maxSpeed());
+            }
+        }
+        need(got[0] > 20, "a rock moving right sets the water ahead moving right: " + got[0] + " px/s");
+        need(push[0] > 1, "and leaves a swirl: " + push[0]);
+
+        // a swelling box pushes its water inward
+        AlcFluid b = water();
+        AlcWalls bw = new AlcWalls(W, H, 96);
+        for (int k = 0; k <= 20; k++) {
+            bw.begin();
+            bw.line(new Rectangle2D.Float(300, 200, 360, 240), 2 + k * 1.5f);
+            if (k == 0) {
+                bw.end();
+            } else {
+                bw.end(STEP);
+            }
+            b.setWalls(bw, 1);
+            b.step();
+        }
+        float[] in = new float[2];
+        b.sample(300 + 16 + 10, 320, in);
+        need(in[0] > 5, "a box whose walls swell pushes its water inward from the left wall: " + in[0] + " px/s");
+    }
+
+    static AlcFlow.Params rise(AlcWalls w, float push) {
+        AlcFlow.Params p = new AlcFlow.Params();
+        p.source = AlcFlow.RISE;
+        p.strength = 0;
+        p.size = 400;   // far to wander (1.5 sizes), so the walls are what stop it
+        p.detail = 1;
+        p.flowTime = AlcFlow.NEVER;
+        p.w = W;
+        p.h = H;
+        p.edge = true;
+        p.walls = w;
+        p.push = push;
+        p.seed = 3;
+        return p;
+    }
+
+    static void bar(AlcWalls w, float top, boolean fresh) {
+        w.begin();
+        w.fill(new Rectangle2D.Float(300, top, 360, 30));
+        if (fresh) {
+            w.end();
+        } else {
+            w.end(STEP);
+        }
+    }
+
+    static void strokes() {
+        // a bar moving down 6 px a frame onto points: pushed ahead, never inside it
+        float[] far = new float[2];
+        for (int run = 0; run < 2; run++) {
+            AlcWalls w = new AlcWalls(W, H, 96);
+            float top = 100;
+            bar(w, top, true);
+            float[] xs = {470, 480, 490}, ys = {200, 200, 200};
+            AlcFlow.Params p = rise(w, run == 0 ? 1 : 0);
+            AlcFlow.State s = new AlcFlow.State(xs, ys, 3, p);
+            boolean inside = false;
+            for (int k = 1; k <= 40; k++) {
+                if (k <= 20) {
+                    top += 6;   // 360 px/s for 20 frames, then it stops
+                }
+                bar(w, top, false);
+                AlcFlow.advance(s, p, k * AlcFluid.STEP_MS);
+                float y = s.by[1] + s.dy[1];
+                inside |= y < top + 30 - w.cell / 2;
+            }
+            far[run] = s.by[1] + s.dy[1] - (top + 30);
+            need(!inside, "push " + run + ": a point ahead of an advancing wall never ends inside it");
+            if (run == 0) {
+                need(s.dy[1] > 60, "push 1: it is swept down ahead of the wall: " + s.dy[1] + " px");
+            }
+        }
+        need(far[0] > far[1] + 30, "push 1 throws it on after the wall stops; push 0 only keeps it out: "
+                + far[0] + " vs " + far[1] + " px ahead");
+
+        // Motion's carry: the walls are asked at the place the stroke is drawn
+        AlcWalls w = new AlcWalls(W, H, 96);
+        w.begin();
+        w.fill(new Rectangle2D.Float(100, 100, 800, 40));
+        w.end();
+        AlcFlow.Params p = rise(w, 1);
+        p.strength = 100;
+        p.carry = java.awt.geom.AffineTransform.getTranslateInstance(450, 0);
+        float[] xs = {110, 120, 130}, ys = {300, 300, 300};
+        AlcFlow.State s = new AlcFlow.State(xs, ys, 3, p);
+        // (measured once it has stopped, before its waver slides it along the wall and round the end)
+        AlcFlow.advance(s, p, 2600);
+        float y = s.by[1] + s.dy[1];
+        need(y > 140 - 2 && y < 140 + 15, "a carried stroke rises to the wall at its drawn place and stops under it: y " + y);
+    }
+
+    static void gap() {
+        AlcWalls w = new AlcWalls(W, H, 96);
+        w.begin();
+        w.fill(new Rectangle2D.Float(300, 100, 360, 40));
+        w.end();
+        float[] stop = new float[3];
+        float[][] gi = {{20, 5}, {0, 0}, {-5, 5}};
+        for (int k = 0; k < 3; k++) {
+            AlcFlow.Params p = rise(w, 1);
+            p.strength = 100;
+            p.gap = gi[k][0];
+            p.inkHalf = gi[k][1];
+            float[] xs = {470, 480, 490}, ys = {300, 300, 300};
+            AlcFlow.State s = new AlcFlow.State(xs, ys, 3, p);
+            AlcFlow.advance(s, p, 1800);
+            stop[k] = s.by[1] + s.dy[1] - 140;
+        }
+        need(Math.abs(stop[0] - 25) <= w.cell / 2, "gap 20 + ink 5: it stops 25 px from the wall: " + stop[0]);
+        need(Math.abs(stop[1]) <= w.cell / 2, "gap 0, no ink: it stops at the wall: " + stop[1]);
+        need(Math.abs(stop[2]) <= w.cell / 2, "gap -5 + ink 5: the ink's edge overlaps by its half width, the line sits on the wall: " + stop[2]);
+
+        // the canvas edge too
+        AlcFlow.Params p = rise(null, 1);
+        p.strength = 100;
+        p.gap = 20;
+        p.inkHalf = 5;
+        float[] xs = {470, 480, 490}, ys = {300, 300, 300};
+        AlcFlow.State s = new AlcFlow.State(xs, ys, 3, p);
+        AlcFlow.advance(s, p, 6000);
+        float y = s.by[1] + s.dy[1];
+        need(Math.abs(y - 25) < 1, "gap 20 + ink 5 keeps it 25 px inside the canvas edge: y " + y);
+    }
+
     public static void main(String[] a) {
         // ---- still walls read no speed
         AlcWalls w = new AlcWalls(W, H, 96);
@@ -82,6 +262,10 @@ public class MovingWallsCheck {
         // ---- end() after a moving build: fresh, no speed
         rect(w, 408, 250, 100, 80, true);
         need(!w.moving() && w.speed(515, 290) == 0, "end() reads as a fresh map");
+
+        fluid();
+        strokes();
+        gap();
 
         if (fails > 0) {
             System.out.println("MOVINGWALLS FAILED: " + fails);

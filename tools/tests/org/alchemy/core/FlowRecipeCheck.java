@@ -46,6 +46,15 @@ public class FlowRecipeCheck {
             AlcRecipe rw = AlcRecipe.parse("name = W\nflow.source = rise\nflow.walls = " + wl + "\n");
             need(wl.equals(rw.walls) && AlcRecipe.parse(rw.write()).walls.equals(wl), "flow.walls = " + wl + " reads and writes back");
         }
+        // moving walls: Push and Gap
+        AlcRecipe pg = AlcRecipe.parse("name = P\nflow.source = fluid\nflow.walls = both\nflow.push = 150\nflow.gap = -12\n");
+        need(pg.get("flow.push") == 150 && pg.get("flow.gap") == -12, "flow.push and flow.gap read (Gap can be negative)");
+        need(AlcRecipe.parse(pg.write()).write().equals(pg.write()), "and write back");
+        need(fresh.get("flow.push") == 100 && fresh.get("flow.gap") == 0, "defaults: Push 100%, Gap 0");
+        need(AlcRecipe.range("flow.push").max == 200 && AlcRecipe.range("flow.gap").min == -20 && AlcRecipe.range("flow.gap").max == 100,
+                "Push 0..200, Gap -20..100");
+        AlcRecipe nd = AlcRecipe.parse("name = N\n");
+        need(nd.write().indexOf("flow.push") < 0 && nd.write().indexOf("flow.gap") < 0, "a brush without flow writes no Push or Gap");
         AlcRecipe bad = AlcRecipe.parse("name = B\nflow.source = lava\nflow.walls = moat\n");
         need("off".equals(bad.flowSource) && "edge".equals(bad.walls), "unknown sources and walls fall back");
 
