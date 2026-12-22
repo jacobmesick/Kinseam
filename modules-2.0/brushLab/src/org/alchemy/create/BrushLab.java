@@ -122,6 +122,12 @@ public class BrushLab extends AlcModule implements AlcConstants {
         }
         /** a tablet pen touched down and hasn't reported its pressure yet: the points so far hold -1 */
         boolean waiting;
+        /** Flow (the recipe's flow.source): set when the pen lifts; null while drawing or with no flow */
+        AlcFlow.State flow;
+        AlcFlow.Params flowParams;
+        long liftedAt;
+        /** the flow moved it and it hasn't been laid out since (a frame over budget skips the layout) */
+        boolean flowDirty;
         float[] xs = new float[64], ys = new float[64], ps = new float[64], sp = new float[64], tilt = new float[64], ts = new float[64];
         int n;
         float speed;
@@ -811,6 +817,7 @@ public class BrushLab extends AlcModule implements AlcConstants {
         if (s.fill == LOOP) {
             s.region = AlcAreaFill.loop(s.xs, s.ys, s.n, MIN_LOOP);
         }
+        startFlow(s);
         layout(s, AlcTime.ms());
         if (s.fill == LOOP && s.region != null) {
             // the line drawn so far was the outline: gone (Outline off) or on top of the fill
@@ -835,6 +842,49 @@ public class BrushLab extends AlcModule implements AlcConstants {
     }
 
     // ---------------------------------------------------------------- motion
+
+    /**
+     * The pen lifted: a stroke with a Flow starts drifting (AlcFlow). Its settings are read now, through
+     * any pen wires; a Live wire on Strength keeps working as it flows. Fills don't flow (yet): a
+     * flowing outline would leave its fill behind.
+     */
+    private void startFlow(Stroke s) {
+        AlcRecipe r = s.recipe;
+        int src = AlcRecipe.indexOf(AlcFlow.SOURCES, r.flowSource);
+        if (src <= 0 || s.region != null || s.n < 2) {
+            return;
+        }
+        long now = AlcTime.ms();
+        int mid = s.n / 2;
+        AlcFlow.Params p = new AlcFlow.Params();
+        p.source = src;
+        p.strength = s.value("flow.strength", mid, 0, 0.5f, now);
+        p.size = s.value("flow.size", mid, 0, 0.5f, now);
+        p.detail = s.value("flow.detail", mid, 0, 0.5f, now);
+        p.change = s.value("flow.change", mid, 0, 0.5f, now);
+        p.flowTime = s.value("flow.time", mid, 0, 0.5f, now);
+        p.easeOut = s.value("flow.easeout", mid, 0, 0.5f, now);
+        p.bounce = s.value("flow.bounce", mid, 0, 0.5f, now);
+        p.edge = "edge".equals(r.walls);
+        p.w = canvas.getWidth();
+        p.h = canvas.getHeight();
+        p.seed = s.seed;
+        float cx = 0, cy = 0;
+        for (int i = 0; i < s.n; i++) {
+            cx += s.xs[i];
+            cy += s.ys[i];
+        }
+        p.cx = cx / s.n;
+        p.cy = cy / s.n;
+        s.flowParams = p;
+        s.flow = new AlcFlow.State(s.xs, s.ys, s.n, p);
+        s.liftedAt = now;
+    }
+
+    /** a Flow still moving this stroke (or moved it since its last layout) */
+    private static boolean flowing(Stroke s) {
+        return s.flow != null && (!s.flow.done || s.flowDirty);
+    }
 
     private void animate() {
         long now = AlcTime.ms();
@@ -883,12 +933,24 @@ public class BrushLab extends AlcModule implements AlcConstants {
                     }
                 }
             }
+            if (s.flow != null && s != drawing) {
+                if (!s.flow.done) {
+                    if (!s.recipe.wiresFor("flow.strength").isEmpty()) {
+                        s.flowParams.strength = s.value("flow.strength", s.n / 2, 0, 0.5f, now);   // a Live wire: it surges with the music
+                    }
+                    if (AlcFlow.advance(s.flow, s.flowParams, now - s.liftedAt)) {
+                        s.flowDirty = true;
+                    }
+                }
+                moves |= s.flowDirty;
+            }
             if (!moves || s == drawing) {
                 continue;
             }
             if (budget <= 0) {
                 continue;   // too much this frame: it keeps last frame's shape
             }
+            s.flowDirty = false;
             layout(s, now);
             budget -= s.cost;
             any = true;
@@ -996,9 +1058,11 @@ public class BrushLab extends AlcModule implements AlcConstants {
         float wl = s.value("path.wavelength", n / 2, 0, 0.5f, now);
         float taper = s.value("path.taper", n / 2, 0, 0.5f, now);
         float[][] p = AlcLab.modifyPath(s.xs, s.ys, n, smooth, jit, wav, wl, s.seed);
-        float[] px = p[0], py = p[1];
-        float[] arc = AlcLab.arc(px, py, n);
-        float total = arc[n - 1];
+        float[] px0 = p[0], py0 = p[1];
+        float[] arc0 = AlcLab.arc(px0, py0, n);
+        // Flow: the path moved by the flow (each layer takes its Follow share of it)
+        AlcFlow.State fl = s.flow != null && s.flow.dx.length == n ? s.flow : null;
+        float[] pxf = null, pyf = null, arcf = null;
         int cost = 0;
         for (int li = 0; li < r.layers.length; li++) {
             AlcRecipe.Layer l = r.layers[li];
@@ -1006,6 +1070,35 @@ public class BrushLab extends AlcModule implements AlcConstants {
                 continue;   // switched off (the Lab's light bulb): draws nothing
             }
             String pre = "L" + (li + 1) + ".";
+            float follow = fl == null ? 0 : Math.max(0, Math.min(1, s.value(pre + "follow", n / 2, 0, 0.5f, now) / 100f));
+            final float[] px, py, arc;
+            if (follow <= 0) {
+                px = px0;
+                py = py0;
+                arc = arc0;
+            } else if (follow >= 1) {
+                if (pxf == null) {
+                    pxf = new float[n];
+                    pyf = new float[n];
+                    for (int i = 0; i < n; i++) {
+                        pxf[i] = px0[i] + fl.dx[i];
+                        pyf[i] = py0[i] + fl.dy[i];
+                    }
+                    arcf = AlcLab.arc(pxf, pyf, n);
+                }
+                px = pxf;
+                py = pyf;
+                arc = arcf;
+            } else {
+                px = new float[n];
+                py = new float[n];
+                for (int i = 0; i < n; i++) {
+                    px[i] = px0[i] + fl.dx[i] * follow;
+                    py[i] = py0[i] + fl.dy[i] * follow;
+                }
+                arc = AlcLab.arc(px, py, n);
+            }
+            float total = arc[n - 1];
             List<Color> gs = s.stops.get(li);
             float gst = gradStart(s, pre, s.n / 2, 0, 0.5f, now);   // Gradient start, hold then blend
             s.gst = gst;

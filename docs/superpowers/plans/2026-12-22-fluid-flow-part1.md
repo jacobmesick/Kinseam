@@ -38,6 +38,9 @@ each layer's share of the offset to the path before laying marks. The Lab window
    gust dies away" has nothing to act on. Thickness arrives with the canvas fluid (part 2).
 2. Flow time is 0..60 s with 60 meaning Never (a slider can't hold infinity); the tip says so.
 3. Fill strokes (Loop, Tap) don't flow in part 1: a flowing outline would leave its fill behind.
+5. Walls hold the stroke's middle line (its path points); a mark's own width can reach half
+   its width past the wall. Holding every mark's outline would mean testing each mark's shape
+   every step, many times the cost, for a few pixels.
 4. Velocity is sampled every few points (spacing set by the finest swirl) and interpolated in
    between: points are 2 px apart, far finer than any swirl, and this keeps the cost down.
 
