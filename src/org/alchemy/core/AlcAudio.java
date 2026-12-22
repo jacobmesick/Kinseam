@@ -587,6 +587,7 @@ public final class AlcAudio {
         if (count == 0) {
             return;
         }
+        AlcReplay.sound(samples, count, now);   // Kinseam: the replay buffer keeps what the brushes hear
         AlcAudioBands.Band bb = BANDS.bands[AlcAudioBands.BASS], kb = BANDS.bands[AlcAudioBands.KICK];
         // Bass and Kick: each a band-pass (high-pass at lo, low-pass at hi); Highs: high-pass at lo
         float lpA = (float) (1 - Math.exp(-2 * Math.PI * bb.hi / RATE));

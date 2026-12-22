@@ -202,10 +202,15 @@ public class AlcToolBarSubSection {
      * @param comp  The component to add
      */
     public void add(Component comp) {
-        // Kinseam: a brush's music settings live in the Audio panel (This Brush) - here they
-        // stay hidden (MIDI, presets and songs still use them) and one button opens that panel
-        if (isAudioControl(comp)) {
-            comp.setVisible(false);
+        // Kinseam: the shared Music settings live in the Audio panel (This Brush) - here they
+        // stay hidden (MIDI, presets and songs still use them) and one button opens that panel.
+        // A brush's own music controls (Mic Shapes' Volume...) stay here too: the Audio panel
+        // shows copies that follow them.
+        boolean shared = isSharedMusic(comp);
+        if (shared || isAudioControl(comp)) {
+            if (shared) {
+                comp.setVisible(false);
+            }
             if (!audioButtonAdded) {
                 audioButtonAdded = true;
                 AlcSubButton open = new AlcSubButton("Music settings...", null);
@@ -233,9 +238,13 @@ public class AlcToolBarSubSection {
 
     private boolean audioButtonAdded;
 
+    private static boolean isSharedMusic(Component comp) {
+        return comp instanceof javax.swing.JComponent
+                && Boolean.TRUE.equals(((javax.swing.JComponent) comp).getClientProperty("kinAudio"));
+    }
+
     private boolean isAudioControl(Component comp) {
-        if (comp instanceof javax.swing.JComponent
-                && Boolean.TRUE.equals(((javax.swing.JComponent) comp).getClientProperty("kinAudio"))) {
+        if (isSharedMusic(comp)) {
             return true;
         }
         AlcAudioMap.Entry entry = AlcAudioMap.of(module);

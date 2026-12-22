@@ -10,6 +10,12 @@ SRC=$1; JDK=$2; VERSION=${3:-$(date +%Y.%-m.%-d)}
 P=$(mktemp -d)/payload; mkdir -p "$P"
 cp "$ROOT/dist/Kinseam.jar" "$ROOT/kinseam.ico" "$P/"; mv "$P/kinseam.ico" "$P/Kinseam.ico"
 for d in lib modules shapes textures; do cp -r "$SRC/$d" "$P/"; done
+# ffmpeg.exe for the replay buffer and Render Video (tools/ffmpeg/build-ffmpeg-windows.sh): FFMPEG_EXE=<path>
+if [ -n "${FFMPEG_EXE:-}" ]; then
+  cp "$FFMPEG_EXE" "$P/lib/ffmpeg.exe"
+  sed 's/$/\r/' "$(dirname "$FFMPEG_EXE")/ffmpeg-LICENSE.txt" > "$P/lib/ffmpeg-LICENSE.txt"
+  sed 's/$/\r/' "$ROOT/tools/ffmpeg/ffmpeg-README.txt" > "$P/lib/ffmpeg-README.txt"
+fi
 rsync -a --exclude include --exclude jmods --exclude lib/src.zip "$JDK/" "$P/runtime/"
 cp "$HERE/Start Kinseam.bat" "$P/"
 sed 's/$/\r/' "$ROOT/INSTALL.md" > "$P/INSTALL.txt"

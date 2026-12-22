@@ -39,7 +39,7 @@ import javax.swing.JScrollPane;
 import javax.swing.ListSelectionModel;
 import javax.swing.Timer;
 
-/** Session > Clips...: record drawings, fire them, learn a MIDI pad for each, set Size and Speed */
+/** Session > Gesture Clips...: record drawings, fire them, learn a MIDI pad for each, set Size and Speed */
 final class AlcClipsWindow extends JDialog {
 
     private static AlcClipsWindow window;
@@ -75,7 +75,7 @@ final class AlcClipsWindow extends JDialog {
     }
 
     private AlcClipsWindow() {
-        super(Alchemy.window, "Clips", false);
+        super(Alchemy.window, "Gesture Clips", false);
         final AlcClips cl = AlcClips.get();
         list.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         list.setToolTipText("Double-click a clip to fire it in the middle of the canvas");

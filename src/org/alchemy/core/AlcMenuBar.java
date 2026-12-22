@@ -579,6 +579,49 @@ class AlcMenuBar extends JMenuBar implements AlcConstants {
         });
         renderItem.setup("Render Video...");
         sessionMenu.add(renderItem);
+        // Kinseam: Replay Buffer - keep the last minute of the output and the music; save it as an MP4
+        final AlcCheckBoxMenuItem replayItem = new AlcCheckBoxMenuItem();
+        replayItem.setAction(new AbstractAction() {
+
+            public void actionPerformed(ActionEvent e) {
+                final boolean want = replayItem.getState();
+                AlcReplayUi.setOn(want, new Runnable() {
+
+                    public void run() {
+                        replayItem.setState(AlcReplay.isOn());
+                    }
+                });
+            }
+        });
+        replayItem.setup("Replay Buffer");
+        replayItem.setToolTipText("Keep the last minute of the output and the music, ready to save as a video");
+        AlcReplay.addListener(new Runnable() {
+
+            public void run() {
+                replayItem.setState(AlcReplay.isOn());
+            }
+        });
+        sessionMenu.add(replayItem);
+        AbstractAction saveReplayAction = new AbstractAction() {
+
+            public void actionPerformed(ActionEvent e) {
+                AlcReplayUi.saveNow();
+            }
+        };
+        AlcMenuItem saveReplayItem = new AlcMenuItem(saveReplayAction);
+        int replayMod = KEY_MODIFIER | java.awt.event.InputEvent.SHIFT_MASK;
+        int replayKey = Alchemy.shortcuts.setShortcut(saveReplayItem, KeyEvent.VK_R, "Save Replay", saveReplayAction, replayMod);
+        saveReplayItem.setup("Save Replay");
+        saveReplayItem.setAccelerator(KeyStroke.getKeyStroke(replayKey, replayMod));
+        sessionMenu.add(saveReplayItem);
+        AlcMenuItem saveReplayAsItem = new AlcMenuItem(new AbstractAction() {
+
+            public void actionPerformed(ActionEvent e) {
+                AlcReplayUi.openDialog();
+            }
+        });
+        saveReplayAsItem.setup("Save Replay As...");
+        sessionMenu.add(saveReplayAsItem);
         // Kinseam: Scenes - save the whole look, recall it (morphing over bars) live
         AlcMenuItem scenesItem = new AlcMenuItem(new AbstractAction() {
 
@@ -595,7 +638,7 @@ class AlcMenuBar extends JMenuBar implements AlcConstants {
                 AlcClipsWindow.open();
             }
         });
-        clipsItem.setup("Clips...");
+        clipsItem.setup("Gesture Clips...");
         sessionMenu.add(clipsItem);
         // Kinseam: Echo Brushes - more brushes draw the same gesture
         AlcMenuItem echoesItem = new AlcMenuItem(new AbstractAction() {

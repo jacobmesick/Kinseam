@@ -466,6 +466,12 @@ public final class AlcMidiMap {
                 }
                 continue;
             }
+            if (key.equals(AlcReplayUi.MIDI_KEY)) {
+                if (value > 0 && prev == 0 || id < AlcMidi.CC && value > 0) {
+                    AlcReplayUi.fromMidi();
+                }
+                continue;
+            }
             if (key.startsWith(AlcClips.MIDI_PREFIX) || key.equals(AlcClips.RECORD_KEY)) {
                 if (value > 0 && prev == 0 || id < AlcMidi.CC && value > 0) {
                     if (key.equals(AlcClips.RECORD_KEY)) {

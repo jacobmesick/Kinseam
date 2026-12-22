@@ -228,6 +228,7 @@ public final class AlcFrameClock {
         if (outputOn) {
             AlcSpout.get().clockTick(now);
         }
+        AlcReplay.clockTick(now);   // Kinseam: the replay buffer copies the frame when one is due
         if (log) {
             AlcFrameLog.part("drawing the frame", d1 - d0);
             if (outputOn) {
