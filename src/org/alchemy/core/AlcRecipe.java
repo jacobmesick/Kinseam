@@ -43,6 +43,8 @@ public final class AlcRecipe {
     public static final String[] STAMPS = {"star", "circle", "triangle", "diamond", "spark", "bar", "square"};
     public static final String[] SHAPES = {"straight", "ease in", "ease out", "smooth", "step", "invert"};
     static final String[] PATH_KEYS = {"smooth", "jitter", "wave", "wavelength", "taper"};
+    /** Flow (after the pen lifts the stroke drifts, see AlcFlow): its numbers, as flow.strength and so on */
+    public static final String[] FLOW_KEYS = {"strength", "size", "detail", "change", "time", "easeout", "bounce"};
 
     /** A setting's limits and words */
     public static final class Range {
@@ -94,6 +96,18 @@ public final class AlcRecipe {
         r("grainy", -400, 400, 0, "Grain Y", "Slides the texture down (up if negative) inside the layer, in pixels; "
                 + "the layer stays put. Wire it Live to make the grain drift");
         r("strength", 0, 100, 100, "Strength", "How much the grain shows: 0 none, 100 its dark parts fully clear");
+        r("follow", 0, 100, 100, "Follow", "How much this layer flows with the stroke's Flow, in percent: 0 stays where you drew it, "
+                + "100 flows fully. A ribbon that stays while its dots drift, or the other way round");
+        // Flow: kept by full key (flow.strength is not the grain's Strength)
+        r("flow.strength", 0, 400, 60, "Strength", "How fast the flow moves the stroke, in pixels a second. Wire it Live to the bass and it surges with the music");
+        r("flow.size", 10, 600, 120, "Swirl size", "How big the swirls are, in pixels (a whirlpool's reach). A stroke never drifts more than 1.5 swirls from where you drew it");
+        r("flow.detail", 1, 4, 2, "Detail", "Layers of smaller swirls inside the big ones (Turbulence). Each one adds cost: 1 is the cheapest");
+        r("flow.change", 0, 100, 30, "Change", "How fast the swirls themselves change: 0 a steady current, 100 always shifting");
+        r("flow.time", 0, AlcFlow.NEVER, 3, "Flow time", "Seconds the stroke flows at full strength after the pen lifts, then it eases out. "
+                + "60: it never stops (and keeps costing every frame)");
+        r("flow.easeout", 0, 30, 2, "Ease out", "Seconds it takes to slow to a stop after Flow time, smoothly. 0 stops dead. "
+                + "A stopped stroke costs almost nothing");
+        r("flow.bounce", 0, 100, 30, "Bounce", "At a wall (the canvas edge): 0 slides along it, 100 bounces straight back off it");
     }
 
     private static void r(String key, float min, float max, float def, String label, String tip) {
@@ -102,7 +116,15 @@ public final class AlcRecipe {
 
     /** A setting's limits, by key (path.wave, L2.size) or bare name (wave, size) */
     public static Range range(String key) {
+        if (key.startsWith("flow.")) {
+            return indexOf(FLOW_KEYS, base(key)) >= 0 ? RANGES.get(key) : null;
+        }
         return RANGES.get(base(key));
+    }
+
+    /** where a path-group setting is kept: flow settings by their full key, path settings by bare name */
+    private static String pathKey(String key) {
+        return key.startsWith("flow.") ? key : base(key);
     }
 
     static String base(String key) {
@@ -115,14 +137,14 @@ public final class AlcRecipe {
         if ("path".equals(type)) {
             return PATH_KEYS.clone();
         } else if ("lines".equals(type)) {
-            return new String[]{"count", "gap", "width", "tint", "gradstart", "opacity", "movex", "movey", "grain", "strength", "grainx", "grainy"};
+            return new String[]{"count", "gap", "width", "tint", "gradstart", "opacity", "movex", "movey", "grain", "strength", "grainx", "grainy", "follow"};
         } else if ("dots".equals(type)) {
-            return new String[]{"spacing", "size", "stretch", "rough", "scatter", "tint", "gradstart", "opacity", "movex", "movey", "grain", "strength", "grainx", "grainy"};
+            return new String[]{"spacing", "size", "stretch", "rough", "scatter", "tint", "gradstart", "opacity", "movex", "movey", "grain", "strength", "grainx", "grainy", "follow"};
         } else if ("stamps".equals(type)) {
-            return new String[]{"spacing", "size", "stretch", "rough", "scatter", "spin", "tint", "gradstart", "opacity", "movex", "movey", "grain", "strength", "grainx", "grainy"};
+            return new String[]{"spacing", "size", "stretch", "rough", "scatter", "spin", "tint", "gradstart", "opacity", "movex", "movey", "grain", "strength", "grainx", "grainy", "follow"};
         }
         // ribbon and shape (a shape's width is its outline's)
-        return new String[]{"width", "tint", "gradstart", "opacity", "movex", "movey", "grain", "strength", "grainx", "grainy"};
+        return new String[]{"width", "tint", "gradstart", "opacity", "movex", "movey", "grain", "strength", "grainx", "grainy", "follow"};
     }
 
     /** One layer of marks */
@@ -218,6 +240,8 @@ public final class AlcRecipe {
     public String name = "Untitled";
     /** the recipe's own Fill: one of FILLS, or "" for the toolbar's */
     public String fill = "";
+    /** Flow: one of AlcFlow.SOURCES, and the walls it keeps to (one of AlcFlow.WALLS) */
+    public String flowSource = "off", walls = "edge";
     public Layer[] layers = {new Layer("ribbon")};
     final Map<String, Float> path = new LinkedHashMap<String, Float>();
     public final List<Wire> wires = new ArrayList<Wire>();
@@ -388,6 +412,8 @@ public final class AlcRecipe {
         if (key.equals("fill")) {
             String f = value.trim().toLowerCase(Locale.ROOT);
             fill = indexOf(FILLS, f) >= 0 ? f : "";
+        } else if (key.equals("flow.source") || key.equals("flow.walls")) {
+            flowChoice(key, value);
         } else if (key.equals("pins")) {
             setPins(list(value));
         } else if (key.startsWith("toolbar.")) {
@@ -431,6 +457,11 @@ public final class AlcRecipe {
         m.put("fill", fill);
         for (String k : PATH_KEYS) {
             m.put("path." + k, num(get("path." + k)));
+        }
+        m.put("flow.source", flowSource);
+        m.put("flow.walls", walls);
+        for (String k : FLOW_KEYS) {
+            m.put("flow." + k, num(get("flow." + k)));
         }
         for (int i = 0; i < layers.length; i++) {
             Layer l = layers[i];
@@ -595,10 +626,35 @@ public final class AlcRecipe {
         return m;
     }
 
+    /** flow.source or flow.walls from text (unknown words fall back to off / the canvas edge) */
+    private void flowChoice(String key, String value) {
+        String v = value.trim().toLowerCase(Locale.ROOT);
+        if (key.equals("flow.source")) {
+            flowSource = indexOf(AlcFlow.SOURCES, v) >= 0 ? v : "off";
+        } else {
+            walls = indexOf(AlcFlow.WALLS, v) >= 0 ? v : "edge";
+        }
+    }
+
+    /** the file says nothing of Flow unless something about it is set (older brushes read and write as before) */
+    private boolean hasFlowLines() {
+        if (!"off".equals(flowSource) || !"edge".equals(walls)) {
+            return true;
+        }
+        for (String k : FLOW_KEYS) {
+            if (path.containsKey("flow." + k)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     public AlcRecipe copy() {
         AlcRecipe r = new AlcRecipe();
         r.name = name;
         r.fill = fill;
+        r.flowSource = flowSource;
+        r.walls = walls;
         r.layers = new Layer[layers.length];
         for (int i = 0; i < layers.length; i++) {
             r.layers[i] = layers[i].copy();
@@ -618,7 +674,7 @@ public final class AlcRecipe {
 
     /** The layer a key belongs to (L1 = 0), -1 for the path, -2 if neither */
     static int layerOf(String key) {
-        if (key.startsWith("path.")) {
+        if (key.startsWith("path.") || key.startsWith("flow.")) {
             return -1;
         }
         if (key.length() > 3 && key.charAt(0) == 'L' && key.charAt(2) == '.' && Character.isDigit(key.charAt(1))) {
@@ -630,7 +686,8 @@ public final class AlcRecipe {
     /** Is this a setting of this recipe (path.x, or Ln.x with an existing layer)? */
     public boolean has(String key) {
         int l = layerOf(key);
-        return range(key) != null && (l == -1 ? indexOf(PATH_KEYS, base(key)) >= 0 : l >= 0 && l < layers.length);
+        return range(key) != null && (l == -1 ? indexOf(key.startsWith("flow.") ? FLOW_KEYS : PATH_KEYS, base(key)) >= 0
+                : l >= 0 && l < layers.length);
     }
 
     /** A setting's home value (its default when not set) */
@@ -640,7 +697,7 @@ public final class AlcRecipe {
             return 0;
         }
         int l = layerOf(key);
-        Float v = l == -1 ? path.get(base(key)) : l >= 0 && l < layers.length ? layers[l].values.get(base(key)) : null;
+        Float v = l == -1 ? path.get(pathKey(key)) : l >= 0 && l < layers.length ? layers[l].values.get(base(key)) : null;
         return v == null ? g.def : v;
     }
 
@@ -652,7 +709,7 @@ public final class AlcRecipe {
         float c = range(key).clamp(v);
         int l = layerOf(key);
         if (l == -1) {
-            path.put(base(key), c);
+            path.put(pathKey(key), c);
         } else {
             layers[l].values.put(base(key), c);
         }
@@ -838,6 +895,13 @@ public final class AlcRecipe {
         for (String k : PATH_KEYS) {
             b.append("path.").append(k).append(" = ").append(num(get("path." + k))).append('\n');
         }
+        if (hasFlowLines()) {
+            b.append("flow.source = ").append(flowSource).append('\n');
+            b.append("flow.walls = ").append(walls).append('\n');
+            for (String k : FLOW_KEYS) {
+                b.append("flow.").append(k).append(" = ").append(num(get("flow." + k))).append('\n');
+            }
+        }
         for (int i = 0; i < layers.length; i++) {
             Layer l = layers[i];
             String p = "L" + (i + 1) + ".";
@@ -871,7 +935,7 @@ public final class AlcRecipe {
                 float v = get(p + k);
                 // newer settings at their default are left out, so older recipes read the same
                 if (("stretch".equals(k) && v == 1) || (("rough".equals(k) || "movex".equals(k) || "movey".equals(k) || "grainx".equals(k) || "grainy".equals(k) || "gradstart".equals(k)) && v == 0)
-                        || (("grain".equals(k) || "strength".equals(k)) && v == 100)) {
+                        || (("grain".equals(k) || "strength".equals(k) || "follow".equals(k)) && v == 100)) {
                     continue;
                 }
                 b.append(p).append(k).append(" = ").append(num(v)).append('\n');
@@ -972,6 +1036,8 @@ public final class AlcRecipe {
             } else if (key.equals("fill")) {
                 String f = value.toLowerCase(Locale.ROOT);
                 r.fill = indexOf(FILLS, f) >= 0 ? f : "";
+            } else if (key.equals("flow.source") || key.equals("flow.walls")) {
+                r.flowChoice(key, value);
             } else if (key.equals("layer")) {
                 if (layers.size() < MAX_LAYERS) {
                     layers.add(new Layer(value.toLowerCase(Locale.ROOT)));
