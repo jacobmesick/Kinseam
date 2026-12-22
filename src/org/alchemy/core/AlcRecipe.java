@@ -99,7 +99,8 @@ public final class AlcRecipe {
         r("follow", 0, 100, 100, "Follow", "How much this layer flows with the stroke's Flow, in percent: 0 stays where you drew it, "
                 + "100 flows fully. A ribbon that stays while its dots drift, or the other way round");
         // Flow: kept by full key (flow.strength is not the grain's Strength)
-        r("flow.strength", 0, 400, 60, "Strength", "How fast the flow moves the stroke, in pixels a second. Wire it Live to the bass and it surges with the music");
+        r("flow.strength", 0, 400, 60, "Strength", "How fast the flow moves the stroke, in pixels a second. Canvas fluid: how hard the fluid keeps swirling round "
+                + "the stroke while it flows. Wire it Live to the bass and it surges (gusts) with the music");
         r("flow.size", 10, 600, 120, "Swirl size", "How big the swirls are, in pixels (a whirlpool's reach). A stroke never drifts more than 1.5 swirls from where you drew it");
         r("flow.detail", 1, 4, 2, "Detail", "Layers of smaller swirls inside the big ones (Turbulence). Each one adds cost: 1 is the cheapest");
         r("flow.change", 0, 100, 30, "Change", "How fast the swirls themselves change: 0 a steady current, 100 always shifting");

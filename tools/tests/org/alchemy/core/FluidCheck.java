@@ -143,6 +143,48 @@ public class FluidCheck {
         AlcFlow.velocity(none, 10, 10, 0, v);
         need(v[0] == 0 && v[1] == 0, "with no fluid yet, nothing moves");
 
+        // Strength: a flowing stroke keeps the fluid swirling round it, until Flow time + Ease out
+        AlcFluid gf = new AlcFluid(960, 600, 96);
+        AlcFlow.Params gp = new AlcFlow.Params();
+        gp.source = AlcFlow.FLUID;
+        gp.strength = 100;
+        gp.size = 120;
+        gp.change = 30;
+        gp.flowTime = 1;
+        gp.easeOut = 1;
+        gp.w = 960;
+        gp.h = 600;
+        gp.seed = 99;
+        AlcFlow.State gs = new AlcFlow.State(xs, ys, 40, gp);
+        double gt = 0;
+        for (int k = 0; k < 60; k++) {
+            gt += AlcFluid.STEP_MS;
+            AlcFlow.gust(gs, gp, gf, gt);
+            gf.step();
+        }
+        float gsp = gf.maxSpeed();
+        need(gsp > 20 && gsp < 400, "Strength 100 keeps the fluid swirling round the stroke: " + gsp + " px/s after a second");
+        for (int k = 0; k < 600; k++) {
+            gt += AlcFluid.STEP_MS;
+            AlcFlow.gust(gs, gp, gf, gt);
+            gf.step();
+        }
+        need(gf.still(), "after Flow time + Ease out it pushes no more, and the fluid calms: " + gf.maxSpeed());
+        AlcFluid g0 = new AlcFluid(960, 600, 96);
+        gp.strength = 0;
+        AlcFlow.gust(gs, gp, g0, 100);
+        g0.step();
+        need(g0.still() && g0.maxSpeed() == 0, "Strength 0 pushes nothing");
+
+        // Settings > Canvas Fluid
+        int was = AlcFluid.quality();
+        AlcFluid.setQuality(AlcFluid.FINE);
+        need(AlcFluid.quality() == AlcFluid.FINE && AlcFluid.across() == 160, "Fine: 160 cells across");
+        AlcFluid.setQuality(7);
+        need(AlcFluid.quality() == AlcFluid.FINE, "an unknown quality is clamped");
+        AlcFluid.setQuality(was);
+        need(AlcFluid.byName("coarse") == AlcFluid.COARSE && AlcFluid.byName("Medium") == AlcFluid.MEDIUM && AlcFluid.byName("x") == -1, "qualities by name");
+
         System.out.println(fails == 0 ? "FLUID OK" : "FLUID FAILED " + fails);
         System.exit(fails == 0 ? 0 : 1);
     }

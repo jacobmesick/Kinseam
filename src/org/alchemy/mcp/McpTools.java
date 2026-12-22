@@ -69,12 +69,14 @@ public final class McpTools {
                 + "curve = click points and drag to bend, circle = drag from the centre, ellipse = drag a box, arc = drag end to end then click the bend). "
                 + "The shape modes apply to the person's pen; draw_stroke and draw_shape always draw freehand. "
                 + "steady_hand steadies the person's pen before any brush sees it (off, light, medium, strong): slow shaky movement is smoothed, "
-                + "fast gestures stay sharp, the line ends where the pen lifts. It doesn't change draw_stroke.",
+                + "fast gestures stay sharp, the line ends where the pen lifts. It doesn't change draw_stroke. "
+                + "canvas_fluid is Settings > Canvas Fluid (coarse, medium, fine: 48, 96 or 160 cells across): the grid of the fluid that Brush Lab brushes with Flow: Canvas fluid share; finer swirls cost more.",
                 "{\"line_width\":{\"type\":\"number\",\"minimum\":0.1,\"maximum\":200},"
                 + "\"style\":{\"type\":\"string\",\"enum\":[\"fill\",\"stroke\"]},"
                 + "\"draw\":{\"type\":\"string\",\"enum\":[\"over\",\"under\"]},"
                 + "\"shape_mode\":{\"type\":\"string\",\"enum\":[\"freehand\",\"polygon\",\"straighten\",\"curve\",\"circle\",\"ellipse\",\"arc\"]},"
-                + "\"steady_hand\":{\"type\":\"string\",\"enum\":[\"off\",\"light\",\"medium\",\"strong\"]}}");
+                + "\"steady_hand\":{\"type\":\"string\",\"enum\":[\"off\",\"light\",\"medium\",\"strong\"]},"
+                + "\"canvas_fluid\":{\"type\":\"string\",\"enum\":[\"coarse\",\"medium\",\"fine\"]}}");
         tool("draw_stroke", "Draw a stroke", false, false,
                 "Draw one pen stroke with the current brush through the given points, as if drawn by hand over duration_ms "
                 + "(animated brushes react to the speed). Points are [x, y] or [x, y, pressure]; x and y are fractions of the canvas "

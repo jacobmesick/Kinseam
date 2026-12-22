@@ -255,6 +255,11 @@ public class LabWindowCheck {
         w.setValue("flow.strength", 120);
         need(w.working().write().contains("flow.strength = 120") && w.working().write().contains("flow.source = whirlpool"),
                 "flow settings are saved with the brush");
+        need(!w.hasSlider("flow.curl"), "Curl, Thickness and Stir only show for Canvas fluid");
+        w.choose("Source", "Canvas fluid");
+        need("fluid".equals(w.working().flowSource) && w.hasSlider("flow.curl") && w.hasSlider("flow.thickness") && w.hasSlider("flow.stir")
+                && w.hasSlider("flow.strength") && !w.hasSlider("flow.detail"), "Canvas fluid shows Curl, Thickness, Stir (and no Detail)");
+        need(w.rows().contains("Flow: Canvas fluid"), "its row says Flow: Canvas fluid");
         w.selectItem("Layer 1");
         need(w.hasSlider("L1.follow"), "each layer has Follow");
         w.dispose();

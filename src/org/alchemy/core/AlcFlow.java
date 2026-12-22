@@ -36,6 +36,8 @@ public final class AlcFlow {
     private static final int MAX_STEPS = 600;
     /** how fast a bounce off a wall dies away, in seconds */
     private static final float KICK_FADE = 0.2f;
+    /** the wander limit starts slowing a point at this share of it */
+    private static final float SOFT = 0.6f;
 
     private AlcFlow() {
     }
@@ -167,7 +169,9 @@ public final class AlcFlow {
             }
             // the finest swirl decides how close together the flow is worked out (points are far closer)
             int oct = p.source == TURBULENCE ? Math.max(1, Math.min(4, Math.round(p.detail))) : 1;
-            float spacing = Math.max(2, Math.max(4, p.size) / (1 << (oct - 1)) / 8f);
+            // the canvas fluid stretches strokes into long threads, so it is read at every point (a cheap
+            // lookup): read sparsely, a stretched stretch between two readings goes straight
+            float spacing = p.source == FLUID ? 0 : Math.max(2, Math.max(4, p.size) / (1 << (oct - 1)) / 8f);
             java.util.List<Integer> s = new java.util.ArrayList<Integer>();
             float next = 0;
             for (int i = 0; i < n; i++) {
@@ -188,6 +192,43 @@ public final class AlcFlow {
     }
 
     /** Move the stroke on to toMs after the pen lifted, in fixed steps; true if anything moved */
+    /** most places along a stroke that push the canvas fluid */
+    private static final int GUST_POINTS = 12;
+    /** how hard those pushes are, so the fluid moves at about Strength px/s (the pushes overlap) */
+    private static final float GUST_GAIN = 0.2f;
+
+    /**
+     * Canvas fluid, Strength: a flowing stroke keeps the fluid swirling round it. A swirling push
+     * (the curl of noise, so it stirs without piling up) at up to GUST_POINTS places along the
+     * stroke, at Strength, eased like the stroke's own flow (none once it has stopped). tMs is
+     * the time since the pen lifted. Wired Live to the music, Strength makes it gust.
+     */
+    public static void gust(State s, Params p, AlcFluid f, double tMs) {
+        if (f == null || s.n == 0 || p.strength <= 0) {
+            return;
+        }
+        double t = tMs / 1000;
+        float e = ease(t, p.flowTime, p.easeOut);
+        if (e <= 0) {
+            return;
+        }
+        Params q = new Params();
+        q.source = TURBULENCE;
+        q.strength = p.strength;
+        q.size = p.size;
+        q.change = p.change;
+        q.seed = p.seed;
+        float[] v = new float[2];
+        int m = s.samples.length, k = Math.min(GUST_POINTS, m);
+        float radius = Math.max(f.cell * 1.5f, p.size * 0.4f);
+        for (int j = 0; j < k; j++) {
+            int i = s.samples[k == 1 ? 0 : j * (m - 1) / (k - 1)];
+            float x = s.bx[i] + s.dx[i], y = s.by[i] + s.dy[i];
+            curl(q, x, y, t, 1, q.strength, v);
+            f.force(x, y, v[0] * e * GUST_GAIN, v[1] * e * GUST_GAIN, radius);
+        }
+    }
+
     public static boolean advance(State s, Params p, double toMs) {
         if (s.done || s.n == 0) {
             return false;
@@ -203,6 +244,8 @@ public final class AlcFlow {
         boolean moved = false;
         float dt = (float) (STEP_MS / 1000);
         float limit = Math.max(4, p.size) * 1.5f;
+        // the canvas fluid held in by the canvas edge needs no limit: the walls hold it
+        boolean wander = !(p.source == FLUID && p.edge);
         float bounce = Math.max(0, Math.min(100, p.bounce)) / 100f;
         float fade = (float) Math.exp(-dt / KICK_FADE);
         float[] v = new float[2];
@@ -266,11 +309,28 @@ public final class AlcFlow {
                     }
                 }
                 float ndx = x - s.bx[i], ndy = y - s.by[i];
-                double d = Math.hypot(ndx, ndy);
-                if (d > limit) {
-                    // it can't wander off: no further than 1.5 swirls from where it was drawn
-                    ndx *= limit / d;
-                    ndy *= limit / d;
+                if (wander) {
+                    // it can't wander off: no further than 1.5 swirls from where it was drawn. A soft limit:
+                    // motion away from where it was drawn slows smoothly to nothing as it nears the limit
+                    // (a hard stop leaves straight runs and corners in the line)
+                    double d = Math.hypot(ndx, ndy);
+                    if (d > limit * SOFT) {
+                        float mx = ndx - s.dx[i], my = ndy - s.dy[i];
+                        double out = (mx * ndx + my * ndy) / d;
+                        if (out > 0) {
+                            double f = Math.min(1, (d - limit * SOFT) / (limit * (1 - SOFT)));
+                            double sk = f * f * (3 - 2 * f);
+                            mx -= (float) (sk * out * ndx / d);
+                            my -= (float) (sk * out * ndy / d);
+                        }
+                        ndx = s.dx[i] + mx;
+                        ndy = s.dy[i] + my;
+                        d = Math.hypot(ndx, ndy);
+                        if (d > limit) {
+                            ndx *= limit / d;
+                            ndy *= limit / d;
+                        }
+                    }
                 }
                 if (ndx != s.dx[i] || ndy != s.dy[i]) {
                     moved = true;

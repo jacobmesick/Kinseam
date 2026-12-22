@@ -33,6 +33,11 @@ public final class AlcFluid {
     /** cells across the canvas: Coarse, Medium, Fine (Settings > Canvas Fluid) */
     public static final int[] CELLS = {48, 96, 160};
     public static final int COARSE = 0, MEDIUM = 1, FINE = 2;
+    public static final String[] QUALITY = {"Coarse", "Medium", "Fine"};
+    private static final java.util.prefs.Preferences PREFS = java.util.prefs.Preferences.userRoot().node("org/alchemy/fluid");
+    /** the fluid in use, and whether it is stepping (for the performance report) */
+    public static volatile AlcFluid current;
+    public static volatile boolean awake;
     /** one step, in ms (the strokes floating in it step twice as often, reading it as it is) */
     public static final double STEP_MS = 1000.0 / 60;
     /** below this many px a second everywhere, it counts as still */
@@ -77,6 +82,32 @@ public final class AlcFluid {
         p = new float[size];
         div = new float[size];
         w = new float[size];
+    }
+
+    /** Settings > Canvas Fluid: Coarse, Medium (at first) or Fine */
+    public static int quality() {
+        int q = PREFS.getInt("quality", MEDIUM);
+        return q < COARSE || q > FINE ? MEDIUM : q;
+    }
+
+    public static void setQuality(int q) {
+        PREFS.putInt("quality", Math.max(COARSE, Math.min(FINE, q)));
+        AlcWindowMemory.flushSoon();
+    }
+
+    /** cells across the canvas at the chosen quality */
+    public static int across() {
+        return CELLS[quality()];
+    }
+
+    /** a quality by name (coarse, medium, fine; any case), or -1 */
+    public static int byName(String s) {
+        for (int i = 0; i < QUALITY.length; i++) {
+            if (QUALITY[i].equalsIgnoreCase(s == null ? "" : s.trim())) {
+                return i;
+            }
+        }
+        return -1;
     }
 
     private int ix(int i, int j) {
