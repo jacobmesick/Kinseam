@@ -18,7 +18,7 @@ done
 if [ $up = 0 ]; then echo "FAIL Kinseam starts with MCP"; exit 1; fi
 sleep 3
 KINSEAM_DIR="$KINSEAM_DIR" timeout 240 "$PY" - <<'PYEOF'
-import sys, os, re, time
+import sys, os, re, time, math
 sys.path.insert(0, 'tools/tests'); import kmcp
 kmcp.TIMEOUT = 60
 fails = 0
@@ -195,6 +195,49 @@ live = kmcp.obj('brush_cost', action='live')
 need('canvas_fluid' in live and 'walls' in live, 'brush_cost live reports the canvas fluid and the wall map: %s / %s' % (live.get('canvas_fluid'), live.get('walls')))
 for n in ('Cost Flow', 'Cost Short'):
     kmcp.text('brush_lab', action='delete', name=n)
+# ---- the five example brushes (part 4): made only from Lab options
+EXAMPLES = {'Ink in Water': 7, 'Smoke Ribbon': 9, 'Whirl Dots': 5, 'Wisp': None, 'Bottled Storm': None}
+wave = [[0.25 + 0.5 * i / 30, 0.5 + 0.12 * math.sin(i / 4.0)] for i in range(31)]
+for name, settle in EXAMPLES.items():
+    kmcp.text('clear_canvas')
+    time.sleep(0.3)
+    got = kmcp.text('brush_lab', action='use', name=name)
+    need('no recipe' not in got.lower() and 'no brush' not in got.lower(), 'the example brush %s is built in: %s' % (name, got[:60]))
+    kmcp.text('draw_stroke', points=wave, duration_ms=500)
+    time.sleep(0.6)
+    a_svg = svg('ex-a')[0]
+    time.sleep(0.7)
+    b_svg, b_ps = svg('ex-b')
+    need(a_svg != b_svg, '%s flows after the pen lifts' % name)
+    need(len(b_ps) >= 1 and '<image' not in b_svg, '%s draws, all vector (%d paths)' % (name, len(b_ps)))
+    if settle is not None:
+        time.sleep(settle - 1.3 + 1.2)
+        c1 = svg('ex-c')[0]
+        time.sleep(0.6)
+        c2 = svg('ex-d')[0]
+        need(c1 == c2, '%s is still after Flow time + Ease out (%d s)' % (name, settle))
+costs = {}
+for name in EXAMPLES:
+    b = kmcp.obj('brush_cost', action='brush', brush=name)['brushes'][0]
+    costs[name] = b
+    print('     %s: %s' % (name, b.get('summary')))
+for name, settle in EXAMPLES.items():
+    nev = any(c['what'].startswith('Flow time: Never') for c in costs[name].get('causes', []))
+    need(nev == (settle is None), 'brush_cost %s Flow time: Never for %s' % ('names' if settle is None else 'does not name', name))
+# Bottled Storm in a drawn box: it stays in the box
+kmcp.text('clear_canvas')
+kmcp.text('brush_lab', action='save', name='Wall Pen', text='name = Wall Pen\nlayer = ribbon\nL1.width = 4\n')
+kmcp.text('brush_lab', action='use', name='Wall Pen')
+kmcp.text('draw_stroke', points=[[0.3, 0.3], [0.7, 0.3], [0.7, 0.8], [0.3, 0.8], [0.3, 0.3], [0.32, 0.3]], duration_ms=400)
+kmcp.text('brush_lab', action='use', name='Bottled Storm')
+kmcp.text('draw_stroke', points=[[0.38 + 0.24 * (i % 2), 0.4 + 0.3 * i / 12] for i in range(13)], duration_ms=500)
+time.sleep(6)
+ps = svg('ex-storm')[1]
+v = nums(ps[1:])
+xs = v[0::2]; ys = v[1::2]
+need(xs and min(xs) > 0.3 * W and max(xs) < 0.7 * W and min(ys) > 0.3 * H and max(ys) < 0.8 * H,
+     'Bottled Storm drawn in a box stays in the box after 6 s (x %.0f..%.0f, y %.0f..%.0f)' % (min(xs), max(xs), min(ys), max(ys)))
+kmcp.text('clear_canvas')
 for n in ('Wall Pen', 'Storm Test', 'Bar Pen', 'Rise Test'):
     kmcp.text('brush_lab', action='delete', name=n)
 kmcp.text('brush_lab', action='delete', name='Flow Test')

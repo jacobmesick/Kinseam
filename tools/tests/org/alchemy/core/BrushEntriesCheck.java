@@ -61,6 +61,9 @@ public class BrushEntriesCheck {
         need(f != null && "Zed".equals(f.recipe), "a recipe brush is found by name, any case");
         need(AlcBrushEntries.find(creates, "Nothing") == null, "an unknown name finds nothing");
         need(AlcBrushEntries.find(creates, "Swath") == null, "a built-in recipe is not a brush of its own");
+        AlcBrushEntries.Entry bw = AlcBrushEntries.findOrBuiltIn(creates, "wisp");
+        need(bw != null && "Wisp".equals(bw.recipe) && bw.isRecipe(), "but a built-in can be named to measure it (brush_cost): Wisp");
+        need(AlcBrushEntries.findOrBuiltIn(creates, "Glitter").module == glitter, "and a brush's own name still finds the brush first");
 
         // review #3: a recipe named like a module (any case) is not a brush of its own anywhere
         AlcRecipe g2 = new AlcRecipe();

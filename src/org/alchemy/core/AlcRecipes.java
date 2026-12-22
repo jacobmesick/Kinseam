@@ -108,6 +108,39 @@ public final class AlcRecipes {
         BUILT_IN.put("Solid Shape", "name = Solid Shape\npath.smooth = 20\n"
                 + "layer = shape\nL1.style = fill\n"
                 + "pins = path.smooth, L1.opacity\n");
+        // Flow (Fluid Flow part 4): made only from Lab options, each showing one way to flow
+        // ink dropped in water: the pen stirs one fluid shared by the canvas; a taper and a gradient along
+        BUILT_IN.put("Ink in Water", "name = Ink in Water\npath.smooth = 30\npath.taper = 60\n"
+                + "flow.source = fluid\nflow.walls = edge\nflow.strength = 50\nflow.stir = 120\nflow.curl = 50\nflow.thickness = 30\n"
+                + "flow.time = 4\nflow.easeout = 3\n"
+                + "layer = ribbon\nL1.width = 7\nL1.colour = along\n"
+                + "wire = L1.width <- Pressure, ease out, 0.4 .. 1.2, ink\n"
+                + "pins = flow.stir, flow.curl, flow.thickness\n");
+        // smoke: rises and wavers, then settles; two thin see-through lines, a ribbon's outline
+        BUILT_IN.put("Smoke Ribbon", "name = Smoke Ribbon\npath.smooth = 40\n"
+                + "flow.source = rise\nflow.walls = edge\nflow.strength = 40\nflow.size = 140\nflow.change = 40\nflow.time = 5\nflow.easeout = 4\n"
+                + "layer = lines\nL1.count = 2\nL1.gap = 10\nL1.width = 1.5\nL1.opacity = 130\n"
+                + "pins = flow.strength, flow.time, L1.gap\n");
+        // dots whirl round the stroke's middle while a still line stays where you drew it (Follow 0)
+        BUILT_IN.put("Whirl Dots", "name = Whirl Dots\npath.smooth = 30\n"
+                + "flow.source = whirlpool\nflow.walls = edge\nflow.strength = 90\nflow.size = 90\nflow.time = 3\nflow.easeout = 2\n"
+                + "layer = lines\nL1.count = 1\nL1.width = 1.5\nL1.colour = second\nL1.follow = 0\n"
+                + "layer = dots\nL2.size = 5\nL2.spacing = 12\nL2.colour = along\n"
+                + "pins = flow.size, flow.strength, L2.spacing\n");
+        // the dear one: never stops, so every stroke is worked out every frame; the bass makes it surge
+        BUILT_IN.put("Wisp", "name = Wisp\npath.smooth = 40\n"
+                + "flow.source = turbulence\nflow.walls = edge\nflow.strength = 50\nflow.size = 90\nflow.detail = 3\nflow.change = 40\nflow.time = 60\n"
+                + "layer = lines\nL1.count = 3\nL1.gap = 4\nL1.width = 1\nL1.opacity = 190\n"
+                + "wire = flow.strength <- Bass, straight, 0.5 .. 2.5, live, decay 250\n"
+                + "pins = flow.strength, flow.detail, flow.time\n");
+        // a storm in a bottle: draw a box (an outline, any brush), then draw this inside it
+        BUILT_IN.put("Bottled Storm", "name = Bottled Storm\npath.smooth = 30\n"
+                + "flow.source = fluid\nflow.walls = both\nflow.bounce = 60\nflow.strength = 160\nflow.stir = 180\nflow.curl = 70\nflow.thickness = 10\n"
+                + "flow.time = 60\n"
+                + "layer = ribbon\nL1.width = 1.5\nL1.colour = second\n"
+                + "layer = dots\nL2.size = 4\nL2.spacing = 10\nL2.colour = along\n"
+                + "wire = flow.strength <- Bass, straight, 0.6 .. 2.5, live, decay 200\n"
+                + "pins = flow.strength, flow.bounce, flow.stir\n");
         BUILT_IN.put("Charcoal Shape", "name = Charcoal Shape\npath.smooth = 20\n"
                 + "layer = shape\nL1.style = fill\nL1.colour = along\nL1.texture = charcoal.png\nL1.grain = 80\n"
                 + "pins = L1.grain, path.smooth\n");

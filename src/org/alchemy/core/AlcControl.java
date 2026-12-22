@@ -1899,7 +1899,7 @@ public final class AlcControl {
             todo.addAll(AlcBrushEntries.list());
         } else {
             String want = str(a, "brush", "").replace("(Brush Lab)", "").trim();
-            AlcBrushEntries.Entry e = AlcBrushEntries.find(want);
+            AlcBrushEntries.Entry e = AlcBrushEntries.findOrBuiltIn(want);
             if (e == null) {
                 throw new Oops("No brush called '" + str(a, "brush", "") + "'. list_brushes shows them all.");
             }

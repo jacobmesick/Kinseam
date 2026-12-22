@@ -152,6 +152,28 @@ public final class AlcBrushEntries {
         return find(Alchemy.plugins == null ? null : Alchemy.plugins.creates, name);
     }
 
+    /**
+     * A brush by name, or else a built-in Brush Lab brush (Wisp, Ribbon...), which isn't a brush of its
+     * own in the list but can still be measured by name (brush_cost)
+     */
+    static Entry findOrBuiltIn(AlcModule[] creates, String name) {
+        Entry e = find(creates, name);
+        AlcModule lab = lab(creates);
+        if (e != null || lab == null || name == null) {
+            return e;
+        }
+        for (String r : AlcRecipes.names()) {
+            if (r.equalsIgnoreCase(name.trim())) {
+                return new Entry(lab, r);
+            }
+        }
+        return null;
+    }
+
+    static Entry findOrBuiltIn(String name) {
+        return findOrBuiltIn(Alchemy.plugins == null ? null : Alchemy.plugins.creates, name);
+    }
+
     /** The brush in use: a recipe brush when Brush Lab draws one of the artist's recipes */
     public static Entry current() {
         AlcPlugins p = Alchemy.plugins;
