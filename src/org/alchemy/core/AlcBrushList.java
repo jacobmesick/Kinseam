@@ -538,11 +538,15 @@ final class AlcBrushList extends JPanel implements AlcConstants {
         if (java.awt.GraphicsEnvironment.isHeadless() || Boolean.getBoolean("kinseam.noPictures")) {
             return;
         }
+        AlcIdle.watch();
         final java.util.Iterator<AlcModule> it = mods.iterator();
         final javax.swing.Timer t = new javax.swing.Timer(120, null);
         t.addActionListener(new java.awt.event.ActionListener() {
 
             public void actionPerformed(java.awt.event.ActionEvent e) {
+                if (!AlcIdle.quiet(System.currentTimeMillis())) {
+                    return;   // (someone is drawing or choosing: a picture would hold them up)
+                }
                 while (it.hasNext()) {
                     AlcModule m = it.next();
                     if (m == null || AlcBrushPictures.builtInFile(m).isFile()) {
