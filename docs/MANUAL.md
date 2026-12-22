@@ -664,6 +664,21 @@ up. The read-out above the toolbar shows it: **FPS** and **ms** per frame. To ke
   Brush Lab stroke draws before it stops: raise it for long, unbroken lines. Very long strokes
   that move with the music can make the motion choppier.
 - **Stroke Budget** (an Affect) keeps only your last strokes.
+- **Heavy brushes: use them sparingly.** What counts is not how many strokes there are but how
+  many see-through layers are stacked on top of each other. One **Ink Bleed** stroke is 24 faint
+  glazes, so 10 strokes are already about 240 layers; **Harmonic Smoke**, **Storm Clouds**,
+  **Voronoi** and **Flow Field** are heavy too. A few of these on top of each other can take a
+  frame from 3 ms to 30 ms. Freeze them once they look right, keep fewer layers (Ink Bleed's
+  **Layers** slider), or let lighter brushes carry the busy parts.
+- **Blend modes can move drawing off the graphics card.** Normal, Add and Screen always stay on
+  the card. **Multiply** stays there only over a solid background: with effects on, or with a
+  see-through background, a single Multiply stroke makes the *processor* draw the whole frame.
+  The Performance window then says *"processor used for a blend mode"*, and **ms** jumps. Switch
+  the blend box (bottom left) back to **Normal** when you don't need it. Multiply also mixes your
+  colour with what is underneath, so a teal stroke over orange comes out darker and redder.
+- If frames still get slow, **Live resolution** draws live strokes at 75% or 50% until there is
+  room again, which can make soft edges look a little blocky. Set it to *Off (always full)* to
+  keep them sharp and accept a lower frame rate instead.
 - Kinseam runs on its own Java with a low-pause memory collector, so garbage collection never
   freezes a frame (it stops for well under a millisecond).
 
