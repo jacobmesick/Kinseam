@@ -35,6 +35,16 @@ does not depend on the frame rate. Settings > Canvas Fluid picks the grid (48/96
    stirring, it is cleared and stops stepping (it costs nothing, and the next stroke starts
    in calm water).
 5. Walls in part 2: Canvas edge (Stam's boundary) or Off (open: the fluid flows out freely).
+6. One pressure projection a step, warm-started from the last step, 12 passes: half the cost of
+   Stam's two cold projections. The divergence left (about 2% of the speed per cell) is the floor
+   of his collocated grid, the same with 30 passes.
+7. Found by looking at the picture: the hard wander limit left straight runs and corners. It is
+   now soft (motion outward slows to nothing near the limit, for every source), and off for the
+   canvas fluid when the canvas edge holds it (the design's "walls are the limit").
+8. Also found by looking: the fluid stretches strokes into long threads, so Canvas fluid strokes
+   read the fluid at every point (sparse readings went straight when stretched).
+9. MCP: Settings > Canvas Fluid is `set_pen canvas_fluid` (next to steady_hand); `performance`
+   says `canvas_fluid`: asleep, or the grid and its steps.
 
 ## Tasks
 

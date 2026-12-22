@@ -286,8 +286,8 @@ If one has the same name as a brush that comes with Kinseam, the built-in brush 
   and **Wave length**, **Taper** (thin ends).
 - **Flow** (the row under Path) makes the stroke drift after you lift the pen, as if it were drawn
   on water, then slow to a stop. Pick a **Source**: *Turbulence* (swirls that never bunch up or
-  pull apart: ink in water), *Whirlpool* (a spinning eddy round the stroke's middle) or *Rise*
-  (lifts up and wavers, like smoke). Then:
+  pull apart), *Whirlpool* (a spinning eddy round the stroke's middle), *Rise* (lifts up and
+  wavers, like smoke) or *Canvas fluid* (below). Then:
   - **Strength**: how fast it moves, in pixels a second. Wire it **Live** to *Bass* and the flow
     surges with the music while the stroke drifts.
   - **Swirl size**: how big the swirls are. A stroke never wanders more than one and a half
@@ -301,6 +301,22 @@ If one has the same name as a brush that comes with Kinseam, the built-in brush 
     stroke's middle line, so a wide ribbon can reach half its width past the edge.)
   - Each layer has **Follow**: how much that layer flows (0 stays where you drew it, 100 flows
     fully), so a ribbon can stay put while its dots drift away from it.
+
+  **Canvas fluid** is one fluid shared by the whole canvas, like a tray of water. Drawing with a
+  Canvas fluid brush stirs it, and every Canvas fluid stroke already on the canvas floats in it,
+  so strokes swirl and stretch into marbled threads in the wake of the next one you draw. Its
+  own settings:
+  - **Stir**: how hard your pen pushes the fluid (0 draws without stirring; 200 is a big swish).
+  - **Strength**: how hard the fluid keeps swirling round the stroke while it flows. Wire it
+    **Live** to *Bass* and the whole fluid gusts on the beat.
+  - **Curl**: how much small swirling is kept (0 smooth and lazy, 100 full of little curls).
+  - **Thickness**: thin like smoke (coasts a long time) to thick like honey (stops quickly).
+  - **Swirl size**: the size of the gusts; with Walls off, also how far a stroke can wander.
+  - **Settings > Canvas Fluid**: *Coarse*, *Medium* or *Fine* (48, 96 or 160 cells across the
+    canvas). Finer shows smaller swirls and costs more; Coarse is the cheapest.
+
+  The fluid costs nothing while no Canvas fluid stroke is flowing: once they've all eased to a
+  stop it goes still and the next stroke starts in calm water.
 
   Fills (Loop and Tap) don't flow yet. The output stays vector: a flowed stroke is the same
   strokes and shapes, moved.
