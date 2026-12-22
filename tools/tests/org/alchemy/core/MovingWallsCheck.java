@@ -104,6 +104,44 @@ public class MovingWallsCheck {
         float[] in = new float[2];
         b.sample(300 + 16 + 10, 320, in);
         need(in[0] > 5, "a box whose walls swell pushes its water inward from the left wall: " + in[0] + " px/s");
+
+        // a box pulsing in and out sloshes its water, it doesn't squeeze it into the middle (push
+        // and pull alike, each side of a thin line its own face), whichever way round the box is
+        breathe(new Rectangle2D.Float(384, 160, 512, 520), new float[]{500, 780, 640, 640}, new float[]{400, 400, 300, 500});
+        breathe(new Rectangle2D.Float(384, 140, 520, 512), new float[]{504, 784, 644, 644}, new float[]{396, 396, 256, 536});
+    }
+
+    static void breathe(Rectangle2D.Float box, float[] px, float[] py) {
+        int w = 1280, h = 800;
+        AlcFluid f = new AlcFluid(w, h, 96);
+        f.curl = 60;
+        f.thickness = 5;
+        AlcWalls walls = new AlcWalls(w, h, 96);
+        float[] x0 = px.clone(), y0 = py.clone(), v = new float[2];
+        for (int k = 0; k < 360; k++) {   // 6 s, 12 beats at 120 bpm
+            double ph = (k * STEP * 2) % 1.0;
+            float width = (float) (20 * (1 + 2 * (0.5 - 0.5 * Math.cos(2 * Math.PI * ph))));
+            walls.begin();
+            walls.line(box, width);
+            if (k == 0) {
+                walls.end();
+            } else {
+                walls.end(STEP);
+            }
+            f.setWalls(walls, 1);
+            f.step();
+            for (int i = 0; i < px.length; i++) {
+                f.sample(px[i], py[i], v);
+                px[i] += v[0] * STEP;
+                py[i] += v[1] * STEP;
+            }
+        }
+        float worst = 0;
+        for (int i = 0; i < px.length; i++) {
+            worst = Math.max(worst, (float) Math.hypot(px[i] - x0[i], py[i] - y0[i]));
+        }
+        need(worst < 25, "a box " + (int) box.width + "x" + (int) box.height + " pulsing 12 beats leaves its water about where it was: "
+                + "drifted at most " + worst + " px");
     }
 
     static AlcFlow.Params rise(AlcWalls w, float push) {
@@ -230,6 +268,12 @@ public class MovingWallsCheck {
         w.velocity(510, 290, v);
         need(v[0] > 150 && Math.abs(v[1]) < 60, "the velocity ahead points right");
         need(w.speed(200, 100) == 0, "far from any wall there's no speed");
+        AlcWalls st = new AlcWalls(W, H, 96);
+        rect(st, 400, 250, 100, 80, true);
+        rect(st, 404, 250, 100, 80, false);
+        st.settle();
+        need(!st.moving() && st.speed(510, 290) == 0, "settle(): walls that stopped moving read no speed");
+        need(st.distance(504 + 6, 290) > 0 && st.distance(404 + 50, 290) < 0, "and keep their place");
 
         // ---- a slow drift reads steadily (sub-cell), not 0, 0, 0 then a jump
         AlcWalls d = new AlcWalls(W, H, 96);

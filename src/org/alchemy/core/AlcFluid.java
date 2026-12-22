@@ -65,8 +65,14 @@ public final class AlcFluid {
     private final int sw;
     /** Walls: Shapes - wall cells, by the fluid's own index (null: none) */
     private boolean[] solidCells;
-    /** the walls' velocity in their cells (moving walls, times Push), px/s; null: still */
-    private float[] solidU, solidV;
+    /**
+     * Moving walls (times Push), px/s, null when still: how fast the wall face on each side of a
+     * water cell moves (right, left, below, above; + right / down)
+     */
+    private float[] faceR, faceL, faceD, faceT;
+    /** moving walls: each cell's container (0: none), and how many containers */
+    private int[] regionCells;
+    private int regions;
     private float[] u, v, u0, v0;
     private final float[] fu, fv, p, div, w;
     private final float width, height;
@@ -172,27 +178,45 @@ public final class AlcFluid {
     public void setWalls(AlcWalls w, float push) {
         if (w == null || w.empty() || w.nx != nx || w.ny != ny) {
             solidCells = null;
-            solidU = null;
-            solidV = null;
+            faceR = faceL = faceD = faceT = null;
+            regionCells = null;
             return;
         }
         boolean[] src = w.cells(), dst = new boolean[u.length];
-        float[] wu = w.cellU(), wv = w.cellV();
+        float[] wx = w.faceX(), wy = w.faceY();
+        int[] wr = w.regions();
         boolean moving = w.moving() && push > 0;
-        float[] du = moving ? new float[u.length] : null, dv = moving ? new float[u.length] : null;
+        float[] fr = null, fl = null, fd = null, ft = null;
+        int[] rc = null;
+        if (moving) {
+            fr = new float[u.length];
+            fl = new float[u.length];
+            fd = new float[u.length];
+            ft = new float[u.length];
+            rc = new int[u.length];
+        }
+        int most = 0;
         for (int j = 1; j <= ny; j++) {
             for (int i = 1; i <= nx; i++) {
                 int s = (i - 1) + nx * (j - 1), c = ix(i, j);
                 dst[c] = src[s];
                 if (moving) {
-                    du[c] = wu[s] * push;
-                    dv[c] = wv[s] * push;
+                    fr[c] = i < nx ? wx[s] * push : 0;
+                    fl[c] = i > 1 ? wx[s - 1] * push : 0;
+                    fd[c] = j < ny ? wy[s] * push : 0;
+                    ft[c] = j > 1 ? wy[s - nx] * push : 0;
+                    rc[c] = wr[s];
+                    most = Math.max(most, wr[s]);
                 }
             }
         }
         solidCells = dst;
-        solidU = du;
-        solidV = dv;
+        faceR = fr;
+        faceL = fl;
+        faceD = fd;
+        faceT = ft;
+        regionCells = rc;
+        regions = most;
         zeroSolid();
     }
 
@@ -202,27 +226,30 @@ public final class AlcFluid {
         if (sc == null) {
             return;
         }
-        float[] su = solidU, sv = solidV;
+        float[] fr = faceR, fl = faceL, fd = faceD, ft = faceT;
         for (int j = 1; j <= ny; j++) {
             for (int i = 1; i <= nx; i++) {
                 int c = ix(i, j);
                 if (sc[c]) {
-                    u[c] = su == null ? 0 : su[c];
-                    v[c] = sv == null ? 0 : sv[c];
+                    u[c] = 0;
+                    v[c] = 0;
                     continue;
                 }
-                float r = su == null ? 0 : su[c + 1], l = su == null ? 0 : su[c - 1];
-                float d = sv == null ? 0 : sv[c + sw], t = sv == null ? 0 : sv[c - sw];
-                if (sc[c + 1] && u[c] > r) {
+                // by a still wall the water mustn't flow into it, and may leave it; by a moving wall it
+                // moves with the wall's face both ways (pushed when it comes on, following when it goes
+                // back: water leaves no gap), or the push would be a ratchet that squeezes a pulsing box
+                float r = fr == null ? 0 : fr[c], l = fl == null ? 0 : fl[c];
+                float d = fd == null ? 0 : fd[c], t = ft == null ? 0 : ft[c];
+                if (sc[c + 1] && (r != 0 ? true : u[c] > 0)) {
                     u[c] = r;
                 }
-                if (sc[c - 1] && u[c] < l) {
+                if (sc[c - 1] && (l != 0 ? true : u[c] < 0)) {
                     u[c] = l;
                 }
-                if (sc[c + sw] && v[c] > d) {
+                if (sc[c + sw] && (d != 0 ? true : v[c] > 0)) {
                     v[c] = d;
                 }
-                if (sc[c - sw] && v[c] < t) {
+                if (sc[c - sw] && (t != 0 ? true : v[c] < 0)) {
                     v[c] = t;
                 }
             }
@@ -341,15 +368,33 @@ public final class AlcFluid {
     /** make the flow divergence-free (Stam's project, with spacing in cells) */
     private void project() {
         float h = cell;
+        boolean[] sc = solidCells;
+        float[] fr = faceR, fl = faceL, fd = faceD, ft = faceT;
         for (int j = 1; j <= ny; j++) {
             for (int i = 1; i <= nx; i++) {
                 int c = ix(i, j);
-                div[c] = -0.5f * h * (u[c + 1] - u[c - 1] + v[c + sw] - v[c - sw]);
+                float ur = u[c + 1], ul = u[c - 1], vd = v[c + sw], vt = v[c - sw];
+                if (fr != null && !sc[c]) {
+                    // a moving wall next door: its face's own speed on this side
+                    if (sc[c + 1]) {
+                        ur = fr[c];
+                    }
+                    if (sc[c - 1]) {
+                        ul = fl[c];
+                    }
+                    if (sc[c + sw]) {
+                        vd = fd[c];
+                    }
+                    if (sc[c - sw]) {
+                        vt = ft[c];
+                    }
+                }
+                div[c] = -0.5f * h * (ur - ul + vd - vt);
             }
         }
         bound(0, div);
         boundP(p);
-        boolean[] sc = solidCells;
+        balance(sc);
         for (int n = 0; n < PROJECT_PASSES; n++) {
             for (int j = 1; j <= ny; j++) {
                 for (int i = 1; i <= nx; i++) {
@@ -397,6 +442,45 @@ public final class AlcFluid {
         }
         bound(1, u);
         bound(2, v);
+    }
+
+    /**
+     * Moving walls round a container (a box whose walls swell): water can't be squeezed, so the
+     * container's water can't grow or shrink. What its walls push in, net, over the whole container
+     * is taken out evenly across it (and so the open canvas when its edge is a wall), so the walls
+     * slosh the water rather than pour it into a sink in the middle. Still walls push nothing.
+     */
+    private void balance(boolean[] sc) {
+        int[] rc = regionCells;
+        if (sc == null || rc == null) {
+            return;
+        }
+        int n = regions + 1;
+        double[] sum = new double[n];
+        int[] count = new int[n];
+        for (int j = 1; j <= ny; j++) {
+            for (int i = 1; i <= nx; i++) {
+                int c = ix(i, j);
+                if (!sc[c]) {
+                    sum[rc[c]] += div[c];
+                    count[rc[c]]++;
+                }
+            }
+        }
+        for (int r = edge ? 0 : 1; r < n; r++) {
+            sum[r] = count[r] == 0 ? 0 : sum[r] / count[r];
+        }
+        if (!edge) {
+            sum[0] = 0;   // open to the canvas edge with the edge open: the water can go out
+        }
+        for (int j = 1; j <= ny; j++) {
+            for (int i = 1; i <= nx; i++) {
+                int c = ix(i, j);
+                if (!sc[c]) {
+                    div[c] -= (float) sum[rc[c]];
+                }
+            }
+        }
     }
 
     /**

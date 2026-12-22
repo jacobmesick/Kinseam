@@ -251,10 +251,14 @@ public class LabWindowCheck {
         w.choose("Source", "Whirlpool");
         need(!w.hasSlider("flow.detail") && w.hasSlider("flow.size"), "Whirlpool has no Detail, keeps Swirl size");
         w.choose("Walls", "Off");
-        need("off".equals(w.working().walls) && !w.hasSlider("flow.bounce"), "Walls Off: no Bounce");
+        need("off".equals(w.working().walls) && !w.hasSlider("flow.bounce") && !w.hasSlider("flow.gap") && !w.hasSlider("flow.push"),
+                "Walls Off: no Bounce, Gap or Push");
+        w.choose("Walls", "Canvas edge");
+        need(w.hasSlider("flow.gap") && !w.hasSlider("flow.push"), "Walls: Canvas edge has Gap but no Push (the edge doesn't move)");
         w.choose("Walls", "Shapes");
         need("shapes".equals(w.working().walls) && w.hasSlider("flow.bounce") && w.working().write().contains("flow.walls = shapes"),
                 "Walls: Shapes is saved with the brush and has Bounce");
+        need(w.hasSlider("flow.push") && w.hasSlider("flow.gap"), "and Push and Gap");
         w.choose("Walls", "Edge and shapes");
         need("both".equals(w.working().walls), "Walls: Edge and shapes is both: " + w.working().walls);
         w.choose("Walls", "Off");

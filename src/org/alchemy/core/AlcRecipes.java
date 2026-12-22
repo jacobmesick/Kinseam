@@ -141,6 +141,13 @@ public final class AlcRecipes {
                 + "layer = dots\nL2.size = 4\nL2.spacing = 10\nL2.colour = along\n"
                 + "wire = flow.strength <- Bass, straight, 0.6 .. 2.5, live, decay 200\n"
                 + "pins = flow.strength, flow.bounce, flow.stir\n");
+        // a bottle that breathes on the kick: draw it, then Bottled Storm inside (Walls: Shapes, Push 100):
+        // each kick the walls swell and slosh the storm. Wide (14 px, x3 on a kick), as the wall map is
+        // at least 1.5 cells thick: a thinner line's pulse wouldn't move its walls
+        BUILT_IN.put("Kick Bottle", "name = Kick Bottle\npath.smooth = 20\n"
+                + "layer = ribbon\nL1.width = 14\nL1.colour = second\n"
+                + "wire = L1.width <- Kick, straight, 1 .. 3, live, decay 180\n"
+                + "pins = L1.width, path.smooth\n");
         BUILT_IN.put("Charcoal Shape", "name = Charcoal Shape\npath.smooth = 20\n"
                 + "layer = shape\nL1.style = fill\nL1.colour = along\nL1.texture = charcoal.png\nL1.grain = 80\n"
                 + "pins = L1.grain, path.smooth\n");

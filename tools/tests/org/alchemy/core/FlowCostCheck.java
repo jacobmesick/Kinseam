@@ -84,6 +84,13 @@ public class FlowCostCheck {
         AlcCostProbe.Part ws = find(storm, "Walls: Shapes");
         need(ws != null && ws.fix.contains("Canvas edge"), "Walls: Shapes names the wall map, fix Walls: Canvas edge");
         need(find(AlcFlowCost.causes(r("flow.source = rise\nflow.walls = edge\n"), n), "Walls") == null, "Walls: Canvas edge costs nothing to name");
+        AlcCostProbe.Part mw = find(storm, "Moving walls");
+        need(mw != null && mw.ms > 0 && mw.fix.contains("Push 0") && mw.fix.contains("Coarse"),
+                "Moving walls: the map built every frame while shapes move, in ms; fix Push 0 or Coarse");
+        need(find(AlcFlowCost.causes(r("flow.source = fluid\nflow.walls = both\nflow.push = 0\n"), n), "Moving walls") == null,
+                "Push 0: no Moving walls");
+        need(find(AlcFlowCost.causes(r("flow.source = rise\nflow.walls = edge\n"), n), "Moving walls") == null,
+                "Walls: Canvas edge: no Moving walls");
         AlcCostProbe.Part fl = find(storm, "Canvas fluid");
         need(fl != null && fl.ms > 0 && (AlcFluid.quality() == AlcFluid.COARSE ? fl.fix.contains("already") : fl.fix.contains("Coarse")),
                 "the canvas fluid: its shared grid's ms, fix Settings > Canvas Fluid: Coarse");

@@ -59,11 +59,20 @@ public final class AlcWalls {
 
     private final float width, height;
     private final boolean[] solid, enclosed;
+    /** which container each open cell is in (1, 2, ...); 0: a wall, or open to the canvas edge */
+    private final int[] region;
     private final float[] sd;
     /** how much of each cell the walls cover, 0..1, this build and the last */
     private float[] cov, lastCov;
     /** the walls' velocity at cells near a moving face, px/s, and its speed into the water */
     private final float[] wu, wv, wn;
+    /**
+     * For the canvas fluid: how fast each wall face moves, px/s, at the border between a cell and
+     * the next one right (fx) or down (fy), where one of the two is a wall and the other water;
+     * + is right / down. Measured from that pair of cells alone, so each side of a thin line
+     * gets its own face.
+     */
+    private final float[] fx, fy;
     private boolean moving;
     private BufferedImage img;
     private Graphics2D g;
@@ -78,13 +87,18 @@ public final class AlcWalls {
         ny = Math.max(8, Math.round(this.height / cell));
         solid = new boolean[nx * ny];
         enclosed = new boolean[nx * ny];
+        region = new int[nx * ny];
         sd = new float[nx * ny];
         java.util.Arrays.fill(sd, Float.MAX_VALUE);
         wu = new float[nx * ny];
         wv = new float[nx * ny];
         wn = new float[nx * ny];
+        fx = new float[nx * ny];
+        fy = new float[nx * ny];
     }
 
+    /** a wall face moving more than this many cells between builds is a new wall, not a moving one */
+    public static final float JUMP_CELLS = 1.5f;
     /** the fastest a wall is taken to move, px/s (a faster change is a new wall, not a moving one) */
     public static final float MAX_SPEED = 3000;
 
@@ -226,6 +240,27 @@ public final class AlcWalls {
         for (int c = 0; c < solid.length; c++) {
             enclosed[c] = !solid[c] && !seen[c];
         }
+        // number the containers: each enclosed space a region of its own (for the fluid's water count)
+        java.util.Arrays.fill(region, 0);
+        int next = 0;
+        for (int c0 = 0; c0 < solid.length; c0++) {
+            if (!enclosed[c0] || region[c0] != 0) {
+                continue;
+            }
+            next++;
+            region[c0] = next;
+            stack[top++] = c0;
+            while (top > 0) {
+                int c = stack[--top], i = c % nx, j = c / nx;
+                int[] nb = {i > 0 ? c - 1 : -1, i < nx - 1 ? c + 1 : -1, j > 0 ? c - nx : -1, j < ny - 1 ? c + nx : -1};
+                for (int e : nb) {
+                    if (e >= 0 && enclosed[e] && region[e] == 0) {
+                        region[e] = next;
+                        stack[top++] = e;
+                    }
+                }
+            }
+        }
         builds++;
         buildMs = (System.nanoTime() - began) / 1e6;
     }
@@ -266,6 +301,8 @@ public final class AlcWalls {
         java.util.Arrays.fill(wv, 0);
         java.util.Arrays.fill(wn, 0);
         moving = false;
+        java.util.Arrays.fill(fx, 0);
+        java.util.Arrays.fill(fy, 0);
         if (dt <= 0) {
             return;
         }
@@ -277,6 +314,20 @@ public final class AlcWalls {
             return;
         }
         float k = (float) (cell / dt);
+        // the faces between water and wall: the pair's coverage gained is how far the face came on
+        for (int j = 0; j < ny; j++) {
+            for (int i = 0; i < nx; i++) {
+                int c = i + nx * j;
+                if (i < nx - 1 && solid[c] != solid[c + 1]) {
+                    float g = faceGain(c, c + 1);
+                    fx[c] = (solid[c] ? g : -g) * k;   // a wall on the left comes on rightwards
+                }
+                if (j < ny - 1 && solid[c] != solid[c + nx]) {
+                    float g = faceGain(c, c + nx);
+                    fy[c] = (solid[c] ? g : -g) * k;
+                }
+            }
+        }
         boolean[] has = new boolean[cov.length];
         for (int j = 0; j < ny; j++) {
             for (int i = 0; i < nx; i++) {
@@ -343,6 +394,25 @@ public final class AlcWalls {
         }
     }
 
+    /** the walls stopped moving (nothing changed since the last build): no speed, same place */
+    public void settle() {
+        if (moving) {
+            java.util.Arrays.fill(wu, 0);
+            java.util.Arrays.fill(wv, 0);
+            java.util.Arrays.fill(wn, 0);
+            moving = false;
+        }
+    }
+
+    /**
+     * How many cells the face between cells a and b (one water, one wall) came on towards the
+     * water: the coverage the pair gained. 0 for a jump beyond JUMP_CELLS: a new wall.
+     */
+    private float faceGain(int a, int b) {
+        float g = cov[a] + cov[b] - lastCov[a] - lastCov[b];
+        return Math.abs(g) <= JUMP_CELLS ? g : 0;
+    }
+
     /** did a wall move between the last build and this one */
     public boolean moving() {
         return moving;
@@ -372,7 +442,16 @@ public final class AlcWalls {
         return (1 - s) * ((1 - t) * f[c] + t * f[c + nx]) + s * ((1 - t) * f[c + 1] + t * f[c + nx + 1]);
     }
 
-    /** the walls' velocity at each cell, px/s, for the canvas fluid (same grid) */
+    /** the wall faces' speeds at the borders right of / below each cell, px/s, for the canvas fluid */
+    float[] faceX() {
+        return fx;
+    }
+
+    float[] faceY() {
+        return fy;
+    }
+
+    /** the walls' velocity at each cell, px/s (same grid) */
     float[] cellU() {
         return wu;
     }
@@ -491,6 +570,11 @@ public final class AlcWalls {
         }
         out[0] = (float) (dx / len);
         out[1] = (float) (dy / len);
+    }
+
+    /** each cell's container (0: none), for the canvas fluid (same grid) */
+    int[] regions() {
+        return region;
     }
 
     /** cell (i, j)'s wall, for the canvas fluid (same grid) */

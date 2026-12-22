@@ -268,6 +268,12 @@ public final class AlcFlowCost {
             out.add(new AlcCostProbe.Part("Walls: Shapes: the wall map is built again whenever the canvas changes (about "
                     + ms(wallsMs(AlcFluid.across())) + " ms each time), plus a check for every point",
                     "Walls: Canvas edge if strokes flow while the canvas keeps changing", 0f));
+            if (r.get("flow.push") > 0) {
+                double mw = wallsMs(AlcFluid.across());
+                out.add(new AlcCostProbe.Part("Moving walls: while shapes move (Motion, Live wires) the wall map is built again "
+                        + "every frame (about " + ms(mw) + " ms a frame, shared)",
+                        "Push 0 (moving shapes aren't walls), or Settings > Canvas Fluid: Coarse", (float) Math.max(1e-4, mw)));
+            }
         }
         return out;
     }

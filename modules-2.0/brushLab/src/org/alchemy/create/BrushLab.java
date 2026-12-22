@@ -865,8 +865,13 @@ public class BrushLab extends AlcModule implements AlcConstants {
 
     /** the wall map (Walls: Shapes), made when first wanted */
     private AlcWalls walls;
-    /** what it was built from: the wall shapes, the canvas, the quality */
+    /** what it was built from: the wall shapes (and where they are), the canvas, the quality */
     private long wallsSig = Long.MIN_VALUE;
+    /** when it was last built (Kinseam's clock), for the walls' speed; -1: never */
+    private long wallsBuiltAt = -1;
+    /** Push, 0..2, for the shared map and fluid: the stroke being drawn's, else the newest flowing one's.
+     *  Above 0, shapes moved by Live wires are walls too, and moving walls push */
+    private float wallPush;
 
     /** the canvas edge is a wall */
     private static boolean edgeWalls(AlcRecipe r) {
@@ -890,14 +895,24 @@ public class BrushLab extends AlcModule implements AlcConstants {
 
     /**
      * Keep the wall map up to date while any brush uses Walls: Shapes. The walls are every shape on
-     * the canvas except Brush Lab strokes being drawn, flowing or moved by Live wires; the map is
-     * built again only when that set (or the canvas, or Settings > Canvas Fluid) changes.
+     * the canvas except Brush Lab strokes being drawn or flowing (and, at Push 0, those moved by
+     * Live wires); the map is built again only when that set, or where any of them is (Motion
+     * moving them, a Live wire pulsing them), or the canvas, or Settings > Canvas Fluid changes.
+     * Built again a moment after the last build, it measures how fast the walls moved.
      */
     private void updateWalls() {
+        long now = AlcTime.ms();
         boolean wanted = drawing != null && shapeWalls(drawing.recipe);
+        float push = wanted ? drawing.value("flow.push", Math.max(0, drawing.n - 1), 0, 1, now) / 100f : 0;
         for (Stroke s : live) {
-            wanted |= s != drawing && s.flow != null && !s.flow.done && shapeWalls(s.recipe);
+            if (s != drawing && s.flow != null && !s.flow.done && shapeWalls(s.recipe)) {
+                if (!wanted || drawing == null || !shapeWalls(drawing.recipe)) {
+                    push = s.flowParams.push;   // the newest flowing one (live is oldest first)
+                }
+                wanted = true;
+            }
         }
+        wallPush = Math.max(0, push);
         if (!inPreview()) {   // a private copy (Brush Cost) keeps its walls to itself
             AlcWalls.inUse = wanted;
         }
@@ -906,7 +921,7 @@ public class BrushLab extends AlcModule implements AlcConstants {
         }
         java.util.IdentityHashMap<AlcShape, Boolean> moving = new java.util.IdentityHashMap<AlcShape, Boolean>();
         for (Stroke s : live) {
-            if (s == drawing || (s.flow != null && !s.flow.done) || livelyWires(s.recipe)) {
+            if (s == drawing || (s.flow != null && !s.flow.done) || (wallPush <= 0 && livelyWires(s.recipe))) {
                 for (AlcShape a : s.shapes) {
                     if (a != null) {
                         moving.put(a, Boolean.TRUE);
@@ -921,16 +936,25 @@ public class BrushLab extends AlcModule implements AlcConstants {
                 if (a != null && !moving.containsKey(a)) {
                     ws.add(a);
                     sig = (sig ^ System.identityHashCode(a)) * 1099511628211L;
+                    // moved or reshaped (Motion, a Live wire): its count of changes, and Motion's carry
+                    sig = (sig ^ a.changeCount()) * 1099511628211L;
+                    sig = (sig ^ System.identityHashCode(a.getCarry())) * 1099511628211L;
                 }
             }
         }
         int w = canvas.getWidth(), h = canvas.getHeight(), across = AlcFluid.across();
         sig = (((sig * 31 + ws.size()) * 31 + w) * 31 + h) * 31 + across;
         if (sig == wallsSig && walls != null) {
+            if (walls.moving()) {
+                walls.settle();   // nothing moved this frame: the walls are still again
+                fluidWalls = -1;
+            }
             return;
         }
         wallsSig = sig;
+        boolean fresh = false;
         if (walls == null || walls.nx != across || walls.width() != Math.max(1, w) || walls.height() != Math.max(1, h)) {
+            fresh = true;
             AlcWalls old = walls;
             walls = new AlcWalls(w, h, across);
             if (old != null) {
@@ -950,7 +974,14 @@ public class BrushLab extends AlcModule implements AlcConstants {
                 }
             }
         }
-        walls.end();
+        // a build soon after the last: the walls moved since, and the map measures how fast
+        long since = wallsBuiltAt < 0 ? -1 : now - wallsBuiltAt;
+        if (!fresh && since > 0 && since < 100) {
+            walls.end(since / 1000.0);
+        } else {
+            walls.end();
+        }
+        wallsBuiltAt = now;
         if (fluid != null) {
             fluidWalls = -1;   // the fluid takes the new map at its next step
         }
@@ -1054,7 +1085,7 @@ public class BrushLab extends AlcModule implements AlcConstants {
         boolean wantWalls = stirring ? shapeWalls(drawing.recipe) : newest.walls != null;
         int want = wantWalls && walls != null ? walls.builds : -2;
         if (want != fluidWalls) {
-            f.setWalls(wantWalls ? walls : null);
+            f.setWalls(wantWalls ? walls : null, wallPush);
             fluidWalls = want;
         }
         while (fluidMs + AlcFluid.STEP_MS <= now) {
@@ -1096,6 +1127,9 @@ public class BrushLab extends AlcModule implements AlcConstants {
         p.curl = s.value("flow.curl", mid, 0, 0.5f, now);
         p.thickness = s.value("flow.thickness", mid, 0, 0.5f, now);
         p.stir = s.value("flow.stir", mid, 0, 0.5f, now);
+        p.push = s.value("flow.push", mid, 0, 0.5f, now) / 100f;
+        p.gap = s.value("flow.gap", mid, 0, 0.5f, now);
+        p.inkHalf = inkHalf(s, mid, now);
         p.edge = edgeWalls(r);
         p.w = canvas.getWidth();
         p.h = canvas.getHeight();
@@ -1110,6 +1144,34 @@ public class BrushLab extends AlcModule implements AlcConstants {
         s.flowParams = p;
         s.flow = new AlcFlow.State(s.xs, s.ys, s.n, p);
         s.liftedAt = now;
+    }
+
+    /**
+     * Half the widest flowing layer's ink, px, so Gap is from the ink's outer edge: a ribbon's
+     * width, side-by-side lines across all of them, a mark's size. Layers that don't flow
+     * (Follow 0) don't count.
+     */
+    private static float inkHalf(Stroke s, int mid, long now) {
+        float half = 0;
+        AlcRecipe r = s.recipe;
+        for (int li = 0; li < r.layers.length; li++) {
+            String k = "L" + (li + 1) + ".";
+            if (s.value(k + "follow", mid, 0, 0.5f, now) <= 0) {
+                continue;
+            }
+            String type = r.layers[li].type;
+            float h;
+            if ("lines".equals(type)) {
+                float n = Math.max(1, Math.round(s.value(k + "count", mid, 0, 0.5f, now)));
+                h = ((n - 1) * s.value(k + "gap", mid, 0, 0.5f, now) + s.value(k + "width", mid, 0, 0.5f, now)) / 2;
+            } else if ("dots".equals(type) || "stamps".equals(type)) {
+                h = s.value(k + "size", mid, 0, 0.5f, now) / 2;
+            } else {
+                h = s.value(k + "width", mid, 0, 0.5f, now) / 2;
+            }
+            half = Math.max(half, h);
+        }
+        return half;
     }
 
     /** a Flow still moving this stroke (or moved it since its last layout) */
@@ -1136,6 +1198,17 @@ public class BrushLab extends AlcModule implements AlcConstants {
         for (Stroke s : live) {
             if (s.flowParams != null) {
                 s.flowParams.walls = shapeWalls(s.recipe) ? walls : null;
+                // Motion carries it: the walls, the edge and the fluid are where it is drawn
+                AlcShape f = s.first();
+                s.flowParams.carry = f == null ? null : f.getCarry();
+                if (s != drawing && s.flow != null && !s.flow.done) {
+                    if (!s.recipe.wiresFor("flow.push").isEmpty()) {
+                        s.flowParams.push = s.value("flow.push", s.n / 2, 0, 0.5f, now) / 100f;
+                    }
+                    if (!s.recipe.wiresFor("flow.gap").isEmpty()) {
+                        s.flowParams.gap = s.value("flow.gap", s.n / 2, 0, 0.5f, now);
+                    }
+                }
             }
         }
         stepFluid(now);

@@ -141,8 +141,14 @@ public class AlcShape implements AlcConstants, Cloneable, Serializable {
         return changes - motionChanges;
     }
 
-    /** Kinseam Motion: the move Motion has carried this stroke by (null for none) */
-    AffineTransform getCarry() {
+    /** Kinseam: a count that goes up whenever the stroke changes (its path, style, Motion's carry
+     *  or fade): Brush Lab's walls notice moved shapes by it */
+    public int changeCount() {
+        return changes;
+    }
+
+    /** Kinseam Motion: the move Motion has carried this stroke by (null for none; never changed in place) */
+    public AffineTransform getCarry() {
         return carry;
     }
 
