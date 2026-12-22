@@ -631,6 +631,12 @@ Kinseam sends out (the canvas, without the panels) together with the music, so y
    - **Quality**: *High* (1080) or *Smaller file* (720, for messages and slow uploads).
    - **Sound**: the music the Audio panel hears. Turn it off to post without it (platforms may
      mute or flag clips with someone else's music).
+   - **Loud enough for social** (on at first): brings the sound to -14 LUFS, the loudness
+     TikTok, Instagram and YouTube play at, so a clip doesn't come out quieter than everything
+     around it in the feed. It measures the whole clip the way the platforms do and changes it by
+     one steady amount, so there is no pumping on the beat; the loudest peaks are held smoothly
+     just under full scale. A clip that is silence, or close to it, is left as it was (its hiss
+     would only get louder) and the save says so. Turn it off for the sound exactly as heard.
 
 Clips are MP4 (H.264 and AAC, 30 frames a second) in your **Videos/Kinseam** folder (**Open
 folder** in Save Replay As...), named with the date, time, length and shape. The buffer only

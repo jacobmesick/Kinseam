@@ -115,6 +115,7 @@ final class AlcReplayUi {
         final JRadioButton crop = new JRadioButton("Crop: fill the frame (the sides are cut)");
         final JComboBox<String> quality = new JComboBox<String>(AlcReplay.QUALITY_LABELS);
         final JCheckBox sound = new JCheckBox("Sound (the music the Audio panel hears)");
+        final JCheckBox loud = new JCheckBox("Loud enough for social (-14 LUFS)");
         final JButton saveButton = new JButton("Save replay");
         final JLabel note = new JLabel(" ");
 
@@ -151,6 +152,18 @@ final class AlcReplayUi {
             row(p, c, "Quality", quality);
             sound.setSelected(AlcReplay.sound());
             row(p, c, "", sound);
+            loud.setSelected(AlcReplay.loud());
+            loud.setEnabled(sound.isSelected());
+            loud.setToolTipText("<html>Brings the sound to -14 LUFS, the loudness TikTok, Instagram and YouTube play at,<br>"
+                    + "with one steady gain (no pumping)<br>"
+                    + "and the peaks held just under full scale. Off: the sound as the Audio panel heard it.</html>");
+            sound.addActionListener(new ActionListener() {
+
+                public void actionPerformed(ActionEvent e) {
+                    loud.setEnabled(sound.isSelected());
+                }
+            });
+            row(p, c, "", loud);
             JLabel where = new JLabel("Saved in " + AlcReplay.folder().getPath());
             where.setForeground(AlcTheme.textDim());
             row(p, c, "", where);
@@ -233,6 +246,7 @@ final class AlcReplayUi {
             }
             AlcReplay.setChoices(secs, AlcReplay.FORMATS[format.getSelectedIndex()], AlcReplay.QUALITIES[quality.getSelectedIndex()],
                     fit.isSelected(), sound.isSelected());
+            AlcReplay.setLoud(loud.isSelected());
         }
     }
 

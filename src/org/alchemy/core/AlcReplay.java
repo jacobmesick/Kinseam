@@ -75,6 +75,16 @@ public final class AlcReplay {
         return P.getBoolean("sound", true);
     }
 
+    /** Loud enough for social: the sound brought to -14 LUFS (what the platforms play at) */
+    public static boolean loud() {
+        return P.getBoolean("loud", true);
+    }
+
+    public static void setLoud(boolean on) {
+        P.putBoolean("loud", on);
+        AlcWindowMemory.flushSoon();
+    }
+
     public static void setChoices(int seconds, String format, String quality, boolean fit, boolean sound) {
         P.putInt("seconds", validSeconds(seconds));
         P.put("format", indexOf(FORMATS, format) >= 0 ? format : "vertical");
@@ -242,6 +252,11 @@ public final class AlcReplay {
 
         /** write fromMs..toMs as a 16-bit mono WAV; returns the samples written (0: none kept) */
         int writeWav(File f, long fromMs, long toMs) throws IOException {
+            return writeWav(f, fromMs, toMs, null);
+        }
+
+        /** the same, brought to -14 LUFS first when loud is given (it says what was done) */
+        int writeWav(File f, long fromMs, long toMs, AlcLoudness.Result[] loud) throws IOException {
             float[] out;
             synchronized (this) {
                 if (total == 0) {
@@ -257,6 +272,9 @@ public final class AlcReplay {
                 for (int i = 0; i < out.length; i++) {
                     out[i] = buf[(int) ((a + i) % buf.length)];
                 }
+            }
+            if (loud != null) {
+                loud[0] = AlcLoudness.makeLoud(out, rate);   // on the samples, before they are rounded to 16 bits
             }
             ByteBuffer bb = ByteBuffer.allocate(44 + out.length * 2).order(ByteOrder.LITTLE_ENDIAN);
             bb.put("RIFF".getBytes(StandardCharsets.US_ASCII)).putInt(36 + out.length * 2).put("WAVE".getBytes(StandardCharsets.US_ASCII));
@@ -685,6 +703,11 @@ public final class AlcReplay {
      * moment of the call; this waits for the piece being written to finish (up to two seconds).
      */
     public static void save(final int seconds, final String format, final String quality, final boolean fit, final boolean withSound, final Saved then) {
+        save(seconds, format, quality, fit, withSound, loud(), then);
+    }
+
+    public static void save(final int seconds, final String format, final String quality, final boolean fit, final boolean withSound,
+            final boolean loud, final Saved then) {
         final Recorder r = rec;
         final long end = AlcTime.ms();
         final Color bg = Alchemy.canvas != null ? Alchemy.canvas.getBackgroundColor() : Color.BLACK;
@@ -735,10 +758,11 @@ public final class AlcReplay {
                         jo.close();
                     }
                     File wav = null;
+                    AlcLoudness.Result[] loudness = loud ? new AlcLoudness.Result[1] : null;
                     if (withSound) {
                         long fromMs = r.t0 + Math.round((cut.pieces.get(0).start + cut.offset) * 1000);
                         File wf = new File(work, "sound.wav");
-                        if (SOUND.writeWav(wf, fromMs, fromMs + Math.round(cut.length * 1000)) > 0) {
+                        if (SOUND.writeWav(wf, fromMs, fromMs + Math.round(cut.length * 1000), loudness) > 0) {
                             wav = wf;
                         }
                     }
@@ -771,7 +795,9 @@ public final class AlcReplay {
                         finish(then, null, "ffmpeg couldn't make the clip: " + msg.toString().trim());
                         return;
                     }
-                    finish(then, out, secs < validLength(seconds) - 1 ? "Only " + secs + " s were recorded so far." : null);
+                    String quiet = wav != null && loudness != null && loudness[0] != null && !loudness[0].changed ? loudness[0].note() : null;
+                    String shortOf = secs < validLength(seconds) - 1 ? "Only " + secs + " s were recorded so far." : null;
+                    finish(then, out, shortOf != null && quiet != null ? shortOf + " " + quiet : shortOf != null ? shortOf : quiet);
                 } catch (Exception ex) {
                     finish(then, null, "Couldn't save the replay: " + ex.getMessage());
                 } finally {

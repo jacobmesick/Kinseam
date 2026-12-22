@@ -158,11 +158,11 @@ public final class McpTools {
                 + "save (an MP4 of the last seconds in the Videos/Kinseam folder; waits and returns the file). seconds: 15, 30, 45 or 60. "
                 + "format: vertical (9:16 TikTok/Reels/Shorts), portrait (4:5 feed), square, wide (16:9), screen (the canvas's shape). "
                 + "fit true: the whole canvas, the rest filled with the background colour; false: crop to fill. quality high (1080) or small (720). "
-                + "sound false: no sound track. Left out, the choices saved in the app are used. Needs ffmpeg.",
+                + "sound false: no sound track. loud true: the sound brought to -14 LUFS, what the apps play at (false: as heard). Left out, the choices saved in the app are used. Needs ffmpeg.",
                 "{\"action\":{\"type\":\"string\",\"enum\":[\"status\",\"start\",\"stop\",\"save\"]},"
                 + "\"seconds\":{\"type\":\"integer\",\"minimum\":3,\"maximum\":60},"
                 + "\"format\":{\"type\":\"string\",\"enum\":[\"vertical\",\"portrait\",\"square\",\"wide\",\"screen\"]},"
-                + "\"quality\":{\"type\":\"string\",\"enum\":[\"high\",\"small\"]},\"fit\":{\"type\":\"boolean\"},\"sound\":{\"type\":\"boolean\"}}", "action");
+                + "\"quality\":{\"type\":\"string\",\"enum\":[\"high\",\"small\"]},\"fit\":{\"type\":\"boolean\"},\"sound\":{\"type\":\"boolean\"},\"loud\":{\"type\":\"boolean\"}}", "action");
         tool("render_video", "Render a video of a set", false, false,
                 "Make an MP4 of recorded Songs played against the DJ's recorded mix: frame by frame, with the brushes hearing the mix, "
                 + "the mix as the sound. Needs ffmpeg. songs: titles, played one after another; mix: the audio file; offset_ms: where the first "
