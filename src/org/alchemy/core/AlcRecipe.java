@@ -44,7 +44,7 @@ public final class AlcRecipe {
     public static final String[] SHAPES = {"straight", "ease in", "ease out", "smooth", "step", "invert"};
     static final String[] PATH_KEYS = {"smooth", "jitter", "wave", "wavelength", "taper"};
     /** Flow (after the pen lifts the stroke drifts, see AlcFlow): its numbers, as flow.strength and so on */
-    public static final String[] FLOW_KEYS = {"strength", "size", "detail", "change", "time", "easeout", "bounce"};
+    public static final String[] FLOW_KEYS = {"strength", "size", "detail", "change", "time", "easeout", "bounce", "curl", "thickness", "stir"};
 
     /** A setting's limits and words */
     public static final class Range {
@@ -107,6 +107,9 @@ public final class AlcRecipe {
                 + "60: it never stops (and keeps costing every frame)");
         r("flow.easeout", 0, 30, 2, "Ease out", "Seconds it takes to slow to a stop after Flow time, smoothly. 0 stops dead. "
                 + "A stopped stroke costs almost nothing");
+        r("flow.curl", 0, 100, 40, "Curl", "Canvas fluid: how much of the fluid's small swirling is kept. 0 smooth and lazy, 100 full of little curls");
+        r("flow.thickness", 0, 100, 20, "Thickness", "Canvas fluid: thin like smoke (0, coasts for a long time) .. thick like honey (100, slows and stops quickly)");
+        r("flow.stir", 0, 200, 100, "Stir", "Canvas fluid: how hard your pen pushes the fluid while you draw, in percent. 0 draws without stirring");
         r("flow.bounce", 0, 100, 30, "Bounce", "At a wall (the canvas edge): 0 slides along it, 100 bounces straight back off it");
     }
 

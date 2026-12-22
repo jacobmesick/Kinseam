@@ -55,6 +55,19 @@ public class FlowRecipeCheck {
         Map<String, String> c = r.canonical();
         need("turbulence".equals(c.get("flow.source")) && "80".equals(c.get("flow.strength")), "flow settings are in canonical()");
 
+        // part 2: Canvas fluid and its own settings
+        AlcRecipe f = AlcRecipe.parse("name = Ink\nflow.source = fluid\nflow.curl = 70\nflow.thickness = 300\nflow.stir = 150\nlayer = ribbon\n");
+        need("fluid".equals(f.flowSource), "flow.source = fluid reads: " + f.flowSource);
+        need(f.get("flow.curl") == 70 && f.get("flow.stir") == 150, "Curl and Stir read");
+        need(f.get("flow.thickness") == 100, "Thickness is clamped to 100: " + f.get("flow.thickness"));
+        AlcRecipe f2 = AlcRecipe.parse(f.write());
+        need(f2.write().equals(f.write()) && f.write().contains("flow.curl = 70") && f.write().contains("flow.stir = 150"),
+                "Curl, Thickness and Stir round-trip");
+        AlcRecipe fl0 = AlcRecipe.parse("name = X\nflow.source = fluid\nlayer = dots\n");
+        need(fl0.get("flow.curl") == 40 && fl0.get("flow.thickness") == 20 && fl0.get("flow.stir") == 100,
+                "defaults: Curl 40, Thickness 20, Stir 100");
+        need(fl0.isSetting("flow.stir") && AlcRecipe.range("flow.curl") != null, "they are settings with ranges (so they can be wired)");
+
         System.out.println(fails == 0 ? "FLOWRECIPE OK" : "FLOWRECIPE FAILED " + fails);
         System.exit(fails == 0 ? 0 : 1);
     }
