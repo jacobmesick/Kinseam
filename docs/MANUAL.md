@@ -284,6 +284,26 @@ If one has the same name as a brush that comes with Kinseam, the built-in brush 
 
 - **Path** shapes the line before anything goes on it: **Smooth**, **Jitter** (a shake), **Wave**
   and **Wave length**, **Taper** (thin ends).
+- **Flow** (the row under Path) makes the stroke drift after you lift the pen, as if it were drawn
+  on water, then slow to a stop. Pick a **Source**: *Turbulence* (swirls that never bunch up or
+  pull apart: ink in water), *Whirlpool* (a spinning eddy round the stroke's middle) or *Rise*
+  (lifts up and wavers, like smoke). Then:
+  - **Strength**: how fast it moves, in pixels a second. Wire it **Live** to *Bass* and the flow
+    surges with the music while the stroke drifts.
+  - **Swirl size**: how big the swirls are. A stroke never wanders more than one and a half
+    swirls from where you drew it. **Detail** (Turbulence): smaller swirls inside the big ones.
+    **Change**: how fast the swirls themselves shift.
+  - **Flow time**: seconds it flows at full strength after the pen lifts; **Ease out**: seconds it
+    takes to slow to a stop after that, smoothly. A stroke that has stopped costs nothing more.
+    Flow time **60** means *never stop* (and it keeps costing every frame).
+  - **Walls**: *Canvas edge* keeps it on the canvas: it slides along the edge or, with more
+    **Bounce**, bounces back off it. *Off* lets it drift away off the canvas. (The wall holds the
+    stroke's middle line, so a wide ribbon can reach half its width past the edge.)
+  - Each layer has **Follow**: how much that layer flows (0 stays where you drew it, 100 flows
+    fully), so a ribbon can stay put while its dots drift away from it.
+
+  Fills (Loop and Tap) don't flow yet. The output stays vector: a flowed stroke is the same
+  strokes and shapes, moved.
 - **Layers** (up to four) are what the stroke lays down. The list reads like a layers panel: the
   top row is drawn last, over the others, and Layer 1 is the bottom row. Each row shows its marks
   and its colour (for example *Layer 2: ribbon, Secondary*). **Add layer** (on top), **Duplicate
