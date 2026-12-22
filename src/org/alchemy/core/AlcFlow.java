@@ -27,7 +27,7 @@ public final class AlcFlow {
     /** FLUID: the canvas fluid (AlcFluid), shared by the whole canvas, which the pen stirs */
     public static final int OFF = 0, TURBULENCE = 1, WHIRLPOOL = 2, RISE = 3, FLUID = 4;
     /** Walls: none, or the edge of the canvas (drawn shapes come later) */
-    public static final String[] WALLS = {"off", "edge"};
+    public static final String[] WALLS = {"off", "edge", "shapes", "both"};
     /** one step of the flow, in ms */
     public static final double STEP_MS = 1000.0 / 120;
     /** Flow time at or past this many seconds: it never stops */
@@ -64,6 +64,8 @@ public final class AlcFlow {
         public long seed;
         /** the stroke's middle (the whirlpool turns round it) */
         public float cx, cy;
+        /** Walls: Shapes - the shapes already on the canvas as walls (null: none) */
+        public AlcWalls walls;
         /** Canvas fluid: the shared fluid it floats in (null: none yet, nothing moves) */
         public AlcFluid fluid;
         /** Canvas fluid: Curl, Thickness (the shared fluid takes the newest stroke's), Stir */
@@ -146,6 +148,8 @@ public final class AlcFlow {
         final int n;
         /** the points the flow is worked out at (the rest are in between) and how far along each point is */
         final int[] samples;
+        /** Walls: Shapes - held out of the walls (a point drawn inside a wall is free until it gets out); made when walls first come */
+        boolean[] wallHeld;
         final float[] arc;
         /** ms since the pen lifted */
         public double ms;
@@ -246,6 +250,15 @@ public final class AlcFlow {
         float limit = Math.max(4, p.size) * 1.5f;
         // the canvas fluid held in by the canvas edge needs no limit: the walls hold it
         boolean wander = !(p.source == FLUID && p.edge);
+        boolean walls = p.walls != null && !p.walls.empty();
+        float half = walls ? p.walls.cell * 0.5f : 0;
+        float[] nrm = new float[2];
+        if (walls && s.wallHeld == null) {
+            s.wallHeld = new boolean[s.n];
+            for (int i = 0; i < s.n; i++) {
+                s.wallHeld[i] = p.walls.distance(s.bx[i] + s.dx[i], s.by[i] + s.dy[i]) >= 0;
+            }
+        }
         float bounce = Math.max(0, Math.min(100, p.bounce)) / 100f;
         float fade = (float) Math.exp(-dt / KICK_FADE);
         float[] v = new float[2];
@@ -284,7 +297,39 @@ public final class AlcFlow {
                 w += s.ky[i];
                 s.kx[i] *= fade;
                 s.ky[i] *= fade;
-                float x = s.bx[i] + s.dx[i] + u * dt, y = s.by[i] + s.dy[i] + w * dt;
+                float ox = s.bx[i] + s.dx[i], oy = s.by[i] + s.dy[i];
+                float x = ox + u * dt, y = oy + w * dt;
+                if (walls) {
+                    // no tunnelling: at most half a cell a step
+                    float mx = x - ox, my = y - oy;
+                    double ml = Math.hypot(mx, my);
+                    if (ml > half) {
+                        x = ox + (float) (mx * half / ml);
+                        y = oy + (float) (my * half / ml);
+                    }
+                    float d = p.walls.distance(x, y);
+                    if (s.wallHeld[i]) {
+                        if (d < 0) {
+                            // into a wall: put it back on the near side, keep the motion along the wall,
+                            // and turn the motion into it back by Bounce (0 slides, 100 bounces straight back)
+                            p.walls.normal(x, y, nrm);
+                            x -= nrm[0] * d;
+                            y -= nrm[1] * d;
+                            float vn = u * nrm[0] + w * nrm[1];
+                            float kn = s.kx[i] * nrm[0] + s.ky[i] * nrm[1];
+                            if (kn < 0) {
+                                s.kx[i] -= kn * nrm[0];
+                                s.ky[i] -= kn * nrm[1];
+                            }
+                            if (vn < 0) {
+                                s.kx[i] += nrm[0] * -vn * (1 + bounce) * bounce;
+                                s.ky[i] += nrm[1] * -vn * (1 + bounce) * bounce;
+                            }
+                        }
+                    } else if (d > 0) {
+                        s.wallHeld[i] = true;   // drawn on top of a wall: free until it has left it, then held
+                    }
+                }
                 if (p.edge) {
                     if (s.held[i]) {
                         // the canvas edge is a wall: the motion into it is turned back by Bounce
@@ -309,7 +354,7 @@ public final class AlcFlow {
                     }
                 }
                 float ndx = x - s.bx[i], ndy = y - s.by[i];
-                if (wander) {
+                if (wander && !(walls && p.walls.enclosed(s.bx[i], s.by[i]))) {   // in a container the walls are the limit
                     // it can't wander off: no further than 1.5 swirls from where it was drawn. A soft limit:
                     // motion away from where it was drawn slows smoothly to nothing as it nears the limit
                     // (a hard stop leaves straight runs and corners in the line)
