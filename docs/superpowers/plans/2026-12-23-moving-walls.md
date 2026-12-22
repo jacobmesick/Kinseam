@@ -35,6 +35,18 @@ and flowing strokes, with a Push setting, a Brush Cost reading and a Kick Bottle
 3. **The kick is the wall's velocity × Push, added once** when a point is put back out of a wall.
    It then fades like a Bounce kick.
 
+## Added after approval: Gap (the user asked for it, 2026-12-23)
+
+- Recipe key `flow.gap`: -20..100 px, default 0, label "Gap", wireable, shown when Walls is not off.
+- How far the ink stays from any wall (canvas edge and shapes), measured from the ink's outer edge:
+  the stroke's points keep `gap + inkHalf` from walls, where `inkHalf` is half the widest layer's
+  line width (ribbon width, Lines gap and width, Dots size), set by BrushLab in `Params.inkHalf`.
+  0: the ink just touches; negative: it overlaps.
+- AlcFlow: `Params.gap`, `Params.inkHalf`; the edge clamp and the wall push-out use the margin.
+- Tests (MovingWallsCheck part 2): with gap 20 and inkHalf 5 a Rise point stops 25 px under a bar
+  (±cell/2) and 25 px inside the canvas edge; gap -5 inkHalf 5 lets it sit on the line.
+- flow.sh: a Rise ribbon with Gap 30 stops further from the bar than with Gap 0.
+
 ## Review Focus
 
 1. An undo, or a new stroke appearing on top: a big jump counts as a new wall, not a blast of push.

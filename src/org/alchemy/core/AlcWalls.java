@@ -33,9 +33,15 @@ import java.awt.image.BufferedImage;
  * The walls are drawn into a grid at the canvas fluid's size (the same cells, so the fluid can
  * use them as they are), and each cell gets its signed distance to the nearest wall edge
  * (negative inside a wall) and so the way out of it (Bridson, <i>Fluid Simulation for Computer
- * Graphics</i>, ch. 4 Level Set Geometry: here a chamfer distance on the grid). Open space that
- * can't reach the canvas edge without crossing a wall is enclosed: inside a container. Built
- * when the shapes change, never every frame. No Swing.
+ * Graphics</i>, ch. 4 Level Set Geometry: here a chamfer distance on the grid, made sub-cell at
+ * the wall's edge from how much of each cell the wall covers). Open space that can't reach the
+ * canvas edge without crossing a wall is enclosed: inside a container. Built when the shapes
+ * change, never for a still drawing.
+ * <p>
+ * Moving walls: built again after a wall moved (end(dt)), the map compares each cell's coverage
+ * with the last build's. Where a wall's face moved, its speed into the water is the change in
+ * coverage over the length of face nearby (a level set's speed: -d(phi)/dt / |grad phi|), so a
+ * slow drift reads smoothly rather than a cell at a time. No Swing.
  */
 public final class AlcWalls {
 
@@ -54,6 +60,11 @@ public final class AlcWalls {
     private final float width, height;
     private final boolean[] solid, enclosed;
     private final float[] sd;
+    /** how much of each cell the walls cover, 0..1, this build and the last */
+    private float[] cov, lastCov;
+    /** the walls' velocity at cells near a moving face, px/s, and its speed into the water */
+    private final float[] wu, wv, wn;
+    private boolean moving;
     private BufferedImage img;
     private Graphics2D g;
     private boolean any;
@@ -69,7 +80,13 @@ public final class AlcWalls {
         enclosed = new boolean[nx * ny];
         sd = new float[nx * ny];
         java.util.Arrays.fill(sd, Float.MAX_VALUE);
+        wu = new float[nx * ny];
+        wv = new float[nx * ny];
+        wn = new float[nx * ny];
     }
+
+    /** the fastest a wall is taken to move, px/s (a faster change is a new wall, not a moving one) */
+    public static final float MAX_SPEED = 3000;
 
     public float width() {
         return width;
@@ -84,7 +101,8 @@ public final class AlcWalls {
         began = System.nanoTime();
         img = new BufferedImage(nx, ny, BufferedImage.TYPE_BYTE_GRAY);
         g = img.createGraphics();
-        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_OFF);
+        // antialiased: each cell's grey is how much of it the walls cover (solid past half)
+        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
         g.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
         g.scale(1 / cell, 1 / cell);
         g.setColor(Color.WHITE);
@@ -141,17 +159,29 @@ public final class AlcWalls {
         g.draw(s);
     }
 
-    /** finish: the solid cells, the distances, the containers */
+    /** finish a fresh map: the solid cells, the distances, the containers; no wall speed */
     public void end() {
+        end(0);
+    }
+
+    /**
+     * Finish, and work out how fast the walls moved since the last build, sinceLastSec ago (0 or
+     * less: a fresh map, no speed).
+     */
+    public void end(double sinceLastSec) {
         if (g == null) {
             return;
         }
         g.dispose();
         g = null;
         byte[] px = ((java.awt.image.DataBufferByte) img.getRaster().getDataBuffer()).getData();
+        boolean hadAny = any;
+        lastCov = cov;
+        cov = new float[solid.length];
         any = false;
         for (int c = 0; c < solid.length; c++) {
-            solid[c] = (px[c] & 0xff) > 127;
+            cov[c] = (px[c] & 0xff) / 255f;
+            solid[c] = cov[c] > 0.5f;
             any |= solid[c];
         }
         img = null;
@@ -160,7 +190,12 @@ public final class AlcWalls {
         float[] toSolid = chamfer(true), toOpen = chamfer(false);
         for (int c = 0; c < sd.length; c++) {
             sd[c] = solid[c] ? -(toOpen[c] - cell / 2) : toSolid[c] - cell / 2;
+            // a cell the edge crosses: how much it covers says where in it the edge is
+            if (cov[c] > 0.02f && cov[c] < 0.98f && Math.abs(sd[c]) <= cell * 0.51f) {
+                sd[c] = (0.5f - cov[c]) * cell;
+            }
         }
+        speeds(hadAny && any && lastCov != null && sinceLastSec > 0 ? sinceLastSec : 0);
         // containers: open space the canvas edge can't reach without crossing a wall
         boolean[] seen = new boolean[solid.length];
         int[] stack = new int[solid.length];
@@ -193,6 +228,157 @@ public final class AlcWalls {
         }
         builds++;
         buildMs = (System.nanoTime() - began) / 1e6;
+    }
+
+    /** how much cell (i, j) is covered, 0 off the grid */
+    private static float at(float[] f, int i, int j, int nx, int ny) {
+        return i < 0 || j < 0 || i >= nx || j >= ny ? 0 : f[i + nx * j];
+    }
+
+    /**
+     * The length of wall face across the 3x3 cells round (i, j), cells: the coverage's steps across
+     * the cell borders in and round them, each way (a straight face crossing r rows steps 1 in each).
+     */
+    private float faceLength(float[] f, int i, int j) {
+        float lx = 0, ly = 0;
+        for (int b = j - 1; b <= j + 1; b++) {
+            for (int q = i - 2; q <= i + 1; q++) {
+                lx += Math.abs(at(f, q + 1, b, nx, ny) - at(f, q, b, nx, ny));
+            }
+        }
+        for (int q = i - 1; q <= i + 1; q++) {
+            for (int b = j - 2; b <= j + 1; b++) {
+                ly += Math.abs(at(f, q, b + 1, nx, ny) - at(f, q, b, nx, ny));
+            }
+        }
+        return (float) Math.sqrt(lx * lx + ly * ly);
+    }
+
+    /**
+     * The walls' speed at each cell near a face, from the change in coverage since the last build:
+     * over the 3x3 cells round it, the area the walls gained over the length of their face there
+     * is how far the face moved. Only where the last build had a face nearby too: a wall that
+     * turned up from nowhere (a new stroke, an undo, a jump) is new, not moving. Then spread two
+     * cells, so the cells of a thin moving line, and the water by it, carry its face's speed.
+     */
+    private void speeds(double dt) {
+        java.util.Arrays.fill(wu, 0);
+        java.util.Arrays.fill(wv, 0);
+        java.util.Arrays.fill(wn, 0);
+        moving = false;
+        if (dt <= 0) {
+            return;
+        }
+        boolean changed = false;
+        for (int c = 0; c < cov.length && !changed; c++) {
+            changed = cov[c] != lastCov[c];
+        }
+        if (!changed) {
+            return;
+        }
+        float k = (float) (cell / dt);
+        boolean[] has = new boolean[cov.length];
+        for (int j = 0; j < ny; j++) {
+            for (int i = 0; i < nx; i++) {
+                float gain = 0;
+                for (int b = Math.max(0, j - 1); b <= Math.min(ny - 1, j + 1); b++) {
+                    for (int q = Math.max(0, i - 1); q <= Math.min(nx - 1, i + 1); q++) {
+                        int e = q + nx * b;
+                        gain += cov[e] - lastCov[e];
+                    }
+                }
+                if (Math.abs(gain) < 0.02f) {
+                    continue;
+                }
+                float len = faceLength(cov, i, j), lenLast = faceLength(lastCov, i, j);
+                if (len < 0.3f || lenLast < 0.3f) {
+                    continue;
+                }
+                // the face's length now and then, so it is counted at its average place
+                float vn = gain / ((len + lenLast) * 0.5f) * k;
+                if (Math.abs(vn) > MAX_SPEED) {
+                    continue;
+                }
+                // out of the wall: down the coverage (now and then together)
+                float nxv = -(at(cov, i + 1, j, nx, ny) - at(cov, i - 1, j, nx, ny))
+                        - (at(lastCov, i + 1, j, nx, ny) - at(lastCov, i - 1, j, nx, ny));
+                float nyv = -(at(cov, i, j + 1, nx, ny) - at(cov, i, j - 1, nx, ny))
+                        - (at(lastCov, i, j + 1, nx, ny) - at(lastCov, i, j - 1, nx, ny));
+                float nl = (float) Math.sqrt(nxv * nxv + nyv * nyv);
+                if (nl < 1e-4f) {
+                    continue;
+                }
+                int c = i + nx * j;
+                wn[c] = vn;
+                wu[c] = vn * nxv / nl;
+                wv[c] = vn * nyv / nl;
+                has[c] = true;
+                moving = true;
+            }
+        }
+        for (int pass = 0; pass < 2 && moving; pass++) {
+            boolean[] next = has.clone();
+            for (int j = 0; j < ny; j++) {
+                for (int i = 0; i < nx; i++) {
+                    int c = i + nx * j;
+                    if (has[c]) {
+                        continue;
+                    }
+                    int best = -1;
+                    int[] nb = {i > 0 ? c - 1 : -1, i < nx - 1 ? c + 1 : -1, j > 0 ? c - nx : -1, j < ny - 1 ? c + nx : -1};
+                    for (int e : nb) {
+                        if (e >= 0 && has[e] && (best < 0 || Math.abs(wn[e]) > Math.abs(wn[best]))) {
+                            best = e;
+                        }
+                    }
+                    if (best >= 0) {
+                        wn[c] = wn[best];
+                        wu[c] = wu[best];
+                        wv[c] = wv[best];
+                        next[c] = true;
+                    }
+                }
+            }
+            has = next;
+        }
+    }
+
+    /** did a wall move between the last build and this one */
+    public boolean moving() {
+        return moving;
+    }
+
+    /** px/s that the nearest wall's face moves into the water here (negative: away); 0 away from moving walls */
+    public float speed(float x, float y) {
+        return moving ? lerp(wn, x, y) : 0;
+    }
+
+    /** the walls' velocity here, px/s (its speed along the way out of the wall); 0, 0 away from moving walls */
+    public void velocity(float x, float y, float[] out) {
+        out[0] = moving ? lerp(wu, x, y) : 0;
+        out[1] = moving ? lerp(wv, x, y) : 0;
+    }
+
+    /** bilinear between cell middles */
+    private float lerp(float[] f, float x, float y) {
+        float gx = Math.max(0, Math.min(nx - 1, x / cell - 0.5f));
+        float gy = Math.max(0, Math.min(ny - 1, y / cell - 0.5f));
+        if (Float.isNaN(gx) || Float.isNaN(gy)) {
+            return 0;
+        }
+        int i0 = Math.min(nx - 2, (int) gx), j0 = Math.min(ny - 2, (int) gy);
+        float s = gx - i0, t = gy - j0;
+        int c = i0 + nx * j0;
+        return (1 - s) * ((1 - t) * f[c] + t * f[c + nx]) + s * ((1 - t) * f[c + 1] + t * f[c + nx + 1]);
+    }
+
+    /** the walls' velocity at each cell, px/s, for the canvas fluid (same grid) */
+    float[] cellU() {
+        return wu;
+    }
+
+    float[] cellV() {
+        return wv;
     }
 
     private int seed(int i, int j, boolean[] seen, int[] stack, int top) {
