@@ -47,7 +47,20 @@ final class AlcBrushCosts {
         return s;
     }
 
+    /** the scoring's version: a score kept by another is measured again (2: gradients by where they are drawn) */
+    static final String MODEL = "m2";
+
+    /** tests: read the file again */
+    static synchronized void forget() {
+        kept = null;
+        recent.clear();
+    }
+
     private static String fingerprint(AlcBrushEntries.Entry e) {
+        return MODEL + "-" + plainFingerprint(e);
+    }
+
+    private static String plainFingerprint(AlcBrushEntries.Entry e) {
         try {
             if (e.isRecipe()) {
                 AlcRecipe r = AlcRecipes.get(e.recipe);

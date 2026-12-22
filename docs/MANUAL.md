@@ -671,7 +671,9 @@ on stage:
 - **The score** says how many moving strokes like it fill one 60 FPS frame on this computer:
   *Light* is 60 or more, *Medium* 20 or more, *Heavy* 8 or more, *Very heavy* fewer. A brush that
   stops moving within a second is one level lighter, because it is cached almost at once. A brush
-  whose blend mode sends the frame to the processor is always *Very heavy*.
+  whose blend mode sends the frame to the processor is always *Very heavy*. Gradients are scored by
+  where they are drawn: on the graphics card they cost about nothing more than a flat colour; on
+  the processor a gradient fill costs about 3x a flat one, and about 6x when it is see-through.
 - **Brush Lab: Weight.** Under the settings, the Weight box measures the brush you are editing
   half a second after you stop changing it. It lists what costs most, with the share and the
   cheapest fix: each layer (*"Layer 1 Dots: about 4464 points to draw per stroke (58%) - raise
