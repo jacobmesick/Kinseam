@@ -87,12 +87,18 @@ public class CostCheck {
 
         float before = AlcCost.msPerUnit();
         need(before > 0, "a starting factor before any show");
-        for (int i = 0; i < 300; i++) {
-            AlcCost.learn(10f, 20000f);
+        // frames cost a fixed part (effects, Spout, the cached picture) plus a part per unit of moving strokes:
+        // only the part per unit is the factor
+        float k = 0.0002f;
+        float[] us = {0, 5000, 20000, 50000};
+        for (int i = 0; i < 400; i++) {
+            AlcCost.learn(3f + k * us[i % 4], us[i % 4]);
         }
-        need(Math.abs(AlcCost.msPerUnit() - 10f / 20000f) < 10f / 20000f * 0.05f, "the factor learns this computer's frames");
-        AlcCost.learn(5f, 0.5f);
-        need(Math.abs(AlcCost.msPerUnit() - 10f / 20000f) < 10f / 20000f * 0.05f, "frames with almost nothing drawn are ignored");
+        need(Math.abs(AlcCost.msPerUnit() - k) < k * 0.1f, "the factor is the cost per unit, not the fixed part: " + AlcCost.msPerUnit());
+        for (int i = 0; i < 300; i++) {
+            AlcCost.learn(13f, 1000f);   // effects turned on, one light stroke moving: says nothing about the strokes
+        }
+        need(Math.abs(AlcCost.msPerUnit() - k) < k * 0.1f, "a slow frame with little moving doesn't make every brush look heavy: " + AlcCost.msPerUnit());
         // the canvas teaches the factor: units of the strokes still moving (settled ones are cached)
         if (Alchemy.preferences == null) {
             Alchemy.preferences = new AlcPreferences();
@@ -111,6 +117,8 @@ public class CostCheck {
         java.util.List<java.util.Map.Entry<String, float[]>> by = c.costByBrush();
         need(by.size() == 2 && by.get(0).getKey().equals("Ink Bleed") && by.get(0).getValue()[1] == 2,
                 "the live split: per brush, dearest first, with its moving strokes");
+        need("Shapes".equals(AlcCanvas.costName("Shapes")) && AlcCanvas.costName(null) == null,
+                "the live split names a brush by its name (and copes with none)");
         // the brush list measures in the background only when nothing on the canvas is moving and frames are quick
         need(!AlcBrushCosts.roomToMeasure(c, 2f), "not while strokes are moving on the canvas");
         AlcCanvas still = new AlcCanvas(true);

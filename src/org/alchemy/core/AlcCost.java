@@ -125,13 +125,29 @@ final class AlcCost {
         return msPerUnit;
     }
 
-    /** a live frame took frameMs to draw units of work: learn this computer's factor */
+    /** the last frame learnt from: units moving and its time */
+    private static float lastUnits = -1, lastMs;
+
+    /**
+     * a live frame took frameMs with units of moving work: learn this computer's factor, the cost per
+     * unit. A frame also costs a fixed part (effects, Spout, the cached picture) that is nearly the same
+     * from one sample to the next (they are 10 frames apart), so the factor is learnt from the change in
+     * frame time over the change in units, when enough changed to show it. A jump in the fixed part alone
+     * (effects switched on) changes no units and teaches nothing.
+     */
     static synchronized void learn(float frameMs, float units) {
-        if (units < 1 || frameMs <= 0 || Float.isNaN(frameMs)) {
+        if (frameMs <= 0 || Float.isNaN(frameMs) || Float.isNaN(units) || units < 0) {
             return;
         }
-        float f = frameMs / units;
-        msPerUnit += (f - msPerUnit) * 0.05f;
+        float du = units - lastUnits, df = frameMs - lastMs;
+        boolean first = lastUnits < 0;
+        lastUnits = units;
+        lastMs = frameMs;
+        if (first || Math.abs(du) * msPerUnit < 0.5f || Math.abs(du) < 0.25f * Math.max(units, units - du)) {
+            return;   // too little changed: frame-to-frame jitter would drown it
+        }
+        float k = Math.max(START_MS_PER_UNIT / 50, Math.min(START_MS_PER_UNIT * 50, df / du));
+        msPerUnit += (k - msPerUnit) * 0.05f;
         if (++learnt % 600 == 0) {
             PREFS.putFloat("msPerUnit", msPerUnit);
         }

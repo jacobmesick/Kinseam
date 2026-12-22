@@ -136,13 +136,23 @@ need(len(r['rows']) > 20, 'Escape clears the search: %d rows' % len(r['rows']))
 
 # the L key hides and shows the list
 from PIL import ImageGrab
-def dock_shown():
+def dock_seen():
     # the gold BRUSHES tab title (the menu bar there when the list is hidden is grey and white)
-    im = ImageGrab.grab(xdisplay=os.environ.get('DISPLAY', ':99')).crop((5, 2, 120, 28)).convert('RGB')
-    return sum(1 for (r, g, b) in im.getdata() if r > 150 and g > 100 and b < 110 and r - b > 80) > 15
+    full = ImageGrab.grab(xdisplay=os.environ.get('DISPLAY', ':99'))
+    im = full.crop((5, 2, 120, 28)).convert('RGB')
+    return sum(1 for (r, g, b) in im.getdata() if r > 150 and g > 100 and b < 110 and r - b > 80) > 15, full
+def dock_shown(want=True):
+    # waits up to 2 s for the repaint; on a miss keeps the screen for a look
+    for i in range(20):
+        seen, full = dock_seen()
+        if seen == want:
+            return seen
+        time.sleep(0.1)
+    full.save(os.path.join(os.environ.get('KINSEAM_DIR', '.'), 'brushlist-miss.png'))
+    return seen
 need(dock_shown(), 'the list is on screen')
 robot('key', 650, 300, 76)
-need(not dock_shown(), 'L hides it')
+need(not dock_shown(False), 'L hides it')
 robot('key', 650, 300, 76)
 need(dock_shown(), 'L shows it again')
 
