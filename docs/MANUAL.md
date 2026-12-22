@@ -297,8 +297,9 @@ If one has the same name as a brush that comes with Kinseam, the built-in brush 
     takes to slow to a stop after that, smoothly. A stroke that has stopped costs nothing more.
     Flow time **60** means *never stop* (and it keeps costing every frame).
   - **Walls**: *Canvas edge* keeps it on the canvas: it slides along the edge or, with more
-    **Bounce**, bounces back off it. *Off* lets it drift away off the canvas. (The wall holds the
-    stroke's middle line, so a wide ribbon can reach half its width past the edge.)
+    **Bounce**, bounces back off it. *Off* lets it drift away off the canvas. *Shapes* turns
+    what's already drawn into walls (see **Walls from shapes** below); *Edge and shapes* is both.
+    (A wall holds the stroke's middle line, so a wide ribbon can reach half its width past it.)
   - Each layer has **Follow**: how much that layer flows (0 stays where you drew it, 100 flows
     fully), so a ribbon can stay put while its dots drift away from it.
 
@@ -317,6 +318,25 @@ If one has the same name as a brush that comes with Kinseam, the built-in brush 
 
   The fluid costs nothing while no Canvas fluid stroke is flowing: once they've all eased to a
   stop it goes still and the next stroke starts in calm water.
+
+  **Walls from shapes**: with Walls set to *Shapes* (or *Edge and shapes*), everything already on
+  the canvas is a wall. A **filled** shape is a solid rock: strokes slide round it or bounce off
+  it, and the fluid flows round it. An **outline** (a ribbon, a line) is a wall line and its
+  inside stays open, so **a drawn box is a container**: draw a box, then draw a flowing brush
+  inside it and it swirls and bounces inside the box, as hard as the music pushes it. Leave a
+  gap in the box and it leaks out through the gap. A few more things:
+  - A stroke drawn right on top of a wall isn't stuck in it: it flows out first, then the walls
+    hold it.
+  - Inside a container the box is the limit, so strokes can roam the whole box however small
+    the swirl size.
+  - Strokes that are still flowing, or moving to the music with Live wires, aren't walls: only
+    shapes that sit still are. So a storm can't wall itself in.
+  - A flowing stroke stretches like a thread, so it curls and bends but never jumps across a
+    wall in one straight line.
+  - The walls are worked out on the canvas fluid's grid (Settings > Canvas Fluid), only when the
+    shapes on the canvas change, so a canvas full of walls costs almost nothing while you draw.
+    A line thinner than a grid cell is still a whole wall; a gap narrower than about one cell
+    may close up.
 
   Fills (Loop and Tap) don't flow yet. The output stays vector: a flowed stroke is the same
   strokes and shapes, moved.

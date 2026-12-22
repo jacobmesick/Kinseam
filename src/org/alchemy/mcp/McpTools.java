@@ -197,7 +197,9 @@ public final class McpTools {
                 + "save_preset: save the edited brush's settings and wires as a preset (name). "
                 + "Recipe text, one setting per line: name = X; fill = off|loop|tap (the recipe's own Fill; left out: the toolbar's); path.smooth|jitter|wave|wavelength|taper = n; "
                 + "flow.source = off|turbulence|whirlpool|rise|fluid (after the pen lifts the stroke drifts, then eases to a stop; fluid: one canvas fluid shared by every fluid stroke, "
-                + "which drawing stirs, so strokes swirl in the wake of new ones); flow.walls = edge|off; "
+                + "which drawing stirs, so strokes swirl in the wake of new ones); "
+                + "flow.walls = edge|off|shapes|both (shapes: what's already drawn is a wall: a filled shape solid, an outline a wall line, so a drawn box is a container; "
+                + "strokes that flow or move Live aren't walls); "
                 + "flow.strength = 0..400 (px/s; wire it Live to the music to surge); flow.size = 10..600 (swirl size, px); flow.detail = 1..4; flow.change = 0..100; "
                 + "flow.time = 0..60 (s at full strength, 60 = never stops); flow.easeout = 0..30 (s to slow to a stop); flow.bounce = 0..100; "
                 + "fluid only: flow.stir = 0..200 (% the pen pushes the fluid), flow.curl = 0..100 (small swirls kept), flow.thickness = 0..100 (smoke .. honey); "
@@ -303,7 +305,8 @@ public final class McpTools {
         tool("performance", "Performance", false, false,
                 "Frame rate, ms per frame, render scale, Spout sends, CPU cores, memory and garbage collection, the GPU renderer's state, "
                 + "and the performance mode (Laptop / Standard / Beast). Give mode to change it. "
-                + "longest_stroke (1-8, default 2) is how many times its built-in length a Brush Lab stroke may run before it stops drawing.",
+                + "longest_stroke (1-8, default 2) is how many times its built-in length a Brush Lab stroke may run before it stops drawing. "
+                + "canvas_fluid and walls report the canvas fluid and the wall map (Flow, Walls: Shapes): built only when the shapes change.",
                 "{\"mode\":{\"type\":\"string\",\"enum\":[\"Laptop\",\"Standard\",\"Beast\"]},"
                 + "\"longest_stroke\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":8}}");
         tool("read_log", "Read Kinseam's logs", true, false,

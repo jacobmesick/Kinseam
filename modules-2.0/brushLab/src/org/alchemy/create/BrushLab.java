@@ -861,6 +861,100 @@ public class BrushLab extends AlcModule implements AlcConstants {
     private float stirX, stirY;
     private long stirT = -1;
 
+    // ---------------------------------------------------------------- walls from shapes
+
+    /** the wall map (Walls: Shapes), made when first wanted */
+    private AlcWalls walls;
+    /** what it was built from: the wall shapes, the canvas, the quality */
+    private long wallsSig = Long.MIN_VALUE;
+
+    /** the canvas edge is a wall */
+    private static boolean edgeWalls(AlcRecipe r) {
+        return "edge".equals(r.walls) || "both".equals(r.walls);
+    }
+
+    /** shapes already drawn are walls */
+    private static boolean shapeWalls(AlcRecipe r) {
+        return "shapes".equals(r.walls) || "both".equals(r.walls);
+    }
+
+    /** moved by Live wires (music, time, chance): not a wall */
+    private static boolean livelyWires(AlcRecipe r) {
+        for (AlcRecipe.Wire w : r.wires) {
+            if (w.live && !AlcLab.isPen(w.source)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Keep the wall map up to date while any brush uses Walls: Shapes. The walls are every shape on
+     * the canvas except Brush Lab strokes being drawn, flowing or moved by Live wires; the map is
+     * built again only when that set (or the canvas, or Settings > Canvas Fluid) changes.
+     */
+    private void updateWalls() {
+        boolean wanted = drawing != null && shapeWalls(drawing.recipe);
+        for (Stroke s : live) {
+            wanted |= s != drawing && s.flow != null && !s.flow.done && shapeWalls(s.recipe);
+        }
+        AlcWalls.inUse = wanted;
+        if (!wanted) {
+            return;
+        }
+        java.util.IdentityHashMap<AlcShape, Boolean> moving = new java.util.IdentityHashMap<AlcShape, Boolean>();
+        for (Stroke s : live) {
+            if (s == drawing || (s.flow != null && !s.flow.done) || livelyWires(s.recipe)) {
+                for (AlcShape a : s.shapes) {
+                    if (a != null) {
+                        moving.put(a, Boolean.TRUE);
+                    }
+                }
+            }
+        }
+        List<AlcShape> ws = new ArrayList<AlcShape>();
+        long sig = 1469598103934665603L;
+        for (List<AlcShape> list : java.util.Arrays.asList(canvas.shapes, canvas.createShapes)) {
+            for (AlcShape a : list) {
+                if (a != null && !moving.containsKey(a)) {
+                    ws.add(a);
+                    sig = (sig ^ System.identityHashCode(a)) * 1099511628211L;
+                }
+            }
+        }
+        int w = canvas.getWidth(), h = canvas.getHeight(), across = AlcFluid.across();
+        sig = (((sig * 31 + ws.size()) * 31 + w) * 31 + h) * 31 + across;
+        if (sig == wallsSig && walls != null) {
+            return;
+        }
+        wallsSig = sig;
+        if (walls == null || walls.nx != across || walls.width() != Math.max(1, w) || walls.height() != Math.max(1, h)) {
+            AlcWalls old = walls;
+            walls = new AlcWalls(w, h, across);
+            if (old != null) {
+                walls.builds = old.builds;
+            }
+            AlcWalls.current = walls;
+        }
+        walls.begin();
+        for (AlcShape a : ws) {
+            for (java.awt.Shape p : a.wallPaths()) {
+                if (a.isFilled()) {
+                    walls.fill(p);
+                } else {
+                    walls.line(p, a.getLineWidth());
+                }
+            }
+        }
+        walls.end();
+        if (fluid != null) {
+            fluidWalls = -1;   // the fluid takes the new map at its next step
+        }
+    }
+
+    /** which build of the map the fluid has (-1: none yet, or a new one waiting) */
+    private int fluidWalls = -1;
+
     private static boolean isFluid(AlcRecipe r) {
         return r != null && "fluid".equals(r.flowSource);
     }
@@ -941,11 +1035,18 @@ public class BrushLab extends AlcModule implements AlcConstants {
             int m = drawing.n - 1;
             f.curl = drawing.value("flow.curl", m, 0, 1, now);
             f.thickness = drawing.value("flow.thickness", m, 0, 1, now);
-            f.edge = "edge".equals(drawing.recipe.walls);
+            f.edge = edgeWalls(drawing.recipe);
         } else {
             f.curl = newest.curl;
             f.thickness = newest.thickness;
             f.edge = newest.edge;
+        }
+        // the shapes as walls in the fluid too, if the newest stroke wants them
+        boolean wantWalls = stirring ? shapeWalls(drawing.recipe) : newest.walls != null;
+        int want = wantWalls && walls != null ? walls.builds : -2;
+        if (want != fluidWalls) {
+            f.setWalls(wantWalls ? walls : null);
+            fluidWalls = want;
         }
         while (fluidMs + AlcFluid.STEP_MS <= now) {
             fluidMs += AlcFluid.STEP_MS;
@@ -982,7 +1083,7 @@ public class BrushLab extends AlcModule implements AlcConstants {
         p.curl = s.value("flow.curl", mid, 0, 0.5f, now);
         p.thickness = s.value("flow.thickness", mid, 0, 0.5f, now);
         p.stir = s.value("flow.stir", mid, 0, 0.5f, now);
-        p.edge = "edge".equals(r.walls);
+        p.edge = edgeWalls(r);
         p.w = canvas.getWidth();
         p.h = canvas.getHeight();
         p.seed = s.seed;
@@ -1016,6 +1117,12 @@ public class BrushLab extends AlcModule implements AlcConstants {
             if (on.containsKey(s.first())) {
                 pi.remove();
                 live.add(s);
+            }
+        }
+        updateWalls();
+        for (Stroke s : live) {
+            if (s.flowParams != null) {
+                s.flowParams.walls = shapeWalls(s.recipe) ? walls : null;
             }
         }
         stepFluid(now);

@@ -42,6 +42,10 @@ public class FlowRecipeCheck {
         fresh.set("L1.follow", -5);
         need(fresh.get("L1.follow") == 0, "Follow is clamped");
         need(fresh.has("flow.time") && fresh.isSetting("flow.time") && fresh.isSetting("L1.follow"), "flow settings can be pinned");
+        for (String wl : new String[]{"shapes", "both"}) {
+            AlcRecipe rw = AlcRecipe.parse("name = W\nflow.source = rise\nflow.walls = " + wl + "\n");
+            need(wl.equals(rw.walls) && AlcRecipe.parse(rw.write()).walls.equals(wl), "flow.walls = " + wl + " reads and writes back");
+        }
         AlcRecipe bad = AlcRecipe.parse("name = B\nflow.source = lava\nflow.walls = moat\n");
         need("off".equals(bad.flowSource) && "edge".equals(bad.walls), "unknown sources and walls fall back");
 

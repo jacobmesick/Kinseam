@@ -1128,7 +1128,7 @@ public final class AlcBrushLabWindow extends JDialog {
     }
 
     private static final String[] FLOW_NAMES = {"Off", "Turbulence", "Whirlpool", "Rise", "Canvas fluid"};
-    private static final String[] WALL_NAMES = {"Off", "Canvas edge"};
+    private static final String[] WALL_NAMES = {"Off", "Canvas edge", "Shapes", "Edge and shapes"};
 
     /** the layer in a list row, or -1 for the Path */
     private int layerAt(int row) {
@@ -1759,7 +1759,9 @@ public final class AlcBrushLabWindow extends JDialog {
         }
         final JComboBox walls = new JComboBox(WALL_NAMES);
         walls.setSelectedIndex(Math.max(0, AlcRecipe.indexOf(AlcFlow.WALLS, w.walls)));
-        walls.setToolTipText("Canvas edge: the stroke can't flow off the canvas, it slides along the edge or bounces off it");
+        walls.setToolTipText("Canvas edge: the stroke can't flow off the canvas, it slides along the edge or bounces off it. "
+                + "Shapes: what's already drawn is a wall - a filled shape is solid, an outline is a wall line, so a drawn box is a "
+                + "container. Draw a box, then draw inside it. A gap in the box lets it leak out");
         walls.addActionListener(new ActionListener() {
 
             public void actionPerformed(ActionEvent e) {

@@ -27,11 +27,14 @@ public final class AlcFlow {
     /** FLUID: the canvas fluid (AlcFluid), shared by the whole canvas, which the pen stirs */
     public static final int OFF = 0, TURBULENCE = 1, WHIRLPOOL = 2, RISE = 3, FLUID = 4;
     /** Walls: none, or the edge of the canvas (drawn shapes come later) */
-    public static final String[] WALLS = {"off", "edge"};
+    public static final String[] WALLS = {"off", "edge", "shapes", "both"};
     /** one step of the flow, in ms */
     public static final double STEP_MS = 1000.0 / 120;
     /** Flow time at or past this many seconds: it never stops */
     public static final float NEVER = 60;
+    /** neighbouring points of a flowing stroke stay this close, px: it stretches like a thread, never into long straight gaps */
+    public static final float MAX_GAP = 8;
+    private static final int THREAD_PASSES = 6;
     /** the most steps one advance catches up (a longer gap is skipped over, not replayed) */
     private static final int MAX_STEPS = 600;
     /** how fast a bounce off a wall dies away, in seconds */
@@ -64,6 +67,8 @@ public final class AlcFlow {
         public long seed;
         /** the stroke's middle (the whirlpool turns round it) */
         public float cx, cy;
+        /** Walls: Shapes - the shapes already on the canvas as walls (null: none) */
+        public AlcWalls walls;
         /** Canvas fluid: the shared fluid it floats in (null: none yet, nothing moves) */
         public AlcFluid fluid;
         /** Canvas fluid: Curl, Thickness (the shared fluid takes the newest stroke's), Stir */
@@ -146,6 +151,8 @@ public final class AlcFlow {
         final int n;
         /** the points the flow is worked out at (the rest are in between) and how far along each point is */
         final int[] samples;
+        /** Walls: Shapes - held out of the walls (a point drawn inside a wall is free until it gets out); made when walls first come */
+        boolean[] wallHeld;
         final float[] arc;
         /** ms since the pen lifted */
         public double ms;
@@ -246,6 +253,15 @@ public final class AlcFlow {
         float limit = Math.max(4, p.size) * 1.5f;
         // the canvas fluid held in by the canvas edge needs no limit: the walls hold it
         boolean wander = !(p.source == FLUID && p.edge);
+        boolean walls = p.walls != null && !p.walls.empty();
+        float half = walls ? p.walls.cell * 0.5f : 0;
+        float[] nrm = new float[2];
+        if (walls && s.wallHeld == null) {
+            s.wallHeld = new boolean[s.n];
+            for (int i = 0; i < s.n; i++) {
+                s.wallHeld[i] = p.walls.distance(s.bx[i] + s.dx[i], s.by[i] + s.dy[i]) >= 0;
+            }
+        }
         float bounce = Math.max(0, Math.min(100, p.bounce)) / 100f;
         float fade = (float) Math.exp(-dt / KICK_FADE);
         float[] v = new float[2];
@@ -284,7 +300,39 @@ public final class AlcFlow {
                 w += s.ky[i];
                 s.kx[i] *= fade;
                 s.ky[i] *= fade;
-                float x = s.bx[i] + s.dx[i] + u * dt, y = s.by[i] + s.dy[i] + w * dt;
+                float ox = s.bx[i] + s.dx[i], oy = s.by[i] + s.dy[i];
+                float x = ox + u * dt, y = oy + w * dt;
+                if (walls) {
+                    // no tunnelling: at most half a cell a step
+                    float mx = x - ox, my = y - oy;
+                    double ml = Math.hypot(mx, my);
+                    if (ml > half) {
+                        x = ox + (float) (mx * half / ml);
+                        y = oy + (float) (my * half / ml);
+                    }
+                    float d = p.walls.distance(x, y);
+                    if (s.wallHeld[i]) {
+                        if (d < 0) {
+                            // into a wall: put it back on the near side, keep the motion along the wall,
+                            // and turn the motion into it back by Bounce (0 slides, 100 bounces straight back)
+                            p.walls.normal(x, y, nrm);
+                            x -= nrm[0] * d;
+                            y -= nrm[1] * d;
+                            float vn = u * nrm[0] + w * nrm[1];
+                            float kn = s.kx[i] * nrm[0] + s.ky[i] * nrm[1];
+                            if (kn < 0) {
+                                s.kx[i] -= kn * nrm[0];
+                                s.ky[i] -= kn * nrm[1];
+                            }
+                            if (vn < 0) {
+                                s.kx[i] += nrm[0] * -vn * (1 + bounce) * bounce;
+                                s.ky[i] += nrm[1] * -vn * (1 + bounce) * bounce;
+                            }
+                        }
+                    } else if (d > 0) {
+                        s.wallHeld[i] = true;   // drawn on top of a wall: free until it has left it, then held
+                    }
+                }
                 if (p.edge) {
                     if (s.held[i]) {
                         // the canvas edge is a wall: the motion into it is turned back by Bounce
@@ -309,7 +357,7 @@ public final class AlcFlow {
                     }
                 }
                 float ndx = x - s.bx[i], ndy = y - s.by[i];
-                if (wander) {
+                if (wander && !(walls && p.walls.enclosed(s.bx[i], s.by[i]))) {   // in a container the walls are the limit
                     // it can't wander off: no further than 1.5 swirls from where it was drawn. A soft limit:
                     // motion away from where it was drawn slows smoothly to nothing as it nears the limit
                     // (a hard stop leaves straight runs and corners in the line)
@@ -338,12 +386,75 @@ public final class AlcFlow {
                 s.dx[i] = ndx;
                 s.dy[i] = ndy;
             }
+            thread(s, p, walls, nrm);
             s.ms += STEP_MS;
         }
         if (ease(s.ms / 1000, p.flowTime, p.easeOut) <= 0) {
             s.done = true;
         }
         return moved;
+    }
+
+    /**
+     * A flowing stroke is a thread: where the flow pulls two neighbouring points more than MAX_GAP
+     * apart, both are drawn back towards each other (a rope's constraint, as in Jakobsen's cloth),
+     * so the line stretches and curls but never jumps a long straight gap, which could cut across
+     * a wall. Points pulled into a wall are put back out of it.
+     */
+    private static void thread(State s, Params p, boolean walls, float[] nrm) {
+        for (int pass = 0; pass < THREAD_PASSES; pass++) {
+            for (int i = 1; i < s.n; i++) {
+                float ax = s.bx[i - 1] + s.dx[i - 1], ay = s.by[i - 1] + s.dy[i - 1];
+                float gx = s.bx[i] + s.dx[i] - ax, gy = s.by[i] + s.dy[i] - ay;
+                float d = (float) Math.sqrt(gx * gx + gy * gy);
+                if (d > MAX_GAP) {
+                    float k = (d - MAX_GAP) / d * 0.5f;
+                    s.dx[i - 1] += gx * k;
+                    s.dy[i - 1] += gy * k;
+                    s.dx[i] -= gx * k;
+                    s.dy[i] -= gy * k;
+                }
+            }
+        }
+        // what's left: from the middle outwards, each point is brought within MAX_GAP of the one before it
+        int mid = s.n / 2;
+        for (int i = mid + 1; i < s.n; i++) {
+            tie(s, i, i - 1);
+        }
+        for (int i = mid - 1; i >= 0; i--) {
+            tie(s, i, i + 1);
+        }
+        if (!walls && !p.edge) {
+            return;
+        }
+        for (int i = 0; i < s.n; i++) {
+            float x = s.bx[i] + s.dx[i], y = s.by[i] + s.dy[i];
+            if (walls && s.wallHeld[i]) {
+                float d = p.walls.distance(x, y);
+                if (d < 0) {
+                    p.walls.normal(x, y, nrm);
+                    x -= nrm[0] * d;
+                    y -= nrm[1] * d;
+                }
+            }
+            if (p.edge && s.held[i]) {
+                x = Math.max(0, Math.min(p.w, x));
+                y = Math.max(0, Math.min(p.h, y));
+            }
+            s.dx[i] = x - s.bx[i];
+            s.dy[i] = y - s.by[i];
+        }
+    }
+
+    /** point i moved to within MAX_GAP of point j */
+    private static void tie(State s, int i, int j) {
+        float jx = s.bx[j] + s.dx[j], jy = s.by[j] + s.dy[j];
+        float gx = s.bx[i] + s.dx[i] - jx, gy = s.by[i] + s.dy[i] - jy;
+        float d = (float) Math.sqrt(gx * gx + gy * gy);
+        if (d > MAX_GAP) {
+            s.dx[i] = jx + gx * MAX_GAP / d - s.bx[i];
+            s.dy[i] = jy + gy * MAX_GAP / d - s.by[i];
+        }
     }
 
     // ---------------------------------------------------------------- noise

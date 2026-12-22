@@ -228,6 +228,28 @@ public class AlcShape implements AlcConstants, Cloneable, Serializable {
         return new Color(c.getRed(), c.getGreen(), c.getBlue(), Math.round(c.getAlpha() * f));
     }
 
+    /** Kinseam: the shape as it is drawn, and any mirrored copies (Flow's walls: Shapes) */
+    public java.util.List<java.awt.Shape> wallPaths() {
+        java.util.List<java.awt.Shape> l = new java.util.ArrayList<java.awt.Shape>(1);
+        GeneralPath p = drawPath();
+        if (p == null) {
+            return l;
+        }
+        l.add(p);
+        AffineTransform[] m = mirror;
+        if (m != null) {
+            for (AffineTransform t : m) {
+                l.add(t.createTransformedShape(p));
+            }
+        }
+        return l;
+    }
+
+    /** Kinseam: drawn filled (Fill style), not as a line */
+    public boolean isFilled() {
+        return style == STYLE_FILL;
+    }
+
     /** Kinseam: the area this stroke paints, line width and any mirrored copies included */
     Rectangle2D drawBounds() {
         Rectangle2D b = drawPath().getBounds2D();

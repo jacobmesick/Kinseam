@@ -61,6 +61,8 @@ public final class AlcFluid {
     public long steps;
 
     private final int sw;
+    /** Walls: Shapes - wall cells, by the fluid's own index (null: none) */
+    private boolean[] solidCells;
     private float[] u, v, u0, v0;
     private final float[] fu, fv, p, div, w;
     private final float width, height;
@@ -151,6 +153,61 @@ public final class AlcFluid {
         }
     }
 
+    /**
+     * The walls (Bridson ch. 5): wall cells are solid, nothing flows into or out of them. A map
+     * of another size (the canvas or the quality changed) is ignored. null: no walls.
+     */
+    public void setWalls(AlcWalls w) {
+        if (w == null || w.empty() || w.nx != nx || w.ny != ny) {
+            solidCells = null;
+            return;
+        }
+        boolean[] src = w.cells(), dst = new boolean[u.length];
+        for (int j = 1; j <= ny; j++) {
+            for (int i = 1; i <= nx; i++) {
+                dst[ix(i, j)] = src[(i - 1) + nx * (j - 1)];
+            }
+        }
+        solidCells = dst;
+        zeroSolid();
+    }
+
+    /** wall cells hold no motion, and the fluid next to a wall doesn't flow into it */
+    private void zeroSolid() {
+        boolean[] sc = solidCells;
+        if (sc == null) {
+            return;
+        }
+        for (int j = 1; j <= ny; j++) {
+            for (int i = 1; i <= nx; i++) {
+                int c = ix(i, j);
+                if (sc[c]) {
+                    u[c] = 0;
+                    v[c] = 0;
+                    continue;
+                }
+                if (sc[c + 1] && u[c] > 0 || sc[c - 1] && u[c] < 0) {
+                    u[c] = 0;
+                }
+                if (sc[c + sw] && v[c] > 0 || sc[c - sw] && v[c] < 0) {
+                    v[c] = 0;
+                }
+            }
+        }
+    }
+
+    /** the fastest motion in a wall cell (for tests: 0) */
+    public float solidSpeed() {
+        boolean[] sc = solidCells;
+        float m = 0;
+        for (int c = 0; sc != null && c < sc.length; c++) {
+            if (sc[c]) {
+                m = Math.max(m, Math.abs(u[c]) + Math.abs(v[c]));
+            }
+        }
+        return m;
+    }
+
     /** one step of STEP_MS */
     public void step() {
         float dt = (float) (STEP_MS / 1000);
@@ -179,6 +236,7 @@ public final class AlcFluid {
             v = t;
             diffuse(1, u, u0, a);
             diffuse(2, v, v0, a);
+            zeroSolid();
         }
         float[] t = u0;
         u0 = u;
@@ -188,7 +246,9 @@ public final class AlcFluid {
         v = t;
         advect(1, u, u0, u0, v0, dt);
         advect(2, v, v0, u0, v0, dt);
+        zeroSolid();
         project();
+        zeroSolid();
         steps++;
     }
 
@@ -256,11 +316,35 @@ public final class AlcFluid {
         }
         bound(0, div);
         boundP(p);
+        boolean[] sc = solidCells;
         for (int n = 0; n < PROJECT_PASSES; n++) {
             for (int j = 1; j <= ny; j++) {
                 for (int i = 1; i <= nx; i++) {
                     int c = ix(i, j);
-                    p[c] = (div[c] + p[c - 1] + p[c + 1] + p[c - sw] + p[c + sw]) / 4;
+                    if (sc == null) {
+                        p[c] = (div[c] + p[c - 1] + p[c + 1] + p[c - sw] + p[c + sw]) / 4;
+                    } else if (!sc[c]) {
+                        // a wall pushes back: no pressure difference across it (its neighbours' only)
+                        float sum = 0;
+                        int open = 0;
+                        if (!sc[c - 1]) {
+                            sum += p[c - 1];
+                            open++;
+                        }
+                        if (!sc[c + 1]) {
+                            sum += p[c + 1];
+                            open++;
+                        }
+                        if (!sc[c - sw]) {
+                            sum += p[c - sw];
+                            open++;
+                        }
+                        if (!sc[c + sw]) {
+                            sum += p[c + sw];
+                            open++;
+                        }
+                        p[c] = open == 0 ? 0 : (div[c] + sum) / open;
+                    }
                 }
             }
             boundP(p);
@@ -268,8 +352,14 @@ public final class AlcFluid {
         for (int j = 1; j <= ny; j++) {
             for (int i = 1; i <= nx; i++) {
                 int c = ix(i, j);
-                u[c] -= 0.5f * (p[c + 1] - p[c - 1]) / h;
-                v[c] -= 0.5f * (p[c + sw] - p[c - sw]) / h;
+                if (sc == null) {
+                    u[c] -= 0.5f * (p[c + 1] - p[c - 1]) / h;
+                    v[c] -= 0.5f * (p[c + sw] - p[c - sw]) / h;
+                } else if (!sc[c]) {
+                    float pc = p[c];
+                    u[c] -= 0.5f * ((sc[c + 1] ? pc : p[c + 1]) - (sc[c - 1] ? pc : p[c - 1])) / h;
+                    v[c] -= 0.5f * ((sc[c + sw] ? pc : p[c + sw]) - (sc[c - sw] ? pc : p[c - sw])) / h;
+                }
             }
         }
         bound(1, u);
