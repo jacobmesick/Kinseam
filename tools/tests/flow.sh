@@ -274,8 +274,9 @@ time.sleep(3.0)
 ps2 = svg('mw-gap')[1]
 v = nums(ps2[2:])
 under2 = [y for x, y in zip(v[0::2], v[1::2]) if 0.05 * W + 12 < x < 0.95 * W - 12]
-need(under2 and min(under2) > min(under) + 20,
-     'Gap 30 keeps the ink further from the bar (top y %.0f, Gap 0: %.0f)' % (min(under2) if under2 else -1, min(under)))
+# drawn walls are as fine as a fluid grid cell (about 11 px at Medium on this canvas), so Gap 30 is 30 give or take a cell
+need(under2 and min(under2) > min(under) + 12,
+     'Gap 30 keeps the ink further from the bar, to within a grid cell (top y %.0f, Gap 0: %.0f)' % (min(under2) if under2 else -1, min(under)))
 # a pulsing box (a Live wire on its width) pushes the canvas fluid inside it; Push 0 doesn't
 pulse = 'name = Pulse Box\nlayer = ribbon\nL1.width = 4\nwire = L1.width <- Wave 1 beat, straight, 1 .. 4, live\n'
 kmcp.text('brush_lab', action='save', name='Pulse Box', text=pulse)

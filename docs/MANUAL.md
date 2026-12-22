@@ -304,8 +304,8 @@ If one has the same name as a brush that comes with Kinseam, the built-in brush 
     stops at the wall (the stroke knows how wide its widest flowing layer is); raise it to keep a
     margin of empty space, in px; below 0 the ink reaches past the wall, as much as you like.
     Drawn walls are only as fine as the canvas fluid's grid (Settings > Canvas Fluid: *Fine* is
-    the tightest), so against a drawn wall the gap can be a few px off; at the canvas edge it's
-    exact.
+    the tightest), so against a drawn wall the gap can be off by up to a cell (about 10 px at
+    Medium, 6 at Fine); at the canvas edge it's exact.
   - Each layer has **Follow**: how much that layer flows (0 stays where you drew it, 100 flows
     fully), so a ribbon can stay put while its dots drift away from it.
 
