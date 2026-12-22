@@ -1,0 +1,123 @@
+/*
+ *  This file is part of the Alchemy project - http://al.chemy.org
+ *
+ *  Alchemy is free software: you can redistribute it and/or modify
+ *  it under the terms of the GNU General Public License as published by
+ *  the Free Software Foundation, either version 3 of the License, or
+ *  (at your option) any later version.
+ */
+package org.alchemy.core;
+
+import java.awt.geom.PathIterator;
+import java.awt.geom.Rectangle2D;
+import java.util.prefs.Preferences;
+
+/**
+ * Kinseam: what a shape costs to draw while it moves (a shape that has stopped changing is
+ * cached by the canvas and costs almost nothing). The units are turned into milliseconds
+ * with a factor learnt from this computer's own live frames.
+ */
+final class AlcCost {
+
+    /** the frame budget at 60 FPS, in ms */
+    static final float FRAME_MS = 16.7f;
+    /** levels: strokes that fill a 60 FPS frame */
+    static final int LIGHT = 60, MEDIUM = 20, HEAVY = 8;
+    /** a stroke that settles within this many seconds is Light, whatever it costs while it moves */
+    static final float QUICK_SETTLE = 1f;
+    /** the factor before any show has been seen (ms per unit) */
+    static final float START_MS_PER_UNIT = 0.0001f;
+    private static final Preferences PREFS = Preferences.userRoot().node("org/alchemy/cost");
+    private static float msPerUnit = PREFS.getFloat("msPerUnit", START_MS_PER_UNIT);
+    private static int learnt;
+
+    private AlcCost() {
+    }
+
+    /** px of filled area per unit */
+    private static final float AREA_PX = 400f;
+
+    /** The work units of drawing one shape once */
+    static float units(AlcShape s) {
+        if (s == null || s.getPath() == null || s.getAlpha() <= 0 || s.getStyle() == AlcConstants.STYLE_CLIP) {
+            return 0;
+        }
+        int segments = 0;
+        for (PathIterator it = s.getPath().getPathIterator(null); !it.isDone(); it.next()) {
+            float[] c = new float[6];
+            int t = it.currentSegment(c);
+            segments += t == PathIterator.SEG_CUBICTO ? 4 : t == PathIterator.SEG_QUADTO ? 3 : 1;
+        }
+        Rectangle2D b = s.getPath().getBounds2D();
+        double w = Math.min(1920, b.getWidth()), h = Math.min(1080, b.getHeight());
+        float u = segments;
+        int style = s.getStyle();
+        if (style != AlcConstants.STYLE_STROKE) {
+            float area = (float) (w * h) / AREA_PX;
+            float paint = 1f;
+            if (s.getGrain() != null || s.getTexturePaint() != null) {
+                paint = 3f;          // a texture tile, tinted and laid over the area
+            } else if (s.getGradientPaint() != null) {
+                paint = 1.6f;
+            }
+            if (s.getAlpha() < 255) {
+                paint *= 1.6f;       // see-through: blended with everything under it
+            }
+            u += area * paint;
+        }
+        if (style == AlcConstants.STYLE_STROKE || style == AlcConstants.STYLE_BOTH) {
+            float lw = Math.max(1f, s.getLineWidth());
+            u += segments * 2 + (float) (w + h) * 2 * lw / AREA_PX;
+        }
+        return u;
+    }
+
+    /** Does this blend send the whole frame to the processor (AlcGpu draws only these on the card)? */
+    static boolean leavesCard(int blend, boolean effectsOrSeeThrough) {
+        if (!AlcBlend.onCard(blend)) {
+            return true;
+        }
+        return blend == AlcConstants.BLEND_MULTIPLY && effectsOrSeeThrough;
+    }
+
+    /** how many moving strokes like this fill a 60 FPS frame */
+    static int strokesPerFrame(float msPerMovingStroke) {
+        if (msPerMovingStroke <= 0) {
+            return Integer.MAX_VALUE;
+        }
+        return Math.round(FRAME_MS / msPerMovingStroke);
+    }
+
+    static String level(float strokesPerFrame, float settleSeconds, boolean leavesCard) {
+        if (leavesCard) {
+            return "Very heavy";
+        }
+        if (strokesPerFrame >= LIGHT || settleSeconds <= QUICK_SETTLE) {
+            return "Light";
+        }
+        if (strokesPerFrame >= MEDIUM) {
+            return "Medium";
+        }
+        if (strokesPerFrame >= HEAVY) {
+            return "Heavy";
+        }
+        return "Very heavy";
+    }
+
+    /** ms per unit on this computer */
+    static float msPerUnit() {
+        return msPerUnit;
+    }
+
+    /** a live frame took frameMs to draw units of work: learn this computer's factor */
+    static synchronized void learn(float frameMs, float units) {
+        if (units < 1 || frameMs <= 0 || Float.isNaN(frameMs)) {
+            return;
+        }
+        float f = frameMs / units;
+        msPerUnit += (f - msPerUnit) * 0.05f;
+        if (++learnt % 600 == 0) {
+            PREFS.putFloat("msPerUnit", msPerUnit);
+        }
+    }
+}
