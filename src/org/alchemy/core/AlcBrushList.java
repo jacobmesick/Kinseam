@@ -588,7 +588,8 @@ final class AlcBrushList extends JPanel implements AlcConstants {
         t.addActionListener(new java.awt.event.ActionListener() {
 
             public void actionPerformed(java.awt.event.ActionEvent e) {
-                if (weighing || !AlcIdle.quiet(System.currentTimeMillis()) || AlcTime.isVirtual()) {
+                if (weighing || !AlcIdle.quiet(System.currentTimeMillis()) || AlcTime.isVirtual()
+                        || !AlcBrushCosts.roomToMeasure(Alchemy.canvas, AlcPerf.getMsPerRender())) {
                     return;
                 }
                 for (final AlcBrushEntries.Entry en : AlcBrushEntries.list()) {

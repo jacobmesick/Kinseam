@@ -111,6 +111,10 @@ public class CostCheck {
         java.util.List<java.util.Map.Entry<String, float[]>> by = c.costByBrush();
         need(by.size() == 2 && by.get(0).getKey().equals("Ink Bleed") && by.get(0).getValue()[1] == 2,
                 "the live split: per brush, dearest first, with its moving strokes");
+        // the brush list measures in the background only when nothing on the canvas is moving and frames are quick
+        need(!AlcBrushCosts.roomToMeasure(c, 2f), "not while strokes are moving on the canvas");
+        AlcCanvas still = new AlcCanvas(true);
+        need(AlcBrushCosts.roomToMeasure(still, 2f) && !AlcBrushCosts.roomToMeasure(still, 12f), "only while frames are quick");
         System.exit(bad == 0 ? 0 : 1);
     }
 }

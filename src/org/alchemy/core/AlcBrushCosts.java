@@ -133,6 +133,11 @@ final class AlcBrushCosts {
         return level(e) == null ? null : kept().getProperty(e.name() + ".summary");
     }
 
+    /** room to measure in the background: nothing moving on the canvas, and frames are quick (not mid-show) */
+    static boolean roomToMeasure(AlcCanvas c, float frameMs) {
+        return c != null && frameMs < 8f && c.movingUnits() == 0;
+    }
+
     interface Progress {
 
         void step(int done, int of);
