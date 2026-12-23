@@ -219,6 +219,68 @@ public final class AlcFlowCost {
         return s == AlcFlow.FLUID ? "Canvas fluid" : Character.toUpperCase(AlcFlow.SOURCES[s].charAt(0)) + AlcFlow.SOURCES[s].substring(1);
     }
 
+    /** a wire on this moves only the canvas fluid (Pulse, Reach), never the stroke */
+    public static boolean fluidOnly(String key) {
+        return key != null && (key.endsWith(".pulse") || key.endsWith(".reach"));
+    }
+
+    /** Pulse: adding one layer's source map into the fluid, and making the map (a 60 px disc), ms */
+    public static synchronized double[] pulseMs(int across) {
+        String key = "p" + across;
+        Double add = TIMES.get(key), make = TIMES.get(key + "m");
+        if (add != null && make != null) {
+            return new double[]{add, make};
+        }
+        AlcFluid f = new AlcFluid(W, H, across);
+        List<java.awt.Shape> disc = java.util.Collections.<java.awt.Shape>singletonList(new Ellipse2D.Float(W / 2f - 30, H / 2f - 30, 60, 60));
+        float[] m = AlcPulse.map(disc, null, f.nx, f.ny, f.cell, 0), sum = new float[m.length];
+        double bestAdd = Double.MAX_VALUE, bestMake = Double.MAX_VALUE;
+        for (int b = 0; b < BATCHES; b++) {
+            long t0 = System.nanoTime();
+            for (int k = 0; k < 20; k++) {
+                for (int c = 0; c < m.length; c++) {
+                    sum[c] += 0.7f * AlcPulse.SPEED * m[c];
+                }
+                f.setSource(sum);
+            }
+            bestAdd = Math.min(bestAdd, (System.nanoTime() - t0) / 1e6 / 20);
+            t0 = System.nanoTime();
+            AlcPulse.map(disc, null, f.nx, f.ny, f.cell, 200);
+            bestMake = Math.min(bestMake, (System.nanoTime() - t0) / 1e6);
+        }
+        TIMES.put(key, bestAdd);
+        TIMES.put(key + "m", bestMake);
+        return new double[]{bestAdd, bestMake};
+    }
+
+    /** the causes Pulse adds to a brush's Brush Cost (none when no layer pulses) */
+    public static List<AlcCostProbe.Part> pulseCauses(AlcRecipe r) {
+        List<AlcCostProbe.Part> out = new ArrayList<AlcCostProbe.Part>();
+        int layers = 0;
+        boolean reachLive = false;
+        for (int li = 0; r != null && li < r.layers.length; li++) {
+            String k = "L" + (li + 1) + ".";
+            if (r.get(k + "pulse") != 0 || !r.wiresFor(k + "pulse").isEmpty()) {
+                layers++;
+                for (AlcRecipe.Wire w : r.wiresFor(k + "reach")) {
+                    reachLive |= w.live;
+                }
+            }
+        }
+        if (layers == 0) {
+            return out;
+        }
+        double[] t = pulseMs(AlcFluid.across());
+        double each = t[0] * layers;
+        out.add(new AlcCostProbe.Part("Pulse: breathes the canvas fluid, about " + ms(each) + " ms a frame for each stroke while ink floats in it"
+                + (layers > 1 ? " (" + layers + " layers)" : ""), "Pulse 0 on the layers that needn't move the ink", (float) Math.max(1e-4, each)));
+        if (reachLive) {
+            out.add(new AlcCostProbe.Part("Reach wired Live: its map is made again every frame (about " + ms(t[1]) + " ms a stroke)",
+                    "a set Reach (no Live wire): its map is made once", (float) Math.max(1e-4, t[1])));
+        }
+        return out;
+    }
+
     /** the causes a Flow brush adds to its Brush Cost, each with its cheapest fix (none without Flow) */
     public static List<AlcCostProbe.Part> causes(AlcRecipe r, int points) {
         List<AlcCostProbe.Part> out = new ArrayList<AlcCostProbe.Part>();

@@ -995,7 +995,7 @@ public class BrushLab extends AlcModule implements AlcConstants {
 
     /** a setting that moves only the canvas fluid (Pulse, Reach), never the stroke's own shape */
     private static boolean fluidOnly(String key) {
-        return key.endsWith(".pulse") || key.endsWith(".reach");
+        return AlcFlowCost.fluidOnly(key);
     }
 
     /** some layer of it breathes the canvas fluid: Pulse set, or wired */

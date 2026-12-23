@@ -90,6 +90,16 @@ need(perf().get('canvas_fluid') == 'asleep', 'clearing the canvas stops the puls
 a5, b5, pa, pb = trial(100, extra='wire = L1.pulse <- Kick, straight, 0 .. 1, live, decay 250\n', wait=4)
 need(abs(b5 - a5) > base + 3, 'wired Live to the Kick it moves the ink (%.0f -> %.0f px)' % (a5, b5))
 need(pa[-1] == pb[-1], 'and the speaker\'s own drawing is unchanged')
+# the examples: each draws, is wired as it says, and exports as vector paths
+for name, wired in (('Kick Speaker', 'Kick'), ('Black Hole', 'Bass'), ('Drift Ink', None)):
+    kmcp.text('clear_canvas'); time.sleep(0.3)
+    kmcp.text('brush_lab', action='use', name=name)
+    disc(0.06)
+    time.sleep(0.4)
+    ps = paths('ex')
+    need(len(ps) > 0, '%s draws (%d paths)' % (name, len(ps)))
+    txt = kmcp.text('brush_lab', action='get', name=name)
+    need((wired is None and 'wire' not in txt) or ('<- %s' % wired in txt), '%s is wired: %s' % (name, wired))
 kmcp.text('clear_canvas')
 for n in ('Pulse Ink', 'Pulse Try'):
     kmcp.text('brush_lab', action='delete', name=n)

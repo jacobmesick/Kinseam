@@ -97,6 +97,18 @@ public class FlowCostCheck {
         need(find(storm, "Flow time: Never") != null, "Bottled Storm's Never is named too");
         // the per-stroke cost Brush Cost adds to the stroke (the shared fluid isn't one stroke's)
         need(AlcFlowCost.strokeMs(r("flow.source = turbulence\nflow.time = 4\n"), n) > 0, "a flowing stroke's own ms a frame");
+        // Pulse: breathing the canvas fluid, timed, with its fix
+        List<AlcCostProbe.Part> pl = AlcFlowCost.pulseCauses(AlcRecipe.parse("name = P\nlayer = shape\nL1.pulse = 70\n"));
+        System.out.print(all(pl));
+        AlcCostProbe.Part pp = find(pl, "Pulse");
+        need(pp != null && pp.ms > 0 && pp.what.contains("canvas fluid") && pp.fix.contains("Pulse 0"),
+                "a pulsing brush names Pulse, in ms, with its fix Pulse 0");
+        need(AlcFlowCost.pulseCauses(r("")).isEmpty(), "a brush without a pulse names none");
+        need(find(AlcFlowCost.pulseCauses(AlcRecipe.parse("name = P\nlayer = shape\nwire = L1.pulse <- Kick, straight, 0 .. 1, live\n")), "Pulse") != null,
+                "a Pulse wired (at 0 itself) still pulses");
+        AlcCostProbe.Part rw = find(AlcFlowCost.pulseCauses(AlcRecipe.parse("name = P\nlayer = shape\nL1.pulse = 50\n"
+                + "wire = L1.reach <- Bass, straight, 0 .. 2, live\n")), "Reach wired Live");
+        need(rw != null && rw.fix.contains("Reach"), "Reach wired Live: its map made again every frame, named");
         System.out.println(fails == 0 ? "FLOWCOST OK" : "FLOWCOST FAILED " + fails);
         System.exit(fails == 0 ? 0 : 1);
     }

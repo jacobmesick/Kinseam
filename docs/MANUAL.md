@@ -351,6 +351,22 @@ If one has the same name as a brush that comes with Kinseam, the built-in brush 
     draw. While shapes move, the map is built again every frame (a millisecond or two).
     A line thinner than a grid cell is still a whole wall; a gap narrower than about one cell
     may close up.
+- **Pulse: strokes that breathe the canvas fluid.** Every layer has **Pulse** (-100 to 100) and
+  **Reach**. A stroke with Pulse above 0 breathes the fluid out: the ink floating round it is
+  pushed away, fastest close by. Below 0 it breathes in and pulls the ink towards it, faster the
+  closer the ink is. The stroke itself never changes: only the fluid, and the ink in it, moves.
+  - **The beat**: wire Pulse **Live** to the *Kick* (or the *Snare*, *Bass*, anything) with a
+    **decay**. Each hit thumps the ink, and the decay is how long the push takes to ease off.
+    The fluid's **Thickness** says how far the wave coasts after that.
+  - **Throw out and draw back**: a wire range that dips below 0, like *-0.6 .. 1*, breathes
+    gently back in between the hits, so the ink is thrown out and then drawn back. With *0 .. 1*
+    every hit only pushes, and the speaker slowly clears the space round it.
+  - **Reach** (pixels): how far the wave goes. What a stroke breathes out is taken back that far
+    away, so its push stays round it and two speakers each keep their own space. 0 is the whole
+    canvas.
+  - It moves only ink in the **Canvas fluid** that is still flowing (Flow time *Never* keeps it
+    going: Drift Ink, below). Ink that has settled, or isn't in the fluid, stays put.
+  - A speaker can be a wall too (Walls: Shapes): the ink is pushed off it and bounces round it.
 
   **Six flow examples** come with Brush Lab, each made only from the options above, so open
   one in the Lab to see how it's done, then make it yours:
@@ -369,6 +385,14 @@ If one has the same name as a brush that comes with Kinseam, the built-in brush 
   - **Kick Bottle**: a wide ribbon whose width is wired Live to the *Kick* (x3 on a kick, back
     in 180 ms). Draw a box with it, then Bottled Storm (or any Canvas fluid brush with Walls:
     Shapes) inside: each kick the walls swell and slosh the storm.
+
+  **Three Pulse examples**:
+  - **Kick Speaker**: a filled shape with Pulse 70, wired Live to the *Kick* (-0.6 .. 1, decay
+    250 ms): it thumps the ink away on every kick and breathes it back in between.
+  - **Black Hole**: a filled shape in your second colour with Pulse -60, wired Live to the
+    *Bass*: it swallows the ink as the bass swells.
+  - **Drift Ink**: Canvas fluid ink that never stops flowing (Walls: Edge and shapes), so there
+    is always ink for the speakers to move. Draw a few lines of it, then a speaker in the middle.
 
   **Four shading examples** (Shading, below; they need *Draw with: Graphics card*):
   - **Chrome Ribbon**: a Metal ribbon, Depth 60, its Depth wired Live to *Bass* (x0.6 to x1.4):
@@ -843,6 +867,10 @@ on stage:
   - **Moving walls**: while shapes move (Motion, Live wires) and Push is above 0, the wall map is
     built again every frame (shared, a millisecond or two). Fix: Push 0, or Settings > Canvas
     Fluid: Coarse.
+  - **Pulse**: *"Pulse: breathes the canvas fluid, about 0.05 ms a frame for each stroke while ink
+    floats in it"*. Fix: Pulse 0 on the layers that needn't move the ink. A Reach wired Live makes
+    its map again every frame, and says so. A Live wire on Pulse doesn't count as the stroke
+    moving: it moves the fluid, not the stroke.
 
   A Flow brush's score counts its own flow work per stroke; how long it moves comes from its Flow
   time and Ease out. In *What is costing now* (and `brush_cost live`) the canvas fluid and the

@@ -466,7 +466,7 @@ final class AlcCostProbe {
         all.causes.addAll(moving);
         // the Live wires keep a stroke moving with the music, playing or not right now: name them
         for (AlcRecipe.Wire wi : r.wires) {
-            if (wi.live && !AlcLab.isPen(wi.source)) {
+            if (wi.live && !AlcLab.isPen(wi.source) && !AlcFlowCost.fluidOnly(wi.target)) {   // (Pulse moves the fluid, not the stroke)
                 all.settle = Float.POSITIVE_INFINITY;
                 AlcRecipe.Range g = AlcRecipe.range(wi.target);
                 String target = g != null ? g.label : wi.target;
@@ -475,6 +475,7 @@ final class AlcCostProbe {
                         + ": the stroke never stops moving", "turn Live off on this wire if it needn't move after you let go", 0, true));
             }
         }
+        all.causes.addAll(AlcFlowCost.pulseCauses(r));
         // Flow: how long it flows is set by the brush, not watched (the watch is short and flow is exact),
         // and each control's cost is timed on this computer
         List<Part> flow = AlcFlowCost.causes(r, AlcFlowCost.PROBE_POINTS);

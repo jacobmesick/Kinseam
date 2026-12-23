@@ -23,7 +23,7 @@ public class RecipeCheck {
         List<String> names = AlcRecipes.names();
         need(names.size() >= 6, "six built-ins listed: " + names);
         for (String n : new String[]{"Ribbon", "Neon Lines", "Dot Trail", "Confetti", "Ink Brush", "Garland",
-            "Chrome Ribbon", "Glass Ink", "Pulse Lines", "Oil Ribbon"}) {
+            "Chrome Ribbon", "Glass Ink", "Pulse Lines", "Oil Ribbon", "Kick Speaker", "Black Hole", "Drift Ink"}) {
             need(names.contains(n) && AlcRecipes.isBuiltIn(n), "built-in " + n);
             AlcRecipe r = AlcRecipes.get(n);
             need(r != null && r.write().equals(AlcRecipe.parse(r.write()).write()), n + " round-trips");
@@ -59,6 +59,16 @@ public class RecipeCheck {
         String plainQ = AlcRecipe.parse("name = Q\nlayer = ribbon\n").write();
         need(!plainQ.contains("pulse") && !plainQ.contains("reach"), "left out at 0");
         need(AlcRecipe.parse("name = R\nlayer = ribbon\nL1.pulse = -500\n").get("L1.pulse") == -100, "Pulse clamps to -100..100");
+        // the Pulse examples: made only from the Lab's own options
+        AlcRecipe kSp = AlcRecipes.get("Kick Speaker"), bh = AlcRecipes.get("Black Hole"), di = AlcRecipes.get("Drift Ink");
+        need(kSp != null && kSp.get("L1.pulse") == 70 && kSp.wires.size() == 1 && kSp.wires.get(0).target.equals("L1.pulse")
+                && kSp.wires.get(0).source.equals("Kick") && kSp.wires.get(0).live && kSp.wires.get(0).decay == 250,
+                "Kick Speaker: Pulse 70, wired Live to the Kick, decay 250");
+        need(bh != null && bh.get("L1.pulse") == -60 && bh.wires.size() == 1 && bh.wires.get(0).source.equals("Bass")
+                && bh.wires.get(0).target.equals("L1.pulse") && bh.wires.get(0).live, "Black Hole: Pulse -60, wired Live to the Bass");
+        need(di != null && "fluid".equals(di.flowSource) && di.get("flow.time") == AlcFlow.NEVER && "both".equals(di.walls),
+                "Drift Ink: Canvas fluid ink that never stops flowing, Walls: both");
+        need(kSp.pins.contains("L1.pulse") && kSp.pins.contains("L1.reach") && bh.pins.contains("L1.pulse"), "the speakers pin Pulse and Reach");
         AlcRecipe oilR = AlcRecipes.get("Oil Ribbon");
         need(oilR != null && "oil".equals(oilR.layers[0].shading) && oilR.get("L1.depth") == 50 && oilR.wires.size() == 1
                 && oilR.wires.get(0).target.equals("L1.depth") && oilR.pins.contains("L1.width") && oilR.pins.contains("L1.depth"),
