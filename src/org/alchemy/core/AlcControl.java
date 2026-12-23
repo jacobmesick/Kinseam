@@ -1213,9 +1213,26 @@ public final class AlcControl {
         if (a.get("background") != null) {
             c.setBackgroundColor(color(str(a, "background", null)));
         }
+        if (a.get("palette") instanceof List) {
+            // Kinseam: replace the palette strip, colours checked first so a bad one changes nothing
+            List<Color> strip = new ArrayList<Color>();
+            for (Object o : (List) a.get("palette")) {
+                Color pc = color(String.valueOf(o));
+                strip.add(new Color(pc.getRed(), pc.getGreen(), pc.getBlue()));
+            }
+            c.swatch.clear();
+            c.swatch.addAll(strip);
+            c.activeSwatchIndex = strip.isEmpty() ? -1 : 0;
+            Alchemy.toolBar.refreshSwatch();
+        }
         Alchemy.toolBar.refreshColorButton();
         Map<String, Object> r = Json.obj("color", hex(c.getColor()), "alpha", c.getAlpha(), "blend", AlcBlend.KEYS[c.getBlend()],
                 "second_color", hex(c.getSecondColor()), "background", hex(c.getBackgroundColor()));
+        List<Object> strip = new ArrayList<Object>();
+        for (Color sc : c.swatch) {
+            strip.add(hex(sc));
+        }
+        r.put("palette", strip);
         String note = blend >= 0 ? c.blendNote() : null;
         if (note != null) {
             r.put("note", note);

@@ -1497,7 +1497,7 @@ public final class AlcBrushLabWindow extends JDialog {
             colourBox.setSelectedItem(l.colour);
             colourBox.setToolTipText("Primary: your colour. Secondary: your second colour. Colour alternate 1 / 2: two colours of this layer's own "
                     + "(the squares below; also the Two colours gradient). across: centre to edge (lines), or the two in turn (marks). "
-                    + "along: start to end. Follow shape: rings from the edge to the middle that follow the outline (shapes, ribbons and fills; Steps sets how many). spectrum: a rainbow, new for each stroke. tint: between your two colours, where the Tint setting says. random: each mark anywhere between them. palette: colours from the Colour Palette window in turn");
+                    + "along: start to end. Follow shape: rings from the edge to the middle that follow the outline (shapes, ribbons and fills; Steps sets how many). spectrum: a rainbow, new for each stroke. tint: between your two colours, where the Tint setting says. random: each mark anywhere between them. palette strip: the colours in the bottom colour bar, as they are when you draw. palette <name>: a palette from the Colour Palette window. With a palette, Pick says whether they come in turn or at random");
             colourBox.addActionListener(new ActionListener() {
 
                 public void actionPerformed(ActionEvent e) {
@@ -1510,12 +1510,27 @@ public final class AlcBrushLabWindow extends JDialog {
                         l.alts = AlcRecipe.altsOf(a, b);
                     }
                     changed();
-                    if (isAlt(before) != isAlt(l.colour) || usesGradient(before) != usesGradient(l.colour)) {
-                        showItem();   // the colour squares or the Gradient start slider come or go
+                    if (isAlt(before) != isAlt(l.colour) || usesGradient(before) != usesGradient(l.colour)
+                            || AlcRecipe.isPalette(before) != AlcRecipe.isPalette(l.colour)) {
+                        showItem();   // the colour squares, the Gradient start slider or the palette Pick come or go
                     }
                 }
             });
             labelled("Colour", colourBox);
+            if (AlcRecipe.isPalette(l.colour) && !("dots".equals(l.type) && AlcNib.parse(l.nib).size() > 1)) {
+                // a palette's colours in turn or at random (a dots layer with a drawn nib shares its Pick below)
+                final JComboBox palPick = new JComboBox(AlcNib.PICKS);
+                palPick.setSelectedItem(l.pick);
+                palPick.setToolTipText("order: the palette's colours in turn (a shape or ribbon takes the first). random: each stroke, or each mark, a colour from the palette at random");
+                palPick.addActionListener(new ActionListener() {
+
+                    public void actionPerformed(ActionEvent e) {
+                        l.pick = (String) palPick.getSelectedItem();
+                        changed();
+                    }
+                });
+                labelled("Pick", palPick);
+            }
             final String two = "Primary + Secondary", own = "Two colours";
             List<String> gs = new ArrayList<String>();
             gs.add(two);
@@ -1606,7 +1621,9 @@ public final class AlcBrushLabWindow extends JDialog {
                 if (AlcNib.parse(l.nib).size() > 1) {
                     final JComboBox pickBox = new JComboBox(AlcNib.PICKS);
                     pickBox.setSelectedItem(l.pick);
-                    pickBox.setToolTipText("order: the dots take the nib's shapes in turn. random: each dot a shape at random");
+                    pickBox.setToolTipText(AlcRecipe.isPalette(l.colour)
+                            ? "order: the dots take the nib's shapes and the palette's colours in turn. random: each dot a shape and a colour at random"
+                            : "order: the dots take the nib's shapes in turn. random: each dot a shape at random");
                     pickBox.addActionListener(new ActionListener() {
 
                         public void actionPerformed(ActionEvent e) {
@@ -1764,6 +1781,8 @@ public final class AlcBrushLabWindow extends JDialog {
             return "Colour alternate 2";
         } else if ("inward".equals(rule)) {
             return "Follow shape";
+        } else if ("palette".equals(rule)) {
+            return "palette strip";
         }
         return rule;
     }
