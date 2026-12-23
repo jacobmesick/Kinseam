@@ -280,6 +280,11 @@ public class AlcShape implements AlcConstants, Cloneable, Serializable {
     int blend = newBlend;
     /** Kinseam: the canvas's blend mode for new strokes (kept here so making a shape needs no canvas) */
     static volatile int newBlend = 0;
+    /** Kinseam stroke shading on the graphics card: flat (as drawn), metal or glass */
+    public static final int SHADE_FLAT = 0, SHADE_METAL = 1, SHADE_GLASS = 2;
+    /** Kinseam: this stroke's shading (SHADE_*), its bevel depth and its Travel pulse, 0..1; never in SVG */
+    int shading;
+    float shadeDepth = 0.5f, travel;
     /** Style of this shape - (1) LINE or (2) SOLID FILL */
     int style;
     /** The Gradient of this shape (if available) */
@@ -905,6 +910,39 @@ public class AlcShape implements AlcConstants, Cloneable, Serializable {
         }
     }
 
+    /** Kinseam: how the graphics card shades this stroke (SHADE_*) */
+    public int getShading() {
+        return shading;
+    }
+
+    /** Kinseam: the Metal / Glass bevel's depth, 0..1 */
+    public float getShadeDepth() {
+        return shadeDepth;
+    }
+
+    /** Kinseam: how bright the Travel pulse is, 0..1 (0: none) */
+    public float getTravel() {
+        return travel;
+    }
+
+    /** Kinseam: is there anything for the graphics card to shade */
+    public boolean isShaded() {
+        return shading != SHADE_FLAT || travel > 0;
+    }
+
+    /** Kinseam: set the shading (SHADE_*; anything else is flat), depth and travel (clamped to 0..1) */
+    public void setShading(int kind, float depth, float travel) {
+        kind = kind < SHADE_FLAT || kind > SHADE_GLASS ? SHADE_FLAT : kind;
+        depth = Float.isNaN(depth) ? 0.5f : Math.max(0, Math.min(1, depth));
+        travel = Float.isNaN(travel) ? 0 : Math.max(0, Math.min(1, travel));
+        if (kind != shading || depth != shadeDepth || travel != this.travel) {
+            changes++;
+            shading = kind;
+            shadeDepth = depth;
+            this.travel = travel;
+        }
+    }
+
     /**
      * Get the alpha (transparency) value of this shape
      * @return Alpha value
@@ -1228,6 +1266,7 @@ public class AlcShape implements AlcConstants, Cloneable, Serializable {
     private void cloneAttributes(AlcShape tempShape) {
         tempShape.setAlpha(this.alpha);
         tempShape.setBlend(this.blend);
+        tempShape.setShading(this.shading, this.shadeDepth, this.travel);
         tempShape.setStyle(this.style);
         tempShape.setLineWidth(this.lineWidth);
         tempShape.setTotalPoints(this.totalPoints);

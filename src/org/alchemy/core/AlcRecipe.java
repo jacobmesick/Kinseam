@@ -37,6 +37,8 @@ public final class AlcRecipe {
     public static final String[] TYPES = {"ribbon", "lines", "dots", "stamps", "shape"};
     /** how a shape layer draws: filled, its outline, both, or the outline while drawing then filled */
     public static final String[] STYLES = {"fill", "outline", "both", "sketch"};
+    /** A layer's shading on the graphics card (flat: as drawn; the processor and SVG are always flat) */
+    public static final String[] SHADINGS = {"flat", "metal", "glass"};
     /** a recipe's own Fill (overrides the toolbar); "" leaves it to the toolbar */
     public static final String[] FILLS = {"off", "loop", "tap"};
     public static final String[] COLOURS = {"mine", "second", "alt1", "alt2", "across", "along", "inward", "spectrum", "tint", "random"};
@@ -98,6 +100,9 @@ public final class AlcRecipe {
         r("strength", 0, 100, 100, "Strength", "How much the grain shows: 0 none, 100 its dark parts fully clear");
         r("follow", 0, 100, 100, "Follow", "How much this layer flows with the stroke's Flow, in percent: 0 stays where you drew it, "
                 + "100 flows fully. A ribbon that stays while its dots drift, or the other way round");
+        r("depth", 0, 100, 50, "Depth", "Metal and Glass: how wide the rounded bevel is (0 a thin rim, 100 the whole stroke rounded)");
+        r("travel", 0, 100, 0, "Travel", "A bright pulse runs along the strokes on the beat: how bright (0 off). "
+                + "Shows with Draw with: Graphics card");
         // Flow: kept by full key (flow.strength is not the grain's Strength)
         r("flow.strength", 0, 400, 60, "Strength", "How fast the flow moves the stroke, in pixels a second. Canvas fluid: how hard the fluid keeps swirling round "
                 + "the stroke while it flows. Wire it Live to the bass and it surges (gusts) with the music");
@@ -145,14 +150,14 @@ public final class AlcRecipe {
         if ("path".equals(type)) {
             return PATH_KEYS.clone();
         } else if ("lines".equals(type)) {
-            return new String[]{"count", "gap", "width", "tint", "gradstart", "opacity", "movex", "movey", "grain", "strength", "grainx", "grainy", "follow"};
+            return new String[]{"count", "gap", "width", "tint", "gradstart", "opacity", "movex", "movey", "grain", "strength", "grainx", "grainy", "follow", "depth", "travel"};
         } else if ("dots".equals(type)) {
-            return new String[]{"spacing", "size", "stretch", "rough", "scatter", "tint", "gradstart", "opacity", "movex", "movey", "grain", "strength", "grainx", "grainy", "follow"};
+            return new String[]{"spacing", "size", "stretch", "rough", "scatter", "tint", "gradstart", "opacity", "movex", "movey", "grain", "strength", "grainx", "grainy", "follow", "depth", "travel"};
         } else if ("stamps".equals(type)) {
-            return new String[]{"spacing", "size", "stretch", "rough", "scatter", "spin", "tint", "gradstart", "opacity", "movex", "movey", "grain", "strength", "grainx", "grainy", "follow"};
+            return new String[]{"spacing", "size", "stretch", "rough", "scatter", "spin", "tint", "gradstart", "opacity", "movex", "movey", "grain", "strength", "grainx", "grainy", "follow", "depth", "travel"};
         }
         // ribbon and shape (a shape's width is its outline's)
-        return new String[]{"width", "tint", "gradstart", "opacity", "movex", "movey", "grain", "strength", "grainx", "grainy", "follow"};
+        return new String[]{"width", "tint", "gradstart", "opacity", "movex", "movey", "grain", "strength", "grainx", "grainy", "follow", "depth", "travel"};
     }
 
     /** One layer of marks */
@@ -183,6 +188,8 @@ public final class AlcRecipe {
         public boolean on = true;
         /** a grain picture ("" none): a file in textures/grain, or fill/file from textures/fill */
         public String texture = "";
+        /** one of SHADINGS: how the graphics card shades the layer's strokes */
+        public String shading = "flat";
         /** dots: the drawn nib (AlcNib text, up to five shapes; "" = round dots) and how the dots pick its shapes */
         public String nib = "", pick = "order";
         final Map<String, Float> values = new LinkedHashMap<String, Float>();
@@ -207,6 +214,7 @@ public final class AlcRecipe {
             l.alts = alts;
             l.style = style;
             l.texture = texture;
+            l.shading = shading;
             l.nib = nib;
             l.pick = pick;
             l.on = on;
@@ -480,6 +488,7 @@ public final class AlcRecipe {
             m.put(p + "texture", l.texture);
             m.put(p + "shape", l.shape);
             m.put(p + "style", l.style);
+            m.put(p + "shading", l.shading);
             m.put(p + "on", l.on ? "on" : "off");
             m.put(p + "nib", l.nib);
             m.put(p + "pick", l.pick);
@@ -879,6 +888,7 @@ public final class AlcRecipe {
         l.alts = old.alts;
         l.style = old.style;
         l.texture = old.texture;
+        l.shading = old.shading;
         l.nib = old.nib;
         l.pick = old.pick;
         l.on = old.on;
@@ -939,11 +949,15 @@ public final class AlcRecipe {
             if (l.texture.length() > 0) {
                 b.append(p).append("texture = ").append(l.texture).append('\n');
             }
+            if (!"flat".equals(l.shading)) {
+                b.append(p).append("shading = ").append(l.shading).append('\n');
+            }
             for (String k : keysFor(l.type)) {
                 float v = get(p + k);
                 // newer settings at their default are left out, so older recipes read the same
                 if (("stretch".equals(k) && v == 1) || (("rough".equals(k) || "movex".equals(k) || "movey".equals(k) || "grainx".equals(k) || "grainy".equals(k) || "gradstart".equals(k)) && v == 0)
-                        || (("grain".equals(k) || "strength".equals(k) || "follow".equals(k)) && v == 100)) {
+                        || (("grain".equals(k) || "strength".equals(k) || "follow".equals(k)) && v == 100)
+                        || ("travel".equals(k) && v == 0) || ("depth".equals(k) && "flat".equals(l.shading))) {
                     continue;
                 }
                 b.append(p).append(k).append(" = ").append(num(v)).append('\n');
@@ -992,6 +1006,9 @@ public final class AlcRecipe {
         } else if (l >= 0 && l < r.layers.length && key.endsWith(".style")) {
             String st = value.toLowerCase(Locale.ROOT);
             r.layers[l].style = indexOf(STYLES, st) >= 0 ? st : "fill";
+        } else if (l >= 0 && l < r.layers.length && key.endsWith(".shading")) {
+            String sh = value.trim().toLowerCase(Locale.ROOT);
+            r.layers[l].shading = indexOf(SHADINGS, sh) >= 0 ? sh : "flat";
         } else if (l >= 0 && l < r.layers.length && key.endsWith(".on")) {
             String o = value.trim().toLowerCase(Locale.ROOT);
             r.layers[l].on = !("off".equals(o) || "0".equals(o) || "false".equals(o));

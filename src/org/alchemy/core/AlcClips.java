@@ -337,6 +337,9 @@ public final class AlcClips {
             st.alpha = s.getAlpha();
             st.style = s.getStyle();
             st.blend = s.getBlend();
+            st.shading = s.getShading();
+            st.shadeDepth = s.getShadeDepth();
+            st.travel = s.getTravel();
             st.lineWidth = s.getLineWidth();
             r.stills.add(st);
         }
