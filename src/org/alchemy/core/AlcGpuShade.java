@@ -332,8 +332,8 @@ public final class AlcGpuShade {
             + "}\n";
 
     /**
-     * The height, in pixels (R), and the rim's width (G, for Glass's bend), both 0 outside the
-     * mask. The rim is uScale * (2 + 30 * depth) px wide, a quarter round, flat on top past it. Where
+     * The height, in pixels (R), the rim's width (G, for Glass's bend), how much is Glass (B) and how
+     * much Metal or Oil slick (A), all 0 outside the mask (blurred after, B and A are smooth edges). The rim is uScale * (2 + 30 * depth) px wide, a quarter round, flat on top past it. Where
      * the stroke is narrower than two rims, the rim is the stroke's half-width there, found by
      * walking inwards until the nearest edge is the far one: a thin stroke is a round tube, with no
      * ridge down its middle.
@@ -370,7 +370,7 @@ public final class AlcGpuShade {
             + "    }\n"
             + "  }\n"
             + "  float t = 1.0 - min(d / rim, 1.0);\n"
-            + "  o = vec4(rim * sqrt(max(0.0, 1.0 - t * t)), rim, 0.0, 0.0);\n"
+            + "  o = vec4(rim * sqrt(max(0.0, 1.0 - t * t)), rim, m.g > 0.0 ? 1.0 : 0.0, m.r > 0.0 ? 1.0 : 0.0);\n"
             + "}\n";
 
     /** The first jump: the power of two at or above the widest rim in the frame (at least 1) */
@@ -384,8 +384,9 @@ public final class AlcGpuShade {
 
     /**
      * Putting it together over the picture (premultiplied): mask R Metal (1) or Oil slick (2), G
-     * Glass, B depth, A Travel; height is the bevel in pixels (R) and its rim's width (G), lightly
-     * blurred; glass is the glass strokes' own colour. Metal relights the picture inside its strokes,
+     * Glass, B depth, A Travel; height is the bevel in pixels (R), its rim's width (G) and the Glass
+     * (B) and Metal or Oil (A) cover, lightly blurred: the weights, smooth at the edges (the mask
+     * itself isn't antialiased); glass is the glass strokes' own colour. Metal relights the picture inside its strokes,
      * Glass bends the picture under it, Travel brightens where the pulse is.
      */
     static final String COMPOSE_FS = "#version 330 core\n"
@@ -411,7 +412,14 @@ public final class AlcGpuShade {
             + "  float spec = pow(max(dot(n, H), 0.0), 8.0 + 120.0 * uShine) * (0.3 + 1.2 * uShine);\n"
             + "  vec4 c = src;\n"
             + "  vec3 col = src.a > 0.001 ? src.rgb / src.a : vec3(0.0);\n"
-            + "  float wm = (m.r > 0.5 && m.r < 1.5 ? 1.0 : 0.0) * step(0.001, src.a);\n"
+            // just outside a stroke the mask is empty: its kind comes from the neighbours
+            + "  float kind = m.r;\n"
+            + "  for (int j = 0; j < 4; j++) {\n"
+            + "    vec2 dd = vec2(j == 0 ? 1.0 : j == 1 ? -1.0 : 0.0, j == 2 ? 1.0 : j == 3 ? -1.0 : 0.0) * px;\n"
+            + "    kind = max(kind, texture(uMask, uv + dd).r);\n"
+            + "  }\n"
+            + "  float cover = smoothstep(0.1, 0.6, hv.a);\n"
+            + "  float wm = (kind > 0.5 && kind < 1.5 ? cover : 0.0) * step(0.001, src.a);\n"
             + "  if (wm > 0.0) {\n"
             + "    vec3 metal = col * (0.35 + 0.65 * diff) + vec3(spec);\n"
             + "    c.rgb = mix(c.rgb, min(metal, vec3(1.0)) * src.a, wm);\n"
@@ -419,7 +427,7 @@ public final class AlcGpuShade {
             // Oil slick (after Bailey and Cunningham, Graphics Shaders, "Oil Slicks"): the film's
             // thickness in nm is the bevel's height plus a drifting swirl; light reflected off its top
             // and its bottom interferes, strong where 2 n T is an odd half of the wavelength
-            + "  float wo = (m.r > 1.5 ? 1.0 : 0.0) * step(0.001, src.a);\n"
+            + "  float wo = (kind > 1.5 ? cover : 0.0) * step(0.001, src.a);\n"
             + "  if (wo > 0.0) {\n"
             + "    vec2 q = uv * uSize / 90.0;\n"
             + "    float sw = vnoise(q + vec2(0.3, -0.2) * uSwirlTime) + 0.5 * vnoise(q * 2.1 + vec2(-0.25, 0.35) * uSwirlTime) - 0.75;\n"
@@ -429,7 +437,7 @@ public final class AlcGpuShade {
             + "    vec3 oil = col * (0.25 + 0.45 * diff) + film * (0.3 + 0.5 * diff) * 0.75 + vec3(spec);\n"
             + "    c.rgb = mix(c.rgb, min(oil, vec3(1.0)) * src.a, wo);\n"
             + "  }\n"
-            + "  float wg = m.g > 0.5 ? 1.0 : 0.0;\n"
+            + "  float wg = smoothstep(0.1, 0.6, hv.b);\n"
             + "  if (wg > 0.0) {\n"
             + "    vec2 off = n.xy * uBend * h + n.xy * uRipple * 8.0 * sin(20.0 * h + 6.0 * uTime);\n"
             + "    vec4 refr = texture(uSrc, uv - off * px);\n"

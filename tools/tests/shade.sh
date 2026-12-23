@@ -261,6 +261,31 @@ need(metal_only > 40 and oil_only > 40 and cross >= 0.8 * min(metal_only, oil_on
      'Oil slick across Metal: both lit, the crossing no darker (metal %.0f, oil %.0f, crossing %.0f)' % (metal_only, oil_only, cross))
 kmcp.text('effects', settings={'Film': 40, 'Film Swirl': 50}); time.sleep(0.3)
 
+# smooth edges: along the top edge of a slanted ribbon over the background, the first pixel each
+# column meets is partly covered (antialiased), not a hard step, for Glass as for a Flat ribbon
+def soft_edge(im, fx0, fx1, fy0, fy1):
+    w, h = im.size
+    cols = soft = 0
+    for x in range(int(fx0 * w), int(fx1 * w)):
+        col = [sum(im.getpixel((x, y))) / 3 for y in range(int(fy0 * h), int(fy1 * h))]
+        bg = col[0]
+        i = next((k for k in range(len(col) - 4) if col[k] > bg + 8), None)
+        if i is None:
+            continue
+        cols += 1
+        inner = max(col[i + 1: i + 4])
+        if col[i] - bg < 0.75 * (inner - bg):
+            soft += 1
+    return soft / float(cols) if cols else 0
+SLANT = [[0.1, 0.3], [0.45, 0.42]]
+kmcp.text('set_colors', color='#FFFFFF')
+for name in ('Shade Flat', 'Shade Glass'):
+    kmcp.text('clear_canvas'); time.sleep(0.3)
+    use(name); stroke(SLANT); time.sleep(2)
+    f = soft_edge(img(4000), 0.15, 0.4, 0.2, 0.4)
+    need(f >= 0.45, '%s: a smooth edge (%.0f%% of columns antialiased)' % (name, 100 * f))
+kmcp.text('set_colors', color='#3070D0')
+
 # Glass: not its own colour on black, shows red under it, and Bend moves what's under it
 kmcp.text('clear_canvas'); time.sleep(0.3)
 use('Shade Flat'); kmcp.text('set_colors', color='#E03020')
