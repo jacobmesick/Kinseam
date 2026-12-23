@@ -138,6 +138,9 @@ public class ShadeCheck {
                 "Metal, Glass and Travel times (" + ms[0] + ", " + ms[1] + ", " + ms[2] + ")");
         need(AlcGpuShade.lastCount() == 3, "and how many strokes");
         need(!AlcGpuShade.ranLastFrame(), "no frame was shaded on the card here");
+        // the jump flooding's first step: the power of two at or above the widest rim
+        need(AlcGpuShade.firstStep(32) == 32 && AlcGpuShade.firstStep(33) == 64 && AlcGpuShade.firstStep(2.5f) == 4
+                && AlcGpuShade.firstStep(0.3f) == 1, "the first jump covers the widest rim");
         System.out.println(failed == 0 ? "SHADE OK" : "SHADE FAILED " + failed);
         System.exit(failed == 0 ? 0 : 1);
     }

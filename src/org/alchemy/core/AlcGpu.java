@@ -1107,9 +1107,9 @@ public final class AlcGpu implements AlcConstants {
         }
 
         private int shW, shH, shStencil;
-        private int[] shSrc, shMask, shGlass, shSoft, shWide, shMid;
-        private int progShBlur, shBlurDir, progShade, progTravel, trVao, trVbo;
-        private int sdSize, sdLight, sdShine, sdBend, sdRipple, sdTime, sdSoftPx, sdWidePx;
+        private int[] shSrc, shMask, shGlass, shSeedA, shSeedB, shHeight, shHeightS, shMid;
+        private int progShBlur, shBlurDir, progShade, progTravel, trVao, trVbo, progSeed, progJump, progHeight;
+        private int sdSize, sdLight, sdShine, sdBend, sdRipple, sdTime, sdFilm, sdSwirl, sdSwirlTime, jStep, hScale;
         private int trM, trSize, trPhase, trWidth, trAmount;
 
         private void ensureShade(int w, int h) {
@@ -1120,7 +1120,7 @@ public final class AlcGpu implements AlcConstants {
                 shBlurDir = glGetUniformLocation(progShBlur, "uDir");
                 progShade = program(FX_VS, AlcGpuShade.COMPOSE_FS);
                 glUseProgram(progShade);
-                String[] tex = {"uSrc", "uMask", "uSoft", "uWide", "uGlass"};
+                String[] tex = {"uSrc", "uMask", "uHeight", "uGlass"};
                 for (int i = 0; i < tex.length; i++) {
                     glUniform1i(glGetUniformLocation(progShade, tex[i]), i);
                 }
@@ -1130,8 +1130,21 @@ public final class AlcGpu implements AlcConstants {
                 sdBend = glGetUniformLocation(progShade, "uBend");
                 sdRipple = glGetUniformLocation(progShade, "uRipple");
                 sdTime = glGetUniformLocation(progShade, "uTime");
-                sdSoftPx = glGetUniformLocation(progShade, "uSoftPx");
-                sdWidePx = glGetUniformLocation(progShade, "uWidePx");
+                sdFilm = glGetUniformLocation(progShade, "uFilm");
+                sdSwirl = glGetUniformLocation(progShade, "uSwirl");
+                sdSwirlTime = glGetUniformLocation(progShade, "uSwirlTime");
+                progSeed = program(FX_VS, AlcGpuShade.SEED_FS);
+                glUseProgram(progSeed);
+                glUniform1i(glGetUniformLocation(progSeed, "uMask"), 0);
+                progJump = program(FX_VS, AlcGpuShade.JUMP_FS);
+                glUseProgram(progJump);
+                glUniform1i(glGetUniformLocation(progJump, "uSeed"), 0);
+                jStep = glGetUniformLocation(progJump, "uStep");
+                progHeight = program(FX_VS, AlcGpuShade.HEIGHT_FS);
+                glUseProgram(progHeight);
+                glUniform1i(glGetUniformLocation(progHeight, "uMask"), 0);
+                glUniform1i(glGetUniformLocation(progHeight, "uSeed"), 1);
+                hScale = glGetUniformLocation(progHeight, "uScale");
                 progTravel = program(AlcGpuShade.TRAVEL_VS, AlcGpuShade.TRAVEL_FS);
                 glUseProgram(progTravel);
                 trM = glGetUniformLocation(progTravel, "uM");
@@ -1151,7 +1164,7 @@ public final class AlcGpu implements AlcConstants {
             if (w == shW && h == shH && shSrc != null) {
                 return;
             }
-            for (int[] t : new int[][]{shSrc, shMask, shGlass, shSoft, shWide, shMid}) {
+            for (int[] t : new int[][]{shSrc, shMask, shGlass, shSeedA, shSeedB, shHeight, shHeightS, shMid}) {
                 free(t);
             }
             if (shStencil != 0) {
@@ -1160,8 +1173,10 @@ public final class AlcGpu implements AlcConstants {
             shSrc = target(w, h, GL_RGBA8);
             shMask = target(w, h, GL_RGBA16F);
             shGlass = target(w, h, GL_RGBA8);
-            shSoft = target(w, h, GL_RGBA16F);
-            shWide = target(w, h, GL_RGBA16F);
+            shSeedA = target(w, h, GL_RGBA32F);   // (positions: half floats aren't exact past 2048)
+            shSeedB = target(w, h, GL_RGBA32F);
+            shHeight = target(w, h, GL_RGBA16F);
+            shHeightS = target(w, h, GL_RGBA16F);
             shMid = target(w, h, GL_RGBA16F);
             shStencil = glGenRenderbuffers();
             glBindRenderbuffer(GL_RENDERBUFFER, shStencil);
@@ -1290,7 +1305,9 @@ public final class AlcGpu implements AlcConstants {
                 if (kind == AlcShape.SHADE_FLAT) {
                     continue;
                 }
-                glUniform4f(uC1, kind == AlcShape.SHADE_METAL ? 1 : 0, kind == AlcShape.SHADE_GLASS ? 1 : 0, p.shDepth[k], 1);
+                // R: 1 Metal, 2 Oil slick (where they overlap the higher wins); G: Glass; B: depth
+                glUniform4f(uC1, kind == AlcShape.SHADE_METAL ? 1 : kind == AlcShape.SHADE_OIL ? 2 : 0,
+                        kind == AlcShape.SHADE_GLASS ? 1 : 0, p.shDepth[k], 1);
                 shGeo(p, k, rs);
             }
             writeAlpha = true;
@@ -1343,16 +1360,55 @@ public final class AlcGpu implements AlcConstants {
                 glBlendEquation(GL_FUNC_ADD);
             }
             shStamp(3);
-            // soft and wide: the slopes of a low and a high bevel (the same look at any render scale)
+            // the bevel: each pixel's distance to its stroke's edge (jump flooding), then the height
             glDisable(GL_BLEND);
-            float softPx = 4f * rs, widePx = 14f * rs;
-            shBlur(shMask[0], shSoft, softPx / 4f);
-            shBlur(shSoft[0], shWide, widePx / 4f);   // (from the soft one: wide taps on a hard edge would sample its steps)
+            float maxRim = 1;
+            for (int k = 0; k < p.shadeN; k++) {
+                if (p.shKind[k] != AlcShape.SHADE_FLAT) {
+                    maxRim = Math.max(maxRim, (2 + 30 * p.shDepth[k]) * rs);
+                }
+            }
+            glViewport(0, 0, w, h);
+            glActiveTexture(GL_TEXTURE0);
+            glUseProgram(progSeed);
+            glBindFramebuffer(GL_FRAMEBUFFER, shSeedA[1]);
+            glBindTexture(GL_TEXTURE_2D, shMask[0]);
+            glDrawArrays(GL_TRIANGLES, 0, 3);
+            glUseProgram(progJump);
+            int[] from = shSeedA, to = shSeedB;
+            int step = AlcGpuShade.firstStep(maxRim);
+            boolean last = false;
+            while (true) {
+                glBindFramebuffer(GL_FRAMEBUFFER, to[1]);
+                glBindTexture(GL_TEXTURE_2D, from[0]);
+                glUniform1i(jStep, step);
+                glDrawArrays(GL_TRIANGLES, 0, 3);
+                int[] t = from;
+                from = to;
+                to = t;
+                if (step > 1) {
+                    step >>= 1;
+                } else if (!last) {
+                    last = true;   // one more pass at 1 mends the few misses of a single sweep
+                } else {
+                    break;
+                }
+            }
+            glUseProgram(progHeight);
+            glUniform1f(hScale, rs);
+            glBindFramebuffer(GL_FRAMEBUFFER, shHeight[1]);
+            glActiveTexture(GL_TEXTURE1);
+            glBindTexture(GL_TEXTURE_2D, from[0]);
+            glActiveTexture(GL_TEXTURE0);
+            glBindTexture(GL_TEXTURE_2D, shMask[0]);
+            glDrawArrays(GL_TRIANGLES, 0, 3);
+            // a light blur rounds the crest of a thin stroke (where the nearest edge changes side)
+            shBlur(shHeight[0], shHeightS, Math.max(0.5f, 0.8f * rs));
             // relight the picture, straight into the frame
             glBindFramebuffer(GL_FRAMEBUFFER, msFbo);
             glViewport(0, 0, w, h);
             glUseProgram(progShade);
-            int[] tex = {shSrc[0], shMask[0], shSoft[0], shWide[0], shGlass[0]};
+            int[] tex = {shSrc[0], shMask[0], shHeightS[0], shGlass[0]};
             for (int i = 0; i < tex.length; i++) {
                 glActiveTexture(GL_TEXTURE0 + i);
                 glBindTexture(GL_TEXTURE_2D, tex[i]);
@@ -1363,8 +1419,9 @@ public final class AlcGpu implements AlcConstants {
             glUniform1f(sdBend, sf.bend * rs);
             glUniform1f(sdRipple, sf.ripple);
             glUniform1f(sdTime, sf.timeSec);
-            glUniform1f(sdSoftPx, softPx);
-            glUniform1f(sdWidePx, widePx);
+            glUniform1f(sdFilm, sf.film);
+            glUniform1f(sdSwirl, sf.swirl);
+            glUniform1f(sdSwirlTime, sf.swirlTime);
             glDrawArrays(GL_TRIANGLES, 0, 3);
             glActiveTexture(GL_TEXTURE0);
             shStamp(4);

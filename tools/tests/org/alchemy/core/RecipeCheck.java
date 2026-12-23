@@ -23,7 +23,7 @@ public class RecipeCheck {
         List<String> names = AlcRecipes.names();
         need(names.size() >= 6, "six built-ins listed: " + names);
         for (String n : new String[]{"Ribbon", "Neon Lines", "Dot Trail", "Confetti", "Ink Brush", "Garland",
-            "Chrome Ribbon", "Glass Ink", "Pulse Lines"}) {
+            "Chrome Ribbon", "Glass Ink", "Pulse Lines", "Oil Ribbon"}) {
             need(names.contains(n) && AlcRecipes.isBuiltIn(n), "built-in " + n);
             AlcRecipe r = AlcRecipes.get(n);
             need(r != null && r.write().equals(AlcRecipe.parse(r.write()).write()), n + " round-trips");
@@ -47,6 +47,10 @@ public class RecipeCheck {
                 && "fluid".equals(glassInk.flowSource), "Glass Ink: Glass, Depth 70, in the canvas fluid");
         need(pulse != null && "lines".equals(pulse.layers[0].type) && pulse.get("L1.travel") == 80 && pulse.wires.size() == 1
                 && "flat".equals(pulse.layers[0].shading), "Pulse Lines: flat lines with Travel 80, wired to the kick");
+        AlcRecipe oilR = AlcRecipes.get("Oil Ribbon");
+        need(oilR != null && "oil".equals(oilR.layers[0].shading) && oilR.get("L1.depth") == 50 && oilR.wires.size() == 1
+                && oilR.wires.get(0).target.equals("L1.depth") && oilR.pins.contains("L1.width") && oilR.pins.contains("L1.depth"),
+                "Oil Ribbon: Oil slick, Depth 50, wired to the bass");
 
         AlcRecipe r = AlcRecipe.parse("name = Test\n"
                 + "path.wave = 12\n"

@@ -1694,9 +1694,17 @@ public final class AlcBrushLabWindow extends JDialog {
             combos.put("Texture", texBox);
             labelled("Texture", texRow);
             final JComboBox shadeBox = new JComboBox(AlcRecipe.SHADINGS);
+            shadeBox.setRenderer(new javax.swing.DefaultListCellRenderer() {
+
+                @Override
+                public java.awt.Component getListCellRendererComponent(javax.swing.JList list, Object value, int index, boolean sel, boolean focus) {
+                    return super.getListCellRendererComponent(list, "oil".equals(value) ? "oil slick" : value, index, sel, focus);
+                }
+            });
             shadeBox.setSelectedItem(l.shading);
             shadeBox.setToolTipText("flat: plain colour. metal: a chrome bevel, lit by the Stroke light (Effects), the light moving with the music. "
-                    + "glass: see-through, bending what's under it, rippling on the kick. Drawn by the graphics card: "
+                    + "glass: see-through, bending what's under it, rippling on the kick. "
+                    + "oil slick: a bevel with the rainbow of oil on a wet street, swirling with the bass (Film in Effects). Drawn by the graphics card: "
                     + "Flat on the processor, in saved pictures and in SVG");
             shadeBox.addActionListener(new ActionListener() {
 

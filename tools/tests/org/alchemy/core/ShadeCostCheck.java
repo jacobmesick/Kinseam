@@ -34,6 +34,11 @@ public class ShadeCostCheck {
         String glass = all(AlcShadeCost.causes(AlcRecipes.get("Glass Ink")));
         need(glass.contains("Glass") && !glass.contains("Metal"), "Glass Ink names Glass");
         need(AlcShadeCost.causes(AlcRecipes.get("Ink in Water")).isEmpty(), "Ink in Water names no shading");
+        String oil = all(AlcShadeCost.causes(AlcRecipe.parse("name = O\nlayer = ribbon\nL1.shading = oil\nL1.depth = 70\n")));
+        System.out.print(oil);
+        need(oil.contains("Oil slick shading") && oil.contains("shared by every Metal, Glass and Oil slick stroke")
+                && oil.contains("a smaller Depth (now 70)") && !oil.contains("Glass:"), "an Oil slick brush names its shared shading and fix");
+        need(chrome.contains("shared by every Metal, Glass and Oil slick stroke"), "the Metal line says Oil slick shares it too");
         // once the card has timed it, the time is in the reading
         AlcGpuShade.record(1.25f, 0.5f, 0.25f, 4);
         AlcGpuShade.ran(4);

@@ -281,7 +281,7 @@ public class AlcShape implements AlcConstants, Cloneable, Serializable {
     /** Kinseam: the canvas's blend mode for new strokes (kept here so making a shape needs no canvas) */
     static volatile int newBlend = 0;
     /** Kinseam stroke shading on the graphics card: flat (as drawn), metal or glass */
-    public static final int SHADE_FLAT = 0, SHADE_METAL = 1, SHADE_GLASS = 2;
+    public static final int SHADE_FLAT = 0, SHADE_METAL = 1, SHADE_GLASS = 2, SHADE_OIL = 3;
     /** Kinseam: this stroke's shading (SHADE_*), its bevel depth and its Travel pulse, 0..1; never in SVG */
     int shading;
     float shadeDepth = 0.5f, travel;
@@ -932,7 +932,7 @@ public class AlcShape implements AlcConstants, Cloneable, Serializable {
 
     /** Kinseam: set the shading (SHADE_*; anything else is flat), depth and travel (clamped to 0..1) */
     public void setShading(int kind, float depth, float travel) {
-        kind = kind < SHADE_FLAT || kind > SHADE_GLASS ? SHADE_FLAT : kind;
+        kind = kind < SHADE_FLAT || kind > SHADE_OIL ? SHADE_FLAT : kind;
         depth = Float.isNaN(depth) ? 0.5f : Math.max(0, Math.min(1, depth));
         travel = Float.isNaN(travel) ? 0 : Math.max(0, Math.min(1, travel));
         if (kind != shading) {

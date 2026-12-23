@@ -59,9 +59,12 @@ public final class AlcGpuFx {
     static volatile int ripple = PREFS.getInt("ripple", 30);
     static volatile int travelSpeed = PREFS.getInt("travelSpeed", 100);
     static volatile int travelWidth = PREFS.getInt("travelWidth", 15);
+    static volatile int film = PREFS.getInt("film", 40);
+    static volatile int filmSwirl = PREFS.getInt("filmSwirl", 50);
     /** Stroke light keys: min, max, default (a preset or starter that leaves one out keeps / gets its default) */
-    static final String[] SHADE_KEYS = {"light", "lightMove", "shine", "bend", "ripple", "travelSpeed", "travelWidth"};
-    private static final int[][] SHADE_RANGE = {{0, 359, 315}, {0, 100, 40}, {0, 100, 60}, {0, 100, 40}, {0, 100, 30}, {25, 400, 100}, {2, 100, 15}};
+    static final String[] SHADE_KEYS = {"light", "lightMove", "shine", "bend", "ripple", "travelSpeed", "travelWidth", "film", "filmSwirl"};
+    private static final int[][] SHADE_RANGE = {{0, 359, 315}, {0, 100, 40}, {0, 100, 60}, {0, 100, 40}, {0, 100, 30}, {25, 400, 100}, {2, 100, 15},
+        {0, 100, 40}, {0, 100, 50}};
 
     /** Strokes being drawn went through the effects in the last frame (the screen must not add them again) */
     static volatile boolean liveDrawnByGpu;
@@ -124,7 +127,7 @@ public final class AlcGpuFx {
     /** Every setting a preset holds */
     static final String[] KEYS = {"trails", "zoom", "spin", "driftX", "driftY", "hue", "glow", "glowSize", "blur",
         "kaleido", "kaleidoSpin", "split", "pixel", "edges", "strobe", "pump",
-        "light", "lightMove", "shine", "bend", "ripple", "travelSpeed", "travelWidth"};
+        "light", "lightMove", "shine", "bend", "ripple", "travelSpeed", "travelWidth", "film", "filmSwirl"};
     private static final java.util.Map<String, AlcSubSlider> SLIDERS = new java.util.HashMap<String, AlcSubSlider>();
     private static final Preferences PRESETS = PREFS.node("presets");
     static volatile int morph = PREFS.getInt("morph", 25);
@@ -484,12 +487,14 @@ public final class AlcGpuFx {
         /** where the Travel pulse is along the strokes, 0..1, and its length, 0.02..1 */
         float travelPhase, travelWidth;
         float timeSec;
+        /** Oil slick: the film's thickness, 0..1; how far its bands drift, 0..1.5 (the bass pushes it); the drift's own clock, s */
+        float film, swirl, swirlTime;
     }
 
     private static long shadeLast;
     private static int shadeKick = -1;
     private static float shadeKickEnv;
-    private static double travelBeats, lastBeatPos = -1;
+    private static double travelBeats, lastBeatPos = -1, swirlClock;
 
     /** The Stroke light for this frame (works whether or not the effects are on) */
     static synchronized ShadeFrame shadeFrame() {
@@ -521,6 +526,16 @@ public final class AlcGpuFx {
         f.travelPhase = (float) (ph - Math.floor(ph));
         f.travelWidth = Math.max(0.02f, Math.min(1f, travelWidth / 100f));
         f.timeSec = (float) (AlcTime.ms() / 1000.0 % 10000);
+        f.film = film / 100f;
+        float bass = 0;
+        try {
+            bass = Math.max(0, Math.min(1, AlcAudio.get().getBass()));
+        } catch (Throwable t) {
+            // no audio yet
+        }
+        f.swirl = filmSwirl / 100f * (1 + 0.5f * Math.max(bass, shadeKickEnv));
+        swirlClock += dt * (0.15 + f.swirl);
+        f.swirlTime = (float) (swirlClock % 10000);
         return f;
     }
 
@@ -830,6 +845,17 @@ public final class AlcGpuFx {
                 travelWidth = v;
             }
         })));
+        col.add(row(slider("Film", "Oil slick: how thick the film is, which shifts its colours", 0, 100, film, new Set() {
+
+            public void set(int v) {
+                film = v;
+            }
+        }), slider("Film Swirl", "Oil slick: how far its colour bands drift (the bass pushes them)", 0, 100, filmSwirl, new Set() {
+
+            public void set(int v) {
+                filmSwirl = v;
+            }
+        })));
         col.add(title("Brushes"));
         final AlcSubToggleButton crispB = AlcSubControls.toggle("Brush Skips Effects",
                 "Strokes of the brush in use are drawn on top of the effects, sharp and untouched", isCrisp(currentBrush()),
@@ -940,7 +966,7 @@ public final class AlcGpuFx {
             {"Kaleido Spin", "kaleidoSpin"}, {"RGB Split", "split"}, {"Pixelate", "pixel"}, {"Edge Glow", "edges"},
             {"Strobe", "strobe"}, {"Pump", "pump"},
             {"Light", "light"}, {"Light Moves", "lightMove"}, {"Shine", "shine"}, {"Bend", "bend"}, {"Ripple", "ripple"},
-            {"Travel Speed", "travelSpeed"}, {"Travel Width", "travelWidth"}};
+            {"Travel Speed", "travelSpeed"}, {"Travel Width", "travelWidth"}, {"Film", "film"}, {"Film Swirl", "filmSwirl"}};
         for (String[] e : k) {
             KEY_OF.put(e[0], e[1]);
         }

@@ -28,14 +28,15 @@ public final class AlcShadeCost {
         if (r == null) {
             return out;
         }
-        boolean metal = false, glass = false, travel = false;
+        boolean metal = false, glass = false, oil = false, travel = false;
         float depth = 0;
         for (int i = 0; i < r.layers.length; i++) {
             AlcRecipe.Layer l = r.layers[i];
-            boolean m = "metal".equals(l.shading), g = "glass".equals(l.shading);
+            boolean m = "metal".equals(l.shading), g = "glass".equals(l.shading), o = "oil".equals(l.shading);
             metal |= m;
             glass |= g;
-            if (m || g) {
+            oil |= o;
+            if (m || g || o) {
                 depth = Math.max(depth, r.get("L" + (i + 1) + ".depth"));
             }
             travel |= r.get("L" + (i + 1) + ".travel") > 0;
@@ -46,13 +47,15 @@ public final class AlcShadeCost {
         boolean timed = AlcGpuShade.ranLastFrame();
         float[] ms = AlcGpuShade.msLastFrame();
         String flatFix = "Flat (no shading)" + (depth > 50 ? ", or a smaller Depth (now " + Math.round(depth) + ")" : "");
-        if (metal) {
-            out.add(new AlcCostProbe.Part("Metal shading: " + when(timed, ms[0]) + ", shared by every Metal and Glass stroke",
+        boolean shared = metal || oil;   // (the bevel's passes: Metal and Oil slick are the same work on the card)
+        if (shared) {
+            String name = metal && oil ? "Metal and Oil slick shading" : metal ? "Metal shading" : "Oil slick shading";
+            out.add(new AlcCostProbe.Part(name + ": " + when(timed, ms[0]) + ", shared by every Metal, Glass and Oil slick stroke",
                     flatFix, timed ? ms[0] : 0));
         }
         if (glass) {
-            out.add(new AlcCostProbe.Part("Glass: " + when(timed, metal ? ms[1] : ms[0] + ms[1]) + ", shared by every Glass stroke",
-                    flatFix, timed ? (metal ? ms[1] : ms[0] + ms[1]) : 0));
+            out.add(new AlcCostProbe.Part("Glass: " + when(timed, shared ? ms[1] : ms[0] + ms[1]) + ", shared by every Glass stroke",
+                    flatFix, timed ? (shared ? ms[1] : ms[0] + ms[1]) : 0));
         }
         if (travel) {
             out.add(new AlcCostProbe.Part("Travel: " + when(timed, ms[2]) + ", shared by every Travel stroke",
