@@ -287,7 +287,7 @@ If one has the same name as a brush that comes with Kinseam, the built-in brush 
 - **Flow** (the row under Path) makes the stroke drift after you lift the pen, as if it were drawn
   on water, then slow to a stop. Pick a **Source**: *Turbulence* (swirls that never bunch up or
   pull apart), *Whirlpool* (a spinning eddy round the stroke's middle), *Rise* (lifts up and
-  wavers, like smoke) or *Canvas fluid* (below). Then:
+  wavers, like smoke), *Canvas fluid* or *Driftwood* (both below). Then:
   - **Strength**: how fast it moves, in pixels a second. Wire it **Live** to *Bass* and the flow
     surges with the music while the stroke drifts.
   - **Swirl size**: how big the swirls are. A stroke never wanders more than one and a half
@@ -367,6 +367,25 @@ If one has the same name as a brush that comes with Kinseam, the built-in brush 
   - It moves only ink in the **Canvas fluid** that is still flowing (Flow time *Never* keeps it
     going: Drift Ink, below). Ink that has settled, or isn't in the fluid, stays put.
   - A speaker can be a wall too (Walls: Shapes): the ink is pushed off it and bounces round it.
+- **Driftwood: solid strokes that float.** Pick Flow Source *Driftwood* and the stroke floats in
+  the canvas fluid as one solid piece, like driftwood on the sea: the current carries it and the
+  swirls turn it, but it never bends or changes shape. It is a wall the water and the ink flow
+  round, and it shoves the water as it goes (**Push**). Pieces bump into each other where they
+  really touch, so a curvy or hollow piece meets others on its own outline (a pebble can sit in
+  the mouth of a C), and with Walls they bounce off the shapes that don't float and the canvas edge.
+  - **Weight**: light pieces (0) follow the current at once; heavy logs (100) are slow to get
+    going and coast on after the water slows.
+  - **Spin**: how much the swirls turn the piece. 0 keeps it the way you drew it.
+  - **Bounce**: how hard pieces spring off each other and the walls (0 they just stop).
+  - The current comes from the fluid: draw Drift Ink (or any Canvas fluid brush) round the pieces,
+    or give them a Kick Speaker. **Stir** is how hard your pen throws the water while you draw the
+    piece itself. When the water stills, the pieces coast to a stop.
+  - **Flow time**: *Never* floats for ever. Otherwise, after Flow time and Ease out the piece comes
+    to rest and from then on is a still wall where it stopped.
+  - Weight, Spin and Bounce can be wired Live, so a piece can get lighter on the bass and surge.
+    A wire that changes its shape (a width, say) still changes it: only the fluid can't.
+  - Motion carries pieces as it carries anything; saved pictures and SVG show them where they are.
+  - After a saved canvas is reopened its pieces are plain shapes and stay put.
 
   **Six flow examples** come with Brush Lab, each made only from the options above, so open
   one in the Lab to see how it's done, then make it yours:
@@ -393,6 +412,11 @@ If one has the same name as a brush that comes with Kinseam, the built-in brush 
     *Bass*: it swallows the ink as the bass swells.
   - **Drift Ink**: Canvas fluid ink that never stops flowing (Walls: Edge and shapes), so there
     is always ink for the speakers to move. Draw a few lines of it, then a speaker in the middle.
+
+  **Two Driftwood examples**:
+  - **Log**: a heavy ribbon (Weight 70, Spin 40) that floats for ever and turns slowly.
+  - **Pebble**: a light, bouncy filled shape (Weight 20, Spin 80, Bounce 70). Draw a handful
+    round a Log, then stir Drift Ink round them and watch them jostle.
 
   **Four shading examples** (Shading, below; they need *Draw with: Graphics card*):
   - **Chrome Ribbon**: a Metal ribbon, Depth 60, its Depth wired Live to *Bass* (x0.6 to x1.4):
@@ -871,6 +895,10 @@ on stage:
     floats in it"*. Fix: Pulse 0 on the layers that needn't move the ink. A Reach wired Live makes
     its map again every frame, and says so. A Live wire on Pulse doesn't count as the stroke
     moving: it moves the fluid, not the stroke.
+  - **Driftwood**: *"Driftwood: about 0.05 ms a frame for each floating piece"* (a long piece
+    has more particles on its outline and costs more), plus *"Floating pieces are moving walls"*:
+    the wall map is built again every frame while one floats (shared). Fix: Flow time 3 s (a
+    piece at rest costs nothing), or Settings > Canvas Fluid: Coarse.
 
   A Flow brush's score counts its own flow work per stroke; how long it moves comes from its Flow
   time and Ease out. In *What is costing now* (and `brush_cost live`) the canvas fluid and the

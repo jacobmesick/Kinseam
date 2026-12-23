@@ -118,6 +118,15 @@ need(worst_in == 0, 'two floating pieces never overlap (points inside the other:
 need(ink_in == 0, 'the ink flows round them (ink points inside a piece: %d)' % ink_in)
 kmcp.text('clear_canvas'); time.sleep(1.0)
 need(perf().get('canvas_fluid') == 'asleep', 'clearing the canvas stops it: %s' % perf().get('canvas_fluid'))
+# the examples: each draws, is Driftwood, and exports as vector paths
+for name in ('Log', 'Pebble'):
+    kmcp.text('clear_canvas'); time.sleep(0.3)
+    kmcp.text('brush_lab', action='use', name=name)
+    disc(0.5, 0.5, 0.06)
+    time.sleep(0.5)
+    ps = paths('ex')
+    need(len(ps) > 0, '%s draws (%d paths)' % (name, len(ps)))
+    need('flow.source = driftwood' in kmcp.text('brush_lab', action='get', name=name), '%s is Driftwood' % name)
 kmcp.text('clear_canvas')
 for n in ('Drift Try', 'Drift Stir'):
     kmcp.text('brush_lab', action='delete', name=n)
