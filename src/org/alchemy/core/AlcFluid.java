@@ -158,17 +158,38 @@ public final class AlcFluid {
     public void force(float x, float y, float ax, float ay, float radius) {
         float r = Math.max(cell, radius);
         int ci = (int) (x / cell) + 1, cj = (int) (y / cell) + 1, reach = (int) Math.ceil(r * 1.5f / cell);
-        for (int j = Math.max(1, cj - reach); j <= Math.min(ny, cj + reach); j++) {
-            for (int i = Math.max(1, ci - reach); i <= Math.min(nx, ci + reach); i++) {
-                float dx = (i - 0.5f) * cell - x, dy = (j - 0.5f) * cell - y;
-                float k = (float) Math.exp(-(dx * dx + dy * dy) / (r * r));
+        int i0 = Math.max(1, ci - reach), i1 = Math.min(nx, ci + reach);
+        int j0 = Math.max(1, cj - reach), j1 = Math.min(ny, cj + reach);
+        if (i0 > i1 || j0 > j1) {
+            return;
+        }
+        // the bell curve is a row's times a column's: exp(-(dx^2 + dy^2)/r^2) = exp(-dx^2/r^2) exp(-dy^2/r^2),
+        // so a few dozen exp() calls instead of one for every cell (a stroke stirs at 12 places a step)
+        float[] kx = new float[i1 - i0 + 1];
+        for (int i = i0; i <= i1; i++) {
+            float dx = (i - 0.5f) * cell - x;
+            kx[i - i0] = (float) Math.exp(-(dx * dx) / (r * r));
+        }
+        for (int j = j0; j <= j1; j++) {
+            float dy = (j - 0.5f) * cell - y;
+            float ky = (float) Math.exp(-(dy * dy) / (r * r));
+            if (ky <= 1e-4f) {
+                continue;   // every cell of the row is fainter still
+            }
+            int row = ix(0, j);
+            for (int i = i0; i <= i1; i++) {
+                float k = kx[i - i0] * ky;
                 if (k > 1e-4f) {
-                    int c = ix(i, j);
-                    fu[c] += ax * k;
-                    fv[c] += ay * k;
+                    fu[row + i] += ax * k;
+                    fv[row + i] += ay * k;
                 }
             }
         }
+    }
+
+    /** the pushes waiting for the next step (fu or fv), for the tests */
+    float[] pushes(boolean across) {
+        return across ? fu : fv;
     }
 
     /** still walls (or walls whose motion doesn't push) */
