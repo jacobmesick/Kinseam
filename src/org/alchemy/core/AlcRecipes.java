@@ -165,6 +165,11 @@ public final class AlcRecipes {
                 + "layer = lines\nL1.count = 3\nL1.width = 2\nL1.travel = 80\n"
                 + "wire = L1.travel <- Kick, straight, 0.3 .. 1, live, decay 200\n"
                 + "pins = L1.travel, L1.count\n");
+        // an oil slick ribbon: the film's rainbow swirls over it, its rim widening with the bass
+        BUILT_IN.put("Oil Ribbon", "name = Oil Ribbon\npath.smooth = 30\n"
+                + "layer = ribbon\nL1.width = 22\nL1.shading = oil\nL1.depth = 50\n"
+                + "wire = L1.depth <- Bass, smooth, 0.6 .. 1.4, live\n"
+                + "pins = L1.width, L1.depth\n");
         BUILT_IN.put("Charcoal Shape", "name = Charcoal Shape\npath.smooth = 20\n"
                 + "layer = shape\nL1.style = fill\nL1.colour = along\nL1.texture = charcoal.png\nL1.grain = 80\n"
                 + "pins = L1.grain, path.smooth\n");

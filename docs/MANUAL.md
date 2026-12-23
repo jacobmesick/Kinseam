@@ -370,13 +370,15 @@ If one has the same name as a brush that comes with Kinseam, the built-in brush 
     in 180 ms). Draw a box with it, then Bottled Storm (or any Canvas fluid brush with Walls:
     Shapes) inside: each kick the walls swell and slosh the storm.
 
-  **Three shading examples** (Shading, below; they need *Draw with: Graphics card*):
+  **Four shading examples** (Shading, below; they need *Draw with: Graphics card*):
   - **Chrome Ribbon**: a Metal ribbon, Depth 60, its Depth wired Live to *Bass* (x0.6 to x1.4):
     the chrome swells with the bass.
   - **Glass Ink**: Ink in Water's canvas fluid with a wide Glass ribbon: glass that swirls in the
     water and bends the strokes under it.
   - **Pulse Lines**: three thin Flat lines with Travel 80, Travel wired Live to the *Kick*: a light
     runs along them on the beat and flashes on every kick.
+  - **Oil Ribbon**: an Oil slick ribbon, Depth 50 wired Live to *Bass* (x0.6 to x1.4): the film's
+    bands widen with the bass while they swirl.
 
   Fills (Loop and Tap) don't flow yet. The output stays vector: a flowed stroke is the same
   strokes and shapes, moved.
@@ -428,13 +430,19 @@ If one has the same name as a brush that comes with Kinseam, the built-in brush 
 - **Gradient start** (0-100, shown for *across*, *along* and *Follow shape*) holds the first colour until that far
   along, then blends to the last colour by the end: at 60 the first 60% is solid and the blend
   happens in the last 40%. Wire it (say Bass, Live) and the blend slides with the music.
-- **Shading: Metal, Glass and Travel.** Each layer has a **Shading** box:
+- **Shading: Metal, Glass, Oil slick and Travel.** Each layer has a **Shading** box:
   - **Flat**: plain colour, as always.
   - **Metal**: a chrome bevel. The light glints along the edges that face it, and swings with
-    the music. **Depth** (0-100) is how high the bevel stands: low is a thin rim, high a round tube.
+    the music. **Depth** (0-100) is how wide the rounded rim is: from 2 pixels (a sharp edge) to 32
+    (a deep, rounded one). Inside the rim the stroke is flat on top. A stroke narrower than two
+    rims becomes a round tube, so thin and wide strokes are lit the same way.
   - **Glass**: see-through. Strokes under it show through, tinted with the layer's colour, bent
     at the edges, and they ripple on the kick. Glass bends everything under it, strokes drawn
     later included. **Depth** works as for Metal.
+  - **Oil slick**: the bevel with the rainbow of oil on a wet street over the stroke's colour.
+    The colours run in bands along the rim and swirl across the top; **Depth** sets how wide the
+    bands are. The Effects window's **Film** and **Film Swirl** (below) change the palette and how
+    the bands drift, and the bass pushes them.
   - **Travel** (0-100, any shading, Flat too): a light runs along the stroke on the beat, start to
     end. Wire it to the *Kick* and it flashes brighter on every kick.
 
@@ -602,13 +610,15 @@ which is shown as a gold tick.
   pushes it all with the music. **Look 1-8** are quick presets; **Morph** glides between them.
   Effects need *Draw with: Graphics card* in the Performance window.
 
-  **Stroke light** (in the same window) lights Metal, Glass and Travel strokes, and works whether
+  **Stroke light** (in the same window) lights Metal, Glass, Oil slick and Travel strokes, and works whether
   the effects are on or off: **Light** (where the light comes from: 0 from the right, 90 from
   below, 180 from the left, 270 from above; 315, top right, to start), **Light Moves** (how far
   the music swings it: round with the bar, a nudge on each kick), **Shine** (a broad sheen to a
   sharp glint), **Bend** (how far glass bends what's under it), **Ripple** (glass on the kick),
   **Travel Speed** (100: one pulse along each stroke every beat) and **Travel Width** (how long
-  the pulse is). They go in the Looks like the other settings, and MIDI-learn the same way.
+  the pulse is), and for Oil slick **Film** (how thick the film is: it shifts the whole palette) and
+  **Film Swirl** (how far its colour bands drift; the bass pushes them). They go in the Looks like
+  the other settings, and MIDI-learn the same way.
 - **Echo Brushes** (**Session > Echo Brushes...**): one gesture draws with your brush plus up to
   two more, live or a beat-synced delay behind (1/16 to 1/2 beat), shifted by an offset.
 
@@ -837,8 +847,9 @@ on stage:
   A Flow brush's score counts its own flow work per stroke; how long it moves comes from its Flow
   time and Ease out. In *What is costing now* (and `brush_cost live`) the canvas fluid and the
   wall map have their own lines, because they're shared, not any one brush's.
-- **Shading** (Metal, Glass, Travel) is the graphics card's work, timed there: *"Metal shading:
-  about 0.4 ms a frame on the graphics card, shared by every Metal and Glass stroke"*. It is
+- **Shading** (Metal, Glass, Oil slick, Travel) is the graphics card's work, timed there: *"Metal
+  shading: about 0.4 ms a frame on the graphics card, shared by every Metal, Glass and Oil slick
+  stroke"*. It is
   shared, so it doesn't grow with the number of strokes. Fix: Flat, or a smaller Depth. Until a
   shaded stroke has been drawn on the card it says *measured once it's drawn on the graphics card*.
 - **Performance: What is costing now** splits the frame by the brush that drew each stroke, while

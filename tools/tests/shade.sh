@@ -83,7 +83,7 @@ recipe('Shade Wide', 'layer = ribbon\nL1.width = 100\nL1.shading = metal\nL1.dep
 LINE = [[0.1, 0.5], [0.9, 0.5]]
 
 # the three examples: they draw, they're wired to the music (or flow), and they export as vector paths
-for name, wired in (('Chrome Ribbon', 'Bass'), ('Glass Ink', None), ('Pulse Lines', 'Kick')):
+for name, wired in (('Chrome Ribbon', 'Bass'), ('Glass Ink', None), ('Pulse Lines', 'Kick'), ('Oil Ribbon', 'Bass')):
     kmcp.text('clear_canvas'); time.sleep(0.3)
     use(name); stroke([[0.2, 0.3], [0.5, 0.6], [0.8, 0.4]], 500); time.sleep(1)
     n = perf()['strokes']

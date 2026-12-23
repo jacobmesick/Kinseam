@@ -1050,9 +1050,8 @@ Only a change of kind bumps `changes` (Glass leaves the main picture); Depth and
 card frame. The card (`AlcGpu.Engine.shade`, after the strokes, before effects): the shaded strokes are drawn
 again (their outlines appended after the quad in the plan's vertex buffer) into an RGBA16F mask (R Metal, G
 Glass, B depth, max-blended; alpha kept for Travel via `writeAlpha`), the glass strokes' paint into an RGBA8
-target, and the Travel strips (`AlcGpuShade.travelTriangles`: x, y, along) into the mask's alpha. The mask is
-blurred 4 px and 14 px (the wide one from the soft one: sparse taps on the hard mask sampled its stair steps
-into a dotted highlight), and `COMPOSE_FS` relights the frame from a copy of it, straight into msFbo: the
+target, and the Travel strips (`AlcGpuShade.travelTriangles`: x, y, along) into the mask's alpha. The mask's height
+came from blurring it 4 px and 14 px (replaced by the distance-field bevel, below), and `COMPOSE_FS` relights the frame from a copy of it, straight into msFbo: the
 normal comes from the depth-mixed height's gradient, Blinn-Phong (power 8 + 120 x Shine), glass refracts the
 copy (which lacks the glass strokes: `F_GLASS` skips them in drawRange) and adds a rim. Radii and Bend scale
 with the render scale. Along a ribbon: points 0..n/2-1 out, n/2..n-1 back (as `AlcLab.ribbon` builds them),
@@ -1064,3 +1063,25 @@ with it). Timings: 5 timestamp queries a frame, 3 frames in flight; `performance
 is drawn by the processor (as without effects), so it shows Flat until the pen lifts. Built-ins Chrome
 Ribbon, Glass Ink, Pulse Lines. Tests: ShadingCheck, StrokeLightCheck, ShadeCheck, ShadeCostCheck,
 LabWindowCheck, RecipeCheck, `tools/tests/shade.sh` (GPU=1 too).
+
+## Distance-field bevel and Oil slick (2026-12-23)
+
+Spec `docs/superpowers/specs/2026-12-23-bevel-oil-design.md`, plan `docs/superpowers/plans/2026-12-23-bevel-oil.md`.
+Ideas from *OpenGL Insights* ch. 12 (Gustavson: distance fields, jump flooding) and *Graphics Shaders* ch. 16
+(Bailey and Cunningham: oil slicks), read on the user's PC. The blur bevel made a thin stroke's height depend
+on its width; now `AlcGpu.Engine.shade` builds the height from each pixel's distance to its stroke's edge:
+`SEED_FS` (a mask pixel with a neighbour outside, or at the frame's edge, holds the point half a pixel
+outwards; RGBA32F, as half floats aren't exact past 2048), `JUMP_FS` (nearest of itself and 8 neighbours
+`step` away; steps from `firstStep(widest rim)` halving to 1, then 1 again), `HEIGHT_FS` (rim = (2 + 30 x
+depth) x render scale px, quarter round, flat on top; where the stroke is narrower than two rims the rim is
+its local half-width, found by walking inwards, doubling then bisecting, until the nearest seed is the far
+edge's: no ridge down a thin stroke), a 0.8 px blur of the height, and the normal from its slope in pixels.
+Mask R: 1 Metal, 2 Oil slick (max blend: Oil wins an overlap). Oil in `COMPOSE_FS`: thickness = 150 + 500 Film
++ 300 x (how far across the rim) + (200 + 200 swirl) x value noise drifting on `swirlTime`; interference
+0.5 - 0.5 cos(4 pi 1.33 T / lambda) at 650/532/460 nm over the stroke's lit colour. Stroke light keys
+`film`, `filmSwirl` (ShadeFrame film, swirl = Film Swirl x (1 + 0.5 max(bass, kick)), swirlTime).
+`AlcShape.SHADE_OIL = 3`, recipe `oil` (Lab shows "oil slick"); `AlcShadeCost` names "Oil slick shading" with
+the shared work. Built-in Oil Ribbon. Tests: ShadingCheck, StrokeLightCheck, LabWindowCheck, ShadeCheck,
+ShadeCostCheck, RecipeCheck, `tools/tests/shade.sh` (Depth sets the rim width: 29 px at Depth 90, where the
+blur gave 17; 40 and 100 px ribbons match; thin ribbons fully lit; no crease; oil hues, Film, Film Swirl,
+oil across metal).
