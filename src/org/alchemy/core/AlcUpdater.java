@@ -232,7 +232,7 @@ final class AlcUpdater {
      * Back up what will be replaced, then quit; a small script waits for Kinseam to stop,
      * copies the new files in and starts it again.
      */
-    private static void restart(List<String> files) {
+    static void restart(List<String> files) {
         final boolean windows = Alchemy.OS == AlcConstants.OS_WINDOWS;
         final File script;
         try {
@@ -349,7 +349,7 @@ final class AlcUpdater {
         }
         StringBuilder b = new StringBuilder(quote(System.getProperty("java.home") + File.separator + "bin" + File.separator + "java"));
         for (String arg : java.lang.management.ManagementFactory.getRuntimeMXBean().getInputArguments()) {
-            if (!arg.startsWith("-Dkinseam.testAutoInstall")) {
+            if (!arg.startsWith("-Dkinseam.testAutoInstall") && !arg.startsWith("-Dkinseam.testAutoUpdate")) {
                 b.append(' ').append(quote(arg));
             }
         }

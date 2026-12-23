@@ -25,8 +25,15 @@ The installer adds a **Kinseam** shortcut to the Start menu and, optionally, the
 
 ## Updating
 
-- **Small updates:** in Kinseam, choose **Help > Install update and restart**. This installs the
-  files placed in Kinseam's `update` folder.
+- **From inside Kinseam:** choose **Help > Check for updates...**. Kinseam asks GitHub for the
+  latest release and shows what's new. Click **Download and restart**: it downloads the small update
+  (Kinseam itself and its brushes, not the Java runtime), checks it, keeps a copy of what it
+  replaces in `update\backups`, closes, puts the new files in and opens again. Your canvases, brushes
+  and settings are kept. With **Help > Check for updates at start-up** ticked (it is at first),
+  Kinseam looks once a day and shows a small note when there's a new version; it never interrupts.
+  A release that needs more than that says so and opens the release page for the full installer.
+- **By hand:** put the new files in Kinseam's `update` folder and choose **Help > Install update
+  and restart**.
 - **New full version:** run the newer installer and install into the same folder. Your canvases,
   songs, recordings and settings are kept. If Kinseam is still running, the installer says so and
   offers to close it. This includes Claude Desktop's connection to Kinseam, which keeps Kinseam's

@@ -1138,6 +1138,27 @@ class AlcMenuBar extends JMenuBar implements AlcConstants {
         helpMenu.add(helpItem);
         helpMenu.add(new JSeparator());
 
+        // Kinseam: the latest release on GitHub - what's new, then download, install and restart
+        AlcMenuItem checkUpdateItem = new AlcMenuItem(new AbstractAction() {
+
+            public void actionPerformed(ActionEvent e) {
+                AlcUpdateCheck.checkFromMenu();
+            }
+        });
+        checkUpdateItem.setup("Check for updates...");
+        checkUpdateItem.setToolTipText("Ask GitHub for the latest Kinseam: see what's new, then download it and restart");
+        helpMenu.add(checkUpdateItem);
+        final AlcCheckBoxMenuItem autoUpdateItem = new AlcCheckBoxMenuItem();
+        autoUpdateItem.setAction(new AbstractAction() {
+
+            public void actionPerformed(ActionEvent e) {
+                AlcUpdateCheck.setAutoCheck(autoUpdateItem.isSelected());
+            }
+        });
+        autoUpdateItem.setup("Check for updates at start-up");
+        autoUpdateItem.setSelected(AlcUpdateCheck.autoCheck());
+        autoUpdateItem.setToolTipText("Once a day, quietly: a small note says when a new Kinseam is ready");
+        helpMenu.add(autoUpdateItem);
         // Kinseam: install what is in the update folder - closes, updates and opens again
         AlcMenuItem updateItem = new AlcMenuItem(new AbstractAction() {
 
