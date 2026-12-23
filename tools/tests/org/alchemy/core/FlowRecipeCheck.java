@@ -89,6 +89,20 @@ public class FlowRecipeCheck {
         AlcRecipe dw0 = AlcRecipe.parse("name = X\nflow.source = driftwood\nlayer = dots\n");
         need(dw0.get("flow.weight") == 40 && dw0.get("flow.spin") == 50 && dw0.isSetting("flow.weight"), "defaults: Weight 40, Spin 50, wireable");
         need(AlcFlow.fluid(AlcFlow.DRIFT) && AlcFlow.fluid(AlcFlow.FLUID) && !AlcFlow.fluid(AlcFlow.RISE), "Driftwood floats in the canvas fluid");
+        // Flag: held at one end, waves in its own wind and the canvas fluid
+        AlcRecipe fg = AlcRecipe.parse("name = Banner\nflow.source = flag\nflow.pin = both\nflow.wind = 500\nflow.angle = -30\nflow.flutter = 70\nlayer = ribbon\n");
+        need("flag".equals(fg.flowSource) && "both".equals(fg.pin), "flow.source = flag and flow.pin = both read");
+        need(fg.get("flow.wind") == 400 && fg.get("flow.angle") == -30 && fg.get("flow.flutter") == 70, "Wind is clamped to 400, Wind angle and Flutter read");
+        need(AlcRecipe.parse(fg.write()).write().equals(fg.write()) && fg.write().contains("flow.pin = both"), "Pinned at and the flag's settings round-trip");
+        AlcRecipe fg0 = AlcRecipe.parse("name = X\nflow.source = flag\nlayer = ribbon\n");
+        need("start".equals(fg0.pin) && fg0.get("flow.wind") == 120 && fg0.get("flow.stiffness") == 30 && fg0.get("flow.droop") == 20
+                && fg0.isSetting("flow.wind"), "defaults: Pinned at Start, Wind 120, Stiffness 30, Droop 20, wireable");
+        need("start".equals(AlcRecipe.parse("name = X\nflow.source = flag\nflow.pin = middle\n").pin), "an unknown pin falls back to Start");
+        need(!AlcRecipe.parse("name = X\nlayer = ribbon\n").write().contains("flow.pin"), "brushes without Flow still write no flow lines");
+        AlcRecipe vr = AlcRecipe.parse("name = X\nflow.source = flag\nlayer = ribbon\n");
+        vr.pin = "end";
+        need("end".equals(vr.copy().pin), "copy() carries Pinned at");
+        need(AlcFlow.fluid(AlcFlow.FLAG) && AlcFlow.SOURCES[AlcFlow.FLAG].equals("flag"), "a flag sits in the canvas fluid");
         System.out.println(fails == 0 ? "FLOWRECIPE OK" : "FLOWRECIPE FAILED " + fails);
         System.exit(fails == 0 ? 0 : 1);
     }
