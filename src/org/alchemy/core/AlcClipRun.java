@@ -191,6 +191,7 @@ final class AlcClipRun {
             p.transform(t);
             AlcShape sh = new AlcShape(p, new Color(s.color, true), s.alpha, s.style, s.lineWidth * scale);
             sh.setBlend(s.blend);
+            sh.setShading(s.shading, s.shadeDepth, s.travel);
             sh.brush = brush;
             stills.add(sh);
             c.addOutsideStroke(sh);

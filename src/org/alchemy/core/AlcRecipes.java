@@ -148,6 +148,23 @@ public final class AlcRecipes {
                 + "layer = ribbon\nL1.width = 14\nL1.colour = second\n"
                 + "wire = L1.width <- Kick, straight, 1 .. 3, live, decay 180\n"
                 + "pins = L1.width, path.smooth\n");
+        // stroke shading (drawn by the graphics card; Flat on the processor, in saved pictures and SVG):
+        // a chrome ribbon whose bevel deepens with the bass
+        BUILT_IN.put("Chrome Ribbon", "name = Chrome Ribbon\npath.smooth = 30\n"
+                + "layer = ribbon\nL1.width = 18\nL1.shading = metal\nL1.depth = 60\n"
+                + "wire = L1.depth <- Bass, smooth, 0.6 .. 1.4, live\n"
+                + "pins = L1.width, L1.depth\n");
+        // glass that drifts in the canvas fluid, bending the strokes under it
+        BUILT_IN.put("Glass Ink", "name = Glass Ink\npath.smooth = 30\npath.taper = 60\n"
+                + "flow.source = fluid\nflow.walls = edge\nflow.strength = 140\nflow.size = 160\nflow.stir = 200\nflow.curl = 50\nflow.thickness = 30\n"
+                + "flow.time = 4\nflow.easeout = 3\n"
+                + "layer = ribbon\nL1.width = 24\nL1.shading = glass\nL1.depth = 70\n"
+                + "pins = L1.width, L1.depth\n");
+        // three thin lines with a light running along them, brighter on every kick
+        BUILT_IN.put("Pulse Lines", "name = Pulse Lines\n"
+                + "layer = lines\nL1.count = 3\nL1.width = 2\nL1.travel = 80\n"
+                + "wire = L1.travel <- Kick, straight, 0.3 .. 1, live, decay 200\n"
+                + "pins = L1.travel, L1.count\n");
         BUILT_IN.put("Charcoal Shape", "name = Charcoal Shape\npath.smooth = 20\n"
                 + "layer = shape\nL1.style = fill\nL1.colour = along\nL1.texture = charcoal.png\nL1.grain = 80\n"
                 + "pins = L1.grain, path.smooth\n");

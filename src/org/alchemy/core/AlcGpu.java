@@ -128,11 +128,17 @@ public final class AlcGpu implements AlcConstants {
         }
         String s = "Graphics card: " + rendererName + ", " + (samplesInUse > 1 ? samplesInUse + "x smoothing" : "no smoothing");
         s += "<br>" + timing + ", " + cachedShapes + " strokes cached";
+        if (shadedShapes > 0) {
+            s += ", shading " + shadedShapes + " strokes";
+        }
         if (cpuFrames > 0 && lastFallback.length() > 0) {
             s += " - processor used for " + lastFallback;
         }
         return s;
     }
+
+    /** Kinseam stroke shading: how many shaded strokes the last card frame lit */
+    static volatile int shadedShapes;
 
     public static boolean isActive() {
         return wanted && failure == null && rendererName != null;
@@ -733,8 +739,18 @@ public final class AlcGpu implements AlcConstants {
             byte[] flags;
             Paint[] paint;
             AffineTransform[][] mirror;
+            // Kinseam stroke shading: the shaded strokes (their outlines again, after the quad)
+            int shadeN;
+            int[] shOff, shFan, shKind;
+            byte[] shFlags;
+            float[] shDepth, shTravel;
+            Paint[] shPaint;
+            AffineTransform[][] shMirror;
+            int[] trOff, trCount;   // the Travel pulse's strips, in travVerts (x, y, along)
+            FloatBuffer travVerts;
+            AlcGpuFx.ShadeFrame shade;
         }
-        private static final byte F_DRAW = 1, F_BAND = 2, F_EVENODD = 4, F_CONVEX = 8;
+        private static final byte F_DRAW = 1, F_BAND = 2, F_EVENODD = 4, F_CONVEX = 8, F_GLASS = 16;
         /** Two vertex buffers, used in turn: the card reads one while the next frame fills the other */
         private final FloatBuffer[] vertsPool = {MemoryUtil.memAllocFloat(1 << 16), MemoryUtil.memAllocFloat(1 << 16)};
         private int vertsSlot;
@@ -845,7 +861,8 @@ public final class AlcGpu implements AlcConstants {
                     at += g.count;
                     if (g.fanCount > 0) {
                         AlcShape s = shapes.get(i);
-                        p.flags[i] = (byte) (F_DRAW | (g.band ? F_BAND : 0) | (g.evenOdd ? F_EVENODD : 0) | (g.convex ? F_CONVEX : 0));
+                        p.flags[i] = (byte) (F_DRAW | (g.band ? F_BAND : 0) | (g.evenOdd ? F_EVENODD : 0) | (g.convex ? F_CONVEX : 0)
+                                | (s.getShading() == AlcShape.SHADE_GLASS ? F_GLASS : 0));
                         p.fan[i] = g.fanCount;
                         p.blend[i] = s.blend;
                         p.paint[i] = s.getPaint();
@@ -862,6 +879,8 @@ public final class AlcGpu implements AlcConstants {
             }
             p.quadAt = at;
             put(QUAD, 12);
+            at += 6;
+            planShade(p, shapes, from, n, frameGeo, at);
             verts.flip();
             vertsPool[slot] = verts;   // (put may have grown it)
             p.verts = verts;
@@ -966,6 +985,11 @@ public final class AlcGpu implements AlcConstants {
             // 5. the strokes still changing, in order
             drawRange(p, t, n);
 
+            // 5b. Kinseam stroke shading: Metal, Glass and Travel light the picture so far
+            if (p.shadeN > 0) {
+                shade(p, w, h, rs);
+            }
+
             // 6. resolve the smoothing and copy into the canvas image
             long t2 = System.nanoTime();
             if (p.fx == null) {
@@ -993,6 +1017,366 @@ public final class AlcGpu implements AlcConstants {
             tRead = (tRead * 7 + (t3 - t2)) / 8;
             timing = String.format("%.1f ms shapes, %.1f ms drawing, %.1f ms copy back", tGeo / 1e6, tDraw / 1e6, tRead / 1e6);
             return true;
+        }
+
+        //------------------------------------------------------------
+        // STROKE SHADING (Kinseam): Metal, Glass and Travel. The shaded strokes are drawn again
+        // into a mask (R Metal, G Glass, B depth, A the Travel pulse) and the glass strokes'
+        // own colour into a second picture; the mask is blurred narrow and wide, and one pass
+        // relights the picture through it, straight into the frame.
+        //------------------------------------------------------------
+        private final FloatBuffer[] travPool = {MemoryUtil.memAllocFloat(1 << 12), MemoryUtil.memAllocFloat(1 << 12)};
+        private int travSlot;
+
+        /** Plan step (Swing thread): the shaded strokes' outlines after the quad, and their Travel strips */
+        private void planShade(Plan p, List<AlcShape> shapes, int from, int n, Geo[] frameGeo, int at) {
+            int count = 0;
+            for (int i = 0; i < n; i++) {
+                if (shapes.get(i).isShaded()) {
+                    count++;
+                }
+            }
+            shadedShapes = count;
+            if (count == 0) {
+                return;
+            }
+            AlcGpuShade.startClock();
+            p.shade = AlcGpuFx.shadeFrame();
+            p.shOff = new int[count];
+            p.shFan = new int[count];
+            p.shKind = new int[count];
+            p.shFlags = new byte[count];
+            p.shDepth = new float[count];
+            p.shTravel = new float[count];
+            p.shPaint = new Paint[count];
+            p.shMirror = new AffineTransform[count][];
+            p.trOff = new int[count];
+            p.trCount = new int[count];
+            int slot = travSlot;
+            travSlot ^= 1;
+            FloatBuffer tv = travPool[slot];
+            tv.clear();
+            int tat = 0, k = 0;
+            for (int i = 0; i < n && k < count; i++) {
+                AlcShape s = shapes.get(i);
+                if (!s.isShaded() || s.path == null) {
+                    continue;
+                }
+                Geo g = i >= from ? frameGeo[i] : geos.get(s);
+                if (g == null || g.fanCount == 0 || g.data == null) {
+                    continue;
+                }
+                p.shOff[k] = at;
+                put(g.data, g.count * 2);
+                at += g.count;
+                p.shFlags[k] = (byte) (F_DRAW | (g.band ? F_BAND : 0) | (g.evenOdd ? F_EVENODD : 0) | (g.convex ? F_CONVEX : 0));
+                p.shFan[k] = g.fanCount;
+                p.shKind[k] = s.getShading();
+                p.shDepth[k] = s.getShadeDepth();
+                p.shTravel[k] = s.getTravel();
+                p.shPaint[k] = s.getPaint();
+                AffineTransform[] mt = s.mirror;
+                if (mt != null) {
+                    AffineTransform[] copy = new AffineTransform[mt.length];
+                    for (int j = 0; j < mt.length; j++) {
+                        copy[j] = new AffineTransform(mt[j]);
+                    }
+                    p.shMirror[k] = copy;
+                }
+                if (s.getTravel() > 0) {
+                    java.awt.geom.GeneralPath dp = s.drawPath();
+                    if (g.trav == null || g.travChanges != s.changes || g.travPath != dp) {
+                        g.trav = AlcGpuShade.travelTriangles(dp, s.style == STYLE_STROKE, s.lineWidth, FLATNESS);
+                        g.travChanges = s.changes;
+                        g.travPath = dp;
+                    }
+                    if (tv.remaining() < g.trav.length) {
+                        tv = MemoryUtil.memRealloc(tv, Math.max(tv.capacity() * 2, tv.position() + g.trav.length + 1024));
+                    }
+                    tv.put(g.trav);
+                    p.trOff[k] = tat;
+                    p.trCount[k] = g.trav.length / 3;
+                    tat += p.trCount[k];
+                }
+                k++;
+            }
+            tv.flip();
+            travPool[slot] = tv;
+            p.travVerts = tv;
+            p.shadeN = k;
+        }
+
+        private int shW, shH, shStencil;
+        private int[] shSrc, shMask, shGlass, shSoft, shWide, shMid;
+        private int progShBlur, shBlurDir, progShade, progTravel, trVao, trVbo;
+        private int sdSize, sdLight, sdShine, sdBend, sdRipple, sdTime, sdSoftPx, sdWidePx;
+        private int trM, trSize, trPhase, trWidth, trAmount;
+
+        private void ensureShade(int w, int h) {
+            if (progShade == 0) {
+                progShBlur = program(FX_VS, FX_BLUR);
+                glUseProgram(progShBlur);
+                glUniform1i(glGetUniformLocation(progShBlur, "uSrc"), 0);
+                shBlurDir = glGetUniformLocation(progShBlur, "uDir");
+                progShade = program(FX_VS, AlcGpuShade.COMPOSE_FS);
+                glUseProgram(progShade);
+                String[] tex = {"uSrc", "uMask", "uSoft", "uWide", "uGlass"};
+                for (int i = 0; i < tex.length; i++) {
+                    glUniform1i(glGetUniformLocation(progShade, tex[i]), i);
+                }
+                sdSize = glGetUniformLocation(progShade, "uSize");
+                sdLight = glGetUniformLocation(progShade, "uLight");
+                sdShine = glGetUniformLocation(progShade, "uShine");
+                sdBend = glGetUniformLocation(progShade, "uBend");
+                sdRipple = glGetUniformLocation(progShade, "uRipple");
+                sdTime = glGetUniformLocation(progShade, "uTime");
+                sdSoftPx = glGetUniformLocation(progShade, "uSoftPx");
+                sdWidePx = glGetUniformLocation(progShade, "uWidePx");
+                progTravel = program(AlcGpuShade.TRAVEL_VS, AlcGpuShade.TRAVEL_FS);
+                glUseProgram(progTravel);
+                trM = glGetUniformLocation(progTravel, "uM");
+                trSize = glGetUniformLocation(progTravel, "uSize");
+                trPhase = glGetUniformLocation(progTravel, "uPhase");
+                trWidth = glGetUniformLocation(progTravel, "uWidth");
+                trAmount = glGetUniformLocation(progTravel, "uAmount");
+                trVao = glGenVertexArrays();
+                trVbo = glGenBuffers();
+                glBindVertexArray(trVao);
+                glBindBuffer(GL_ARRAY_BUFFER, trVbo);
+                glEnableVertexAttribArray(0);
+                glVertexAttribPointer(0, 2, GL_FLOAT, false, 12, 0L);
+                glEnableVertexAttribArray(1);
+                glVertexAttribPointer(1, 1, GL_FLOAT, false, 12, 8L);
+            }
+            if (w == shW && h == shH && shSrc != null) {
+                return;
+            }
+            for (int[] t : new int[][]{shSrc, shMask, shGlass, shSoft, shWide, shMid}) {
+                free(t);
+            }
+            if (shStencil != 0) {
+                glDeleteRenderbuffers(shStencil);
+            }
+            shSrc = target(w, h, GL_RGBA8);
+            shMask = target(w, h, GL_RGBA16F);
+            shGlass = target(w, h, GL_RGBA8);
+            shSoft = target(w, h, GL_RGBA16F);
+            shWide = target(w, h, GL_RGBA16F);
+            shMid = target(w, h, GL_RGBA16F);
+            shStencil = glGenRenderbuffers();
+            glBindRenderbuffer(GL_RENDERBUFFER, shStencil);
+            glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH24_STENCIL8, w, h);
+            for (int[] t : new int[][]{shMask, shGlass}) {
+                glBindFramebuffer(GL_FRAMEBUFFER, t[1]);
+                glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT, GL_RENDERBUFFER, shStencil);
+                if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
+                    throw new IllegalStateException("shading surface not supported by this card");
+                }
+            }
+            shW = w;
+            shH = h;
+        }
+
+        private void shBlur(int srcTex, int[] dst, float spread) {
+            glUseProgram(progShBlur);
+            glActiveTexture(GL_TEXTURE0);
+            glBindFramebuffer(GL_FRAMEBUFFER, shMid[1]);
+            glViewport(0, 0, shMid[2], shMid[3]);
+            glBindTexture(GL_TEXTURE_2D, srcTex);
+            glUniform2f(shBlurDir, spread / shMid[2], 0);
+            glDrawArrays(GL_TRIANGLES, 0, 3);
+            glBindFramebuffer(GL_FRAMEBUFFER, dst[1]);
+            glViewport(0, 0, dst[2], dst[3]);
+            glBindTexture(GL_TEXTURE_2D, shMid[0]);
+            glUniform2f(shBlurDir, 0, spread / dst[3]);
+            glDrawArrays(GL_TRIANGLES, 0, 3);
+        }
+
+        /** Draw shaded stroke k (and its mirror copies) with the main program's current colour */
+        private void shGeo(Plan p, int k, float rs) {
+            AffineTransform t = AffineTransform.getScaleInstance(rs, rs);
+            drawGeo(p.shFlags[k], p.shFan[k], p.shOff[k], t);
+            if (p.shMirror[k] != null) {
+                for (AffineTransform mt : p.shMirror[k]) {
+                    AffineTransform m = AffineTransform.getScaleInstance(rs, rs);
+                    m.concatenate(mt);
+                    drawGeo(p.shFlags[k], p.shFan[k], p.shOff[k], m);
+                }
+            }
+        }
+
+        private void travelMatrix(AffineTransform t) {
+            float[] m = {(float) t.getScaleX(), (float) t.getShearY(), 0, (float) t.getShearX(), (float) t.getScaleY(), 0,
+                (float) t.getTranslateX(), (float) t.getTranslateY(), 1};
+            glUniformMatrix3fv(trM, false, m);
+        }
+
+        // the card's clock for the shading: 5 stamps a frame, 3 frames in flight
+        private int[][] shQ;
+        private final boolean[] shQPending = new boolean[3];
+        private int shSet;
+        private boolean shTimerBroken, shSkip;
+
+        private void shStamp(int i) {
+            if (shTimerBroken) {
+                return;
+            }
+            try {
+                if (i == 0) {
+                    if (shQ == null) {
+                        shQ = new int[3][5];
+                        for (int[] q : shQ) {
+                            glGenQueries(q);
+                        }
+                    }
+                    shSkip = false;
+                    if (shQPending[shSet]) {
+                        if (glGetQueryObjecti(shQ[shSet][4], GL_QUERY_RESULT_AVAILABLE) == 0) {
+                            shSkip = true;
+                            return;
+                        }
+                        long[] t = new long[5];
+                        for (int k = 0; k < 5; k++) {
+                            t[k] = glGetQueryObjecti64(shQ[shSet][k], GL_QUERY_RESULT);
+                        }
+                        AlcGpuShade.record(((t[1] - t[0]) + (t[4] - t[3])) / 1e6f, (t[2] - t[1]) / 1e6f, (t[3] - t[2]) / 1e6f,
+                                AlcGpuShade.lastCount());
+                        shQPending[shSet] = false;
+                    }
+                }
+                if (!shSkip) {
+                    glQueryCounter(shQ[shSet][i], GL_TIMESTAMP);
+                    if (i == 4) {
+                        shQPending[shSet] = true;
+                        shSet = (shSet + 1) % shQ.length;
+                    }
+                }
+            } catch (Throwable t) {
+                shTimerBroken = true;
+                System.err.println("Kinseam: the card can't time the shading - " + t);
+            }
+        }
+
+        /** Card step: light the frame drawn so far (in msFbo) through the shaded strokes */
+        private void shade(Plan p, int w, int h, float rs) {
+            AlcGpuFx.ShadeFrame sf = p.shade;
+            ensureShade(w, h);
+            shStamp(0);
+            // the picture so far, to relight and to look through
+            glBindFramebuffer(GL_READ_FRAMEBUFFER, msFbo);
+            glBindFramebuffer(GL_DRAW_FRAMEBUFFER, shSrc[1]);
+            glBlitFramebuffer(0, 0, w, h, 0, 0, w, h, GL_COLOR_BUFFER_BIT, GL_NEAREST);
+            // the mask: Metal, Glass and depth where shaded strokes are (alpha kept for Travel)
+            glBindFramebuffer(GL_FRAMEBUFFER, shMask[1]);
+            glViewport(0, 0, w, h);
+            glClearColor(0, 0, 0, 0);
+            glClear(GL_COLOR_BUFFER_BIT | GL_STENCIL_BUFFER_BIT);
+            glUseProgram(program);
+            glBindVertexArray(vao);
+            glBindBuffer(GL_ARRAY_BUFFER, vbo);
+            glUniform2f(uSize, w, h);
+            glUniform1i(uMode, 0);
+            glEnable(GL_STENCIL_TEST);
+            glStencilMask(0xFF);
+            glEnable(GL_BLEND);
+            glBlendEquation(GL_MAX);
+            glBlendFunc(GL_ONE, GL_ONE);
+            writeAlpha = false;
+            boolean anyGlass = false, anyTravel = false;
+            for (int k = 0; k < p.shadeN; k++) {
+                int kind = p.shKind[k];
+                anyGlass |= kind == AlcShape.SHADE_GLASS;
+                anyTravel |= p.shTravel[k] > 0;
+                if (kind == AlcShape.SHADE_FLAT) {
+                    continue;
+                }
+                glUniform4f(uC1, kind == AlcShape.SHADE_METAL ? 1 : 0, kind == AlcShape.SHADE_GLASS ? 1 : 0, p.shDepth[k], 1);
+                shGeo(p, k, rs);
+            }
+            writeAlpha = true;
+            glColorMask(true, true, true, true);
+            shStamp(1);
+            // the glass strokes' own colour: the tint they lay over what they bend
+            glBlendEquation(GL_FUNC_ADD);
+            glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
+            glBindFramebuffer(GL_FRAMEBUFFER, shGlass[1]);
+            glClear(GL_COLOR_BUFFER_BIT | GL_STENCIL_BUFFER_BIT);
+            if (anyGlass) {
+                for (int k = 0; k < p.shadeN; k++) {
+                    if (p.shKind[k] == AlcShape.SHADE_GLASS && setPaint(p.shPaint[k])) {
+                        shGeo(p, k, rs);
+                    }
+                }
+            }
+            glDisable(GL_STENCIL_TEST);
+            shStamp(2);
+            // the Travel pulse, into the mask's alpha
+            if (anyTravel && p.travVerts.limit() > 0) {
+                glBindFramebuffer(GL_FRAMEBUFFER, shMask[1]);
+                glUseProgram(progTravel);
+                glBindVertexArray(trVao);
+                glBindBuffer(GL_ARRAY_BUFFER, trVbo);
+                glBufferData(GL_ARRAY_BUFFER, p.travVerts, GL_STREAM_DRAW);
+                glUniform2f(trSize, w, h);
+                glUniform1f(trPhase, sf.travelPhase);
+                glUniform1f(trWidth, sf.travelWidth);
+                glColorMask(false, false, false, true);
+                glBlendEquation(GL_MAX);
+                glBlendFunc(GL_ONE, GL_ONE);
+                for (int k = 0; k < p.shadeN; k++) {
+                    if (p.shTravel[k] <= 0 || p.trCount[k] == 0) {
+                        continue;
+                    }
+                    glUniform1f(trAmount, p.shTravel[k]);
+                    travelMatrix(AffineTransform.getScaleInstance(rs, rs));
+                    glDrawArrays(GL_TRIANGLES, p.trOff[k], p.trCount[k]);
+                    if (p.shMirror[k] != null) {
+                        for (AffineTransform mt : p.shMirror[k]) {
+                            AffineTransform m = AffineTransform.getScaleInstance(rs, rs);
+                            m.concatenate(mt);
+                            travelMatrix(m);
+                            glDrawArrays(GL_TRIANGLES, p.trOff[k], p.trCount[k]);
+                        }
+                    }
+                }
+                glColorMask(true, true, true, true);
+                glBlendEquation(GL_FUNC_ADD);
+            }
+            shStamp(3);
+            // soft and wide: the slopes of a low and a high bevel (the same look at any render scale)
+            glDisable(GL_BLEND);
+            float softPx = 4f * rs, widePx = 14f * rs;
+            shBlur(shMask[0], shSoft, softPx / 4f);
+            shBlur(shSoft[0], shWide, widePx / 4f);   // (from the soft one: wide taps on a hard edge would sample its steps)
+            // relight the picture, straight into the frame
+            glBindFramebuffer(GL_FRAMEBUFFER, msFbo);
+            glViewport(0, 0, w, h);
+            glUseProgram(progShade);
+            int[] tex = {shSrc[0], shMask[0], shSoft[0], shWide[0], shGlass[0]};
+            for (int i = 0; i < tex.length; i++) {
+                glActiveTexture(GL_TEXTURE0 + i);
+                glBindTexture(GL_TEXTURE_2D, tex[i]);
+            }
+            glUniform2f(sdSize, w, h);
+            glUniform2f(sdLight, sf.lightX, sf.lightY);
+            glUniform1f(sdShine, sf.shine);
+            glUniform1f(sdBend, sf.bend * rs);
+            glUniform1f(sdRipple, sf.ripple);
+            glUniform1f(sdTime, sf.timeSec);
+            glUniform1f(sdSoftPx, softPx);
+            glUniform1f(sdWidePx, widePx);
+            glDrawArrays(GL_TRIANGLES, 0, 3);
+            glActiveTexture(GL_TEXTURE0);
+            shStamp(4);
+            // back to the frame as the rest of the draw expects it
+            glEnable(GL_BLEND);
+            glBlendEquation(GL_FUNC_ADD);
+            glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
+            glUseProgram(program);
+            glBindVertexArray(vao);
+            glBindBuffer(GL_ARRAY_BUFFER, vbo);
+            glUniform2f(uSize, w, h);
+            AlcGpuShade.ran(p.shadeN);
         }
 
         //------------------------------------------------------------
@@ -1612,8 +1996,8 @@ public final class AlcGpu implements AlcConstants {
             int curBlend = AlcConstants.BLEND_NORMAL;
             for (int i = from; i < to; i++) {
                 int f = p.flags[i];
-                if ((f & F_DRAW) == 0) {
-                    continue;
+                if ((f & F_DRAW) == 0 || (f & F_GLASS) != 0) {
+                    continue;   // (glass strokes are drawn by the shading, bending what's under them)
                 }
                 if (p.blend[i] != curBlend) {
                     batchFlush();
@@ -1671,6 +2055,9 @@ public final class AlcGpu implements AlcConstants {
          * Strokes: mark the band's triangles once in the stencil, then colour exactly those
          * pixels (each once, however the triangles overlap) - no work outside the line.
          */
+        /** false while the shading's mask is drawn: its alpha holds the Travel pulse */
+        private boolean writeAlpha = true;
+
         private void drawGeo(int flags, int fanCount, int off, AffineTransform t) {
             setMatrix(t);
             glColorMask(false, false, false, false);
@@ -1678,7 +2065,7 @@ public final class AlcGpu implements AlcConstants {
                 glStencilFunc(GL_ALWAYS, 1, 0xFF);
                 glStencilOp(GL_KEEP, GL_KEEP, GL_REPLACE);
                 glDrawArrays(GL_TRIANGLES, off, fanCount);
-                glColorMask(true, true, true, true);
+                glColorMask(true, true, true, writeAlpha);
                 glStencilFunc(GL_EQUAL, 1, 0xFF);
                 glStencilOp(GL_ZERO, GL_ZERO, GL_ZERO);
                 glDrawArrays(GL_TRIANGLES, off, fanCount);
@@ -1692,7 +2079,7 @@ public final class AlcGpu implements AlcConstants {
                 glStencilOpSeparate(GL_BACK, GL_KEEP, GL_KEEP, GL_DECR_WRAP);
             }
             glDrawArrays(GL_TRIANGLES, off, fanCount);
-            glColorMask(true, true, true, true);
+            glColorMask(true, true, true, writeAlpha);
             glStencilFunc(GL_NOTEQUAL, 0, 0xFF);
             glStencilOp(GL_ZERO, GL_ZERO, GL_ZERO);
             glDrawArrays(GL_TRIANGLES, off + fanCount, 6);
@@ -1772,6 +2159,9 @@ public final class AlcGpu implements AlcConstants {
             float[] data;
             int count;      // vertices (fans + 6 cover)
             int fanCount;   // vertices in the fans
+            float[] trav;   // Kinseam stroke shading: the Travel pulse's strips (x, y, along)
+            int travChanges = Integer.MIN_VALUE;
+            Object travPath;
         }
 
         /** Geometry for shapes[from..to): outlines that changed are rebuilt, on several cores when many did */

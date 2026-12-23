@@ -101,6 +101,9 @@ public class BrushLab extends AlcModule implements AlcConstants {
         final float scale = sizePct / 100f;
         /** the blend mode at pen-down: the whole stroke keeps it, whatever the toolbar says later */
         final int blend = canvas.getBlend();
+        /** the layer being laid down now: its shading (AlcShape.SHADE_*), depth and travel, 0..1 */
+        int shadeKind;
+        float shadeDepth = 0.5f, shadeTravel;
         /** colour steps for gradients, and shapes per layer (taken at pen-down) */
         final int steps = BrushLab.this.steps, slots = Math.max(LINE_SLOTS, steps) + 1;
         /** fill settings at pen-down (a recipe's own Fill wins over the toolbar's) */
@@ -1540,6 +1543,7 @@ public class BrushLab extends AlcModule implements AlcConstants {
             }
             int alpha = Math.round(Math.max(0, Math.min(255, s.value(pre + "opacity", n / 2, 0, 0.5f, now))));
             Grain gr = grain(s, l, pre, n / 2, now);
+            shade(s, l, pre, n / 2, now);
             // the outline follows along / across even when the fill is bands or not drawn
             GradientPaint edgeGrad = edge == null ? null : grad != null ? grad : gradient(px, py, n, l, gs, gst);
             float[] d = move(s, pre, n / 2, now, paths, used, edge);
@@ -1720,6 +1724,7 @@ public class BrushLab extends AlcModule implements AlcConstants {
             }
             int alpha = Math.round(Math.max(0, Math.min(255, s.value(pre + "opacity", mid, 0, 0.5f, now))));
             Grain gr = grain(s, l, pre, mid, now);
+            shade(s, l, pre, mid, now);
             GradientPaint edgeGrad = edge == null ? null : grad != null ? grad
                     : (along || across) ? paint(region, across ? s.angle + 90 : s.angle, gs, gst) : null;
             float[] d = move(s, pre, mid, now, paths, used, edge);
@@ -1851,6 +1856,13 @@ public class BrushLab extends AlcModule implements AlcConstants {
     }
 
     private static final Grain NO_GRAIN = new Grain(null, 0, 100, 0, 0);
+
+    /** The layer's shading now (wired Depth and Travel read at point i), for the shapes put next */
+    private static void shade(Stroke s, AlcRecipe.Layer l, String pre, int i, long now) {
+        s.shadeKind = "metal".equals(l.shading) ? AlcShape.SHADE_METAL : "glass".equals(l.shading) ? AlcShape.SHADE_GLASS : AlcShape.SHADE_FLAT;
+        s.shadeDepth = s.shadeKind == AlcShape.SHADE_FLAT ? 0.5f : s.value(pre + "depth", i, 0, 0.5f, now) / 100f;
+        s.shadeTravel = s.value(pre + "travel", i, 0, 0.5f, now) / 100f;
+    }
 
     private Grain grain(Stroke s, AlcRecipe.Layer l, String pre, int i, long now) {
         if (l.texture.length() == 0) {
@@ -2020,6 +2032,7 @@ public class BrushLab extends AlcModule implements AlcConstants {
             AlcShape a = s.shapes[idx];
             a.setGradientPaint(grad);
             a.setGrain(gr.texture, gr.strength, gr.size, gr.x, gr.y);   // the tile is made as it is drawn, with the fog's fade
+            a.setShading(s.shadeKind, s.shadeDepth, s.shadeTravel);
         }
     }
 }

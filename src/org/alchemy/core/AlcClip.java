@@ -69,6 +69,9 @@ final class AlcClip {
         GeneralPath path;
         int color = 0xff000000, alpha = 255, style, blend;
         float lineWidth = 1;
+        /** stroke shading (AlcShape.SHADE_*), depth, travel */
+        int shading;
+        float shadeDepth = 0.5f, travel;
     }
 
     String name = "Untitled";
@@ -134,6 +137,9 @@ final class AlcClip {
             for (Still s : c.stills) {
                 w.println("still=" + esc(s.brush) + "|" + s.color + "|" + s.alpha + "|" + s.style + "|" + s.blend + "|" + s.lineWidth
                         + "|" + pathText(s.path));
+                if (s.shading != 0 || s.travel > 0) {
+                    w.println("stillshade=" + s.shading + " " + s.shadeDepth + " " + s.travel);   // the still above (older Kinseams skip it)
+                }
             }
         } finally {
             w.close();
@@ -186,6 +192,12 @@ final class AlcClip {
                         String[] p = v.trim().split(" ");
                         s.pens.add(new Pen(p[0].charAt(0), Long.parseLong(p[1]), Float.parseFloat(p[2]), Float.parseFloat(p[3]),
                                 Float.parseFloat(p[4]), Integer.parseInt(p[5])));
+                    } else if (k.equals("stillshade") && !c.stills.isEmpty()) {
+                        String[] p = v.trim().split(" ");
+                        Still st = c.stills.get(c.stills.size() - 1);
+                        st.shading = Integer.parseInt(p[0]);
+                        st.shadeDepth = Float.parseFloat(p[1]);
+                        st.travel = Float.parseFloat(p[2]);
                     } else if (k.equals("still")) {
                         String[] p = v.split("\\|", 7);
                         Still st = new Still();

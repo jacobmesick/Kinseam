@@ -217,6 +217,17 @@ public class LabWindowCheck {
         need(!w.hasSlider("L1.grain") && !w.hasSlider("L1.strength") && !w.hasSlider("L1.grainx") && !w.hasSlider("L1.grainy"), "no Grain size, Strength or Grain X/Y without a texture");
         need(w.comboItems("Marks").contains("shape"), "the Marks list offers shape");
         need(!w.hasCombo("Style"), "a ribbon layer has no Style");
+        // shading: Flat has no Depth, Metal and Glass do, Travel is always there
+        need(w.hasCombo("Shading") && "flat".equals(w.comboValue("Shading")), "every layer shows Shading, Flat to start");
+        need(!w.hasSlider("L1.depth") && w.hasSlider("L1.travel"), "Flat: no Depth, but Travel");
+        w.choose("Shading", "metal");
+        need("metal".equals(w.working().layers[0].shading) && w.hasSlider("L1.depth") && w.hasSlider("L1.travel"),
+                "Metal shows Depth and Travel");
+        need(w.working().write().contains("L1.shading = metal"), "and is saved");
+        w.choose("Shading", "glass");
+        need("glass".equals(w.working().layers[0].shading) && w.hasSlider("L1.depth"), "Glass shows Depth");
+        w.choose("Shading", "flat");
+        need(!w.hasSlider("L1.depth") && !w.working().write().contains("shading"), "back to Flat: no Depth, nothing saved");
         need("Primary".equals(AlcBrushLabWindow.colourLabel("mine")) && "Secondary".equals(AlcBrushLabWindow.colourLabel("second"))
                 && "along".equals(AlcBrushLabWindow.colourLabel("along")), "the colour rules read Primary and Secondary");
         need(w.hasSlider("L1.movex") && w.hasSlider("L1.movey"), "every layer shows Move X and Move Y");

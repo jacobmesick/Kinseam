@@ -51,6 +51,17 @@ public final class AlcGpuFx {
     static volatile int pixel = PREFS.getInt("pixel", 0);
     static volatile int edges = PREFS.getInt("edges", 0);
     static volatile int strobe = PREFS.getInt("strobe", 0);
+    // Stroke light: how Metal, Glass and Travel strokes are lit (work whether or not the effects are on)
+    static volatile int light = PREFS.getInt("light", 315);
+    static volatile int lightMove = PREFS.getInt("lightMove", 40);
+    static volatile int shine = PREFS.getInt("shine", 60);
+    static volatile int bend = PREFS.getInt("bend", 40);
+    static volatile int ripple = PREFS.getInt("ripple", 30);
+    static volatile int travelSpeed = PREFS.getInt("travelSpeed", 100);
+    static volatile int travelWidth = PREFS.getInt("travelWidth", 15);
+    /** Stroke light keys: min, max, default (a preset or starter that leaves one out keeps / gets its default) */
+    static final String[] SHADE_KEYS = {"light", "lightMove", "shine", "bend", "ripple", "travelSpeed", "travelWidth"};
+    private static final int[][] SHADE_RANGE = {{0, 359, 315}, {0, 100, 40}, {0, 100, 60}, {0, 100, 40}, {0, 100, 30}, {25, 400, 100}, {2, 100, 15}};
 
     /** Strokes being drawn went through the effects in the last frame (the screen must not add them again) */
     static volatile boolean liveDrawnByGpu;
@@ -112,7 +123,8 @@ public final class AlcGpuFx {
 
     /** Every setting a preset holds */
     static final String[] KEYS = {"trails", "zoom", "spin", "driftX", "driftY", "hue", "glow", "glowSize", "blur",
-        "kaleido", "kaleidoSpin", "split", "pixel", "edges", "strobe", "pump"};
+        "kaleido", "kaleidoSpin", "split", "pixel", "edges", "strobe", "pump",
+        "light", "lightMove", "shine", "bend", "ripple", "travelSpeed", "travelWidth"};
     private static final java.util.Map<String, AlcSubSlider> SLIDERS = new java.util.HashMap<String, AlcSubSlider>();
     private static final Preferences PRESETS = PREFS.node("presets");
     static volatile int morph = PREFS.getInt("morph", 25);
@@ -126,7 +138,21 @@ public final class AlcGpuFx {
         }
     }
 
+    /** A Stroke light key's range {min, max, default}, or null for the other settings */
+    static int[] shadeRange(String key) {
+        for (int i = 0; i < SHADE_KEYS.length; i++) {
+            if (SHADE_KEYS[i].equals(key)) {
+                return SHADE_RANGE[i];
+            }
+        }
+        return null;
+    }
+
     static void put(String key, int v) {
+        int[] r = shadeRange(key);
+        if (r != null) {
+            v = Math.max(r[0], Math.min(r[1], v));
+        }
         try {
             AlcGpuFx.class.getDeclaredField(key).setInt(null, v);
         } catch (Exception e) {
@@ -352,7 +378,8 @@ public final class AlcGpuFx {
             }
             StringBuilder b = new StringBuilder();
             for (String k : KEYS) {
-                b.append(k).append('=').append(m.containsKey(k) ? m.get(k) : "0").append(';');
+                int[] r = shadeRange(k);
+                b.append(k).append('=').append(m.containsKey(k) ? m.get(k) : r != null ? String.valueOf(r[2]) : "0").append(';');
             }
             PRESETS.put("p_" + st[0], b.toString());
             names.add(st[0]);
@@ -443,6 +470,60 @@ public final class AlcGpuFx {
         return fr;
     }
 
+    /** What the card needs to light Metal, Glass and Travel strokes this frame */
+    static final class ShadeFrame {
+
+        /** the light's direction (a unit vector, y down) */
+        float lightX, lightY;
+        /** 0..1 */
+        float shine;
+        /** how far glass bends at full height, px */
+        float bend;
+        /** 0..1, swelling on the kick */
+        float ripple;
+        /** where the Travel pulse is along the strokes, 0..1, and its length, 0.02..1 */
+        float travelPhase, travelWidth;
+        float timeSec;
+    }
+
+    private static long shadeLast;
+    private static int shadeKick = -1;
+    private static float shadeKickEnv;
+    private static double travelBeats, lastBeatPos = -1;
+
+    /** The Stroke light for this frame (works whether or not the effects are on) */
+    static synchronized ShadeFrame shadeFrame() {
+        long now = System.nanoTime();
+        float dt = shadeLast == 0 ? 1 / 60f : Math.min(0.1f, (now - shadeLast) / 1e9f);
+        shadeLast = now;
+        int k = AlcAudio.get().getKickCount();
+        if (shadeKick >= 0 && k != shadeKick) {
+            shadeKickEnv = 1;
+        }
+        shadeKick = k;
+        shadeKickEnv *= (float) Math.exp(-dt * 6);
+        AlcAudioClock c = AlcAudioClock.get();
+        double beatPos = Math.max(0, Math.min(1, c.msSinceTick(3) / Math.max(1, c.periodMs(3))));
+        double barPos = Math.max(0, Math.min(1, c.msSinceTick(1) / Math.max(1, c.periodMs(1))));
+        if (lastBeatPos >= 0 && beatPos < lastBeatPos - 0.5) {
+            travelBeats += 1;   // a new beat
+        }
+        lastBeatPos = beatPos;
+        ShadeFrame f = new ShadeFrame();
+        double swing = lightMove / 100.0 * (Math.toRadians(45) * Math.sin(2 * Math.PI * barPos) + Math.toRadians(30) * shadeKickEnv);
+        double ang = Math.toRadians(light) + swing;
+        f.lightX = (float) Math.cos(ang);
+        f.lightY = (float) Math.sin(ang);
+        f.shine = shine / 100f;
+        f.bend = bend / 100f * 24f;
+        f.ripple = ripple / 100f * shadeKickEnv;
+        double ph = (travelBeats + beatPos) * travelSpeed / 100.0;
+        f.travelPhase = (float) (ph - Math.floor(ph));
+        f.travelWidth = Math.max(0.02f, Math.min(1f, travelWidth / 100f));
+        f.timeSec = (float) (AlcTime.ms() / 1000.0 % 10000);
+        return f;
+    }
+
     /** Keep frames coming while trails or the music pump move the picture */
     static void startClock() {
         if (timer != null) {
@@ -478,6 +559,9 @@ public final class AlcGpuFx {
         PREFS.putInt("pixel", pixel);
         PREFS.putInt("edges", edges);
         PREFS.putInt("strobe", strobe);
+        for (String k : SHADE_KEYS) {
+            PREFS.putInt(k, get(k));
+        }
     }
 
     private static void changed() {
@@ -707,6 +791,45 @@ public final class AlcGpuFx {
                 strobe = v;
             }
         })));
+        col.add(title("Stroke light (Metal, Glass and Travel strokes; on even with the effects off)"));
+        col.add(row(slider("Light", "Where the light comes from, in degrees (0 from the right, 90 from below, 315 top right)", 0, 359, light, new Set() {
+
+            public void set(int v) {
+                light = v;
+            }
+        }), slider("Light Moves", "How much the music swings the light round", 0, 100, lightMove, new Set() {
+
+            public void set(int v) {
+                lightMove = v;
+            }
+        }), slider("Shine", "How sharp and bright the chrome highlight is", 0, 100, shine, new Set() {
+
+            public void set(int v) {
+                shine = v;
+            }
+        })));
+        col.add(row(slider("Bend", "How strongly glass bends what's behind it", 0, 100, bend, new Set() {
+
+            public void set(int v) {
+                bend = v;
+            }
+        }), slider("Ripple", "How much glass ripples on the kick", 0, 100, ripple, new Set() {
+
+            public void set(int v) {
+                ripple = v;
+            }
+        })));
+        col.add(row(slider("Travel Speed", "Pulses per beat, in percent (100: one pulse runs along each stroke every beat)", 25, 400, travelSpeed, new Set() {
+
+            public void set(int v) {
+                travelSpeed = v;
+            }
+        }), slider("Travel Width", "How long the pulse is, in percent of the stroke", 2, 100, travelWidth, new Set() {
+
+            public void set(int v) {
+                travelWidth = v;
+            }
+        })));
         col.add(title("Brushes"));
         final AlcSubToggleButton crispB = AlcSubControls.toggle("Brush Skips Effects",
                 "Strokes of the brush in use are drawn on top of the effects, sharp and untouched", isCrisp(currentBrush()),
@@ -815,7 +938,9 @@ public final class AlcGpuFx {
         String[][] k = {{"Trails", "trails"}, {"Zoom", "zoom"}, {"Spin", "spin"}, {"Drift X", "driftX"}, {"Drift Y", "driftY"},
             {"Hue Shift", "hue"}, {"Glow", "glow"}, {"Glow Size", "glowSize"}, {"Blur", "blur"}, {"Kaleidoscope", "kaleido"},
             {"Kaleido Spin", "kaleidoSpin"}, {"RGB Split", "split"}, {"Pixelate", "pixel"}, {"Edge Glow", "edges"},
-            {"Strobe", "strobe"}, {"Pump", "pump"}};
+            {"Strobe", "strobe"}, {"Pump", "pump"},
+            {"Light", "light"}, {"Light Moves", "lightMove"}, {"Shine", "shine"}, {"Bend", "bend"}, {"Ripple", "ripple"},
+            {"Travel Speed", "travelSpeed"}, {"Travel Width", "travelWidth"}};
         for (String[] e : k) {
             KEY_OF.put(e[0], e[1]);
         }

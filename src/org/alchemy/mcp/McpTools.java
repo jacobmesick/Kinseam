@@ -127,7 +127,10 @@ public final class McpTools {
                 + "\"ndi\":{\"type\":\"boolean\",\"description\":\"Also send the picture over NDI (needs NDI Tools); ndi_status says how it went\"}}");
         tool("effects", "Screen effects", false, false,
                 "The GPU screen Effects (trails, zoom, spin, drift, hue, glow, blur, pump, kaleidoscope, split, pixel, edges, strobe): "
-                + "turn them on or off, load or save a preset, or change settings by name. Returns every setting and the preset names.",
+                + "turn them on or off, load or save a preset, or change settings by name. Returns every setting and the preset names. "
+                + "The Stroke light settings light Metal, Glass and Travel strokes whether the effects are on or off: Light (0-359, the direction it comes from: "
+                + "0 right, 90 below, 315 top right), Light Moves (0-100, the music swings it), Shine (0-100), Bend (0-100, how far glass bends), "
+                + "Ripple (0-100, glass on the kick), Travel Speed (25-400, % pulses per beat), Travel Width (2-100, % of the stroke).",
                 "{\"on\":{\"type\":\"boolean\"},\"preset\":{\"type\":\"string\",\"description\":\"Load this preset\"},"
                 + "\"save_preset_as\":{\"type\":\"string\"},"
                 + "\"settings\":{\"type\":\"object\",\"additionalProperties\":{\"type\":\"number\"},\"description\":\"e.g. {\\\"Trails\\\": 80, \\\"Glow\\\": 60}\"}}");
@@ -210,6 +213,8 @@ public final class McpTools {
                 + "fluid only: flow.stir = 0..200 (% the pen pushes the fluid), flow.curl = 0..100 (small swirls kept), flow.thickness = 0..100 (smoke .. honey); "
                 + "Ln.follow = 0..100 (% a layer flows); "
                 + "layer = ribbon|lines|dots|stamps|shape (starts L1, L2... up to 4; shape: the stroke's outline closed and filled); "
+                + "Ln.shading = flat|metal|glass (drawn by the graphics card, lit by the Effects' Stroke light; metal: a chrome bevel, glass: see-through, bending what's under it; Flat on the processor, in saved pictures and SVG); "
+                + "Ln.depth = 0..100 (metal and glass: how high the bevel is); Ln.travel = 0..100 (a light running along the stroke on the beat, any shading); "
                 + "Ln.style = fill|outline|both|sketch (shape); Ln.texture = <file in textures/grain, or fill/<Texture Fill picture>> (a greyscale grain pinned to the canvas); "
                 + "Ln.grain = 10..400 (grain size %); Ln.strength = 0..100; Ln.movex|movey = -400..400 (px the layer is moved; wire it Live to sway with the music); Ln.grainx|grainy = -400..400 (px the texture slides inside the layer, which stays put); "
                 + "Ln.colour = mine|second|across|along|spectrum|palette:<name> (mine = Primary, second = Secondary; primary/secondary also read); Ln.gradient = (empty: Primary + Secondary)|two:#rrggbb,#rrggbb (two colours of the brush's own)|<palette name>; Ln.shape = star|circle|triangle|diamond|spark|file:<shapes file> (stamps); "
@@ -311,9 +316,12 @@ public final class McpTools {
                 "Frame rate, ms per frame, render scale, Spout sends, CPU cores, memory and garbage collection, the GPU renderer's state, "
                 + "and the performance mode (Laptop / Standard / Beast). Give mode to change it. "
                 + "longest_stroke (1-8, default 2) is how many times its built-in length a Brush Lab stroke may run before it stops drawing. "
-                + "canvas_fluid and walls report the canvas fluid and the wall map (Flow, Walls: Shapes): built only when the shapes change.",
+                + "canvas_fluid and walls report the canvas fluid and the wall map (Flow, Walls: Shapes): built only when the shapes change. "
+                + "shading: the graphics card's time for Metal, Glass and Travel strokes. "
+                + "render_scale (0.4-1) sets the live frames' resolution until Auto resolution changes it again.",
                 "{\"mode\":{\"type\":\"string\",\"enum\":[\"Laptop\",\"Standard\",\"Beast\"]},"
-                + "\"longest_stroke\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":8}}");
+                + "\"longest_stroke\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":8},"
+                + "\"render_scale\":{\"type\":\"number\",\"minimum\":0.4,\"maximum\":1}}");
         tool("read_log", "Read Kinseam's logs", true, false,
                 "The end of a Kinseam log file: log (kinseam-log.txt), errors (kinseam-err.txt) or perf (kinseam-perf.txt, the frame report). "
                 + "selftest runs the Kinseam Self-Test now and returns its report (graphics card, Spout/Syphon, NDI, music input, MIDI, recent errors).",

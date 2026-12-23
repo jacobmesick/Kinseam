@@ -1328,7 +1328,12 @@ public final class AlcBrushLabWindow extends JDialog {
         return l;
     }
 
-    void choose(String label, String item) {
+    String comboValue(String label) {
+        JComboBox b = combos.get(label);
+        return b == null || b.getSelectedItem() == null ? null : b.getSelectedItem().toString();
+    }
+
+        void choose(String label, String item) {
         JComboBox b = combos.get(label);
         if (b != null) {
             b.setSelectedItem(item);
@@ -1688,7 +1693,30 @@ public final class AlcBrushLabWindow extends JDialog {
             texRow.add(addTex);
             combos.put("Texture", texBox);
             labelled("Texture", texRow);
+            final JComboBox shadeBox = new JComboBox(AlcRecipe.SHADINGS);
+            shadeBox.setSelectedItem(l.shading);
+            shadeBox.setToolTipText("flat: plain colour. metal: a chrome bevel, lit by the Stroke light (Effects), the light moving with the music. "
+                    + "glass: see-through, bending what's under it, rippling on the kick. Drawn by the graphics card: "
+                    + "Flat on the processor, in saved pictures and in SVG");
+            shadeBox.addActionListener(new ActionListener() {
+
+                public void actionPerformed(ActionEvent e) {
+                    String v = (String) shadeBox.getSelectedItem();
+                    if (v != null && !v.equals(l.shading)) {
+                        l.shading = v;
+                        changed();
+                        showItem();
+                    }
+                }
+            });
+            labelled("Shading", shadeBox);
+            if (!AlcGpu.isWanted()) {
+                labelled("", new JLabel("<html><small>Shading shows with Draw with: Graphics card</small></html>"));
+            }
             for (String k : AlcRecipe.keysFor(l.type)) {
+                if ("depth".equals(k) && "flat".equals(l.shading)) {
+                    continue;   // only for Metal and Glass
+                }
                 if (l.texture.length() == 0 && ("grain".equals(k) || "strength".equals(k) || "grainx".equals(k) || "grainy".equals(k))) {
                     continue;   // only with a texture
                 }
@@ -1820,7 +1848,8 @@ public final class AlcBrushLabWindow extends JDialog {
                 : "Colour".equals(label) ? layerPrefix + "colour" : "Gradient".equals(label) ? layerPrefix + "gradient"
                 : "Colours".equals(label) ? layerPrefix + "alts" : "Shape".equals(label) ? layerPrefix + "shape"
                 : "Style".equals(label) ? layerPrefix + "style" : "Texture".equals(label) ? layerPrefix + "texture"
-                : "Nib".equals(label) ? layerPrefix + "nib" : "Pick".equals(label) ? layerPrefix + "pick" : null;
+                : "Nib".equals(label) ? layerPrefix + "nib" : "Pick".equals(label) ? layerPrefix + "pick"
+                : "Shading".equals(label) ? layerPrefix + "shading" : null;
         if (key != null) {
             nameMenu(name, key);
         }

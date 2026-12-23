@@ -60,6 +60,7 @@ final class AlcClipStandIn {
         if (s.getBlend() != src.getBlend()) {
             s.setBlend(src.getBlend());
         }
+        s.setShading(src.getShading(), src.getShadeDepth(), src.getTravel());
         if (s.getStyle() != src.getStyle()) {
             s.setStyle(src.getStyle());
         }
