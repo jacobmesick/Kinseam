@@ -1319,7 +1319,9 @@ public class BrushLab extends AlcModule implements AlcConstants {
                     if (s.drift == null) {
                         continue;
                     }
-                    s.flowDirty = true;
+                    // laid out again (and so the wall map rebuilt) only when it moved: a piece
+                    // sitting in calm water costs nothing
+                    s.flowDirty |= s.drift.moved();
                     if (s.drift.ease <= 0 && s.drift.speed() < 1 && Math.abs(s.drift.w) < 0.02f) {
                         s.flow.done = true;   // come to rest: from now on a still wall where it stopped
                     }

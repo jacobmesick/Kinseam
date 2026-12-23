@@ -112,6 +112,23 @@ public final class AlcDrift {
             return t;
         }
 
+        /** where it was last shown (laid out) */
+        private float shownX = Float.NaN, shownY, shownA;
+
+        /**
+         * It moved or turned since it was last shown, by more than drawing would show (0.05 px at
+         * its far end): then it is shown where it is now. A slow drift adds up until it shows.
+         */
+        public boolean moved() {
+            if (!(Math.abs(cx - shownX) > 0.05f || Math.abs(cy - shownY) > 0.05f || Math.abs(angle - shownA) * reach > 0.05f)) {
+                return false;
+            }
+            shownX = cx;
+            shownY = cy;
+            shownA = angle;
+            return true;
+        }
+
         /** how fast it goes, px/s */
         public float speed() {
             return (float) Math.hypot(vx, vy);
@@ -363,30 +380,69 @@ public final class AlcDrift {
         int n;
         /** the outlines cross (drawn on top of each other): parted along the centres */
         boolean crossing;
+        /** the two pieces (the bump check) */
+        int a, c;
     }
 
-    /** pieces bumping each other: particles hashed on a grid of 2R; each touching pair's contact resolved */
+    /** the bump check's buffers, kept between steps so jostling pieces make no garbage (one set a thread) */
+    private static final class Scratch {
+        float[] x = new float[256], y = new float[256];
+        int[] body = new int[256], start = new int[64], sorted = new int[256], cell = new int[256];
+        int[] first = new int[16], pair = new int[16];
+        boolean[] near = new boolean[16];
+        Touch[] pool = new Touch[16];
+        int touches;
+        final float[] p = new float[2], q = new float[2];
+        final int[] seen = new int[9];
+
+        Touch touch(int a, int c) {
+            if (touches == pool.length) {
+                pool = java.util.Arrays.copyOf(pool, pool.length * 2);
+            }
+            Touch t = pool[touches];
+            if (t == null) {
+                t = pool[touches] = new Touch();
+            }
+            t.px = t.py = t.nx = t.ny = 0;
+            t.depth = 0;
+            t.n = 0;
+            t.crossing = false;
+            t.a = a;
+            t.c = c;
+            touches++;
+            return t;
+        }
+    }
+
+    private static final ThreadLocal<Scratch> SCRATCH = new ThreadLocal<Scratch>() {
+
+        @Override
+        protected Scratch initialValue() {
+            return new Scratch();
+        }
+    };
+
+    private static int bucket(int gx, int gy, int mask) {
+        return ((gx * 73856093) ^ (gy * 19349663)) & mask;
+    }
+
+    /**
+     * Pieces bumping each other: particles hashed on a grid of 2R (counting-sorted into buckets);
+     * each touching pair's contact gathered and resolved.
+     */
     private static void collide(List<Body> bodies) {
         int nb = bodies.size();
-        float cellSize = 2 * R;
-        Map<Long, List<int[]>> grid = new HashMap<Long, List<int[]>>();
-        float[][] xs = new float[nb][], ys = new float[nb][];
-        float[] p = new float[2], q = new float[2];
-        for (int bi = 0; bi < nb; bi++) {
-            Body b = bodies.get(bi);
-            int n = b.count();
-            xs[bi] = new float[n];
-            ys[bi] = new float[n];
-            for (int i = 0; i < n; i++) {
-                b.particle(i, p);
-                b.drawn(p[0], p[1], q);
-                xs[bi][i] = q[0];
-                ys[bi][i] = q[1];
-            }
+        Scratch k = SCRATCH.get();
+        float[] p = k.p, q = k.q;
+        if (k.near.length < nb) {
+            k.near = new boolean[nb * 2];
+            k.first = new int[nb * 2];
+            k.pair = new int[nb * 2];
         }
+        boolean[] near = k.near;
         // only pieces that could touch (their reaches overlap) are hashed against each other
         boolean any = false;
-        boolean[] near = new boolean[nb];
+        java.util.Arrays.fill(near, 0, nb, false);
         for (int a = 0; a < nb; a++) {
             Body A = bodies.get(a);
             A.drawn(A.cx, A.cy, p);
@@ -402,50 +458,101 @@ public final class AlcDrift {
         if (!any) {
             return;
         }
+        int total = 0;
         for (int bi = 0; bi < nb; bi++) {
-            if (!near[bi]) {
-                continue;
-            }
-            for (int i = 0; i < xs[bi].length; i++) {
-                long key = key((int) Math.floor(xs[bi][i] / cellSize), (int) Math.floor(ys[bi][i] / cellSize));
-                List<int[]> l = grid.get(key);
-                if (l == null) {
-                    l = new ArrayList<int[]>(4);
-                    grid.put(key, l);
-                }
-                l.add(new int[]{bi, i});
+            if (near[bi]) {
+                total += bodies.get(bi).count();
             }
         }
-        Map<Long, Touch> touches = new HashMap<Long, Touch>();
+        if (k.x.length < total) {
+            int m = Math.max(total, k.x.length * 2);
+            k.x = new float[m];
+            k.y = new float[m];
+            k.body = new int[m];
+            k.sorted = new int[m];
+            k.cell = new int[m];
+        }
+        int buckets = Integer.highestOneBit(Math.max(16, total * 2) - 1) << 1, mask = buckets - 1;
+        if (k.start.length < buckets + 1) {
+            k.start = new int[buckets + 1];
+        }
+        float[] xs = k.x, ys = k.y;
+        int[] owner = k.body, start = k.start, sorted = k.sorted, cellOf = k.cell, first = k.first;
+        float cellSize = 2 * R;
+        int at = 0;
+        for (int bi = 0; bi < nb; bi++) {
+            first[bi] = at;
+            if (!near[bi]) {
+                continue;
+            }
+            Body b = bodies.get(bi);
+            for (int i = 0; i < b.count(); i++) {
+                b.particle(i, p);
+                b.drawn(p[0], p[1], q);
+                xs[at] = q[0];
+                ys[at] = q[1];
+                owner[at] = bi;
+                at++;
+            }
+        }
+        java.util.Arrays.fill(start, 0, buckets + 1, 0);
+        for (int i = 0; i < total; i++) {
+            int c = bucket((int) Math.floor(xs[i] / cellSize), (int) Math.floor(ys[i] / cellSize), mask);
+            cellOf[i] = c;
+            start[c + 1]++;
+        }
+        for (int c = 0; c < buckets; c++) {
+            start[c + 1] += start[c];
+        }
+        for (int i = 0; i < total; i++) {
+            sorted[start[cellOf[i]]++] = i;
+        }
+        for (int c = buckets; c > 0; c--) {
+            start[c] = start[c - 1];
+        }
+        start[0] = 0;
+        k.touches = 0;
+        int[] pair = k.pair;
         float r2 = 2 * R;
+        int[] seen = k.seen;
         for (int bi = 0; bi < nb; bi++) {
             if (!near[bi]) {
                 continue;
             }
-            for (int i = 0; i < xs[bi].length; i++) {
-                float x = xs[bi][i], y = ys[bi][i];
+            java.util.Arrays.fill(pair, 0, nb, -1);   // this piece's touch with each other piece
+            int end = bi + 1 < nb ? first[bi + 1] : total;
+            for (int i = first[bi]; i < end; i++) {
+                float x = xs[i], y = ys[i];
                 int gx = (int) Math.floor(x / cellSize), gy = (int) Math.floor(y / cellSize);
+                int ns = 0;
                 for (int ox = -1; ox <= 1; ox++) {
                     for (int oy = -1; oy <= 1; oy++) {
-                        List<int[]> l = grid.get(key(gx + ox, gy + oy));
-                        if (l == null) {
-                            continue;
+                        int c = bucket(gx + ox, gy + oy, mask);
+                        boolean dup = false;
+                        for (int s2 = 0; s2 < ns; s2++) {
+                            dup |= seen[s2] == c;
                         }
-                        for (int[] o : l) {
-                            if (o[0] <= bi) {
+                        if (dup) {
+                            continue;   // two neighbour cells in one bucket: scanned once
+                        }
+                        seen[ns++] = c;
+                        for (int s2 = start[c]; s2 < start[c + 1]; s2++) {
+                            int j = sorted[s2], oc = owner[j];
+                            if (oc <= bi) {
                                 continue;   // each pair of pieces once, from the lower one
                             }
-                            float dx = xs[o[0]][o[1]] - x, dy = ys[o[0]][o[1]] - y;
+                            float dx = xs[j] - x, dy = ys[j] - y;
                             float d2 = dx * dx + dy * dy;
                             if (d2 >= r2 * r2) {
                                 continue;
                             }
                             float d = (float) Math.sqrt(d2);
-                            long pk = (long) bi * nb + o[0];
-                            Touch t = touches.get(pk);
-                            if (t == null) {
-                                t = new Touch();
-                                touches.put(pk, t);
+                            Touch t;
+                            if (pair[oc] < 0) {
+                                pair[oc] = k.touches;
+                                t = k.touch(bi, oc);
+                            } else {
+                                t = k.pool[pair[oc]];
                             }
                             double ux, uy;
                             if (d > 1e-4f) {
@@ -453,15 +560,15 @@ public final class AlcDrift {
                                 uy = dy / d;
                             } else {
                                 // on top of each other: apart along the centres
-                                Body A = bodies.get(bi), C = bodies.get(o[0]);
+                                Body A = bodies.get(bi), C = bodies.get(oc);
                                 A.drawn(A.cx, A.cy, p);
                                 C.drawn(C.cx, C.cy, q);
                                 double cl = Math.hypot(q[0] - p[0], q[1] - p[1]);
                                 ux = cl < 1e-6 ? 1 : (q[0] - p[0]) / cl;
                                 uy = cl < 1e-6 ? 0 : (q[1] - p[1]) / cl;
                             }
-                            t.px += (x + xs[o[0]][o[1]]) / 2;
-                            t.py += (y + ys[o[0]][o[1]]) / 2;
+                            t.px += (x + xs[j]) / 2;
+                            t.py += (y + ys[j]) / 2;
                             t.nx += ux;
                             t.ny += uy;
                             t.depth = Math.max(t.depth, r2 - d);
@@ -472,9 +579,9 @@ public final class AlcDrift {
                 }
             }
         }
-        for (Map.Entry<Long, Touch> e : touches.entrySet()) {
-            int a = (int) (e.getKey() / nb), c = (int) (e.getKey() % nb);
-            Touch t = e.getValue();
+        for (int ti = 0; ti < k.touches; ti++) {
+            Touch t = k.pool[ti];
+            int a = t.a, c = t.c;
             if (t.crossing) {
                 // outlines that cross have no one way out: apart along the centres
                 Body A = bodies.get(a), C = bodies.get(c);

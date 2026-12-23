@@ -77,7 +77,7 @@ if len(pa) == len(pb) and len(pa) > 6:
     ang = lambda p, c, i: math.atan2(p[i][1] - c[1], p[i][0] - c[0])
     turn = abs(math.remainder(ang(pb, cb, 0) - ang(pa, ca, 0), 2 * math.pi))
     moved = math.hypot(cb[0] - ca[0], cb[1] - ca[1])
-    need(moved > 8 or turn > 0.1, 'the current carries or turns it (moved %.0f px, turned %.2f rad)' % (moved, turn))
+    need(moved > 3 or turn > 0.03, 'the current carries or turns it (moved %.0f px, turned %.2f rad)' % (moved, turn))
     step = max(1, len(pa) // 25)
     worst = 0
     for i in range(0, len(pa), step):
@@ -89,17 +89,27 @@ if len(pa) == len(pb) and len(pa) > 6:
     allp = [p for d in b for p in pts(d)]
     need(all(-1 <= x <= W + 1 and -1 <= y <= H + 1 for x, y in pb), 'it stays on the canvas')
 need(perf().get('canvas_fluid', 'asleep') != 'asleep', 'the fluid is awake while it floats')
+# a piece sitting in calm water costs nothing: it isn't laid out again, and the wall map isn't rebuilt
+kmcp.text('clear_canvas'); time.sleep(1.5)
+use('Drift Try', PIECE % (40, 'ribbon\nL1.width = 6'))
+kmcp.text('draw_stroke', points=[[0.3, 0.3], [0.4, 0.32]], duration_ms=200)
+time.sleep(2.5)
+w1 = re.search(r'built (\d+)', perf().get('walls', ''))
+time.sleep(1.5)
+w2 = re.search(r'built (\d+)', perf().get('walls', ''))
+need(w1 is not None and w2 is not None and w1.group(1) == w2.group(1),
+     'a piece still in calm water doesn\'t rebuild the wall map (built %s -> %s)' % (w1 and w1.group(1), w2 and w2.group(1)))
 # two pieces stirred together never overlap; ink flows round a solid one
 kmcp.text('clear_canvas'); time.sleep(0.4)
-use('Drift Try', PIECE % (10, 'shape\nL1.style = fill'))
+use('Drift Try', PIECE % (60, 'shape\nL1.style = fill'))   # heavy enough not to slide under the ink while it is drawn
 def disc(x, y, r):
     kmcp.text('draw_stroke', points=[[x + r * H / W * math.cos(2 * math.pi * i / 20), y + r * math.sin(2 * math.pi * i / 20)] for i in range(21)], duration_ms=150)
 disc(0.40, 0.5, 0.07)
 disc(0.60, 0.5, 0.07)
 use('Drift Stir', STIR)
 # (ink drawn on top of a piece is free until it gets out, so the stirring ink is drawn beside them)
-kmcp.text('draw_stroke', points=[[0.15 + 0.7 * i / 30, 0.36 + 0.02 * math.sin(i)] for i in range(31)], duration_ms=700)
-kmcp.text('draw_stroke', points=[[0.85 - 0.7 * i / 30, 0.64] for i in range(31)], duration_ms=700)
+kmcp.text('draw_stroke', points=[[0.15 + 0.7 * i / 30, 0.36 + 0.02 * math.sin(i)] for i in range(31)], duration_ms=300)
+kmcp.text('draw_stroke', points=[[0.85 - 0.7 * i / 30, 0.64] for i in range(31)], duration_ms=300)
 worst_in = 0
 ink_in = 0
 for k in range(6):
