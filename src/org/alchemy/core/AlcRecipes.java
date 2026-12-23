@@ -196,6 +196,18 @@ public final class AlcRecipes {
                 + "flow.source = driftwood\nflow.walls = both\nflow.weight = 20\nflow.spin = 80\nflow.bounce = 70\nflow.stir = 0\nflow.time = 60\n"
                 + "layer = shape\nL1.style = fill\n"
                 + "pins = flow.weight, flow.bounce\n");
+        // Flag: a wide stiff banner held where you start it, its wind snapping out on the bass; a thin silky streamer
+        BUILT_IN.put("Banner", "name = Banner\npath.smooth = 40\n"
+                + "flow.source = flag\nflow.walls = edge\nflow.pin = start\nflow.wind = 220\nflow.angle = 10\nflow.flutter = 55\n"
+                + "flow.stiffness = 60\nflow.droop = 15\nflow.weight = 50\nflow.stir = 0\nflow.time = 60\n"
+                + "layer = ribbon\nL1.width = 22\nL1.taper = 0\n"
+                + "wire = flow.wind <- Bass, straight, 0.6 .. 2.5, live, decay 250\n"
+                + "pins = flow.wind, flow.flutter\n");
+        BUILT_IN.put("Streamer", "name = Streamer\npath.smooth = 20\n"
+                + "flow.source = flag\nflow.walls = edge\nflow.pin = start\nflow.wind = 160\nflow.flutter = 90\n"
+                + "flow.stiffness = 5\nflow.droop = 10\nflow.weight = 15\nflow.stir = 0\nflow.time = 60\n"
+                + "layer = ribbon\nL1.width = 3\n"
+                + "pins = flow.flutter, flow.wind\n");
         BUILT_IN.put("Charcoal Shape", "name = Charcoal Shape\npath.smooth = 20\n"
                 + "layer = shape\nL1.style = fill\nL1.colour = along\nL1.texture = charcoal.png\nL1.grain = 80\n"
                 + "pins = L1.grain, path.smooth\n");

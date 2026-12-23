@@ -1131,3 +1131,20 @@ don't float) is what they bounce off with Walls: Shapes. At rest (eased out, slo
 an ordinary still wall. Brush Cost: `AlcFlowCost.driftMs` (per piece) and the wall-map line. Built-ins Log, Pebble.
 Not kept across a reopened session (strokes don't save their recipe). Tests: DriftCheck, FlowRecipeCheck,
 LabWindowCheck, FlowCostCheck, RecipeCheck, `tools/tests/drift.sh`.
+
+## Flag (2026-12-23)
+
+Flow source `flag` (`AlcFlow.FLAG = 6`, a fluid source). `AlcFlag`: the stroke resampled to a chain of nodes about
+6 px apart (at most 300), position-based dynamics: each node is pulled toward the air (its own wind along the line
+away from the pin, turned by Wind angle, plus the canvas fluid at the node) with time constant 0.05 + 0.6 (Weight/100)^1.5 s;
+flutter is a push across the wind, a wave running from the pin (wave length 140 (1 + 2 Stiffness) px) that grows
+along the flag; Droop pulls down at up to 900 px/s^2. Then 24 passes (48 for Both) of length links swept from the
+pin outward plus softer links to the node after next that keep the drawn bend (Stiffness), and the canvas edge.
+Pinned nodes never move. Stroke points ride the chain by arc length; `offsets()` writes the flow state's dx/dy, so
+BrushLab's ordinary Flow layout draws it (Follow per layer). BrushLab steps flags in the fluid loop (`stepFlag`,
+settings read every step so Live wires work), lays out only when `moved()`, and stops a flag once its wind has eased
+out and it is under 1 px/s. Recipe: `flow.pin` (start|end|both, Lab "Pinned at"), flow.wind/angle/flutter/
+stiffness/droop (+ weight). Brush Cost `AlcFlowCost.flagMs`. Built-ins Banner, Streamer. Not in v1: shape walls,
+the flag pushing the water. Length holds within about 1-2% in strong wind (plain passes, no exact length pass:
+both exact forms tried gained energy or crept). Tests: FlagCheck, FlowRecipeCheck, LabWindowCheck, FlowCostCheck,
+RecipeCheck, `tools/tests/flag.sh`.

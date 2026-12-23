@@ -83,6 +83,9 @@ public final class AlcFlowCost {
         if (src == AlcFlow.DRIFT) {
             return driftMs(points);   // a solid piece: its outline's particles, not its points
         }
+        if (src == AlcFlow.FLAG) {
+            return flagMs(points);   // a chain along the stroke: its length, not its points
+        }
         return strokeMs(r, src, r.get("flow.detail"), points);
     }
 
@@ -198,6 +201,53 @@ public final class AlcFlowCost {
                 AlcDrift.step(bs, cur, null, true, W, H, dt);
             }
             best = Math.min(best, (System.nanoTime() - t0) / 1e6 / 20 / bs.size());
+        }
+        best = Math.max(best, 1e-4);
+        TIMES.put(key, best);
+        return best;
+    }
+
+    /**
+     * Flag: one flag's step a frame, ms - a chain along the probe's path of this many points, in a
+     * wind with flutter and a current
+     */
+    public static synchronized double flagMs(int points) {
+        String key = "g" + points;
+        Double got = TIMES.get(key);
+        if (got != null) {
+            return got;
+        }
+        int n = Math.max(2, points);
+        float[] xs = new float[n], ys = new float[n];
+        for (int i = 0; i < n; i++) {
+            float t = i / (float) (n - 1);
+            xs[i] = W * (0.2f + 0.6f * t);
+            ys[i] = H * (0.5f - 0.2f * (float) Math.sin(t * Math.PI * 2));
+        }
+        AlcFlag g = AlcFlag.make(xs, ys, n, AlcFlag.PIN_START, 1);
+        g.wind = 200;
+        g.angle = 40;
+        g.flutter = 60;
+        AlcFlag.Air air = new AlcFlag.Air() {
+
+            public void velocity(float x, float y, float[] out) {
+                out[0] = 60 * (float) Math.sin(y / 90);
+                out[1] = 60 * (float) Math.cos(x / 110);
+            }
+        };
+        float dt = (float) (AlcFluid.STEP_MS / 1000);
+        for (int k = 0; k < 60; k++) {
+            g.step(air, W, H, dt);
+        }
+        double best = Double.MAX_VALUE;
+        float[] dx = new float[n], dy = new float[n];
+        for (int b = 0; b < BATCHES; b++) {
+            long t0 = System.nanoTime();
+            for (int k = 0; k < 20; k++) {
+                g.step(air, W, H, dt);
+                g.offsets(dx, dy);
+            }
+            best = Math.min(best, (System.nanoTime() - t0) / 1e6 / 20);
         }
         best = Math.max(best, 1e-4);
         TIMES.put(key, best);
@@ -370,6 +420,13 @@ public final class AlcFlowCost {
                 out.add(new AlcCostProbe.Part("Walls: Shapes: the pieces bounce off the shapes that don't float (a second map, built when they change)",
                         "Walls: Canvas edge if the pieces needn't bounce off your drawing", 0f));
             }
+            return out;
+        }
+        if (src == AlcFlow.FLAG) {
+            double chain = flagMs(points);
+            out.add(new AlcCostProbe.Part("Flag: about " + ms(chain) + " ms a frame for each waving flag (a chain of points a few pixels apart "
+                    + "along it, pulled by the wind and the fluid and kept to its length)",
+                    "Flow time 3 s: a flag that has settled costs nothing; shorter flags have fewer links", (float) chain));
             return out;
         }
         double mine = strokeMs(r, points);

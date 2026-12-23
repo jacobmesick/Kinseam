@@ -287,7 +287,7 @@ If one has the same name as a brush that comes with Kinseam, the built-in brush 
 - **Flow** (the row under Path) makes the stroke drift after you lift the pen, as if it were drawn
   on water, then slow to a stop. Pick a **Source**: *Turbulence* (swirls that never bunch up or
   pull apart), *Whirlpool* (a spinning eddy round the stroke's middle), *Rise* (lifts up and
-  wavers, like smoke), *Canvas fluid* or *Driftwood* (both below). Then:
+  wavers, like smoke), *Canvas fluid*, *Driftwood* or *Flag* (all below). Then:
   - **Strength**: how fast it moves, in pixels a second. Wire it **Live** to *Bass* and the flow
     surges with the music while the stroke drifts.
   - **Swirl size**: how big the swirls are. A stroke never wanders more than one and a half
@@ -386,6 +386,23 @@ If one has the same name as a brush that comes with Kinseam, the built-in brush 
     A wire that changes its shape (a width, say) still changes it: only the fluid can't.
   - Motion carries pieces as it carries anything; saved pictures and SVG show them where they are.
   - After a saved canvas is reopened its pieces are plain shapes and stay put.
+- **Flag: strokes held at one end that wave.** Pick Flow Source *Flag* and the stroke stays
+  pinned where you started it while the rest streams out and waves, like a flag in the wind. It
+  bends along its length but never stretches and never drifts away.
+  - **Pinned at**: *Start* (where the pen went down), *End* (where it lifted), or *Both ends*: held
+    at both, it bows and swings between them like a rope or a banner on two poles.
+  - **Wind**: its own wind, in pixels a second. Wire it **Live** to *Bass* and it snaps out on
+    every kick and sags between. **Wind angle**: 0 blows along the line, away from the pin;
+    90 turns the wind clockwise, -90 the other way.
+  - **Flutter**: the quick ripple that runs down it from the pin. **Stiffness**: 0 silk (bends
+    anywhere, small fast ripples) up to 100 a sail (keeps the bend you drew, long slow waves).
+    **Droop**: how much it hangs down when the wind drops. **Weight**: light flags follow every
+    gust at once; heavy ones are slow to swing.
+  - It sits in the canvas fluid too: stir near it with Drift Ink, or let a Kick Speaker beat
+    beside it, and the water slaps it on top of its own wind.
+  - **Flow time**: *Never* waves for the whole set. Otherwise the wind eases out after Flow time
+    and Ease out, and it hangs and settles where it is.
+  - Walls: the canvas edge keeps it on the canvas. It doesn't bounce off drawn shapes yet.
 
   **Six flow examples** come with Brush Lab, each made only from the options above, so open
   one in the Lab to see how it's done, then make it yours:
@@ -417,6 +434,12 @@ If one has the same name as a brush that comes with Kinseam, the built-in brush 
   - **Log**: a heavy ribbon (Weight 70, Spin 40) that floats for ever and turns slowly.
   - **Pebble**: a light, bouncy filled shape (Weight 20, Spin 80, Bounce 70). Draw a handful
     round a Log, then stir Drift Ink round them and watch them jostle.
+
+  **Two Flag examples**:
+  - **Banner**: a wide (22 px), stiff ribbon held at its start, its Wind wired Live to *Bass*
+    (x0.6 to x2.5): it streams out in long slow waves and snaps out on the kick.
+  - **Streamer**: a thin (3 px), silky ribbon with lots of Flutter: draw a handful side by side
+    and they ripple like ribbons on a fan.
 
   **Four shading examples** (Shading, below; they need *Draw with: Graphics card*):
   - **Chrome Ribbon**: a Metal ribbon, Depth 60, its Depth wired Live to *Bass* (x0.6 to x1.4):
@@ -899,6 +922,9 @@ on stage:
     has more particles on its outline and costs more), plus *"Floating pieces are moving walls"*:
     the wall map is built again every frame while one floats (shared). Fix: Flow time 3 s (a
     piece at rest costs nothing), or Settings > Canvas Fluid: Coarse.
+  - **Flag**: *"Flag: about 0.2 ms a frame for each waving flag"* (for a long one: a chain
+    of points a few pixels apart along it, so a longer flag costs more), plus the canvas fluid it sits in. Fix:
+    Flow time 3 s (a flag that has settled costs nothing), or shorter flags.
 
   A Flow brush's score counts its own flow work per stroke; how long it moves comes from its Flow
   time and Ease out. In *What is costing now* (and `brush_cost live`) the canvas fluid and the
