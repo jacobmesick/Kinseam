@@ -525,6 +525,7 @@ final class AlcCostProbe {
             }
         });
         all.causes.addAll(timed);
+        all.causes.addAll(AlcShadeCost.causes(r));   // Metal, Glass and Travel: timed on the graphics card
         float sum = 0;
         for (int i : layers) {
             Result lr = got.get("L" + i);

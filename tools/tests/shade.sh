@@ -77,6 +77,19 @@ recipe('Shade Travel', 'layer = ribbon\nL1.width = 24\nL1.travel = 100\n')
 recipe('Shade Small', 'layer = ribbon\nL1.width = 6\nL1.shading = metal\n')
 LINE = [[0.1, 0.5], [0.9, 0.5]]
 
+# the three examples: they draw, they're wired to the music (or flow), and they export as vector paths
+for name, wired in (('Chrome Ribbon', 'Bass'), ('Glass Ink', None), ('Pulse Lines', 'Kick')):
+    kmcp.text('clear_canvas'); time.sleep(0.3)
+    use(name); stroke([[0.2, 0.3], [0.5, 0.6], [0.8, 0.4]], 500); time.sleep(1)
+    n = perf()['strokes']
+    need(n >= 1, '%s draws (%d strokes)' % (name, n))
+    text = kmcp.text('brush_lab', action='get', name=name)
+    need(wired is None and 'flow.source = fluid' in text or wired is not None and ('<- ' + wired) in text, '%s is wired: %s' % (name, wired or 'flows'))
+    svgp = os.path.join(os.environ['KINSEAM_DIR'], 'shade-test.svg')
+    kmcp.text('canvas_file', action='export_vector', format='svg', path=svgp)
+    svg = open(svgp).read()
+    need('<path' in svg and '<image' not in svg, '%s exports as vector paths' % name)
+
 kmcp.text('clear_canvas'); time.sleep(0.3)
 use('Shade Flat'); stroke(LINE); time.sleep(1.5)
 flat = spread(column(img(), 0.5, 0.4, 0.6))

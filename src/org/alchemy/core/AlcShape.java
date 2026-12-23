@@ -935,12 +935,12 @@ public class AlcShape implements AlcConstants, Cloneable, Serializable {
         kind = kind < SHADE_FLAT || kind > SHADE_GLASS ? SHADE_FLAT : kind;
         depth = Float.isNaN(depth) ? 0.5f : Math.max(0, Math.min(1, depth));
         travel = Float.isNaN(travel) ? 0 : Math.max(0, Math.min(1, travel));
-        if (kind != shading || depth != shadeDepth || travel != this.travel) {
-            changes++;
-            shading = kind;
-            shadeDepth = depth;
-            this.travel = travel;
+        if (kind != shading) {
+            changes++;   // (Glass leaves the main picture; Depth and Travel are read fresh by the card every frame)
         }
+        shading = kind;
+        shadeDepth = depth;
+        this.travel = travel;
         if (isShaded() && Alchemy.canvas != null && AlcGpu.isWanted()) {
             AlcGpuShade.startClock();   // the card keeps shaded strokes lit, even when nothing else moves
         }

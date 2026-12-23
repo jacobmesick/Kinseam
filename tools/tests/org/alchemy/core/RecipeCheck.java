@@ -22,7 +22,8 @@ public class RecipeCheck {
 
         List<String> names = AlcRecipes.names();
         need(names.size() >= 6, "six built-ins listed: " + names);
-        for (String n : new String[]{"Ribbon", "Neon Lines", "Dot Trail", "Confetti", "Ink Brush", "Garland"}) {
+        for (String n : new String[]{"Ribbon", "Neon Lines", "Dot Trail", "Confetti", "Ink Brush", "Garland",
+            "Chrome Ribbon", "Glass Ink", "Pulse Lines"}) {
             need(names.contains(n) && AlcRecipes.isBuiltIn(n), "built-in " + n);
             AlcRecipe r = AlcRecipes.get(n);
             need(r != null && r.write().equals(AlcRecipe.parse(r.write()).write()), n + " round-trips");
@@ -38,6 +39,14 @@ public class RecipeCheck {
             }
             need(all, n + " comes with 2-4 pins it has: " + r.pins);
         }
+        // the shading examples: made only from the Lab's own options
+        AlcRecipe chrome = AlcRecipes.get("Chrome Ribbon"), glassInk = AlcRecipes.get("Glass Ink"), pulse = AlcRecipes.get("Pulse Lines");
+        need(chrome != null && "metal".equals(chrome.layers[0].shading) && chrome.get("L1.depth") == 60 && chrome.wires.size() == 1
+                && chrome.pins.contains("L1.depth"), "Chrome Ribbon: Metal, Depth 60, wired to the bass");
+        need(glassInk != null && "glass".equals(glassInk.layers[0].shading) && glassInk.get("L1.depth") == 70
+                && "fluid".equals(glassInk.flowSource), "Glass Ink: Glass, Depth 70, in the canvas fluid");
+        need(pulse != null && "lines".equals(pulse.layers[0].type) && pulse.get("L1.travel") == 80 && pulse.wires.size() == 1
+                && "flat".equals(pulse.layers[0].shading), "Pulse Lines: flat lines with Travel 80, wired to the kick");
 
         AlcRecipe r = AlcRecipe.parse("name = Test\n"
                 + "path.wave = 12\n"

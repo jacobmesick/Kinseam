@@ -352,7 +352,7 @@ If one has the same name as a brush that comes with Kinseam, the built-in brush 
     A line thinner than a grid cell is still a whole wall; a gap narrower than about one cell
     may close up.
 
-  **Six example brushes** come with Brush Lab, each made only from the options above, so open
+  **Six flow examples** come with Brush Lab, each made only from the options above, so open
   one in the Lab to see how it's done, then make it yours:
   - **Ink in Water**: Canvas fluid. The pen stirs the water and the ink swirls in it, tapering,
     with a gradient along the stroke. It settles after 7 s.
@@ -369,6 +369,14 @@ If one has the same name as a brush that comes with Kinseam, the built-in brush 
   - **Kick Bottle**: a wide ribbon whose width is wired Live to the *Kick* (x3 on a kick, back
     in 180 ms). Draw a box with it, then Bottled Storm (or any Canvas fluid brush with Walls:
     Shapes) inside: each kick the walls swell and slosh the storm.
+
+  **Three shading examples** (Shading, below; they need *Draw with: Graphics card*):
+  - **Chrome Ribbon**: a Metal ribbon, Depth 60, its Depth wired Live to *Bass* (x0.6 to x1.4):
+    the chrome swells with the bass.
+  - **Glass Ink**: Ink in Water's canvas fluid with a wide Glass ribbon: glass that swirls in the
+    water and bends the strokes under it.
+  - **Pulse Lines**: three thin Flat lines with Travel 80, Travel wired Live to the *Kick*: a light
+    runs along them on the beat and flashes on every kick.
 
   Fills (Loop and Tap) don't flow yet. The output stays vector: a flowed stroke is the same
   strokes and shapes, moved.
@@ -420,6 +428,21 @@ If one has the same name as a brush that comes with Kinseam, the built-in brush 
 - **Gradient start** (0-100, shown for *across*, *along* and *Follow shape*) holds the first colour until that far
   along, then blends to the last colour by the end: at 60 the first 60% is solid and the blend
   happens in the last 40%. Wire it (say Bass, Live) and the blend slides with the music.
+- **Shading: Metal, Glass and Travel.** Each layer has a **Shading** box:
+  - **Flat**: plain colour, as always.
+  - **Metal**: a chrome bevel. The light glints along the edges that face it, and swings with
+    the music. **Depth** (0-100) is how high the bevel stands: low is a thin rim, high a round tube.
+  - **Glass**: see-through. Strokes under it show through, tinted with the layer's colour, bent
+    at the edges, and they ripple on the kick. Glass bends everything under it, strokes drawn
+    later included. **Depth** works as for Metal.
+  - **Travel** (0-100, any shading, Flat too): a light runs along the stroke on the beat, start to
+    end. Wire it to the *Kick* and it flashes brighter on every kick.
+
+  The Effects window's **Stroke light** settings light them all (below). Shading is drawn by the
+  graphics card: it shows on screen and in Spout/Syphon with *Draw with: Graphics card*, and the
+  Lab says so when the card is off. On the processor, in saved pictures and in SVG/PDF, shaded
+  strokes are Flat: the output stays vector. One shaded stroke or three hundred cost the card
+  nearly the same.
 - **Tint** places the colour between your first colour (0) and your second colour (100). Wire
   Tint to the music and the colour follows it: quiet parts in your first colour, loud parts in
   your second.
@@ -578,6 +601,14 @@ which is shown as a gold tick.
   **Kaleidoscope**, **RGB Split**, **Pixelate**, **Edge Glow** and **Strobe**; and **Pump**, which
   pushes it all with the music. **Look 1-8** are quick presets; **Morph** glides between them.
   Effects need *Draw with: Graphics card* in the Performance window.
+
+  **Stroke light** (in the same window) lights Metal, Glass and Travel strokes, and works whether
+  the effects are on or off: **Light** (where the light comes from: 0 from the right, 90 from
+  below, 180 from the left, 270 from above; 315, top right, to start), **Light Moves** (how far
+  the music swings it: round with the bar, a nudge on each kick), **Shine** (a broad sheen to a
+  sharp glint), **Bend** (how far glass bends what's under it), **Ripple** (glass on the kick),
+  **Travel Speed** (100: one pulse along each stroke every beat) and **Travel Width** (how long
+  the pulse is). They go in the Looks like the other settings, and MIDI-learn the same way.
 - **Echo Brushes** (**Session > Echo Brushes...**): one gesture draws with your brush plus up to
   two more, live or a beat-synced delay behind (1/16 to 1/2 beat), shifted by an offset.
 
@@ -806,6 +837,10 @@ on stage:
   A Flow brush's score counts its own flow work per stroke; how long it moves comes from its Flow
   time and Ease out. In *What is costing now* (and `brush_cost live`) the canvas fluid and the
   wall map have their own lines, because they're shared, not any one brush's.
+- **Shading** (Metal, Glass, Travel) is the graphics card's work, timed there: *"Metal shading:
+  about 0.4 ms a frame on the graphics card, shared by every Metal and Glass stroke"*. It is
+  shared, so it doesn't grow with the number of strokes. Fix: Flat, or a smaller Depth. Until a
+  shaded stroke has been drawn on the card it says *measured once it's drawn on the graphics card*.
 - **Performance: What is costing now** splits the frame by the brush that drew each stroke, while
   you draw: *"Ink Bleed: 90% (about 38 ms a frame), 75 moving"*. This is the troubleshooting view:
   when the show slows down, it names the brush.
