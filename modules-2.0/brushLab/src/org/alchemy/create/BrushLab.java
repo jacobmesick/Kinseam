@@ -163,6 +163,8 @@ public class BrushLab extends AlcModule implements AlcConstants {
             for (AlcRecipe.Layer l : r.layers) {
                 if (l.colour.startsWith("palette:")) {
                     pal = AlcPalettes.colours(l.colour.substring(8));
+                } else if ("palette".equals(l.colour) && canvas.swatch != null && !canvas.swatch.isEmpty()) {
+                    pal = new ArrayList<Color>(canvas.swatch);   // the palette strip as it is now
                 }
             }
             palette = pal;
@@ -1605,6 +1607,24 @@ public class BrushLab extends AlcModule implements AlcConstants {
         return Math.max(0, Math.min(0.99f, s.value(pre + "gradstart", i, j, along, now) / 100f));
     }
 
+    /** A palette layer's mark j: the palette's colours in turn, or (Pick random) one at random */
+    private static int paletteSlot(Stroke s, AlcRecipe.Layer l, int j, int nsteps) {
+        if (!"random".equals(l.pick)) {
+            return j % nsteps;
+        }
+        int n = s.palette == null || s.palette.isEmpty() ? nsteps : Math.min(nsteps, s.palette.size());
+        return Math.min(n - 1, (int) ((hash(s.seed, j * 3 + 5) + 1) / 2 * n));
+    }
+
+    private static int layerIndex(Stroke s, AlcRecipe.Layer l) {
+        for (int i = 0; i < s.recipe.layers.length; i++) {
+            if (s.recipe.layers[i] == l) {
+                return i;
+            }
+        }
+        return 0;
+    }
+
     /** The colour of slot k (of count) for a layer's colour rule */
     private Color colour(Stroke s, AlcRecipe.Layer l, List<Color> g, int k, int count) {
         float t = count <= 1 ? 0 : k / (float) (count - 1);
@@ -1621,8 +1641,13 @@ public class BrushLab extends AlcModule implements AlcConstants {
             return AlcLab.gradient(g, count <= 1 ? 0 : AlcLab.hold(Math.abs(2 * t - 1), s.gst));
         } else if ("spectrum".equals(c)) {
             return Color.getHSBColor(s.hue + t * 0.6f, 0.7f, 1f);
-        } else if (c.startsWith("palette:") && s.palette != null && !s.palette.isEmpty()) {
-            return s.palette.get(k % s.palette.size());
+        } else if (AlcRecipe.isPalette(c) && s.palette != null && !s.palette.isEmpty()) {
+            int n = s.palette.size();
+            if ("random".equals(l.pick)) {
+                // Pick random: slot k of this stroke takes a palette colour at random (a shape or ribbon: one)
+                return s.palette.get(Math.min(n - 1, (int) ((hash(s.seed, 101 + 31 * layerIndex(s, l) + 7 * k) + 1) / 2 * n)));
+            }
+            return s.palette.get(k % n);
         }
         return s.c1;
     }
@@ -1823,7 +1848,7 @@ public class BrushLab extends AlcModule implements AlcConstants {
                         slot = alternate ? j % 2
                                 : tint ? AlcLab.tintSlot(s.value(pre + "tint", i, j, along, now), nsteps)
                                 : random ? Math.min(nsteps - 1, (int) ((hash(s.seed, j * 3 + 5) + 1) / 2 * nsteps))
-                                : l.colour.startsWith("palette:") ? j % nsteps
+                                : AlcRecipe.isPalette(l.colour) ? paletteSlot(s, l, j, nsteps)
                                 : Math.min(nsteps - 1, (int) (AlcLab.hold(along, gradStart(s, pre, i, j, along, now)) * nsteps));
                     }
                     if (stamps) {
@@ -1995,7 +2020,7 @@ public class BrushLab extends AlcModule implements AlcConstants {
                             slot = across ? j % 2
                                     : tint ? AlcLab.tintSlot(s.value(pre + "tint", mid, j, al, now), nsteps)
                                     : random ? Math.min(nsteps - 1, (int) ((hash(s.seed, j * 3 + 5) + 1) / 2 * nsteps))
-                                    : l.colour.startsWith("palette:") ? j % nsteps
+                                    : AlcRecipe.isPalette(l.colour) ? paletteSlot(s, l, j, nsteps)
                                     : Math.min(nsteps - 1, (int) (AlcLab.hold(al, gst) * nsteps));
                         }
                         one.reset();

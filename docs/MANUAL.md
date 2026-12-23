@@ -470,6 +470,13 @@ If one has the same name as a brush that comes with Kinseam, the built-in brush 
   to edge, or the two in turn), *along* (start to end), *spectrum*, a *palette*, *tint*, or
   **Colour alternate 1** / **Colour alternate 2**: the layer's own two colours (the same two squares
   as *Two colours*), drawn solid, so layers can use four colours between them.
+  **palette strip** takes the colours in the bottom colour bar's palette strip, as they are when
+  you draw, so loading another palette (the Colour Palette window's *Use*) recolours the strokes
+  you draw next; *palette Name* takes a saved palette from the Colour Palette window. With either,
+  a **Pick** box appears: *order* takes the colours in turn (a shape or ribbon is one mark, so it
+  takes the first), *random* gives each stroke (or each dot or stamp) one of the palette's colours
+  at random, exactly, with no blends between them. The built-in example **Leaf** uses it: every
+  leaf is a different colour from your palette.
   **Follow shape** cuts a shape, ribbon or fill into rings that follow its outline, from the edge
   (the first colour) to the middle (the last), each the same depth, so a C stays a C all the way in
   and a shape that pinches splits into two middles. **Steps** on the toolbar sets how many rings (32

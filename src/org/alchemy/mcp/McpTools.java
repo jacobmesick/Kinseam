@@ -59,10 +59,12 @@ public final class McpTools {
                 "{\"key\":{\"type\":\"string\"},\"value\":{\"description\":\"Number, true/false, or a choice name/index\"}}", "key", "value");
         tool("set_colors", "Set colours", false, false,
                 "Set the drawing colour (also Start for two-colour brushes), the second colour (End), the background, the colour's alpha, or swap the two colours. Colours are hex like #FF3300. "
+                + "palette: a list of hex colours that replaces the palette strip in the bottom colour bar (Brush Lab layers with the colour \"palette\" take theirs from it). "
                 + "blend: how the strokes drawn next mix with what is under them (each stroke keeps its own): normal; add and screen glow brighter (best on black); "
                 + "multiply darkens like ink (best on light colours); lighten, darken, difference.",
                 "{\"color\":{" + HEX + "},\"second_color\":{" + HEX + "},\"background\":{" + HEX + "},"
                 + "\"alpha\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":255},\"swap\":{\"type\":\"boolean\"},"
+                + "\"palette\":{\"type\":\"array\",\"maxItems\":64,\"items\":{" + HEX + "}},"
                 + "\"blend\":{\"type\":\"string\",\"enum\":[\"normal\",\"add\",\"screen\",\"multiply\",\"lighten\",\"darken\",\"difference\"]}}");
         tool("set_pen", "Set pen options", false, false,
                 "Line weight, Fill or Stroke style, draw Over or Under existing strokes, and the shape mode (freehand, polygon = click corners, straighten = freehand turned into straight edges, "

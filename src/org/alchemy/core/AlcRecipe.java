@@ -41,7 +41,7 @@ public final class AlcRecipe {
     public static final String[] SHADINGS = {"flat", "metal", "glass", "oil"};
     /** a recipe's own Fill (overrides the toolbar); "" leaves it to the toolbar */
     public static final String[] FILLS = {"off", "loop", "tap"};
-    public static final String[] COLOURS = {"mine", "second", "alt1", "alt2", "across", "along", "inward", "spectrum", "tint", "random"};
+    public static final String[] COLOURS = {"mine", "second", "alt1", "alt2", "across", "along", "inward", "spectrum", "tint", "random", "palette"};
     public static final String[] STAMPS = {"star", "circle", "triangle", "diamond", "spark", "bar", "square"};
     public static final String[] SHAPES = {"straight", "ease in", "ease out", "smooth", "step", "invert"};
     static final String[] PATH_KEYS = {"smooth", "jitter", "wave", "wavelength", "taper"};
@@ -956,7 +956,7 @@ public final class AlcRecipe {
             if ("dots".equals(l.type) && l.nib.length() > 0) {
                 b.append(p).append("nib = ").append(l.nib).append('\n');
             }
-            if ("dots".equals(l.type) && !"order".equals(l.pick)) {
+            if (("dots".equals(l.type) || isPalette(l.colour)) && !"order".equals(l.pick)) {
                 b.append(p).append("pick = ").append(l.pick).append('\n');
             }
             if (l.gradient.length() > 0) {
@@ -1191,6 +1191,11 @@ public final class AlcRecipe {
             s = s.substring(0, s.length() - 1);
         }
         return s;
+    }
+
+    /** A colour rule that takes a palette's colours: "palette" (the palette strip) or "palette:<name>" */
+    public static boolean isPalette(String colour) {
+        return colour != null && (colour.equals("palette") || colour.startsWith("palette:"));
     }
 
     public static int indexOf(String[] a, String s) {

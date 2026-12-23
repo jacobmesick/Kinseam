@@ -1157,3 +1157,19 @@ been applied), the copy (Kinseam.jar, modules/, lib/, notes.txt) is deleted; `up
 (`KEEP_BACKUPS`). `AlcUpdateCheck` runs one check or download at a time (`busy`, Swing thread); another click
 brings the progress window forward. `AlcUpdateFeed.useSystemProxies()` (first thing in Alchemy's static block)
 sets `java.net.useSystemProxies=true` unless given. Tests: `UpdateMinorsCheck` (run from an empty folder).
+
+## Palette Pick (2026-12-23)
+
+- Brush Lab colour rule `palette` = the bottom colour bar's palette strip (`canvas.swatch`), copied
+  when a stroke starts; `palette:<name>` (a saved palette) is unchanged.
+  `AlcRecipe.isPalette()` covers both.
+- `L<n>.pick` (order / random) is now kept for palette layers as well as dots with a drawn nib.
+  Random: a shape or ribbon takes one palette colour per stroke (hash of the stroke seed, layer and
+  slot), marks take one each (`BrushLab.paletteSlot`). Order keeps the old behaviour.
+- The Lab shows a Pick box under Colour for a palette layer (a dots layer with a nib of two or more
+  shapes shares the nib's Pick).
+- MCP `set_colors` takes `palette` (a list of hex colours) to replace the strip and returns the
+  strip as `palette`.
+- Tests: `PalettePickCheck` (recipe) and `tools/tests/palette_pick.sh` (draws in the app).
+  Remember `./build-module.sh modules-2.0/brushLab <run>/modules` after changing BrushLab.java:
+  `./build.sh` does not rebuild modules.
