@@ -145,6 +145,9 @@ public class BrushLab extends AlcModule implements AlcConstants {
         final Map<AlcRecipe.Wire, Float> env = new IdentityHashMap<AlcRecipe.Wire, Float>();
         final AlcShape[] shapes;
         int cost;
+        /** Pulse, per layer: its source map on the fluid's grid, and what it was made from */
+        float[][] pulseMap;
+        long[] pulseSig;
 
         Stroke(AlcRecipe r, int fill) {
             recipe = r;
@@ -886,10 +889,10 @@ public class BrushLab extends AlcModule implements AlcConstants {
         return "shapes".equals(r.walls) || "both".equals(r.walls);
     }
 
-    /** moved by Live wires (music, time, chance): not a wall */
+    /** moved by Live wires (music, time, chance): not a wall. A wire to Pulse or Reach moves the fluid, not the stroke */
     private static boolean livelyWires(AlcRecipe r) {
         for (AlcRecipe.Wire w : r.wires) {
-            if (w.live && !AlcLab.isPen(w.source)) {
+            if (w.live && !AlcLab.isPen(w.source) && !fluidOnly(w.target)) {
                 return true;
             }
         }
@@ -988,6 +991,84 @@ public class BrushLab extends AlcModule implements AlcConstants {
         if (fluid != null) {
             fluidWalls = -1;   // the fluid takes the new map at its next step
         }
+    }
+
+    /** a setting that moves only the canvas fluid (Pulse, Reach), never the stroke's own shape */
+    private static boolean fluidOnly(String key) {
+        return key.endsWith(".pulse") || key.endsWith(".reach");
+    }
+
+    /** some layer of it breathes the canvas fluid: Pulse set, or wired */
+    private static boolean pulses(AlcRecipe r) {
+        for (int li = 0; li < r.layers.length; li++) {
+            String k = "L" + (li + 1) + ".pulse";
+            if (r.get(k) != 0 || !r.wiresFor(k).isEmpty()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Pulse: every stroke on the canvas with Pulse breathes the fluid. Its layers' source maps
+     * (AlcPulse), each times its Pulse now (with its wires) / 100 x AlcPulse.SPEED, add up to the
+     * fluid's source; a map is made again only when the layer's shapes, the walls, the fluid or
+     * Reach change. null when nothing pulses.
+     */
+    private float[] pulseSource(AlcFluid f, boolean withWalls, long now) {
+        float[] sum = null;
+        boolean[] solid = withWalls && walls != null && walls.nx == f.nx && walls.ny == f.ny ? walls.cells() : null;
+        for (Stroke s : live) {
+            if (s == drawing || !pulses(s.recipe) || s.first() == null) {
+                continue;
+            }
+            int layers = s.recipe.layers.length;
+            if (s.pulseMap == null || s.pulseMap.length != layers) {
+                s.pulseMap = new float[layers][];
+                s.pulseSig = new long[layers];
+            }
+            for (int li = 0; li < layers; li++) {
+                String pre = "L" + (li + 1) + ".";
+                float v = s.value(pre + "pulse", s.n / 2, 0, 0.5f, now);
+                if (v == 0) {
+                    continue;
+                }
+                float reach = s.value(pre + "reach", s.n / 2, 0, 0.5f, now);
+                List<java.awt.Shape> parts = new ArrayList<java.awt.Shape>();
+                long sig = 1469598103934665603L;
+                int base = layers * s.slots;
+                for (int k = 0; k < s.slots; k++) {
+                    for (int idx : new int[]{li * s.slots + k, s.fill == OFF ? -1 : base + li * s.slots + k}) {
+                        AlcShape a = idx < 0 || idx >= s.shapes.length ? null : s.shapes[idx];
+                        if (a == null) {
+                            continue;
+                        }
+                        sig = (sig ^ System.identityHashCode(a)) * 1099511628211L;
+                        sig = (sig ^ a.changeCount()) * 1099511628211L;
+                        for (java.awt.Shape p : a.wallPaths()) {
+                            parts.add(a.isFilled() ? p : new java.awt.BasicStroke(Math.max(1, a.getLineWidth())).createStrokedShape(p));
+                        }
+                    }
+                }
+                sig = (((sig * 31 + f.nx) * 31 + f.ny) * 31 + Math.round(reach)) * 31 + (solid == null ? -1 : walls.builds);
+                if (s.pulseMap[li] == null || s.pulseSig[li] != sig) {
+                    s.pulseMap[li] = AlcPulse.map(parts, solid, f.nx, f.ny, f.cell, reach);
+                    s.pulseSig[li] = sig;
+                }
+                float[] m = s.pulseMap[li];
+                if (m == null) {
+                    continue;
+                }
+                if (sum == null) {
+                    sum = new float[m.length];
+                }
+                float k = v / 100f * AlcPulse.SPEED;
+                for (int c = 0; c < m.length; c++) {
+                    sum[c] += k * m[c];
+                }
+            }
+        }
+        return sum;
     }
 
     /** which build of the map the fluid has (-1: none yet, or a new one waiting) */
@@ -1091,6 +1172,7 @@ public class BrushLab extends AlcModule implements AlcConstants {
             f.setWalls(wantWalls ? walls : null, wallPush);
             fluidWalls = want;
         }
+        f.setSource(pulseSource(f, wantWalls, now));
         while (fluidMs + AlcFluid.STEP_MS <= now) {
             fluidMs += AlcFluid.STEP_MS;
             for (Stroke s : fs) {
@@ -1235,7 +1317,7 @@ public class BrushLab extends AlcModule implements AlcConstants {
             boolean moves = false;
             for (AlcRecipe.Wire w : s.recipe.wires) {
                 if (w.live && !AlcLab.isPen(w.source)) {
-                    moves = true;
+                    moves |= !fluidOnly(w.target);
                     if (isMusic(w.source)) {
                         Float m = music.get(w.source);
                         if (m == null) {

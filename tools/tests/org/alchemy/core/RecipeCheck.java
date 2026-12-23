@@ -47,6 +47,18 @@ public class RecipeCheck {
                 && "fluid".equals(glassInk.flowSource), "Glass Ink: Glass, Depth 70, in the canvas fluid");
         need(pulse != null && "lines".equals(pulse.layers[0].type) && pulse.get("L1.travel") == 80 && pulse.wires.size() == 1
                 && "flat".equals(pulse.layers[0].shading), "Pulse Lines: flat lines with Travel 80, wired to the kick");
+        // Pulse and Reach: on every layer type, saved only when set
+        for (String t : new String[]{"ribbon", "shape", "lines", "dots", "stamps"}) {
+            java.util.List<String> ks = java.util.Arrays.asList(AlcRecipe.keysFor(t));
+            need(ks.contains("pulse") && ks.contains("reach"), t + " layers have Pulse and Reach");
+        }
+        AlcRecipe pr = AlcRecipe.parse("name = P\nlayer = ribbon\nL1.pulse = -40\nL1.reach = 250\n");
+        need(pr.get("L1.pulse") == -40 && pr.get("L1.reach") == 250, "pulse and reach read: " + pr.get("L1.pulse") + ", " + pr.get("L1.reach"));
+        AlcRecipe pr2 = AlcRecipe.parse(pr.write());
+        need(pr2.get("L1.pulse") == -40 && pr2.get("L1.reach") == 250, "and round-trip");
+        String plainQ = AlcRecipe.parse("name = Q\nlayer = ribbon\n").write();
+        need(!plainQ.contains("pulse") && !plainQ.contains("reach"), "left out at 0");
+        need(AlcRecipe.parse("name = R\nlayer = ribbon\nL1.pulse = -500\n").get("L1.pulse") == -100, "Pulse clamps to -100..100");
         AlcRecipe oilR = AlcRecipes.get("Oil Ribbon");
         need(oilR != null && "oil".equals(oilR.layers[0].shading) && oilR.get("L1.depth") == 50 && oilR.wires.size() == 1
                 && oilR.wires.get(0).target.equals("L1.depth") && oilR.pins.contains("L1.width") && oilR.pins.contains("L1.depth"),

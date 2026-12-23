@@ -220,6 +220,7 @@ public class LabWindowCheck {
         // shading: Flat has no Depth, Metal and Glass do, Travel is always there
         need(w.hasCombo("Shading") && "flat".equals(w.comboValue("Shading")), "every layer shows Shading, Flat to start");
         need(!w.hasSlider("L1.depth") && w.hasSlider("L1.travel"), "Flat: no Depth, but Travel");
+        need(w.hasSlider("L1.pulse") && w.hasSlider("L1.reach"), "every layer shows Pulse and Reach");
         w.choose("Shading", "metal");
         need("metal".equals(w.working().layers[0].shading) && w.hasSlider("L1.depth") && w.hasSlider("L1.travel"),
                 "Metal shows Depth and Travel");
