@@ -1859,7 +1859,8 @@ public class BrushLab extends AlcModule implements AlcConstants {
 
     /** The layer's shading now (wired Depth and Travel read at point i), for the shapes put next */
     private static void shade(Stroke s, AlcRecipe.Layer l, String pre, int i, long now) {
-        s.shadeKind = "metal".equals(l.shading) ? AlcShape.SHADE_METAL : "glass".equals(l.shading) ? AlcShape.SHADE_GLASS : AlcShape.SHADE_FLAT;
+        s.shadeKind = "metal".equals(l.shading) ? AlcShape.SHADE_METAL : "glass".equals(l.shading) ? AlcShape.SHADE_GLASS
+                : "oil".equals(l.shading) ? AlcShape.SHADE_OIL : AlcShape.SHADE_FLAT;
         s.shadeDepth = s.shadeKind == AlcShape.SHADE_FLAT ? 0.5f : s.value(pre + "depth", i, 0, 0.5f, now) / 100f;
         s.shadeTravel = s.value(pre + "travel", i, 0, 0.5f, now) / 100f;
     }

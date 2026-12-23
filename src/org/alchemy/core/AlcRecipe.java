@@ -38,7 +38,7 @@ public final class AlcRecipe {
     /** how a shape layer draws: filled, its outline, both, or the outline while drawing then filled */
     public static final String[] STYLES = {"fill", "outline", "both", "sketch"};
     /** A layer's shading on the graphics card (flat: as drawn; the processor and SVG are always flat) */
-    public static final String[] SHADINGS = {"flat", "metal", "glass"};
+    public static final String[] SHADINGS = {"flat", "metal", "glass", "oil"};
     /** a recipe's own Fill (overrides the toolbar); "" leaves it to the toolbar */
     public static final String[] FILLS = {"off", "loop", "tap"};
     public static final String[] COLOURS = {"mine", "second", "alt1", "alt2", "across", "along", "inward", "spectrum", "tint", "random"};

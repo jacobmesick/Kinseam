@@ -130,7 +130,7 @@ public final class McpTools {
                 + "turn them on or off, load or save a preset, or change settings by name. Returns every setting and the preset names. "
                 + "The Stroke light settings light Metal, Glass and Travel strokes whether the effects are on or off: Light (0-359, the direction it comes from: "
                 + "0 right, 90 below, 315 top right), Light Moves (0-100, the music swings it), Shine (0-100), Bend (0-100, how far glass bends), "
-                + "Ripple (0-100, glass on the kick), Travel Speed (25-400, % pulses per beat), Travel Width (2-100, % of the stroke).",
+                + "Ripple (0-100, glass on the kick), Travel Speed (25-400, % pulses per beat), Travel Width (2-100, % of the stroke), Film (0-100, oil slick film thickness: shifts its colours), Film Swirl (0-100, how far its bands drift; the bass pushes them).",
                 "{\"on\":{\"type\":\"boolean\"},\"preset\":{\"type\":\"string\",\"description\":\"Load this preset\"},"
                 + "\"save_preset_as\":{\"type\":\"string\"},"
                 + "\"settings\":{\"type\":\"object\",\"additionalProperties\":{\"type\":\"number\"},\"description\":\"e.g. {\\\"Trails\\\": 80, \\\"Glow\\\": 60}\"}}");
@@ -213,8 +213,8 @@ public final class McpTools {
                 + "fluid only: flow.stir = 0..200 (% the pen pushes the fluid), flow.curl = 0..100 (small swirls kept), flow.thickness = 0..100 (smoke .. honey); "
                 + "Ln.follow = 0..100 (% a layer flows); "
                 + "layer = ribbon|lines|dots|stamps|shape (starts L1, L2... up to 4; shape: the stroke's outline closed and filled); "
-                + "Ln.shading = flat|metal|glass (drawn by the graphics card, lit by the Effects' Stroke light; metal: a chrome bevel, glass: see-through, bending what's under it; Flat on the processor, in saved pictures and SVG); "
-                + "Ln.depth = 0..100 (metal and glass: how high the bevel is); Ln.travel = 0..100 (a light running along the stroke on the beat, any shading); "
+                + "Ln.shading = flat|metal|glass|oil (drawn by the graphics card, lit by the Effects' Stroke light; metal: a chrome bevel, glass: see-through, bending what's under it, oil: a bevel with an oil slick's swirling rainbow; Flat on the processor, in saved pictures and SVG); "
+                + "Ln.depth = 0..100 (metal, glass and oil: how wide the rounded rim is, 2-32 px); Ln.travel = 0..100 (a light running along the stroke on the beat, any shading); "
                 + "Ln.style = fill|outline|both|sketch (shape); Ln.texture = <file in textures/grain, or fill/<Texture Fill picture>> (a greyscale grain pinned to the canvas); "
                 + "Ln.grain = 10..400 (grain size %); Ln.strength = 0..100; Ln.movex|movey = -400..400 (px the layer is moved; wire it Live to sway with the music); Ln.grainx|grainy = -400..400 (px the texture slides inside the layer, which stays put); "
                 + "Ln.colour = mine|second|across|along|spectrum|palette:<name> (mine = Primary, second = Secondary; primary/secondary also read); Ln.gradient = (empty: Primary + Secondary)|two:#rrggbb,#rrggbb (two colours of the brush's own)|<palette name>; Ln.shape = star|circle|triangle|diamond|spark|file:<shapes file> (stamps); "

@@ -15,8 +15,8 @@ public class StrokeLightCheck {
     }
 
     public static void main(String[] a) throws Exception {
-        String[] keys = {"light", "lightMove", "shine", "bend", "ripple", "travelSpeed", "travelWidth"};
-        int[] defs = {315, 40, 60, 40, 30, 100, 15};
+        String[] keys = {"light", "lightMove", "shine", "bend", "ripple", "travelSpeed", "travelWidth", "film", "filmSwirl"};
+        int[] defs = {315, 40, 60, 40, 30, 100, 15, 40, 50};
         for (int i = 0; i < keys.length; i++) {
             int[] r = AlcGpuFx.shadeRange(keys[i]);
             need(r != null && r[2] == defs[i], keys[i] + " defaults to " + defs[i]);
@@ -53,6 +53,19 @@ public class StrokeLightCheck {
             Thread.sleep(120);
             float p1 = AlcGpuFx.shadeFrame().travelPhase;
             need(p0 >= 0 && p0 < 1 && p1 >= 0 && p1 < 1 && p1 != p0, "the Travel pulse moves with the beat clock (" + p0 + " -> " + p1 + ")");
+
+            AlcGpuFx.put("film", 150);
+            need(AlcGpuFx.film == 100, "Film clamps to 100");
+            AlcGpuFx.put("film", 40);
+            AlcGpuFx.put("filmSwirl", 0);
+            f = AlcGpuFx.shadeFrame();
+            need(Math.abs(f.film - 0.4f) < 0.001f && f.swirl == 0, "Film and Film Swirl reach the card (" + f.film + ", " + f.swirl + ")");
+            AlcGpuFx.put("filmSwirl", 100);
+            float s0 = AlcGpuFx.shadeFrame().swirlTime;
+            Thread.sleep(120);
+            AlcGpuFx.ShadeFrame f2 = AlcGpuFx.shadeFrame();
+            need(f2.swirl >= 1 && f2.swirlTime > s0, "Film Swirl drifts (" + s0 + " -> " + f2.swirlTime + ")");
+            need(AlcGpuFx.settingNames().contains("Film") && AlcGpuFx.settingNames().contains("Film Swirl"), "Film and Film Swirl have control names");
 
             // a preset carries them, and an old preset without them leaves them alone
             AlcGpuFx.morph = 0;

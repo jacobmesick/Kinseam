@@ -226,6 +226,10 @@ public class LabWindowCheck {
         need(w.working().write().contains("L1.shading = metal"), "and is saved");
         w.choose("Shading", "glass");
         need("glass".equals(w.working().layers[0].shading) && w.hasSlider("L1.depth"), "Glass shows Depth");
+        need(w.comboItems("Shading").contains("oil"), "the Shading box offers Oil slick");
+        w.choose("Shading", "oil");
+        need("oil".equals(w.working().layers[0].shading) && w.hasSlider("L1.depth") && w.working().write().contains("L1.shading = oil"),
+                "Oil slick shows Depth and is saved");
         w.choose("Shading", "flat");
         need(!w.hasSlider("L1.depth") && !w.working().write().contains("shading"), "back to Flat: no Depth, nothing saved");
         need("Primary".equals(AlcBrushLabWindow.colourLabel("mine")) && "Secondary".equals(AlcBrushLabWindow.colourLabel("second"))

@@ -63,6 +63,13 @@ public class ShadingCheck {
                 "setShading keeps kind, depth and travel");
         AlcShape c = (AlcShape) s.clone();
         need(c.getShading() == AlcShape.SHADE_GLASS && c.getShadeDepth() == 0.7f && c.getTravel() == 0.4f, "a copy keeps its shading");
+        s.setShading(AlcShape.SHADE_OIL, 0.5f, 0);
+        need(s.getShading() == 3 && s.isShaded(), "Oil slick is kind 3 and shaded");
+        need("oil".equals(AlcRecipe.parse("name = O\nlayer = ribbon\nL1.shading = oil\n").layers[0].shading)
+                && AlcRecipe.parse("name = O\nlayer = ribbon\nL1.shading = oil\n").write().contains("L1.shading = oil"),
+                "oil round-trips through the brush file");
+        s.setShading(4, 0.5f, 0);
+        need(s.getShading() == AlcShape.SHADE_FLAT, "an unknown kind is Flat");
         s.setShading(9, 3, -1);
         need(s.getShading() == AlcShape.SHADE_FLAT && s.getShadeDepth() == 1 && s.getTravel() == 0, "bad values are clamped");
         AlcShape f = new AlcShape(new GeneralPath(new Rectangle2D.Float(0, 0, 40, 10)), Color.RED, 255, AlcShape.STYLE_FILL, 1);
