@@ -162,8 +162,13 @@ ps = svg('walls-bar')[1]
 v = nums(ps[1:])
 pts = list(zip(v[0::2], v[1::2]))
 # Rise wavers like smoke, so a stroke can slide along the bar's underside and round its end: that's right.
-# Under the bar's span it stops at the bar; nowhere does it end inside the bar
-under = [y for x, y in pts if 0.05 * W + 12 < x < 0.95 * W - 12]
+# Under the bar's span it stops at the bar; nowhere does it end inside the bar. A stroke that went round
+# an end (some of it past the bar's end) may be above the bar too, so only the others count
+def past_end(d):
+    q = nums([d])
+    return any(x <= 0.05 * W + 12 or x >= 0.95 * W - 12 for x in q[0::2])
+held = nums([d for d in ps[1:] if not past_end(d)])
+under = [y for x, y in zip(held[0::2], held[1::2]) if 0.05 * W + 12 < x < 0.95 * W - 12]
 inside = [(round(x), round(y)) for x, y in pts if 0.05 * W + 12 < x < 0.95 * W - 12 and 0.3 * H + 6 < y < 0.36 * H - 6]
 need(under and min(under) > 0.36 * H - 6 and min(under) < 0.36 * H + 30 and not inside,
      'a rising stroke under a filled bar rises to it and stops there (top y %.0f under the bar, bar bottom %.0f, inside it: %s)' % (min(under) if under else -1, 0.36 * H, inside[:4]))
