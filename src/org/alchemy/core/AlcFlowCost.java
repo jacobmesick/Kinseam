@@ -79,7 +79,11 @@ public final class AlcFlowCost {
         if (!flows(r)) {
             return 0;
         }
-        return strokeMs(r, AlcRecipe.indexOf(AlcFlow.SOURCES, r.flowSource), r.get("flow.detail"), points);
+        int src = AlcRecipe.indexOf(AlcFlow.SOURCES, r.flowSource);
+        if (src == AlcFlow.DRIFT) {
+            return driftMs(points);   // a solid piece: its outline's particles, not its points
+        }
+        return strokeMs(r, src, r.get("flow.detail"), points);
     }
 
     /** everything the stroke's flow costs a frame, ms: its own work, and the canvas fluid's grid if it floats in it */
@@ -88,7 +92,7 @@ public final class AlcFlowCost {
             return 0;
         }
         double ms = strokeMs(r, points);
-        if ("fluid".equals(r.flowSource)) {
+        if (AlcFlow.fluid(AlcRecipe.indexOf(AlcFlow.SOURCES, r.flowSource))) {
             ms += fluidMs(AlcFluid.across());
         }
         return ms;
@@ -121,7 +125,7 @@ public final class AlcFlowCost {
             warm = true;
             for (int s = 1; s < AlcFlow.SOURCES.length; s++) {
                 AlcFlow.Params wp = params(r, s);
-                wp.fluid = s == AlcFlow.FLUID ? new AlcFluid(W, H, AlcFluid.CELLS[AlcFluid.COARSE]) : null;
+                wp.fluid = AlcFlow.fluid(s) ? new AlcFluid(W, H, AlcFluid.CELLS[AlcFluid.COARSE]) : null;
                 AlcFlow.State ws = new AlcFlow.State(xs, ys, points, wp);
                 for (int k = 1; k <= 1200; k++) {
                     if (wp.fluid != null) {
@@ -144,6 +148,56 @@ public final class AlcFlowCost {
                 AlcFlow.advance(s, p, t);
             }
             best = Math.min(best, (System.nanoTime() - t0) / 1e6 / FRAMES);
+        }
+        best = Math.max(best, 1e-4);
+        TIMES.put(key, best);
+        return best;
+    }
+
+    /**
+     * Driftwood: one floating piece's step a frame, ms - a ribbon 6 px wide along the probe's path
+     * of this many points (its outline lined with particles), feeling a current and bumping a
+     * second piece beside it (the time is per piece)
+     */
+    public static synchronized double driftMs(int points) {
+        String key = "d" + points;
+        Double got = TIMES.get(key);
+        if (got != null) {
+            return got;
+        }
+        java.util.List<AlcDrift.Body> bs = new java.util.ArrayList<AlcDrift.Body>();
+        for (int k = 0; k < 2; k++) {
+            java.awt.geom.GeneralPath g = new java.awt.geom.GeneralPath();
+            for (int i = 0; i < points; i++) {
+                float t = i / (float) Math.max(1, points - 1);
+                float x = W * (0.2f + 0.6f * t), y = H * (0.5f - 0.2f * (float) Math.sin(t * Math.PI * 2)) + k * 14;
+                if (i == 0) {
+                    g.moveTo(x, y);
+                } else {
+                    g.lineTo(x, y);
+                }
+            }
+            bs.add(AlcDrift.body(java.util.Collections.<java.awt.Shape>singletonList(
+                    new java.awt.BasicStroke(6, java.awt.BasicStroke.CAP_ROUND, java.awt.BasicStroke.JOIN_ROUND).createStrokedShape(g)), 40, 50, 30));
+        }
+        AlcDrift.Current cur = new AlcDrift.Current() {
+
+            public void velocity(float x, float y, float[] out) {
+                out[0] = 60 * (float) Math.sin(y / 90);
+                out[1] = 60 * (float) Math.cos(x / 110);
+            }
+        };
+        float dt = (float) (AlcFluid.STEP_MS / 1000);
+        for (int k = 0; k < 60; k++) {
+            AlcDrift.step(bs, cur, null, true, W, H, dt);
+        }
+        double best = Double.MAX_VALUE;
+        for (int b = 0; b < BATCHES; b++) {
+            long t0 = System.nanoTime();
+            for (int k = 0; k < 20; k++) {
+                AlcDrift.step(bs, cur, null, true, W, H, dt);
+            }
+            best = Math.min(best, (System.nanoTime() - t0) / 1e6 / 20 / bs.size());
         }
         best = Math.max(best, 1e-4);
         TIMES.put(key, best);
@@ -297,13 +351,26 @@ public final class AlcFlowCost {
                     : "only a few strokes at once while they flow";
             out.add(new AlcCostProbe.Part(String.format(Locale.ROOT, "It flows for %.1f s after you let go, then stops costing", time + ease), fix, 0, true));
         }
-        if (src == AlcFlow.FLUID) {
+        if (AlcFlow.fluid(src)) {
             int q = AlcFluid.quality(), across = AlcFluid.across();
             double f = fluidMs(across);
             String fix = q == AlcFluid.COARSE ? "already Coarse, the cheapest grid"
                     : "Settings > Canvas Fluid: Coarse (about " + ms(fluidMs(AlcFluid.CELLS[AlcFluid.COARSE])) + " ms)";
             out.add(new AlcCostProbe.Part("Canvas fluid: one shared grid, about " + ms(f) + " ms a frame while any Canvas fluid stroke flows ("
                     + AlcFluid.QUALITY[q] + ", " + across + " cells across)", fix, (float) f));
+        }
+        if (src == AlcFlow.DRIFT) {
+            double piece = driftMs(points), mw = wallsMs(AlcFluid.across());
+            out.add(new AlcCostProbe.Part("Driftwood: about " + ms(piece) + " ms a frame for each floating piece (its outline's particles "
+                    + "feel the current and bump the others)", "Flow time 3 s: a piece at rest is a still wall and costs nothing", (float) piece));
+            out.add(new AlcCostProbe.Part("Floating pieces are moving walls: the wall map is built again every frame while one floats (about "
+                    + ms(mw) + " ms a frame, shared)", "Settings > Canvas Fluid: Coarse (about " + ms(wallsMs(AlcFluid.CELLS[AlcFluid.COARSE]))
+                    + " ms), or Walls: Canvas edge (only the pieces in the map)", (float) Math.max(1e-4, mw)));
+            if (shapeWalls(r)) {
+                out.add(new AlcCostProbe.Part("Walls: Shapes: the pieces bounce off the shapes that don't float (a second map, built when they change)",
+                        "Walls: Canvas edge if the pieces needn't bounce off your drawing", 0f));
+            }
+            return out;
         }
         double mine = strokeMs(r, points);
         String fix;

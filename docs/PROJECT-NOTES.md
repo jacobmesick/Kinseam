@@ -1102,3 +1102,20 @@ A wire to Pulse or Reach (`AlcFlowCost.fluidOnly`) doesn't re-lay the stroke, do
 doesn't make Brush Cost call it moving. Brush Cost: `AlcFlowCost.pulseCauses`. Built-ins Kick Speaker (Kick wire
 -0.6 .. 1 so it breathes back in between kicks: a source alone only ever pushes), Black Hole, Drift Ink.
 Tests: FluidPulseCheck, AlcPulseCheck, RecipeCheck, LabWindowCheck, FlowCostCheck, CostProbeCheck, `tools/tests/pulse.sh`.
+
+## Driftwood (2026-12-23)
+
+Flow source `driftwood` (`AlcFlow.DRIFT`, `AlcFlow.fluid(src)` is true for it and Canvas fluid). `AlcDrift`: a
+rigid body from the stroke's outline (filled shapes as they are, lines stroked to their width) lined with
+particles R = 4 px apart; centre = the middle of the outline's bounds. Each fluid step a body eases (time constant
+0.08 + 2 (Weight/100)^1.5 s) to the mean current sampled 12 px outside its outline and to its swirl x Spin, then
+moves in substeps of at most R; contacts: particles hashed on a 2R grid, one gathered contact per pair (mean point,
+mean normal, deepest overlap, outlines crossing part along the centres), impulse with restitution Bounce, plus a
+positional push of at most R a pass; still walls (`AlcWalls.distance/normal`) and the edge the same way. BrushLab
+builds the body lazily once the stroke is laid out, steps the bodies with the canvas fluid, and lays the stroke out
+with `Body.place` applied to its modified path (Follow scales it). Floating pieces are always in the fluid's wall
+map (moving walls, Push; the map is rebuilt each frame while one floats); a second map `stillWalls` (shapes that
+don't float) is what they bounce off with Walls: Shapes. At rest (eased out, slow) a piece's flow is done and it is
+an ordinary still wall. Brush Cost: `AlcFlowCost.driftMs` (per piece) and the wall-map line. Built-ins Log, Pebble.
+Not kept across a reopened session (strokes don't save their recipe). Tests: DriftCheck, FlowRecipeCheck,
+LabWindowCheck, FlowCostCheck, RecipeCheck, `tools/tests/drift.sh`.

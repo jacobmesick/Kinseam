@@ -23,7 +23,7 @@ public class RecipeCheck {
         List<String> names = AlcRecipes.names();
         need(names.size() >= 6, "six built-ins listed: " + names);
         for (String n : new String[]{"Ribbon", "Neon Lines", "Dot Trail", "Confetti", "Ink Brush", "Garland",
-            "Chrome Ribbon", "Glass Ink", "Pulse Lines", "Oil Ribbon", "Kick Speaker", "Black Hole", "Drift Ink"}) {
+            "Chrome Ribbon", "Glass Ink", "Pulse Lines", "Oil Ribbon", "Kick Speaker", "Black Hole", "Drift Ink", "Log", "Pebble"}) {
             need(names.contains(n) && AlcRecipes.isBuiltIn(n), "built-in " + n);
             AlcRecipe r = AlcRecipes.get(n);
             need(r != null && r.write().equals(AlcRecipe.parse(r.write()).write()), n + " round-trips");
@@ -69,6 +69,13 @@ public class RecipeCheck {
         need(di != null && "fluid".equals(di.flowSource) && di.get("flow.time") == AlcFlow.NEVER && "both".equals(di.walls),
                 "Drift Ink: Canvas fluid ink that never stops flowing, Walls: both");
         need(kSp.pins.contains("L1.pulse") && kSp.pins.contains("L1.reach") && bh.pins.contains("L1.pulse"), "the speakers pin Pulse and Reach");
+        // the Driftwood examples: made only from the Lab's own options
+        AlcRecipe logR = AlcRecipes.get("Log"), peb = AlcRecipes.get("Pebble");
+        need(logR != null && "driftwood".equals(logR.flowSource) && logR.get("flow.weight") == 70 && logR.get("flow.spin") == 40
+                && logR.get("flow.time") == AlcFlow.NEVER && "ribbon".equals(logR.layers[0].type), "Log: a heavy Driftwood ribbon that floats for ever");
+        need(peb != null && "driftwood".equals(peb.flowSource) && peb.get("flow.weight") == 20 && peb.get("flow.spin") == 80
+                && peb.get("flow.bounce") == 70 && "shape".equals(peb.layers[0].type), "Pebble: a light, bouncy filled Driftwood shape");
+        need(logR.pins.contains("flow.weight") && peb.pins.contains("flow.bounce"), "they pin Weight and Bounce");
         AlcRecipe oilR = AlcRecipes.get("Oil Ribbon");
         need(oilR != null && "oil".equals(oilR.layers[0].shading) && oilR.get("L1.depth") == 50 && oilR.wires.size() == 1
                 && oilR.wires.get(0).target.equals("L1.depth") && oilR.pins.contains("L1.width") && oilR.pins.contains("L1.depth"),

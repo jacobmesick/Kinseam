@@ -46,7 +46,7 @@ public final class AlcRecipe {
     public static final String[] SHAPES = {"straight", "ease in", "ease out", "smooth", "step", "invert"};
     static final String[] PATH_KEYS = {"smooth", "jitter", "wave", "wavelength", "taper"};
     /** Flow (after the pen lifts the stroke drifts, see AlcFlow): its numbers, as flow.strength and so on */
-    public static final String[] FLOW_KEYS = {"strength", "size", "detail", "change", "time", "easeout", "bounce", "curl", "thickness", "stir", "push", "gap"};
+    public static final String[] FLOW_KEYS = {"strength", "size", "detail", "change", "time", "easeout", "bounce", "curl", "thickness", "stir", "push", "gap", "weight", "spin"};
 
     /** A setting's limits and words */
     public static final class Range {
@@ -124,6 +124,8 @@ public final class AlcRecipe {
         r("flow.bounce", 0, 100, 30, "Bounce", "At a wall (the canvas edge): 0 slides along it, 100 bounces straight back off it");
         r("flow.push", 0, 200, 100, "Push", "Walls: Shapes - how hard moving walls (shapes Motion carries, or Live wires pulse) push the "
                 + "fluid and the stroke, in percent. 0: moving shapes aren't walls, as before");
+        r("flow.weight", 0, 100, 40, "Weight", "Driftwood: light pieces (0) follow the current at once, heavy logs (100) are slow to get going and coast on");
+        r("flow.spin", 0, 100, 50, "Spin", "Driftwood: how much the fluid's swirls turn the piece. 0 never turns, 100 turns with every eddy");
         r("flow.gap", -20, 100, 0, "Gap", "How far the ink keeps from walls and the canvas edge, px, from the ink's outer edge: "
                 + "0 just touches, more keeps it further in, below 0 lets it overlap");
     }

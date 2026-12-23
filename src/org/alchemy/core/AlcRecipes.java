@@ -187,6 +187,15 @@ public final class AlcRecipes {
                 + "flow.source = fluid\nflow.walls = both\nflow.strength = 30\nflow.size = 200\nflow.stir = 100\nflow.time = 60\n"
                 + "layer = ribbon\nL1.width = 4\n"
                 + "pins = L1.width, flow.strength\n");
+        // Driftwood: a heavy ribbon that floats and turns slowly, and light bouncy pebbles to jostle round it
+        BUILT_IN.put("Log", "name = Log\npath.smooth = 40\n"
+                + "flow.source = driftwood\nflow.walls = both\nflow.weight = 70\nflow.spin = 40\nflow.stir = 0\nflow.time = 60\n"
+                + "layer = ribbon\nL1.width = 10\n"
+                + "pins = flow.weight, L1.width\n");
+        BUILT_IN.put("Pebble", "name = Pebble\npath.smooth = 30\n"
+                + "flow.source = driftwood\nflow.walls = both\nflow.weight = 20\nflow.spin = 80\nflow.bounce = 70\nflow.stir = 0\nflow.time = 60\n"
+                + "layer = shape\nL1.style = fill\n"
+                + "pins = flow.weight, flow.bounce\n");
         BUILT_IN.put("Charcoal Shape", "name = Charcoal Shape\npath.smooth = 20\n"
                 + "layer = shape\nL1.style = fill\nL1.colour = along\nL1.texture = charcoal.png\nL1.grain = 80\n"
                 + "pins = L1.grain, path.smooth\n");

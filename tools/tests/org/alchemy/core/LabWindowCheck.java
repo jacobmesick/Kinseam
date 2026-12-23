@@ -286,6 +286,13 @@ public class LabWindowCheck {
         need("fluid".equals(w.working().flowSource) && w.hasSlider("flow.curl") && w.hasSlider("flow.thickness") && w.hasSlider("flow.stir")
                 && w.hasSlider("flow.strength") && !w.hasSlider("flow.detail"), "Canvas fluid shows Curl, Thickness, Stir (and no Detail)");
         need(w.rows().contains("Flow: Canvas fluid"), "its row says Flow: Canvas fluid");
+        need(!w.hasSlider("flow.weight") && !w.hasSlider("flow.spin"), "Weight and Spin only show for Driftwood");
+        w.choose("Source", "Driftwood");
+        need("driftwood".equals(w.working().flowSource) && w.hasSlider("flow.weight") && w.hasSlider("flow.spin") && w.hasSlider("flow.stir")
+                && w.hasSlider("flow.curl") && !w.hasSlider("flow.size") && !w.hasSlider("flow.detail"),
+                "Driftwood shows Weight, Spin and the fluid's settings (no Swirl size, no Detail)");
+        need(w.rows().contains("Flow: Driftwood"), "its row says Flow: Driftwood");
+        w.choose("Source", "Canvas fluid");
         w.selectItem("Layer 1");
         need(w.hasSlider("L1.follow"), "each layer has Follow");
         w.dispose();

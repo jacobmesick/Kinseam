@@ -109,6 +109,17 @@ public class FlowCostCheck {
         AlcCostProbe.Part rw = find(AlcFlowCost.pulseCauses(AlcRecipe.parse("name = P\nlayer = shape\nL1.pulse = 50\n"
                 + "wire = L1.reach <- Bass, straight, 0 .. 2, live\n")), "Reach wired Live");
         need(rw != null && rw.fix.contains("Reach"), "Reach wired Live: its map made again every frame, named");
+        // Driftwood: the piece's own work, the shared fluid, and the wall map built every frame while it floats
+        AlcRecipe log = r("flow.source = driftwood\nflow.walls = edge\nflow.time = 60\n");
+        List<AlcCostProbe.Part> dw = AlcFlowCost.causes(log, n);
+        AlcCostProbe.Part piece = find(dw, "Driftwood:");
+        need(piece != null && piece.ms > 0 && piece.fix.contains("Flow time"), "Driftwood names its piece's ms a frame, fix Flow time: " + (piece == null ? null : piece.fix));
+        need(find(dw, "Flow (") == null, "and not a point flow (a piece doesn't flow point by point)");
+        need(find(dw, "Canvas fluid") != null, "Driftwood floats in the canvas fluid: its grid is named");
+        AlcCostProbe.Part fw = find(dw, "Floating pieces");
+        need(fw != null && fw.ms > 0 && fw.fix.contains("Coarse"), "floating pieces rebuild the wall map every frame, named with Walls: Canvas edge too");
+        need(AlcFlowCost.msPerFrame(log, n) > AlcFlowCost.fluidMs(AlcFluid.across()), "its ms a frame counts the fluid and the piece");
+        need(AlcFlowCost.driftMs(400) > AlcFlowCost.driftMs(100), "a longer piece (more particles) costs more");
         System.out.println(fails == 0 ? "FLOWCOST OK" : "FLOWCOST FAILED " + fails);
         System.exit(fails == 0 ? 0 : 1);
     }
