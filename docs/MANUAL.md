@@ -325,6 +325,11 @@ If one has the same name as a brush that comes with Kinseam, the built-in brush 
   The fluid costs nothing while no Canvas fluid stroke is flowing: once they've all eased to a
   stop it goes still and the next stroke starts in calm water.
 
+  Flowing strokes are moved side by side on the processor's cores (**Performance > CPU cores**,
+  normally half of them, at most 8): more cores keep more strokes flowing smoothly. If the frame
+  rate still falls below about 15 frames a second, the water slows down rather than dragging the
+  frame rate further down with it.
+
   **Walls from shapes**: with Walls set to *Shapes* (or *Edge and shapes*), everything already on
   the canvas is a wall. A **filled** shape is a solid rock: strokes slide round it or bounce off
   it, and the fluid flows round it. An **outline** (a ribbon, a line) is a wall line and its

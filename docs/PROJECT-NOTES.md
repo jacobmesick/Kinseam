@@ -1173,3 +1173,28 @@ sets `java.net.useSystemProxies=true` unless given. Tests: `UpdateMinorsCheck` (
 - Tests: `PalettePickCheck` (recipe) and `tools/tests/palette_pick.sh` (draws in the app).
   Remember `./build-module.sh modules-2.0/brushLab <run>/modules` after changing BrushLab.java:
   `./build.sh` does not rebuild modules.
+
+## Flowing strokes on the cores (2026-12-23)
+
+The live frame report on Tron (kinseam-perf-log.txt) had 989 two-second windows under 50 fps in a
+day of fluid brushes, down to 5.5 fps; 96% had `brush: BrushLab` on top (~700 ms a second) with the
+graphics card drawing (0.1 ms a frame) and the processor at 1% of 28 cores. A Skia (or Godot,
+Blender) renderer would not have helped: drawing was not the cost.
+Profile (JFR, 39 Tide Ink strokes, 68 ms a frame): 77% in `BrushLab.stepFluid`: `AlcFlow.advance`
+47% (of which `thread` 27%), `AlcFlow.gust` -> `AlcFluid.force` 23%, the fluid grid itself 7%.
+- **Catch-up spiral**: stepFluid worked through every missed fluid step (up to 500 ms = 30 steps), so
+  a slow frame made the next slower. Now at most `CATCH_UP` = 4 fluid steps a frame (real time down
+  to 15 fps, slower water below); other flows at most `LIVE_STEPS` = 8 of their 1/120 s steps
+  (`AlcFlow.advance(s, p, toMs, maxSteps)`; the 3-argument advance keeps MAX_STEPS for tests).
+- **AlcFluid.force**: the Gaussian is separable, so a row and a column of exp() replace one per cell
+  (same pushes within 2e-6). 22% -> 6%.
+- **AlcFlow.advanceAll** moves strokes with `AlcParallel.forEach` (Performance > CPU cores). Safe
+  because advance only reads the fluid (`sample`), the walls (`distance/normal/velocity/enclosed`
+  write only into the caller's arrays) and its own Params; each stroke ends bit-identical to moving
+  it alone. BrushLab collects Canvas fluid ink after each `f.step()`, and the other flows in a
+  pre-pass before the layout loop (Strength's Live wire is read there for all flowing strokes).
+  Flag and Driftwood stay serial (they share the fluid's bodies).
+- Results: 39-47 strokes on the 4-core test box: BrushLab 64 -> 34 ms a frame (Cores 2). On Tron,
+  150 strokes a water step: 1 core 3.26 ms, 2: 1.64, 4: 0.81, 8 (default): 0.41, 16: 0.32.
+- Tests: `FlowSpeedCheck` (same pushes, bit-identical strokes on many cores, capped catch-up);
+  `FlowBench <strokes> [max cores]` prints the table (it puts the Cores setting back).
