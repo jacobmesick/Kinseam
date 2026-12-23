@@ -42,6 +42,7 @@ public class Alchemy implements AlcConstants {
     
 
     static {
+        AlcUpdateFeed.useSystemProxies();   // before any network connection is made
         if (OS_NAME.indexOf("Mac") != -1) {
             OS = OS_MAC;
             // Unicode sequences to display the correct mac symbols for
@@ -243,6 +244,7 @@ public class Alchemy implements AlcConstants {
 
             public void actionPerformed(java.awt.event.ActionEvent e) {
                 if (!Boolean.getBoolean("kinseam.noUpdateCheck")) {
+                    AlcUpdater.tidy();
                     AlcUpdater.checkAtStartup();
                     AlcUpdateCheck.checkAtStartup();
                 }

@@ -59,8 +59,20 @@ final class AlcUpdateCheck {
         ask(true);
     }
 
+    /** A check or a download is running (Swing thread only): another click starts nothing new */
+    private static boolean busy;
+    /** The download's progress window, while there is one */
+    private static JDialog progress;
+
     /** Ask the feed in the background, then answer on the Swing thread */
     private static void ask(final boolean startup) {
+        if (busy) {
+            if (progress != null && !startup) {
+                progress.toFront();
+            }
+            return;
+        }
+        busy = true;
         Thread t = new Thread(new Runnable() {
 
             public void run() {
@@ -86,6 +98,7 @@ final class AlcUpdateCheck {
     }
 
     private static void answer(AlcUpdateFeed.Release r, Exception err, boolean startup) {
+        busy = false;   // the question below is modal; a download sets it again
         String current = AlcUpdateFeed.current();
         if (startup) {
             if (err != null || !AlcUpdateFeed.newer(r, current)) {
@@ -157,7 +170,12 @@ final class AlcUpdateCheck {
             fail("the download isn't on GitHub (" + r.updateUrl + ")", quiet);
             return;
         }
+        if (busy) {
+            return;
+        }
+        busy = true;
         final JDialog d = new JDialog(Alchemy.window, "Downloading " + r.name, false);
+        progress = d;
         final JProgressBar bar = new JProgressBar(0, 1000);
         bar.setStringPainted(true);
         bar.setString("Starting...");
@@ -216,6 +234,8 @@ final class AlcUpdateCheck {
 
                     public void run() {
                         d.dispose();
+                        progress = null;
+                        busy = false;
                         if (cancelled) {
                             return;
                         }

@@ -192,6 +192,17 @@ final class AlcUpdateFeed {
         }
     }
 
+    /**
+     * Use the computer's own proxy settings (on Windows: Settings > Network > Proxy) for the update
+     * check, unless Kinseam was started with its own java.net.useSystemProxies. Must run before
+     * anything opens a network connection: Alchemy calls it first thing.
+     */
+    static void useSystemProxies() {
+        if (System.getProperty("java.net.useSystemProxies") == null) {
+            System.setProperty("java.net.useSystemProxies", "true");
+        }
+    }
+
     private static URLConnection open(String url) throws IOException {
         return open(url, null);
     }
