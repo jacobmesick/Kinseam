@@ -254,6 +254,18 @@ final class AlcLayersPanel extends JDialog {
         text.add(new JLabel("<html><small>More cores draw many strokes faster and move flowing strokes (Brush Lab Flow)<br>"
                 + "side by side. Leave a few free for Resolume,<br>"
                 + "OBS or Blender (default: half of this computer's cores, at most 8).</small></html>"));
+        // Kinseam: Driftwood pieces going fast bump with every other particle
+        text.add(Box.createVerticalStrut(8));
+        final JCheckBox quick = new JCheckBox("Quick bumps for moving Driftwood", AlcDrift.quickBumps());
+        quick.addActionListener(new ActionListener() {
+
+            public void actionPerformed(ActionEvent e) {
+                AlcDrift.setQuickBumps(quick.isSelected());
+            }
+        });
+        text.add(quick);
+        text.add(new JLabel("<html><small>Floating pieces going fast bump with half their points: twice as quick, and nobody<br>"
+                + "can see the difference while they move. Once they slow down they use all of them.</small></html>"));
         for (java.awt.Component c : text.getComponents()) {
             if (c instanceof javax.swing.JComponent) {
                 ((javax.swing.JComponent) c).setAlignmentX(LEFT_ALIGNMENT);

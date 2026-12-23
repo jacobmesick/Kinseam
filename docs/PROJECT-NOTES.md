@@ -1210,3 +1210,30 @@ hash cell, and .36's uncapped catch-up (up to 30 fluid steps a frame) multiplied
 solid is lined (64 particles for that leaf); one shape is lined exactly as before. Seven touching
 leaves: 2.26 -> 0.47 ms a step; 12 crowded leaves in Tide Ink water: 57 fps, BrushLab 7 ms a frame
 (4-core test box). Test: `DriftLayersCheck`.
+
+## Driftwood at scale: bumps on the cores, quick bumps, wall-map silhouettes (2026-12-23)
+
+The artist piled 216 three-layer Leafs (after the silhouette fix): 44 fps on Tron, frame thread
+100% busy, 5% of the machine. Thread dumps: `AlcDrift.collide` and `AlcWalls.fill`/`line` from
+`BrushLab.updateWalls`. Ideas from *Multithreading for Visual Effects* (Coumans: parallel
+contacts; Lait: per-thread buffers merged in a fixed order; Henderson: work only where it changed);
+nothing copied from the book.
+- **Could-touch test** (was every pair with `Math.hypot`): pieces sorted by left edge, swept along x.
+- **Particle grid**: a dense grid over the particles (cells 2R, doubled while it would be over
+  max(65536, 8 x particles) cells), particles copied into row-sorted order, so a particle's
+  neighbours are three contiguous runs (was 9 scattered hash buckets). One core 14.5 -> ~4.5 ms
+  a step on the test box.
+- **Cores**: from 24 pieces (`SHARE_FROM`) the gather runs in chunks (`cores x 4`), each chunk its own
+  `Touch` pool and pair table; touches resolved serially in chunk then piece order, so results are
+  bit-identical on any core count (`DriftCoresCheck`). `couple` and `hold` run per piece on the cores
+  (both touch only their own piece; the fluid and still walls are read-only during the step).
+- **Quick bumps**: a piece faster than `COARSE_SPEED` (100 px/s incl. spin at its far end) is hashed
+  and held with every other particle. Pref `org/alchemy/perf quickBumps` (Performance window). A
+  600 px/s leaf thrown at a still one never gets closer than 8 px (2R).
+- **Wall map**: a floating piece goes in as `Body.outline()` (the union it bumps with, flattened at
+  0.5 px, its half-thickness cached) transformed by carry * move, not each layer. The shapes that
+  don't move are drawn once and kept (`AlcWalls.beginOver(sig)` / `keepBase()`, pixels copied in);
+  only pieces are drawn on top: identical map (`WallsOverCheck`). Symmetry copies keep the layers.
+  The distance/containers pass (`end()`) still covers the whole grid: now about half the map's cost.
+- Tron, 216 leaves: water step 6.8 -> 1.4 ms on 8 cores (2.8 ms on 1); into the wall map 2.4 -> 1.1 ms.
+  Test box (4 cores, software painting): the 216-leaf pile 15 -> 30 fps.
