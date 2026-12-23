@@ -8,6 +8,7 @@ public class FlowBench {
         AlcFlow.Params[] p = new AlcFlow.Params[n];
         AlcFlow.State[] s = FlowSpeedCheck.strokes(n, p, w);
         double[] to = new double[n];
+        int yours = AlcParallel.getCores();   // put back afterwards: Cores is a saved setting
         int most = a.length > 1 ? Integer.parseInt(a[1]) : AlcParallel.maxCores();
         java.util.List<Integer> list = new java.util.ArrayList<Integer>();
         for (int round = 0; round < 2; round++) {
@@ -26,7 +27,7 @@ public class FlowBench {
             }
             System.out.printf("%d strokes, cores %d: best %.2f ms a water step%n", n, cores, best / 1e6);
         }
-        AlcParallel.setCores(AlcParallel.defaultCores());
+        AlcParallel.setCores(yours);
         System.exit(0);
     }
 }
