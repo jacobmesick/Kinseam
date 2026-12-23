@@ -31,8 +31,8 @@ def need(ok, what):
     print(('ok   ' if ok else 'FAIL ') + what)
     if not ok: fails += 1
 W = 640
-def img():
-    r = kmcp.call('screenshot', format='png', max_width=W)
+def img(width=None):
+    r = kmcp.call('screenshot', format='png', max_width=width or W)
     return Image.open(io.BytesIO(base64.b64decode([c for c in r['content'] if c['type'] == 'image'][0]['data']))).convert('RGB')
 def perf():
     return json.loads(kmcp.text('performance'))
@@ -75,6 +75,9 @@ recipe('Shade Flat', 'layer = ribbon\nL1.width = 40\n')
 recipe('Shade Glass', 'layer = ribbon\nL1.width = 60\nL1.shading = glass\nL1.depth = 70\n')
 recipe('Shade Travel', 'layer = ribbon\nL1.width = 24\nL1.travel = 100\n')
 recipe('Shade Small', 'layer = ribbon\nL1.width = 6\nL1.shading = metal\n')
+recipe('Shade Thin', 'layer = ribbon\nL1.width = 10\nL1.shading = metal\nL1.depth = 50\n')
+recipe('Shade Mid', 'layer = ribbon\nL1.width = 40\nL1.shading = metal\nL1.depth = 30\n')
+recipe('Shade Wide', 'layer = ribbon\nL1.width = 100\nL1.shading = metal\nL1.depth = 30\n')
 LINE = [[0.1, 0.5], [0.9, 0.5]]
 
 # the three examples: they draw, they're wired to the music (or flow), and they export as vector paths
@@ -100,7 +103,7 @@ need(flat < 12, 'a Flat ribbon is one colour across (%d)' % flat)
 if not gpu:
     need(metal < 12, 'with the processor a Metal ribbon draws Flat (%d)' % metal)
     need(perf().get('shading') == 'none', 'and nothing is shaded: %s' % perf().get('shading'))
-    for n in ('Shade Metal', 'Shade Flat', 'Shade Glass', 'Shade Travel', 'Shade Small'):
+    for n in ('Shade Metal', 'Shade Flat', 'Shade Glass', 'Shade Travel', 'Shade Small', 'Shade Thin', 'Shade Mid', 'Shade Wide'):
         kmcp.text('brush_lab', action='delete', name=n)
     print('SHADE TESTS OK' if fails == 0 else 'SHADE TESTS FAILED %d' % fails)
     sys.exit(1 if fails else 0)
@@ -135,6 +138,77 @@ need(spread(col) > 20, 'at half resolution still lit (%d)' % spread(col))
 clear = [v for i, v in enumerate(col) if abs((0.3 + i / h) - 0.5) > 0.06]
 need(max(clear) < 30, 'and nothing lit outside it (brightest %d)' % max(clear))
 kmcp.text('performance', render_scale=1); time.sleep(1)
+
+# the bevel is the same on every stroke: a thin and a wide ribbon, lit from above, are as bright a few
+# pixels inside their top edge; across the thin one no sudden step (a crease where the nearest edge flips)
+def inside_edge(im, fy0, fy1, depth_px):
+    w, h = im.size
+    vals = []
+    for fx in (0.4, 0.45, 0.5, 0.55, 0.6):
+        x = int(fx * w)
+        col = [sum(im.getpixel((x, y))) / 3 for y in range(int(fy0 * h), int(fy1 * h))]
+        top = next((i for i, v in enumerate(col) if v > 45), None)
+        if top is not None and top + depth_px < len(col):
+            vals.append(col[top + depth_px])
+    return sum(vals) / len(vals) if vals else 0
+def across(im, fy0, fy1):
+    w, h = im.size
+    col = [sum(im.getpixel((w // 2, y))) / 3 for y in range(int(fy0 * h), int(fy1 * h))]
+    idx = [i for i, v in enumerate(col) if v > 45]
+    return col[idx[0] + 1: idx[-1]] if len(idx) > 4 else []
+def peak(im, fy0, fy1):
+    w, h = im.size
+    return max(sum(im.getpixel((int(fx * w), y))) / 3 for fx in (0.4, 0.5, 0.6) for y in range(int(fy0 * h), int(fy1 * h)))
+kmcp.text('effects', settings={'Light': 270}); time.sleep(0.3)
+for scale in (1, 0.5):
+    kmcp.text('performance', render_scale=scale)
+    kmcp.text('clear_canvas'); time.sleep(0.3)
+    use('Shade Mid'); stroke([[0.1, 0.25], [0.9, 0.25]]); time.sleep(0.8)
+    use('Shade Wide'); stroke([[0.1, 0.55], [0.9, 0.55]]); time.sleep(0.8)
+    use('Shade Thin'); stroke([[0.1, 0.85], [0.9, 0.85]]); time.sleep(2)
+    big = img(4000)
+    mid = inside_edge(big, 0.18, 0.32, 3)
+    wide = inside_edge(big, 0.42, 0.68, 3)
+    need(mid > 45 and wide > 45 and abs(mid - wide) <= 0.12 * max(mid, wide),
+         'at render scale %s a 40 and a 100 px ribbon have the same rim (3 px in: %.0f vs %.0f)' % (scale, mid, wide))
+    pt, pw = peak(big, 0.80, 0.90), peak(big, 0.42, 0.68)
+    need(pt >= 0.88 * pw, 'and a thin ribbon is as brightly lit as a wide one (peak %.0f vs %.0f)' % (pt, pw))
+    if scale == 1:
+        # (with a broad highlight: a tight one is rightly a sharp line on a thin tube)
+        kmcp.text('effects', settings={'Shine': 0}); time.sleep(1.5)
+        a = across(img(4000), 0.80, 0.90)
+        kmcp.text('effects', settings={'Shine': 60})
+        steps = [abs(a[i + 1] - a[i]) for i in range(len(a) - 1)]
+        need(len(a) >= 4 and max(steps) < 70, 'no crease along the thin ribbon (biggest step across it %s)' % (max(steps) if steps else '-'))
+kmcp.text('performance', render_scale=1)
+# Depth is the rim's width in pixels (2 + 30 x Depth): on a 100 px ribbon the slope reaches about
+# 29 px in at Depth 90, and about 5 at Depth 10 (the flat top is the same brightness past it)
+def rim_reach(im, fy0, fy1):
+    w, h = im.size
+    col = [sum(im.getpixel((w // 2, y))) / 3 for y in range(int(fy0 * h), int(fy1 * h))]
+    idx = [i for i, v in enumerate(col) if v > 45]
+    if len(idx) < 10:
+        return 0, 0
+    top, bot = idx[0], idx[-1]
+    mid = (top + bot) // 2
+    centre = col[mid]
+    # from the middle up to the first row that isn't the flat top: the rim ends there
+    i = mid
+    while i > top and abs(col[i - 1] - centre) <= 4:
+        i -= 1
+    return i - top, bot - top + 1
+kmcp.text('effects', settings={'Shine': 0}); time.sleep(0.3)
+reach = {}
+for dep in (10, 90):
+    recipe('Shade Rim', 'layer = ribbon\nL1.width = 100\nL1.shading = metal\nL1.depth = %d\n' % dep)
+    kmcp.text('clear_canvas'); time.sleep(0.3)
+    use('Shade Rim'); stroke([[0.1, 0.5], [0.9, 0.5]]); time.sleep(2)
+    reach[dep] = rim_reach(img(4000), 0.3, 0.7)
+# (the screenshot is the card's frame at canvas pixels; a rim 29 px wide reaches 29 px in)
+need(reach[90][0] >= 3 * max(1, reach[10][0]) and 20 <= reach[90][0] <= 38,
+     'Depth sets the rim width: %d px at Depth 10, %d at Depth 90 (expected about 29)' % (reach[10][0], reach[90][0]))
+kmcp.text('brush_lab', action='delete', name='Shade Rim')
+kmcp.text('effects', settings={'Light': 315, 'Shine': 60}); time.sleep(0.5)
 
 # Glass: not its own colour on black, shows red under it, and Bend moves what's under it
 kmcp.text('clear_canvas'); time.sleep(0.3)
@@ -191,7 +265,7 @@ many = p.get('metal_ms', 0)
 need(one > 0 and many < one * 3, '300 cost %.2f ms, one %.2f ms (under 3x)' % (many, one))
 
 kmcp.text('clear_canvas')
-for n in ('Shade Metal', 'Shade Flat', 'Shade Glass', 'Shade Travel', 'Shade Small'):
+for n in ('Shade Metal', 'Shade Flat', 'Shade Glass', 'Shade Travel', 'Shade Small', 'Shade Thin', 'Shade Mid', 'Shade Wide'):
     kmcp.text('brush_lab', action='delete', name=n)
 print('SHADE TESTS OK' if fails == 0 else 'SHADE TESTS FAILED %d' % fails)
 sys.exit(1 if fails else 0)

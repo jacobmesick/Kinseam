@@ -283,44 +283,135 @@ public final class AlcGpuShade {
             + "}\n";
 
     /**
-     * Putting it together over the picture (premultiplied): mask R Metal, G Glass, B depth,
-     * A Travel; soft and wide are the mask blurred narrow and wide; glass is the glass strokes'
-     * own colour. Metal relights the picture inside its strokes, Glass bends the picture under
-     * it, Travel brightens where the pulse is.
+     * The distance-field bevel (after Gustavson, "2D Shape Rendering by Distance Fields", OpenGL
+     * Insights ch. 12, and Rong and Tan's jump flooding). Seed: a pixel inside the mask (Metal, Oil
+     * slick or Glass) with a neighbour outside it (or the frame's edge) holds the point on its edge,
+     * half a pixel towards the outside; every other pixel holds none (alpha 0).
+     */
+    static final String SEED_FS = "#version 330 core\n"
+            + "uniform sampler2D uMask; out vec4 o;\n"
+            + "bool inside(ivec2 q, ivec2 sz) {\n"
+            + "  if (q.x < 0 || q.y < 0 || q.x >= sz.x || q.y >= sz.y) return false;\n"
+            + "  vec4 m = texelFetch(uMask, q, 0);\n"
+            + "  return m.r > 0.0 || m.g > 0.0;\n"
+            + "}\n"
+            + "void main() {\n"
+            + "  ivec2 p = ivec2(gl_FragCoord.xy), sz = textureSize(uMask, 0);\n"
+            + "  o = vec4(-1.0, -1.0, 0.0, 0.0);\n"
+            + "  if (!inside(p, sz)) return;\n"
+            + "  vec2 out_ = vec2(0.0);\n"
+            + "  if (!inside(p + ivec2(1, 0), sz)) out_.x += 1.0;\n"
+            + "  if (!inside(p - ivec2(1, 0), sz)) out_.x -= 1.0;\n"
+            + "  if (!inside(p + ivec2(0, 1), sz)) out_.y += 1.0;\n"
+            + "  if (!inside(p - ivec2(0, 1), sz)) out_.y -= 1.0;\n"
+            + "  bool edge = !inside(p + ivec2(1, 0), sz) || !inside(p - ivec2(1, 0), sz)\n"
+            + "      || !inside(p + ivec2(0, 1), sz) || !inside(p - ivec2(0, 1), sz);\n"
+            + "  if (edge) o = vec4(vec2(p) + (dot(out_, out_) > 0.0 ? 0.5 * normalize(out_) : vec2(0.0)), 0.0, 1.0);\n"
+            + "}\n";
+
+    /** One jump: keep the nearest of the seeds held by this pixel and its 8 neighbours uStep away */
+    static final String JUMP_FS = "#version 330 core\n"
+            + "uniform sampler2D uSeed; uniform int uStep; out vec4 o;\n"
+            + "void main() {\n"
+            + "  ivec2 p = ivec2(gl_FragCoord.xy), sz = textureSize(uSeed, 0);\n"
+            + "  vec2 fp = vec2(p);\n"
+            + "  vec4 best = texelFetch(uSeed, p, 0);\n"
+            + "  float bd = best.a > 0.0 ? distance(best.xy, fp) : 1e9;\n"
+            + "  for (int dy = -1; dy <= 1; dy++) {\n"
+            + "    for (int dx = -1; dx <= 1; dx++) {\n"
+            + "      ivec2 q = p + ivec2(dx, dy) * uStep;\n"
+            + "      if ((dx == 0 && dy == 0) || q.x < 0 || q.y < 0 || q.x >= sz.x || q.y >= sz.y) continue;\n"
+            + "      vec4 sd = texelFetch(uSeed, q, 0);\n"
+            + "      if (sd.a > 0.0) {\n"
+            + "        float d = distance(sd.xy, fp);\n"
+            + "        if (d < bd) { bd = d; best = sd; }\n"
+            + "      }\n"
+            + "    }\n"
+            + "  }\n"
+            + "  o = best;\n"
+            + "}\n";
+
+    /**
+     * The height, in pixels (R), and the rim's width (G, for Glass's bend), both 0 outside the
+     * mask. The rim is uScale * (2 + 30 * depth) px wide, a quarter round, flat on top past it. Where
+     * the stroke is narrower than two rims, the rim is the stroke's half-width there, found by
+     * walking inwards until the nearest edge is the far one: a thin stroke is a round tube, with no
+     * ridge down its middle.
+     */
+    static final String HEIGHT_FS = "#version 330 core\n"
+            + "uniform sampler2D uMask, uSeed; uniform float uScale; out vec4 o;\n"
+            + "float distAt(vec2 q) {\n"
+            + "  ivec2 qi = ivec2(floor(q + 0.5)), sz = textureSize(uSeed, 0);\n"
+            + "  if (qi.x < 0 || qi.y < 0 || qi.x >= sz.x || qi.y >= sz.y) return 0.0;\n"
+            + "  vec4 sd = texelFetch(uSeed, qi, 0);\n"
+            + "  return sd.a > 0.0 ? distance(sd.xy, vec2(qi)) : 1e4;\n"
+            + "}\n"
+            + "void main() {\n"
+            + "  ivec2 p = ivec2(gl_FragCoord.xy);\n"
+            + "  vec4 m = texelFetch(uMask, p, 0);\n"
+            + "  if (!(m.r > 0.0 || m.g > 0.0)) { o = vec4(0.0); return; }\n"
+            + "  float rim = (2.0 + 30.0 * clamp(m.b, 0.0, 1.0)) * uScale;\n"
+            + "  vec4 sd = texelFetch(uSeed, p, 0);\n"
+            + "  vec2 fp = vec2(p);\n"
+            + "  float d = sd.a > 0.0 ? distance(sd.xy, fp) : rim;\n"
+            + "  if (sd.a > 0.0 && d > 0.01 && d < rim) {\n"
+            + "    vec2 g = (fp - sd.xy) / d;\n"   // inwards, away from the nearest edge
+            + "    float lo = 0.0, hi = -1.0;\n"
+            + "    for (float s = 1.0; s <= 2.0 * rim; s *= 2.0) {\n"
+            + "      if (distAt(fp + g * s) < d + s - 0.75) { hi = s; break; }\n"
+            + "      lo = s;\n"
+            + "    }\n"
+            + "    if (hi > 0.0) {\n"
+            + "      for (int i = 0; i < 4; i++) {\n"
+            + "        float mid = 0.5 * (lo + hi);\n"
+            + "        if (distAt(fp + g * mid) < d + mid - 0.75) hi = mid; else lo = mid;\n"
+            + "      }\n"
+            + "      rim = min(rim, max(d + 0.5 * (lo + hi), 0.75));\n"   // the middle is the crest
+            + "    }\n"
+            + "  }\n"
+            + "  float t = 1.0 - min(d / rim, 1.0);\n"
+            + "  o = vec4(rim * sqrt(max(0.0, 1.0 - t * t)), rim, 0.0, 0.0);\n"
+            + "}\n";
+
+    /** The first jump: the power of two at or above the widest rim in the frame (at least 1) */
+    static int firstStep(float maxRimPx) {
+        int s = 1;
+        while (s < maxRimPx && s < 4096) {
+            s <<= 1;
+        }
+        return s;
+    }
+
+    /**
+     * Putting it together over the picture (premultiplied): mask R Metal (1) or Oil slick (2), G
+     * Glass, B depth, A Travel; height is the bevel in pixels (R) and its rim's width (G), lightly
+     * blurred; glass is the glass strokes' own colour. Metal relights the picture inside its strokes,
+     * Glass bends the picture under it, Travel brightens where the pulse is.
      */
     static final String COMPOSE_FS = "#version 330 core\n"
             + "in vec2 uv; out vec4 o;\n"
-            + "uniform sampler2D uSrc, uMask, uSoft, uWide, uGlass;\n"
-            + "uniform vec2 uSize, uLight; uniform float uShine, uBend, uRipple, uTime, uSoftPx, uWidePx;\n"
-            + "float height(vec2 q, out float depth) {\n"
-            + "  vec4 s = texture(uSoft, q), w = texture(uWide, q);\n"
-            + "  float cs = s.r + s.g, cw = w.r + w.g;\n"
-            + "  depth = cs > 0.001 ? clamp(s.b / cs, 0.0, 1.0) : 0.5;\n"
-            + "  return mix(min(cs, 1.0), min(cw, 1.0), depth);\n"
-            + "}\n"
+            + "uniform sampler2D uSrc, uMask, uHeight, uGlass;\n"
+            + "uniform vec2 uSize, uLight; uniform float uShine, uBend, uRipple, uTime;\n"
             + "void main() {\n"
             + "  vec4 src = texture(uSrc, uv);\n"
-            + "  vec4 m = texture(uMask, uv), s = texture(uSoft, uv);\n"
+            + "  vec4 m = texture(uMask, uv), hv = texture(uHeight, uv);\n"
             + "  vec2 px = 1.0 / uSize;\n"
-            + "  float depth;\n"
-            + "  float h = height(uv, depth);\n"
-            + "  float d2;\n"
-            + "  float hx = height(uv + vec2(px.x, 0.0), d2) - height(uv - vec2(px.x, 0.0), d2);\n"
-            + "  float hy = height(uv + vec2(0.0, px.y), d2) - height(uv - vec2(0.0, px.y), d2);\n"
-            + "  float k = mix(uSoftPx, uWidePx, depth) * 0.9;\n"
-            + "  vec3 n = normalize(vec3(-hx * k, -hy * k, 1.0));\n"
+            + "  float h = hv.g > 0.001 ? clamp(hv.r / hv.g, 0.0, 1.0) : 0.0;\n"
+            + "  float hx = 0.5 * (texture(uHeight, uv + vec2(px.x, 0.0)).r - texture(uHeight, uv - vec2(px.x, 0.0)).r);\n"
+            + "  float hy = 0.5 * (texture(uHeight, uv + vec2(0.0, px.y)).r - texture(uHeight, uv - vec2(0.0, px.y)).r);\n"
+            + "  vec3 n = normalize(vec3(-hx, -hy, 1.0));\n"
             + "  vec3 L = normalize(vec3(uLight, 0.8));\n"
             + "  vec3 H = normalize(L + vec3(0.0, 0.0, 1.0));\n"
             + "  float diff = max(dot(n, L), 0.0);\n"
             + "  float spec = pow(max(dot(n, H), 0.0), 8.0 + 120.0 * uShine) * (0.3 + 1.2 * uShine);\n"
             + "  vec4 c = src;\n"
             + "  vec3 col = src.a > 0.001 ? src.rgb / src.a : vec3(0.0);\n"
-            + "  float wm = clamp(s.r * 2.0, 0.0, 1.0) * step(0.001, src.a);\n"
+            + "  float wm = (m.r > 0.5 && m.r < 1.5 ? 1.0 : 0.0) * step(0.001, src.a);\n"
             + "  if (wm > 0.0) {\n"
             + "    vec3 metal = col * (0.35 + 0.65 * diff) + vec3(spec);\n"
             + "    c.rgb = mix(c.rgb, min(metal, vec3(1.0)) * src.a, wm);\n"
             + "  }\n"
-            + "  float wg = clamp(s.g * 2.0, 0.0, 1.0);\n"
+            + "  float wg = m.g > 0.5 ? 1.0 : 0.0;\n"
             + "  if (wg > 0.0) {\n"
             + "    vec2 off = n.xy * uBend * h + n.xy * uRipple * 8.0 * sin(20.0 * h + 6.0 * uTime);\n"
             + "    vec4 refr = texture(uSrc, uv - off * px);\n"
@@ -333,7 +424,7 @@ public final class AlcGpuShade {
             + "    g.a = max(g.a, max(max(add.r, max(add.g, add.b)), tint.a * 0.3));\n"
             + "    c = mix(c, g, wg);\n"
             + "  }\n"
-            + "  float tr = s.a;\n"
+            + "  float tr = m.a;\n"
             + "  if (tr > 0.0 && c.a > 0.001) {\n"
             + "    c.rgb += (col + 0.3) * tr * 1.5 * c.a;\n"
             + "  }\n"
