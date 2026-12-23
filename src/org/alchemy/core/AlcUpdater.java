@@ -153,13 +153,11 @@ final class AlcUpdater {
         }
     }
 
-    /** Help > Install update and restart */
+    /** Help > Install update and restart: what is in the update folder, or (nothing there) the latest release */
     static void installFromMenu() {
         List<String> files = pending();
         if (files.isEmpty()) {
-            JOptionPane.showMessageDialog(Alchemy.window,
-                    "Kinseam is up to date.\n\nNew versions go in the \"update\" folder:\n" + dir().getAbsolutePath(),
-                    "Install update", JOptionPane.INFORMATION_MESSAGE);
+            AlcUpdateCheck.checkFromMenu();
             return;
         }
         ask(files, false);

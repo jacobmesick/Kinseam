@@ -1167,7 +1167,7 @@ class AlcMenuBar extends JMenuBar implements AlcConstants {
             }
         });
         updateItem.setup("Install update and restart...");
-        updateItem.setToolTipText("Install the new files in Kinseam's update folder: Kinseam closes, updates and opens again");
+        updateItem.setToolTipText("Install the new files in Kinseam's update folder (or, if there are none, check for a new release): Kinseam closes, updates and opens again");
         helpMenu.add(updateItem);
         // Kinseam: what works on this computer, in one report to copy and send
         AlcMenuItem selfTestItem = new AlcMenuItem(new AbstractAction() {

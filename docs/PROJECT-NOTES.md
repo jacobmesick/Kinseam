@@ -39,7 +39,8 @@ release text as its notes, downloads the update zip, checks its SHA-256, unpacks
 **By hand:**
 1. Put `Kinseam.jar`, changed module zips (in `modules\`) and `notes.txt` in
    `C:\Users\jacob\Alchemy2\Kinseam\update\`.
-2. In Kinseam: **Help > Install update and restart**. Backups go to `update\backups`.
+2. In Kinseam: **Help > Install update and restart**. Backups go to `update\backups`. (With nothing in
+   the folder this item runs Check for updates instead.)
 3. Commit and push to `master`.
 
 **Full install:** `tools/installer/` builds `Kinseam-Setup-<version>.exe` with NSIS. It bundles a

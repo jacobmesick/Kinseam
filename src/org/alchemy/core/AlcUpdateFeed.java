@@ -127,7 +127,7 @@ final class AlcUpdateFeed {
         r.tag = (String) tag;
         r.version = r.tag.startsWith("v") || r.tag.startsWith("V") ? r.tag.substring(1) : r.tag;
         r.name = m.get("name") instanceof String ? (String) m.get("name") : "Kinseam " + r.version;
-        r.notes = m.get("body") instanceof String ? ((String) m.get("body")).trim() : "";
+        r.notes = m.get("body") instanceof String ? ((String) m.get("body")).replace("\uFEFF", "").trim() : "";
         r.page = m.get("html_url") instanceof String ? (String) m.get("html_url") : null;
         Object assets = m.get("assets");
         if (assets instanceof List) {
