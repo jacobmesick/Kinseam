@@ -792,7 +792,7 @@ public final class AlcGpuFx {
             }
         })));
         col.add(title("Stroke light (Metal, Glass and Travel strokes; on even with the effects off)"));
-        col.add(row(slider("Light", "Where the light comes from, in degrees (0 from the right, 90 from below, 315 top left)", 0, 359, light, new Set() {
+        col.add(row(slider("Light", "Where the light comes from, in degrees (0 from the right, 90 from below, 315 top right)", 0, 359, light, new Set() {
 
             public void set(int v) {
                 light = v;

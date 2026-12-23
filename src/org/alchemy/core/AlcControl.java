@@ -2359,6 +2359,9 @@ public final class AlcControl {
         if (a.get("longest_stroke") != null) {
             AlcPerfGuard.get().setLongestStroke((int) num(a, "longest_stroke", 2));
         }
+        if (a.get("render_scale") != null) {
+            Alchemy.canvas.setRenderScale((float) num(a, "render_scale", 1));   // (0.4 - 1; it asks for a frame)
+        }
         Runtime rt = Runtime.getRuntime();
         Map<String, Object> m = new LinkedHashMap<String, Object>();
         m.put("fps", round(AlcPerf.getRendersPerSecond()));
@@ -2374,6 +2377,18 @@ public final class AlcControl {
         m.put("longest_stroke", AlcPerfGuard.get().getLongestStroke());
         m.put("strokes", Alchemy.canvas.shapes.size());
         m.put("gpu", plain(AlcGpu.status()));
+        // Kinseam stroke shading: the card's time for Metal (the shared passes), Glass and Travel
+        if (AlcGpuShade.ranLastFrame()) {
+            float[] sm = AlcGpuShade.msLastFrame();
+            Map<String, Object> sh = new java.util.LinkedHashMap<String, Object>();
+            sh.put("strokes", AlcGpuShade.lastCount());
+            sh.put("metal_ms", Math.round(sm[0] * 100) / 100.0);
+            sh.put("glass_ms", Math.round(sm[1] * 100) / 100.0);
+            sh.put("travel_ms", Math.round(sm[2] * 100) / 100.0);
+            m.put("shading", sh);
+        } else {
+            m.put("shading", "none");
+        }
         m.put("cpu_cores", rt.availableProcessors());
         m.put("memory_used_mb", (rt.totalMemory() - rt.freeMemory()) / 1048576);
         m.put("memory_max_mb", rt.maxMemory() / 1048576);

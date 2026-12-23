@@ -941,6 +941,9 @@ public class AlcShape implements AlcConstants, Cloneable, Serializable {
             shadeDepth = depth;
             this.travel = travel;
         }
+        if (isShaded() && Alchemy.canvas != null && AlcGpu.isWanted()) {
+            AlcGpuShade.startClock();   // the card keeps shaded strokes lit, even when nothing else moves
+        }
     }
 
     /**

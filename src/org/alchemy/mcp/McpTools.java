@@ -311,9 +311,12 @@ public final class McpTools {
                 "Frame rate, ms per frame, render scale, Spout sends, CPU cores, memory and garbage collection, the GPU renderer's state, "
                 + "and the performance mode (Laptop / Standard / Beast). Give mode to change it. "
                 + "longest_stroke (1-8, default 2) is how many times its built-in length a Brush Lab stroke may run before it stops drawing. "
-                + "canvas_fluid and walls report the canvas fluid and the wall map (Flow, Walls: Shapes): built only when the shapes change.",
+                + "canvas_fluid and walls report the canvas fluid and the wall map (Flow, Walls: Shapes): built only when the shapes change. "
+                + "shading: the graphics card's time for Metal, Glass and Travel strokes. "
+                + "render_scale (0.4-1) sets the live frames' resolution until Auto resolution changes it again.",
                 "{\"mode\":{\"type\":\"string\",\"enum\":[\"Laptop\",\"Standard\",\"Beast\"]},"
-                + "\"longest_stroke\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":8}}");
+                + "\"longest_stroke\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":8},"
+                + "\"render_scale\":{\"type\":\"number\",\"minimum\":0.4,\"maximum\":1}}");
         tool("read_log", "Read Kinseam's logs", true, false,
                 "The end of a Kinseam log file: log (kinseam-log.txt), errors (kinseam-err.txt) or perf (kinseam-perf.txt, the frame report). "
                 + "selftest runs the Kinseam Self-Test now and returns its report (graphics card, Spout/Syphon, NDI, music input, MIDI, recent errors).",
