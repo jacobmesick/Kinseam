@@ -1149,3 +1149,11 @@ stiffness/droop (+ weight). Brush Cost `AlcFlowCost.flagMs`. Built-ins Banner, S
 the flag pushing the water. Length holds within about 1-2% in strong wind (plain passes, no exact length pass:
 both exact forms tried gained energy or crept). Tests: FlagCheck, FlowRecipeCheck, LabWindowCheck, FlowCostCheck,
 RecipeCheck, `tools/tests/flag.sh`.
+
+## Updater tidy-ups (2026-12-23)
+
+`AlcUpdater.tidy()` at start-up: when nothing in `update/` differs from the installed files (an update has
+been applied), the copy (Kinseam.jar, modules/, lib/, notes.txt) is deleted; `update/backups` keeps the newest 3
+(`KEEP_BACKUPS`). `AlcUpdateCheck` runs one check or download at a time (`busy`, Swing thread); another click
+brings the progress window forward. `AlcUpdateFeed.useSystemProxies()` (first thing in Alchemy's static block)
+sets `java.net.useSystemProxies=true` unless given. Tests: `UpdateMinorsCheck` (run from an empty folder).

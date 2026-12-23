@@ -41,6 +41,56 @@ final class AlcUpdater {
         return new File("update");
     }
 
+    /** Backups kept in update/backups (the newest; one folder per update) */
+    static final int KEEP_BACKUPS = 3;
+
+    /**
+     * At start-up: once an update is installed, its copy in the update folder is the same as the
+     * installed files, so it goes (with its notes); and only the newest backups are kept. An update
+     * that is still waiting (anything that differs) is left alone.
+     */
+    static void tidy() {
+        File d = dir();
+        if (!d.isDirectory()) {
+            return;
+        }
+        if (pending().isEmpty()) {
+            new File(d, "Kinseam.jar").delete();
+            deleteTree(new File(d, "modules"));
+            deleteTree(new File(d, "lib"));
+            new File(d, "notes.txt").delete();
+        }
+        File[] backups = new File(d, "backups").listFiles();
+        if (backups != null) {
+            java.util.Arrays.sort(backups);   // named by date and time, so oldest first
+            int dirs = 0;
+            for (File b : backups) {
+                if (b.isDirectory()) {
+                    dirs++;
+                }
+            }
+            for (File b : backups) {
+                if (dirs <= KEEP_BACKUPS) {
+                    break;
+                }
+                if (b.isDirectory()) {
+                    deleteTree(b);
+                    dirs--;
+                }
+            }
+        }
+    }
+
+    private static void deleteTree(File f) {
+        File[] in = java.nio.file.Files.isSymbolicLink(f.toPath()) ? null : f.listFiles();
+        if (in != null) {
+            for (File k : in) {
+                deleteTree(k);
+            }
+        }
+        f.delete();
+    }
+
     /** Files in the update folder that differ from the installed ones (paths relative to Kinseam) */
     static List<String> pending() {
         List<String> out = new ArrayList<String>();

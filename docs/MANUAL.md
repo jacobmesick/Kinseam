@@ -993,7 +993,8 @@ on stage:
   `kinseam-err.txt` next to it.
 - **Help > Check for updates...** shows what's new in the latest Kinseam and installs it with one
   click (download, close, update, open again). Your brushes and settings are kept, and the files it
-  replaced are kept in `update\backups`. **Help > Install update and restart...** does the same
+  replaced are kept in `update\backups` (the last three updates). It uses your computer's proxy
+  settings, if you have one. **Help > Install update and restart...** does the same
   when nothing is waiting in the update folder.
 - **Help > Restart Kinseam** restarts it; with **Session > Keep Canvas Between Restarts** on, your
   picture comes back.
