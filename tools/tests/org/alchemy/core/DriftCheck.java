@@ -163,6 +163,21 @@ public class DriftCheck {
         float[] q = new float[2];
         pl.place(100, 100, q);
         need(Math.abs(q[0] - 170) < 0.5f && Math.abs(q[1] - 120) < 0.5f, "place moves a drawn point with the piece (" + q[0] + ", " + q[1] + ")");
+        // a raft of pebbles jostling makes little garbage: the bump check reuses its grid
+        List<AlcDrift.Body> raft = new ArrayList<>();
+        for (int k = 0; k < 24; k++) {
+            raft.add(AlcDrift.body(one(new Ellipse2D.Float(300 + (k % 6) * 22, 200 + (k / 6) * 22, 20, 20)), 20, 80, 70));
+        }
+        for (int k = 0; k < 60; k++) {
+            AlcDrift.step(raft, swirl, null, true, W, H, DT);
+        }
+        com.sun.management.ThreadMXBean mx = (com.sun.management.ThreadMXBean) java.lang.management.ManagementFactory.getThreadMXBean();
+        long tid = Thread.currentThread().getId(), a0b = mx.getThreadAllocatedBytes(tid);
+        for (int k = 0; k < 100; k++) {
+            AlcDrift.step(raft, swirl, null, true, W, H, DT);
+        }
+        long perStep = (mx.getThreadAllocatedBytes(tid) - a0b) / 100;
+        need(perStep < 20000, "24 jostling pebbles allocate little a step (" + perStep + " bytes)");
         System.out.println(fails == 0 ? "DRIFT OK" : "DRIFT FAILED " + fails);
         System.exit(fails == 0 ? 0 : 1);
     }
