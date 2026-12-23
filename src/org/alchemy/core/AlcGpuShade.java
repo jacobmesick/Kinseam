@@ -391,7 +391,12 @@ public final class AlcGpuShade {
     static final String COMPOSE_FS = "#version 330 core\n"
             + "in vec2 uv; out vec4 o;\n"
             + "uniform sampler2D uSrc, uMask, uHeight, uGlass;\n"
-            + "uniform vec2 uSize, uLight; uniform float uShine, uBend, uRipple, uTime;\n"
+            + "uniform vec2 uSize, uLight; uniform float uShine, uBend, uRipple, uTime, uFilm, uSwirl, uSwirlTime;\n"
+            + "float hash(vec2 q) { return fract(sin(dot(q, vec2(127.1, 311.7))) * 43758.5453); }\n"
+            + "float vnoise(vec2 q) {\n"
+            + "  vec2 i = floor(q), f = fract(q); f = f * f * (3.0 - 2.0 * f);\n"
+            + "  return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);\n"
+            + "}\n"
             + "void main() {\n"
             + "  vec4 src = texture(uSrc, uv);\n"
             + "  vec4 m = texture(uMask, uv), hv = texture(uHeight, uv);\n"
@@ -410,6 +415,19 @@ public final class AlcGpuShade {
             + "  if (wm > 0.0) {\n"
             + "    vec3 metal = col * (0.35 + 0.65 * diff) + vec3(spec);\n"
             + "    c.rgb = mix(c.rgb, min(metal, vec3(1.0)) * src.a, wm);\n"
+            + "  }\n"
+            // Oil slick (after Bailey and Cunningham, Graphics Shaders, "Oil Slicks"): the film's
+            // thickness in nm is the bevel's height plus a drifting swirl; light reflected off its top
+            // and its bottom interferes, strong where 2 n T is an odd half of the wavelength
+            + "  float wo = (m.r > 1.5 ? 1.0 : 0.0) * step(0.001, src.a);\n"
+            + "  if (wo > 0.0) {\n"
+            + "    vec2 q = uv * uSize / 90.0;\n"
+            + "    float sw = vnoise(q + vec2(0.3, -0.2) * uSwirlTime) + 0.5 * vnoise(q * 2.1 + vec2(-0.25, 0.35) * uSwirlTime) - 0.75;\n"
+            + "    float x = 1.0 - sqrt(max(0.0, 1.0 - h * h));\n"   // how far across the rim: 0 at the edge, 1 on top
+            + "    float T = 150.0 + 500.0 * uFilm + 300.0 * x + (200.0 + 200.0 * uSwirl) * sw;\n"
+            + "    vec3 film = 0.5 - 0.5 * cos(4.0 * 3.14159265 * 1.33 * T / vec3(650.0, 532.0, 460.0));\n"
+            + "    vec3 oil = col * (0.25 + 0.45 * diff) + film * (0.3 + 0.5 * diff) * 0.75 + vec3(spec);\n"
+            + "    c.rgb = mix(c.rgb, min(oil, vec3(1.0)) * src.a, wo);\n"
             + "  }\n"
             + "  float wg = m.g > 0.5 ? 1.0 : 0.0;\n"
             + "  if (wg > 0.0) {\n"

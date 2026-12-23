@@ -1109,7 +1109,7 @@ public final class AlcGpu implements AlcConstants {
         private int shW, shH, shStencil;
         private int[] shSrc, shMask, shGlass, shSeedA, shSeedB, shHeight, shHeightS, shMid;
         private int progShBlur, shBlurDir, progShade, progTravel, trVao, trVbo, progSeed, progJump, progHeight;
-        private int sdSize, sdLight, sdShine, sdBend, sdRipple, sdTime, jStep, hScale;
+        private int sdSize, sdLight, sdShine, sdBend, sdRipple, sdTime, sdFilm, sdSwirl, sdSwirlTime, jStep, hScale;
         private int trM, trSize, trPhase, trWidth, trAmount;
 
         private void ensureShade(int w, int h) {
@@ -1130,6 +1130,9 @@ public final class AlcGpu implements AlcConstants {
                 sdBend = glGetUniformLocation(progShade, "uBend");
                 sdRipple = glGetUniformLocation(progShade, "uRipple");
                 sdTime = glGetUniformLocation(progShade, "uTime");
+                sdFilm = glGetUniformLocation(progShade, "uFilm");
+                sdSwirl = glGetUniformLocation(progShade, "uSwirl");
+                sdSwirlTime = glGetUniformLocation(progShade, "uSwirlTime");
                 progSeed = program(FX_VS, AlcGpuShade.SEED_FS);
                 glUseProgram(progSeed);
                 glUniform1i(glGetUniformLocation(progSeed, "uMask"), 0);
@@ -1302,7 +1305,9 @@ public final class AlcGpu implements AlcConstants {
                 if (kind == AlcShape.SHADE_FLAT) {
                     continue;
                 }
-                glUniform4f(uC1, kind == AlcShape.SHADE_METAL ? 1 : 0, kind == AlcShape.SHADE_GLASS ? 1 : 0, p.shDepth[k], 1);
+                // R: 1 Metal, 2 Oil slick (where they overlap the higher wins); G: Glass; B: depth
+                glUniform4f(uC1, kind == AlcShape.SHADE_METAL ? 1 : kind == AlcShape.SHADE_OIL ? 2 : 0,
+                        kind == AlcShape.SHADE_GLASS ? 1 : 0, p.shDepth[k], 1);
                 shGeo(p, k, rs);
             }
             writeAlpha = true;
@@ -1414,6 +1419,9 @@ public final class AlcGpu implements AlcConstants {
             glUniform1f(sdBend, sf.bend * rs);
             glUniform1f(sdRipple, sf.ripple);
             glUniform1f(sdTime, sf.timeSec);
+            glUniform1f(sdFilm, sf.film);
+            glUniform1f(sdSwirl, sf.swirl);
+            glUniform1f(sdSwirlTime, sf.swirlTime);
             glDrawArrays(GL_TRIANGLES, 0, 3);
             glActiveTexture(GL_TEXTURE0);
             shStamp(4);

@@ -76,6 +76,8 @@ recipe('Shade Glass', 'layer = ribbon\nL1.width = 60\nL1.shading = glass\nL1.dep
 recipe('Shade Travel', 'layer = ribbon\nL1.width = 24\nL1.travel = 100\n')
 recipe('Shade Small', 'layer = ribbon\nL1.width = 6\nL1.shading = metal\n')
 recipe('Shade Thin', 'layer = ribbon\nL1.width = 10\nL1.shading = metal\nL1.depth = 50\n')
+recipe('Shade Oil', 'layer = ribbon\nL1.width = 60\nL1.shading = oil\nL1.depth = 60\n')
+recipe('Shade Oil Up', 'layer = ribbon\nL1.width = 60\nL1.shading = oil\nL1.depth = 60\n')
 recipe('Shade Mid', 'layer = ribbon\nL1.width = 40\nL1.shading = metal\nL1.depth = 30\n')
 recipe('Shade Wide', 'layer = ribbon\nL1.width = 100\nL1.shading = metal\nL1.depth = 30\n')
 LINE = [[0.1, 0.5], [0.9, 0.5]]
@@ -102,8 +104,11 @@ metal = spread(column(img(), 0.5, 0.4, 0.6))
 need(flat < 12, 'a Flat ribbon is one colour across (%d)' % flat)
 if not gpu:
     need(metal < 12, 'with the processor a Metal ribbon draws Flat (%d)' % metal)
+    kmcp.text('clear_canvas'); time.sleep(0.3)
+    use('Shade Oil'); stroke(LINE); time.sleep(1.5)
+    need(spread(column(img(), 0.5, 0.4, 0.6)) < 12, 'and an Oil slick ribbon draws Flat (%d)' % spread(column(img(), 0.5, 0.4, 0.6)))
     need(perf().get('shading') == 'none', 'and nothing is shaded: %s' % perf().get('shading'))
-    for n in ('Shade Metal', 'Shade Flat', 'Shade Glass', 'Shade Travel', 'Shade Small', 'Shade Thin', 'Shade Mid', 'Shade Wide'):
+    for n in ('Shade Metal', 'Shade Flat', 'Shade Glass', 'Shade Travel', 'Shade Small', 'Shade Thin', 'Shade Mid', 'Shade Wide', 'Shade Oil', 'Shade Oil Up'):
         kmcp.text('brush_lab', action='delete', name=n)
     print('SHADE TESTS OK' if fails == 0 else 'SHADE TESTS FAILED %d' % fails)
     sys.exit(1 if fails else 0)
@@ -210,6 +215,52 @@ need(reach[90][0] >= 3 * max(1, reach[10][0]) and 20 <= reach[90][0] <= 38,
 kmcp.text('brush_lab', action='delete', name='Shade Rim')
 kmcp.text('effects', settings={'Light': 315, 'Shine': 60}); time.sleep(0.5)
 
+# Oil slick: several hues across one blue ribbon, drifting with Film Swirl, shifted by Film; across a
+# Metal ribbon both stay lit and the crossing is no darker than either
+import colorsys
+def band(im, fy, half=18):
+    w, h = im.size
+    y0 = int(fy * h)
+    return im.crop((int(0.3 * w), y0 - half, int(0.7 * w), y0 + half))
+def hues(im):
+    seen = set()
+    for r, g, b in im.getdata():
+        hh, ss, vv = colorsys.rgb_to_hsv(r / 255.0, g / 255.0, b / 255.0)
+        if ss > 0.25 and vv > 0.2:
+            seen.add(int(hh * 6) % 6)
+    return seen
+def mean(im):
+    return sum(ImageStat.Stat(im).mean) / 3
+kmcp.text('effects', settings={'Film': 40, 'Film Swirl': 0}); time.sleep(0.3)
+kmcp.text('clear_canvas'); time.sleep(0.3)
+use('Shade Flat'); stroke(LINE); time.sleep(1.5)
+flat_h = hues(band(img(4000), 0.5))
+kmcp.text('clear_canvas'); time.sleep(0.3)
+use('Shade Oil'); stroke(LINE); time.sleep(2)
+o1 = band(img(4000), 0.5)
+need(len(flat_h) <= 1 and len(hues(o1)) >= 3, 'an Oil slick ribbon shows the film\'s colours (%d hues; Flat %d)' % (len(hues(o1)), len(flat_h)))
+kmcp.text('effects', settings={'Film': 100}); time.sleep(1.5)
+o2 = band(img(4000), 0.5)
+d = sum(ImageStat.Stat(ImageChops.difference(o1, o2)).mean)
+need(d > 6, 'Film shifts its colours (change %.1f)' % d)
+kmcp.text('effects', settings={'Film': 40, 'Film Swirl': 100}); time.sleep(1.5)
+a1 = band(img(4000), 0.5); time.sleep(1)
+a2 = band(img(4000), 0.5)
+d = sum(ImageStat.Stat(ImageChops.difference(a1, a2)).mean)
+need(d > 3, 'Film Swirl moves the bands (change %.1f in 1 s)' % d)
+kmcp.text('effects', settings={'Film Swirl': 0}); time.sleep(0.3)
+kmcp.text('clear_canvas'); time.sleep(0.3)
+use('Shade Metal'); stroke(LINE); time.sleep(0.8)
+use('Shade Oil Up'); stroke([[0.5, 0.15], [0.5, 0.85]]); time.sleep(2)
+im = img(4000)
+w, h = im.size
+metal_only = mean(im.crop((int(0.25 * w), int(0.5 * h) - 10, int(0.35 * w), int(0.5 * h) + 10)))
+oil_only = mean(im.crop((int(0.5 * w) - 10, int(0.25 * h), int(0.5 * w) + 10, int(0.35 * h))))
+cross = mean(im.crop((int(0.5 * w) - 10, int(0.5 * h) - 10, int(0.5 * w) + 10, int(0.5 * h) + 10)))
+need(metal_only > 40 and oil_only > 40 and cross >= 0.8 * min(metal_only, oil_only),
+     'Oil slick across Metal: both lit, the crossing no darker (metal %.0f, oil %.0f, crossing %.0f)' % (metal_only, oil_only, cross))
+kmcp.text('effects', settings={'Film': 40, 'Film Swirl': 50}); time.sleep(0.3)
+
 # Glass: not its own colour on black, shows red under it, and Bend moves what's under it
 kmcp.text('clear_canvas'); time.sleep(0.3)
 use('Shade Flat'); kmcp.text('set_colors', color='#E03020')
@@ -265,7 +316,7 @@ many = p.get('metal_ms', 0)
 need(one > 0 and many < one * 3, '300 cost %.2f ms, one %.2f ms (under 3x)' % (many, one))
 
 kmcp.text('clear_canvas')
-for n in ('Shade Metal', 'Shade Flat', 'Shade Glass', 'Shade Travel', 'Shade Small', 'Shade Thin', 'Shade Mid', 'Shade Wide'):
+for n in ('Shade Metal', 'Shade Flat', 'Shade Glass', 'Shade Travel', 'Shade Small', 'Shade Thin', 'Shade Mid', 'Shade Wide', 'Shade Oil', 'Shade Oil Up'):
     kmcp.text('brush_lab', action='delete', name=n)
 print('SHADE TESTS OK' if fails == 0 else 'SHADE TESTS FAILED %d' % fails)
 sys.exit(1 if fails else 0)
