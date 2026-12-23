@@ -330,6 +330,31 @@ public final class AlcFlow {
     }
 
     public static boolean advance(State s, Params p, double toMs) {
+        return advance(s, p, toMs, MAX_STEPS);
+    }
+
+    /**
+     * Move several strokes on to their toMs at once, on the drawing threads (Performance > Cores):
+     * each stroke only reads the fluid and the walls, so they can move side by side, and each ends
+     * exactly where moving it alone leaves it. maxSteps caps the catch-up (see advance). The
+     * Params' fluid, walls and carry must not change until it returns. What moved, by stroke.
+     */
+    public static boolean[] advanceAll(final State[] s, final Params[] p, final double[] toMs, final int maxSteps) {
+        final boolean[] moved = new boolean[s.length];
+        AlcParallel.forEach(s.length, new java.util.function.IntConsumer() {
+
+            public void accept(int k) {
+                moved[k] = advance(s[k], p[k], toMs[k], maxSteps);
+            }
+        });
+        return moved;
+    }
+
+    /**
+     * As advance, but at most maxSteps steps: a longer gap is skipped rather than worked through.
+     * A live frame passes a few, so a slow frame never makes the next one slower still.
+     */
+    public static boolean advance(State s, Params p, double toMs, int maxSteps) {
         if (s.done || s.n == 0) {
             return false;
         }
@@ -337,9 +362,10 @@ public final class AlcFlow {
         if (steps <= 0) {
             return false;
         }
-        if (steps > MAX_STEPS) {
-            s.ms = toMs - MAX_STEPS * STEP_MS;   // a long gap (a frozen canvas, a hidden window): skip it
-            steps = MAX_STEPS;
+        int most = Math.max(1, Math.min(MAX_STEPS, maxSteps));
+        if (steps > most) {
+            s.ms = toMs - most * STEP_MS;   // a long gap (a frozen canvas, a hidden window, a slow frame): skip it
+            steps = most;
         }
         boolean moved = false;
         float dt = (float) (STEP_MS / 1000);

@@ -1173,3 +1173,40 @@ sets `java.net.useSystemProxies=true` unless given. Tests: `UpdateMinorsCheck` (
 - Tests: `PalettePickCheck` (recipe) and `tools/tests/palette_pick.sh` (draws in the app).
   Remember `./build-module.sh modules-2.0/brushLab <run>/modules` after changing BrushLab.java:
   `./build.sh` does not rebuild modules.
+
+## Flowing strokes on the cores (2026-12-23)
+
+The live frame report on Tron (kinseam-perf-log.txt) had 989 two-second windows under 50 fps in a
+day of fluid brushes, down to 5.5 fps; 96% had `brush: BrushLab` on top (~700 ms a second) with the
+graphics card drawing (0.1 ms a frame) and the processor at 1% of 28 cores. A Skia (or Godot,
+Blender) renderer would not have helped: drawing was not the cost.
+Profile (JFR, 39 Tide Ink strokes, 68 ms a frame): 77% in `BrushLab.stepFluid`: `AlcFlow.advance`
+47% (of which `thread` 27%), `AlcFlow.gust` -> `AlcFluid.force` 23%, the fluid grid itself 7%.
+- **Catch-up spiral**: stepFluid worked through every missed fluid step (up to 500 ms = 30 steps), so
+  a slow frame made the next slower. Now at most `CATCH_UP` = 4 fluid steps a frame (real time down
+  to 15 fps, slower water below); other flows at most `LIVE_STEPS` = 8 of their 1/120 s steps
+  (`AlcFlow.advance(s, p, toMs, maxSteps)`; the 3-argument advance keeps MAX_STEPS for tests).
+- **AlcFluid.force**: the Gaussian is separable, so a row and a column of exp() replace one per cell
+  (same pushes within 2e-6). 22% -> 6%.
+- **AlcFlow.advanceAll** moves strokes with `AlcParallel.forEach` (Performance > CPU cores). Safe
+  because advance only reads the fluid (`sample`), the walls (`distance/normal/velocity/enclosed`
+  write only into the caller's arrays) and its own Params; each stroke ends bit-identical to moving
+  it alone. BrushLab collects Canvas fluid ink after each `f.step()`, and the other flows in a
+  pre-pass before the layout loop (Strength's Live wire is read there for all flowing strokes).
+  Flag and Driftwood stay serial (they share the fluid's bodies).
+- Results: 39-47 strokes on the 4-core test box: BrushLab 64 -> 34 ms a frame (Cores 2). On Tron,
+  150 strokes a water step: 1 core 3.26 ms, 2: 1.64, 4: 0.81, 8 (default): 0.41, 16: 0.32.
+- Tests: `FlowSpeedCheck` (same pushes, bit-identical strokes on many cores, capped catch-up);
+  `FlowBench <strokes> [max cores]` prints the table (it puts the Cores setting back).
+
+## Driftwood pieces bump with their silhouette (2026-12-23)
+
+Found on Tron with .36: four or five of the example Leaf (halo outline 16, fill, rim outline 4,
+Driftwood) froze Kinseam at ~1 fps; thread dumps all in `AlcDrift.collide`. `BrushLab.makeDrift`
+hands every layer's outline to `AlcDrift.body`, which lined each edge with particles R apart: ~5
+rings in a 16 px band (280 particles a leaf). Touching pieces then put dozens of particles in every
+hash cell, and .36's uncapped catch-up (up to 30 fluid steps a frame) multiplied it.
+`AlcDrift.body` now unions several shapes into one Area first, so only the outer edge of everything
+solid is lined (64 particles for that leaf); one shape is lined exactly as before. Seven touching
+leaves: 2.26 -> 0.47 ms a step; 12 crowded leaves in Tide Ink water: 57 fps, BrushLab 7 ms a frame
+(4-core test box). Test: `DriftLayersCheck`.

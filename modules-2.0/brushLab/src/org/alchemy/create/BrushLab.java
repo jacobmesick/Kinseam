@@ -1168,6 +1168,38 @@ public class BrushLab extends AlcModule implements AlcConstants {
         return sum;
     }
 
+    /** most canvas fluid steps a frame works through (a slower frame skips the rest) */
+    private static final int CATCH_UP = 4;
+    /** most steps of its own flow a stroke works through a frame (1/120 s each: as long as CATCH_UP) */
+    private static final int LIVE_STEPS = 8;
+
+    /**
+     * Move flowing strokes on to toMs (Kinseam's clock; each to its own time since the pen lifted)
+     * side by side on the drawing threads (Performance > Cores), each exactly as alone. Marks the
+     * ones that moved to be laid out again.
+     */
+    private static void advanceAll(List<Stroke> ss, double toMs, int maxSteps) {
+        if (ss.isEmpty()) {
+            return;
+        }
+        int n = ss.size();
+        AlcFlow.State[] st = new AlcFlow.State[n];
+        AlcFlow.Params[] ps = new AlcFlow.Params[n];
+        double[] to = new double[n];
+        for (int k = 0; k < n; k++) {
+            Stroke s = ss.get(k);
+            st[k] = s.flow;
+            ps[k] = s.flowParams;
+            to[k] = toMs - s.liftedAt;
+        }
+        boolean[] moved = AlcFlow.advanceAll(st, ps, to, maxSteps);
+        for (int k = 0; k < n; k++) {
+            if (moved[k]) {
+                ss.get(k).flowDirty = true;
+            }
+        }
+    }
+
     /** which build of the map the fluid has (-1: none yet, or a new one waiting) */
     private int fluidWalls = -1;
 
@@ -1247,8 +1279,10 @@ public class BrushLab extends AlcModule implements AlcConstants {
         if (fluidMs < 0) {
             fluidMs = now;
         }
-        if (now - fluidMs > 500) {
-            fluidMs = now - 500;   // a long gap (a frozen canvas): skip it rather than catch up
+        if (now - fluidMs > CATCH_UP * AlcFluid.STEP_MS) {
+            // a long gap (a frozen canvas) or a slow frame: skip it rather than catch up, so a slow
+            // frame never makes the next one slower still (the water slows below 15 frames a second)
+            fluidMs = now - CATCH_UP * AlcFluid.STEP_MS;
         }
         // the shared fluid's own settings: the newest stroke's (the one being drawn, or the last lifted)
         AlcFlow.Params newest = fs.isEmpty() ? null : fs.get(fs.size() - 1).flowParams;
@@ -1308,19 +1342,16 @@ public class BrushLab extends AlcModule implements AlcConstants {
                 }
             }
             f.step();
+            List<Stroke> ink = new ArrayList<Stroke>();
             for (Stroke s : fs) {
                 if (flags(s)) {
                     stepFlag(s, f, now);
-                    continue;
-                }
-                if (drifts(s)) {
-                    continue;
-                }
-                s.flowParams.fluid = f;
-                if (AlcFlow.advance(s.flow, s.flowParams, fluidMs - s.liftedAt)) {
-                    s.flowDirty = true;
+                } else if (!drifts(s)) {
+                    s.flowParams.fluid = f;
+                    ink.add(s);
                 }
             }
+            advanceAll(ink, fluidMs, Integer.MAX_VALUE);   // the ink moves with the water, side by side on the cores
             if (!bodies.isEmpty()) {
                 for (Stroke s : pieces) {
                     if (s.drift != null) {
@@ -1504,6 +1535,21 @@ public class BrushLab extends AlcModule implements AlcConstants {
             }
         }
         stepFluid(now);
+        // the other flows (Turbulence, Whirlpool...): every flowing stroke on the canvas moved on, side by side
+        List<Stroke> flowing = new ArrayList<Stroke>();
+        for (Stroke s : live) {
+            AlcShape f = s.first();
+            if (s.flow != null && s != drawing && !s.flow.done && f != null && on.containsKey(f)) {
+                if (!s.recipe.wiresFor("flow.strength").isEmpty()) {
+                    // a Live wire: it surges with the music (a Canvas fluid stroke gusts harder from the next frame)
+                    s.flowParams.strength = s.value("flow.strength", s.n / 2, 0, 0.5f, now);
+                }
+                if (!AlcFlow.fluid(s.flowParams.source)) {
+                    flowing.add(s);
+                }
+            }
+        }
+        advanceAll(flowing, now, LIVE_STEPS);
         Map<String, Float> music = new HashMap<String, Float>();
         int budget = BUDGET, count = live.size();
         boolean any = false;
@@ -1537,15 +1583,7 @@ public class BrushLab extends AlcModule implements AlcConstants {
                 }
             }
             if (s.flow != null && s != drawing) {
-                if (!s.flow.done) {
-                    if (!s.recipe.wiresFor("flow.strength").isEmpty()) {
-                        s.flowParams.strength = s.value("flow.strength", s.n / 2, 0, 0.5f, now);   // a Live wire: it surges with the music
-                    }
-                    if (!AlcFlow.fluid(s.flowParams.source) && AlcFlow.advance(s.flow, s.flowParams, now - s.liftedAt)) {
-                        s.flowDirty = true;   // (Canvas fluid strokes were moved with the fluid, above)
-                    }
-                }
-                moves |= s.flowDirty;
+                moves |= s.flowDirty;   // moved on above (Canvas fluid strokes with the fluid)
             }
             if (!moves || s == drawing) {
                 continue;

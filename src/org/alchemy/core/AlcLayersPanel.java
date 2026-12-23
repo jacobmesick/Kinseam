@@ -214,7 +214,7 @@ final class AlcLayersPanel extends JDialog {
         text.add(longRow);
         text.add(new JLabel("<html><small>How far one Brush Lab stroke draws before it stops (applies to the next strokes).<br>"
                 + "Very long strokes that move with the music can make the motion choppier.</small></html>"));
-        // Kinseam: how many CPU cores draw the strokes
+        // Kinseam: how many CPU cores draw the strokes and move flowing ones
         text.add(Box.createVerticalStrut(8));
         final int maxCores = AlcParallel.maxCores();
         final JLabel coresValue = new JLabel(AlcParallel.getCores() + " of " + maxCores);
@@ -247,11 +247,12 @@ final class AlcLayersPanel extends JDialog {
             }
         });
         JPanel coresRow = new JPanel(new BorderLayout(8, 0));
-        coresRow.add(new JLabel("CPU cores for drawing"), BorderLayout.WEST);
+        coresRow.add(new JLabel("CPU cores"), BorderLayout.WEST);
         coresRow.add(cores, BorderLayout.CENTER);
         coresRow.add(coresValue, BorderLayout.EAST);
         text.add(coresRow);
-        text.add(new JLabel("<html><small>More cores draw many strokes faster. Leave a few free for Resolume,<br>"
+        text.add(new JLabel("<html><small>More cores draw many strokes faster and move flowing strokes (Brush Lab Flow)<br>"
+                + "side by side. Leave a few free for Resolume,<br>"
                 + "OBS or Blender (default: half of this computer's cores, at most 8).</small></html>"));
         for (java.awt.Component c : text.getComponents()) {
             if (c instanceof javax.swing.JComponent) {
