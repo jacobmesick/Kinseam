@@ -391,6 +391,12 @@ If one has the same name as a brush that comes with Kinseam, the built-in brush 
     A wire that changes its shape (a width, say) still changes it: only the fluid can't.
   - Motion carries pieces as it carries anything; saved pictures and SVG show them where they are.
   - After a saved canvas is reopened its pieces are plain shapes and stay put.
+  - A piece of several layers (a leaf with a halo, a fill and a rim) bumps, and is a wall in the
+    water, with its outer silhouette: everything solid together. Hundreds of pieces stay smooth:
+    their bumping is shared out over the processor's cores (**Performance > CPU cores**, the same
+    result on any number), and a piece going fast bumps with every other point of its outline,
+    back to all of them once it slows (**Performance > Quick bumps for moving Driftwood**, on;
+    nobody can see the difference while it moves).
 - **Flag: strokes held at one end that wave.** Pick Flow Source *Flag* and the stroke stays
   pinned where you started it while the rest streams out and waves, like a flag in the wind. It
   bends along its length but never stretches and never drifts away.
