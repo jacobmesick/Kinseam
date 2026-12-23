@@ -131,6 +131,8 @@ public class BrushLab extends AlcModule implements AlcConstants {
         long liftedAt;
         /** the flow moved it and it hasn't been laid out since (a frame over budget skips the layout) */
         boolean flowDirty;
+        /** Driftwood: the solid piece it floats as (made from its outline once it is laid out) */
+        AlcDrift.Body drift;
         float[] xs = new float[64], ys = new float[64], ps = new float[64], sp = new float[64], tilt = new float[64], ts = new float[64];
         int n;
         float speed;
@@ -918,6 +920,18 @@ public class BrushLab extends AlcModule implements AlcConstants {
                 wanted = true;
             }
         }
+        // Driftwood: floating pieces are walls in the fluid (moving ones, which shove the water)
+        boolean shapesWanted = wanted, drifting = false, stillWanted = false;
+        for (Stroke s : live) {
+            if (floating(s)) {
+                if (!drifting && !shapesWanted) {
+                    push = s.flowParams.push;
+                }
+                drifting = true;
+                stillWanted |= shapeWalls(s.recipe);
+            }
+        }
+        wanted |= drifting;
         wallPush = Math.max(0, push);
         if (!inPreview()) {   // a private copy (Brush Cost) keeps its walls to itself
             AlcWalls.inUse = wanted;
@@ -935,20 +949,40 @@ public class BrushLab extends AlcModule implements AlcConstants {
                 }
             }
         }
-        List<AlcShape> ws = new ArrayList<AlcShape>();
-        long sig = 1469598103934665603L;
+        java.util.IdentityHashMap<AlcShape, Boolean> pieces = new java.util.IdentityHashMap<AlcShape, Boolean>();
+        for (Stroke s : live) {
+            if (floating(s)) {
+                for (AlcShape a : s.shapes) {
+                    if (a != null) {
+                        pieces.put(a, Boolean.TRUE);
+                    }
+                }
+            }
+        }
+        List<AlcShape> ws = new ArrayList<AlcShape>(), still = new ArrayList<AlcShape>();
+        long sig = 1469598103934665603L, stillSig = sig;
         for (List<AlcShape> list : java.util.Arrays.asList(canvas.shapes, canvas.createShapes)) {
             for (AlcShape a : list) {
-                if (a != null && !moving.containsKey(a)) {
-                    ws.add(a);
-                    sig = (sig ^ System.identityHashCode(a)) * 1099511628211L;
+                boolean piece = a != null && pieces.containsKey(a);
+                if (a != null && (piece || (!moving.containsKey(a) && (shapesWanted || stillWanted)))) {
+                    long one = 1469598103934665603L;
+                    one = (one ^ System.identityHashCode(a)) * 1099511628211L;
                     // moved or reshaped (Motion, a Live wire): its count of changes, and Motion's carry
-                    sig = (sig ^ a.changeCount()) * 1099511628211L;
-                    sig = (sig ^ System.identityHashCode(a.getCarry())) * 1099511628211L;
+                    one = (one ^ a.changeCount()) * 1099511628211L;
+                    one = (one ^ System.identityHashCode(a.getCarry())) * 1099511628211L;
+                    if (piece || shapesWanted) {
+                        ws.add(a);
+                        sig = (sig ^ one) * 1099511628211L;
+                    }
+                    if (!piece && stillWanted) {
+                        still.add(a);   // what floating pieces bounce off: the shapes that don't float
+                        stillSig = (stillSig ^ one) * 1099511628211L;
+                    }
                 }
             }
         }
         int w = canvas.getWidth(), h = canvas.getHeight(), across = AlcFluid.across();
+        updateStill(stillWanted ? still : null, (((stillSig * 31 + still.size()) * 31 + w) * 31 + h) * 31 + across, w, h, across);
         sig = (((sig * 31 + ws.size()) * 31 + w) * 31 + h) * 31 + across;
         if (sig == wallsSig && walls != null) {
             if (walls.moving()) {
@@ -991,6 +1025,60 @@ public class BrushLab extends AlcModule implements AlcConstants {
         if (fluid != null) {
             fluidWalls = -1;   // the fluid takes the new map at its next step
         }
+    }
+
+    /** Driftwood: the walls floating pieces bounce off (the shapes that don't float); null: none */
+    private AlcWalls stillWalls;
+    private long stillSig = Long.MIN_VALUE;
+
+    private void updateStill(List<AlcShape> ws, long sig, int w, int h, int across) {
+        if (ws == null) {
+            stillWalls = null;
+            stillSig = Long.MIN_VALUE;
+            return;
+        }
+        if (sig == stillSig && stillWalls != null) {
+            return;
+        }
+        stillSig = sig;
+        if (stillWalls == null || stillWalls.nx != across || stillWalls.width() != Math.max(1, w) || stillWalls.height() != Math.max(1, h)) {
+            stillWalls = new AlcWalls(w, h, across);
+        }
+        stillWalls.begin();
+        for (AlcShape a : ws) {
+            for (java.awt.Shape p : a.wallPaths()) {
+                if (a.isFilled()) {
+                    stillWalls.fill(p);
+                } else {
+                    stillWalls.line(p, a.getLineWidth());
+                }
+            }
+        }
+        stillWalls.end();
+    }
+
+    /** a Driftwood stroke (floating or come to rest) */
+    private static boolean drifts(Stroke s) {
+        return s.flowParams != null && s.flowParams.source == AlcFlow.DRIFT;
+    }
+
+    /** a Driftwood stroke still floating */
+    private boolean floating(Stroke s) {
+        return s != drawing && drifts(s) && s.flow != null && !s.flow.done;
+    }
+
+    /** Driftwood: the piece from the stroke's outline as it is drawn now (own place) */
+    private static AlcDrift.Body makeDrift(Stroke s) {
+        List<java.awt.Shape> out = new ArrayList<java.awt.Shape>();
+        for (AlcShape a : s.shapes) {
+            if (a == null || a.getPath() == null) {
+                continue;
+            }
+            GeneralPath p = a.getPath();
+            out.add(a.isFilled() ? p : new java.awt.BasicStroke(Math.max(1, a.getLineWidth()), java.awt.BasicStroke.CAP_ROUND, java.awt.BasicStroke.JOIN_ROUND).createStrokedShape(p));
+        }
+        AlcFlow.Params p = s.flowParams;
+        return AlcDrift.body(out, 40, 50, p.bounce);
     }
 
     /** a setting that moves only the canvas fluid (Pulse, Reach), never the stroke's own shape */
@@ -1075,7 +1163,7 @@ public class BrushLab extends AlcModule implements AlcConstants {
     private int fluidWalls = -1;
 
     private static boolean isFluid(AlcRecipe r) {
-        return r != null && "fluid".equals(r.flowSource);
+        return r != null && AlcFlow.fluid(AlcRecipe.indexOf(AlcFlow.SOURCES, r.flowSource));
     }
 
     /** the shared fluid, at the chosen quality and the canvas's size (made again when either changes) */
@@ -1129,7 +1217,7 @@ public class BrushLab extends AlcModule implements AlcConstants {
     private void stepFluid(long now) {
         List<Stroke> fs = new ArrayList<Stroke>();
         for (Stroke s : live) {
-            if (s != drawing && s.flow != null && !s.flow.done && s.flowParams.source == AlcFlow.FLUID) {
+            if (s != drawing && s.flow != null && !s.flow.done && AlcFlow.fluid(s.flowParams.source)) {
                 fs.add(s);
             }
         }
@@ -1166,23 +1254,75 @@ public class BrushLab extends AlcModule implements AlcConstants {
             f.edge = newest.edge;
         }
         // the shapes as walls in the fluid too, if the newest stroke wants them
-        boolean wantWalls = stirring ? shapeWalls(drawing.recipe) : newest.walls != null;
+        List<Stroke> pieces = new ArrayList<Stroke>();
+        for (Stroke s : fs) {
+            if (drifts(s)) {
+                pieces.add(s);
+            }
+        }
+        boolean wantWalls = (stirring ? shapeWalls(drawing.recipe) : newest.walls != null) || (!pieces.isEmpty() && walls != null);
         int want = wantWalls && walls != null ? walls.builds : -2;
         if (want != fluidWalls) {
             f.setWalls(wantWalls ? walls : null, wallPush);
             fluidWalls = want;
         }
         f.setSource(pulseSource(f, wantWalls, now));
+        List<AlcDrift.Body> bodies = new ArrayList<AlcDrift.Body>();
+        for (Stroke s : pieces) {
+            if (s.drift == null) {
+                s.drift = makeDrift(s);
+            }
+            if (s.drift == null) {
+                s.flow.done = true;   // nothing to float (no outline)
+                continue;
+            }
+            int m = s.n / 2;
+            s.drift.weight = s.value("flow.weight", m, 0, 0.5f, now);
+            s.drift.spin = s.value("flow.spin", m, 0, 0.5f, now);
+            s.drift.bounce = s.value("flow.bounce", m, 0, 0.5f, now);
+            s.drift.carry = s.flowParams.carry;
+            s.drift.keepEdge = s.flowParams.edge;
+            s.drift.keepWalls = shapeWalls(s.recipe);
+            bodies.add(s.drift);
+        }
+        AlcDrift.Current cur = new AlcDrift.Current() {
+
+            public void velocity(float x, float y, float[] out) {
+                f.sample(x, y, out);
+            }
+        };
         while (fluidMs + AlcFluid.STEP_MS <= now) {
             fluidMs += AlcFluid.STEP_MS;
             for (Stroke s : fs) {
-                AlcFlow.gust(s.flow, s.flowParams, f, fluidMs - s.liftedAt);
+                if (s.drift == null && !drifts(s)) {
+                    AlcFlow.gust(s.flow, s.flowParams, f, fluidMs - s.liftedAt);
+                }
             }
             f.step();
             for (Stroke s : fs) {
+                if (drifts(s)) {
+                    continue;
+                }
                 s.flowParams.fluid = f;
                 if (AlcFlow.advance(s.flow, s.flowParams, fluidMs - s.liftedAt)) {
                     s.flowDirty = true;
+                }
+            }
+            if (!bodies.isEmpty()) {
+                for (Stroke s : pieces) {
+                    if (s.drift != null) {
+                        s.drift.ease = AlcFlow.ease((fluidMs - s.liftedAt) / 1000, s.flowParams.flowTime, s.flowParams.easeOut);
+                    }
+                }
+                AlcDrift.step(bodies, cur, stillWalls, true, f.width(), f.height(), (float) (AlcFluid.STEP_MS / 1000));
+                for (Stroke s : pieces) {
+                    if (s.drift == null) {
+                        continue;
+                    }
+                    s.flowDirty = true;
+                    if (s.drift.ease <= 0 && s.drift.speed() < 1 && Math.abs(s.drift.w) < 0.02f) {
+                        s.flow.done = true;   // come to rest: from now on a still wall where it stopped
+                    }
                 }
             }
         }
@@ -1334,7 +1474,7 @@ public class BrushLab extends AlcModule implements AlcConstants {
                     if (!s.recipe.wiresFor("flow.strength").isEmpty()) {
                         s.flowParams.strength = s.value("flow.strength", s.n / 2, 0, 0.5f, now);   // a Live wire: it surges with the music
                     }
-                    if (s.flowParams.source != AlcFlow.FLUID && AlcFlow.advance(s.flow, s.flowParams, now - s.liftedAt)) {
+                    if (!AlcFlow.fluid(s.flowParams.source) && AlcFlow.advance(s.flow, s.flowParams, now - s.liftedAt)) {
                         s.flowDirty = true;   // (Canvas fluid strokes were moved with the fluid, above)
                     }
                 }
@@ -1457,8 +1597,10 @@ public class BrushLab extends AlcModule implements AlcConstants {
         float[] px0 = p[0], py0 = p[1];
         float[] arc0 = AlcLab.arc(px0, py0, n);
         // Flow: the path moved by the flow (each layer takes its Follow share of it)
-        AlcFlow.State fl = s.flow != null && s.flow.dx.length == n ? s.flow : null;
+        AlcFlow.State fl = s.flow != null && s.flow.dx.length == n && !drifts(s) ? s.flow : null;
         float[] pxf = null, pyf = null, arcf = null;
+        // Driftwood: the piece's move and turn, the same for every point (it never bends)
+        AlcDrift.Body dw = drifts(s) ? s.drift : null;
         int cost = 0;
         for (int li = 0; li < r.layers.length; li++) {
             AlcRecipe.Layer l = r.layers[li];
@@ -1466,9 +1608,19 @@ public class BrushLab extends AlcModule implements AlcConstants {
                 continue;   // switched off (the Lab's light bulb): draws nothing
             }
             String pre = "L" + (li + 1) + ".";
-            float follow = fl == null ? 0 : Math.max(0, Math.min(1, s.value(pre + "follow", n / 2, 0, 0.5f, now) / 100f));
+            float follow = fl == null && dw == null ? 0 : Math.max(0, Math.min(1, s.value(pre + "follow", n / 2, 0, 0.5f, now) / 100f));
             final float[] px, py, arc;
-            if (follow <= 0) {
+            if (dw != null && follow > 0) {
+                px = new float[n];
+                py = new float[n];
+                float[] q = new float[2];
+                for (int i = 0; i < n; i++) {
+                    dw.place(px0[i], py0[i], q);
+                    px[i] = px0[i] + (q[0] - px0[i]) * follow;
+                    py[i] = py0[i] + (q[1] - py0[i]) * follow;
+                }
+                arc = arc0;   // moved and turned: as long as it was
+            } else if (follow <= 0) {
                 px = px0;
                 py = py0;
                 arc = arc0;

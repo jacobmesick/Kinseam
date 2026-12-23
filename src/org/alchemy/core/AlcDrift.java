@@ -52,6 +52,8 @@ public final class AlcDrift {
         public float weight, spin, bounce;
         /** 0..1: how much it feels the current (Flow time easing it off; 0: calm water, it coasts to a stop) */
         public float ease = 1;
+        /** what it bounces off besides other pieces: the canvas edge, the still walls (Walls) */
+        public boolean keepEdge = true, keepWalls = true;
         /** Motion's carry: the piece is drawn moved by this (null: where it is) */
         public AffineTransform carry;
         /** the bounding radius round its centre */
@@ -284,8 +286,9 @@ public final class AlcDrift {
                     collide(bodies);
                 }
                 for (Body b : bodies) {
-                    if (walls || edge) {
-                        hold(b, walls ? still : null, edge, w, h);
+                    boolean bw = walls && b.keepWalls, be = edge && b.keepEdge;
+                    if (bw || be) {
+                        hold(b, bw ? still : null, be, w, h);
                     }
                 }
             }
