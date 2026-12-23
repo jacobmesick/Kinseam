@@ -1040,3 +1040,27 @@ change waits) queue while the pen is down (run at pen-up from `AlcCanvas.mouseRe
 is on (run in order when let go). Hold button in the brush list header (MIDI "Toolbar/Hold"), Shift+H,
 MCP `hold`. Built-ins come with 2-4 pins. Tests: RecipeCheck, LabMathCheck, LabWindowCheck,
 BrushListCheck, HoldCheck, `tools/tests/pinsvariations.sh`.
+
+## Stroke shading: Metal, Glass and Travel (2026-12-23)
+
+Spec `docs/superpowers/specs/2026-12-23-stroke-shading-design.md`, plan `docs/superpowers/plans/2026-12-23-stroke-shading.md`.
+Recipe keys `Ln.shading = flat|metal|glass`, `Ln.depth` (0..100, 50), `Ln.travel` (0..100, 0), written only
+when used; `AlcShape.setShading(kind, depth, travel)` (copied by clone, Clips' stills as `stillshade=`).
+Only a change of kind bumps `changes` (Glass leaves the main picture); Depth and Travel are read fresh each
+card frame. The card (`AlcGpu.Engine.shade`, after the strokes, before effects): the shaded strokes are drawn
+again (their outlines appended after the quad in the plan's vertex buffer) into an RGBA16F mask (R Metal, G
+Glass, B depth, max-blended; alpha kept for Travel via `writeAlpha`), the glass strokes' paint into an RGBA8
+target, and the Travel strips (`AlcGpuShade.travelTriangles`: x, y, along) into the mask's alpha. The mask is
+blurred 4 px and 14 px (the wide one from the soft one: sparse taps on the hard mask sampled its stair steps
+into a dotted highlight), and `COMPOSE_FS` relights the frame from a copy of it, straight into msFbo: the
+normal comes from the depth-mixed height's gradient, Blinn-Phong (power 8 + 120 x Shine), glass refracts the
+copy (which lacks the glass strokes: `F_GLASS` skips them in drawRange) and adds a rim. Radii and Bend scale
+with the render scale. Along a ribbon: points 0..n/2-1 out, n/2..n-1 back (as `AlcLab.ribbon` builds them),
+each side by its own length. The Stroke light keys live in `AlcGpuFx` (KEYS, presets, MIDI) and
+`shadeFrame()` works with the effects off. `AlcGpuShade.startClock()` keeps frames coming while any stroke is
+shaded (never created inside a brush preview: `AlcClockTimer` binds to `AlcPreviewSandbox.current` and stops
+with it). Timings: 5 timestamp queries a frame, 3 frames in flight; `performance` reports them, and
+`AlcShadeCost` puts them in Brush Cost. The processor, saved pictures and SVG draw Flat. The stroke being drawn
+is drawn by the processor (as without effects), so it shows Flat until the pen lifts. Built-ins Chrome
+Ribbon, Glass Ink, Pulse Lines. Tests: ShadingCheck, StrokeLightCheck, ShadeCheck, ShadeCostCheck,
+LabWindowCheck, RecipeCheck, `tools/tests/shade.sh` (GPU=1 too).
