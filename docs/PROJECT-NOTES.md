@@ -1085,3 +1085,20 @@ the shared work. Built-in Oil Ribbon. Tests: ShadingCheck, StrokeLightCheck, Lab
 ShadeCostCheck, RecipeCheck, `tools/tests/shade.sh` (Depth sets the rim width: 29 px at Depth 90, where the
 blur gave 17; 40 and 100 px ribbons match; thin ribbons fully lit; no crease; oil hues, Film, Film Swirl,
 oil across metal).
+
+## Fluid Pulse (2026-12-23)
+
+Spec `docs/superpowers/specs/2026-12-23-fluid-pulse-design.md`, plan `docs/superpowers/plans/2026-12-23-fluid-pulse.md`.
+Part 1 of 2 (part 2, Driftwood: rigid floating shapes that bump into each other, is still to design).
+Every Brush Lab layer has `pulse` (-100..100) and `reach` (0..800 px), saved only when set. `AlcFluid.setSource`
+takes a target divergence per cell (1/s); `project()` adds h^2 x it to Stam's div (which is -h^2 x divergence),
+after taking each container's (and, with the edge a wall, the open canvas's) mean back out, so a closed space
+neither fills nor drains. `AlcPulse.map` is a stroke layer's zero-sum map on the fluid's grid: open cells in and one
+cell round it breathe out with a total flux of its outline length per px/s; the same is taken back over a 2-cell
+ring Reach px out (chamfer distance) or over all other open cells at Reach 0; wall cells carry nothing.
+BrushLab `pulseSource` sums, each frame, map x Pulse now (wires included) / 100 x `AlcPulse.SPEED` (400 px/s) over
+the strokes on the canvas, caching each map by its shapes' changeCount, the fluid size, Reach and the walls build.
+A wire to Pulse or Reach (`AlcFlowCost.fluidOnly`) doesn't re-lay the stroke, doesn't stop it being a wall, and
+doesn't make Brush Cost call it moving. Brush Cost: `AlcFlowCost.pulseCauses`. Built-ins Kick Speaker (Kick wire
+-0.6 .. 1 so it breathes back in between kicks: a source alone only ever pushes), Black Hole, Drift Ink.
+Tests: FluidPulseCheck, AlcPulseCheck, RecipeCheck, LabWindowCheck, FlowCostCheck, CostProbeCheck, `tools/tests/pulse.sh`.

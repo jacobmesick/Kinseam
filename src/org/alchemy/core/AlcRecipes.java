@@ -170,6 +170,23 @@ public final class AlcRecipes {
                 + "layer = ribbon\nL1.width = 22\nL1.shading = oil\nL1.depth = 50\n"
                 + "wire = L1.depth <- Bass, smooth, 0.6 .. 1.4, live\n"
                 + "pins = L1.width, L1.depth\n");
+        // Pulse: strokes that breathe the canvas fluid on the beat (the ink floating in it moves; they don't)
+        // a filled shape that thumps the ink away on every kick, easing off over a quarter second, and breathes
+        // gently back in between kicks (the wire runs -0.6 .. 1), so the ink is thrown out and drawn back
+        BUILT_IN.put("Kick Speaker", "name = Kick Speaker\npath.smooth = 30\n"
+                + "layer = shape\nL1.style = fill\nL1.pulse = 70\n"
+                + "wire = L1.pulse <- Kick, straight, -0.6 .. 1, live, decay 250\n"
+                + "pins = L1.pulse, L1.reach\n");
+        // a filled shape that pulls the ink in as the bass swells
+        BUILT_IN.put("Black Hole", "name = Black Hole\npath.smooth = 30\n"
+                + "layer = shape\nL1.style = fill\nL1.colour = second\nL1.pulse = -60\n"
+                + "wire = L1.pulse <- Bass, smooth, 0 .. 1.5, live\n"
+                + "pins = L1.pulse, L1.reach\n");
+        // ink that floats in the canvas fluid and never stops: something for the speakers to move
+        BUILT_IN.put("Drift Ink", "name = Drift Ink\npath.smooth = 20\n"
+                + "flow.source = fluid\nflow.walls = both\nflow.strength = 30\nflow.size = 200\nflow.stir = 100\nflow.time = 60\n"
+                + "layer = ribbon\nL1.width = 4\n"
+                + "pins = L1.width, flow.strength\n");
         BUILT_IN.put("Charcoal Shape", "name = Charcoal Shape\npath.smooth = 20\n"
                 + "layer = shape\nL1.style = fill\nL1.colour = along\nL1.texture = charcoal.png\nL1.grain = 80\n"
                 + "pins = L1.grain, path.smooth\n");

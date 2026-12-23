@@ -73,6 +73,14 @@ public final class AlcFluid {
     /** moving walls: each cell's container (0: none), and how many containers */
     private int[] regionCells;
     private int regions;
+    /**
+     * Pulse: the divergence each open cell should have, 1/s (+ fluid flows out of it, - in), by the
+     * fluid's own index; null: none. And each cell's container from the walls (still or moving, for
+     * balancing it; null without walls) and how many.
+     */
+    private float[] src;
+    private int[] srcRegion;
+    private int srcRegions;
     private float[] u, v, u0, v0;
     private final float[] fu, fv, p, div, w;
     private final float width, height;
@@ -180,6 +188,8 @@ public final class AlcFluid {
             solidCells = null;
             faceR = faceL = faceD = faceT = null;
             regionCells = null;
+            srcRegion = null;
+            srcRegions = 0;
             return;
         }
         boolean[] src = w.cells(), dst = new boolean[u.length];
@@ -195,11 +205,14 @@ public final class AlcFluid {
             ft = new float[u.length];
             rc = new int[u.length];
         }
-        int most = 0;
+        int most = 0, all = 0;
+        int[] sr = new int[u.length];
         for (int j = 1; j <= ny; j++) {
             for (int i = 1; i <= nx; i++) {
                 int s = (i - 1) + nx * (j - 1), c = ix(i, j);
                 dst[c] = src[s];
+                sr[c] = wr[s];
+                all = Math.max(all, wr[s]);
                 if (moving) {
                     fr[c] = i < nx ? wx[s] * push : 0;
                     fl[c] = i > 1 ? wx[s - 1] * push : 0;
@@ -217,6 +230,8 @@ public final class AlcFluid {
         faceT = ft;
         regionCells = rc;
         regions = most;
+        srcRegion = sr;
+        srcRegions = all;
         zeroSolid();
     }
 
@@ -251,6 +266,69 @@ public final class AlcFluid {
                 }
                 if (sc[c - sw] && (t != 0 ? true : v[c] < 0)) {
                     v[c] = t;
+                }
+            }
+        }
+    }
+
+    /**
+     * Pulse: perCell is the divergence each cell should have, 1/s (+ the fluid flows out there, -
+     * in), nx * ny by (i - 1) + nx * (j - 1); kept until set again. The pressure solve makes the
+     * flow spread from it. Water can't be squeezed: in a container, or the whole canvas when its
+     * edge is a wall, what the map adds up to is taken back evenly across it. Wall cells carry
+     * nothing. null, or a map of another size, clears it.
+     */
+    public void setSource(float[] perCell) {
+        if (perCell == null || perCell.length != nx * ny) {
+            src = null;
+            return;
+        }
+        float[] s = new float[u.length];
+        boolean any = false;
+        for (int j = 1; j <= ny; j++) {
+            for (int i = 1; i <= nx; i++) {
+                float q = perCell[(i - 1) + nx * (j - 1)];
+                s[ix(i, j)] = q;
+                any |= q != 0;
+            }
+        }
+        src = any ? s : null;
+    }
+
+    /** a Pulse source is set */
+    public boolean hasSource() {
+        return src != null;
+    }
+
+    /** the source in Stam's units (div is -h^2 x divergence), balanced in each container that can't drain */
+    private void addSource(boolean[] sc, float h) {
+        float[] s = src;
+        if (s == null) {
+            return;
+        }
+        int[] rc = srcRegion;
+        int n = (rc == null ? 0 : srcRegions) + 1;
+        double[] sum = new double[n];
+        int[] count = new int[n];
+        for (int j = 1; j <= ny; j++) {
+            for (int i = 1; i <= nx; i++) {
+                int c = ix(i, j);
+                if (sc == null || !sc[c]) {
+                    int r = rc == null ? 0 : rc[c];
+                    sum[r] += s[c];
+                    count[r]++;
+                }
+            }
+        }
+        for (int r = 0; r < n; r++) {
+            sum[r] = count[r] == 0 || (r == 0 && !edge) ? 0 : sum[r] / count[r];
+        }
+        float k = h * h;
+        for (int j = 1; j <= ny; j++) {
+            for (int i = 1; i <= nx; i++) {
+                int c = ix(i, j);
+                if (sc == null || !sc[c]) {
+                    div[c] += k * (float) (s[c] - sum[rc == null ? 0 : rc[c]]);
                 }
             }
         }
@@ -392,6 +470,7 @@ public final class AlcFluid {
                 div[c] = -0.5f * h * (ur - ul + vd - vt);
             }
         }
+        addSource(sc, h);
         bound(0, div);
         boundP(p);
         balance(sc);

@@ -577,8 +577,8 @@ public final class AlcWalls {
         return region;
     }
 
-    /** cell (i, j)'s wall, for the canvas fluid (same grid) */
-    boolean[] cells() {
+    /** cell (i, j)'s wall, i + nx * j, for the canvas fluid and Pulse (same grid; do not change it) */
+    public boolean[] cells() {
         return solid;
     }
 }
