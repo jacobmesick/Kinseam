@@ -23,9 +23,16 @@ package org.alchemy.core;
  */
 public final class AlcFlow {
 
-    public static final String[] SOURCES = {"off", "turbulence", "whirlpool", "rise", "fluid"};
+    public static final String[] SOURCES = {"off", "turbulence", "whirlpool", "rise", "fluid", "driftwood"};
     /** FLUID: the canvas fluid (AlcFluid), shared by the whole canvas, which the pen stirs */
     public static final int OFF = 0, TURBULENCE = 1, WHIRLPOOL = 2, RISE = 3, FLUID = 4;
+    /** DRIFT: Driftwood, the stroke floats in the canvas fluid as one solid piece (AlcDrift) */
+    public static final int DRIFT = 5;
+
+    /** the source floats in the shared canvas fluid (Canvas fluid, Driftwood) */
+    public static boolean fluid(int source) {
+        return source == FLUID || source == DRIFT;
+    }
     /** Walls: none, or the edge of the canvas (drawn shapes come later) */
     public static final String[] WALLS = {"off", "edge", "shapes", "both"};
     /** one step of the flow, in ms */
@@ -190,7 +197,7 @@ public final class AlcFlow {
             double dir = ((p.seed >>> 3) & 1) == 0 ? 1 : -1;
             out[0] = (float) (-ry / r * speed * dir);
             out[1] = (float) (rx / r * speed * dir);
-        } else if (p.source == FLUID) {
+        } else if (fluid(p.source)) {
             if (p.fluid != null) {
                 p.fluid.sample(x, y, out);
             }
@@ -262,7 +269,7 @@ public final class AlcFlow {
             int oct = p.source == TURBULENCE || p.source == RISE ? Math.max(1, Math.min(4, Math.round(p.detail))) : 1;
             // the canvas fluid stretches strokes into long threads, so it is read at every point (a cheap
             // lookup): read sparsely, a stretched stretch between two readings goes straight
-            float spacing = p.source == FLUID ? 0 : Math.max(2, Math.max(4, p.size) / (1 << (oct - 1)) / 8f);
+            float spacing = fluid(p.source) ? 0 : Math.max(2, Math.max(4, p.size) / (1 << (oct - 1)) / 8f);
             java.util.List<Integer> s = new java.util.ArrayList<Integer>();
             float next = 0;
             for (int i = 0; i < n; i++) {
@@ -336,7 +343,7 @@ public final class AlcFlow {
         float dt = (float) (STEP_MS / 1000);
         float limit = Math.max(4, p.size) * 1.5f;
         // the canvas fluid held in by the canvas edge needs no limit: the walls hold it
-        boolean wander = !(p.source == FLUID && p.edge);
+        boolean wander = !(fluid(p.source) && p.edge);
         boolean walls = p.walls != null && !p.walls.empty();
         float half = walls ? p.walls.cell * 0.5f : 0;
         float[] nrm = new float[2], pt = new float[2], wv = new float[2];
@@ -364,7 +371,7 @@ public final class AlcFlow {
             }
             for (int j = 0; j < m; j++) {
                 int i = s.samples[j];
-                if (cy.to != null && p.source == FLUID) {
+                if (cy.to != null && fluid(p.source)) {
                     // the canvas fluid is where the stroke is drawn
                     cy.drawn(s.bx[i] + s.dx[i], s.by[i] + s.dy[i], pt);
                     velocity(p, pt[0], pt[1], t, v);

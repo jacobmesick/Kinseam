@@ -1128,7 +1128,7 @@ public final class AlcBrushLabWindow extends JDialog {
         return "Flow: " + FLOW_NAMES[i];
     }
 
-    private static final String[] FLOW_NAMES = {"Off", "Turbulence", "Whirlpool", "Rise", "Canvas fluid"};
+    private static final String[] FLOW_NAMES = {"Off", "Turbulence", "Whirlpool", "Rise", "Canvas fluid", "Driftwood"};
     private static final String[] WALL_NAMES = {"Off", "Canvas edge", "Shapes", "Edge and shapes"};
 
     /** the layer in a list row, or -1 for the Path */
@@ -1775,7 +1775,8 @@ public final class AlcBrushLabWindow extends JDialog {
         source.setSelectedIndex(Math.max(0, AlcRecipe.indexOf(AlcFlow.SOURCES, w.flowSource)));
         source.setToolTipText("Turbulence: swirls that never bunch up. Whirlpool: a spinning eddy round the stroke. "
                 + "Rise: lifts like smoke. Canvas fluid: one fluid shared by the whole canvas; your pen stirs it, and strokes "
-                + "already drawn swirl in the wake of new ones. Every layer flows with it (its Follow says how much)");
+                + "already drawn swirl in the wake of new ones. Driftwood: the stroke floats in the canvas fluid as one solid piece - "
+                + "carried and turned, never bent - that the ink flows round and other pieces bump into. Every layer flows with it (its Follow says how much)");
         source.addActionListener(new ActionListener() {
 
             public void actionPerformed(ActionEvent e) {
@@ -1811,27 +1812,40 @@ public final class AlcBrushLabWindow extends JDialog {
             }
         });
         labelled("Walls", walls);
-        setting("flow.strength");
-        setting("flow.size");
+        boolean drift = src == AlcFlow.DRIFT;
+        if (drift) {
+            // a solid piece: it doesn't swirl itself, the fluid carries it
+            setting("flow.weight");
+            setting("flow.spin");
+        } else {
+            setting("flow.strength");
+            setting("flow.size");
+        }
         if (src == AlcFlow.TURBULENCE || src == AlcFlow.RISE) {
             setting("flow.detail");
         }
-        if (src != AlcFlow.WHIRLPOOL) {
+        if (src != AlcFlow.WHIRLPOOL && !drift) {
             setting("flow.change");
         }
-        if (src == AlcFlow.FLUID) {
+        if (AlcFlow.fluid(src)) {
             setting("flow.curl");
             setting("flow.thickness");
             setting("flow.stir");
         }
         setting("flow.time");
         setting("flow.easeout");
-        if (!"off".equals(w.walls)) {
+        if (drift) {
+            // pieces always bump each other; Push: how hard a floating piece shoves the water
             setting("flow.bounce");
-            setting("flow.gap");
-        }
-        if ("shapes".equals(w.walls) || "both".equals(w.walls)) {
             setting("flow.push");
+        } else {
+            if (!"off".equals(w.walls)) {
+                setting("flow.bounce");
+                setting("flow.gap");
+            }
+            if ("shapes".equals(w.walls) || "both".equals(w.walls)) {
+                setting("flow.push");
+            }
         }
     }
 

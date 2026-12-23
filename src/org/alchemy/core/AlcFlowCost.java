@@ -121,7 +121,7 @@ public final class AlcFlowCost {
             warm = true;
             for (int s = 1; s < AlcFlow.SOURCES.length; s++) {
                 AlcFlow.Params wp = params(r, s);
-                wp.fluid = s == AlcFlow.FLUID ? new AlcFluid(W, H, AlcFluid.CELLS[AlcFluid.COARSE]) : null;
+                wp.fluid = AlcFlow.fluid(s) ? new AlcFluid(W, H, AlcFluid.CELLS[AlcFluid.COARSE]) : null;
                 AlcFlow.State ws = new AlcFlow.State(xs, ys, points, wp);
                 for (int k = 1; k <= 1200; k++) {
                     if (wp.fluid != null) {

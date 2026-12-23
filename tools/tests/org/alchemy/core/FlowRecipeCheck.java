@@ -81,6 +81,14 @@ public class FlowRecipeCheck {
                 "defaults: Curl 40, Thickness 20, Stir 100");
         need(fl0.isSetting("flow.stir") && AlcRecipe.range("flow.curl") != null, "they are settings with ranges (so they can be wired)");
 
+        // Driftwood (part of the canvas fluid): a solid piece that floats
+        AlcRecipe dw = AlcRecipe.parse("name = Log\nflow.source = driftwood\nflow.weight = 70\nflow.spin = 140\nlayer = ribbon\n");
+        need("driftwood".equals(dw.flowSource), "flow.source = driftwood reads: " + dw.flowSource);
+        need(dw.get("flow.weight") == 70 && dw.get("flow.spin") == 100, "Weight reads, Spin is clamped to 100: " + dw.get("flow.spin"));
+        need(AlcRecipe.parse(dw.write()).write().equals(dw.write()) && dw.write().contains("flow.weight = 70"), "Weight and Spin round-trip");
+        AlcRecipe dw0 = AlcRecipe.parse("name = X\nflow.source = driftwood\nlayer = dots\n");
+        need(dw0.get("flow.weight") == 40 && dw0.get("flow.spin") == 50 && dw0.isSetting("flow.weight"), "defaults: Weight 40, Spin 50, wireable");
+        need(AlcFlow.fluid(AlcFlow.DRIFT) && AlcFlow.fluid(AlcFlow.FLUID) && !AlcFlow.fluid(AlcFlow.RISE), "Driftwood floats in the canvas fluid");
         System.out.println(fails == 0 ? "FLOWRECIPE OK" : "FLOWRECIPE FAILED " + fails);
         System.exit(fails == 0 ? 0 : 1);
     }
