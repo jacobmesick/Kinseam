@@ -1792,6 +1792,10 @@ public final class AlcBrushLabWindow extends JDialog {
         setting("flow.easeout");
         if (!"off".equals(w.walls)) {
             setting("flow.bounce");
+            setting("flow.gap");
+        }
+        if ("shapes".equals(w.walls) || "both".equals(w.walls)) {
+            setting("flow.push");
         }
     }
 

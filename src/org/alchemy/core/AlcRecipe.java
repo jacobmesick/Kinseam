@@ -44,7 +44,7 @@ public final class AlcRecipe {
     public static final String[] SHAPES = {"straight", "ease in", "ease out", "smooth", "step", "invert"};
     static final String[] PATH_KEYS = {"smooth", "jitter", "wave", "wavelength", "taper"};
     /** Flow (after the pen lifts the stroke drifts, see AlcFlow): its numbers, as flow.strength and so on */
-    public static final String[] FLOW_KEYS = {"strength", "size", "detail", "change", "time", "easeout", "bounce", "curl", "thickness", "stir"};
+    public static final String[] FLOW_KEYS = {"strength", "size", "detail", "change", "time", "easeout", "bounce", "curl", "thickness", "stir", "push", "gap"};
 
     /** A setting's limits and words */
     public static final class Range {
@@ -112,6 +112,10 @@ public final class AlcRecipe {
         r("flow.thickness", 0, 100, 20, "Thickness", "Canvas fluid: thin like smoke (0, coasts for a long time) .. thick like honey (100, slows and stops quickly)");
         r("flow.stir", 0, 200, 100, "Stir", "Canvas fluid: how hard your pen pushes the fluid while you draw, in percent. 0 draws without stirring");
         r("flow.bounce", 0, 100, 30, "Bounce", "At a wall (the canvas edge): 0 slides along it, 100 bounces straight back off it");
+        r("flow.push", 0, 200, 100, "Push", "Walls: Shapes - how hard moving walls (shapes Motion carries, or Live wires pulse) push the "
+                + "fluid and the stroke, in percent. 0: moving shapes aren't walls, as before");
+        r("flow.gap", -20, 100, 0, "Gap", "How far the ink keeps from walls and the canvas edge, px, from the ink's outer edge: "
+                + "0 just touches, more keeps it further in, below 0 lets it overlap");
     }
 
     private static void r(String key, float min, float max, float def, String label, String tip) {
