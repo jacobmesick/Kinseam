@@ -1128,7 +1128,7 @@ public final class AlcBrushLabWindow extends JDialog {
         return "Flow: " + FLOW_NAMES[i];
     }
 
-    private static final String[] FLOW_NAMES = {"Off", "Turbulence", "Whirlpool", "Rise", "Canvas fluid", "Driftwood"};
+    private static final String[] FLOW_NAMES = {"Off", "Turbulence", "Whirlpool", "Rise", "Canvas fluid", "Driftwood", "Flag"};
     private static final String[] WALL_NAMES = {"Off", "Canvas edge", "Shapes", "Edge and shapes"};
 
     /** the layer in a list row, or -1 for the Path */
@@ -1776,7 +1776,7 @@ public final class AlcBrushLabWindow extends JDialog {
         source.setToolTipText("Turbulence: swirls that never bunch up. Whirlpool: a spinning eddy round the stroke. "
                 + "Rise: lifts like smoke. Canvas fluid: one fluid shared by the whole canvas; your pen stirs it, and strokes "
                 + "already drawn swirl in the wake of new ones. Driftwood: the stroke floats in the canvas fluid as one solid piece - "
-                + "carried and turned, never bent - that the ink flows round and other pieces bump into. Every layer flows with it (its Follow says how much)");
+                + "carried and turned, never bent - that the ink flows round and other pieces bump into. Flag: held at one end, the stroke bends and waves in its own wind and the canvas fluid, keeping its length. Every layer flows with it (its Follow says how much)");
         source.addActionListener(new ActionListener() {
 
             public void actionPerformed(ActionEvent e) {
@@ -1813,6 +1813,10 @@ public final class AlcBrushLabWindow extends JDialog {
         });
         labelled("Walls", walls);
         boolean drift = src == AlcFlow.DRIFT;
+        if (src == AlcFlow.FLAG) {
+            showFlag();
+            return;
+        }
         if (drift) {
             // a solid piece: it doesn't swirl itself, the fluid carries it
             setting("flow.weight");
@@ -1848,6 +1852,38 @@ public final class AlcBrushLabWindow extends JDialog {
             }
         }
     }
+
+    /** Flag: which end is held, its own wind, how it bends; the canvas fluid it sits in; how long it waves */
+    private void showFlag() {
+        final JComboBox pin = new JComboBox(PIN_NAMES);
+        pin.setSelectedIndex(Math.max(0, AlcRecipe.indexOf(AlcFlag.PINS, w.pin)));
+        pin.setToolTipText("Start: held where you started the stroke, the rest waves. End: held where you lifted the pen. "
+                + "Both ends: held at both, it swings and bows between them like a rope or a banner");
+        pin.addActionListener(new ActionListener() {
+
+            public void actionPerformed(ActionEvent e) {
+                if (quiet) {
+                    return;
+                }
+                w.pin = AlcFlag.PINS[Math.max(0, pin.getSelectedIndex())];
+                changed();
+            }
+        });
+        labelled("Pinned at", pin);
+        setting("flow.wind");
+        setting("flow.angle");
+        setting("flow.flutter");
+        setting("flow.stiffness");
+        setting("flow.droop");
+        setting("flow.weight");
+        setting("flow.curl");
+        setting("flow.thickness");
+        setting("flow.stir");
+        setting("flow.time");
+        setting("flow.easeout");
+    }
+
+    private static final String[] PIN_NAMES = {"Start", "End", "Both ends"};
 
     private void heading(String text) {
         JLabel h = new JLabel(text);

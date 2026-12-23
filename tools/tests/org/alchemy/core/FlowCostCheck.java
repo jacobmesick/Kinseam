@@ -120,6 +120,16 @@ public class FlowCostCheck {
         need(fw != null && fw.ms > 0 && fw.fix.contains("Coarse"), "floating pieces rebuild the wall map every frame, named with Walls: Canvas edge too");
         need(AlcFlowCost.msPerFrame(log, n) > AlcFlowCost.fluidMs(AlcFluid.across()), "its ms a frame counts the fluid and the piece");
         need(AlcFlowCost.driftMs(400) > AlcFlowCost.driftMs(100), "a longer piece (more particles) costs more");
+        // Flag: its chain's work, and the shared fluid it sits in
+        AlcRecipe fgR = r("flow.source = flag\nflow.walls = edge\nflow.time = 60\n");
+        List<AlcCostProbe.Part> fgc = AlcFlowCost.causes(fgR, n);
+        AlcCostProbe.Part chain = find(fgc, "Flag:");
+        need(chain != null && chain.ms > 0 && chain.fix.contains("Flow time"), "Flag names its chain's ms a frame, fix Flow time: " + (chain == null ? null : chain.fix));
+        need(find(fgc, "Flow (") == null && find(fgc, "Canvas fluid") != null, "a flag isn't a point flow, and sits in the canvas fluid");
+        need(AlcFlowCost.strokeMs(fgR, n) == AlcFlowCost.flagMs(n) && AlcFlowCost.msPerFrame(fgR, n) > AlcFlowCost.fluidMs(AlcFluid.across()),
+                "its ms a frame counts the fluid and the chain");
+        need(AlcFlowCost.flagMs(n) < AlcFlowCost.driftMs(n), "a flag is cheaper than a Driftwood piece of the same stroke: "
+                + AlcFlowCost.flagMs(n) + " < " + AlcFlowCost.driftMs(n));
         System.out.println(fails == 0 ? "FLOWCOST OK" : "FLOWCOST FAILED " + fails);
         System.exit(fails == 0 ? 0 : 1);
     }

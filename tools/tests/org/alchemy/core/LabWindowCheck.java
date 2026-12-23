@@ -292,6 +292,15 @@ public class LabWindowCheck {
                 && w.hasSlider("flow.curl") && !w.hasSlider("flow.size") && !w.hasSlider("flow.detail"),
                 "Driftwood shows Weight, Spin and the fluid's settings (no Swirl size, no Detail)");
         need(w.rows().contains("Flow: Driftwood"), "its row says Flow: Driftwood");
+        need(!w.hasSlider("flow.wind"), "Wind only shows for Flag");
+        w.choose("Source", "Flag");
+        need("flag".equals(w.working().flowSource) && w.hasSlider("flow.wind") && w.hasSlider("flow.angle") && w.hasSlider("flow.flutter")
+                && w.hasSlider("flow.stiffness") && w.hasSlider("flow.droop") && w.hasSlider("flow.weight") && w.hasSlider("flow.stir")
+                && w.hasSlider("flow.time") && !w.hasSlider("flow.strength") && !w.hasSlider("flow.spin") && !w.hasSlider("flow.gap"),
+                "Flag shows Wind, Wind angle, Flutter, Stiffness, Droop, Weight and the fluid's settings (no Strength, Spin, Gap)");
+        w.choose("Pinned at", "Both ends");
+        need("both".equals(w.working().pin), "Pinned at: Both ends sets the pin");
+        need(w.rows().contains("Flow: Flag"), "its row says Flow: Flag");
         w.choose("Source", "Canvas fluid");
         w.selectItem("Layer 1");
         need(w.hasSlider("L1.follow"), "each layer has Follow");

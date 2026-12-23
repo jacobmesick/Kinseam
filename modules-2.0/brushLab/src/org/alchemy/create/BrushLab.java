@@ -133,6 +133,8 @@ public class BrushLab extends AlcModule implements AlcConstants {
         boolean flowDirty;
         /** Driftwood: the solid piece it floats as (made from its outline once it is laid out) */
         AlcDrift.Body drift;
+        /** Flag: the chain it waves as (made when the flow first steps) */
+        AlcFlag flag;
         float[] xs = new float[64], ys = new float[64], ps = new float[64], sp = new float[64], tilt = new float[64], ts = new float[64];
         int n;
         float speed;
@@ -1062,6 +1064,11 @@ public class BrushLab extends AlcModule implements AlcConstants {
         return s.flowParams != null && s.flowParams.source == AlcFlow.DRIFT;
     }
 
+    /** a Flag stroke */
+    private static boolean flags(Stroke s) {
+        return s.flowParams != null && s.flowParams.source == AlcFlow.FLAG;
+    }
+
     /** a Driftwood stroke still floating */
     private boolean floating(Stroke s) {
         return s != drawing && drifts(s) && s.flow != null && !s.flow.done;
@@ -1294,12 +1301,16 @@ public class BrushLab extends AlcModule implements AlcConstants {
         while (fluidMs + AlcFluid.STEP_MS <= now) {
             fluidMs += AlcFluid.STEP_MS;
             for (Stroke s : fs) {
-                if (s.drift == null && !drifts(s)) {
+                if (s.drift == null && !drifts(s) && !flags(s)) {
                     AlcFlow.gust(s.flow, s.flowParams, f, fluidMs - s.liftedAt);
                 }
             }
             f.step();
             for (Stroke s : fs) {
+                if (flags(s)) {
+                    stepFlag(s, f, now);
+                    continue;
+                }
                 if (drifts(s)) {
                     continue;
                 }
@@ -1332,6 +1343,58 @@ public class BrushLab extends AlcModule implements AlcConstants {
             double ms = (System.nanoTime() - t0) / 1e6;
             AlcFluid.frameMs = AlcFluid.frameMs <= 0 ? ms : AlcFluid.frameMs * 0.9 + ms * 0.1;
         }
+    }
+
+    /**
+     * Flag: one step of the chain in its own wind and the canvas fluid; its settings are read every
+     * step (Live wires move it); the stroke's points take the chain's moves, so the Flow layout draws it.
+     */
+    private void stepFlag(Stroke s, final AlcFluid f, long now) {
+        if (s.flow.done) {
+            return;
+        }
+        if (s.flag == null) {
+            s.flag = AlcFlag.make(s.xs, s.ys, s.n, Math.max(0, AlcRecipe.indexOf(AlcFlag.PINS, s.recipe.pin)), s.seed);
+            if (s.flag == null) {
+                s.flow.done = true;   // a dot: nothing to wave
+                return;
+            }
+        }
+        int m = s.n / 2;
+        AlcFlag g = s.flag;
+        g.wind = s.value("flow.wind", m, 0, 0.5f, now);
+        g.angle = s.value("flow.angle", m, 0, 0.5f, now);
+        g.flutter = s.value("flow.flutter", m, 0, 0.5f, now);
+        g.stiffness = s.value("flow.stiffness", m, 0, 0.5f, now);
+        g.droop = s.value("flow.droop", m, 0, 0.5f, now);
+        g.weight = s.value("flow.weight", m, 0, 0.5f, now);
+        g.keepEdge = s.flowParams.edge;
+        g.ease = AlcFlow.ease((fluidMs - s.liftedAt) / 1000, s.flowParams.flowTime, s.flowParams.easeOut);
+        g.step(flagAir(f), f.width(), f.height(), (float) (AlcFluid.STEP_MS / 1000));
+        if (g.moved()) {
+            g.offsets(s.flow.dx, s.flow.dy);
+            s.flowDirty = true;
+        }
+        if (g.ease <= 0 && g.speed() < 1) {
+            s.flow.done = true;   // the wind has eased out and it has settled
+        }
+    }
+
+    private AlcFluid airOf;
+    private AlcFlag.Air air;
+
+    /** the canvas fluid as a flag's air (one object, made once per fluid) */
+    private AlcFlag.Air flagAir(final AlcFluid f) {
+        if (air == null || airOf != f) {
+            airOf = f;
+            air = new AlcFlag.Air() {
+
+                public void velocity(float x, float y, float[] out) {
+                    f.sample(x, y, out);
+                }
+            };
+        }
+        return air;
     }
 
     private void startFlow(Stroke s) {

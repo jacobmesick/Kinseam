@@ -23,15 +23,17 @@ package org.alchemy.core;
  */
 public final class AlcFlow {
 
-    public static final String[] SOURCES = {"off", "turbulence", "whirlpool", "rise", "fluid", "driftwood"};
+    public static final String[] SOURCES = {"off", "turbulence", "whirlpool", "rise", "fluid", "driftwood", "flag"};
     /** FLUID: the canvas fluid (AlcFluid), shared by the whole canvas, which the pen stirs */
     public static final int OFF = 0, TURBULENCE = 1, WHIRLPOOL = 2, RISE = 3, FLUID = 4;
     /** DRIFT: Driftwood, the stroke floats in the canvas fluid as one solid piece (AlcDrift) */
     public static final int DRIFT = 5;
+    /** Flag: held at one end (or both), the stroke bends and waves in its own wind and the canvas fluid (AlcFlag) */
+    public static final int FLAG = 6;
 
     /** the source floats in the shared canvas fluid (Canvas fluid, Driftwood) */
     public static boolean fluid(int source) {
-        return source == FLUID || source == DRIFT;
+        return source == FLUID || source == DRIFT || source == FLAG;
     }
     /** Walls: none, or the edge of the canvas (drawn shapes come later) */
     public static final String[] WALLS = {"off", "edge", "shapes", "both"};

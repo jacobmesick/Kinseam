@@ -46,7 +46,7 @@ public final class AlcRecipe {
     public static final String[] SHAPES = {"straight", "ease in", "ease out", "smooth", "step", "invert"};
     static final String[] PATH_KEYS = {"smooth", "jitter", "wave", "wavelength", "taper"};
     /** Flow (after the pen lifts the stroke drifts, see AlcFlow): its numbers, as flow.strength and so on */
-    public static final String[] FLOW_KEYS = {"strength", "size", "detail", "change", "time", "easeout", "bounce", "curl", "thickness", "stir", "push", "gap", "weight", "spin"};
+    public static final String[] FLOW_KEYS = {"strength", "size", "detail", "change", "time", "easeout", "bounce", "curl", "thickness", "stir", "push", "gap", "weight", "spin", "wind", "angle", "flutter", "stiffness", "droop"};
 
     /** A setting's limits and words */
     public static final class Range {
@@ -126,6 +126,11 @@ public final class AlcRecipe {
                 + "fluid and the stroke, in percent. 0: moving shapes aren't walls, as before");
         r("flow.weight", 0, 100, 40, "Weight", "Driftwood: light pieces (0) follow the current at once, heavy logs (100) are slow to get going and coast on");
         r("flow.spin", 0, 100, 50, "Spin", "Driftwood: how much the fluid's swirls turn the piece. 0 never turns, 100 turns with every eddy");
+        r("flow.wind", 0, 400, 120, "Wind", "Flag: the flag's own wind, in pixels a second. Wire it to Bass and it snaps out on every kick");
+        r("flow.angle", -180, 180, 0, "Wind angle", "Flag: which way the wind blows, in degrees: 0 along the line away from where it's pinned, 90 turned clockwise");
+        r("flow.flutter", 0, 100, 40, "Flutter", "Flag: the quick ripple that runs down it from the pin to the free end. 0 none, 100 snapping in a gale");
+        r("flow.stiffness", 0, 100, 30, "Stiffness", "Flag: 0 silk (bends anywhere, small ripples) .. 100 a sail (keeps the bend you drew, long slow waves)");
+        r("flow.droop", 0, 100, 20, "Droop", "Flag: how much it hangs down when the wind drops. 0 floats where it is");
         r("flow.gap", -20, 100, 0, "Gap", "How far the ink keeps from walls and the canvas edge, px, from the ink's outer edge: "
                 + "0 just touches, more keeps it further in, below 0 lets it overlap");
     }
@@ -265,6 +270,8 @@ public final class AlcRecipe {
     public String fill = "";
     /** Flow: one of AlcFlow.SOURCES, and the walls it keeps to (one of AlcFlow.WALLS) */
     public String flowSource = "off", walls = "edge";
+    /** Flag: which end is held (one of AlcFlag.PINS) */
+    public String pin = "start";
     public Layer[] layers = {new Layer("ribbon")};
     final Map<String, Float> path = new LinkedHashMap<String, Float>();
     public final List<Wire> wires = new ArrayList<Wire>();
@@ -435,7 +442,7 @@ public final class AlcRecipe {
         if (key.equals("fill")) {
             String f = value.trim().toLowerCase(Locale.ROOT);
             fill = indexOf(FILLS, f) >= 0 ? f : "";
-        } else if (key.equals("flow.source") || key.equals("flow.walls")) {
+        } else if (key.equals("flow.source") || key.equals("flow.walls") || key.equals("flow.pin")) {
             flowChoice(key, value);
         } else if (key.equals("pins")) {
             setPins(list(value));
@@ -483,6 +490,7 @@ public final class AlcRecipe {
         }
         m.put("flow.source", flowSource);
         m.put("flow.walls", walls);
+        m.put("flow.pin", pin);
         for (String k : FLOW_KEYS) {
             m.put("flow." + k, num(get("flow." + k)));
         }
@@ -655,6 +663,8 @@ public final class AlcRecipe {
         String v = value.trim().toLowerCase(Locale.ROOT);
         if (key.equals("flow.source")) {
             flowSource = indexOf(AlcFlow.SOURCES, v) >= 0 ? v : "off";
+        } else if (key.equals("flow.pin")) {
+            pin = indexOf(AlcFlag.PINS, v) >= 0 ? v : "start";
         } else {
             walls = indexOf(AlcFlow.WALLS, v) >= 0 ? v : "edge";
         }
@@ -662,7 +672,7 @@ public final class AlcRecipe {
 
     /** the file says nothing of Flow unless something about it is set (older brushes read and write as before) */
     private boolean hasFlowLines() {
-        if (!"off".equals(flowSource) || !"edge".equals(walls)) {
+        if (!"off".equals(flowSource) || !"edge".equals(walls) || !"start".equals(pin)) {
             return true;
         }
         for (String k : FLOW_KEYS) {
@@ -679,6 +689,7 @@ public final class AlcRecipe {
         r.fill = fill;
         r.flowSource = flowSource;
         r.walls = walls;
+        r.pin = pin;
         r.layers = new Layer[layers.length];
         for (int i = 0; i < layers.length; i++) {
             r.layers[i] = layers[i].copy();
@@ -923,6 +934,7 @@ public final class AlcRecipe {
         if (hasFlowLines()) {
             b.append("flow.source = ").append(flowSource).append('\n');
             b.append("flow.walls = ").append(walls).append('\n');
+            b.append("flow.pin = ").append(pin).append('\n');
             for (String k : FLOW_KEYS) {
                 b.append("flow.").append(k).append(" = ").append(num(get("flow." + k))).append('\n');
             }
@@ -1068,7 +1080,7 @@ public final class AlcRecipe {
             } else if (key.equals("fill")) {
                 String f = value.toLowerCase(Locale.ROOT);
                 r.fill = indexOf(FILLS, f) >= 0 ? f : "";
-            } else if (key.equals("flow.source") || key.equals("flow.walls")) {
+            } else if (key.equals("flow.source") || key.equals("flow.walls") || key.equals("flow.pin")) {
                 r.flowChoice(key, value);
             } else if (key.equals("layer")) {
                 if (layers.size() < MAX_LAYERS) {
