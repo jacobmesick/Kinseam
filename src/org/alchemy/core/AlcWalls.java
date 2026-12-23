@@ -122,15 +122,49 @@ public final class AlcWalls {
         g.setColor(Color.WHITE);
     }
 
+    /**
+     * Start afresh on top of the still part: false when it is kept from the last build (the same
+     * sig: nothing still changed), so only what moves is drawn on top; true when it must be drawn
+     * again, then keepBase().
+     */
+    public boolean beginOver(long sig) {
+        begin();
+        if (basePx != null && sig == baseSig) {
+            byte[] px = ((java.awt.image.DataBufferByte) img.getRaster().getDataBuffer()).getData();
+            System.arraycopy(basePx, 0, px, 0, Math.min(px.length, basePx.length));
+            return false;
+        }
+        baseSig = sig;
+        basePx = null;
+        return true;
+    }
+
+    /** what is drawn so far is the still part, kept for the next beginOver */
+    public void keepBase() {
+        if (img != null) {
+            basePx = ((java.awt.image.DataBufferByte) img.getRaster().getDataBuffer()).getData().clone();
+        }
+    }
+
+    private byte[] basePx;
+    private long baseSig;
+
     /** a solid wall: the shape's inside (a sliver thinner than a cell still counts) */
     public void fill(Shape s) {
+        if (g == null || s == null) {
+            return;
+        }
+        fill(s, halfWidth(s));
+    }
+
+    /** a solid wall whose half thickness is known (a moving piece's: the same wherever it goes) */
+    public void fill(Shape s, float half) {
         if (g == null || s == null) {
             return;
         }
         g.fill(s);
         // a thin filled shape (a ribbon stroke: its area is small for its outline) can be thinner than a
         // cell, and the grid would miss it: it is a wall line along itself instead, so it can't leak
-        float half = halfWidth(s);
         if (half < cell * 0.75f) {
             g.setStroke(new BasicStroke(cell * 1.5f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
             g.draw(s);
@@ -138,7 +172,7 @@ public final class AlcWalls {
     }
 
     /** about half the shape's thickness: its area over its outline's length (a band w wide: w / 2) */
-    private static float halfWidth(Shape s) {
+    static float halfWidth(Shape s) {
         // the signed area of all its outlines together (a hole counts against the shape round it)
         double area = 0, len = 0, sx = 0, sy = 0, px = 0, py = 0;
         double[] c = new double[6];

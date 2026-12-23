@@ -954,17 +954,31 @@ public class BrushLab extends AlcModule implements AlcConstants {
             }
         }
         java.util.IdentityHashMap<AlcShape, Boolean> pieces = new java.util.IdentityHashMap<AlcShape, Boolean>();
+        // a floating piece is one wall: its outline (the one it bumps with), moved with it; one with
+        // mirrored copies (Symmetry) keeps its layers
+        List<Stroke> outlined = new ArrayList<Stroke>();
+        java.util.IdentityHashMap<AlcShape, Boolean> byOutline = new java.util.IdentityHashMap<AlcShape, Boolean>();
         for (Stroke s : live) {
             if (floating(s)) {
+                boolean one = s.drift != null && s.drift.outline() != null;
+                for (AlcShape a : s.shapes) {
+                    one &= a == null || a.wallPaths().size() <= 1;
+                }
+                if (one) {
+                    outlined.add(s);
+                }
                 for (AlcShape a : s.shapes) {
                     if (a != null) {
                         pieces.put(a, Boolean.TRUE);
+                        if (one) {
+                            byOutline.put(a, Boolean.TRUE);
+                        }
                     }
                 }
             }
         }
-        List<AlcShape> ws = new ArrayList<AlcShape>(), still = new ArrayList<AlcShape>();
-        long sig = 1469598103934665603L, stillSig = sig;
+        List<AlcShape> ws = new ArrayList<AlcShape>(), still = new ArrayList<AlcShape>(), base = new ArrayList<AlcShape>();
+        long sig = 1469598103934665603L, stillSig = sig, baseSig = sig;
         for (List<AlcShape> list : java.util.Arrays.asList(canvas.shapes, canvas.createShapes)) {
             for (AlcShape a : list) {
                 boolean piece = a != null && pieces.containsKey(a);
@@ -975,7 +989,13 @@ public class BrushLab extends AlcModule implements AlcConstants {
                     one = (one ^ a.changeCount()) * 1099511628211L;
                     one = (one ^ System.identityHashCode(a.getCarry())) * 1099511628211L;
                     if (piece || shapesWanted) {
-                        ws.add(a);
+                        if (!byOutline.containsKey(a)) {
+                            ws.add(a);
+                        }
+                        if (!piece) {
+                            base.add(a);   // the still part of the map: kept between builds
+                            baseSig = (baseSig ^ one) * 1099511628211L;
+                        }
                         sig = (sig ^ one) * 1099511628211L;
                     }
                     if (!piece && stillWanted) {
@@ -987,7 +1007,8 @@ public class BrushLab extends AlcModule implements AlcConstants {
         }
         int w = canvas.getWidth(), h = canvas.getHeight(), across = AlcFluid.across();
         updateStill(stillWanted ? still : null, (((stillSig * 31 + still.size()) * 31 + w) * 31 + h) * 31 + across, w, h, across);
-        sig = (((sig * 31 + ws.size()) * 31 + w) * 31 + h) * 31 + across;
+        sig = ((((sig * 31 + ws.size()) * 31 + outlined.size()) * 31 + w) * 31 + h) * 31 + across;
+        baseSig = baseSig * 31 + base.size();
         if (sig == wallsSig && walls != null) {
             if (walls.moving()) {
                 walls.settle();   // nothing moved this frame: the walls are still again
@@ -1008,15 +1029,33 @@ public class BrushLab extends AlcModule implements AlcConstants {
                 AlcWalls.current = walls;
             }
         }
-        walls.begin();
-        for (AlcShape a : ws) {
-            for (java.awt.Shape p : a.wallPaths()) {
-                if (a.isFilled()) {
-                    walls.fill(p);
-                } else {
-                    walls.line(p, a.getLineWidth());
-                }
+        // only what moves is drawn again: the still part is kept from the last build while it is unchanged
+        java.util.IdentityHashMap<AlcShape, Boolean> inBase = new java.util.IdentityHashMap<AlcShape, Boolean>();
+        for (AlcShape a : base) {
+            inBase.put(a, Boolean.TRUE);
+        }
+        if (walls.beginOver(baseSig)) {
+            for (AlcShape a : base) {
+                wall(walls, a);
             }
+            walls.keepBase();
+        }
+        for (AlcShape a : ws) {
+            if (!inBase.containsKey(a)) {
+                wall(walls, a);
+            }
+        }
+        for (Stroke s : outlined) {
+            AlcDrift.Body b = s.drift;
+            java.awt.geom.AffineTransform t = b.move();
+            float half = b.outlineHalf();
+            if (b.carry != null && !b.carry.isIdentity()) {
+                java.awt.geom.AffineTransform c = new java.awt.geom.AffineTransform(b.carry);
+                c.concatenate(t);
+                t = c;
+                half *= (float) Math.sqrt(Math.abs(b.carry.getDeterminant()));
+            }
+            walls.fill(t.createTransformedShape(b.outline()), half);
         }
         // a build soon after the last: the walls moved since, and the map measures how fast
         long since = wallsBuiltAt < 0 ? -1 : now - wallsBuiltAt;
@@ -1028,6 +1067,17 @@ public class BrushLab extends AlcModule implements AlcConstants {
         wallsBuiltAt = now;
         if (fluid != null) {
             fluidWalls = -1;   // the fluid takes the new map at its next step
+        }
+    }
+
+    /** a shape into the wall map: filled, or as a wall line its width wide */
+    private static void wall(AlcWalls w, AlcShape a) {
+        for (java.awt.Shape p : a.wallPaths()) {
+            if (a.isFilled()) {
+                w.fill(p);
+            } else {
+                w.line(p, a.getLineWidth());
+            }
         }
     }
 

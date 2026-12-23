@@ -60,6 +60,9 @@ public final class AlcDrift {
         public AffineTransform carry;
         /** the bounding radius round its centre */
         final float reach;
+        /** its outline as drawn (everything solid together, flattened), for the wall map; and about half its thickness */
+        Shape outline;
+        private float half = -1;
         // per step: the carry and its inverse
         private AffineTransform to, back;
 
@@ -79,6 +82,19 @@ public final class AlcDrift {
             invMass = 1f / n;
             invInertia = (float) (1 / Math.max(in, 1e-3));
             reach = (float) Math.sqrt(far) + R;
+        }
+
+        /** its one outline as it was drawn (move() puts it where it is now): the wall it makes in the water */
+        public Shape outline() {
+            return outline;
+        }
+
+        /** about half the outline's thickness (the same wherever it moves): for AlcWalls.fill */
+        public float outlineHalf() {
+            if (half < 0 && outline != null) {
+                half = AlcWalls.halfWidth(outline);
+            }
+            return half;
         }
 
         /** how many particles line its outline */
@@ -204,6 +220,13 @@ public final class AlcDrift {
             }
             outline = java.util.Collections.<Shape>singletonList(all);
         }
+        Shape whole = null;
+        if (outline != null && outline.size() == 1 && outline.get(0) != null) {
+            PathIterator fl = outline.get(0).getPathIterator(null, 0.5);
+            java.awt.geom.Path2D.Float f = new java.awt.geom.Path2D.Float(fl.getWindingRule());
+            f.append(fl, false);
+            whole = f;
+        }
         List<float[]> pts = new ArrayList<float[]>();
         if (outline != null) {
             float[] c = new float[6];
@@ -261,6 +284,7 @@ public final class AlcDrift {
             ly[i] = pts.get(i)[1] - cy;
         }
         Body b = new Body(lx, ly, cx, cy);
+        b.outline = whole;
         b.weight = weight;
         b.spin = spin;
         b.bounce = bounce;
