@@ -187,9 +187,21 @@ public final class AlcDrift {
 
     /**
      * A piece from its outline: the shapes' edges lined with particles R apart (a filled shape: its
-     * edge; a line: give its stroked outline). Null when there is nothing to line.
+     * edge; a line: give its stroked outline). Several shapes (a brush's layers, one over another)
+     * are one piece: only the edge of everything solid together is lined, so a leaf with a halo, a
+     * fill and a rim gets one ring, not one for every edge (rings a few px apart made touching
+     * pieces very slow to step). Null when there is nothing to line.
      */
     public static Body body(List<Shape> outline, float weight, float spin, float bounce) {
+        if (outline != null && outline.size() > 1) {
+            java.awt.geom.Area all = new java.awt.geom.Area();
+            for (Shape s : outline) {
+                if (s != null) {
+                    all.add(new java.awt.geom.Area(s));
+                }
+            }
+            outline = java.util.Collections.<Shape>singletonList(all);
+        }
         List<float[]> pts = new ArrayList<float[]>();
         if (outline != null) {
             float[] c = new float[6];

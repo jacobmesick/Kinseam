@@ -1198,3 +1198,15 @@ Profile (JFR, 39 Tide Ink strokes, 68 ms a frame): 77% in `BrushLab.stepFluid`: 
   150 strokes a water step: 1 core 3.26 ms, 2: 1.64, 4: 0.81, 8 (default): 0.41, 16: 0.32.
 - Tests: `FlowSpeedCheck` (same pushes, bit-identical strokes on many cores, capped catch-up);
   `FlowBench <strokes> [max cores]` prints the table (it puts the Cores setting back).
+
+## Driftwood pieces bump with their silhouette (2026-12-23)
+
+Found on Tron with .36: four or five of the example Leaf (halo outline 16, fill, rim outline 4,
+Driftwood) froze Kinseam at ~1 fps; thread dumps all in `AlcDrift.collide`. `BrushLab.makeDrift`
+hands every layer's outline to `AlcDrift.body`, which lined each edge with particles R apart: ~5
+rings in a 16 px band (280 particles a leaf). Touching pieces then put dozens of particles in every
+hash cell, and .36's uncapped catch-up (up to 30 fluid steps a frame) multiplied it.
+`AlcDrift.body` now unions several shapes into one Area first, so only the outer edge of everything
+solid is lined (64 particles for that leaf); one shape is lined exactly as before. Seven touching
+leaves: 2.26 -> 0.47 ms a step; 12 crowded leaves in Tide Ink water: 57 fps, BrushLab 7 ms a frame
+(4-core test box). Test: `DriftLayersCheck`.
