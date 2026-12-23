@@ -244,6 +244,7 @@ public class Alchemy implements AlcConstants {
             public void actionPerformed(java.awt.event.ActionEvent e) {
                 if (!Boolean.getBoolean("kinseam.noUpdateCheck")) {
                     AlcUpdater.checkAtStartup();
+                    AlcUpdateCheck.checkAtStartup();
                 }
                 if (!Boolean.getBoolean("kinseam.selfTestExit")) {
                     AlcSelfTest.checkAtStartup();

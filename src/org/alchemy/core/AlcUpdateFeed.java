@@ -179,8 +179,7 @@ final class AlcUpdateFeed {
 
     /** the latest release from the feed (throws when it can't be asked: no network, GitHub down) */
     static Release latest(String feedUrl) throws IOException {
-        URLConnection c = open(feedUrl);
-        c.setRequestProperty("Accept", "application/vnd.github+json");
+        URLConnection c = open(feedUrl, "application/vnd.github+json");
         InputStream in = c.getInputStream();
         try {
             Release r = parse(new String(readAll(in, 1 << 20), "UTF-8"));
@@ -194,7 +193,14 @@ final class AlcUpdateFeed {
     }
 
     private static URLConnection open(String url) throws IOException {
+        return open(url, null);
+    }
+
+    private static URLConnection open(String url, String accept) throws IOException {
         URLConnection c = new URL(url).openConnection();
+        if (accept != null) {
+            c.setRequestProperty("Accept", accept);
+        }
         c.setConnectTimeout(8000);
         c.setReadTimeout(20000);
         c.setRequestProperty("User-Agent", "Kinseam-updater");

@@ -108,6 +108,28 @@ public class UpdateFeedCheck {
             dead = true;
         }
         need(dead, "no network: an error the menu can show (start-up stays quiet)");
+        com.sun.net.httpserver.HttpServer hs = com.sun.net.httpserver.HttpServer.create(new java.net.InetSocketAddress("127.0.0.1", 0), 0);
+        final byte[] body = JSON.getBytes("UTF-8");
+        final String[] accept = {null};
+        hs.createContext("/latest", new com.sun.net.httpserver.HttpHandler() {
+
+            public void handle(com.sun.net.httpserver.HttpExchange x) throws java.io.IOException {
+                accept[0] = x.getRequestHeaders().getFirst("Accept");
+                x.sendResponseHeaders(200, body.length);
+                x.getResponseBody().write(body);
+                x.close();
+            }
+        });
+        hs.start();
+        AlcUpdateFeed.Release live = null;
+        try {
+            live = AlcUpdateFeed.latest("http://127.0.0.1:" + hs.getAddress().getPort() + "/latest");
+        } catch (Exception ex) {
+            System.out.println("     " + ex);
+        }
+        hs.stop(0);
+        need(live != null && "2026.12.21.32".equals(live.version), "a release is read from a feed over HTTP");
+        need("application/vnd.github+json".equals(accept[0]), "and GitHub is asked for its JSON: " + accept[0]);
         System.out.println(fails == 0 ? "UPDATEFEED OK" : "UPDATEFEED FAILED " + fails);
         System.exit(fails == 0 ? 0 : 1);
     }

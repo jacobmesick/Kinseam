@@ -965,6 +965,9 @@ on stage:
 - **Slow:** see [chapter 13](#13-keeping-it-fast).
 - **Kinseam won't start (Windows):** run `Start Kinseam.bat` in the Kinseam folder, then look at
   `kinseam-err.txt` next to it.
+- **Help > Check for updates...** shows what's new in the latest Kinseam and installs it with one
+  click (download, close, update, open again). Your brushes and settings are kept, and the files it
+  replaced are kept in `update\backups`.
 - **Help > Restart Kinseam** restarts it; with **Session > Keep Canvas Between Restarts** on, your
   picture comes back.
 - More in [INSTALL.md](../INSTALL.md).

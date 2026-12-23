@@ -25,6 +25,18 @@ ship it, recent decisions, and the to-do list. Kept up to date as work happens.
 
 ## Shipping an update
 
+**Through GitHub Releases (from 2026.12.21.32):** each release carries the installer zip,
+`Kinseam-update-<version>.zip` and its `.sha256` (from `tools/release/make-update-zip.sh`), and a
+tag `v<version>`. Kinseam's **Help > Check for updates** reads
+`api.github.com/repos/jacobmesick/Kinseam/releases/latest`, offers a newer version with the
+release text as its notes, downloads the update zip, checks its SHA-256, unpacks only
+`Kinseam.jar`, `modules/` and `lib/` into `update\` and runs the install-and-restart below. Steps:
+`tools/release/RELEASING.md`. Code: `AlcUpdateFeed` (feed, versions, checksum, unpack; no Swing),
+`AlcUpdateCheck` (menu, start-up note once a day, progress window). Tests: `UpdateFeedCheck`,
+`tools/tests/update_feed.sh` (a local server stands in for GitHub). Releases are made on Tron with
+`gh` (Jacob's login; Claude's commands can't use it, so Jacob pastes the `gh release create` line).
+
+**By hand:**
 1. Put `Kinseam.jar`, changed module zips (in `modules\`) and `notes.txt` in
    `C:\Users\jacob\Alchemy2\Kinseam\update\`.
 2. In Kinseam: **Help > Install update and restart**. Backups go to `update\backups`.
