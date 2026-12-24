@@ -6,6 +6,9 @@
 set -euo pipefail
 src=$1; ver=$2; out=$3
 [ -f "$src/Kinseam.jar" ] || { echo "no Kinseam.jar in $src" >&2; exit 1; }
+# the jar must carry this version, or the update check can't tell it from a dev build
+JARV=$(unzip -p "$src/Kinseam.jar" org/alchemy/data/version.txt 2>/dev/null | tr -d '\r\n')
+[ "$JARV" = "$ver" ] || { echo "Kinseam.jar says '$JARV', not $ver: build it with KINSEAM_VERSION=$ver ./build.sh" >&2; exit 1; }
 mkdir -p "$out"
 out=$(cd "$out" && pwd)
 name="Kinseam-update-$ver.zip"

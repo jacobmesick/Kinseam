@@ -7,6 +7,9 @@
 set -e
 HERE=$(cd "$(dirname "$0")" && pwd); ROOT=$(cd "$HERE/../.." && pwd)
 SRC=$1; JDK=$2; VERSION=${3:-$(date +%Y.%-m.%-d)}
+# the jar must carry this version, or the update check can't tell it from a dev build
+JARV=$(unzip -p "$ROOT/dist/Kinseam.jar" org/alchemy/data/version.txt 2>/dev/null | tr -d '\r\n')
+[ "$JARV" = "$VERSION" ] || { echo "Kinseam.jar says '$JARV', not $VERSION: build it with KINSEAM_VERSION=$VERSION ./build.sh" >&2; exit 1; }
 P=$(mktemp -d)/payload; mkdir -p "$P"
 cp "$ROOT/dist/Kinseam.jar" "$ROOT/kinseam.ico" "$P/"; mv "$P/kinseam.ico" "$P/Kinseam.ico"
 for d in lib modules shapes textures; do cp -r "$SRC/$d" "$P/"; done

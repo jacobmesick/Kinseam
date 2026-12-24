@@ -101,9 +101,17 @@ final class AlcUpdateFeed {
         return 0;
     }
 
-    /** the release is newer than what's running */
+    /** the release is newer than what's running; a dev stamp (date-commit) is no release number, so it
+     *  is always offered the latest (releases keep their first date, 2026.12.21.N, so by date a dev
+     *  build would look newer than every release - what .40 to .42 shipped with) */
     static boolean newer(Release r, String current) {
-        return r != null && r.version != null && compare(r.version, current) > 0;
+        if (r == null || r.version == null) {
+            return false;
+        }
+        if (current == null || current.indexOf('-') >= 0 || "dev".equals(current)) {
+            return true;
+        }
+        return compare(r.version, current) > 0;
     }
 
     /** the release from GitHub's JSON; null for anything else (an error, a rate limit) */
