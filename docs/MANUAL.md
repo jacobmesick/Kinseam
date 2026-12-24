@@ -1278,6 +1278,13 @@ on stage:
   by itself and a note says from when. With it off, Kinseam still keeps a safety copy once a minute
   while it runs, and after a crash it offers **"Restore the canvas from 21:42?"** with **Restore**
   and **No Thanks** (the offer goes by itself after 30 seconds). A normal close drops the copy.
+- **Every key and MIDI press answers at once:** a short flash near the top of the canvas says what
+  it did ("Brush: Smoke Trail", "Line weight 4", "Hold: on"), so a glance is enough while your eyes
+  are on the controller. It is never in the output picture.
+- **Busy sign:** long jobs (saving the replay, rendering against the mix, downloading an update) show
+  in the status at the top right with how far they are and about how long is left; you can keep
+  drawing. If the drawing ever stops for a moment you could notice (a quarter of a second or more),
+  the status says **Paused 0.4 s** for a few seconds, so a hitch is never a mystery.
 - **Edit > History...** lists every undo step by name and time. Click a step to go straight back to
   just after it, instead of pressing Ctrl+Z many times; the steps after it stay listed, dimmed, so a
   click on one brings the drawing forward again.

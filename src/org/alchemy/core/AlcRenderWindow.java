@@ -245,6 +245,7 @@ final class AlcRenderWindow extends JDialog {
         cancel.setEnabled(true);
         bar.setValue(0);
         status.setText("Rendering...");
+        final AlcBusy.Job job = AlcBusy.begin("Rendering the video");
         Thread t = new Thread(new Runnable() {
 
             public void run() {
@@ -254,6 +255,7 @@ final class AlcRenderWindow extends JDialog {
 
                         public void frame(final int n, final int total) {
                             if (n % 10 == 0 || n == total) {
+                                job.progress(n / (float) total);
                                 SwingUtilities.invokeLater(new Runnable() {
 
                                     public void run() {
@@ -275,6 +277,7 @@ final class AlcRenderWindow extends JDialog {
                     done = "Could not render: " + e.getMessage();
                 }
                 final String msg = done;
+                job.done(null);   // this window shows how it went
                 SwingUtilities.invokeLater(new Runnable() {
 
                     public void run() {

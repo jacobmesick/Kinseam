@@ -397,8 +397,10 @@ class AlcShortcuts extends JDialog implements AlcConstants {
 
         Alchemy.window.getRootPane().getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW).put(KeyStroke.getKeyStroke(userKey, modifierKey), bundleTitleEn);
         Alchemy.palette.getRootPane().getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW).put(KeyStroke.getKeyStroke(userKey, modifierKey), bundleTitleEn);
-        Alchemy.window.getRootPane().getActionMap().put(bundleTitleEn, action);
-        Alchemy.palette.getRootPane().getActionMap().put(bundleTitleEn, action);
+        // Kinseam: every key press flashes what it did (AlcFlash)
+        Action flashing = new AlcFlash.Flashing(bundleTitle, action);
+        Alchemy.window.getRootPane().getActionMap().put(bundleTitleEn, flashing);
+        Alchemy.palette.getRootPane().getActionMap().put(bundleTitleEn, flashing);
         // Return the key that will be used.
         return userKey;
     }
@@ -414,8 +416,9 @@ class AlcShortcuts extends JDialog implements AlcConstants {
             AlcShortcutMapper shortcut = userShortcuts.get(i);
             Alchemy.window.getRootPane().getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW).put(KeyStroke.getKeyStroke(shortcut.key, shortcut.modifier), shortcut.titleEn);
             Alchemy.palette.getRootPane().getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW).put(KeyStroke.getKeyStroke(shortcut.key, shortcut.modifier), shortcut.titleEn);
-            Alchemy.window.getRootPane().getActionMap().put(shortcut.titleEn, shortcut.action);
-            Alchemy.palette.getRootPane().getActionMap().put(shortcut.titleEn, shortcut.action);
+            Action flashing = new AlcFlash.Flashing(shortcut.title, shortcut.action);
+            Alchemy.window.getRootPane().getActionMap().put(shortcut.titleEn, flashing);
+            Alchemy.palette.getRootPane().getActionMap().put(shortcut.titleEn, flashing);
         }
     }
 

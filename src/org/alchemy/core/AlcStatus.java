@@ -125,6 +125,7 @@ final class AlcStatus extends JPanel {
             }
         });
         add(locked);
+        add(AlcBusy.indicator());   // what Kinseam is busy with: a long job's progress, or a pause just now
         add(AlcOnAir.live());   // LIVE while the picture goes out
         add(AlcReplayUi.indicator());   // the replay buffer's REC dot, while it is on
         add(bpm);

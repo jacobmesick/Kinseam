@@ -86,6 +86,9 @@ public final class AlcFrameLog {
                             eventStart = 0;
                             if (took >= STALL_NANOS) {
                                 stall(e, took);
+                                if (took >= SHOW_PAUSE_NANOS) {
+                                    AlcBusy.paused(took / 1000000L, null);   // a hitch you could see: say so
+                                }
                             }
                         }
                         event(e, took);
@@ -142,6 +145,8 @@ public final class AlcFrameLog {
 
     /** a single Swing task this long holds the drawing up: note it, and what the Swing thread was doing */
     static final long STALL_NANOS = 120000000L;
+    /** a pause this long shows in the status ("Paused 0.3 s"); shorter ones are only logged */
+    static final long SHOW_PAUSE_NANOS = 250000000L;
     private static volatile long eventStart;
     private static volatile Thread edt;
     private static volatile boolean sampled;

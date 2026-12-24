@@ -197,6 +197,7 @@ final class AlcUpdateCheck {
                 File zip = new File(AlcUpdater.dir(), "downloads" + File.separator + "Kinseam-update-" + r.version + ".zip");
                 List<String> got = null;
                 Exception err = null;
+                final AlcBusy.Job job = AlcBusy.begin("Downloading the update");
                 try {
                     String sha = AlcUpdateFeed.shaOf(AlcUpdateFeed.text(r.shaUrl));
                     if (sha.length() == 0) {
@@ -205,6 +206,9 @@ final class AlcUpdateCheck {
                     AlcUpdateFeed.fetch(r.updateUrl, zip, sha, new AlcUpdateFeed.Progress() {
 
                         public boolean at(final long done, final long total) {
+                            if (total > 0) {
+                                job.progress(done / (float) total);
+                            }
                             SwingUtilities.invokeLater(new Runnable() {
 
                                 public void run() {
@@ -223,6 +227,7 @@ final class AlcUpdateCheck {
                 } finally {
                     zip.delete();
                     new File(AlcUpdater.dir(), "downloads").delete();
+                    job.done(null);
                 }
                 final Exception e = err;
                 final boolean cancelled = stop[0];

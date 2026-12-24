@@ -110,7 +110,7 @@ mac_launcher launch_flags render outline vine shapes brushlab labedit lab_speed 
 age_lab ghost_lab wear_lab grow_lab cells_lab contours_lab emit_lab path_lab copies_lab fillwide areafill
 shapetex tessellation topography clips brushlist sidebay dockrestart pressurestart dashboard strokelength
 layerbulb brushpictures nibdots replay layerorder labcolours pinsvariations palette_right puck blend shade
-fxcost steady windowleak flow pulse drift flag palette_pick uiwords stagelock docking history installer_close"
+fxcost steady windowleak flow pulse drift flag palette_pick uiwords stagelock docking history feedback installer_close"
 
 # every live test is in ORDER: a new one fails the suite until it is added
 missing=""

@@ -521,6 +521,7 @@ public final class AlcMidiMap {
                     : Math.round(s.getMin() + (s.getMax() - s.getMin()) * (value / 127f));
             if (v != s.getValue()) {
                 s.setValue(v);
+                AlcFlash.show(AlcFlash.sliderText(s.getTitle(), v));   // the knob answers at once
             }
         } else if (c instanceof javax.swing.JToggleButton) {
             javax.swing.JToggleButton b = (javax.swing.JToggleButton) c;
@@ -537,11 +538,32 @@ public final class AlcMidiMap {
             } else if (value > 0) {
                 b.doClick(0);
             }
+            AlcFlash.show(AlcFlash.toggleText(controlName(b), b.isSelected()));
         } else if (c instanceof AbstractButton) {
             if (value > 0 && (prev == 0 || !isCC)) {
                 ((AbstractButton) c).doClick(0);
+                AlcFlash.show(AlcFlash.keyText(controlName((AbstractButton) c)));
             }
         }
+    }
+
+    /** a button's name in words: its text, else the first part of its tooltip */
+    private static String controlName(AbstractButton b) {
+        String t = b.getText();
+        if (t == null || t.trim().length() == 0) {
+            t = b.getToolTipText() == null ? "" : b.getToolTipText().replaceAll("<[^>]*>", "");
+            int cut = t.indexOf(" - ");
+            if (cut < 0) {
+                cut = t.indexOf(": ");
+            }
+            if (cut > 0) {
+                t = t.substring(0, cut);
+            }
+            if (t.length() > 40) {
+                t = t.substring(0, 40);
+            }
+        }
+        return t.trim();
     }
 
     // ------------------------------------------------------- feedback
