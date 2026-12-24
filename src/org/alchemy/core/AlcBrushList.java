@@ -1464,7 +1464,9 @@ final class AlcBrushList extends JPanel implements AlcConstants {
                     ? i.brush.entry.module.getDescription() : i.brush.mine ? "Your Brush Lab brush" : "";
             String cost = costText(i.brush);
             return "<html><b>" + i.brush.name + "</b>" + (about.length() > 0 ? "<br>" + about : "")
-                    + (cost.length() > 0 ? "<br><i>" + cost + "</i>" : "") + "</html>";
+                    + (cost.length() > 0 ? "<br><i>" + cost + "</i><br><small>The mark at the right is its weight: how much of each frame "
+                    + "it takes, so how many strokes of it the show can carry. Circle light, diamond medium, triangle heavy, square very heavy.</small>" : "")
+                    + "</html>";
         }
 
         @Override
@@ -1672,26 +1674,59 @@ final class AlcBrushList extends JPanel implements AlcConstants {
         g.drawString(s, x, y);
     }
 
-    /** the brush's cost: green, amber or red; a Brush Lab brush not drawn enough yet: an empty ring */
+    /**
+     * the brush's cost, by colour and by shape so it reads without colour too: light a circle, medium a
+     * diamond, heavy a triangle, very heavy a square; a Brush Lab brush not drawn enough yet: an empty ring
+     */
     private static void costDot(Graphics2D g, Brush b, int cx, int cy) {
         if (b.entry == null) {
             return;
         }
         int lv = b.mine ? AlcBrushCost.recipeLevel(b.name) : AlcBrushCost.level(b.entry.module);
-        g.setColor(new Color(0, 0, 0, 150));
-        g.fillOval(cx - 5, cy - 5, 10, 10);
-        Color scored = AlcBrushCosts.colour(AlcBrushCosts.level(b.entry));   // measured with a test stroke
-        if (scored != null) {
-            g.setColor(scored);
-            g.fillOval(cx - 4, cy - 4, 8, 8);
-        } else if (lv < 0) {
+        String scoredLevel = AlcBrushCosts.level(b.entry);   // measured with a test stroke
+        Color scored = AlcBrushCosts.colour(scoredLevel);
+        if (scored == null && lv < 0) {
             g.setColor(AlcTheme.textDim());
             g.setStroke(new BasicStroke(1.2f));
             g.drawOval(cx - 3, cy - 3, 7, 7);
-        } else {
-            g.setColor(AlcBrushCost.colorOf(lv));
-            g.fillOval(cx - 4, cy - 4, 8, 8);
+            return;
         }
+        int shape = scored != null ? shapeOf(scoredLevel) : Math.max(0, Math.min(2, lv));
+        Color c = scored != null ? scored : AlcBrushCost.colorOf(lv);
+        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        g.setColor(new Color(0, 0, 0, 150));
+        g.fill(costShape(shape, cx, cy, 5.5f));
+        g.setColor(c);
+        g.fill(costShape(shape, cx, cy, 4.2f));
+    }
+
+    /** 0 light, 1 medium, 2 heavy, 3 very heavy */
+    static int shapeOf(String level) {
+        return "Very heavy".equals(level) ? 3 : "Heavy".equals(level) ? 2 : "Medium".equals(level) ? 1 : 0;
+    }
+
+    /** circle, diamond, triangle or square around (cx, cy) */
+    static java.awt.Shape costShape(int shape, float cx, float cy, float r) {
+        java.awt.geom.Path2D.Float p = new java.awt.geom.Path2D.Float();
+        if (shape == 1) {
+            p.moveTo(cx, cy - r * 1.15f);
+            p.lineTo(cx + r * 1.15f, cy);
+            p.lineTo(cx, cy + r * 1.15f);
+            p.lineTo(cx - r * 1.15f, cy);
+        } else if (shape == 2) {
+            p.moveTo(cx, cy - r * 1.2f);
+            p.lineTo(cx + r * 1.15f, cy + r * 0.9f);
+            p.lineTo(cx - r * 1.15f, cy + r * 0.9f);
+        } else if (shape == 3) {
+            p.moveTo(cx - r * 0.9f, cy - r * 0.9f);
+            p.lineTo(cx + r * 0.9f, cy - r * 0.9f);
+            p.lineTo(cx + r * 0.9f, cy + r * 0.9f);
+            p.lineTo(cx - r * 0.9f, cy + r * 0.9f);
+        } else {
+            return new java.awt.geom.Ellipse2D.Float(cx - r, cy - r, 2 * r, 2 * r);
+        }
+        p.closePath();
+        return p;
     }
 
     /** the cost line of a brush's tooltip */

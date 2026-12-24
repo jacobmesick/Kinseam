@@ -233,6 +233,7 @@ public class Alchemy implements AlcConstants {
         });
         // Kinseam: back to maximised / full screen if it was, and remember every move from now on
         window.restorePlace();
+        AlcWindowMemory.watchScreens();
         // Kinseam: the Brushes panel, docked to the right of the window
         javax.swing.SwingUtilities.invokeLater(new Runnable() {
 

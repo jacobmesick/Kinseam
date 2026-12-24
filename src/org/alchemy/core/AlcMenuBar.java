@@ -445,6 +445,16 @@ class AlcMenuBar extends JMenuBar implements AlcConstants {
         // Kinseam: where each tool panel lives, and the named layouts
         viewMenu.add(AlcPanelDialog.menu());
         viewMenu.add(AlcLayouts.menu());
+        AlcMenuItem bringBackItem = new AlcMenuItem(new AbstractAction() {
+
+            public void actionPerformed(ActionEvent e) {
+                int n = AlcWindowMemory.bringBack();
+                AlcNote.say(n == 0 ? "Every window is already in view" : n + (n == 1 ? " window" : " windows") + " moved back into view");
+            }
+        });
+        bringBackItem.setup("Bring Windows Back");
+        bringBackItem.setToolTipText("Moves any window that is off the edge, or on a screen that is not there any more, back into view");
+        viewMenu.add(bringBackItem);
         AlcOutline.onChange(new Runnable() {
 
             public void run() {
@@ -538,6 +548,7 @@ class AlcMenuBar extends JMenuBar implements AlcConstants {
         // SESSION MENU
         //////////////////////////////////////////////////////////////
         AlcMenu sessionMenu = new AlcMenu(getS("sessionTitle"));
+        sessionMenu.setToolTipText("Your drawings as pages of a PDF (save the canvas as a page, page through an earlier session), and the sets, scenes and clips of a show");
 
         // Save PDF page
         String savePageTitle = getS("savePageTitle");
@@ -807,6 +818,7 @@ class AlcMenuBar extends JMenuBar implements AlcConstants {
         };
         AlcMenuItem loadSessionItem = new AlcMenuItem(loadSessionAction);
         loadSessionItem.setup(loadSessionTitle);
+        loadSessionItem.setToolTipText("Open a PDF of pages saved in an earlier session; its page shows behind your drawing, and Next and Previous Page flip through it");
         sessionMenu.add(loadSessionItem);
 
         // Next Page
@@ -875,6 +887,7 @@ class AlcMenuBar extends JMenuBar implements AlcConstants {
 
         linkSessionItem.setAction(linkSessionAction);
         linkSessionItem.setup(linkSessionTitle);
+        linkSessionItem.setToolTipText("When on, each time you save a page the loaded session moves on to its next page, so you can draw over an earlier session page by page");
         AlcWhy.when(linkSessionItem, "Load a session PDF first (Session > Load Session)");
         linkSessionItem.setSelected(Alchemy.preferences.sessionLink);
         sessionMenu.add(linkSessionItem);

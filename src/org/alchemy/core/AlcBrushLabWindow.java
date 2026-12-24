@@ -2381,7 +2381,8 @@ public final class AlcBrushLabWindow extends JDialog {
         });
         boxes.put(key, value);
         final JButton plus = new JButton("+ wire");
-        plus.setToolTipText("Tie " + g.label + " to the pen, the music, time or chance (four wires at most)");
+        plus.setToolTipText("<html>A wire lets something move " + g.label + " while you draw: the pen (pressure, speed), "
+                + "the music (Bass makes it jump on every kick), time or chance.<br>Four wires at most.</html>");
         AlcWhy.set(plus, w.wiresFor(key).size() < AlcRecipe.MAX_WIRES,
                 AlcRecipe.MAX_WIRES + " wires at most: remove one to tie this to something else");
         plus.addActionListener(new ActionListener() {
