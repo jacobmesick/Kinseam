@@ -188,6 +188,8 @@ public class BrushLab extends AlcModule implements AlcConstants {
         AlcContours.Grid[] contPlan;
         long[] contSig;
         float[] contPhase, contTarget, contTurn, contSnap;
+        /** Emit, per layer (null: no emit layer): its particles, flying and settled */
+        AlcEmit.Swarm[] swarms;
         /** Pulse, per layer: its source map on the fluid's grid, and what it was made from */
         float[][] pulseMap;
         long[] pulseSig;
@@ -236,6 +238,12 @@ public class BrushLab extends AlcModule implements AlcConstants {
                 cellFlip = new float[k];
                 cellLit = new long[k];
                 java.util.Arrays.fill(cellFlip, Float.NaN);
+            }
+            if (AlcRecipe.emits(r)) {
+                swarms = new AlcEmit.Swarm[r.layers.length];
+                for (int k = 0; k < swarms.length; k++) {
+                    swarms[k] = new AlcEmit.Swarm(seed * 31 + k);
+                }
             }
             if (AlcRecipe.contoured(r)) {
                 int k = r.layers.length;
@@ -2367,6 +2375,7 @@ public class BrushLab extends AlcModule implements AlcConstants {
         stepGrow((float) dt / 1000f, now);
         stepCells((float) dt / 1000f, now);
         stepContours((float) dt / 1000f, now);
+        stepEmit((float) dt / 1000f, now);
         updateWalls();
         for (Stroke s : live) {
             if (s.flowParams != null) {
@@ -2636,7 +2645,7 @@ public class BrushLab extends AlcModule implements AlcConstants {
                 continue;   // switched off (the Lab's light bulb): draws nothing
             }
             String pre = "L" + (li + 1) + ".";
-            if (s.region != null && ("grow".equals(l.type) || "cells".equals(l.type) || "contours".equals(l.type))) {
+            if (s.region != null && ("grow".equals(l.type) || "cells".equals(l.type) || "contours".equals(l.type) || "emit".equals(l.type))) {
                 // a fill: the fill's set draws it, from the loop (this set's shapes stay empty)
                 for (int k = 0; k < s.slots; k++) {
                     put(s, li * s.slots + k, null, null, 0, null, null);
@@ -2766,6 +2775,10 @@ public class BrushLab extends AlcModule implements AlcConstants {
             } else if ("contours".equals(l.type)) {
                 glow = new Extra();
                 used = contoursPaint(s, l, li, pre, null, px0, py0, n, gs, gst, paths, cols, glow, now);
+                cost += glow.cost;
+            } else if ("emit".equals(l.type)) {
+                glow = new Extra();
+                used = emitPaint(s, l, li, pre, gs, gst, paths, cols, glow, now);
                 cost += glow.cost;
             } else {
                 float spacing = s.value(pre, "spacing", n / 2, 0, 0.5f, now);
@@ -3008,6 +3021,162 @@ public class BrushLab extends AlcModule implements AlcConstants {
         return used;
     }
 
+    // ---------------------------------------------------------------- Emit
+
+    /** how long a hat lights twinkling particles (ms) */
+    private static final long TWINKLE_MS = 150;
+    private int emitKick = Integer.MIN_VALUE, emitSnare = Integer.MIN_VALUE, emitHat = Integer.MIN_VALUE;
+    private long emitHatAt;
+
+    /** an emit layer's settings this frame */
+    private static AlcEmit.Params emitParams(Stroke s, AlcRecipe.Layer l, String pre, long now) {
+        int mid = s.n / 2;
+        AlcEmit.Params p = new AlcEmit.Params();
+        p.aim = l.aim;
+        p.speed = s.value(pre, "speed", mid, 0, 0.5f, now) * s.scale;
+        p.fan = s.value(pre, "fan", mid, 0, 0.5f, now);
+        p.gravity = s.value(pre, "gravity", mid, 0, 0.5f, now);
+        p.drag = s.value(pre, "drag", mid, 0, 0.5f, now);
+        p.life = s.value(pre, "lifetime", mid, 0, 0.5f, now);
+        p.size = s.value(pre, "size", mid, 0, 0.5f, now) * s.scale;
+        p.sizeVary = s.value(pre, "sizevar", mid, 0, 0.5f, now);
+        p.spin = s.value(pre, "spin", mid, 0, 0.5f, now);
+        p.growth = s.value(pre, "growth", mid, 0, 0.5f, now);
+        p.swirl = s.value(pre, "swirl", mid, 0, 0.5f, now);
+        p.settle = s.value(pre, "settle", mid, 0, 0.5f, now);
+        return p;
+    }
+
+    /** a frame: each emit layer throws particles on its hits, while drawn or steadily, and they fly on */
+    private void stepEmit(float dt, long now) {
+        int k = audio.getKickCount(), sn = audio.getSnareCount(), h = audio.getHatCount();
+        boolean first = emitKick == Integer.MIN_VALUE;
+        boolean kick = !first && k != emitKick, snare = !first && sn != emitSnare, hat = !first && h != emitHat;
+        emitKick = k;
+        emitSnare = sn;
+        emitHat = h;
+        if (hat) {
+            emitHatAt = now;
+        }
+        float level = Math.min(1, audio.getLevel() * 2.5f);
+        for (Stroke s : live) {
+            if (s.swarms == null || held(s)) {
+                continue;
+            }
+            AlcRecipe r = s.recipe;
+            for (int li = 0; li < r.layers.length; li++) {
+                AlcRecipe.Layer l = r.layers[li];
+                if (!l.on || !"emit".equals(l.type)) {
+                    continue;
+                }
+                String pre = "L" + (li + 1) + ".";
+                AlcEmit.Swarm sw = s.swarms[li];
+                AlcEmit.Params p = emitParams(s, l, pre, now);
+                String on = l.emitOn;
+                int count = 0;
+                boolean atPen = false;
+                if ("drawing".equals(on)) {
+                    if (s == drawing) {
+                        count = AlcEmit.owed(sw, s.value(pre, "rate", s.n / 2, 0, 0.5f, now), dt);
+                        atPen = true;
+                    }
+                } else if ("steady".equals(on)) {
+                    count = AlcEmit.owed(sw, s.value(pre, "rate", s.n / 2, 0, 0.5f, now) * (0.2f + 0.8f * level), dt);
+                } else if ("kick".equals(on) && kick || "snare".equals(on) && snare || "hats".equals(on) && hat
+                        || "beat".equals(on) && (kick || snare || hat)) {
+                    count = Math.round(s.value(pre, "amount", s.n / 2, 0, 0.5f, now));
+                }
+                if (count > 0 && s.n > 0) {
+                    AlcEmit.emit(sw, s.xs, s.ys, s.n, count, atPen, p);   // from the stroke (a filled loop: its outline)
+                }
+                boolean flying = !sw.live.isEmpty();
+                if (flying) {
+                    AlcEmit.step(sw, dt, p);
+                }
+                boolean twinkling = s.value(pre, "twinkle", s.n / 2, 0, 0.5f, now) > 0 && now - emitHatAt < TWINKLE_MS + 40;
+                s.growDirty |= flying || count > 0 || twinkling;
+            }
+        }
+    }
+
+    /**
+     * Emit: the layer's particles, flying and settled, as dots, sparks, stamps or puffs in the layer's
+     * colours (with Fade, the slots are age bands, each fainter); those a hat lit into x. Its slots used.
+     */
+    private int emitPaint(Stroke s, AlcRecipe.Layer l, int li, String pre, List<Color> gs, float gst, GeneralPath[] paths, Color[] cols,
+            Extra x, long now) {
+        AlcEmit.Swarm sw = s.swarms[li];
+        AlcEmit.Params p = emitParams(s, l, pre, now);
+        int mid = s.n / 2;
+        int last = s.slots - 1;
+        // every slot is made with the stroke (and so is in its undo step), particles or not
+        int used = Math.max(1, Math.min(s.steps, last - 1));
+        String c = l.colour;
+        boolean steps = !solid(c);
+        float fade = s.value(pre, "fade", mid, 0, 0.5f, now) / 100f;
+        boolean bands = fade > 0;
+        boolean byPlace = "along".equals(c) || "spectrum".equals(c), inward = "inward".equals(c), alternate = "across".equals(c);
+        boolean puffs = "puffs".equals(l.particle);
+        x.slotAlpha = new float[used];
+        for (int k = 0; k < used; k++) {
+            paths[k] = new GeneralPath(GeneralPath.WIND_NON_ZERO);
+            float f = k / (float) Math.max(1, used - 1);
+            cols[k] = !steps ? colour(s, l, gs, 0, 1)
+                    : alternate && !bands ? AlcLab.gradient(gs, k % 2)
+                    : bands || byPlace || inward || "tint".equals(c) ? AlcLab.gradient(gs, AlcLab.hold(f, gst))
+                    : colour(s, l, gs, k, used);
+            float a = bands ? 1 - fade * (k + 0.5f) / used : 1;
+            x.slotAlpha[k] = Math.max(0, a) * (puffs ? 0.3f : 1);   // puffs: faint, so they build up where they overlap
+        }
+        GeneralPath unit = "stamps".equals(l.particle) ? unit(l.shape) : null;
+        float stretch = s.value(pre, "stretch", mid, 0, 0.5f, now);
+        float twinkle = s.value(pre, "twinkle", mid, 0, 0.5f, now) / 100f;
+        boolean lit = twinkle > 0 && now - emitHatAt < TWINKLE_MS;
+        GeneralPath bright = new GeneralPath(GeneralPath.WIND_NON_ZERO);
+        int hatKey = emitHat;
+        // the settled marks: where they stopped, at full strength
+        for (int i = 0; i < sw.keptN; i++) {
+            int o = i * 6;
+            float along = sw.kept[o + 4], hash = sw.kept[o + 5];
+            int slot = bands ? 0 : slotFor(c, byPlace, inward, alternate, along, 1, hash, i, used);
+            AlcEmit.mark(paths[slot], l.particle, unit, sw.kept[o], sw.kept[o + 1], sw.kept[o + 2], sw.kept[o + 3], 0, 0, stretch);
+            if (lit && twinkles(hash, hatKey, twinkle)) {
+                AlcEmit.mark(bright, l.particle, unit, sw.kept[o], sw.kept[o + 1], sw.kept[o + 2], sw.kept[o + 3], 0, 0, stretch);
+            }
+        }
+        for (int i = 0; i < sw.live.size(); i++) {
+            AlcEmit.P q = sw.live.get(i);
+            float f = Math.min(1, q.age / q.life);
+            float size = AlcEmit.size(q, p, f) * (bands ? 1 : Math.min(1, (1 - f) * 4));
+            int slot = bands ? Math.min(used - 1, (int) (f * used)) : slotFor(c, byPlace, inward, alternate, q.along, f, q.hash, i, used);
+            AlcEmit.mark(paths[slot], l.particle, unit, q.x, q.y, size, q.angle, q.vx, q.vy, stretch);
+            if (lit && twinkles(q.hash, hatKey, twinkle)) {
+                AlcEmit.mark(bright, l.particle, unit, q.x, q.y, size * 1.3f, q.angle, q.vx, q.vy, stretch);
+            }
+        }
+        Color b = cols[0];
+        x.path = bright;
+        x.c = new Color((b.getRed() + 255 * 3) / 4, (b.getGreen() + 255 * 3) / 4, (b.getBlue() + 255 * 3) / 4);
+        x.alpha = lit ? Math.round(255 * (1 - (now - emitHatAt) / (float) TWINKLE_MS)) : 0;
+        x.cost = (sw.live.size() + sw.keptN / 4) / 40 + 1;
+        return used;
+    }
+
+    /** an emit particle's colour slot, without Fade: by where it was born, its age, in turn, or its own */
+    private static int slotFor(String c, boolean byPlace, boolean inward, boolean alternate, float along, float age, float hash, int i, int used) {
+        if (used <= 1) {
+            return 0;
+        }
+        int k = byPlace ? (int) (along * used) : inward ? (int) (age * used) : alternate ? i % 2 : (int) (hash * used);
+        return Math.max(0, Math.min(used - 1, k));
+    }
+
+    /** a particle a hat lights (Twinkle: up to 40% of them, different ones each hat) */
+    private static boolean twinkles(float hash, int hat, float twinkle) {
+        float h = (hash * 7.13f + hat * 0.618f) % 1f;
+        return h < twinkle * 0.4f;
+    }
+
     // ---------------------------------------------------------------- Contours
 
     private int contKick = Integer.MIN_VALUE;
@@ -3145,6 +3314,8 @@ public class BrushLab extends AlcModule implements AlcConstants {
         int alpha, cost;
         /** the slots' line width, and the extra's own (NaN: filled) */
         float width = Float.NaN, extraWidth = Float.NaN;
+        /** each slot's share of the layer's opacity (null: all of it) */
+        float[] slotAlpha;
     }
 
     /**
@@ -3167,7 +3338,8 @@ public class BrushLab extends AlcModule implements AlcConstants {
                 put(s, base + k, paths[k], cols[k], alpha, grad, gr, x.width);
                 continue;
             }
-            put(s, base + k, k < used ? paths[k] : null, cols[k], alpha, grad, gr);
+            int a = x != null && x.slotAlpha != null && k < x.slotAlpha.length ? Math.round(alpha * x.slotAlpha[k]) : alpha;
+            put(s, base + k, k < used ? paths[k] : null, cols[k], a, grad, gr);
         }
     }
 
@@ -3390,10 +3562,11 @@ public class BrushLab extends AlcModule implements AlcConstants {
             boolean tex = hasGrain(l);
             GeneralPath edge = null;
             Extra extra = null;
-            if ("grow".equals(l.type) || "cells".equals(l.type) || "contours".equals(l.type)) {
-                // from the loop: branches out of its outline, cells or contour lines filling it
+            if ("grow".equals(l.type) || "cells".equals(l.type) || "contours".equals(l.type) || "emit".equals(l.type)) {
+                // from the loop: branches out of its outline, cells or contour lines filling it, particles off its outline
                 extra = new Extra();
                 used = "grow".equals(l.type) ? growPaint(s, l, li, pre, s.xs, s.ys, s.n, gs, gst, paths, cols, extra, now)
+                        : "emit".equals(l.type) ? emitPaint(s, l, li, pre, gs, gst, paths, cols, extra, now)
                         : "cells".equals(l.type) ? cellsPaint(s, l, li, pre, region, s.xs, s.ys, s.n, gs, gst, paths, cols, extra, now)
                         : contoursPaint(s, l, li, pre, region, s.xs, s.ys, s.n, gs, gst, paths, cols, extra, now);
                 cost += extra.cost;

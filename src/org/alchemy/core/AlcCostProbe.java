@@ -427,6 +427,29 @@ final class AlcCostProbe {
         return out;
     }
 
+    /** Emit: each emit layer moves its particles every frame they fly; settled marks pile up */
+    static List<Part> emitCauses(AlcRecipe r) {
+        List<Part> out = new ArrayList<Part>();
+        for (int i = 0; i < r.layers.length; i++) {
+            AlcRecipe.Layer l = r.layers[i];
+            if (!l.on || !"emit".equals(l.type)) {
+                continue;
+            }
+            String pre = "L" + (i + 1) + ".";
+            boolean flow = "drawing".equals(l.emitOn) || "steady".equals(l.emitOn);
+            float life = r.get(pre + "lifetime") / 1000f;
+            // about how many fly at once: a flow's rate times their life, or a hit's amount times the hits in a life (2 a second)
+            float flying = flow ? r.get(pre + "rate") * life : r.get(pre + "amount") * Math.max(1, 2 * life);
+            boolean settles = r.get(pre + "settle") > 0;
+            String what = "Emit (Layer " + (i + 1) + ", " + l.particle + " on " + l.emitOn + "): about " + Math.round(Math.min(AlcEmit.LIVE_CAP, flying))
+                    + " particles flying, moved and drawn every frame while they fly"
+                    + (settles ? "; settled ones stay and are drawn with the stroke (at most " + AlcEmit.KEPT_CAP + ")" : "");
+            out.add(new Part(what, flying > 300 ? "a lower " + (flow ? "Rate" : "Amount") + " or a shorter Life" : "fine as it is", 0,
+                    !"drawing".equals(l.emitOn)));
+        }
+        return out;
+    }
+
     /** Keep past KEEP_HEAVY: more of this brush's strokes stay on the canvas at once (null: not worth a line) */
     static Part keepCause(AlcRecipe r, boolean moving) {
         int k = AlcRecipe.keepCount(r.get("life.keep"));
@@ -620,6 +643,7 @@ final class AlcCostProbe {
         all.causes.addAll(growCauses(r));
         List<Part> cellsAndContours = cellsCauses(r);
         cellsAndContours.addAll(contoursCauses(r));
+        cellsAndContours.addAll(emitCauses(r));
         for (Part cp : cellsAndContours) {
             if (cp.moving) {
                 all.settle = Float.POSITIVE_INFINITY;   // it moves with the music, as long as it plays

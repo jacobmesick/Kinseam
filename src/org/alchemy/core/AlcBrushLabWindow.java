@@ -1514,7 +1514,8 @@ public final class AlcBrushLabWindow extends JDialog {
             typeBox.setEnabled(variation.length() == 0);   // a variation keeps the base's layers
             typeBox.setSelectedItem(l.type);
             typeBox.setToolTipText("Ribbon: a filled band. Lines: 1-8 lines side by side. Dots: dots along the stroke. Stamps: a shape repeated along it. "
-                    + "Shape: the stroke's own outline, closed and filled");
+                    + "Shape: the stroke's own outline, closed and filled. Grow: branches grown out of the stroke. "
+                    + "Cells: the stroke's band cut into cells. Contours: lines traced over it. Emit: particles thrown off it");
             typeBox.addActionListener(new ActionListener() {
 
                 public void actionPerformed(ActionEvent e) {
@@ -1682,7 +1683,7 @@ public final class AlcBrushLabWindow extends JDialog {
                     labelled("Pick", pickBox);
                 }
             }
-            if ("stamps".equals(l.type)) {
+            if ("stamps".equals(l.type) || "emit".equals(l.type) && "stamps".equals(l.particle)) {
                 List<String> ss = new ArrayList<String>(java.util.Arrays.asList(AlcRecipe.STAMPS));
                 for (String f : AlcStamps.files()) {
                     ss.add("file:" + f);
@@ -1769,6 +1770,44 @@ public final class AlcBrushLabWindow extends JDialog {
                     }
                 });
                 labelled("Cells as", asBox);
+            }
+            if ("emit".equals(l.type)) {
+                final JComboBox onBox = new JComboBox(AlcEmit.TRIGGERS);
+                onBox.setSelectedItem(l.emitOn);
+                onBox.setToolTipText("What throws the particles: a kick, a snare, the hi-hats, any of them (beat), the pen while you draw, "
+                        + "or steadily (more when the music is loud)");
+                onBox.addActionListener(new ActionListener() {
+
+                    public void actionPerformed(ActionEvent e) {
+                        l.emitOn = (String) onBox.getSelectedItem();
+                        changed();
+                        fillItems(rowOf(li));
+                    }
+                });
+                labelled("Emit on", onBox);
+                final JComboBox partBox = new JComboBox(AlcEmit.PARTICLES);
+                partBox.setSelectedItem(l.particle);
+                partBox.setToolTipText("What they are: dots, sparks (streaks along their flight), stamps (the Shape) or puffs (soft clouds that overlap into smoke)");
+                partBox.addActionListener(new ActionListener() {
+
+                    public void actionPerformed(ActionEvent e) {
+                        l.particle = (String) partBox.getSelectedItem();
+                        changed();
+                        fillItems(rowOf(li));
+                    }
+                });
+                labelled("Particles", partBox);
+                final JComboBox aimBox = new JComboBox(AlcEmit.AIMS);
+                aimBox.setSelectedItem(l.aim);
+                aimBox.setToolTipText("Where they head: out from the stroke (both sides), up, down, along the way you drew, or any way");
+                aimBox.addActionListener(new ActionListener() {
+
+                    public void actionPerformed(ActionEvent e) {
+                        l.aim = (String) aimBox.getSelectedItem();
+                        changed();
+                    }
+                });
+                labelled("Aim", aimBox);
             }
             if ("contours".equals(l.type)) {
                 final JComboBox fieldBox = new JComboBox(AlcContours.FIELDS);
@@ -1865,6 +1904,13 @@ public final class AlcBrushLabWindow extends JDialog {
                 }
                 if ("contours".equals(l.type) && "angle".equals(k) && !"lines".equals(l.field)) {
                     continue;   // only straight lines have an angle
+                }
+                if ("emit".equals(l.type)) {
+                    boolean flowing = "drawing".equals(l.emitOn) || "steady".equals(l.emitOn);
+                    if ("rate".equals(k) && !flowing || "amount".equals(k) && flowing || "stretch".equals(k) && !"sparks".equals(l.particle)
+                            || "spin".equals(k) && !"stamps".equals(l.particle)) {
+                        continue;   // Rate for a flow, Amount for hits, Stretch for sparks, Spin for stamps
+                    }
                 }
                 if ("depth".equals(k) && "flat".equals(l.shading)) {
                     continue;   // only for Metal and Glass
@@ -2234,7 +2280,9 @@ public final class AlcBrushLabWindow extends JDialog {
                 : "Style".equals(label) ? layerPrefix + "style" : "Form".equals(label) ? layerPrefix + "form"
                 : "Toward".equals(label) ? layerPrefix + "toward"
                 : "Pattern".equals(label) ? layerPrefix + "pattern" : "Cells as".equals(label) ? layerPrefix + "cellstyle"
-                : "Field".equals(label) ? layerPrefix + "field" : "Texture".equals(label) ? layerPrefix + "texture"
+                : "Field".equals(label) ? layerPrefix + "field"
+                : "Emit on".equals(label) ? layerPrefix + "emiton" : "Particles".equals(label) ? layerPrefix + "particle"
+                : "Aim".equals(label) ? layerPrefix + "aim" : "Texture".equals(label) ? layerPrefix + "texture"
                 : "Nib".equals(label) ? layerPrefix + "nib" : "Pick".equals(label) ? layerPrefix + "pick"
                 : "Shading".equals(label) ? layerPrefix + "shading" : null;
         if (key != null) {

@@ -548,6 +548,29 @@ If one has the same name as a brush that comes with Kinseam, the built-in brush 
   ripple), **Survey Map** (a ridge with index lines, rough ground and the bass swelling the hill)
   and **Echo Lines** (lines following the stroke out, rolling away with the music).
 
+- **Emit: particles thrown off the stroke.** An **emit** layer throws marks off the stroke and lets
+  them fly. **Emit on**: *kick*, *snare*, *hats*, *beat* (any of them), *drawing* (from the pen
+  while you draw) or *steady* (all the time, more when the music is loud). **Particles**: *dots*,
+  *sparks* (streaks along their flight, **Stretch** long), *stamps* (the layer's **Shape**, turned
+  by **Spin**) or *puffs* (faint soft clouds that build up into smoke where they overlap). **Aim**:
+  *out* from the stroke, *up*, *down*, *along* the way you drew, or *any*. **Amount** (a hit) or
+  **Rate** (a second, for drawing and steady), **Speed**, **Fan** (how wide around the aim),
+  **Gravity** (below 0 they float up), **Drag**, **Swirl** (a drift like smoke), **Life**,
+  **Size**, **Size vary**, **Grow** (bigger, or below 0 smaller, over their life), **Fade** (they
+  fade out over their life; at 0 they shrink away instead), **Settle** (how many stay where they
+  stop, as marks of the stroke: ink, stipple, glitter that lands) and **Twinkle** (the hi-hats
+  flash some of them). Colours: *along* by where on the stroke a particle was born, *inward* young
+  to old, *random* and the palettes each its own; with Fade on, the colour runs over each
+  particle's life (a spark from your first colour to your second). The particles are the stroke's
+  own: one undo takes them all, and they are plain shapes in the SVG. A stroke keeps at most 1,500
+  flying and 4,000 settled a layer. Brush Cost says about how many fly at once.
+
+  **Seven emit examples**: **Spark Burst** (sparks off a line on every kick, falling and fading),
+  **Glitter Fall** (glitter shaken off on the hats that glints and settles), **Smoke Trail** (smoke
+  rising off the stroke), **Ink Bleed** (ink blotting from the pen as you draw), **Fairy Lights**
+  (bulbs along a wire, twinkling on the hats), **Star Stamp** (stars spun off on the kicks) and
+  **Stipple** (fine stipple gathering round the stroke while the music plays).
+
   **Six flow examples** come with Brush Lab, each made only from the options above, so open
   one in the Lab to see how it's done, then make it yours:
   - **Ink in Water**: Canvas fluid. The pen stirs the water and the ink swirls in it, tapering,
@@ -610,7 +633,8 @@ If one has the same name as a brush that comes with Kinseam, the built-in brush 
   bring it in). A layer is a **ribbon**, **lines** (1-8 side by
   side), **dots**, or **stamps** (a star, circle, triangle, diamond, spark, or any SVG or PDF you
   added with *Add Shapes*, plus a **bar** and a **square** that make blocky swaths), or **grow**
-  (branches that grow out of the stroke, below), **cells** (the stroke cut into cells, below) or **contours** (lines traced over the stroke, below). Each layer has
+  (branches that grow out of the stroke, below), **cells** (the stroke cut into cells, below), **contours** (lines traced over the stroke, below) or
+**emit** (particles thrown off the stroke, below). Each layer has
   a **Colour** rule: *Primary* (your colour), *Secondary* (your second colour), *across* (centre
   to edge, or the two in turn), *along* (start to end), *spectrum*, a *palette*, *tint*, or
   **Colour alternate 1** / **Colour alternate 2**: the layer's own two colours (the same two squares

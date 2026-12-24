@@ -167,6 +167,45 @@ public final class AlcRecipes {
                 + "layer = cells\nL1.pattern = triangles\nL1.cellstyle = strings\nL1.colour = spectrum\nL1.size = 36\nL1.band = 110\n"
                 + "L1.width = 1.5\nL1.seam = 0\nL1.wobble = 80\n"
                 + "pins = L1.size, L1.band, L1.wobble\n");
+        // Emitters: made only from emit layers and the other Lab options
+        // sparks thrown off the stroke on every kick, falling and fading from your first colour to your second
+        BUILT_IN.put("Spark Burst", "name = Spark Burst\npath.smooth = 40\n"
+                + "layer = lines\nL1.count = 1\nL1.width = 2\nL1.colour = mine\n"
+                + "layer = emit\nL2.emiton = kick\nL2.particle = sparks\nL2.aim = out\nL2.colour = along\nL2.amount = 24\nL2.speed = 420\n"
+                + "L2.fan = 70\nL2.gravity = 45\nL2.drag = 25\nL2.lifetime = 900\nL2.size = 4\nL2.stretch = 2\nL2.fade = 80\n"
+                + "pins = L2.amount, L2.speed, L2.gravity\n");
+        // small dots shaken off on the hats that drift down, glint and settle along the stroke
+        BUILT_IN.put("Glitter Fall", "name = Glitter Fall\n"
+                + "layer = emit\nL1.emiton = hats\nL1.particle = dots\nL1.aim = any\nL1.colour = palette\nL1.amount = 10\nL1.speed = 60\n"
+                + "L1.fan = 360\nL1.gravity = 25\nL1.drag = 40\nL1.lifetime = 1600\nL1.size = 3\nL1.fade = 0\nL1.settle = 40\nL1.twinkle = 70\n"
+                + "pins = L1.amount, L1.settle, L1.twinkle\n");
+        // soft puffs that rise steadily off the stroke, swirling and spreading as they fade
+        BUILT_IN.put("Smoke Trail", "name = Smoke Trail\n"
+                + "layer = emit\nL1.emiton = steady\nL1.particle = puffs\nL1.aim = up\nL1.colour = mine\nL1.rate = 40\nL1.speed = 30\nL1.fan = 50\n"
+                + "L1.gravity = -10\nL1.drag = 40\nL1.swirl = 60\nL1.lifetime = 2500\nL1.size = 8\nL1.growth = 300\nL1.fade = 95\nL1.opacity = 150\n"
+                + "pins = L1.rate, L1.swirl, L1.growth\n");
+        // ink that bleeds from the pen as you draw: soft blots that spread a little and stay
+        BUILT_IN.put("Ink Bleed", "name = Ink Bleed\n"
+                + "layer = ribbon\nL1.width = 3\nL1.colour = mine\n"
+                + "layer = emit\nL2.emiton = drawing\nL2.particle = puffs\nL2.aim = any\nL2.colour = mine\nL2.rate = 40\nL2.speed = 12\nL2.fan = 360\n"
+                + "L2.drag = 60\nL2.lifetime = 600\nL2.size = 8\nL2.sizevar = 70\nL2.growth = 120\nL2.fade = 0\nL2.settle = 100\n"
+                + "pins = L2.rate, L2.size, L2.growth\n");
+        // bulbs set along the stroke as you draw, in the palette strip's colours, twinkling on the hats
+        BUILT_IN.put("Fairy Lights", "name = Fairy Lights\npath.smooth = 60\n"
+                + "layer = lines\nL1.count = 1\nL1.width = 1.5\nL1.colour = second\n"
+                + "layer = emit\nL2.emiton = drawing\nL2.particle = dots\nL2.aim = any\nL2.colour = palette\nL2.rate = 20\nL2.speed = 0\n"
+                + "L2.lifetime = 100\nL2.size = 9\nL2.sizevar = 0\nL2.fade = 0\nL2.settle = 100\nL2.twinkle = 80\n"
+                + "pins = L2.rate, L2.size, L2.twinkle\n");
+        // stars stamped off the stroke on the kicks, spinning out and fading
+        BUILT_IN.put("Star Stamp", "name = Star Stamp\n"
+                + "layer = emit\nL1.emiton = kick\nL1.particle = stamps\nL1.shape = star\nL1.aim = out\nL1.colour = random\nL1.amount = 6\n"
+                + "L1.speed = 160\nL1.fan = 90\nL1.drag = 50\nL1.lifetime = 1400\nL1.size = 22\nL1.spin = 180\nL1.growth = 60\nL1.fade = 70\n"
+                + "pins = L1.amount, L1.size, L1.spin\n");
+        // fine stipple that gathers steadily round the stroke while the music plays
+        BUILT_IN.put("Stipple", "name = Stipple\n"
+                + "layer = emit\nL1.emiton = steady\nL1.particle = dots\nL1.aim = out\nL1.colour = inward\nL1.rate = 60\nL1.speed = 30\n"
+                + "L1.fan = 120\nL1.drag = 80\nL1.lifetime = 400\nL1.size = 2\nL1.sizevar = 60\nL1.fade = 0\nL1.settle = 100\n"
+                + "pins = L1.rate, L1.speed, L1.size\n");
         // Contours: made only from contours layers and the other Lab options
         // fine lines with a second set on top: interference waves that sweep with the bass
         BUILT_IN.put("Interference", "name = Interference\npath.smooth = 60\n"

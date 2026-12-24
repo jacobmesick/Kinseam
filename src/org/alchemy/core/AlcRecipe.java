@@ -34,7 +34,7 @@ import java.util.Map;
 public final class AlcRecipe {
 
     public static final int MAX_LAYERS = 4, MAX_WIRES = 4;
-    public static final String[] TYPES = {"ribbon", "lines", "dots", "stamps", "shape", "grow", "cells", "contours"};
+    public static final String[] TYPES = {"ribbon", "lines", "dots", "stamps", "shape", "grow", "cells", "contours", "emit"};
     /** how a shape layer draws: filled, its outline, both, or the outline while drawing then filled */
     public static final String[] STYLES = {"fill", "outline", "both", "sketch"};
     /** A layer's shading on the graphics card (flat: as drawn; the processor and SVG are always flat) */
@@ -126,6 +126,19 @@ public final class AlcRecipe {
         r("index", 0, 10, 0, "Index", "Contours: every this many lines a heavier one, like a survey map (0: none)");
         r("push", 0, 100, 0, "Push", "Contours: a kick pushes the lines out a step (rings outward, follow and ridge lines away from the stroke)");
         r("roll", 0, 100, 0, "Roll", "Contours: the lines roll out steadily, faster when the music is loud");
+        // Emit layers (AlcEmit): particles thrown off the stroke on the hits, while drawing or steadily
+        r("amount", 1, 200, 12, "Amount", "Emit: particles thrown on each hit");
+        r("rate", 0, 200, 20, "Rate", "Emit, drawing and steady: particles a second (steady: more when the music is loud)");
+        r("fan", 0, 360, 40, "Fan", "Emit: how wide the particles spread around their aim, in degrees");
+        r("gravity", -100, 100, 0, "Gravity", "Emit: pulls the particles down (below 0: they float up)");
+        r("drag", 0, 100, 20, "Drag", "Emit: slows the particles down");
+        r("lifetime", 100, 20000, 1200, "Life", "Emit: how long a particle flies, in milliseconds");
+        r("sizevar", 0, 100, 50, "Size vary", "Emit: how much the particles' sizes differ");
+        r("growth", -100, 400, 0, "Grow", "Emit: how much the particles grow (below 0: shrink) over their life");
+        r("swirl", 0, 100, 0, "Swirl", "Emit: a turbulent drift, like smoke");
+        r("fade", 0, 100, 60, "Fade", "Emit: how the particles fade out over their life (0: they shrink away instead)");
+        r("settle", 0, 100, 0, "Settle", "Emit: how many of the particles stay where they stop, as marks of the stroke");
+        r("twinkle", 0, 100, 0, "Twinkle", "Emit: the hi-hats flash some of the particles bright");
         r("wobble", 0, 100, 0, "Wobble", "Cells: the cells' corners sway with the music. Strings: how far the strings swing (the note picks the harmonic)");
         r("tint", 0, 100, 0, "Tint", "Where the colour sits between your first colour (0) and second colour (100)");
         r("gradstart", 0, 100, 0, "Gradient start", "Where the gradient starts along the stroke, in percent: before it the first colour "
@@ -246,6 +259,10 @@ public final class AlcRecipe {
         } else if ("contours".equals(type)) {
             return new String[]{"band", "spacing", "angle", "rough", "width", "index", "moire", "sway", "snap", "drift", "push", "roll", "swell",
                 "tint", "gradstart", "opacity", "movex", "movey", "grain", "strength", "grainx", "grainy", "depth", "travel"};
+        } else if ("emit".equals(type)) {
+            return new String[]{"amount", "rate", "speed", "fan", "gravity", "drag", "swirl", "lifetime", "size", "sizevar", "growth", "stretch",
+                "spin", "fade", "settle", "twinkle", "tint", "gradstart", "opacity", "movex", "movey", "grain", "strength", "grainx", "grainy",
+                "depth", "travel"};
         } else if ("stamps".equals(type)) {
             return new String[]{"spacing", "size", "stretch", "rough", "scatter", "spin", "tint", "gradstart", "opacity", "movex", "movey", "grain", "strength", "grainx", "grainy", "follow", "depth", "travel", "pulse", "reach"};
         }
@@ -291,6 +308,8 @@ public final class AlcRecipe {
         public String pattern = "voronoi", cellStyle = "fill";
         /** contours layers: the field the lines are traced from (AlcContours.FIELDS) */
         public String field = "lines";
+        /** emit layers: what throws the particles (AlcEmit.TRIGGERS), what they are (PARTICLES), where they head (AIMS) */
+        public String emitOn = "kick", particle = "dots", aim = "out";
         final Map<String, Float> values = new LinkedHashMap<String, Float>();
 
         Layer(String type) {
@@ -310,6 +329,8 @@ public final class AlcRecipe {
             } else if ("contours".equals(this.type)) {
                 values.put("spacing", 8f);
                 values.put("width", 1f);
+            } else if ("emit".equals(this.type)) {
+                values.put("speed", 200f);
             }
         }
 
@@ -329,6 +350,9 @@ public final class AlcRecipe {
             l.pattern = pattern;
             l.cellStyle = cellStyle;
             l.field = field;
+            l.emitOn = emitOn;
+            l.particle = particle;
+            l.aim = aim;
             l.on = on;
             l.values.clear();
             l.values.putAll(values);
@@ -639,6 +663,11 @@ public final class AlcRecipe {
             if ("contours".equals(l.type)) {
                 m.put(p + "field", l.field);
             }
+            if ("emit".equals(l.type)) {
+                m.put(p + "emiton", l.emitOn);
+                m.put(p + "particle", l.particle);
+                m.put(p + "aim", l.aim);
+            }
             for (String k : keysFor(l.type)) {
                 m.put(p + k, num(get(p + k)));
             }
@@ -833,6 +862,11 @@ public final class AlcRecipe {
     /** a contours layer is on: lines are traced over the strokes */
     public static boolean contoured(AlcRecipe r) {
         return hasLayer(r, "contours");
+    }
+
+    /** an emit layer is on: particles are thrown off the strokes */
+    public static boolean emits(AlcRecipe r) {
+        return hasLayer(r, "emit");
     }
 
     /** a layer of this type is on */
@@ -1163,6 +1197,9 @@ public final class AlcRecipe {
         l.pattern = old.pattern;
         l.cellStyle = old.cellStyle;
         l.field = old.field;
+        l.emitOn = old.emitOn;
+        l.particle = old.particle;
+        l.aim = old.aim;
         l.on = old.on;
         for (Map.Entry<String, Float> e : old.values.entrySet()) {
             if (indexOf(keysFor(type), e.getKey()) >= 0) {
@@ -1212,7 +1249,7 @@ public final class AlcRecipe {
                 b.append(p).append("on = off\n");
             }
             b.append(p).append("colour = ").append(l.colour).append('\n');
-            if ("stamps".equals(l.type)) {
+            if ("stamps".equals(l.type) || "emit".equals(l.type) && "stamps".equals(l.particle)) {
                 b.append(p).append("shape = ").append(l.shape).append('\n');
             }
             if ("shape".equals(l.type)) {
@@ -1228,6 +1265,11 @@ public final class AlcRecipe {
             }
             if ("contours".equals(l.type)) {
                 b.append(p).append("field = ").append(l.field).append('\n');
+            }
+            if ("emit".equals(l.type)) {
+                b.append(p).append("emiton = ").append(l.emitOn).append('\n');
+                b.append(p).append("particle = ").append(l.particle).append('\n');
+                b.append(p).append("aim = ").append(l.aim).append('\n');
             }
             if ("dots".equals(l.type) && l.nib.length() > 0) {
                 b.append(p).append("nib = ").append(l.nib).append('\n');
@@ -1313,6 +1355,15 @@ public final class AlcRecipe {
         } else if (l >= 0 && l < r.layers.length && key.endsWith(".pattern")) {
             String f = value.trim().toLowerCase(Locale.ROOT);
             r.layers[l].pattern = indexOf(AlcCells.PATTERNS, f) >= 0 ? f : "voronoi";
+        } else if (l >= 0 && l < r.layers.length && key.endsWith(".emiton")) {
+            String f = value.trim().toLowerCase(Locale.ROOT);
+            r.layers[l].emitOn = indexOf(AlcEmit.TRIGGERS, f) >= 0 ? f : "kick";
+        } else if (l >= 0 && l < r.layers.length && key.endsWith(".particle")) {
+            String f = value.trim().toLowerCase(Locale.ROOT);
+            r.layers[l].particle = indexOf(AlcEmit.PARTICLES, f) >= 0 ? f : "dots";
+        } else if (l >= 0 && l < r.layers.length && key.endsWith(".aim")) {
+            String f = value.trim().toLowerCase(Locale.ROOT);
+            r.layers[l].aim = indexOf(AlcEmit.AIMS, f) >= 0 ? f : "out";
         } else if (l >= 0 && l < r.layers.length && key.endsWith(".field")) {
             String f = value.trim().toLowerCase(Locale.ROOT);
             r.layers[l].field = indexOf(AlcContours.FIELDS, f) >= 0 ? f : "lines";
