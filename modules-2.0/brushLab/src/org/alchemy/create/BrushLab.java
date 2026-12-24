@@ -542,6 +542,108 @@ public class BrushLab extends AlcModule implements AlcConstants {
         t.start();
     }
 
+    // ---------------------------------------------------------------- Hush (Life)
+
+    /** one brush's hush: how hushed the music is for it, what its strokes were last tinted at, Hold */
+    private static final class HushState {
+
+        final AlcHushMeter meter = new AlcHushMeter();
+        float applied = -1;
+        boolean holding;
+        int count = -1;
+        boolean seen;
+    }
+    private final Map<String, HushState> hushes = new HashMap<String, HushState>();
+
+    /** a frame: each Hush brush hears the music (its newest stroke's settings) and decides whether to Hold */
+    private void stepHush(float dt) {
+        if (live.isEmpty()) {
+            return;
+        }
+        for (HushState h : hushes.values()) {
+            h.seen = false;
+        }
+        float level = audio.getLevel();
+        boolean br = AlcHushMeter.breakdown();
+        for (int i = live.size() - 1; i >= 0; i--) {
+            AlcRecipe r = live.get(i).recipe;
+            if (!AlcRecipe.hushes(r)) {
+                continue;
+            }
+            HushState h = hushes.get(r.name);
+            if (h == null) {
+                h = new HushState();
+                hushes.put(r.name, h);
+            } else if (h.seen) {
+                continue;
+            }
+            h.seen = true;
+            int listen = Math.max(0, AlcRecipe.indexOf(AlcRecipe.LIFE_LISTENS, r.lifeListen));
+            float v = h.meter.step(dt, level, br, listen, r.get("life.when"), r.get("life.ease"));
+            h.holding = r.lifeHold && AlcHushMeter.held(h.holding, v);
+        }
+    }
+
+    /** Hold: this stroke's brush is hushed and holds still */
+    private boolean held(Stroke s) {
+        if (s == drawing || !s.recipe.lifeHold) {
+            return false;
+        }
+        HushState h = hushes.get(s.recipe.name);
+        return h != null && h.holding;
+    }
+
+    /** after the layouts: tint the Hush brushes' strokes (all of them when the hush moved, else those laid out again) */
+    private void applyHush(List<Stroke> laid, long now) {
+        if (hushes.isEmpty()) {
+            return;
+        }
+        java.util.Set<Stroke> again = java.util.Collections.newSetFromMap(new IdentityHashMap<Stroke, Boolean>());
+        again.addAll(laid);
+        boolean redraw = false;
+        for (Map.Entry<String, HushState> e : hushes.entrySet()) {
+            HushState h = e.getValue();
+            if (!h.seen) {
+                continue;
+            }
+            float v = h.meter.get();
+            boolean moved = Math.abs(v - h.applied) >= 0.015f || v == 0 && h.applied != 0;
+            int count = 0;
+            for (Stroke s : live) {
+                if (s.recipe.name.equals(e.getKey())) {
+                    count++;
+                }
+            }
+            boolean all = moved || count != h.count;
+            if (!all && v == 0) {
+                continue;   // playing, and nothing new: as drawn
+            }
+            for (Stroke s : live) {
+                if (!s.recipe.name.equals(e.getKey()) || !all && !again.contains(s)) {
+                    continue;
+                }
+                float grey = v * hushValue(s, "life.grey", now) / 100f, dim = v * hushValue(s, "life.dim", now) / 100f;
+                for (AlcShape a : s.shapes) {
+                    if (a != null) {
+                        AlcTint.hush(a, grey, dim);
+                    }
+                }
+            }
+            if (all) {
+                h.applied = v;
+                h.count = count;
+                redraw = true;
+            }
+        }
+        if (redraw) {
+            canvas.requestRedraw();
+        }
+    }
+
+    private static float hushValue(Stroke s, String key, long now) {
+        return s.recipe.wiresFor(key).isEmpty() ? s.recipe.get(key) : s.value(key, s.n / 2, 0, 0.5f, now);
+    }
+
     /** a frame: strokes over their brush's Keep dissolve */
     private void stepKeep(long now) {
         AlcAudioClock clock = AlcAudioClock.get();
@@ -1828,6 +1930,7 @@ public class BrushLab extends AlcModule implements AlcConstants {
                 live.add(s);
             }
         }
+        stepHush((float) dt / 1000f);
         updateWalls();
         for (Stroke s : live) {
             if (s.flowParams != null) {
@@ -1850,7 +1953,7 @@ public class BrushLab extends AlcModule implements AlcConstants {
         List<Stroke> flowing = new ArrayList<Stroke>();
         for (Stroke s : live) {
             AlcShape f = s.first();
-            if (s.flow != null && s != drawing && !s.flow.done && f != null && on.containsKey(f)) {
+            if (s.flow != null && s != drawing && !s.flow.done && f != null && on.containsKey(f) && !held(s)) {
                 if (!s.recipe.wiresFor("flow.strength").isEmpty()) {
                     // a Live wire: it surges with the music (a Canvas fluid stroke gusts harder from the next frame)
                     s.flowParams.strength = s.value("flow.strength", s.n / 2, 0, 0.5f, now);
@@ -1901,6 +2004,10 @@ public class BrushLab extends AlcModule implements AlcConstants {
             if (!moves || s == drawing) {
                 continue;
             }
+            if (held(s)) {
+                kept++;     // Hush: Hold - it holds still while the music is hushed
+                continue;
+            }
             if (!(s.flow != null && s.flowDirty) && !changed(s, now)) {
                 kept++;     // nothing it shows changed: it keeps its shape
                 continue;
@@ -1913,6 +2020,7 @@ public class BrushLab extends AlcModule implements AlcConstants {
             budget -= s.cost;
         }
         layoutAll(todo, now);
+        applyHush(todo, now);
         laidOut = todo.size();
         any = laidOut > 0;
         AlcPerf.lab(laidOut, kept);

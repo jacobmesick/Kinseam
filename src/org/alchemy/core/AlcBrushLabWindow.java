@@ -1121,8 +1121,26 @@ public final class AlcBrushLabWindow extends JDialog {
 
     /** Life's row: what happens to the strokes over time */
     private String lifeLabel() {
+        return lifeLabel(w);
+    }
+
+    static String lifeLabel(AlcRecipe w) {
         int k = AlcRecipe.keepCount(w.get("life.keep"));
-        return k == 0 && w.wiresFor("life.keep").isEmpty() ? "Life: Off" : "Life: Keep " + (k == 0 ? "wired" : String.valueOf(k));
+        List<String> on = new ArrayList<String>();
+        if (k > 0 || !w.wiresFor("life.keep").isEmpty()) {
+            on.add("Keep " + (k == 0 ? "wired" : String.valueOf(k)));
+        }
+        if (AlcRecipe.hushes(w)) {
+            on.add("Hush");
+        }
+        if (on.isEmpty()) {
+            return "Life: Off";
+        }
+        StringBuilder b = new StringBuilder("Life: ");
+        for (int i = 0; i < on.size(); i++) {
+            b.append(i == 0 ? "" : ", ").append(on.get(i));
+        }
+        return b.toString();
     }
 
     private int rowOf(int layer) {
@@ -1847,7 +1865,45 @@ public final class AlcBrushLabWindow extends JDialog {
         });
         labelled("Start", start);
         updateLifeNote();
+
+        heading("Hush: this brush's strokes grey and dim when the music thins");
+        setting("life.grey");
+        setting("life.dim");
+        final JComboBox listen = new JComboBox(LISTEN_NAMES);
+        listen.setSelectedIndex(Math.max(0, AlcRecipe.indexOf(AlcRecipe.LIFE_LISTENS, w.lifeListen)));
+        listen.setToolTipText("Quiet parts: when the music gets quieter than it has been lately. "
+                + "Breakdowns: when the drop detector finds a breakdown. Both: either");
+        listen.addActionListener(new ActionListener() {
+
+            public void actionPerformed(ActionEvent e) {
+                if (quiet) {
+                    return;
+                }
+                w.lifeListen = AlcRecipe.LIFE_LISTENS[Math.max(0, listen.getSelectedIndex())];
+                changed();
+            }
+        });
+        labelled("Listen", listen);
+        setting("life.when");
+        setting("life.ease");
+        final JCheckBox hold = new JCheckBox("Hold still while hushed");
+        hold.setSelected(w.lifeHold);
+        hold.setToolTipText("While the music is hushed, this brush's strokes stop moving with their Live wires and Flow, "
+                + "and pick up again when it comes back. Only this brush: the rest of the canvas keeps moving");
+        hold.addActionListener(new ActionListener() {
+
+            public void actionPerformed(ActionEvent e) {
+                if (quiet) {
+                    return;
+                }
+                w.lifeHold = hold.isSelected();
+                changed();
+            }
+        });
+        labelled("Hold", hold);
     }
+
+    private static final String[] LISTEN_NAMES = {"Quiet parts", "Breakdowns", "Both"};
 
     private void updateLifeNote() {
         if (lifeNote == null) {

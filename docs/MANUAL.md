@@ -428,6 +428,16 @@ If one has the same name as a brush that comes with Kinseam, the built-in brush 
     next *beat* or *bar*, so the canvas lets go in time with the music.
   - Keep and Dissolve can be wired; they're read when the pen lifts (wire Keep to Pressure, and a
     light stroke keeps fewer). While the pen is down a dissolved stroke waits, so Undo stays in step.
+  - **Hush**: this brush's strokes lose their colour (**Hush grey**, %) and fade (**Hush dim**, %)
+    when the music thins, and come back with it. Both 0: no hush. **Listen**: *Quiet parts* (quieter
+    than it has been lately), *Breakdowns* (the drop detector's), or *Both*. **Hush when**: higher
+    hushes sooner. **Hush ease**: how slowly it goes and comes back, in tenths of a second. It's the
+    Hush affect's own detector, but each brush has its own: one layer can hush in every quiet bar
+    while another waits for the breakdown, and a brush without Hush keeps its colour.
+  - **Hold still while hushed**: this brush's strokes stop moving (Live wires and Flow) while it's
+    hushed, and pick up again when the music comes back. Only this brush: unlike the affect's
+    Still, the rest of the canvas keeps moving. Wire Hush dim Live to the Treble and a hushed brush
+    still flickers with the hats.
 
   **Six flow examples** come with Brush Lab, each made only from the options above, so open
   one in the Lab to see how it's done, then make it yours:

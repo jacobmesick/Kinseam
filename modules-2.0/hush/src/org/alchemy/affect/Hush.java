@@ -40,7 +40,8 @@ public class Hush extends AlcModule implements AlcConstants {
     private int still = AlcStill.OFF;
     private boolean holding;
 
-    private float hush, applied = -1, lvl, ref;
+    private float hush, applied = -1;
+    private final AlcHushMeter meter = new AlcHushMeter();
     private int lastCount = -1;
     private long lastFrame;
     private AlcToolBarSubSection subToolBarSection;
@@ -80,6 +81,7 @@ public class Hush extends AlcModule implements AlcConstants {
         timer.stop();
         hold(false);
         hush = 0;
+        meter.reset();
         apply(0, true);
         applied = -1;
     }
@@ -173,20 +175,8 @@ public class Hush extends AlcModule implements AlcConstants {
         float dt = Math.min(0.2f, (now - lastFrame) / 1000f);
         lastFrame = now;
         // how loud now (fast) against how loud it has been (slow, falls over ~20 s)
-        float level = audio.getLevel();
-        lvl += (level - lvl) * Math.min(1f, dt * (level > lvl ? 12f : 2.5f));
-        ref = Math.max(lvl, ref * (float) Math.exp(-dt / 20f));
-        float quiet = 0;
-        if (ref > 0.03f) {
-            float thr = 0.2f + when / 100f * 0.5f;   // the share of "loud" below which it hushes
-            quiet = Math.max(0f, Math.min(1f, (thr - lvl / ref) / (thr * 0.6f)));
-        }
-        float breakdown = AlcAudioSections.get().getSection() == AlcAudioSections.BREAKDOWN ? 1f : 0f;
-        float target = follow == 0 ? quiet : follow == 1 ? breakdown : Math.max(quiet, breakdown);
-        hush += (target - hush) * Math.min(1f, dt / Math.max(0.1f, ease / 10f) * 2.5f);
-        if (hush < 0.003f && target == 0) {
-            hush = 0;
-        }
+        // the shared detector (the Brush Lab's Hush uses the same one)
+        hush = meter.step(dt, audio.getLevel(), AlcHushMeter.breakdown(), follow, when, ease);
         apply(hush, false);
         // stillness: hold once it is more than half hushed, let go a little below that
         if (!holding && hush > 0.5f) {

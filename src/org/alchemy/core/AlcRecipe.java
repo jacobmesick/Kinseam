@@ -47,7 +47,9 @@ public final class AlcRecipe {
     static final String[] PATH_KEYS = {"smooth", "jitter", "wave", "wavelength", "taper"};
     /** Flow (after the pen lifts the stroke drifts, see AlcFlow): its numbers, as flow.strength and so on */
     /** Life (Over time): what happens to the brush's strokes as they age and as more are drawn */
-    public static final String[] LIFE_KEYS = {"keep", "dissolve"};
+    public static final String[] LIFE_KEYS = {"keep", "dissolve", "grey", "dim", "ease", "when"};
+    /** Hush: what it listens for (AlcHushMeter.QUIET, BREAKDOWNS, BOTH) */
+    public static final String[] LIFE_LISTENS = {"quiet", "breakdowns", "both"};
     /** Keep: when a stroke over Keep starts to dissolve */
     public static final String[] LIFE_STARTS = {"now", "beat", "bar"};
     /** Keep: 1 and 2 read as 3 (Keep is 0, off, or 3 to 24) */
@@ -118,6 +120,11 @@ public final class AlcRecipe {
         r("life.keep", 0, KEEP_MAX, 0, "Keep", "How many strokes of this brush stay on the canvas: drawing one more dissolves its oldest. "
                 + "0 keeps them all; otherwise 3 to 24. Strokes of other brushes are never touched");
         r("life.dissolve", 100, 8000, 1500, "Dissolve", "How long a stroke over Keep takes to fade away, in ms");
+        r("life.grey", 0, 100, 0, "Hush grey", "Hush: how much colour this brush's strokes lose when the music thins, %. "
+                + "0 with Hush dim 0: they don't hush");
+        r("life.dim", 0, 100, 0, "Hush dim", "Hush: how much this brush's strokes fade when the music thins, %");
+        r("life.ease", 1, 80, 20, "Hush ease", "Hush: how slowly the strokes hush and come back, in tenths of a second");
+        r("life.when", 0, 100, 50, "Hush when", "Hush: how quiet counts as quiet. Higher hushes sooner");
         r("flow.strength", 0, 400, 60, "Strength", "How fast the flow moves the stroke, in pixels a second. Canvas fluid: how hard the fluid keeps swirling round "
                 + "the stroke while it flows. Wire it Live to the bass and it surges (gusts) with the music");
         r("flow.size", 10, 600, 120, "Swirl size", "How big the swirls are, in pixels (a whirlpool's reach). A stroke never drifts more than 1.5 swirls from where you drew it");
@@ -286,6 +293,9 @@ public final class AlcRecipe {
     public String pin = "start";
     /** Keep: when a stroke over Keep starts to dissolve (LIFE_STARTS) */
     public String lifeStart = "now";
+    /** Hush: what it listens for (LIFE_LISTENS); Hold: the strokes stop moving while hushed */
+    public String lifeListen = "both";
+    public boolean lifeHold;
     public Layer[] layers = {new Layer("ribbon")};
     final Map<String, Float> path = new LinkedHashMap<String, Float>();
     public final List<Wire> wires = new ArrayList<Wire>();
@@ -458,8 +468,8 @@ public final class AlcRecipe {
             fill = indexOf(FILLS, f) >= 0 ? f : "";
         } else if (key.equals("flow.source") || key.equals("flow.walls") || key.equals("flow.pin")) {
             flowChoice(key, value);
-        } else if (key.equals("life.start")) {
-            lifeStart(value);
+        } else if (key.equals("life.start") || key.equals("life.listen") || key.equals("life.hold")) {
+            lifeChoice(key, value);
         } else if (key.equals("pins")) {
             setPins(list(value));
         } else if (key.startsWith("toolbar.")) {
@@ -511,6 +521,8 @@ public final class AlcRecipe {
             m.put("flow." + k, num(get("flow." + k)));
         }
         m.put("life.start", lifeStart);
+        m.put("life.listen", lifeListen);
+        m.put("life.hold", lifeHold ? "on" : "off");
         for (String k : LIFE_KEYS) {
             m.put("life." + k, num(get("life." + k)));
         }
@@ -690,15 +702,29 @@ public final class AlcRecipe {
         }
     }
 
-    /** life.start from text (unknown words: at once) */
-    private void lifeStart(String value) {
+    /** life.start, life.listen or life.hold from text (unknown words: at once, both, off) */
+    private void lifeChoice(String key, String value) {
         String v = value.trim().toLowerCase(Locale.ROOT);
-        lifeStart = indexOf(LIFE_STARTS, v) >= 0 ? v : "now";
+        if (key.equals("life.start")) {
+            lifeStart = indexOf(LIFE_STARTS, v) >= 0 ? v : "now";
+        } else if (key.equals("life.listen")) {
+            lifeListen = indexOf(LIFE_LISTENS, v) >= 0 ? v : "both";
+        } else {
+            lifeHold = "on".equals(v) || "true".equals(v) || "1".equals(v);
+        }
+    }
+
+    /** Hush is on: the strokes grey, dim or hold when the music thins */
+    public static boolean hushes(AlcRecipe r) {
+        if (r.lifeHold || r.get("life.grey") > 0 || r.get("life.dim") > 0) {
+            return true;
+        }
+        return !r.wiresFor("life.grey").isEmpty() || !r.wiresFor("life.dim").isEmpty();
     }
 
     /** the file says nothing of Life unless something about it is set */
     private boolean hasLifeLines() {
-        if (!"now".equals(lifeStart)) {
+        if (!"now".equals(lifeStart) || !"both".equals(lifeListen) || lifeHold) {
             return true;
         }
         for (String k : LIFE_KEYS) {
@@ -741,6 +767,8 @@ public final class AlcRecipe {
         r.walls = walls;
         r.pin = pin;
         r.lifeStart = lifeStart;
+        r.lifeListen = lifeListen;
+        r.lifeHold = lifeHold;
         r.layers = new Layer[layers.length];
         for (int i = 0; i < layers.length; i++) {
             r.layers[i] = layers[i].copy();
@@ -992,6 +1020,8 @@ public final class AlcRecipe {
         }
         if (hasLifeLines()) {
             b.append("life.start = ").append(lifeStart).append('\n');
+            b.append("life.listen = ").append(lifeListen).append('\n');
+            b.append("life.hold = ").append(lifeHold ? "on" : "off").append('\n');
             for (String k : LIFE_KEYS) {
                 b.append("life.").append(k).append(" = ").append(num(get("life." + k))).append('\n');
             }
@@ -1139,8 +1169,8 @@ public final class AlcRecipe {
                 r.fill = indexOf(FILLS, f) >= 0 ? f : "";
             } else if (key.equals("flow.source") || key.equals("flow.walls") || key.equals("flow.pin")) {
                 r.flowChoice(key, value);
-            } else if (key.equals("life.start")) {
-                r.lifeStart(value);
+            } else if (key.equals("life.start") || key.equals("life.listen") || key.equals("life.hold")) {
+                r.lifeChoice(key, value);
             } else if (key.equals("layer")) {
                 if (layers.size() < MAX_LAYERS) {
                     layers.add(new Layer(value.toLowerCase(Locale.ROOT)));
