@@ -149,6 +149,8 @@ public class BrushLab extends AlcModule implements AlcConstants {
         final Map<AlcRecipe.Wire, Float> env = new IdentityHashMap<AlcRecipe.Wire, Float>();
         final AlcShape[] shapes;
         int cost;
+        /** how long its layout takes (smoothed, ns) and when it was last laid out (ms): see AlcLabPace */
+        long layoutNs, laidAt;
         /** Breathe: each shape as the layout left it (null: the brush doesn't breathe), its line width,
          *  the stroke's centre, and what was last shown */
         GeneralPath[] rest;
@@ -536,6 +538,9 @@ public class BrushLab extends AlcModule implements AlcConstants {
     private final Map<String, GeneralPath> unitCache = new HashMap<String, GeneralPath>();
     private long lastFrame;
     private int rotate;
+    /** the frame's time for laying out live strokes, following the frame rate */
+    private final AlcLabPace.Budget timeBudget = new AlcLabPace.Budget();
+    private long lastAnimate;
     private AlcToolBarSubSection subToolBarSection;
     private AlcSubComboBox recipeBox;
     private boolean fillingList;
@@ -1552,6 +1557,9 @@ public class BrushLab extends AlcModule implements AlcConstants {
         if (s.waiting) {
             return;   // the pen still hasn't reported: these points are drawn once it does
         }
+        if (!AlcLabPace.due(now, s.laidAt, s.layoutNs)) {
+            return;   // a heavy brush: the stroke catches up a few times a second (and fully when the pen lifts)
+        }
         layout(s, now);
         canvas.redraw();
     }
@@ -2416,6 +2424,11 @@ public class BrushLab extends AlcModule implements AlcConstants {
         Map<String, Float> music = new HashMap<String, Float>();
         // more cores, more strokes a frame (the drawing and the putting stay on one)
         int budget = BUDGET * Math.max(1, AlcParallel.getCores() / 2), count = live.size(), laidOut = 0, kept = 0;
+        // ... and in time: strokes are laid out side by side, so their time is shared over the cores
+        int share = Math.max(1, AlcParallel.getCores() / 2);
+        long usedNs = 0;
+        boolean overTime = false;
+        int firstLeft = -1;
         List<Stroke> todo = new ArrayList<Stroke>();
         boolean any = false;
         if (count > 0) {
@@ -2465,11 +2478,30 @@ public class BrushLab extends AlcModule implements AlcConstants {
             if (budget <= 0) {
                 continue;   // too much this frame: it keeps last frame's shape
             }
+            if (!AlcLabPace.due(now, s.laidAt, s.layoutNs)) {
+                continue;   // a heavy stroke: it moves less often, so it can't hold the drawing up
+            }
+            long ns = s.layoutNs / share;
+            if (!AlcLabPace.fits(todo.size(), usedNs, ns, timeBudget.ms())) {
+                if (!overTime) {
+                    firstLeft = (j + rotate) % order.size();
+                }
+                overTime = true;
+                continue;   // this frame's time is used: it keeps its shape, and is first in line next frame
+            }
+            usedNs += ns;
             s.flowDirty = false;
             s.growDirty = false;
             todo.add(s);
             budget -= s.cost;
         }
+        if (firstLeft >= 0) {
+            rotate = firstLeft - 1;   // next frame starts with the first stroke this one had no time for
+        }
+        if (lastAnimate > 0) {
+            timeBudget.frame(now - lastAnimate, overTime || usedNs >= timeBudget.ms() * 1000000L);
+        }
+        lastAnimate = now;
         layoutAll(todo, now);
         stepBreathe((float) dt / 1000f, now);
         stepAge(now);
@@ -2607,6 +2639,16 @@ public class BrushLab extends AlcModule implements AlcConstants {
         if (s.n < 1) {
             return;
         }
+        long t0 = System.nanoTime();
+        try {
+            layoutTimed(s, now);
+        } finally {
+            s.layoutNs = AlcLabPace.smooth(s.layoutNs, System.nanoTime() - t0);
+            s.laidAt = now;
+        }
+    }
+
+    private void layoutTimed(Stroke s, long now) {
         int cost = 0;
         if (s.region == null || (s.fill == LOOP && s.edge)) {
             cost += layoutStroke(s, now);

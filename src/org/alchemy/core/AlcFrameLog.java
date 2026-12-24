@@ -71,13 +71,35 @@ public final class AlcFrameLog {
                 @Override
                 protected void dispatchEvent(AWTEvent e) {
                     long t0 = System.nanoTime();
+                    int depth = ++dispatchDepth;
+                    if (depth == 1) {
+                        edt = Thread.currentThread();
+                        eventStart = t0;
+                        sampled = false;
+                    }
                     try {
                         super.dispatchEvent(e);
                     } finally {
-                        event(e, System.nanoTime() - t0);
+                        long took = System.nanoTime() - t0;
+                        dispatchDepth--;
+                        if (depth == 1) {
+                            eventStart = 0;
+                            if (took >= STALL_NANOS) {
+                                stall(e, took);
+                            }
+                        }
+                        event(e, took);
                     }
                 }
             });
+            Thread watch = new Thread(new Runnable() {
+
+                public void run() {
+                    watchStalls();
+                }
+            }, "Kinseam stall watch");
+            watch.setDaemon(true);
+            watch.start();
         } catch (Throwable t) {
             System.err.println("Kinseam frame report: event timing unavailable - " + t);
         }
@@ -114,6 +136,86 @@ public final class AlcFrameLog {
         });
         writer.setRepeats(true);
         writer.start();
+    }
+
+    // ---------------------------------------------------------------- stalls
+
+    /** a single Swing task this long holds the drawing up: note it, and what the Swing thread was doing */
+    static final long STALL_NANOS = 120000000L;
+    private static volatile long eventStart;
+    private static volatile Thread edt;
+    private static volatile boolean sampled;
+    private static volatile String sample;
+    private static int dispatchDepth;
+    private static final long STALL_FILE_MAX = 400000;
+
+    /** while a Swing task runs past the stall time, keep where the Swing thread was in it */
+    private static void watchStalls() {
+        while (true) {
+            try {
+                Thread.sleep(25);
+            } catch (InterruptedException ex) {
+                return;
+            }
+            long s0 = eventStart;
+            Thread t = edt;
+            if (s0 != 0 && t != null && !sampled && System.nanoTime() - s0 > STALL_NANOS * 3 / 4) {
+                sample = where(t.getStackTrace());
+                sampled = true;
+            }
+        }
+    }
+
+    /** the Kinseam lines of a stack (the rest only where Kinseam's run out), innermost first */
+    static String where(StackTraceElement[] st) {
+        StringBuilder b = new StringBuilder();
+        int kept = 0;
+        for (StackTraceElement e : st) {
+            boolean ours = e.getClassName().startsWith("org.alchemy");
+            if (ours || kept == 0 && b.length() < 400) {
+                b.append("      at ").append(e).append('\n');
+                if (ours && ++kept >= 14) {
+                    break;
+                }
+            }
+        }
+        return b.toString();
+    }
+
+    /** a Swing task held the drawing up: one entry in kinseam-stalls.txt */
+    private static void stall(AWTEvent e, long nanos) {
+        String what = e instanceof java.awt.event.InvocationEvent ? "task " + taskName((java.awt.event.InvocationEvent) e)
+                : e.getClass().getSimpleName() + " on " + e.getSource().getClass().getSimpleName();
+        String brush = "";
+        try {
+            brush = "  brush: " + AlcRecipes.current();
+        } catch (Throwable ignored) {
+        }
+        final String entry = new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss").format(new java.util.Date()) + "  held the drawing "
+                + nanos / 1000000L + " ms: " + what + brush + "\n" + (sampled && sample != null ? sample : "");
+        sample = null;
+        Thread w = new Thread(new Runnable() {
+
+            public void run() {
+                writeStall(entry);
+            }
+        }, "Kinseam stall note");
+        w.setDaemon(true);
+        w.start();
+    }
+
+    private static synchronized void writeStall(String entry) {
+        try {
+            java.io.File f = new java.io.File(DIR, "kinseam-stalls.txt");
+            if (f.length() > STALL_FILE_MAX) {
+                java.io.File old = new java.io.File(DIR, "kinseam-stalls.old.txt");
+                old.delete();
+                f.renameTo(old);
+            }
+            java.nio.file.Files.write(f.toPath(), entry.getBytes(java.nio.charset.StandardCharsets.UTF_8),
+                    java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.APPEND);
+        } catch (Exception ignored) {
+        }
     }
 
     private static void event(AWTEvent e, long nanos) {
