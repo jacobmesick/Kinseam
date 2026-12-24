@@ -126,6 +126,14 @@ final class AlcSetupCheck {
         return new Result("Music", State.PASS, "Heard you on " + input, "");
     }
 
+    /** the input the Music row names: the one in use, else the one last chosen, else the system's first */
+    static String listeningTo(String inUse, String chosen, String first) {
+        if (first == null || first.startsWith("none")) {
+            return first;
+        }
+        return inUse != null ? inUse : chosen != null ? chosen : first;
+    }
+
     static String summary(State[] states) {
         int bad = 0, warn = 0;
         for (State s : states) {
@@ -213,7 +221,7 @@ final class AlcSetupCheck {
                     c.gridx = 2;
                     c.weightx = 1;
                     c.fill = GridBagConstraints.HORIZONTAL;
-                    rows.add(new JLabel("<html>" + esc(r[i].words) + "</html>"), c);
+                    rows.add(new JLabel("<html><div style='width:430px'>" + esc(r[i].words) + "</div></html>"), c);
                     if (i == 0) {
                         c.gridx = 3;
                         c.weightx = 0;
@@ -245,7 +253,7 @@ final class AlcSetupCheck {
                 new SwingWorker<Void, Void>() {
 
                     protected Void doInBackground() {
-                        probes[0] = AlcSelfTest.musicInput();
+                        probes[0] = listeningTo(audio.getInputName(), audio.getSavedInputName(), AlcSelfTest.musicInput());
                         probes[1] = AlcSelfTest.midiInputs();
                         probes[2] = AlcSpout.probePlatform();
                         try {
