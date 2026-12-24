@@ -107,6 +107,10 @@ public final class McpTools {
                 "{\"steps\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":100}}");
         tool("redo", "Redo", false, false, "Redo steps that were undone.",
                 "{\"steps\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":100}}");
+        tool("history", "Undo history (the History window)", false, false,
+                "Every undo step, oldest first, with whether it was undone; done = how many are in effect now. "
+                + "action: list, or jump with to = how many steps to keep (0 = the start; undoes or redoes as many as it takes).",
+                "{\"action\":{\"type\":\"string\",\"enum\":[\"list\",\"jump\"]},\"to\":{\"type\":\"integer\"}}");
         tool("hold", "Hold the brush", false, false,
                 "Hold (Shift+H): while on, brush and variation changes from Scenes and Songs wait; the last ones apply when it is let go. "
                 + "Colours, Motion and the rest of a Scene still change. Changes also wait for the pen to lift. "

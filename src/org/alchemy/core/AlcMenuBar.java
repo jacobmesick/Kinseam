@@ -259,6 +259,15 @@ class AlcMenuBar extends JMenuBar implements AlcConstants {
         });
         redoItem.setup("Redo   (Ctrl+Shift+Z or Ctrl+Y)");
         editMenu.add(redoItem);
+        AlcMenuItem historyItem = new AlcMenuItem(new AbstractAction() {
+
+            public void actionPerformed(ActionEvent e) {
+                AlcHistoryWindow.open();
+            }
+        });
+        historyItem.setup("History...");
+        historyItem.setToolTipText("Every undo step by name: click one to go straight back to it, or forward again");
+        editMenu.add(historyItem);
         editMenu.add(new JSeparator());
 
         // Copy

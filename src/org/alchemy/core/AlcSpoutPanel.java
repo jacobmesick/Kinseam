@@ -194,10 +194,8 @@ class AlcSpoutPanel extends AlcPanelDialog {
                     if (receive.isSelected()) {
                         if (AlcSpout.SENDER_NAME.equalsIgnoreCase(in.getSenderWanted())
                                 || in.getSenderWanted().toLowerCase().startsWith(AlcSpout.SENDER_NAME.toLowerCase() + " - ")) {
-                            javax.swing.JOptionPane.showMessageDialog(AlcSpoutPanel.this,
-                                    "That is Kinseam's own output - receiving it makes a video feedback loop.\n"
-                                    + "It can look wild; turn Transparent on above to stop it growing.",
-                                    AlcSpoutIn.word() + " input", javax.swing.JOptionPane.INFORMATION_MESSAGE);
+                            AlcNote.warn(AlcSpoutPanel.this, "That is Kinseam's own output: receiving it makes a video feedback loop."
+                                    + " It can look wild; turn Transparent on above to stop it growing");
                         }
                         if (!in.start()) {
                             receive.setSelected(false);

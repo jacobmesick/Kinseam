@@ -537,8 +537,9 @@ public final class AlcBrushLabWindow extends JDialog {
         return s == null || s.length() == 0 ? null : AlcRecipes.safe(s);
     }
 
+    /** a note in the Lab: no box to click away while drawing (a failed save is a problem, the rest warnings) */
     private void message(String m) {
-        JOptionPane.showMessageDialog(this, m, "Brush Lab", JOptionPane.INFORMATION_MESSAGE);
+        AlcNote.show(this, m.startsWith("Couldn't") ? AlcNote.Kind.PROBLEM : AlcNote.Kind.WARNING, m);
     }
 
     private boolean saveAs(AlcRecipe r) {

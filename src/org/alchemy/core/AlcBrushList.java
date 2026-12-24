@@ -1119,8 +1119,7 @@ final class AlcBrushList extends JPanel implements AlcConstants {
             chooseVariation(b, "");
         }
         if (saveVariation(recipeOf(b), name, controls(b.entry.module)) == null) {
-            JOptionPane.showMessageDialog(Alchemy.window, "Couldn't keep it as " + name.trim()
-                    + " (1 to 40 characters, not Base, none of [ ] = # ;).", "Save as variation", JOptionPane.PLAIN_MESSAGE);
+            AlcNote.warn("Not kept as " + name.trim() + ": a variation's name is 1 to 40 characters, not Base, and none of [ ] = # ;");
         }
         opened.add(b.name);
         refresh();
@@ -1205,8 +1204,7 @@ final class AlcBrushList extends JPanel implements AlcConstants {
                     Object to = JOptionPane.showInputDialog(Alchemy.window, "New name for " + i.preset + ":", "Rename variation",
                             JOptionPane.PLAIN_MESSAGE, null, null, i.preset);
                     if (to != null && !to.toString().trim().equals(i.preset) && !renameVariation(brush, i.preset, to.toString())) {
-                        JOptionPane.showMessageDialog(Alchemy.window, "Couldn't rename it to " + to.toString().trim()
-                                + " (the name is taken, empty, Base, or has [ ] = # ;).", "Rename variation", JOptionPane.PLAIN_MESSAGE);
+                        AlcNote.warn("Not renamed to " + to.toString().trim() + ": the name is taken, empty, Base, or has one of [ ] = # ;");
                     }
                     refresh();
                 }
@@ -1264,9 +1262,9 @@ final class AlcBrushList extends JPanel implements AlcConstants {
                             opened.add(b.name);
                             refresh();
                             if (!skipped.isEmpty()) {
-                                JOptionPane.showMessageDialog(Alchemy.window, "Made " + made + " variation" + (made == 1 ? "" : "s")
+                                AlcNote.say("Made " + made + " variation" + (made == 1 ? "" : "s")
                                         + ". Left as presets (a variation already has the name, or it can't be a variation's name): "
-                                        + String.join(", ", skipped) + ".", "Turn presets into variations", JOptionPane.PLAIN_MESSAGE);
+                                        + String.join(", ", skipped));
                             }
                         }
                     }

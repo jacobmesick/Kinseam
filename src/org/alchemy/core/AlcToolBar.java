@@ -1810,9 +1810,8 @@ public class AlcToolBar extends AlcAbstractToolBar implements AlcConstants{
                 if (spoutButton.isSelected()) {
                     if (!spout.start()) {
                         spoutButton.setSelected(false);
-                        javax.swing.JOptionPane.showMessageDialog(Alchemy.window,
-                                AlcSpout.outputName() + " could not start: " + spout.getStatus(), AlcSpout.outputName(),
-                                javax.swing.JOptionPane.WARNING_MESSAGE);
+                        AlcNote.problem(AlcSpout.outputName() + " did not start: " + spout.getStatus()
+                                + ". The picture is not going out; Settings > Spout Options shows more");
                     }
                 } else {
                     spout.stop();

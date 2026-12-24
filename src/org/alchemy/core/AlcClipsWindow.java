@@ -140,7 +140,7 @@ final class AlcClipsWindow extends AlcPanelDialog {
                         cl.rename(n, to);
                         refresh(AlcClip.safe(to));
                     } catch (Exception ex) {
-                        JOptionPane.showMessageDialog(AlcClipsWindow.this, ex.getMessage(), "Rename clip", JOptionPane.WARNING_MESSAGE);
+                        AlcNote.warn(AlcClipsWindow.this, "Not renamed: " + AlcProblem.why(ex));
                     }
                 }
             }
@@ -250,7 +250,7 @@ final class AlcClipsWindow extends AlcPanelDialog {
                 refresh(c.name);
             }
         } catch (Exception ex) {
-            JOptionPane.showMessageDialog(this, ex.getMessage(), "Save clip", JOptionPane.WARNING_MESSAGE);
+            AlcNote.problem(this, "The clip was not saved: " + AlcProblem.why(ex));
         }
     }
 
@@ -264,7 +264,7 @@ final class AlcClipsWindow extends AlcPanelDialog {
             AlcClips cl = AlcClips.get();
             cl.fire(n, c.getWidth() / 2f, c.getHeight() / 2f, cl.getSize(), cl.getSpeed());
         } catch (Exception ex) {
-            JOptionPane.showMessageDialog(this, ex.getMessage(), "Clip", JOptionPane.WARNING_MESSAGE);
+            AlcNote.problem(this, "The clip did not play: " + AlcProblem.why(ex));
         }
     }
 

@@ -57,6 +57,14 @@ final class AlcNote {
         show(Alchemy.window, Kind.PROBLEM, text);
     }
 
+    static void warn(Component near, String text) {
+        show(near, Kind.WARNING, text);
+    }
+
+    static void problem(Component near, String text) {
+        show(near, Kind.PROBLEM, text);
+    }
+
     static String lead(Kind k) {
         return k == Kind.WARNING ? "Warning" : k == Kind.PROBLEM ? "Problem" : "";
     }

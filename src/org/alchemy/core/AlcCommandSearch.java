@@ -224,8 +224,10 @@ final class AlcCommandSearch {
         list.addMouseListener(new MouseAdapter() {
 
             @Override
-            public void mouseClicked(MouseEvent e) {
-                if (e.getClickCount() >= 1 && list.getSelectedValue() != null) {
+            public void mouseReleased(MouseEvent e) {   // on release: a pen tap may never make a "click"
+                int i = list.locationToIndex(e.getPoint());
+                if (i >= 0 && list.getCellBounds(i, i).contains(e.getPoint())) {
+                    list.setSelectedIndex(i);
                     run.actionPerformed(null);
                 }
             }

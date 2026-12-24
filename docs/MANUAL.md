@@ -105,6 +105,23 @@ On Windows and on the Mac it looks like this (the fourth button is **Spout** on 
 Almost every button has a tooltip: rest the mouse on it to see what it does. Many have options
 on a **right-click**.
 
+- **Find a command (Ctrl+K):** type part of any menu command or brush name, for example "spout",
+  "scenes left" or "smoke", and press **Enter** to run it. You don't need to know which menu it is
+  in. Each result shows its shortcut; a greyed-out command says why when you pick it.
+- **Notes** appear near the bottom of the window for a few seconds instead of boxes you have to click
+  away. Each says what kind it is with a symbol and a word as well as a colour: a circle with **i** is
+  information, a triangle with **Warning:** needs your attention, a circled cross with **Problem:**
+  means something failed (these stay up longer). A problem note says what failed, why in plain words,
+  and what to do next. When saving or opening a canvas fails, the box offers **Choose Another...**.
+- **LIVE and REC:** while your picture is going out over Spout, Syphon or NDI, a big red **LIVE**
+  badge shows at the top right; while the replay buffer is keeping the last seconds, a red **REC**
+  badge shows next to it (click it to save). They are big enough to read from across the room.
+- **Settings > Interface Size** makes menus, panels and text larger (for a 4K screen across a
+  dark booth) or smaller. It takes effect the next time Kinseam starts. On Linux it offers 100% and 200%.
+- **View > Bring Windows Back** moves any window that hangs off the edge, or that sits on a screen
+  that isn't there any more (a different venue's projector), back into view. Kinseam also does this
+  by itself when a screen is plugged in or out.
+
 ## 3. Your first drawing
 
 1. Click a brush in the brush list on the left (**L** shows it). *Silk Ribbon* or *Glitter* are
@@ -240,7 +257,7 @@ The [README](../README.md#what-kinseam-adds-to-alchemy) describes every one, and
   brush you are on, and a search opens every folder to what it finds. A picture of its stroke fills the row
   from the left, behind its name; then the icon for its kind (line, shape, particles, growth,
   music; a Brush Lab brush shows the kind of mark its first layer makes), the number of presets
-  or variations it has and, on the right, its **cost dot**: green light, amber medium, red heavy,
+  or variations it has and, on the right, its **weight mark**: a green circle for light, an amber diamond for medium, an orange triangle for heavy, a red square for very heavy (the shape says it without the colour),
   measured on your computer once you have drawn with it (hover a row to read it). A Brush Lab
   brush is measured on its own; an empty ring means you haven't drawn with it long enough yet.
   Each variation of a Brush Lab brush has its own small picture behind its name. **Find a brush...** searches
@@ -1257,6 +1274,15 @@ on stage:
 - **Help > Kinseam Manual** opens this manual (the PDF that comes with Kinseam, so it works
   without the internet). **Help > Report a Problem...** opens a new issue on GitHub: paste the
   Self-Test report in it.
+- **Kinseam crashed:** with **Session > Keep Canvas Between Restarts** on, the canvas comes back
+  by itself and a note says from when. With it off, Kinseam still keeps a safety copy once a minute
+  while it runs, and after a crash it offers **"Restore the canvas from 21:42?"** with **Restore**
+  and **No Thanks** (the offer goes by itself after 30 seconds). A normal close drops the copy.
+- **Edit > History...** lists every undo step by name and time. Click a step to go straight back to
+  just after it, instead of pressing Ctrl+Z many times; the steps after it stay listed, dimmed, so a
+  click on one brings the drawing forward again.
+- **A window has gone missing** (on a screen you unplugged, or off an edge): **View > Bring
+  Windows Back**.
 - **A greyed-out menu item or button?** Hold the mouse over it: it says why ("Load a session PDF
   first", "A brush has at most 4 layers").
 - **File > New** doesn't ask first: clearing goes into the undo history, and a note says
@@ -1267,7 +1293,9 @@ on stage:
 ## 15. Keyboard shortcuts
 
 On the Mac, read **Cmd** for **Ctrl**. You can change any of them in **Settings > Keyboard
-Shortcuts...** (the **MIDI** tab there lists your MIDI mappings).
+Shortcuts...** (the **MIDI** tab there lists your MIDI mappings). **Help > Keyboard Shortcuts
+(Printable)** opens every shortcut, as you have set them, on one page to print and keep by the
+controller.
 
 | Key | Does |
 |---|---|
@@ -1296,6 +1324,7 @@ Shortcuts...** (the **MIDI** tab there lists your MIDI mappings).
 | Number pad 0-9 | Pick a palette colour |
 | Number pad + / - | Next / previous palette colour |
 | Number pad * and / | Less / more see-through |
+| Ctrl+K | Find a command or brush by typing part of its name |
 | Ctrl+N | New |
 | Ctrl+Shift+L | Stage Lock on or off |
 | Ctrl+E | Export |

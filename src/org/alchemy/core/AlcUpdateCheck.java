@@ -118,10 +118,8 @@ final class AlcUpdateCheck {
             return;
         }
         if (err != null) {
-            JOptionPane.showMessageDialog(Alchemy.window,
-                    "Kinseam couldn't check for updates:\n" + err.getMessage()
-                    + "\n\nCheck the internet connection and try again.",
-                    "Check for updates", JOptionPane.WARNING_MESSAGE);
+            AlcProblem.note("Kinseam could not check for updates", null, err,
+                    "Check the internet connection, then Help > Check for Updates again");
             return;
         }
         if (!AlcUpdateFeed.newer(r, current)) {
@@ -258,9 +256,8 @@ final class AlcUpdateCheck {
     private static void fail(String why, boolean quiet) {
         System.err.println("Kinseam update: " + why);
         if (!quiet) {
-            JOptionPane.showMessageDialog(Alchemy.window, "The update was not installed:\n" + why
-                    + "\n\nNothing was changed. Try again later, or download the installer from GitHub.",
-                    "Kinseam update", JOptionPane.ERROR_MESSAGE);
+            AlcNote.problem("The update was not installed: " + why
+                    + ". Nothing was changed; try again later, or download the installer from GitHub (Help > Kinseam on GitHub)");
         }
     }
 

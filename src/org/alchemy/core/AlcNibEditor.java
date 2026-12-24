@@ -300,7 +300,7 @@ public final class AlcNibEditor extends JDialog {
         }
         List<AlcNib.Shape> in = AlcNib.importSvg(fc.getSelectedFile());
         if (in.isEmpty()) {
-            JOptionPane.showMessageDialog(this, "No shapes found in " + fc.getSelectedFile().getName() + ".", "Nib", JOptionPane.INFORMATION_MESSAGE);
+            AlcNote.warn(this, "No shapes found in " + fc.getSelectedFile().getName() + ": the nib needs closed paths (an SVG with filled shapes)");
             return;
         }
         shapes.clear();
@@ -323,7 +323,7 @@ public final class AlcNibEditor extends JDialog {
         try {
             AlcNib.exportSvg(shapes, f);
         } catch (java.io.IOException ex) {
-            JOptionPane.showMessageDialog(this, "Couldn't save: " + ex.getMessage(), "Nib", JOptionPane.INFORMATION_MESSAGE);
+            AlcNote.problem(this, AlcProblem.text("Could not save the nib", f, ex, "Choose another folder").replace("\n", " "));
         }
     }
 

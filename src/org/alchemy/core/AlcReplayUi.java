@@ -48,7 +48,7 @@ final class AlcReplayUi {
 
                     public void run() {
                         if (why != null) {
-                            JOptionPane.showMessageDialog(near(), why, "Replay Buffer", JOptionPane.WARNING_MESSAGE);
+                            AlcNote.problem(near(), "The replay buffer did not start: " + why);   // no box over the show
                         } else {
                             toast(on ? "Replay buffer on: Ctrl+Shift+R saves the last " + AlcReplay.seconds() + " s" : "Replay buffer off");
                         }
@@ -76,7 +76,7 @@ final class AlcReplayUi {
 
             public void done(File clip, String problem) {
                 if (clip == null) {
-                    JOptionPane.showMessageDialog(near(), problem, "Save Replay", JOptionPane.WARNING_MESSAGE);
+                    AlcNote.problem(near(), "The replay was not saved: " + problem);
                     return;
                 }
                 toast("Saved " + clip.getName() + (problem == null ? "" : " - " + problem));

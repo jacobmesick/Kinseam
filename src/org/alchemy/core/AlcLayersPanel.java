@@ -335,7 +335,7 @@ final class AlcLayersPanel extends AlcPanelDialog {
                 out.close();
             }
         } catch (java.io.IOException ex) {
-            javax.swing.JOptionPane.showMessageDialog(this, "Couldn't save the table: " + ex.getMessage());
+            AlcProblem.note("Could not save the table", f, ex, "Choose another folder");
         }
     }
 

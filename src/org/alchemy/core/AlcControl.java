@@ -334,6 +334,22 @@ public final class AlcControl {
             }
             return text((tool.equals("undo") ? "Undid " : "Redid ") + done + " step" + (done == 1 ? "" : "s")
                     + ". Can undo: " + AlcHistory.canUndo() + ", can redo: " + AlcHistory.canRedo());
+        } else if (tool.equals("history")) {
+            // Kinseam: the History window's list, and its click (jump to a step)
+            if ("jump".equals(str(a, "action", "list"))) {
+                int to = (int) num(a, "to", -1);
+                if (to < 0 || to > AlcHistory.steps().size()) {
+                    throw new Oops("to must be 0 (the start) to " + AlcHistory.steps().size() + " (the newest step)");
+                }
+                AlcHistory.jumpTo(to);
+            }
+            StringBuilder b = new StringBuilder("{\"done\":" + AlcHistory.done() + ",\"steps\":[");
+            java.util.List<AlcHistory.Step> st = AlcHistory.steps();
+            for (int i = 0; i < st.size(); i++) {
+                b.append(i == 0 ? "" : ",").append("{\"name\":\"").append(st.get(i).name.replace("\"", "'"))
+                        .append("\",\"undone\":").append(st.get(i).undone).append('}');
+            }
+            return text(b.append("]}").toString());
         } else if (tool.equals("hold")) {
             // Kinseam: Hold - brush and variation changes from Scenes and Songs wait while on
             if (a != null && a.get("on") != null) {

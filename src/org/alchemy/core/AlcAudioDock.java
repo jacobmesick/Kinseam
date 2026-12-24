@@ -344,7 +344,7 @@ final class AlcAudioDock extends JDialog implements AlcConstants {
                 String name = JOptionPane.showInputDialog(AlcAudioDock.this, "Name for this preset:", "Save Preset", JOptionPane.PLAIN_MESSAGE);
                 if (name != null && name.trim().length() > 0) {
                     if (bands.isBuiltIn(name.trim())) {
-                        JOptionPane.showMessageDialog(AlcAudioDock.this, "\"" + name.trim() + "\" is a built-in preset - pick another name.");
+                        AlcNote.warn(AlcAudioDock.this, "\"" + name.trim() + "\" is a built-in preset: pick another name");
                         return;
                     }
                     bands.savePreset(name);

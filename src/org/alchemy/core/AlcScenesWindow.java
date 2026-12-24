@@ -265,7 +265,7 @@ final class AlcScenesWindow extends AlcPanelDialog {
         try {
             AlcScenes.get().go(n);
         } catch (Exception ex) {
-            JOptionPane.showMessageDialog(this, ex.getMessage(), "Scene", JOptionPane.WARNING_MESSAGE);
+            AlcNote.problem(this, "The scene " + n + " did not start: " + AlcProblem.why(ex));
         }
     }
 
@@ -274,7 +274,7 @@ final class AlcScenesWindow extends AlcPanelDialog {
             AlcScenes.save(AlcScenes.capture(name));
             refresh(name);
         } catch (Exception ex) {
-            JOptionPane.showMessageDialog(this, "Couldn't save: " + ex.getMessage(), "Scene", JOptionPane.WARNING_MESSAGE);
+            AlcNote.problem(this, "The scene " + name + " was not saved: " + AlcProblem.why(ex));
         }
     }
 
