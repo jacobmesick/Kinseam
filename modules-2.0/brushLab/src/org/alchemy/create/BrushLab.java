@@ -2525,8 +2525,9 @@ public class BrushLab extends AlcModule implements AlcConstants {
             return Color.getHSBColor(s.hue + t * 0.6f, 0.7f, 1f);
         } else if (AlcRecipe.isPalette(c) && s.palette != null && !s.palette.isEmpty()) {
             int n = s.palette.size();
-            if ("random".equals(l.pick)) {
-                // Pick random: slot k of this stroke takes a palette colour at random (a shape or ribbon: one)
+            if ("random".equals(l.pick) && count < n) {
+                // Pick random: slot k of this stroke takes a palette colour at random (a shape or ribbon: one);
+                // with a slot for every colour, the slots are the palette and each mark picks a slot at random
                 return s.palette.get(Math.min(n - 1, (int) ((hash(s.seed, 101 + 31 * layerIndex(s, l) + 7 * k) + 1) / 2 * n)));
             }
             return s.palette.get(k % n);
