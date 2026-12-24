@@ -28,7 +28,7 @@ public final class AlcTint {
 
         int r, g, b, a;          // base, as drawn (or as the brush last set it)
         int lr, lg, lb, la;      // what we last set
-        float fade = 1, grey, dim;
+        float fade = 1, grey, dim, flick = 1;
     }
     private static final IdentityHashMap<AlcShape, T> MAP = new IdentityHashMap<AlcShape, T>();
 
@@ -39,6 +39,13 @@ public final class AlcTint {
     public static void fade(AlcShape s, float f) {
         T t = entry(s);
         t.fade = Math.max(0f, Math.min(1f, f));
+        apply(s, t);
+    }
+
+    /** Breathe's Flicker: 1 = as drawn, 0 = gone (on top of the others) */
+    public static void flicker(AlcShape s, float f) {
+        T t = entry(s);
+        t.flick = Math.max(0f, Math.min(1f, f));
         apply(s, t);
     }
 
@@ -107,7 +114,7 @@ public final class AlcTint {
         if (s.getColor() == null) {
             return;
         }
-        if (t.fade >= 1f && t.grey <= 0f && t.dim <= 0f) {
+        if (t.fade >= 1f && t.grey <= 0f && t.dim <= 0f && t.flick >= 1f) {
             // nothing applied: exactly as drawn
             t.lr = t.r;
             t.lg = t.g;
@@ -122,7 +129,7 @@ public final class AlcTint {
         int r = Math.round(t.r + (lum - t.r) * t.grey);
         int g = Math.round(t.g + (lum - t.g) * t.grey);
         int b = Math.round(t.b + (lum - t.b) * t.grey);
-        int a = Math.round(t.a * t.fade * (1f - t.dim));
+        int a = Math.round(t.a * t.fade * (1f - t.dim) * t.flick);
         r = clamp(r);
         g = clamp(g);
         b = clamp(b);

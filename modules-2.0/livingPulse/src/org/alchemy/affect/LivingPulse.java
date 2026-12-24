@@ -69,11 +69,9 @@ public class LivingPulse extends AlcModule implements AlcConstants {
     private final Random random = new Random();
     private static final int MAX_PULSES = 400;
 
-    private float bass, level, high;
-    private float beatBump;
-    private int lastKick;
+    /** the music, smoothed, and the breathing maths (shared with the Brush Lab's Breathe) */
+    private final AlcBreathe breathe = new AlcBreathe();
     private long lastFrame;
-    private float time;
 
     private AlcToolBarSubSection subToolBarSection;
     private Timer timer;
@@ -86,7 +84,7 @@ public class LivingPulse extends AlcModule implements AlcConstants {
         createSubToolBarSection();
         toolBar.addSubToolBarSection(subToolBarSection);
         audio.use();
-        lastKick = audio.getKickCount();
+        breathe.hear(0, 0, 0, 0, audio.getKickCount());   // the kicks so far are not news
         refreshKnown();
         AlcLive.get().addListener(new AlcLive.Listener() {
 
@@ -233,19 +231,8 @@ public class LivingPulse extends AlcModule implements AlcConstants {
         long now = AlcTime.ms();
         float dt = Math.min(0.1f, (now - lastFrame) / 1000f);
         lastFrame = now;
-        time += dt;
-
-        // Smooth the audio a little so shapes breathe instead of shiver
-        float k = 1f - (float) Math.exp(-dt * 18);
-        bass += (audio.getBass() - bass) * k;
-        level += (audio.getLevel() - level) * k;
-        high += (audio.getHigh() - high) * k;
-        int kc = audio.getKickCount();
-        if (kc != lastKick) {
-            lastKick = kc;
-            beatBump = 1f;
-        }
-        beatBump *= (float) Math.exp(-dt * 7);
+        // smoothed a little so shapes breathe instead of shiver
+        breathe.hear(dt, audio.getBass(), audio.getLevel(), audio.getHigh(), audio.getKickCount());
 
         if (!penDown) {
             refreshKnown();
@@ -263,15 +250,9 @@ public class LivingPulse extends AlcModule implements AlcConstants {
                 continue;
             }
             // Stagger: each stroke hears the music a little late or early
-            float lag = (stagger / 100f) * (float) Math.sin((time * 2.2f + p.phase * 6.283f));
-            float b = Math.max(0, bass * (1 + 0.5f * lag));
-            float scale = 1f + (swell / 100f) * 0.6f * b + (kick / 100f) * 0.35f * beatBump * (1 - 0.5f * p.phase * stagger / 100f);
-            double rot = Math.toRadians(wobble * level * Math.sin(time * 3 + p.phase * 6.283));
-            AffineTransform t = new AffineTransform();
-            t.translate(p.cx, p.cy);
-            t.rotate(rot);
-            t.scale(scale, scale);
-            t.translate(-p.cx, -p.cy);
+            float scale = breathe.scale(swell, kick, stagger, p.phase);
+            double rot = breathe.rotation(wobble, p.phase);
+            AffineTransform t = AlcBreathe.about(p.cx, p.cy, scale, rot);
             GeneralPath gp = new GeneralPath(p.original);
             gp.transform(t);
             p.shape.setPath(gp);
@@ -280,7 +261,7 @@ public class LivingPulse extends AlcModule implements AlcConstants {
                 p.shape.setLineWidth(p.lineWidth * (float) Math.sqrt(scale));
             }
             if (flicker > 0) {
-                float f = 1f - (flicker / 100f) * Math.min(1f, high * 1.5f) * (0.5f + 0.5f * random.nextFloat());
+                float f = breathe.flicker(flicker, random.nextFloat());
                 p.shape.setAlpha(Math.max(1, Math.round(p.alpha * f)));
             }
         }

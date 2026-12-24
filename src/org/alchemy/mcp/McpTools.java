@@ -232,6 +232,8 @@ public final class McpTools {
                 + "life.grey = 0..100, life.dim = 0..100 (Hush: % of colour and of brightness this brush's strokes lose when the music thins; both 0: no hush), "
                 + "life.listen = quiet|breakdowns|both, life.when = 0..100 (higher hushes sooner), life.ease = 1..80 (tenths of a second), "
                 + "life.hold = on|off (while hushed this brush's strokes stop moving; only this brush); "
+                + "life.swell = 0..100 (Breathe: % the strokes grow with the bass, round their own centre), life.kick = 0..100 (% they jump on each kick), "
+                + "life.wobble = 0..45 (degrees they turn with the level), life.flicker = 0..100 (% they dim with the hats), life.stagger = 0..100 (how out of step); "
                 + "pins = <setting>, <setting>... (up to 8 settings shown on the toolbar as Pin 1..8; they change the strokes drawn next); "
                 + "toolbar.size|reaction|steps|angle|rows|gap|outline = n (toolbar values the brush brings); "
                 + "variation = <Name> then [<Name>] <key> = <value> lines (a named variation: only what it changes from the base; switch with select_brush variation or the toolbar's Variation list); "

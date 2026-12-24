@@ -149,6 +149,13 @@ public class BrushLab extends AlcModule implements AlcConstants {
         final Map<AlcRecipe.Wire, Float> env = new IdentityHashMap<AlcRecipe.Wire, Float>();
         final AlcShape[] shapes;
         int cost;
+        /** Breathe: each shape as the layout left it (null: the brush doesn't breathe), its line width,
+         *  the stroke's centre, and what was last shown */
+        GeneralPath[] rest;
+        float[] restWidth;
+        float bcx, bcy, bRadius, bScale = 1, bFlick = 1;
+        double bRot;
+        boolean bCentre, bFresh;
         /** Pulse, per layer: its source map on the fluid's grid, and what it was made from */
         float[][] pulseMap;
         long[] pulseSig;
@@ -173,6 +180,10 @@ public class BrushLab extends AlcModule implements AlcConstants {
             }
             // a fill keeps two sets: the outline's and the fill's
             shapes = new AlcShape[r.layers.length * slots * (fill == OFF ? 1 : 2)];
+            if (AlcRecipe.breathes(r)) {
+                rest = new GeneralPath[shapes.length];
+                restWidth = new float[shapes.length];
+            }
             for (AlcRecipe.Wire w : r.wires) {
                 if (!AlcLab.isPen(w.source) && (isMusic(w.source) || AlcLab.isHit(w.source)) && !w.live) {
                     inked.put(w, new float[64]);
@@ -642,6 +653,94 @@ public class BrushLab extends AlcModule implements AlcConstants {
 
     private static float hushValue(Stroke s, String key, long now) {
         return s.recipe.wiresFor(key).isEmpty() ? s.recipe.get(key) : s.value(key, s.n / 2, 0, 0.5f, now);
+    }
+
+    // ---------------------------------------------------------------- Breathe (Life)
+
+    /** the music, smoothed, and the breathing maths (shared with the Living Pulse affect) */
+    private final AlcBreathe breathe = new AlcBreathe();
+    private final java.util.Random flickRandom = new java.util.Random();
+
+    /** a frame: the Breathe brushes' strokes grow, jump, turn and flicker round their own centre */
+    private void stepBreathe(float dt, long now) {
+        breathe.hear(dt, audio.getBass(), audio.getLevel(), audio.getHigh(), audio.getKickCount());
+        boolean redraw = false;
+        for (Stroke s : live) {
+            if (s.rest == null || s == drawing) {
+                continue;
+            }
+            float scale = 1, flick = 1;
+            double rot = 0;
+            if (!held(s)) {
+                float phase = (s.seed & 0xffff) / 65535f, stagger = hushValue(s, "life.stagger", now);
+                scale = breathe.scale(hushValue(s, "life.swell", now), hushValue(s, "life.kick", now), stagger, phase);
+                rot = breathe.rotation(hushValue(s, "life.wobble", now), phase);
+                flick = breathe.flicker(hushValue(s, "life.flicker", now), flickRandom.nextFloat());
+            } else {
+                scale = s.bScale;   // Hold: it stays as it was when the hush came
+                rot = s.bRot;
+                flick = s.bFlick;
+            }
+            if (!s.bCentre) {
+                Rectangle2D u = null;
+                for (GeneralPath g : s.rest) {
+                    if (g != null) {
+                        Rectangle2D b = g.getBounds2D();
+                        if (u == null) {
+                            u = b;
+                        } else {
+                            u.add(b);
+                        }
+                    }
+                }
+                if (u == null) {
+                    continue;
+                }
+                s.bcx = (float) u.getCenterX();
+                s.bcy = (float) u.getCenterY();
+                s.bRadius = (float) Math.hypot(u.getWidth(), u.getHeight()) / 2;
+                s.bCentre = true;
+            }
+            // nothing a quarter of a pixel's move: it rests (a faint bass in a quiet part doesn't keep it busy)
+            float near = 0.25f / Math.max(1f, s.bRadius);
+            if (!s.bFresh && Math.abs(scale - s.bScale) < near && Math.abs(rot - s.bRot) < near && Math.abs(flick - s.bFlick) < 0.004f) {
+                continue;
+            }
+            if (Math.abs(scale - 1f) < near && Math.abs(rot) < near) {
+                scale = 1f;   // as drawn, exactly
+                rot = 0;
+            }
+            boolean still = scale == 1f && rot == 0;
+            AffineTransform t = still ? null : AlcBreathe.about(s.bcx, s.bcy, scale, rot);
+            for (int i = 0; i < s.rest.length; i++) {
+                AlcShape a = s.shapes[i];
+                GeneralPath g = s.rest[i];
+                if (a == null || g == null) {
+                    continue;
+                }
+                if (still) {
+                    a.setPath(g);
+                } else {
+                    GeneralPath gp = new GeneralPath(g);
+                    gp.transform(t);
+                    a.setPath(gp);
+                }
+                if (a.getStyle() == STYLE_STROKE && s.restWidth[i] > 0) {
+                    a.setLineWidth(s.restWidth[i] * (float) Math.sqrt(scale));
+                }
+                if (flick != s.bFlick || s.bFresh) {
+                    AlcTint.flicker(a, flick);
+                }
+            }
+            s.bScale = scale;
+            s.bRot = rot;
+            s.bFlick = flick;
+            s.bFresh = false;
+            redraw = true;
+        }
+        if (redraw) {
+            canvas.requestRedraw();
+        }
     }
 
     /** a frame: strokes over their brush's Keep dissolve */
@@ -2020,6 +2119,7 @@ public class BrushLab extends AlcModule implements AlcConstants {
             budget -= s.cost;
         }
         layoutAll(todo, now);
+        stepBreathe((float) dt / 1000f, now);
         applyHush(todo, now);
         laidOut = todo.size();
         any = laidOut > 0;
@@ -2906,6 +3006,13 @@ public class BrushLab extends AlcModule implements AlcConstants {
             if (a.getLineWidth() != p.width) {
                 a.setLineWidth(p.width);
             }
+        }
+        if (s.rest != null) {
+            // Breathe: what the layout made is the stroke at rest; it breathes from there
+            s.rest[idx] = a == null ? null : a.getPath();
+            s.restWidth[idx] = a == null ? 0 : a.getLineWidth();
+            s.bCentre = false;
+            s.bFresh = true;
         }
     }
 }

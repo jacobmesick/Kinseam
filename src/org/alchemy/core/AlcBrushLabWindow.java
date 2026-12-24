@@ -1133,6 +1133,9 @@ public final class AlcBrushLabWindow extends JDialog {
         if (AlcRecipe.hushes(w)) {
             on.add("Hush");
         }
+        if (AlcRecipe.breathes(w)) {
+            on.add("Breathe");
+        }
         if (on.isEmpty()) {
             return "Life: Off";
         }
@@ -1901,6 +1904,13 @@ public final class AlcBrushLabWindow extends JDialog {
             }
         });
         labelled("Hold", hold);
+
+        heading("Breathe: this brush's strokes pulse with the music, each round its own centre");
+        setting("life.swell");
+        setting("life.kick");
+        setting("life.wobble");
+        setting("life.flicker");
+        setting("life.stagger");
     }
 
     private static final String[] LISTEN_NAMES = {"Quiet parts", "Breakdowns", "Both"};

@@ -47,7 +47,7 @@ public final class AlcRecipe {
     static final String[] PATH_KEYS = {"smooth", "jitter", "wave", "wavelength", "taper"};
     /** Flow (after the pen lifts the stroke drifts, see AlcFlow): its numbers, as flow.strength and so on */
     /** Life (Over time): what happens to the brush's strokes as they age and as more are drawn */
-    public static final String[] LIFE_KEYS = {"keep", "dissolve", "grey", "dim", "ease", "when"};
+    public static final String[] LIFE_KEYS = {"keep", "dissolve", "grey", "dim", "ease", "when", "swell", "kick", "wobble", "flicker", "stagger"};
     /** Hush: what it listens for (AlcHushMeter.QUIET, BREAKDOWNS, BOTH) */
     public static final String[] LIFE_LISTENS = {"quiet", "breakdowns", "both"};
     /** Keep: when a stroke over Keep starts to dissolve */
@@ -125,6 +125,11 @@ public final class AlcRecipe {
         r("life.dim", 0, 100, 0, "Hush dim", "Hush: how much this brush's strokes fade when the music thins, %");
         r("life.ease", 1, 80, 20, "Hush ease", "Hush: how slowly the strokes hush and come back, in tenths of a second");
         r("life.when", 0, 100, 50, "Hush when", "Hush: how quiet counts as quiet. Higher hushes sooner");
+        r("life.swell", 0, 100, 0, "Swell", "Breathe: how much this brush's strokes grow with the bass, round their own centre, %");
+        r("life.kick", 0, 100, 0, "Kick", "Breathe: how far they jump on each kick, and settle back, %");
+        r("life.wobble", 0, 45, 0, "Wobble", "Breathe: how far they turn to and fro with the music's level, in degrees");
+        r("life.flicker", 0, 100, 0, "Flicker", "Breathe: how much they dim, at random, with the hi-hats, %");
+        r("life.stagger", 0, 100, 30, "Stagger", "Breathe: how out of step the strokes are with each other. 0: all breathe together");
         r("flow.strength", 0, 400, 60, "Strength", "How fast the flow moves the stroke, in pixels a second. Canvas fluid: how hard the fluid keeps swirling round "
                 + "the stroke while it flows. Wire it Live to the bass and it surges (gusts) with the music");
         r("flow.size", 10, 600, 120, "Swirl size", "How big the swirls are, in pixels (a whirlpool's reach). A stroke never drifts more than 1.5 swirls from where you drew it");
@@ -712,6 +717,16 @@ public final class AlcRecipe {
         } else {
             lifeHold = "on".equals(v) || "true".equals(v) || "1".equals(v);
         }
+    }
+
+    /** Breathe is on: the strokes swell, jump, turn or flicker with the music */
+    public static boolean breathes(AlcRecipe r) {
+        for (String k : new String[]{"life.swell", "life.kick", "life.wobble", "life.flicker"}) {
+            if (r.get(k) > 0 || !r.wiresFor(k).isEmpty()) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** Hush is on: the strokes grey, dim or hold when the music thins */

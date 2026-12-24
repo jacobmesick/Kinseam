@@ -317,6 +317,16 @@ final class AlcCostProbe {
         return b >= 0 && b < names.length ? names[b] : "this blend mode";
     }
 
+    /** Breathe: the strokes swell and turn with the music, so they are drawn again every frame it plays */
+    static Part breatheCause(AlcRecipe r) {
+        if (!AlcRecipe.breathes(r)) {
+            return null;
+        }
+        return new Part("Breathe: the strokes swell, jump or turn with the music, moved every frame it plays "
+                + "(their shapes aren't worked out again, so it costs less than a Live wire)",
+                "Swell, Kick, Wobble and Flicker 0 on a brush that needn't breathe", 0, true);
+    }
+
     /** Keep past KEEP_HEAVY: more of this brush's strokes stay on the canvas at once (null: not worth a line) */
     static Part keepCause(AlcRecipe r, boolean moving) {
         int k = AlcRecipe.keepCount(r.get("life.keep"));
@@ -488,6 +498,11 @@ final class AlcCostProbe {
             }
         }
         all.causes.addAll(AlcFlowCost.pulseCauses(r));
+        Part br = breatheCause(r);
+        if (br != null) {
+            all.settle = Float.POSITIVE_INFINITY;
+            all.causes.add(br);
+        }
         Part keep = keepCause(r, all.never());
         if (keep != null) {
             all.causes.add(keep);

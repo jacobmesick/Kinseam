@@ -438,6 +438,14 @@ If one has the same name as a brush that comes with Kinseam, the built-in brush 
     hushed, and pick up again when the music comes back. Only this brush: unlike the affect's
     Still, the rest of the canvas keeps moving. Wire Hush dim Live to the Treble and a hushed brush
     still flickers with the hats.
+  - **Breathe**: this brush's strokes pulse with the music, each round its own centre (its layers
+    together). **Swell**: how much they grow with the bass. **Kick**: how far they jump on each kick
+    and settle back. **Wobble**: how far they turn to and fro with the level, in degrees. **Flicker**:
+    how much they dim, at random, with the hi-hats. **Stagger**: how out of step the strokes are with
+    each other; 0 breathes them all together. It's the Living Pulse affect's maths, per brush.
+  - Breathe moves the stroke without working it out again, so it's cheaper than a Live wire, and in
+    a quiet part the strokes settle back to the size you drew them and rest. With Hush's **Hold**,
+    they hold still while hushed. Brush Cost lists it as keeping the stroke moving with the music.
 
   **Six flow examples** come with Brush Lab, each made only from the options above, so open
   one in the Lab to see how it's done, then make it yours:
