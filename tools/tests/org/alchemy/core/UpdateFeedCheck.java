@@ -50,8 +50,13 @@ public class UpdateFeedCheck {
         need(r.notes.startsWith("Driftwood got faster.") && r.notes.contains("still pieces"), "its notes");
         need(r.updateUrl.endsWith("/Kinseam-update-2026.12.21.32.zip") && r.shaUrl.endsWith(".zip.sha256"), "the update zip and its checksum are found");
         need(r.page.contains("/releases/tag/"), "its page");
-        need(AlcUpdateFeed.newer(r, "2026.12.21.31") && !AlcUpdateFeed.newer(r, "2026.12.21.32") && !AlcUpdateFeed.newer(r, "2026.12.23-abc123"),
-                "offered only to older versions (not the same, not a newer dev build)");
+        need(AlcUpdateFeed.newer(r, "2026.12.21.31") && !AlcUpdateFeed.newer(r, "2026.12.21.32"),
+                "offered to older versions, not the same one");
+        // a dev stamp (date-commit) is not a release number: releases keep their first date
+        // (2026.12.21.N), so a build stamped 2026.12.24-8b02cb3 would look newer than every release
+        // and never be offered one (what .40-.42 shipped with); a dev-stamped Kinseam is offered the latest
+        need(AlcUpdateFeed.newer(r, "2026.12.24-8b02cb3") && AlcUpdateFeed.newer(r, "2026.12.23-abc123"),
+                "a dev-stamped build is offered the latest release, whatever its date");
         AlcUpdateFeed.Release plain = AlcUpdateFeed.parse(JSON.replace("Kinseam-update-", "Other-"));
         need(plain != null && plain.updateUrl == null, "a release with no update zip: needs the full installer");
         need(AlcUpdateFeed.parse("{\"message\": \"API rate limit exceeded\"}") == null && AlcUpdateFeed.parse("not json") == null,
