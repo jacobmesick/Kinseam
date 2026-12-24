@@ -1161,8 +1161,7 @@ final class AlcBrushList extends JPanel implements AlcConstants {
                             JOptionPane.PLAIN_MESSAGE, null, null, i.preset);
                     if (to != null && !AlcPresets.rename(m, i.preset, to.toString())) {
                         if (to.toString().trim().length() > 0 && !to.toString().trim().equals(i.preset)) {
-                            JOptionPane.showMessageDialog(Alchemy.window, "There is already a preset called " + to.toString().trim() + ".",
-                                    "Rename preset", JOptionPane.PLAIN_MESSAGE);
+                            AlcNote.say("Not renamed: there is already a preset called " + to.toString().trim());
                         }
                     }
                 }

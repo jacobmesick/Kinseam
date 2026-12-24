@@ -348,9 +348,9 @@ public final class AlcNibEditor extends JDialog {
             });
             slotBar.add(b);
         }
-        addSlot.setEnabled(shapes.size() < AlcNib.MAX_SLOTS);
-        randomize.setEnabled(shapes.size() < AlcNib.MAX_SLOTS);
-        removeSlot.setEnabled(shapes.size() > 1);
+        AlcWhy.set(addSlot, shapes.size() < AlcNib.MAX_SLOTS, "A nib holds at most " + AlcNib.MAX_SLOTS + " shapes");
+        AlcWhy.set(randomize, shapes.size() < AlcNib.MAX_SLOTS, "A nib holds at most " + AlcNib.MAX_SLOTS + " shapes: remove one first");
+        AlcWhy.set(removeSlot, shapes.size() > 1, "A nib needs at least one shape");
         slotBar.revalidate();
         slotBar.repaint();
     }

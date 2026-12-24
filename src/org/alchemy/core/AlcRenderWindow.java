@@ -124,6 +124,8 @@ final class AlcRenderWindow extends JDialog {
         mix.setText(prefs.get("mix", ""));
         size.setSelectedItem(prefs.get("size", SIZES[0]));
         fps.setSelectedItem(prefs.get("fps", "30"));
+        AlcWhy.when(cancel, "Nothing is rendering");
+        AlcWhy.when(render, "Rendering now: wait for it to finish, or Cancel");
         cancel.setEnabled(false);
         render.addActionListener(new ActionListener() {
 

@@ -550,6 +550,11 @@ public final class AlcMidiMap {
 
     /** A small note that appears under a control for a moment. */
     static void toast(Component near, String text) {
+        // Kinseam: a note for the whole window goes inside it (under the window it could be off-screen)
+        if (Alchemy.window != null && near == Alchemy.window.getContentPane()) {
+            AlcNote.say(text);
+            return;
+        }
         if (near == null || !near.isShowing()) {
             return;
         }

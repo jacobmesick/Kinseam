@@ -1110,7 +1110,9 @@ public final class AlcBrushLabWindow extends JDialog {
         } finally {
             quiet = false;
         }
-        addLayer.setEnabled(w.layers.length < AlcRecipe.MAX_LAYERS && variation.length() == 0);
+        AlcWhy.set(addLayer, w.layers.length < AlcRecipe.MAX_LAYERS && variation.length() == 0, variation.length() != 0
+                ? "Layers are the same in every variation: change them in Base"
+                : "A brush has at most " + AlcRecipe.MAX_LAYERS + " layers");
         refreshPins();
         showItem();
     }
@@ -1470,15 +1472,18 @@ public final class AlcBrushLabWindow extends JDialog {
         layerPrefix = selLayer >= 0 ? "L" + (selLayer + 1) + "." : "";
         boolean base = variation.length() == 0;   // layers are the same in every variation
         String lockTip = "Layers are the same in every variation: change them in Base";
-        removeLayer.setEnabled(base && sel > 0 && w.layers.length > 1);
-        duplicateLayer.setEnabled(base && sel > 0 && w.layers.length < AlcRecipe.MAX_LAYERS);
-        moveUp.setEnabled(base && selLayer >= 0 && selLayer < w.layers.length - 1);
-        moveDown.setEnabled(base && selLayer > 0);
-        addLayer.setEnabled(base && w.layers.length < AlcRecipe.MAX_LAYERS);
-        for (JButton lb : new JButton[]{addLayer, removeLayer, duplicateLayer, moveUp, moveDown}) {
-            lb.putClientProperty("kinTip", lb.getClientProperty("kinTip") == null ? lb.getToolTipText() : lb.getClientProperty("kinTip"));
-            lb.setToolTipText(base ? (String) lb.getClientProperty("kinTip") : lockTip);
-        }
+        // Kinseam: each greyed-out button says why on hover (AlcWhy)
+        String full = "A brush has at most " + AlcRecipe.MAX_LAYERS + " layers";
+        String pick = "Pick a layer in the list first";
+        AlcWhy.set(removeLayer, base && sel > 0 && w.layers.length > 1,
+                !base ? lockTip : selLayer < 0 ? pick : "A brush needs at least one layer");
+        AlcWhy.set(duplicateLayer, base && sel > 0 && w.layers.length < AlcRecipe.MAX_LAYERS,
+                !base ? lockTip : selLayer < 0 ? pick : full);
+        AlcWhy.set(moveUp, base && selLayer >= 0 && selLayer < w.layers.length - 1,
+                !base ? lockTip : selLayer < 0 ? pick : "This is already the top layer");
+        AlcWhy.set(moveDown, base && selLayer > 0,
+                !base ? lockTip : selLayer < 0 ? pick : "This is already the bottom layer");
+        AlcWhy.set(addLayer, base && w.layers.length < AlcRecipe.MAX_LAYERS, !base ? lockTip : full);
         updateDots();
         if (sel <= 0) {
             heading("Path: how the stroke's line is shaped before marks go on it");
@@ -1558,7 +1563,7 @@ public final class AlcBrushLabWindow extends JDialog {
             final AlcRecipe.Layer l = w.layers[li];
             heading("Layer " + (li + 1) + ": what the stroke lays down");
             typeBox = new JComboBox(AlcRecipe.TYPES);
-            typeBox.setEnabled(variation.length() == 0);   // a variation keeps the base's layers
+            AlcWhy.set(typeBox, variation.length() == 0, "A variation keeps its base's layers: change the type in Base");
             typeBox.setSelectedItem(l.type);
             typeBox.setToolTipText("Ribbon: a filled band. Lines: 1-8 lines side by side. Dots: dots along the stroke. Stamps: a shape repeated along it. "
                     + "Shape: the stroke's own outline, closed and filled. Grow: branches grown out of the stroke. "
@@ -2377,7 +2382,8 @@ public final class AlcBrushLabWindow extends JDialog {
         boxes.put(key, value);
         final JButton plus = new JButton("+ wire");
         plus.setToolTipText("Tie " + g.label + " to the pen, the music, time or chance (four wires at most)");
-        plus.setEnabled(w.wiresFor(key).size() < AlcRecipe.MAX_WIRES);
+        AlcWhy.set(plus, w.wiresFor(key).size() < AlcRecipe.MAX_WIRES,
+                AlcRecipe.MAX_WIRES + " wires at most: remove one to tie this to something else");
         plus.addActionListener(new ActionListener() {
 
             public void actionPerformed(ActionEvent e) {

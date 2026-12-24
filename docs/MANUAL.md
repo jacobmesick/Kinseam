@@ -1025,8 +1025,8 @@ A good routine before a gig: make a scene for each part of the night, learn a pa
 - **Session > Save Page** (**Ctrl+S**) adds the canvas to the session PDF; **Save Page & Clear**
   (**Ctrl+D**) does that and starts fresh. **Auto Record** saves a page every 30 seconds (or the
   interval you pick); **Auto Clear Canvas** clears after each one.
-- **Switch > Switch Vector / Switch Bitmap** opens the picture in another drawing app (set it in
-  **Switch > Set ... Application**).
+- **Open In > Open in Vector App / Open in Bitmap App** opens the picture in another drawing app
+  (choose it in **Open In > Choose ... App**).
 - **Edit > Copy** copies the canvas; **Flip Horizontal / Vertical** flip it.
 - **View > Fullscreen** (**Ctrl+F**) for drawing on a second screen, and **Transparent
   Fullscreen** (**Ctrl+T**) to draw over your desktop.
@@ -1231,6 +1231,14 @@ on stage:
   when nothing is waiting in the update folder.
 - **Help > Restart Kinseam** restarts it; with **Session > Keep Canvas Between Restarts** on, your
   picture comes back.
+- **Help > Kinseam Manual** opens this manual (the PDF that comes with Kinseam, so it works
+  without the internet). **Help > Report a Problem...** opens a new issue on GitHub: paste the
+  Self-Test report in it.
+- **A greyed-out menu item or button?** Hold the mouse over it: it says why ("Load a session PDF
+  first", "A brush has at most 4 layers").
+- **File > New** doesn't ask first: clearing goes into the undo history, and a note says
+  **Ctrl+Z** brings the drawing back (**Ctrl+Backspace** clears the same way, without the note). Quitting asks only when **Keep Canvas Between
+  Restarts** is off, because otherwise the picture comes back next time.
 - More in [INSTALL.md](../INSTALL.md).
 
 ## 15. Keyboard shortcuts

@@ -125,9 +125,7 @@ final class AlcUpdateCheck {
             return;
         }
         if (!AlcUpdateFeed.newer(r, current)) {
-            JOptionPane.showMessageDialog(Alchemy.window,
-                    "Kinseam is up to date.\n\nThis is " + current + "; the latest release is " + r.version + ".",
-                    "Check for updates", JOptionPane.INFORMATION_MESSAGE);
+            AlcNote.say("Kinseam is up to date (" + current + "; the latest release is " + r.version + ")");
             return;
         }
         if (r.updateUrl == null) {

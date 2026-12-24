@@ -66,6 +66,7 @@ class AlcExportDialog extends JDialog implements AlcConstants {
         contentPanel.add(percentField, "growx, wrap 10px");
         
         transparencyCheckBox = new JCheckBox(Alchemy.bundle.getString("exportTransparency"));
+        AlcWhy.when(transparencyCheckBox, "Only PNG keeps transparency: choose PNG to turn this on");
         transparencyCheckBox.setFont(font);
         contentPanel.add(transparencyCheckBox, "gap para, span, wrap 10px");
 

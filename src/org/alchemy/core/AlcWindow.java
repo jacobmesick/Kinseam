@@ -606,7 +606,9 @@ public class AlcWindow extends JFrame implements AlcConstants, WindowStateListen
      */
     boolean exitAlchemy() {
         // Ask to quit
-        if (Alchemy.canvas.shapes.size() > 0) {
+        // Kinseam: ask only when the drawing would be lost - by default the canvas is kept and
+        // comes back the next time Kinseam starts
+        if (Alchemy.canvas.shapes.size() > 0 && !AlcCanvasStore.isKeepBetweenRestarts()) {
 
             boolean result = AlcUtil.showConfirmDialogFromBundle("exitDialogTitle", "exitDialogMessage", "quitDialogTitle", "quitDialogMessage");
             if (result) {

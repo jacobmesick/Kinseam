@@ -18,6 +18,8 @@ if [ -n "${FFMPEG_EXE:-}" ]; then
 fi
 rsync -a --exclude include --exclude jmods --exclude lib/src.zip "$JDK/" "$P/runtime/"
 cp "$HERE/Start Kinseam.bat" "$P/"
+# Help > Kinseam Manual opens lib/Kinseam-Manual.pdf (in lib so the update zip carries it too)
+cp "$ROOT/docs/Kinseam-Manual.pdf" "$P/lib/"
 sed 's/$/\r/' "$ROOT/INSTALL.md" > "$P/INSTALL.txt"
 sed 's/$/\r/' "$ROOT/LICENSE.md" > "$P/LICENSE.txt"
 sed 's/$/\r/' "$ROOT/MCP.md" > "$P/MCP.txt"

@@ -1223,6 +1223,7 @@ public class AlcToolBar extends AlcAbstractToolBar implements AlcConstants{
         };
         
         removeFromSwatchButton = new AlcButton(removeFromSwatchAction);
+        AlcWhy.when(removeFromSwatchButton, "The swatch is empty: add a colour to it first");
         removeFromSwatchButton.setup("", getS("removeFromSwatchDescription"), AlcUtil.getUrlPath("remove.png"));
         
         //add a little gap between buttons
@@ -1257,6 +1258,7 @@ public class AlcToolBar extends AlcAbstractToolBar implements AlcConstants{
         };
         
         moveColorLeftButton = new AlcButton(moveColorLeftAction);
+        AlcWhy.when(moveColorLeftButton, "This colour is already first in the swatch");
         moveColorLeftButton.setup("", getS("removeFromSwatchDescription"), 
                                   AlcUtil.getUrlPath("swatchLeft.png"));
         
@@ -1285,6 +1287,7 @@ public class AlcToolBar extends AlcAbstractToolBar implements AlcConstants{
         };
         
         moveColorRightButton = new AlcButton(moveColorRightAction);
+        AlcWhy.when(moveColorRightButton, "This colour is already last in the swatch");
         moveColorRightButton.setup("", getS("removeFromSwatchDescription"), 
                                   AlcUtil.getUrlPath("swatchRight.png"));
         
@@ -1742,6 +1745,7 @@ public class AlcToolBar extends AlcAbstractToolBar implements AlcConstants{
             }
         };
         undoButton = new AlcButton(undoAction);
+        AlcWhy.when(undoButton, "Nothing to undo yet");
         undoButton.setup(undoTitle, getS("undoDescription"), AlcUtil.getUrlPath("undo.png"));
         // Shortcuts - Modifier Delete/Backspace
         Alchemy.shortcuts.setShortcut(undoButton, KeyEvent.VK_Z, "undoTitle", undoAction, KEY_MODIFIER);

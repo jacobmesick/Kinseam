@@ -94,6 +94,7 @@ final class AlcLayersPanel extends JDialog {
         text.add(costNow);
         final JButton measure = new JButton("Measure every brush...");
         measure.setToolTipText("Draws a test stroke of every brush in a private copy, scores it on this computer and saves a table (CSV)");
+        AlcWhy.when(measure, "Measuring now: see the progress beside this button");
         measure.addActionListener(new ActionListener() {
 
             public void actionPerformed(ActionEvent e) {
@@ -219,6 +220,7 @@ final class AlcLayersPanel extends JDialog {
         final int maxCores = AlcParallel.maxCores();
         final JLabel coresValue = new JLabel(AlcParallel.getCores() + " of " + maxCores);
         final JSlider cores = new JSlider(1, Math.max(2, maxCores), AlcParallel.getCores());
+        AlcWhy.when(cores, "This computer has one core: there is nothing to share");
         cores.setEnabled(maxCores > 1);
         cores.addChangeListener(new ChangeListener() {
 

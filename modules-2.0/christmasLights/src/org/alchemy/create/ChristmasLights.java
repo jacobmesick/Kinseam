@@ -131,7 +131,7 @@ public class ChristmasLights extends AlcModule implements AlcConstants {
 
     private void createSubToolBarSection() {
         subToolBarSection = new AlcToolBarSubSection(this);
-        final AlcSubComboBox colors = new AlcSubComboBox("Colors");
+        final AlcSubComboBox colors = new AlcSubComboBox("Colours");
         for (String n : SET_NAMES) {
             colors.addItem(n);
         }
