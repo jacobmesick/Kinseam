@@ -90,7 +90,7 @@ final class AlcReplayUi {
         try {
             Desktop.getDesktop().open(f);
         } catch (Exception ex) {
-            JOptionPane.showMessageDialog(near(), "The clips are in " + f.getPath(), "Replays", JOptionPane.INFORMATION_MESSAGE);
+            AlcNote.say(near(), "The replay clips are in " + f.getPath());
         }
     }
 

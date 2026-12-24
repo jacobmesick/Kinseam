@@ -77,7 +77,7 @@ public class ColorSwitcher extends AlcModule {
 
         // Hue Slider
         final AlcSubSlider rangeSlider = new AlcSubSlider("Range", 0, 100, baseRange);
-        rangeSlider.setToolTipText("Set the range for the color to diverge from");
+        rangeSlider.setToolTipText("Set the range for the colour to diverge from");
         rangeSlider.addChangeListener(
                 new ChangeListener() {
 
@@ -90,8 +90,8 @@ public class ColorSwitcher extends AlcModule {
 
 
         //  Color
-        final AlcSubToggleButton baseColorButton = new AlcSubToggleButton("Base Color", AlcUtil.getUrlPath("color.png", getClassLoader()));
-        baseColorButton.setToolTipText("Set the base color to diverge from");
+        final AlcSubToggleButton baseColorButton = new AlcSubToggleButton("Base Colour", AlcUtil.getUrlPath("color.png", getClassLoader()));
+        baseColorButton.setToolTipText("Set the base colour to diverge from");
 
         // Action called when the user sets the color
         final ActionListener okAction = new ActionListener() {
@@ -137,7 +137,7 @@ public class ColorSwitcher extends AlcModule {
 
         // Constant switching
         AlcSubToggleButton constantButton = new AlcSubToggleButton("Constant", AlcUtil.getUrlPath("constant.png", getClassLoader()));
-        constantButton.setToolTipText("Switch colors constantly");
+        constantButton.setToolTipText("Switch colours constantly");
 
         constantButton.addActionListener(
                 new ActionListener() {

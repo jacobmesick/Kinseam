@@ -364,6 +364,9 @@ public final class AlcSets {
      * same name is replaced - it is in the backup). Returns the backup file.
      */
     public static File open(Contents c, boolean replace) throws IOException {
+        if (AlcStageLock.isOn()) {
+            throw new AlcControl.Oops("Stage Lock is on: opening a set is blocked (File > Stage Lock)");
+        }
         if (Alchemy.canvas != null && Alchemy.canvas.isPenDownNow()) {
             throw new AlcControl.Oops("Lift the pen first");
         }

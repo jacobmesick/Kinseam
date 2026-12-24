@@ -33,6 +33,10 @@ import javax.swing.*;
  */
 class AlcMenuBar extends JMenuBar implements AlcConstants {
 
+    /** Kinseam's project page on GitHub. */
+    static final String KINSEAM_WEB = "https://github.com/jacobmesick/Kinseam";
+
+
     /** Kinseam: the View menu's puck items (kept in step when a puck is closed on screen) */
     private static final AlcCheckBoxMenuItem[] PUCK_ITEMS = new AlcCheckBoxMenuItem[2];
     private static final AlcCheckBoxMenuItem[] SIDE_ITEMS = new AlcCheckBoxMenuItem[2];
@@ -123,18 +127,41 @@ class AlcMenuBar extends JMenuBar implements AlcConstants {
         //////////////////////////////////////////////////////////////
         AlcMenu fileMenu = new AlcMenu(getS("fileTitle"));
 
+        // Kinseam: Stage Lock - for the show: refuses what would end or replace it (AlcStageLock)
+        final AlcCheckBoxMenuItem stageLockItem = new AlcCheckBoxMenuItem();
+        AbstractAction stageLockAction = new AbstractAction() {
+
+            public void actionPerformed(ActionEvent e) {
+                AlcStageLock.toggle();
+            }
+        };
+        stageLockItem.setAction(stageLockAction);
+        int stageLockKey = Alchemy.shortcuts.setShortcut(stageLockItem, KeyEvent.VK_L, "Stage Lock", stageLockAction, KEY_MODIFIER | KeyEvent.SHIFT_MASK);
+        stageLockItem.setup("Stage Lock", stageLockKey);
+        stageLockItem.setToolTipText("For the show: New, Exit, Restart, updates, Unload Session and Open Set are refused until you turn it off. Drawing and everything else keep working.");
+        AlcStageLock.onChange(new Runnable() {
+
+            public void run() {
+                stageLockItem.setSelected(AlcStageLock.isOn());
+            }
+        });
+        fileMenu.add(stageLockItem);
+        fileMenu.add(new JSeparator());
+
         // New
         String newTitle = getS("newTitle");
         AbstractAction newAction = new AbstractAction() {
 
             public void actionPerformed(ActionEvent e) {
 
+                // Kinseam: no "are you sure?" - clearing is in the undo history, so a note says how
+                // to get the drawing back instead of asking first
+                if (AlcStageLock.blocks("New")) {
+                    return;
+                }
                 if (Alchemy.canvas.shapes.size() > 0) {
-
-                    boolean result = AlcUtil.showConfirmDialogFromBundle("newWinDialogTitle", "newWinDialogMessage", "newMacDialogTitle", "newMacDialogMessage");
-                    if (result) {
-                        Alchemy.canvas.clear();
-                    }
+                    Alchemy.canvas.clear();
+                    AlcNote.say("New canvas. Undo (" + (Alchemy.OS == OS_MAC ? "Cmd" : "Ctrl") + "+Z) brings the drawing back");
                 }
             }
         };
@@ -142,6 +169,7 @@ class AlcMenuBar extends JMenuBar implements AlcConstants {
         // Shortcut - Modifier n
         int newKey = Alchemy.shortcuts.setShortcut(newItem, KeyEvent.VK_N, "newTitle", newAction, KEY_MODIFIER);
         newItem.setup(newTitle, newKey);
+        AlcStageLock.guard(newItem);
         fileMenu.add(newItem);
 
         fileMenu.add(new JSeparator());
@@ -202,6 +230,7 @@ class AlcMenuBar extends JMenuBar implements AlcConstants {
 
             AlcMenuItem exitItem = new AlcMenuItem(exitAction);
             exitItem.setup(getS("exitTitle"));
+            AlcStageLock.guard(exitItem);
             fileMenu.add(exitItem);
         }
 
@@ -363,7 +392,7 @@ class AlcMenuBar extends JMenuBar implements AlcConstants {
                     AlcPuck.setShown(kind, item.isSelected());
                 }
             });
-            item.setup(kind == AlcPuck.BRUSH ? "Brush Puck" : "Color Puck");
+            item.setup(kind == AlcPuck.BRUSH ? "Brush Puck" : "Colour Puck");
             item.setSelected(AlcPuck.isShown(kind));
             PUCK_ITEMS[kind] = item;
             viewMenu.add(item);
@@ -481,6 +510,7 @@ class AlcMenuBar extends JMenuBar implements AlcConstants {
         };
         unloadBackgroundImageItem = new AlcMenuItem(unloadBackgroundImageAction);
         unloadBackgroundImageItem.setup(getS("unloadBackgroundImageTitle"));
+        AlcWhy.when(unloadBackgroundImageItem, "No background image is loaded (View > Load Background Image)");
         unloadBackgroundImageItem.setEnabled(false);
         // Kinseam: the background image shows on this screen only, not in Spout
         final AlcCheckBoxMenuItem privateImageItem = new AlcCheckBoxMenuItem(new AbstractAction() {
@@ -677,6 +707,7 @@ class AlcMenuBar extends JMenuBar implements AlcConstants {
             }
         });
         openSetItem.setup("Open Set...");
+        AlcStageLock.guard(openSetItem);
         sessionMenu.add(openSetItem);
 
         sessionMenu.add(new JSeparator());
@@ -786,6 +817,7 @@ class AlcMenuBar extends JMenuBar implements AlcConstants {
         nextPageItem = new AlcMenuItem(nextPageAction);
         int nextPageKey = Alchemy.shortcuts.setShortcut(nextPageItem, KeyEvent.VK_RIGHT, "nextPageTitle", nextPageAction, KEY_MODIFIER);
         nextPageItem.setup(nextPageTitle, nextPageKey);
+        AlcWhy.when(nextPageItem, "Load a session PDF first (Session > Load Session)");
         sessionMenu.add(nextPageItem);
         nextPageItem.setEnabled(false);
 
@@ -800,6 +832,7 @@ class AlcMenuBar extends JMenuBar implements AlcConstants {
         previousPageItem = new AlcMenuItem(previousPageAction);
         int previousPageKey = Alchemy.shortcuts.setShortcut(previousPageItem, KeyEvent.VK_LEFT, "previousPageTitle", previousPageAction, KEY_MODIFIER);
         previousPageItem.setup(previousPageTitle, previousPageKey);
+        AlcWhy.when(previousPageItem, "Load a session PDF first (Session > Load Session)");
         sessionMenu.add(previousPageItem);
         previousPageItem.setEnabled(false);
 
@@ -808,6 +841,9 @@ class AlcMenuBar extends JMenuBar implements AlcConstants {
         AbstractAction unloadSessionAction = new AbstractAction() {
 
             public void actionPerformed(ActionEvent e) {
+                if (AlcStageLock.blocks("Unload Session")) {
+                    return;
+                }
                 Alchemy.session.unloadSessionFile();
                 nextPageItem.setEnabled(false);
                 previousPageItem.setEnabled(false);
@@ -817,6 +853,8 @@ class AlcMenuBar extends JMenuBar implements AlcConstants {
         };
         unloadSessionItem = new AlcMenuItem(unloadSessionAction);
         unloadSessionItem.setup(unloadSessionTitle);
+        AlcStageLock.guard(unloadSessionItem);
+        AlcWhy.when(unloadSessionItem, "No session PDF is loaded");
         sessionMenu.add(unloadSessionItem);
         unloadSessionItem.setEnabled(false);
 
@@ -834,6 +872,7 @@ class AlcMenuBar extends JMenuBar implements AlcConstants {
 
         linkSessionItem.setAction(linkSessionAction);
         linkSessionItem.setup(linkSessionTitle);
+        AlcWhy.when(linkSessionItem, "Load a session PDF first (Session > Load Session)");
         linkSessionItem.setSelected(Alchemy.preferences.sessionLink);
         sessionMenu.add(linkSessionItem);
         linkSessionItem.setEnabled(false);
@@ -1092,9 +1131,7 @@ class AlcMenuBar extends JMenuBar implements AlcConstants {
                 public void actionPerformed(ActionEvent e) {
                     if (!t[0].equals(AlcTheme.chosen())) {
                         AlcTheme.choose(t[0]);
-                        javax.swing.JOptionPane.showMessageDialog(Alchemy.window,
-                                "The new theme will be used the next time Kinseam starts.",
-                                "Theme", javax.swing.JOptionPane.INFORMATION_MESSAGE);
+                        AlcNote.say("The new theme is used the next time Kinseam starts");
                     }
                 }
             });
@@ -1110,31 +1147,22 @@ class AlcMenuBar extends JMenuBar implements AlcConstants {
         //////////////////////////////////////////////////////////////
         AlcMenu helpMenu = new AlcMenu(getS("helpTitle"));
 
+        // Kinseam: the Kinseam Manual - the PDF that ships in lib (works offline at a venue), else online
         AbstractAction helpAction = new AbstractAction() {
 
             public void actionPerformed(ActionEvent e) {
-
-                File manual = new File("Alchemy.pdf");
+                File manual = new File("lib", "Kinseam-Manual.pdf");
                 if (manual.exists()) {
                     AlcUtil.openPDF(manual);
                 } else {
-                    System.err.println("Error locating the Alchemy manual");
-
-                    // Try now to open the Alchemy documentation website instead
-                    // Check which site to send them to
-                    String locale = LOCALE.getLanguage().toLowerCase();
-                    if (locale.startsWith("ja")) {
-                        AlcUtil.openURL("http://al.chemy.org/ja/documentation/");
-                    } else {
-                        AlcUtil.openURL("http://al.chemy.org/documentation/");
-                    }
+                    AlcUtil.openURL(KINSEAM_WEB + "/blob/master/docs/MANUAL.md");
                 }
-
             }
         };
 
         AlcMenuItem helpItem = new AlcMenuItem(helpAction);
-        helpItem.setup(getS("alchemyHelpTitle"));
+        helpItem.setup("Kinseam Manual");
+        helpItem.setToolTipText("From your first stroke to a full show, with pictures (opens the PDF that came with Kinseam)");
         helpMenu.add(helpItem);
         helpMenu.add(new JSeparator());
 
@@ -1167,6 +1195,7 @@ class AlcMenuBar extends JMenuBar implements AlcConstants {
             }
         });
         updateItem.setup("Install update and restart...");
+        AlcStageLock.guard(updateItem);
         updateItem.setToolTipText("Install the new files in Kinseam's update folder (or, if there are none, check for a new release): Kinseam closes, updates and opens again");
         helpMenu.add(updateItem);
         // Kinseam: what works on this computer, in one report to copy and send
@@ -1186,6 +1215,7 @@ class AlcMenuBar extends JMenuBar implements AlcConstants {
             }
         });
         restartKinseamItem.setup("Restart Kinseam");
+        AlcStageLock.guard(restartKinseamItem);
         helpMenu.add(restartKinseamItem);
         helpMenu.add(new JSeparator());
         // Kinseam: let Claude control Kinseam through the Kinseam MCP server (this computer only)
@@ -1205,31 +1235,24 @@ class AlcMenuBar extends JMenuBar implements AlcConstants {
         helpMenu.add(new JSeparator());
 
 
-        // Link to the Alchemy Website                
-        AbstractAction wwwAction = new AbstractAction() {
+        // Kinseam: the project page and a way to report a problem (the Alchemy site and forum are gone)
+        AlcMenuItem wwwItem = new AlcMenuItem(new AbstractAction() {
 
             public void actionPerformed(ActionEvent e) {
-                // Check which site to send them to
-                String locale = LOCALE.getLanguage().toLowerCase();
-                if (locale.startsWith("ja")) {
-                    AlcUtil.openURL("http://al.chemy.org/ja/");
-                } else {
-                    AlcUtil.openURL("http://al.chemy.org/");
-                }
+                AlcUtil.openURL(KINSEAM_WEB);
             }
-        };
-        AlcMenuItem wwwItem = new AlcMenuItem(wwwAction);
-        wwwItem.setup(getS("alchemyWebsiteTitle"));
+        });
+        wwwItem.setup("Kinseam on GitHub");
+        wwwItem.setToolTipText("The Kinseam project page: releases, the manual and every brush in pictures");
         helpMenu.add(wwwItem);
-        // Link to the Alchemy forum           
-        AbstractAction forumAction = new AbstractAction() {
+        AlcMenuItem forumItem = new AlcMenuItem(new AbstractAction() {
 
             public void actionPerformed(ActionEvent e) {
-                AlcUtil.openURL("http://al.chemy.org/forum/");
+                AlcUtil.openURL(KINSEAM_WEB + "/issues/new");
             }
-        };
-        AlcMenuItem forumItem = new AlcMenuItem(forumAction);
-        forumItem.setup(getS("alchemyForumTitle"));
+        });
+        forumItem.setup("Report a Problem...");
+        forumItem.setToolTipText("Tell us what went wrong on GitHub (Help > Kinseam Self-Test makes a report you can paste in)");
         helpMenu.add(forumItem);
 
         // About menuitem not included on a MAC

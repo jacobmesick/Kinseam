@@ -110,13 +110,16 @@ public class UpdateMinorsCheck {
         srv.setExecutor(java.util.concurrent.Executors.newCachedThreadPool());
         srv.start();
         System.setProperty("kinseam.updateFeed", "http://127.0.0.1:" + srv.getAddress().getPort() + "/latest");
+        int notes = AlcNote.count;
         SwingUtilities.invokeAndWait(AlcUpdateCheck::checkFromMenu);
         Thread.sleep(200);
         SwingUtilities.invokeAndWait(AlcUpdateCheck::checkFromMenu);
         SwingUtilities.invokeAndWait(AlcUpdater::installFromMenu);
         Thread.sleep(3000);
         need(hits.get() == 1, "three clicks while a check runs ask the feed once (" + hits.get() + ")");
-        need(dialogs() == 1, "and give one answer (" + dialogs() + " windows)");
+        // "up to date" is a note now (AlcNote), other answers are message boxes: one answer in all
+        int answers = dialogs() + AlcNote.count - notes;
+        need(answers == 1, "and give one answer (" + dialogs() + " windows, " + (AlcNote.count - notes) + " notes)");
         closeDialogs();
         SwingUtilities.invokeAndWait(AlcUpdateCheck::checkFromMenu);
         Thread.sleep(2500);

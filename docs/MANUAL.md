@@ -1025,8 +1025,8 @@ A good routine before a gig: make a scene for each part of the night, learn a pa
 - **Session > Save Page** (**Ctrl+S**) adds the canvas to the session PDF; **Save Page & Clear**
   (**Ctrl+D**) does that and starts fresh. **Auto Record** saves a page every 30 seconds (or the
   interval you pick); **Auto Clear Canvas** clears after each one.
-- **Switch > Switch Vector / Switch Bitmap** opens the picture in another drawing app (set it in
-  **Switch > Set ... Application**).
+- **Open In > Open in Vector App / Open in Bitmap App** opens the picture in another drawing app
+  (choose it in **Open In > Choose ... App**).
 - **Edit > Copy** copies the canvas; **Flip Horizontal / Vertical** flip it.
 - **View > Fullscreen** (**Ctrl+F**) for drawing on a second screen, and **Transparent
   Fullscreen** (**Ctrl+T**) to draw over your desktop.
@@ -1106,6 +1106,17 @@ A stroke that is still moving (growing, reacting to the music, fading) is redraw
 once it has been still for a moment it is cached and costs almost nothing. So the frame rate drops
 with the number of *moving* strokes, and with how heavy each one is. The read-out above the toolbar
 shows it: **FPS** and **ms** per frame.
+
+### Stage Lock
+
+Turn on **File > Stage Lock** (Ctrl+Shift+L) when the show starts. While it is on, the things that
+would end or replace the show are refused: **New**, **Exit** (and closing the window),
+**Restart Kinseam**, **Install update and restart**, **Unload Session** and **Open Set**. Their
+menu items are greyed out; hover one and it says Stage Lock is on. Everything you perform with
+keeps working: drawing, **Clear**, Undo, brushes, colours, Scenes, Songs, MIDI and Claude.
+
+A gold **LOCKED** sits at the left of the status readout (top right) while it is on. Click it,
+or choose **File > Stage Lock** again, to turn it off. Kinseam always starts unlocked.
 
 ### A brush's weight, before the show
 
@@ -1231,6 +1242,14 @@ on stage:
   when nothing is waiting in the update folder.
 - **Help > Restart Kinseam** restarts it; with **Session > Keep Canvas Between Restarts** on, your
   picture comes back.
+- **Help > Kinseam Manual** opens this manual (the PDF that comes with Kinseam, so it works
+  without the internet). **Help > Report a Problem...** opens a new issue on GitHub: paste the
+  Self-Test report in it.
+- **A greyed-out menu item or button?** Hold the mouse over it: it says why ("Load a session PDF
+  first", "A brush has at most 4 layers").
+- **File > New** doesn't ask first: clearing goes into the undo history, and a note says
+  **Ctrl+Z** brings the drawing back (**Ctrl+Backspace** clears the same way, without the note). Quitting asks only when **Keep Canvas Between
+  Restarts** is off, because otherwise the picture comes back next time.
 - More in [INSTALL.md](../INSTALL.md).
 
 ## 15. Keyboard shortcuts
@@ -1265,6 +1284,7 @@ Shortcuts...** (the **MIDI** tab there lists your MIDI mappings).
 | Number pad + / - | Next / previous palette colour |
 | Number pad * and / | Less / more see-through |
 | Ctrl+N | New |
+| Ctrl+Shift+L | Stage Lock on or off |
 | Ctrl+E | Export |
 | Ctrl+S / Ctrl+D | Save page / Save page and clear |
 | Ctrl+R | Auto Record on or off |

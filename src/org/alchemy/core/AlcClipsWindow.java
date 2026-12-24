@@ -244,7 +244,7 @@ final class AlcClipsWindow extends JDialog {
             }
             AlcClip c = cl.stopRecording(n);
             if (c == null) {
-                JOptionPane.showMessageDialog(this, "Nothing was drawn, so no clip was saved.", "Save clip", JOptionPane.INFORMATION_MESSAGE);
+                AlcNote.say(this, "Nothing was drawn, so no clip was saved");
             } else {
                 thumbs.remove(c.name);
                 refresh(c.name);

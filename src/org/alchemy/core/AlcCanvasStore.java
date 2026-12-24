@@ -731,7 +731,7 @@ public final class AlcCanvasStore {
     //////////////////////////////////////////////////////////////
     static void saveAs() {
         if (Alchemy.canvas.shapes.isEmpty()) {
-            javax.swing.JOptionPane.showMessageDialog(Alchemy.window, "The canvas is empty - nothing to save.");
+            AlcNote.say("The canvas is empty - nothing to save");
             return;
         }
         FOLDER.mkdirs();

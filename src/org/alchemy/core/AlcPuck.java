@@ -75,7 +75,7 @@ public final class AlcPuck extends JComponent {
         window.setLocation(onScreen(x, y));
         setToolTipText(kind == BRUSH
                 ? "Brush Puck - drag across: size (line weight, or a Brush Lab brush's Size), up and down: transparency, tap: Brushes. Drag the rim to move it."
-                : "Color Puck - drag across: saturation, up and down: brightness, round the ring: hue, tap: colour picker.");
+                : "Colour Puck - drag across: saturation, up and down: brightness, round the ring: hue, tap: colour picker.");
         MouseAdapter m = new MouseAdapter() {
 
             @Override
