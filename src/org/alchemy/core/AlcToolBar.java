@@ -59,6 +59,14 @@ public class AlcToolBar extends AlcAbstractToolBar implements AlcConstants{
         spoutPanel.open();
     }
 
+    /** Kinseam: the Visual Performance window (the toolbar button, Claude, a layout) */
+    void openLayers() {
+        if (layersPanel == null) {
+            layersPanel = new AlcLayersPanel(Alchemy.window);
+        }
+        layersPanel.open();
+    }
+
     private AlcAudioPanel audioPanel;
     private AlcLayersPanel layersPanel;
     private AlcSettingsWindow autoWindow, motionWindow;
@@ -1832,7 +1840,7 @@ public class AlcToolBar extends AlcAbstractToolBar implements AlcConstants{
         AlcToolHighlight.watch(spoutButton, new AlcToolHighlight.Test() {
 
             public boolean get() {
-                return spoutPanel != null && spoutPanel.isVisible();
+                return spoutPanel != null && spoutPanel.isUp();
             }
         }, new AlcToolHighlight.Test() {
 
@@ -1916,10 +1924,7 @@ public class AlcToolBar extends AlcAbstractToolBar implements AlcConstants{
         AlcButton layersButton = new AlcButton(new AbstractAction() {
 
             public void actionPerformed(ActionEvent e) {
-                if (layersPanel == null) {
-                    layersPanel = new AlcLayersPanel(Alchemy.window);
-                }
-                layersPanel.open();
+                openLayers();
             }
         });
         layersButton.setup("Performance", "Visual Performance: frame rate, graphics card, processor cores and the stroke limit",
@@ -2009,7 +2014,7 @@ public class AlcToolBar extends AlcAbstractToolBar implements AlcConstants{
         AlcToolHighlight.watch(layersButton, new AlcToolHighlight.Test() {
 
             public boolean get() {
-                return layersPanel != null && layersPanel.isVisible();
+                return layersPanel != null && layersPanel.isUp();
             }
         }, new AlcToolHighlight.Test() {
 

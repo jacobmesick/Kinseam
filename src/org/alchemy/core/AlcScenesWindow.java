@@ -31,7 +31,7 @@ import javax.swing.ListSelectionModel;
 import javax.swing.Timer;
 
 /** Session > Scenes...: save the look, recall it live (double-click or Go), learn a MIDI pad */
-final class AlcScenesWindow extends JDialog {
+final class AlcScenesWindow extends AlcPanelDialog {
 
     private static AlcScenesWindow window;
     private final DefaultListModel model = new DefaultListModel();
@@ -57,7 +57,7 @@ final class AlcScenesWindow extends JDialog {
     }
 
     private AlcScenesWindow() {
-        super(Alchemy.window, "Scenes", false);
+        super(Alchemy.window, "Scenes", "scenes");
         final AlcScenes sc = AlcScenes.get();
         list.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         list.setToolTipText("Double-click a scene to go to it");
@@ -223,7 +223,7 @@ final class AlcScenesWindow extends JDialog {
         new Timer(200, new ActionListener() {
 
             public void actionPerformed(ActionEvent e) {
-                if (isVisible()) {
+                if (isUp()) {
                     status.setText(sc.status());
                     section.setText("Music: " + AlcAudioSections.get().status());
                     boolean armed = AlcAudioSections.get().getArmed() != null;

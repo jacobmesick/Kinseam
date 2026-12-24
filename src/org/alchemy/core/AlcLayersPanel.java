@@ -25,14 +25,14 @@ import javax.swing.event.ChangeEvent;
 import javax.swing.event.ChangeListener;
 
 /** Window for the stroke limit (toolbar > Layers). */
-final class AlcLayersPanel extends JDialog {
+final class AlcLayersPanel extends AlcPanelDialog {
 
     private final JLabel count = new JLabel();
     private final JLabel perf = new JLabel();
     private final JLabel gpuStatus = new JLabel();
 
     AlcLayersPanel(java.awt.Frame owner) {
-        super(owner, "Visual Performance", false);
+        super(owner, "Visual Performance", "layers");
         AlcWindowMemory.remember(this, "layers");
         final AlcLayerLimit lim = AlcLayerLimit.get();
 
@@ -293,7 +293,7 @@ final class AlcLayersPanel extends JDialog {
         new Timer(400, new ActionListener() {
 
             public void actionPerformed(ActionEvent e) {
-                if (isVisible()) {
+                if (isUp()) {
                     refresh();
                 }
             }

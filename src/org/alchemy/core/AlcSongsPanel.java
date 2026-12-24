@@ -43,7 +43,7 @@ import javax.swing.Timer;
  * Previous and Next. Every button can be learned to a MIDI pad: right-click it, choose
  * Learn MIDI, press the pad. The pads work while the panel is closed too.
  */
-final class AlcSongsPanel extends JDialog {
+final class AlcSongsPanel extends AlcPanelDialog {
 
     private static AlcSongsPanel INSTANCE;
 
@@ -77,7 +77,7 @@ final class AlcSongsPanel extends JDialog {
     private boolean updatingRecord;
 
     private AlcSongsPanel() {
-        super(Alchemy.window, "Songs", false);
+        super(Alchemy.window, "Songs", "songs");
         final AlcSongs songs = AlcSongs.get();
 
         list.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
@@ -495,7 +495,7 @@ final class AlcSongsPanel extends JDialog {
     }
 
     void toggle() {
-        if (isVisible()) {
+        if (isUp()) {
             setVisible(false);
         } else {
             reload();

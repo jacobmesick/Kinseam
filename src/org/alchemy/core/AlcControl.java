@@ -2572,9 +2572,9 @@ public final class AlcControl {
 
                 public void run() {
                     if (which.equals("spout")) {
-                        new AlcSpoutPanel(Alchemy.window).open();
+                        ((AlcToolBar) Alchemy.toolBar).openSpoutOptions();   // the one panel, not a second
                     } else if (which.equals("layers")) {
-                        new AlcLayersPanel(Alchemy.window).open();
+                        ((AlcToolBar) Alchemy.toolBar).openLayers();
                     } else if (which.equals("midi")) {
                         Alchemy.shortcuts.showMidi();
                     } else if (which.equals("preferences")) {

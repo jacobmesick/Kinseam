@@ -442,6 +442,8 @@ class AlcMenuBar extends JMenuBar implements AlcConstants {
             outlineMenu.add(item);
         }
         viewMenu.add(outlineMenu);
+        // Kinseam: where each tool panel lives, and the named layouts
+        viewMenu.add(AlcPanelDialog.menu());
         AlcOutline.onChange(new Runnable() {
 
             public void run() {

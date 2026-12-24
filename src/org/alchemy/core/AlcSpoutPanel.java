@@ -29,7 +29,7 @@ import javax.swing.event.ChangeEvent;
 import javax.swing.event.ChangeListener;
 
 /** Options for the built-in Spout output (Kinseam). */
-class AlcSpoutPanel extends JDialog {
+class AlcSpoutPanel extends AlcPanelDialog {
 
     private final AlcSpout spout = AlcSpout.get();
     private final JLabel status = new JLabel(" ");
@@ -38,7 +38,7 @@ class AlcSpoutPanel extends JDialog {
     private final Timer refresh;
 
     AlcSpoutPanel(java.awt.Frame owner) {
-        super(owner, AlcSpout.outputName(), false);
+        super(owner, AlcSpout.outputName(), "spout");
         AlcWindowMemory.remember(this, "spout");
         setResizable(false);
         JPanel p = new JPanel(new GridBagLayout());
@@ -220,7 +220,7 @@ class AlcSpoutPanel extends JDialog {
             new Timer(300, new ActionListener() {
 
                 public void actionPerformed(ActionEvent e) {
-                    if (isVisible()) {
+                    if (isUp()) {
                         inStatus.setText("Input: " + in.getStatus());
                         receive.setSelected(in.isRunning());
                     }

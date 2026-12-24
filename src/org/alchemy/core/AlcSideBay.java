@@ -142,10 +142,18 @@ final class AlcSideBay extends JPanel {
         private AlcSideBay bay;
         private boolean inside;
         private JComponent content;
+        /** scroll: inside, the panel sits in a scroll pane (a narrow bay never cuts it off) */
+        private final boolean scroll;
+        private JComponent real;
 
         Host(javax.swing.JDialog dialog, AlcSideBay bay) {
+            this(dialog, bay, false);
+        }
+
+        Host(javax.swing.JDialog dialog, AlcSideBay bay, boolean scroll) {
             this.dialog = dialog;
             this.bay = bay;
+            this.scroll = scroll;
             dialog.addPropertyChangeListener("title", new java.beans.PropertyChangeListener() {
 
                 public void propertyChange(java.beans.PropertyChangeEvent e) {
@@ -204,7 +212,8 @@ final class AlcSideBay extends JPanel {
                 return;
             }
             dialog.setVisible(false);
-            content = (JComponent) dialog.getContentPane();
+            real = (JComponent) dialog.getContentPane();
+            content = scroll ? fit(real) : real;
             dialog.setContentPane(new JPanel());
             title(content, dialog.getTitle());
             inside = true;
@@ -216,8 +225,8 @@ final class AlcSideBay extends JPanel {
                 return;
             }
             bay.removeTab(content);
-            dialog.setContentPane(content);
-            content.setVisible(true);
+            dialog.setContentPane(real);
+            real.setVisible(true);
             inside = false;
             dialog.validate();
         }
@@ -237,6 +246,44 @@ final class AlcSideBay extends JPanel {
                 bay.removeTab(content);
             }
         }
+    }
+
+    /** a panel in a scroll pane that stretches it to the bay, and scrolls only when the bay is smaller */
+    static JComponent fit(JComponent panel) {
+        final class Fit extends JPanel implements javax.swing.Scrollable {
+
+            Fit() {
+                super(new BorderLayout());
+                setOpaque(false);
+            }
+
+            public Dimension getPreferredScrollableViewportSize() {
+                return getPreferredSize();
+            }
+
+            public int getScrollableUnitIncrement(java.awt.Rectangle r, int o, int d) {
+                return 16;
+            }
+
+            public int getScrollableBlockIncrement(java.awt.Rectangle r, int o, int d) {
+                return Math.max(16, o == javax.swing.SwingConstants.VERTICAL ? r.height - 32 : r.width - 32);
+            }
+
+            public boolean getScrollableTracksViewportWidth() {
+                return getParent() == null || getParent().getWidth() >= getPreferredSize().width;
+            }
+
+            public boolean getScrollableTracksViewportHeight() {
+                return getParent() == null || getParent().getHeight() >= getPreferredSize().height;
+            }
+        }
+        Fit f = new Fit();
+        f.add(panel, BorderLayout.CENTER);
+        javax.swing.JScrollPane sp = new javax.swing.JScrollPane(f);
+        sp.setBorder(null);
+        sp.getViewport().setBackground(AlcTheme.bg());
+        sp.getVerticalScrollBar().setUnitIncrement(16);
+        return sp;
     }
 
     /** called after the bay changes size or opens or closes, so its window can lay it out */

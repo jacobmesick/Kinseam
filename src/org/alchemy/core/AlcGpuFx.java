@@ -410,7 +410,7 @@ public final class AlcGpuFx {
     private static int lastKick = -1;
     private static long lastTime;
     private static AlcClockTimer timer;
-    private static JDialog panel;
+    private static AlcPanelDialog panel;
 
     private AlcGpuFx() {
     }
@@ -600,14 +600,14 @@ public final class AlcGpuFx {
     // PANEL
     //////////////////////////////////////////////////////////////
     static boolean isPanelVisible() {
-        return panel != null && panel.isVisible();
+        return panel != null && panel.isUp();
     }
 
     static void togglePanel(Frame owner) {
         if (panel == null) {
             panel = build(owner);
         }
-        if (panel.isVisible()) {
+        if (panel.isUp()) {
             panel.setVisible(false);
         } else {
             AlcWindowMemory.place(panel, "effects", false);
@@ -620,8 +620,8 @@ public final class AlcGpuFx {
         void set(int v);
     }
 
-    private static JDialog build(Frame owner) {
-        final JDialog d = new JDialog(owner, "Effects", false);
+    private static AlcPanelDialog build(Frame owner) {
+        final AlcPanelDialog d = new AlcPanelDialog(owner, "Effects", "effects");
         AlcWindowMemory.remember(d, "effects");
         JPanel col = new JPanel();
         col.setLayout(new BoxLayout(col, BoxLayout.PAGE_AXIS));
@@ -914,7 +914,7 @@ public final class AlcGpuFx {
         javax.swing.Timer t = new javax.swing.Timer(500, new ActionListener() {
 
             public void actionPerformed(ActionEvent e) {
-                if (!d.isVisible()) {
+                if (!d.isUp()) {
                     return;
                 }
                 if (crispRefresh != null) {

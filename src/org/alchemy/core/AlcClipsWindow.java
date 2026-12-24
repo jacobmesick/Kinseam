@@ -40,7 +40,7 @@ import javax.swing.ListSelectionModel;
 import javax.swing.Timer;
 
 /** Session > Gesture Clips...: record drawings, fire them, learn a MIDI pad for each, set Size and Speed */
-final class AlcClipsWindow extends JDialog {
+final class AlcClipsWindow extends AlcPanelDialog {
 
     private static AlcClipsWindow window;
     private static final int THUMB = 48;
@@ -75,7 +75,7 @@ final class AlcClipsWindow extends JDialog {
     }
 
     private AlcClipsWindow() {
-        super(Alchemy.window, "Gesture Clips", false);
+        super(Alchemy.window, "Gesture Clips", "clips");
         final AlcClips cl = AlcClips.get();
         list.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         list.setToolTipText("Double-click a clip to fire it in the middle of the canvas");
@@ -180,7 +180,7 @@ final class AlcClipsWindow extends JDialog {
         cl.addListener(new Runnable() {
 
             public void run() {
-                if (isVisible()) {
+                if (isUp()) {
                     refresh(selected());
                 }
             }
@@ -188,7 +188,7 @@ final class AlcClipsWindow extends JDialog {
         new Timer(200, new ActionListener() {
 
             public void actionPerformed(ActionEvent e) {
-                if (isVisible()) {
+                if (isUp()) {
                     status.setText(cl.status());
                     record.setText(cl.isRecording() ? "Stop" : "Record");
                 }
