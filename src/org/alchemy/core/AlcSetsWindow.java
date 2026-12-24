@@ -53,7 +53,7 @@ final class AlcSetsWindow {
             AlcSets.Contents c = AlcSets.read(f);
             AlcMidiMap.toast(Alchemy.window.getContentPane(), "Saved the set \"" + name + "\": " + c.summary());
         } catch (Exception ex) {
-            JOptionPane.showMessageDialog(Alchemy.window, "Couldn't save the set: " + ex.getMessage(), "Save Set", JOptionPane.WARNING_MESSAGE);
+            AlcProblem.note("Could not save the set", f, ex, "Nothing else changed; try Save Set again, or free some disk space");
         }
     }
 
@@ -73,7 +73,7 @@ final class AlcSetsWindow {
         try {
             c = AlcSets.read(f);
         } catch (Exception ex) {
-            JOptionPane.showMessageDialog(Alchemy.window, "Couldn't open " + f.getName() + ": " + ex.getMessage(), "Open Set", JOptionPane.WARNING_MESSAGE);
+            AlcProblem.note("Could not read the set", f, ex, "It may be from a newer Kinseam or damaged; your setup is unchanged");
             return;
         }
         String[] choices = {"Replace mine", "Add to mine", "Cancel"};
@@ -91,7 +91,7 @@ final class AlcSetsWindow {
             File backup = AlcSets.open(c, pick == 0);
             AlcMidiMap.toast(Alchemy.window.getContentPane(), "Opened the set \"" + c.name + "\". Your old setup is in Sets\\Backups\\" + backup.getName());
         } catch (Exception ex) {
-            JOptionPane.showMessageDialog(Alchemy.window, "Couldn't open the set: " + ex.getMessage(), "Open Set", JOptionPane.WARNING_MESSAGE);
+            AlcProblem.note("Could not open the set", f, ex, "Your setup before opening it is in Sets\\Backups");
         }
     }
 

@@ -48,7 +48,7 @@ final class AlcReplayUi {
 
                     public void run() {
                         if (why != null) {
-                            JOptionPane.showMessageDialog(near(), why, "Replay Buffer", JOptionPane.WARNING_MESSAGE);
+                            AlcNote.problem(near(), "The replay buffer did not start: " + why);   // no box over the show
                         } else {
                             toast(on ? "Replay buffer on: Ctrl+Shift+R saves the last " + AlcReplay.seconds() + " s" : "Replay buffer off");
                         }
@@ -76,7 +76,7 @@ final class AlcReplayUi {
 
             public void done(File clip, String problem) {
                 if (clip == null) {
-                    JOptionPane.showMessageDialog(near(), problem, "Save Replay", JOptionPane.WARNING_MESSAGE);
+                    AlcNote.problem(near(), "The replay was not saved: " + problem);
                     return;
                 }
                 toast("Saved " + clip.getName() + (problem == null ? "" : " - " + problem));
@@ -289,9 +289,7 @@ final class AlcReplayUi {
 
     /** in the status readout: shown while the buffer is on; click to save */
     static JLabel indicator() {
-        final JLabel l = new JLabel();
-        l.setFont(AlcConstants.FONT_MEDIUM);
-        l.setForeground(new Color(0xE0, 0x40, 0x40));
+        final JLabel l = new AlcBadge("REC", AlcBadge.LIVE);   // big and red: readable across the room
         l.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         l.setIconTextGap(4);
         l.setIcon(new Icon() {   // a drawn dot: not every font has the character

@@ -24,7 +24,7 @@ public final class AlcBrushCost {
 
     public static final int LIGHT = 0, MEDIUM = 1, HEAVY = 2;
     private static final String[] WORDS = {"light", "medium", "heavy"};
-    private static final Color[] COLORS = {AlcTheme.JADE, AlcTheme.GOLD, AlcTheme.CINNABAR};
+    private static final Color[] COLORS = {AlcTheme.JADE, AlcTheme.GOLD, AlcTheme.EMBER};
 
     /** Estimates: frame time with four strokes, 2-core laptop-class machine (Kinseam benchmark, Dec 2026) */
     private static final Map<String, Integer> ESTIMATE = new HashMap<String, Integer>();

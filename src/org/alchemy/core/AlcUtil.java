@@ -787,17 +787,9 @@ public class AlcUtil implements AlcConstants {
      * 
      */
     public static void showMessageDialog(String title, String message, int type) {
-
-        if (Alchemy.OS == OS_MAC) {
-            message =
-                    "<html>" + UIManager.get("OptionPane.css") +
-                    "<b>" + title + "</b>" +
-                    "<p>" + message;
-            title = "";
-        }
-        
-        JOptionPane.showMessageDialog(null, title, message, type);
-        
+        // Kinseam: a note, not a box over the canvas (callers pass the text first, the heading second)
+        AlcNote.show(Alchemy.window, type == JOptionPane.ERROR_MESSAGE ? AlcNote.Kind.PROBLEM
+                : type == JOptionPane.WARNING_MESSAGE ? AlcNote.Kind.WARNING : AlcNote.Kind.INFO, title);
     }
 
     /** Show a confirmation dialog specific to the OS style

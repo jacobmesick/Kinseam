@@ -42,7 +42,73 @@ final class AlcHistory {
     }
     private static final ArrayList<Entry> list = new ArrayList<Entry>();
     private static final ArrayList<Entry> redoList = new ArrayList<Entry>();
-    private static boolean applying, ready;
+    private static boolean applying, ready, quiet;
+    private static final java.util.List<Runnable> listeners = new java.util.concurrent.CopyOnWriteArrayList<Runnable>();
+
+    /** told after every change to the history (the History window follows it) */
+    static void addListener(Runnable r) {
+        listeners.add(r);
+    }
+
+    private static void changed() {
+        for (Runnable r : listeners) {
+            r.run();
+        }
+    }
+
+    /** one line of the History window: a step's name and when it happened */
+    static final class Step {
+
+        final String name;
+        final long time;
+        final boolean undone;
+
+        Step(String name, long time, boolean undone) {
+            this.name = name;
+            this.time = time;
+            this.undone = undone;
+        }
+    }
+
+    /** every step, oldest first: what can be undone, then what was undone and can come back */
+    static java.util.List<Step> steps() {
+        java.util.List<Step> out = new ArrayList<Step>();
+        for (Entry e : list) {
+            out.add(new Step(e.name, e.time, false));
+        }
+        for (int i = redoList.size() - 1; i >= 0; i--) {
+            out.add(new Step(redoList.get(i).name, redoList.get(i).time, true));
+        }
+        return out;
+    }
+
+    /** how many steps are done now (the rest of steps() were undone) */
+    static int done() {
+        return list.size();
+    }
+
+    /**
+     * jump straight to the moment after the first n steps: undo or redo as many as it takes, in one
+     * go and without a note for each (the History window's click)
+     */
+    static void jumpTo(int n) {
+        quiet = true;
+        try {
+            int guard = MAX * 2 + 10;
+            while (list.size() > n && guard-- > 0) {
+                undo();
+            }
+            while (list.size() < n && !redoList.isEmpty() && guard-- > 0) {
+                redo();
+            }
+        } finally {
+            quiet = false;
+        }
+        if (Alchemy.window != null) {
+            AlcNote.say(n == 0 ? "Back to the start of the history" : "Back to step " + n + " of " + steps().size());
+        }
+        changed();
+    }
 
     /** Kinseam has finished opening: from now on changes are undo steps */
     static void ready() {
@@ -96,6 +162,7 @@ final class AlcHistory {
         if (Alchemy.toolBar != null) {
             Alchemy.toolBar.enableUndo();
         }
+        changed();
     }
 
     static boolean canUndo() {
@@ -126,7 +193,9 @@ final class AlcHistory {
             }
             run(e.undo);
             redoList.add(e);
-            AlcMidiMap.toast(Alchemy.window.getContentPane(), "Undo: " + e.name);
+            if (!quiet) {
+                AlcMidiMap.toast(Alchemy.window.getContentPane(), "Undo: " + e.name);
+            }
             break;
         }
         buttons();
@@ -156,7 +225,9 @@ final class AlcHistory {
             e.removed = null;
         } else {
             run(e.redo);
-            AlcMidiMap.toast(Alchemy.window.getContentPane(), "Redo: " + e.name);
+            if (!quiet) {
+                AlcMidiMap.toast(Alchemy.window.getContentPane(), "Redo: " + e.name);
+            }
         }
         list.add(e);
         buttons();
@@ -183,6 +254,9 @@ final class AlcHistory {
             } else {
                 Alchemy.toolBar.enableUndo();
             }
+        }
+        if (!quiet) {
+            changed();
         }
     }
 

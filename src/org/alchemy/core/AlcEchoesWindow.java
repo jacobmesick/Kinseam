@@ -25,7 +25,7 @@ import javax.swing.event.ChangeEvent;
 import javax.swing.event.ChangeListener;
 
 /** Session > Echo Brushes...: up to two brushes that draw your gesture too */
-final class AlcEchoesWindow extends JDialog {
+final class AlcEchoesWindow extends AlcPanelDialog {
 
     private static AlcEchoesWindow window;
     private static final String NONE = "(none)";
@@ -41,7 +41,7 @@ final class AlcEchoesWindow extends JDialog {
     /** Show the current setup (it was changed somewhere else) */
     static void refresh() {
         if (window != null) {
-            boolean vis = window.isVisible();
+            boolean vis = window.isUp();
             java.awt.Point at = window.getLocation();
             window.dispose();
             window = null;
@@ -53,7 +53,7 @@ final class AlcEchoesWindow extends JDialog {
     }
 
     private AlcEchoesWindow() {
-        super(Alchemy.window, "Echo Brushes", false);
+        super(Alchemy.window, "Echo Brushes", "echoes");
         final AlcEchoes ec = AlcEchoes.get();
         JPanel main = new JPanel(new BorderLayout(8, 8));
         main.setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));

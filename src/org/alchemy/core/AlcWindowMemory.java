@@ -121,4 +121,97 @@ final class AlcWindowMemory {
         }
         return false;
     }
+
+    // ------------------------------------------------------------ Kinseam: windows lost off-screen
+
+    /**
+     * where a window should move so all of it shows, or null when it is fine where it is: a window
+     * on a screen that is gone (another venue, an unplugged projector) or hanging off an edge comes
+     * fully onto the screen it overlaps most (or the first), shrunk only if that screen is smaller
+     */
+    static Rectangle rescue(Rectangle w, java.util.List<Rectangle> screens) {
+        if (screens.isEmpty() || (covered(w.x, w.y, screens) && covered(w.x + w.width - 1, w.y, screens)
+                && covered(w.x, w.y + w.height - 1, screens) && covered(w.x + w.width - 1, w.y + w.height - 1, screens))) {
+            return null;
+        }
+        Rectangle best = screens.get(0);
+        long most = -1;
+        for (Rectangle s : screens) {
+            Rectangle i = s.intersection(w);
+            long a = i.isEmpty() ? 0 : (long) i.width * i.height;
+            if (a > most) {
+                most = a;
+                best = s;
+            }
+        }
+        int width = Math.min(w.width, best.width), height = Math.min(w.height, best.height);
+        int x = Math.max(best.x, Math.min(w.x, best.x + best.width - width));
+        int y = Math.max(best.y, Math.min(w.y, best.y + best.height - height));
+        return new Rectangle(x, y, width, height);
+    }
+
+    private static boolean covered(int x, int y, java.util.List<Rectangle> screens) {
+        for (Rectangle s : screens) {
+            if (s.contains(x, y)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** the usable area of every screen now (taskbars left out) */
+    static java.util.List<Rectangle> screens() {
+        java.util.List<Rectangle> out = new java.util.ArrayList<Rectangle>();
+        for (GraphicsDevice d : GraphicsEnvironment.getLocalGraphicsEnvironment().getScreenDevices()) {
+            GraphicsConfiguration gc = d.getDefaultConfiguration();
+            Rectangle b = gc.getBounds();
+            Insets in = Toolkit.getDefaultToolkit().getScreenInsets(gc);
+            out.add(new Rectangle(b.x + in.left, b.y + in.top, b.width - in.left - in.right, b.height - in.top - in.bottom));
+        }
+        return out;
+    }
+
+    /** move every shown Kinseam window that is partly or wholly out of sight back into view; returns how many moved */
+    static int bringBack() {
+        java.util.List<Rectangle> screens = screens();
+        int moved = 0;
+        for (Window win : Window.getWindows()) {
+            if (!win.isShowing() || win instanceof javax.swing.JWindow) {
+                continue;
+            }
+            if (win instanceof Frame && (((Frame) win).getExtendedState() & Frame.MAXIMIZED_BOTH) != 0) {
+                continue;   // the system keeps a maximised window on its screen
+            }
+            Rectangle to = rescue(win.getBounds(), screens);
+            if (to != null) {
+                win.setBounds(to);
+                moved++;
+                System.out.println("Kinseam: brought a window back on screen: " + (win instanceof Dialog ? ((Dialog) win).getTitle()
+                        : win instanceof Frame ? ((Frame) win).getTitle() : win.getClass().getSimpleName()) + " -> " + to);
+            }
+        }
+        return moved;
+    }
+
+    private static String screensKey = null;
+
+    /** check now and then whether a screen came or went; if so, bring windows back (a projector unplugged mid-show) */
+    static void watchScreens() {
+        screensKey = String.valueOf(screens());
+        javax.swing.Timer t = new javax.swing.Timer(3000, new ActionListener() {
+
+            public void actionPerformed(ActionEvent e) {
+                String now = String.valueOf(screens());
+                if (!now.equals(screensKey)) {
+                    screensKey = now;
+                    int n = bringBack();
+                    if (n > 0) {
+                        AlcNote.say("The screens changed: " + n + (n == 1 ? " window was" : " windows were") + " moved back into view");
+                    }
+                }
+            }
+        });
+        t.setRepeats(true);
+        t.start();
+    }
 }

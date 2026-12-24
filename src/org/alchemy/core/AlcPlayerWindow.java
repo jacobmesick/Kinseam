@@ -46,7 +46,7 @@ import javax.swing.Timer;
  * switches (Auto-play, Clear between with Fade or Cut on the beat, Loop), Next / Stop / Clear
  * and Spout. Everything here is the Player engine's; this window only shows it.
  */
-final class AlcPlayerWindow extends JDialog {
+final class AlcPlayerWindow extends AlcPanelDialog {
 
     private static AlcPlayerWindow window;
 
@@ -66,7 +66,7 @@ final class AlcPlayerWindow extends JDialog {
     }
 
     static boolean isOpen() {
-        return window != null && window.isVisible();
+        return window != null && window.isUp();
     }
 
     private static final int[] BARS = {1, 2, 4};
@@ -84,7 +84,7 @@ final class AlcPlayerWindow extends JDialog {
     private int dragFrom = -1, pressY;
 
     private AlcPlayerWindow() {
-        super(Alchemy.window, "Player", false);
+        super(Alchemy.window, "Player", "player");
         list.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         list.setToolTipText("Double-click (or Enter) plays a song. Drag to change the order. Right-click: MIDI pad, skip");
         list.setCellRenderer(new Row());
@@ -213,7 +213,7 @@ final class AlcPlayerWindow extends JDialog {
         player.addListener(new Runnable() {
 
             public void run() {
-                if (isVisible()) {
+                if (isUp()) {
                     refresh(false);
                 }
             }
@@ -221,7 +221,7 @@ final class AlcPlayerWindow extends JDialog {
         new Timer(250, new ActionListener() {
 
             public void actionPerformed(ActionEvent e) {
-                if (isVisible()) {
+                if (isUp()) {
                     status.setText(player.status());
                     list.repaint();
                 }

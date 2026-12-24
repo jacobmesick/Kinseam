@@ -49,6 +49,8 @@ public final class AlcCanvasStore {
     public static final File LAST = new File(DIR, "canvas-last.kcanvas");
     public static final File FOLDER = new File(DIR, "Canvases");
     private static javax.swing.Timer autosave;
+    /** Kinseam: knows whether the last run closed properly, and keeps a safety copy while Keep is off */
+    static final AlcCrashGuard GUARD = new AlcCrashGuard(DIR);
     private static long lastSavedSignature;
     private static volatile long lastPen;
     /** How long the last snapshot took on the Swing thread, ms */
@@ -63,6 +65,11 @@ public final class AlcCanvasStore {
 
     public static void setKeepBetweenRestarts(boolean on) {
         PREFS.putBoolean("keep", on);
+        try {
+            PREFS.flush();   // written now: after a crash it must still be what was chosen
+        } catch (java.util.prefs.BackingStoreException e) {
+            System.err.println("Kinseam: could not save Keep Canvas Between Restarts - " + e);
+        }
     }
 
     //////////////////////////////////////////////////////////////
@@ -70,13 +77,44 @@ public final class AlcCanvasStore {
     //////////////////////////////////////////////////////////////
     /** At start up: put back the canvas from last time, then keep it saved while it changes */
     static void startUp() {
+        final boolean crashed = GUARD.start();
+        if (crashed) {
+            System.out.println("Kinseam: the last run did not close properly");
+        }
         if (isKeepBetweenRestarts() && LAST.isFile()) {
             try {
                 int n = open(LAST);
                 System.out.println("Kinseam: put back " + n + " strokes from last time");
+                if (crashed && n > 0) {
+                    final String when = new java.text.SimpleDateFormat("HH:mm").format(new java.util.Date(LAST.lastModified()));
+                    later(new Runnable() {
+
+                        public void run() {
+                            AlcNote.say("Kinseam closed unexpectedly last time: the canvas from " + when + " is back");
+                        }
+                    });
+                }
             } catch (Exception e) {
                 System.err.println("Kinseam: could not put back the last canvas - " + e);
             }
+        } else if (crashed && GUARD.offerable() != null) {
+            final File copy = GUARD.offerable();
+            later(new Runnable() {
+
+                public void run() {
+                    AlcRestoreOffer.show(AlcCrashGuard.offerText(copy.lastModified(), System.currentTimeMillis()), new Runnable() {
+
+                        public void run() {
+                            try {
+                                int n = open(copy);
+                                AlcNote.say("Restored " + n + " strokes from the safety copy");
+                            } catch (Exception e) {
+                                AlcProblem.note("Could not restore the canvas", copy, e, "The copy is kept until Kinseam closes normally");
+                            }
+                        }
+                    });
+                }
+            });
         }
         lastSavedSignature = signature();
         // Kinseam: a safety copy once a minute, only while the pen rests (it costs a moment on
@@ -84,8 +122,9 @@ public final class AlcCanvasStore {
         autosave = new javax.swing.Timer(60000, new java.awt.event.ActionListener() {
 
             public void actionPerformed(java.awt.event.ActionEvent e) {
-                if (isKeepBetweenRestarts() && AlcTime.ms() - lastPen > 15000) {
-                    keepNow(false);
+                if (AlcTime.ms() - lastPen > 15000) {
+                    // Keep on: the canvas for next time; off: a safety copy, offered only after a crash
+                    keepNow(isKeepBetweenRestarts() ? LAST : GUARD.crashFile(), false);
                 }
             }
         });
@@ -103,12 +142,25 @@ public final class AlcCanvasStore {
     /** When Kinseam closes */
     static void exiting() {
         if (isKeepBetweenRestarts()) {
-            keepNow(true);
+            keepNow(LAST, true);
         }
+        GUARD.cleanExit();   // closed properly: nothing to offer next time
+    }
+
+    /** run once the window is up (an offer or a note needs it showing) */
+    private static void later(final Runnable r) {
+        javax.swing.Timer t = new javax.swing.Timer(2500, new java.awt.event.ActionListener() {
+
+            public void actionPerformed(java.awt.event.ActionEvent e) {
+                r.run();
+            }
+        });
+        t.setRepeats(false);
+        t.start();
     }
 
     /** Save canvas-last.kcanvas if the canvas changed (in the background unless waiting) */
-    private static void keepNow(boolean wait) {
+    private static void keepNow(final File to, boolean wait) {
         long sig = signature();
         if (sig == lastSavedSignature) {
             return;
@@ -123,7 +175,7 @@ public final class AlcCanvasStore {
 
                 public void run() {
                     try {
-                        writeFile(LAST, gzip(snap.bytes()));
+                        writeFile(to, gzip(snap.bytes()));
                     } catch (IOException e) {
                         System.err.println("Kinseam: could not keep the canvas - " + e);
                     }
@@ -749,7 +801,9 @@ public final class AlcCanvasStore {
         try {
             save(f);
         } catch (Exception e) {
-            javax.swing.JOptionPane.showMessageDialog(Alchemy.window, "Could not save the canvas:\n" + e.getMessage());
+            if (AlcProblem.offerAnother("Could not save the canvas", f, e)) {
+                saveAs();
+            }
         }
     }
 
@@ -764,7 +818,9 @@ public final class AlcCanvasStore {
         try {
             open(fc.getSelectedFile());
         } catch (Exception e) {
-            javax.swing.JOptionPane.showMessageDialog(Alchemy.window, "Could not open the canvas:\n" + e.getMessage());
+            if (AlcProblem.offerAnother("Could not open the canvas", fc.getSelectedFile(), e)) {
+                openFile();
+            }
         }
     }
 }

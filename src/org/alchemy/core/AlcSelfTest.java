@@ -168,7 +168,7 @@ public final class AlcSelfTest {
         }
     }
 
-    private static String musicInput() {
+    static String musicInput() {
         try {
             Line.Info want = new Line.Info(TargetDataLine.class);
             for (Mixer.Info mi : AudioSystem.getMixerInfo()) {
@@ -182,7 +182,7 @@ public final class AlcSelfTest {
         return "none";
     }
 
-    private static String midiInputs() {
+    static String midiInputs() {
         List<String> names = new ArrayList<String>();
         try {
             for (MidiDevice.Info i : MidiSystem.getMidiDeviceInfo()) {

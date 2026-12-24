@@ -259,10 +259,10 @@ final class AlcBrushCosts {
             return AlcTheme.GOLD;
         }
         if (level.equals("Heavy")) {
-            return new java.awt.Color(0xF0, 0x8A, 0x3C);
+            return AlcTheme.COPPER;
         }
         if (level.equals("Very heavy")) {
-            return AlcTheme.CINNABAR;
+            return AlcTheme.EMBER;   // not red: red means live, recording or danger
         }
         return null;
     }

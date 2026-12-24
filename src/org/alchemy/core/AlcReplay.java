@@ -715,9 +715,18 @@ public final class AlcReplay {
             finish(then, null, "The replay buffer is off: turn it on first (Session > Replay Buffer).");
             return;
         }
+        final AlcBusy.Job job = AlcBusy.begin("Saving the replay");
         Thread t = new Thread(new Runnable() {
 
             public void run() {
+                try {
+                    run2();
+                } finally {
+                    job.done(null);   // the save's own note says how it went
+                }
+            }
+
+            private void run2() {
                 File work = null;
                 try {
                     String ff = AlcRender.findFfmpeg();

@@ -104,11 +104,11 @@ public final class AlcRecipe {
         r("inch", 1, 100, 15, "Inch", "Crawl: how far it goes, percent of the stroke: on each kick (inch), or each beat (glide, bounce, comet)");
         r("fray", 0, 100, 0, "Fray", "Lines: the strands drift apart and sway with the music like silk, up to this many pixels at the outside");
         r("taper", 0, 100, 0, "Taper", "Thins the start and the end of the stroke");
-        r("width", 0.5f, 80, 10, "Width", "How wide the ribbon or each line is");
+        r("width", 0.5f, 80, 10, "Width", "How wide the ribbon or each line is, in pixels");
         r("count", 1, 8, 3, "Lines", "How many lines side by side");
-        r("gap", 1, 40, 6, "Gap", "Space between the lines");
-        r("spacing", 2, 200, 14, "Spacing", "Space between marks along the stroke. Contours: space between the lines");
-        r("size", 0.5f, 300, 6, "Size", "How big each mark is");
+        r("gap", 1, 40, 6, "Gap", "Space between the lines, in pixels");
+        r("spacing", 2, 200, 14, "Spacing", "Space between marks along the stroke, in pixels. Contours: space between the lines");
+        r("size", 0.5f, 300, 6, "Size", "How big each mark is, in pixels");
         r("stretch", 0.2f, 6, 1, "Stretch", "How long each mark is along the stroke, times its size (1: as long as wide)");
         r("rough", 0, 100, 0, "Rough", "A ragged edge on each mark, different every time. Contours: how rough the ground under the lines is");
         r("scatter", 0, 300, 0, "Scatter", "Throws marks off the line, in pixels");
@@ -288,6 +288,88 @@ public final class AlcRecipe {
         }
         // ribbon and shape (a shape's width is its outline's)
         return new String[]{"width", "tint", "gradstart", "opacity", "movex", "movey", "grain", "strength", "grainx", "grainy", "follow", "depth", "travel", "pulse", "reach"};
+    }
+
+    // ---------------------------------------------------------------- how the Lab lays options out
+
+    /** Kinseam: the options most families share, in the one order the Lab shows them in, after the family's own */
+    static final String[] COMMON_ORDER = {"width", "tint", "gradstart", "opacity", "movex", "movey", "grain", "strength", "grainx", "grainy",
+        "follow", "depth", "travel", "pulse", "reach"};
+
+    /** the options to hand for each family; the rest wait under More (unless changed, wired or pinned) */
+    private static final Map<String, java.util.Set<String>> KEY_OPTIONS = new java.util.HashMap<String, java.util.Set<String>>();
+
+    private static void keys(String type, String... k) {
+        KEY_OPTIONS.put(type, new java.util.HashSet<String>(java.util.Arrays.asList(k)));
+    }
+
+    static {
+        // the path: its shape, and the copies' own settings (they only show for the copy kind that uses them)
+        keys("path", "smooth", "jitter", "wave", "taper", "copies", "turn", "kickturn", "rowstep", "rowangle", "rowscale", "inch");
+        keys("ribbon", "width", "tint", "opacity");
+        keys("shape", "width", "tint", "opacity");
+        keys("lines", "count", "gap", "width", "opacity");
+        keys("dots", "spacing", "size", "scatter", "opacity");
+        keys("stamps", "spacing", "size", "scatter", "spin", "opacity");
+        keys("grow", "seeds", "length", "branches", "spread", "width", "speed", "opacity");
+        keys("cells", "size", "band", "seam", "width", "opacity");
+        keys("contours", "band", "spacing", "angle", "width", "opacity");
+        keys("emit", "amount", "rate", "speed", "fan", "gravity", "lifetime", "size", "opacity");
+    }
+
+    /** an option the Lab shows without More, for this family ("path" for the path) */
+    static boolean isKeyOption(String type, String bare) {
+        java.util.Set<String> k = KEY_OPTIONS.get(type);
+        return k == null || k.contains(bare);
+    }
+
+    /** a family's options as the Lab lists them: its own first (in keysFor's order), then the shared ones in COMMON_ORDER */
+    static String[] labOrder(String type) {
+        List<String> all = java.util.Arrays.asList(keysFor(type));
+        List<String> common = java.util.Arrays.asList(COMMON_ORDER);
+        List<String> out = new ArrayList<String>();
+        for (String k : all) {
+            if (!common.contains(k)) {
+                out.add(k);
+            }
+        }
+        for (String k : COMMON_ORDER) {
+            if (all.contains(k)) {
+                out.add(k);
+            }
+        }
+        return out.toArray(new String[0]);
+    }
+
+    /** the unit an option is in, read from its own tip so the two never disagree: px, px/s, deg, deg/s, %, ms, s or "" */
+    static String unit(String key) {
+        Range g = range(key);
+        if (g == null || g.tip == null) {
+            return "";
+        }
+        String t = g.tip.toLowerCase(java.util.Locale.ROOT);
+        String[][] units = {{"degrees a second", "\u00b0/s"}, {"pixels a second", "px/s"}, {"in milliseconds", "ms"}, {"in ms", "ms"},
+            {"in seconds", "s"}, {"pixels", "px"}, {"degrees", "\u00b0"}, {"percent", "%"}, {"%", "%"}};
+        String best = "";
+        int at = Integer.MAX_VALUE;
+        for (String[] u : units) {
+            int i = t.indexOf(u[0]);
+            if (i >= 0 && i < at) {   // the first unit the tip names (a longer match at the same place was listed first)
+                at = i;
+                best = u[1];
+            }
+        }
+        if (t.startsWith("seconds ") && at > 0) {
+            best = "s";
+        }
+        return best;
+    }
+
+    /** "Jitter (px)": an option's name with its unit */
+    static String labelWithUnit(String key) {
+        Range g = range(key);
+        String u = unit(key);
+        return g == null ? key : u.length() == 0 ? g.label : g.label + " (" + u + ")";
     }
 
     /** One layer of marks */

@@ -334,6 +334,22 @@ public final class AlcControl {
             }
             return text((tool.equals("undo") ? "Undid " : "Redid ") + done + " step" + (done == 1 ? "" : "s")
                     + ". Can undo: " + AlcHistory.canUndo() + ", can redo: " + AlcHistory.canRedo());
+        } else if (tool.equals("history")) {
+            // Kinseam: the History window's list, and its click (jump to a step)
+            if ("jump".equals(str(a, "action", "list"))) {
+                int to = (int) num(a, "to", -1);
+                if (to < 0 || to > AlcHistory.steps().size()) {
+                    throw new Oops("to must be 0 (the start) to " + AlcHistory.steps().size() + " (the newest step)");
+                }
+                AlcHistory.jumpTo(to);
+            }
+            StringBuilder b = new StringBuilder("{\"done\":" + AlcHistory.done() + ",\"steps\":[");
+            java.util.List<AlcHistory.Step> st = AlcHistory.steps();
+            for (int i = 0; i < st.size(); i++) {
+                b.append(i == 0 ? "" : ",").append("{\"name\":\"").append(st.get(i).name.replace("\"", "'"))
+                        .append("\",\"undone\":").append(st.get(i).undone).append('}');
+            }
+            return text(b.append("]}").toString());
         } else if (tool.equals("hold")) {
             // Kinseam: Hold - brush and variation changes from Scenes and Songs wait while on
             if (a != null && a.get("on") != null) {
@@ -365,6 +381,8 @@ public final class AlcControl {
             return text(brushLab(a));
         } else if (tool.equals("list_menu")) {
             return text(menu(opt(a, "filter")));
+        } else if (tool.equals("layout")) {
+            return text(layout(a));
         } else if (tool.equals("run_menu")) {
             return text(runMenu(str(a, "path", null)));
         } else if (tool.equals("midi_mappings")) {
@@ -581,6 +599,11 @@ public final class AlcControl {
         m.put("running", true);
         m.put("stage_lock", AlcStageLock.isOn());
         m.put("kinseam_folder", System.getProperty("user.dir"));
+        m.put("last_flash", AlcFlash.lastText);
+        m.put("settings_window", AlcAllSettings.isOpen());
+        m.put("setup_window", AlcSetupCheck.isOpen());   // what the last key or MIDI press said
+        AlcBusy.Job job = AlcBusy.current();
+        m.put("busy", job == null ? null : job.label());
         m.put("brush", Alchemy.plugins.creates[Alchemy.plugins.currentCreate].getName());
         if (AlcBrushEntries.LAB.equals(m.get("brush"))) {
             m.put("recipe", AlcRecipes.current());
@@ -2261,9 +2284,65 @@ public final class AlcControl {
         return l;
     }
 
+    /** Kinseam: panels in the side bays, the named layouts, Tab */
+    static Object layout(Map<String, Object> a) {
+        String act = str(a, "action", null);
+        if (act.equals("list")) {
+            Map<String, Object> panels = new LinkedHashMap<String, Object>();
+            for (Map.Entry<String, String> e : AlcLayouts.parse(AlcLayouts.capture()).entrySet()) {
+                if (e.getKey().endsWith("W")) {
+                    panels.put(e.getKey(), Integer.valueOf(e.getValue()));
+                } else {
+                    panels.put(e.getKey(), Json.obj("where", AlcLayouts.whereOf(e.getValue()), "open", AlcLayouts.isOpen(e.getValue())));
+                }
+            }
+            AlcHideAll h = Alchemy.toolBar instanceof AlcToolBar ? ((AlcToolBar) Alchemy.toolBar).hideAll() : null;
+            return Json.obj("panels", panels, "layouts", java.util.Arrays.asList(AlcLayouts.NAMES),
+                    "left_tabs", java.util.Arrays.asList(AlcWindow.leftBay.tabTitles()), "right_tabs", java.util.Arrays.asList(AlcWindow.rightBay.tabTitles()),
+                    "hidden", h != null && h.isHidden(), "status_floating", AlcStatus.isFloating());
+        }
+        if (act.equals("apply") || act.equals("save")) {
+            String name = null, want = str(a, "name", "");
+            for (String n : AlcLayouts.NAMES) {
+                if (n.equalsIgnoreCase(want.trim())) {
+                    name = n;
+                }
+            }
+            if (name == null) {
+                throw new Oops("No layout called \"" + want + "\". The layouts: " + java.util.Arrays.asList(AlcLayouts.NAMES));
+            }
+            if (act.equals("save")) {
+                AlcLayouts.save(name, AlcLayouts.capture());
+                return "Saved what is on screen as the " + name + " layout";
+            }
+            AlcLayouts.apply(name);
+            return "Layout: " + name;
+        }
+        if (act.equals("reset")) {
+            AlcLayouts.reset();
+            return "The layouts are back to how Kinseam ships them";
+        }
+        if (act.equals("move")) {
+            String panel = str(a, "panel", ""), where = str(a, "where", AlcPanelDialog.WINDOW);
+            for (String[] p : AlcPanelDialog.PANELS) {
+                if (p[0].equalsIgnoreCase(panel) || p[1].equalsIgnoreCase(panel)) {
+                    AlcPanelDialog.setWhere(p[0], where);
+                    return p[1] + ": " + AlcPanelDialog.where(p[0]);
+                }
+            }
+            throw new Oops("No panel \"" + panel + "\". Panels: scenes, echoes, palette, clips, songs, player, spout, layers, effects");
+        }
+        if (act.equals("hide_all")) {
+            AlcHideAll h = ((AlcToolBar) Alchemy.toolBar).hideAll();
+            h.toggle();
+            return h.isHidden() ? "Everything is hidden but the canvas and the status" : "Everything is back";
+        }
+        throw new Oops("Unknown action " + act);
+    }
+
     static Object runMenu(String path) {
         JMenuItem hit = null;
-        String key = path.trim();
+        String key = AlcMenuTasks.resolve(path);   // an old path ("Session/Scenes...") finds where the item lives now
         for (Map.Entry<String, JMenuItem> e : menuItems().entrySet()) {
             if (e.getKey().equalsIgnoreCase(key)) {
                 hit = e.getValue();
@@ -2547,7 +2626,7 @@ public final class AlcControl {
                 AlcGpuFx.togglePanel(Alchemy.window);
             }
         } else if (panel.equals("songs")) {
-            if (AlcSongsPanel.peek() == null || AlcSongsPanel.get().isVisible() != show) {
+            if (AlcSongsPanel.peek() == null || AlcSongsPanel.get().isUp() != show) {
                 if (show || AlcSongsPanel.peek() != null) {
                     AlcSongsPanel.get().toggle();
                 }
@@ -2572,9 +2651,9 @@ public final class AlcControl {
 
                 public void run() {
                     if (which.equals("spout")) {
-                        new AlcSpoutPanel(Alchemy.window).open();
+                        ((AlcToolBar) Alchemy.toolBar).openSpoutOptions();   // the one panel, not a second
                     } else if (which.equals("layers")) {
-                        new AlcLayersPanel(Alchemy.window).open();
+                        ((AlcToolBar) Alchemy.toolBar).openLayers();
                     } else if (which.equals("midi")) {
                         Alchemy.shortcuts.showMidi();
                     } else if (which.equals("preferences")) {

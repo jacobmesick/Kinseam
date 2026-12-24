@@ -44,6 +44,7 @@ public class LabWindowCheck {
                 "switching to the recipe view loads the brush's recipe: " + (fresh.working() == null ? null : fresh.working().name));
         fresh.dispose();
         AlcBrushLabWindow w = AlcBrushLabWindow.forTest();
+        w.setMore(true);   // these checks are about which options a layer has: show them all (LabMoreCheck covers More)
         w.load("Ribbon");
         need("Ribbon".equals(AlcRecipes.current()), "loading a recipe makes it the brush's recipe");
         w.selectItem("Layer 1");
@@ -312,6 +313,7 @@ public class LabWindowCheck {
         AlcRecipe b = AlcRecipe.parse("name = PV Lab\nlayer = ribbon\nL1.width = 30\n");
         AlcRecipes.save(b);
         AlcBrushLabWindow w = AlcBrushLabWindow.forTest();
+        w.setMore(true);   // these checks are about which options a layer has: show them all (LabMoreCheck covers More)
         w.load("PV Lab");
         w.pin("L1.width");
         w.pin("path.jitter");

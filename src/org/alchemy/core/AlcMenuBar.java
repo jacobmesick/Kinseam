@@ -259,6 +259,15 @@ class AlcMenuBar extends JMenuBar implements AlcConstants {
         });
         redoItem.setup("Redo   (Ctrl+Shift+Z or Ctrl+Y)");
         editMenu.add(redoItem);
+        AlcMenuItem historyItem = new AlcMenuItem(new AbstractAction() {
+
+            public void actionPerformed(ActionEvent e) {
+                AlcHistoryWindow.open();
+            }
+        });
+        historyItem.setup("History...");
+        historyItem.setToolTipText("Every undo step by name: click one to go straight back to it, or forward again");
+        editMenu.add(historyItem);
         editMenu.add(new JSeparator());
 
         // Copy
@@ -442,6 +451,19 @@ class AlcMenuBar extends JMenuBar implements AlcConstants {
             outlineMenu.add(item);
         }
         viewMenu.add(outlineMenu);
+        // Kinseam: where each tool panel lives, and the named layouts
+        viewMenu.add(AlcPanelDialog.menu());
+        viewMenu.add(AlcLayouts.menu());
+        AlcMenuItem bringBackItem = new AlcMenuItem(new AbstractAction() {
+
+            public void actionPerformed(ActionEvent e) {
+                int n = AlcWindowMemory.bringBack();
+                AlcNote.say(n == 0 ? "Every window is already in view" : n + (n == 1 ? " window" : " windows") + " moved back into view");
+            }
+        });
+        bringBackItem.setup("Bring Windows Back");
+        bringBackItem.setToolTipText("Moves any window that is off the edge, or on a screen that is not there any more, back into view");
+        viewMenu.add(bringBackItem);
         AlcOutline.onChange(new Runnable() {
 
             public void run() {
@@ -535,6 +557,7 @@ class AlcMenuBar extends JMenuBar implements AlcConstants {
         // SESSION MENU
         //////////////////////////////////////////////////////////////
         AlcMenu sessionMenu = new AlcMenu(getS("sessionTitle"));
+        sessionMenu.setToolTipText("Your drawings as pages of a PDF (save the canvas as a page, page through an earlier session), and the sets, scenes and clips of a show");
 
         // Save PDF page
         String savePageTitle = getS("savePageTitle");
@@ -804,6 +827,7 @@ class AlcMenuBar extends JMenuBar implements AlcConstants {
         };
         AlcMenuItem loadSessionItem = new AlcMenuItem(loadSessionAction);
         loadSessionItem.setup(loadSessionTitle);
+        loadSessionItem.setToolTipText("Open a PDF of pages saved in an earlier session; its page shows behind your drawing, and Next and Previous Page flip through it");
         sessionMenu.add(loadSessionItem);
 
         // Next Page
@@ -872,6 +896,7 @@ class AlcMenuBar extends JMenuBar implements AlcConstants {
 
         linkSessionItem.setAction(linkSessionAction);
         linkSessionItem.setup(linkSessionTitle);
+        linkSessionItem.setToolTipText("When on, each time you save a page the loaded session moves on to its next page, so you can draw over an earlier session page by page");
         AlcWhy.when(linkSessionItem, "Load a session PDF first (Session > Load Session)");
         linkSessionItem.setSelected(Alchemy.preferences.sessionLink);
         sessionMenu.add(linkSessionItem);
@@ -1080,6 +1105,24 @@ class AlcMenuBar extends JMenuBar implements AlcConstants {
         }
         settingsMenu.add(fluidMenu);
 
+        // Kinseam: Interface Size - larger menus and panels for a 4K screen; shows after a restart
+        AlcMenu sizeMenu = new AlcMenu("Interface Size");
+        sizeMenu.setToolTipText("Makes menus, panels and text larger or smaller than the system sets them; takes effect when Kinseam restarts");
+        javax.swing.ButtonGroup sizeGroup = new javax.swing.ButtonGroup();
+        for (final int pc : AlcUiScale.SIZES) {
+            final javax.swing.JRadioButtonMenuItem it = new javax.swing.JRadioButtonMenuItem(AlcUiScale.label(pc), AlcUiScale.get() == pc);
+            it.addActionListener(new java.awt.event.ActionListener() {
+
+                public void actionPerformed(ActionEvent e) {
+                    AlcUiScale.set(pc);
+                    AlcNote.say("Interface size " + AlcUiScale.label(pc) + " from the next start (Help > Restart Kinseam)");
+                }
+            });
+            sizeGroup.add(it);
+            sizeMenu.add(it);
+        }
+        settingsMenu.add(sizeMenu);
+
         settingsMenu.add(new JSeparator());
 
         // Keyboard Shortcuts
@@ -1147,6 +1190,28 @@ class AlcMenuBar extends JMenuBar implements AlcConstants {
         //////////////////////////////////////////////////////////////
         AlcMenu helpMenu = new AlcMenu(getS("helpTitle"));
 
+        // Kinseam: Ctrl+K - find any command or brush by typing part of its name
+        AbstractAction findAction = new AbstractAction() {
+
+            public void actionPerformed(ActionEvent e) {
+                AlcCommandSearch.open();
+            }
+        };
+        AlcMenuItem findItem = new AlcMenuItem(findAction);
+        int findKey = Alchemy.shortcuts.setShortcut(findItem, KeyEvent.VK_K, "Find a Command", findAction, KEY_MODIFIER);
+        findItem.setup("Find a Command...", findKey);
+        findItem.setToolTipText("Type part of any menu command or brush name and press Enter - no need to know which menu it is in");
+        helpMenu.add(findItem);
+        AlcMenuItem sheetItem = new AlcMenuItem(new AbstractAction() {
+
+            public void actionPerformed(ActionEvent e) {
+                Alchemy.shortcuts.openSheet();
+            }
+        });
+        sheetItem.setup("Keyboard Shortcuts (Printable)");
+        sheetItem.setToolTipText("Every keyboard shortcut on one page, as you have them set, to print or keep beside the controller");
+        helpMenu.add(sheetItem);
+
         // Kinseam: the Kinseam Manual - the PDF that ships in lib (works offline at a venue), else online
         AbstractAction helpAction = new AbstractAction() {
 
@@ -1208,6 +1273,16 @@ class AlcMenuBar extends JMenuBar implements AlcConstants {
         selfTestItem.setup("Kinseam Self-Test...");
         selfTestItem.setToolTipText("Check the graphics card, Spout or Syphon, NDI, music input and MIDI, and show a report to copy and send");
         helpMenu.add(selfTestItem);
+        // Kinseam: the five things a show needs, passed or failed in plain words (also once on the first run)
+        AlcMenuItem setupItem = new AlcMenuItem(new AbstractAction() {
+
+            public void actionPerformed(ActionEvent e) {
+                AlcSetupCheck.open();
+            }
+        });
+        setupItem.setup("Check My Setup...");
+        setupItem.setToolTipText("Music (clap and watch the meter), MIDI, the picture going out, the graphics card and room for the replay buffer: each passed or not, with what to do");
+        helpMenu.add(setupItem);
         AlcMenuItem restartKinseamItem = new AlcMenuItem(new AbstractAction() {
 
             public void actionPerformed(ActionEvent e) {
@@ -1284,6 +1359,8 @@ class AlcMenuBar extends JMenuBar implements AlcConstants {
             this.add(javax.swing.Box.createHorizontalGlue());
             this.add(new AlcStatus());
         }
+        AlcMenuTasks.arrange(this);   // Kinseam: the menus by task (Draw, Brushes, Audio, Output, Show)
+        AlcAllSettings.install(this);   // Settings > All Settings... (Ctrl+,)
     }
 
     /** Get a string from the resource bundle */

@@ -107,6 +107,10 @@ public final class McpTools {
                 "{\"steps\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":100}}");
         tool("redo", "Redo", false, false, "Redo steps that were undone.",
                 "{\"steps\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":100}}");
+        tool("history", "Undo history (the History window)", false, false,
+                "Every undo step, oldest first, with whether it was undone; done = how many are in effect now. "
+                + "action: list, or jump with to = how many steps to keep (0 = the start; undoes or redoes as many as it takes).",
+                "{\"action\":{\"type\":\"string\",\"enum\":[\"list\",\"jump\"]},\"to\":{\"type\":\"integer\"}}");
         tool("hold", "Hold the brush", false, false,
                 "Hold (Shift+H): while on, brush and variation changes from Scenes and Songs wait; the last ones apply when it is let go. "
                 + "Colours, Motion and the rest of a Scene still change. Changes also wait for the pen to lift. "
@@ -278,6 +282,15 @@ public final class McpTools {
                 "Run a menu command by its path from list_menu (case doesn't matter). Commands that open a window or a file dialog "
                 + "open it on screen for the person to finish.",
                 "{\"path\":{\"type\":\"string\"}}", "path");
+        tool("layout", "Panels and layouts", false, false,
+                "Where Kinseam's panels are. list: each panel's place (left, right or window) and whether it is open, plus the layouts. "
+                + "apply: put everything where a layout says (Perform, Build Brushes, Set Up). save: make a layout what is on screen now. "
+                + "reset: the layouts as Kinseam ships them. move: put a panel (scenes, echoes, palette, clips, songs, player, spout, layers, effects) "
+                + "in the left or right side of the window or its own window. hide_all: what the Tab key does (hide or bring back the "
+                + "toolbars, menu bar and panels; the status stays).",
+                "{\"action\":{\"type\":\"string\",\"enum\":[\"list\",\"apply\",\"save\",\"reset\",\"move\",\"hide_all\"]},"
+                + "\"name\":{\"type\":\"string\",\"description\":\"A layout (apply, save)\"},\"panel\":{\"type\":\"string\"},"
+                + "\"where\":{\"type\":\"string\",\"enum\":[\"left\",\"right\",\"window\"]}}", "action");
         tool("midi_mappings", "MIDI mappings", false, false,
                 "list: every control mapped to a MIDI knob or pad. map: map a control key (from list_controls) to a CC or note; "
                 + "brush:<name> is a pad that picks that brush of the brush list (one of Kinseam's, a Brush Lab example or the artist's), "

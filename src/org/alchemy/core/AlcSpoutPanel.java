@@ -29,7 +29,7 @@ import javax.swing.event.ChangeEvent;
 import javax.swing.event.ChangeListener;
 
 /** Options for the built-in Spout output (Kinseam). */
-class AlcSpoutPanel extends JDialog {
+class AlcSpoutPanel extends AlcPanelDialog {
 
     private final AlcSpout spout = AlcSpout.get();
     private final JLabel status = new JLabel(" ");
@@ -38,7 +38,7 @@ class AlcSpoutPanel extends JDialog {
     private final Timer refresh;
 
     AlcSpoutPanel(java.awt.Frame owner) {
-        super(owner, AlcSpout.outputName(), false);
+        super(owner, AlcSpout.outputName(), "spout");
         AlcWindowMemory.remember(this, "spout");
         setResizable(false);
         JPanel p = new JPanel(new GridBagLayout());
@@ -194,10 +194,8 @@ class AlcSpoutPanel extends JDialog {
                     if (receive.isSelected()) {
                         if (AlcSpout.SENDER_NAME.equalsIgnoreCase(in.getSenderWanted())
                                 || in.getSenderWanted().toLowerCase().startsWith(AlcSpout.SENDER_NAME.toLowerCase() + " - ")) {
-                            javax.swing.JOptionPane.showMessageDialog(AlcSpoutPanel.this,
-                                    "That is Kinseam's own output - receiving it makes a video feedback loop.\n"
-                                    + "It can look wild; turn Transparent on above to stop it growing.",
-                                    AlcSpoutIn.word() + " input", javax.swing.JOptionPane.INFORMATION_MESSAGE);
+                            AlcNote.warn(AlcSpoutPanel.this, "That is Kinseam's own output: receiving it makes a video feedback loop."
+                                    + " It can look wild; turn Transparent on above to stop it growing");
                         }
                         if (!in.start()) {
                             receive.setSelected(false);
@@ -220,7 +218,7 @@ class AlcSpoutPanel extends JDialog {
             new Timer(300, new ActionListener() {
 
                 public void actionPerformed(ActionEvent e) {
-                    if (isVisible()) {
+                    if (isUp()) {
                         inStatus.setText("Input: " + in.getStatus());
                         receive.setSelected(in.isRunning());
                     }

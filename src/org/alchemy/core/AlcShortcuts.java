@@ -397,8 +397,10 @@ class AlcShortcuts extends JDialog implements AlcConstants {
 
         Alchemy.window.getRootPane().getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW).put(KeyStroke.getKeyStroke(userKey, modifierKey), bundleTitleEn);
         Alchemy.palette.getRootPane().getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW).put(KeyStroke.getKeyStroke(userKey, modifierKey), bundleTitleEn);
-        Alchemy.window.getRootPane().getActionMap().put(bundleTitleEn, action);
-        Alchemy.palette.getRootPane().getActionMap().put(bundleTitleEn, action);
+        // Kinseam: every key press flashes what it did (AlcFlash)
+        Action flashing = new AlcFlash.Flashing(bundleTitle, action);
+        Alchemy.window.getRootPane().getActionMap().put(bundleTitleEn, flashing);
+        Alchemy.palette.getRootPane().getActionMap().put(bundleTitleEn, flashing);
         // Return the key that will be used.
         return userKey;
     }
@@ -414,8 +416,9 @@ class AlcShortcuts extends JDialog implements AlcConstants {
             AlcShortcutMapper shortcut = userShortcuts.get(i);
             Alchemy.window.getRootPane().getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW).put(KeyStroke.getKeyStroke(shortcut.key, shortcut.modifier), shortcut.titleEn);
             Alchemy.palette.getRootPane().getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW).put(KeyStroke.getKeyStroke(shortcut.key, shortcut.modifier), shortcut.titleEn);
-            Alchemy.window.getRootPane().getActionMap().put(shortcut.titleEn, shortcut.action);
-            Alchemy.palette.getRootPane().getActionMap().put(shortcut.titleEn, shortcut.action);
+            Action flashing = new AlcFlash.Flashing(shortcut.title, shortcut.action);
+            Alchemy.window.getRootPane().getActionMap().put(shortcut.titleEn, flashing);
+            Alchemy.palette.getRootPane().getActionMap().put(shortcut.titleEn, flashing);
         }
     }
 
@@ -437,6 +440,54 @@ class AlcShortcuts extends JDialog implements AlcConstants {
                 AlcShortcutInterface shortcutComponent = (AlcShortcutInterface) shortcut.component;
                 shortcutComponent.refreshShortcut(shortcut.key, shortcut.modifier);
             }
+        }
+    }
+
+    /** Kinseam: the printable sheet - every shortcut (what it does, its keys), sorted */
+    static String sheet(java.util.List<String[]> rows) {
+        java.util.List<String[]> sorted = new java.util.ArrayList<String[]>(rows);
+        java.util.Collections.sort(sorted, new java.util.Comparator<String[]>() {
+
+            public int compare(String[] a, String[] b) {
+                return a[0].compareToIgnoreCase(b[0]);
+            }
+        });
+        StringBuilder h = new StringBuilder("<!DOCTYPE html>\n<html><head><meta charset=\"utf-8\"><title>Kinseam keyboard shortcuts</title><style>\n"
+                + "body{font-family:sans-serif;margin:24px;color:#111}h1{font-size:18px;margin:0 0 4px}p{font-size:11px;color:#555;margin:0 0 12px}"
+                + "table{border-collapse:collapse;width:100%;columns:2}td{font-size:11px;padding:2px 6px;border-bottom:1px solid #ddd}"
+                + "td.k{font-family:monospace;white-space:nowrap;font-weight:bold;width:1%}\n"
+                + "@media print{body{margin:8mm}td{font-size:9px}}\n</style></head><body>\n"
+                + "<h1>Kinseam keyboard shortcuts</h1><p>Your keys as set now (Settings &gt; Keyboard Shortcuts changes them). "
+                + "Ctrl+K finds any command by name.</p>\n<table>\n");
+        for (String[] r : sorted) {
+            h.append("<tr><td class=\"k\">").append(esc(r[1])).append("</td><td>").append(esc(r[0])).append("</td></tr>\n");
+        }
+        return h.append("</table></body></html>\n").toString();
+    }
+
+    private static String esc(String s) {
+        return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
+    }
+
+    /** write the sheet for the shortcuts as set now and open it in the browser */
+    void openSheet() {
+        java.util.List<String[]> rows = new java.util.ArrayList<String[]>();
+        for (AlcShortcutMapper m : userShortcuts) {
+            String mod = m.modifier == 0 ? "" : KeyEvent.getKeyModifiersText(m.modifier) + "+";
+            rows.add(new String[]{m.title, mod + KeyEvent.getKeyText(m.key)});
+        }
+        try {
+            java.io.File f = new java.io.File(System.getProperty("java.io.tmpdir"), "Kinseam keyboard shortcuts.html");
+            java.io.Writer w = new java.io.OutputStreamWriter(new java.io.FileOutputStream(f), "UTF-8");
+            try {
+                w.write(sheet(rows));
+            } finally {
+                w.close();
+            }
+            System.out.println("Kinseam: shortcut sheet " + f.getPath());
+            java.awt.Desktop.getDesktop().browse(f.toURI());
+        } catch (Exception ex) {
+            AlcNote.problem("Could not open the shortcut sheet in a browser: " + ex.getMessage());
         }
     }
 

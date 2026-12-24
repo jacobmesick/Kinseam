@@ -59,6 +59,14 @@ public class AlcToolBar extends AlcAbstractToolBar implements AlcConstants{
         spoutPanel.open();
     }
 
+    /** Kinseam: the Visual Performance window (the toolbar button, Claude, a layout) */
+    void openLayers() {
+        if (layersPanel == null) {
+            layersPanel = new AlcLayersPanel(Alchemy.window);
+        }
+        layersPanel.open();
+    }
+
     private AlcAudioPanel audioPanel;
     private AlcLayersPanel layersPanel;
     private AlcSettingsWindow autoWindow, motionWindow;
@@ -128,7 +136,7 @@ public class AlcToolBar extends AlcAbstractToolBar implements AlcConstants{
     private AlcBrushPanel brushPanel;
     private final java.util.List<AlcModule> brushModules = new java.util.ArrayList<AlcModule>();
 
-    private AlcBrushPanel brushPanel() {
+    AlcBrushPanel brushPanel() {
         if (brushPanel == null) {
             brushPanel = new AlcBrushPanel(Alchemy.window, brushModules);
         }
@@ -702,6 +710,7 @@ public class AlcToolBar extends AlcAbstractToolBar implements AlcConstants{
                     Alchemy.menuBar.setVisible(visible);
                     Alchemy.window.getRootPane().revalidate();
                 }
+                AlcStatus.floatOver(!visible);   // the status stays in sight
             }
         });
         Alchemy.shortcuts.setShortcut(null, KeyEvent.VK_TAB, "Hide Everything (Toolbars, Menus and Panels)", new AbstractAction() {
@@ -1801,9 +1810,8 @@ public class AlcToolBar extends AlcAbstractToolBar implements AlcConstants{
                 if (spoutButton.isSelected()) {
                     if (!spout.start()) {
                         spoutButton.setSelected(false);
-                        javax.swing.JOptionPane.showMessageDialog(Alchemy.window,
-                                AlcSpout.outputName() + " could not start: " + spout.getStatus(), AlcSpout.outputName(),
-                                javax.swing.JOptionPane.WARNING_MESSAGE);
+                        AlcNote.problem(AlcSpout.outputName() + " did not start: " + spout.getStatus()
+                                + ". The picture is not going out; Settings > Spout Options shows more");
                     }
                 } else {
                     spout.stop();
@@ -1832,7 +1840,7 @@ public class AlcToolBar extends AlcAbstractToolBar implements AlcConstants{
         AlcToolHighlight.watch(spoutButton, new AlcToolHighlight.Test() {
 
             public boolean get() {
-                return spoutPanel != null && spoutPanel.isVisible();
+                return spoutPanel != null && spoutPanel.isUp();
             }
         }, new AlcToolHighlight.Test() {
 
@@ -1916,10 +1924,7 @@ public class AlcToolBar extends AlcAbstractToolBar implements AlcConstants{
         AlcButton layersButton = new AlcButton(new AbstractAction() {
 
             public void actionPerformed(ActionEvent e) {
-                if (layersPanel == null) {
-                    layersPanel = new AlcLayersPanel(Alchemy.window);
-                }
-                layersPanel.open();
+                openLayers();
             }
         });
         layersButton.setup("Performance", "Visual Performance: frame rate, graphics card, processor cores and the stroke limit",
@@ -2009,7 +2014,7 @@ public class AlcToolBar extends AlcAbstractToolBar implements AlcConstants{
         AlcToolHighlight.watch(layersButton, new AlcToolHighlight.Test() {
 
             public boolean get() {
-                return layersPanel != null && layersPanel.isVisible();
+                return layersPanel != null && layersPanel.isUp();
             }
         }, new AlcToolHighlight.Test() {
 
@@ -2123,7 +2128,7 @@ public class AlcToolBar extends AlcAbstractToolBar implements AlcConstants{
         AlcToolHighlight.watch(songsButton, new AlcToolHighlight.Test() {
 
             public boolean get() {
-                return AlcSongsPanel.peek() != null && AlcSongsPanel.peek().isVisible();
+                return AlcSongsPanel.peek() != null && AlcSongsPanel.peek().isUp();
             }
         }, new AlcToolHighlight.Test() {
 

@@ -233,6 +233,7 @@ public class Alchemy implements AlcConstants {
         });
         // Kinseam: back to maximised / full screen if it was, and remember every move from now on
         window.restorePlace();
+        AlcWindowMemory.watchScreens();
         // Kinseam: the Brushes panel, docked to the right of the window
         javax.swing.SwingUtilities.invokeLater(new Runnable() {
 
@@ -251,6 +252,7 @@ public class Alchemy implements AlcConstants {
                 }
                 if (!Boolean.getBoolean("kinseam.selfTestExit")) {
                     AlcSelfTest.checkAtStartup();
+                    AlcSetupCheck.firstRun();   // Kinseam: Check My Setup, the first time only
                 }
             }
         });
@@ -273,6 +275,7 @@ public class Alchemy implements AlcConstants {
     }
 
     public static void main(String[] args) {
+        AlcUiScale.applyEarly();   // Kinseam: Settings > Interface Size, read before any window exists
         // Kinseam: the look and the whole window are made on the Swing thread. Made on the main thread, a
         // component built while the Swing thread was already busy could read Nimbus's half-made defaults and
         // throw at start-up (about 1 launch in 15: "DerivedColor cannot be cast to Font").

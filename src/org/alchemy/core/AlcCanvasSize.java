@@ -139,7 +139,7 @@ final class AlcCanvasSize {
                     set(cw, ch);
                     custom.setText("Custom (" + cw + " x " + ch + ")...");
                 } catch (Exception ex) {
-                    JOptionPane.showMessageDialog(Alchemy.window, "Please type a size like 1920x1080 (160 to 8192 each way).");
+                    AlcNote.warn("Not a size Kinseam can use: type one like 1920x1080 (160 to 8192 each way)");
                 }
             }
         });

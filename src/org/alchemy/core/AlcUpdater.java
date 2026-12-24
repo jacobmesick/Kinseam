@@ -305,8 +305,8 @@ final class AlcUpdater {
             }
             script = windows ? writeScript(files, backups) : writePosixScript(files);
         } catch (Exception ex) {
-            JOptionPane.showMessageDialog(Alchemy.window, "The update could not be prepared:\n" + ex.getMessage(),
-                    "Kinseam update", JOptionPane.ERROR_MESSAGE);
+            AlcProblem.note("The update could not be prepared", null, ex,
+                    "Nothing was changed; try again, or download the installer from GitHub (Help > Kinseam on GitHub)");
             return;
         }
         // the script starts as Kinseam quits (after any "save the drawing?" question)

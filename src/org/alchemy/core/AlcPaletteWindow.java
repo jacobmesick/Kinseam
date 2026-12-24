@@ -23,7 +23,7 @@ import javax.swing.*;
  * background, right-click to edit, drag to reorder. "Use in colour bar" puts the palette
  * into the swatch strip of the bottom colour bar. Palettes are saved as you change them.
  */
-final class AlcPaletteWindow extends JDialog {
+final class AlcPaletteWindow extends AlcPanelDialog {
 
     private static AlcPaletteWindow instance;
     private static final Preferences PREFS = Preferences.userRoot().node("org/alchemy/palettes");
@@ -42,14 +42,14 @@ final class AlcPaletteWindow extends JDialog {
 
     /** Kinseam: is the palette window showing (for the toolbar highlight) */
     static boolean isOpen() {
-        return instance != null && instance.isVisible();
+        return instance != null && instance.isUp();
     }
 
     static void open() {
         if (instance == null) {
             instance = new AlcPaletteWindow();
         }
-        if (!instance.isVisible()) {
+        if (!instance.isUp()) {
             AlcWindowMemory.place(instance, "palette", false);
         }
         instance.setVisible(true);
@@ -57,7 +57,7 @@ final class AlcPaletteWindow extends JDialog {
     }
 
     private AlcPaletteWindow() {
-        super(Alchemy.window, "Colour Palette", false);
+        super(Alchemy.window, "Colour Palette", "palette");
         setDefaultCloseOperation(HIDE_ON_CLOSE);
         AlcWindowMemory.remember(this, "palette");
         migrateDefault();

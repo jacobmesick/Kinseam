@@ -42,9 +42,18 @@ in order; after that, jump to whatever you need.
 
 Step-by-step pictures, updating and uninstalling are in [INSTALL.md](../INSTALL.md).
 
-The first time a new version starts on the Mac, it runs a **Self-Test** to check the graphics card,
-Syphon, the music input and MIDI. On Windows you can run it any time from
-**Help > Kinseam Self-Test...**.
+The first time Kinseam opens, **Check My Setup** looks at the five things a show needs and marks
+each one passed (a tick), worth a look (a triangle) or needing a fix (a cross), with what to do:
+
+- **Music**: clap or play something and watch its meter; the row turns to a tick once it hears you.
+- **MIDI**: names your controller (you can draw without one).
+- **Picture out**: Spout (Windows), Syphon (Mac) or NDI, ready to send to OBS or Resolume.
+- **Graphics card**: drawing on the card, or on the processor (which works, but slower).
+- **Replay buffer**: room on the disk, and ffmpeg to save the clips.
+
+Press **Run Again** after plugging something in. Open it any time from **Help > Check My Setup...**;
+**Full Report...** shows the longer **Self-Test** to copy and send when asking for help. On the Mac
+the Self-Test also runs by itself the first time a new version starts.
 
 ## 2. The window
 
@@ -63,7 +72,7 @@ From left to right:
   toolbars, the menu bar and every open panel) for a clean canvas; press **Tab** again and
   exactly what was showing comes back.
 - **The canvas** (middle). This is the picture that goes out to Resolume. Its size is under
-  **View > Canvas Size**; *Fit Window* fills the window, or pick 1920 x 1080 to match a projector.
+  **Draw > Canvas Size**; *Fit Window* fills the window, or pick 1920 x 1080 to match a projector.
 - **The colour bar** (bottom). Your colour, your second colour and the palette. More in
   [chapter 4](#4-colours).
 - **The brush list** (left). Every brush in one list, like a layers panel: a picture of its
@@ -82,6 +91,18 @@ From left to right:
   it to slide the panel shut to a thin strip, and click the strip to slide it open. Right-click the
   grip for *Separate window*. With **Keep Toolbars Open** on, the panels sit between the top toolbar
   and the colour bar.
+- **Other panels in the sides.** Scenes, Echo Brushes, Colour Palette, Gesture Clips, Songs, Player,
+  Spout, Visual Performance and Effects can sit in the left or right side too, as tabs: choose
+  **View > Panels > (a panel) > Left Side** or **Right Side** (or **Own Window** to float it again).
+  A side holding two or more panels shows a row of tabs along its top; the brush list's BRUSHES and
+  AUDIO join that row. Click a tab to bring it to the front; right-click it to move it to the other
+  side, give it its own window, or close it. A panel too big for a narrow side scrolls.
+- **Layouts.** **View > Layouts** puts every panel where you want it for the work at hand, in one
+  click: **Perform** (F5: the brush list on the left, Scenes on the right, nothing floating),
+  **Build Brushes** (F6: the brush list, the Brushes panel and Brush Lab) and **Set Up** (F7: Audio
+  on the left; Spout, Visual Performance and Effects on the right). Arrange things your way and choose
+  **Save Current as** to make that a layout (it keeps which panels are open, where, the side widths
+  and where floating windows sit). **Reset Layouts** brings back the three as Kinseam ships them.
 
 On Windows and on the Mac it looks like this (the fourth button is **Spout** on Windows and
 **Syphon** on the Mac):
@@ -92,6 +113,23 @@ On Windows and on the Mac it looks like this (the fourth button is **Spout** on 
 
 Almost every button has a tooltip: rest the mouse on it to see what it does. Many have options
 on a **right-click**.
+
+- **Find a command (Ctrl+K):** type part of any menu command or brush name, for example "spout",
+  "scenes left" or "smoke", and press **Enter** to run it. You don't need to know which menu it is
+  in. Each result shows its shortcut; a greyed-out command says why when you pick it.
+- **Notes** appear near the bottom of the window for a few seconds instead of boxes you have to click
+  away. Each says what kind it is with a symbol and a word as well as a colour: a circle with **i** is
+  information, a triangle with **Warning:** needs your attention, a circled cross with **Problem:**
+  means something failed (these stay up longer). A problem note says what failed, why in plain words,
+  and what to do next. When saving or opening a canvas fails, the box offers **Choose Another...**.
+- **LIVE and REC:** while your picture is going out over Spout, Syphon or NDI, a big red **LIVE**
+  badge shows at the top right; while the replay buffer is keeping the last seconds, a red **REC**
+  badge shows next to it (click it to save). They are big enough to read from across the room.
+- **View > Interface Size** makes menus, panels and text larger (for a 4K screen across a
+  dark booth) or smaller. It takes effect the next time Kinseam starts. On Linux it offers 100% and 200%.
+- **View > Bring Windows Back** moves any window that hangs off the edge, or that sits on a screen
+  that isn't there any more (a different venue's projector), back into view. Kinseam also does this
+  by itself when a screen is plugged in or out.
 
 ## 3. Your first drawing
 
@@ -121,7 +159,7 @@ A few things to try straight away:
   - *Arc*: drag from one end to the other, then move the pen to bend it and click.
 - With a pen tablet, press harder for thicker lines (Windows; pen tablets aren't supported on
   the Mac yet).
-- **Settings > Steady Hand** steadies the pen before any brush sees it: *Off*, *Light* (the
+- **Draw > Steady Hand** steadies the pen before any brush sees it: *Off*, *Light* (the
   start: takes out tablet jitter, you won't feel it otherwise), *Medium* (steadies a shaky hand)
   or *Strong* (smooth, calm lines). It adapts to speed: moving slowly it smooths a lot, moving
   fast it hardly smooths at all, so quick gestures stay sharp. Pressure is steadied too, so the
@@ -154,7 +192,7 @@ At the left of the colour bar:
   one to make it your second colour. The arrows at
   each end scroll through it. On a number pad, **0-9** pick palette colours, **+** and **-** step
   through them, and **\*** and **/** make it less or more see-through.
-- **The Colour Palette window** (**View > Colour Palette...**) holds whole palettes you can name
+- **The Colour Palette window** (**Brushes > Colour Palette...**) holds whole palettes you can name
   and save. Click a colour to draw with it, Shift-click to make it the background, drag to
   reorder. Right-click a colour for *Use as second colour*, *Change colour...*, *Replace with
   current colour*, *Set as background* and *Remove*.
@@ -228,7 +266,7 @@ The [README](../README.md#what-kinseam-adds-to-alchemy) describes every one, and
   brush you are on, and a search opens every folder to what it finds. A picture of its stroke fills the row
   from the left, behind its name; then the icon for its kind (line, shape, particles, growth,
   music; a Brush Lab brush shows the kind of mark its first layer makes), the number of presets
-  or variations it has and, on the right, its **cost dot**: green light, amber medium, red heavy,
+  or variations it has and, on the right, its **weight mark**: a green circle for light, an amber diamond for medium, a copper triangle for heavy, a bright orange square for very heavy (the shape says it without the colour; red is kept for LIVE, REC and things that cannot be undone),
   measured on your computer once you have drawn with it (hover a row to read it). A Brush Lab
   brush is measured on its own; an empty ring means you haven't drawn with it long enough yet.
   Each variation of a Brush Lab brush has its own small picture behind its name. **Find a brush...** searches
@@ -283,7 +321,7 @@ button in the top toolbar (the flask, after Performance) does the same for the b
 ### Making your own brushes: the Brush Lab
 
 Pick the **Brush Lab** brush and choose a **Brush** from its list (a dozen come built in), or press **Edit...** (also
-**Session > Brush Lab...** or the toolbar's **Brush Lab** button) to open the Brush Lab window and make
+**Brushes > Brush Lab...** or the toolbar's **Brush Lab** button) to open the Brush Lab window and make
 your own. Keep the window open and draw on the canvas: every change is used by your next stroke.
 
 Every brush you save is a brush of its own: it shows up under **My Brush Lab brushes** in the
@@ -312,7 +350,7 @@ If one has the same name as a brush that comes with Kinseam, the built-in brush 
   - **Gap**: how close the stroke comes to a wall or the canvas edge. At 0 the edge of the ink
     stops at the wall (the stroke knows how wide its widest flowing layer is); raise it to keep a
     margin of empty space, in px; below 0 the ink reaches past the wall, as much as you like.
-    Drawn walls are only as fine as the canvas fluid's grid (Settings > Canvas Fluid: *Fine* is
+    Drawn walls are only as fine as the canvas fluid's grid (Draw > Canvas Fluid: *Fine* is
     the tightest), so against a drawn wall the gap can be off by up to a cell (about 10 px at
     Medium, 6 at Fine); at the canvas edge it's exact.
   - Each layer has **Follow**: how much that layer flows (0 stays where you drew it, 100 flows
@@ -328,7 +366,7 @@ If one has the same name as a brush that comes with Kinseam, the built-in brush 
   - **Curl**: how much small swirling is kept (0 smooth and lazy, 100 full of little curls).
   - **Thickness**: thin like smoke (coasts a long time) to thick like honey (stops quickly).
   - **Swirl size**: the size of the gusts; with Walls off, also how far a stroke can wander.
-  - **Settings > Canvas Fluid**: *Coarse*, *Medium* or *Fine* (48, 96 or 160 cells across the
+  - **Draw > Canvas Fluid**: *Coarse*, *Medium* or *Fine* (48, 96 or 160 cells across the
     canvas). Finer shows smaller swirls and costs more; Coarse is the cheapest.
 
   The fluid costs nothing while no Canvas fluid stroke is flowing: once they've all eased to a
@@ -360,7 +398,7 @@ If one has the same name as a brush that comes with Kinseam, the built-in brush 
     doesn't push (wire a wider one).
   - A flowing stroke stretches like a thread, so it curls and bends but never jumps across a
     wall in one straight line.
-  - The walls are worked out on the canvas fluid's grid (Settings > Canvas Fluid), only when the
+  - The walls are worked out on the canvas fluid's grid (Draw > Canvas Fluid), only when the
     shapes on the canvas change, so a canvas full of still walls costs almost nothing while you
     draw. While shapes move, the map is built again every frame (a millisecond or two).
     A line thinner than a grid cell is still a whole wall; a gap narrower than about one cell
@@ -659,6 +697,13 @@ If one has the same name as a brush that comes with Kinseam, the built-in brush 
 
   Fills (Loop and Tap) don't flow yet. The output stays vector: a flowed stroke is the same
   strokes and shapes, moved.
+- **The key options first:** the Path and each layer show the options most brushes of that kind
+  use (a dots layer: Spacing, Size, Scatter, Opacity). **More Options (12)** at the bottom shows
+  the rest, and **Fewer Options** hides them again; the Lab remembers which you like. An option you
+  have changed, wired or pinned always shows, so nothing that matters is ever hidden. Every family
+  lists its options in one order: its own first, then Width, Tint, Gradient start, Opacity, Move,
+  Grain, Follow, Depth, Travel, Pulse and Reach. A slider's name carries its unit:
+  *Spacing (px)*, *Spread (°)*, *Gradient start (%)*, *Life (ms)*.
 - **Layers** (up to four) are what the stroke lays down. The list reads like a layers panel: the
   top row is drawn last, over the others, and Layer 1 is the bottom row. Each row shows its marks
   and its colour (for example *Layer 2: ribbon, Secondary*). **Add layer** (on top), **Duplicate
@@ -923,7 +968,7 @@ which is shown as a gold tick.
   the pulse is), and for Oil slick **Film** (how thick the film is: it shifts the whole palette) and
   **Film Swirl** (how far its colour bands drift; the bass pushes them). They go in the Looks like
   the other settings, and MIDI-learn the same way.
-- **Echo Brushes** (**Session > Echo Brushes...**): one gesture draws with your brush plus up to
+- **Echo Brushes** (**Brushes > Echo Brushes...**): one gesture draws with your brush plus up to
   two more, live or a beat-synced delay behind (1/16 to 1/2 beat), shifted by an offset.
 
 ## 8. Sending the picture out
@@ -946,7 +991,7 @@ which is shown as a gold tick.
 
 Toolbars, guides and the recording light are never sent, only the canvas.
 
-**Seeing where strokes land:** **View > Stroke Outline** (or the **O** key) draws a thin cyan
+**Seeing where strokes land:** **Draw > Stroke Outline** (or the **O** key) draws a thin cyan
 outline around your strokes, **on your screen only**. It is never sent to Spout, Syphon or NDI,
 and never saved or rendered. That helps with dark strokes on a dark background, or with a
 transparent output where the screen shows black. **Recent** outlines the stroke you are drawing
@@ -975,7 +1020,7 @@ flash, changing it in steps of 50 ms.
 1. Plug the controller in **before** starting Kinseam.
 2. Right-click any slider, switch or button > **Learn MIDI**, then move a knob or press a pad.
    That's it: the knob now moves the slider.
-3. **Settings > MIDI Controls...** (and the MIDI tab of **Settings > Keyboard Shortcuts...**)
+3. **Audio > MIDI Controls...** (and the MIDI tab of **Settings > Keyboard Shortcuts...**)
    show your mappings.
 
 Pads can also pick brushes and presets, recall Scenes, play Player songs, Freeze, swap colours
@@ -985,7 +1030,7 @@ and more. Learn them the same way, from a right-click.
 
 ![Scenes](manual/scenes.png)
 
-- **Scenes** (**Session > Scenes...**) save a whole look: brush, affects, colours, settings,
+- **Scenes** (**Show > Scenes...**) save a whole look: brush, affects, colours, settings,
   modulation, echo brushes and Motion. Recall one from the list, a MIDI pad or Claude.
   - **Morph** glides sliders and colours over 1-16 bars, starting on the next bar.
   - **Switch brush at** the start, middle or end of the morph.
@@ -994,7 +1039,7 @@ and more. Learn them the same way, from a right-click.
     and bass together.
 - **Songs** (toolbar): **record** what you draw while a song plays, then **play it back** in
   time with the song later. A song can start on the first sound it hears, or from OSC.
-- **Gesture Clips** (**Session > Gesture Clips...**): draw a logo, an eye, a signature once and fire it again
+- **Gesture Clips** (**Brushes > Gesture Clips...**): draw a logo, an eye, a signature once and fire it again
   whenever you like, as a small copy right where your pen or mouse is.
   - **Record**, draw it with any brushes, then **Stop** and give it a name.
   - **Learn MIDI** on a clip gives it a pad. Press the pad and the clip draws itself at the
@@ -1006,10 +1051,10 @@ and more. Learn them the same way, from a right-click.
     whole clip away, and Clear clears clips like any strokes.
   - Fire a clip while recording a **Song** and it is part of the song: it fires again at the same
     spot when the song plays.
-- **Player** (**Session > Player...**): your set list. Put songs in order, learn a MIDI pad for
+- **Player** (**Audio > Player...**): your set list. Put songs in order, learn a MIDI pad for
   each, and press it to play. *Auto-play* runs the next one; *Clear between songs* cuts on the
   beat or fades over 1, 2 or 4 bars.
-- **Sets** (**Session > Save Set...** / **Open Set...**): the whole show in one `.kset` file: every
+- **Sets** (**File > Save Set...** / **Open Set...**): the whole show in one `.kset` file: every
   song, scene and clip, the MIDI map, modulation, presets, Reactions, each brush's music settings, the
   echo brushes, the Player and Motion. Take it to another computer (Windows or Mac). Opening a set
   backs up what you had first, in `Sets/Backups`.
@@ -1019,22 +1064,22 @@ A good routine before a gig: make a scene for each part of the night, learn a pa
 
 ## 11. Saving, exporting and the session tools
 
-- **Session > Save Canvas (editable strokes)...** / **Open Canvas...** keep the strokes so you can
+- **File > Save Canvas (editable strokes)...** / **Open Canvas...** keep the strokes so you can
   carry on later. **Keep Canvas Between Restarts** reopens your last picture by itself.
 - **File > Export...** (**Ctrl+E**) saves the picture as an image, PDF or SVG.
-- **Session > Save Page** (**Ctrl+S**) adds the canvas to the session PDF; **Save Page & Clear**
+- **File > Save Page** (**Ctrl+S**) adds the canvas to the session PDF; **Save Page & Clear**
   (**Ctrl+D**) does that and starts fresh. **Auto Record** saves a page every 30 seconds (or the
   interval you pick); **Auto Clear Canvas** clears after each one.
 - **Open In > Open in Vector App / Open in Bitmap App** opens the picture in another drawing app
   (choose it in **Open In > Choose ... App**).
 - **Edit > Copy** copies the canvas; **Flip Horizontal / Vertical** flip it.
-- **View > Fullscreen** (**Ctrl+F**) for drawing on a second screen, and **Transparent
+- **Output > Fullscreen** (**Ctrl+F**) for drawing on a second screen, and **Transparent
   Fullscreen** (**Ctrl+T**) to draw over your desktop.
 
 ### A video of your set
 
 Record your drawing as **Songs** during the gig (chapter 10) and ask the DJ for the recording of
-the mix. Afterwards, **Session > Render Video...** makes an MP4 of the set with the mix as its sound:
+the mix. Afterwards, **Output > Render Video...** makes an MP4 of the set with the mix as its sound:
 
 ![Render Video](manual/render-video.png)
 
@@ -1048,7 +1093,7 @@ the mix. Afterwards, **Session > Render Video...** makes an MP4 of the set with 
 Kinseam draws the video frame by frame with the brushes hearing the mix, so it is smooth even on
 a slow laptop, and it looks like the night: the kicks land where they should. It takes longer
 than the set on a slow computer and less on a fast one. Kinseam is not live while it renders.
-The brushes draw at the canvas's size, so make the window big (or set **View > Canvas Size**)
+The brushes draw at the canvas's size, so make the window big (or set **Draw > Canvas Size**)
 for a sharp video. Rendering uses **ffmpeg**, a free program that comes with Kinseam on Windows;
 on the Mac install it with Homebrew (`brew install ffmpeg`).
 
@@ -1058,13 +1103,13 @@ Something great just happened on the canvas? The **replay buffer** keeps the las
 Kinseam sends out (the canvas, without the panels) together with the music, so you can save it
 *after* the moment, ready to post.
 
-1. Turn on **Session > Replay Buffer** before the set. A red **REC** appears at the top right; it
+1. Turn on **Output > Replay Buffer** before the set. A red **REC** appears at the top right; it
    counts up to the length you save.
-2. When something happens worth keeping, press **Ctrl+Shift+R** (or **Session > Save Replay**,
+2. When something happens worth keeping, press **Ctrl+Shift+R** (or **Output > Save Replay**,
    or click **REC**, or a MIDI pad: Learn **Save replay** in the MIDI panel). Kinseam saves the
    last seconds in the background and says when the file is ready. Keep drawing: the show never
    waits for it.
-3. **Session > Save Replay As...** (or right-click **REC**) chooses how replays are saved; the
+3. **Output > Save Replay As...** (or right-click **REC**) chooses how replays are saved; the
    choices are kept for Ctrl+Shift+R:
    - **The last** 15 s, 30 s, 45 s or 1 min.
    - **Shape**: *Vertical 9:16* (TikTok, Reels, Shorts, Stories), *Portrait 4:5* (Instagram and
@@ -1152,11 +1197,11 @@ on stage:
   - **Detail**: each level is another layer of swirls for every point; it shows the saving of
     Detail 1.
   - **Canvas fluid**: one shared grid for the whole canvas, while any Canvas fluid stroke flows,
-    the same however many strokes float in it. Fix: Settings > Canvas Fluid: Coarse.
+    the same however many strokes float in it. Fix: Draw > Canvas Fluid: Coarse.
   - **Walls: Shapes**: the wall map is built again whenever the canvas changes (a few ms), not
     every frame.
   - **Moving walls**: while shapes move (Motion, Live wires) and Push is above 0, the wall map is
-    built again every frame (shared, a millisecond or two). Fix: Push 0, or Settings > Canvas
+    built again every frame (shared, a millisecond or two). Fix: Push 0, or Draw > Canvas
     Fluid: Coarse.
   - **Pulse**: *"Pulse: breathes the canvas fluid, about 0.05 ms a frame for each stroke while ink
     floats in it"*. Fix: Pulse 0 on the layers that needn't move the ink. A Reach wired Live makes
@@ -1165,7 +1210,7 @@ on stage:
   - **Driftwood**: *"Driftwood: about 0.05 ms a frame for each floating piece"* (a long piece
     has more particles on its outline and costs more), plus *"Floating pieces are moving walls"*:
     the wall map is built again every frame while one floats (shared). Fix: Flow time 3 s (a
-    piece at rest costs nothing), or Settings > Canvas Fluid: Coarse.
+    piece at rest costs nothing), or Draw > Canvas Fluid: Coarse.
   - **Flag**: *"Flag: about 0.2 ms a frame for each waving flag"* (for a long one: a chain
     of points a few pixels apart along it, so a longer flag costs more), plus the canvas fluid it sits in. Fix:
     Flow time 3 s (a flag that has settled costs nothing), or shorter flags.
@@ -1226,6 +1271,7 @@ on stage:
 
 ## 14. When something goes wrong
 
+- **Help > Check My Setup...** says in plain words what works and what to do about what doesn't.
 - **Help > Kinseam Self-Test...** checks the graphics card, Spout or Syphon, NDI, the music
   input and MIDI, and lists recent errors. Click **Copy** and paste the report in a message.
 - **No sound reaction:** the Audio panel's Level meter must move. Pick another input, raise the
@@ -1240,11 +1286,37 @@ on stage:
   replaced are kept in `update\backups` (the last three updates). It uses your computer's proxy
   settings, if you have one. **Help > Install update and restart...** does the same
   when nothing is waiting in the update folder.
-- **Help > Restart Kinseam** restarts it; with **Session > Keep Canvas Between Restarts** on, your
+- **Help > Restart Kinseam** restarts it; with **File > Keep Canvas Between Restarts** on, your
   picture comes back.
 - **Help > Kinseam Manual** opens this manual (the PDF that comes with Kinseam, so it works
   without the internet). **Help > Report a Problem...** opens a new issue on GitHub: paste the
   Self-Test report in it.
+- **Kinseam crashed:** with **File > Keep Canvas Between Restarts** on, the canvas comes back
+  by itself and a note says from when. With it off, Kinseam still keeps a safety copy once a minute
+  while it runs, and after a crash it offers **"Restore the canvas from 21:42?"** with **Restore**
+  and **No Thanks** (the offer goes by itself after 30 seconds). A normal close drops the copy.
+- **Menus by task:** **File** (new, open and save the canvas, sets, export, Stage Lock), **Edit**,
+  **Draw** (Steady Hand, smoothing, Stroke Outline, Canvas Fluid, canvas size, background image),
+  **Brushes** (Brush Lab, Echo Brushes, Gesture Clips, the palette and pucks), **Audio** (Player,
+  MIDI Controls), **Output** (fullscreen, Spout, the replay buffer, Render Video, Auto Record),
+  **Show** (Scenes, Restart Session, session PDFs), **View** (panels, layouts, Interface Size,
+  Theme), **Settings**, **Open In** and **Help**. Can't find something? **Ctrl+K** finds any command.
+- **Settings > All Settings... (Ctrl+,)** puts every setting in one window: sections down the side
+  (Drawing, Canvas, Output, Interface, Updates and Control, More Settings) and a **Search** box that
+  reads names, choices and what each setting does (type *steady*, *next time* or *theme*). It and the
+  menus are the same switches, so they always agree.
+- **Every key and MIDI press answers at once:** a short flash near the top of the canvas says what
+  it did ("Brush: Smoke Trail", "Line weight 4", "Hold: on"), so a glance is enough while your eyes
+  are on the controller. It is never in the output picture.
+- **Busy sign:** long jobs (saving the replay, rendering against the mix, downloading an update) show
+  in the status at the top right with how far they are and about how long is left; you can keep
+  drawing. If the drawing ever stops for a moment you could notice (a quarter of a second or more),
+  the status says **Paused 0.4 s** for a few seconds, so a hitch is never a mystery.
+- **Edit > History...** lists every undo step by name and time. Click a step to go straight back to
+  just after it, instead of pressing Ctrl+Z many times; the steps after it stay listed, dimmed, so a
+  click on one brings the drawing forward again.
+- **A window has gone missing** (on a screen you unplugged, or off an edge): **View > Bring
+  Windows Back**.
 - **A greyed-out menu item or button?** Hold the mouse over it: it says why ("Load a session PDF
   first", "A brush has at most 4 layers").
 - **File > New** doesn't ask first: clearing goes into the undo history, and a note says
@@ -1255,7 +1327,9 @@ on stage:
 ## 15. Keyboard shortcuts
 
 On the Mac, read **Cmd** for **Ctrl**. You can change any of them in **Settings > Keyboard
-Shortcuts...** (the **MIDI** tab there lists your MIDI mappings).
+Shortcuts...** (the **MIDI** tab there lists your MIDI mappings). **Help > Keyboard Shortcuts
+(Printable)** opens every shortcut, as you have set them, on one page to print and keep by the
+controller.
 
 | Key | Does |
 |---|---|
@@ -1263,7 +1337,8 @@ Shortcuts...** (the **MIDI** tab there lists your MIDI mappings).
 | Ctrl+Backspace | Clear the canvas |
 | Enter | Freeze |
 | Space | Hide or show the toolbars |
-| Tab | Hide everything (toolbars, menu bar, panels); again to bring it back |
+| Tab | Hide everything but the canvas (toolbars, menu bar, panels; the status stays at the top right); again to bring it back |
+| F5 / F6 / F7 | Layout: Perform / Build Brushes / Set Up |
 | Shift+Tab | Show or hide the colour bar |
 | K | Open or close the Brushes panel (Preview, Stroke, Properties) |
 | L | Show or hide the brush list |
@@ -1283,6 +1358,7 @@ Shortcuts...** (the **MIDI** tab there lists your MIDI mappings).
 | Number pad 0-9 | Pick a palette colour |
 | Number pad + / - | Next / previous palette colour |
 | Number pad * and / | Less / more see-through |
+| Ctrl+K | Find a command or brush by typing part of its name |
 | Ctrl+N | New |
 | Ctrl+Shift+L | Stage Lock on or off |
 | Ctrl+E | Export |
