@@ -82,6 +82,18 @@ From left to right:
   it to slide the panel shut to a thin strip, and click the strip to slide it open. Right-click the
   grip for *Separate window*. With **Keep Toolbars Open** on, the panels sit between the top toolbar
   and the colour bar.
+- **Other panels in the sides.** Scenes, Echo Brushes, Colour Palette, Gesture Clips, Songs, Player,
+  Spout, Visual Performance and Effects can sit in the left or right side too, as tabs: choose
+  **View > Panels > (a panel) > Left Side** or **Right Side** (or **Own Window** to float it again).
+  A side holding two or more panels shows a row of tabs along its top; the brush list's BRUSHES and
+  AUDIO join that row. Click a tab to bring it to the front; right-click it to move it to the other
+  side, give it its own window, or close it. A panel too big for a narrow side scrolls.
+- **Layouts.** **View > Layouts** puts every panel where you want it for the work at hand, in one
+  click: **Perform** (F5: the brush list on the left, Scenes on the right, nothing floating),
+  **Build Brushes** (F6: the brush list, the Brushes panel and Brush Lab) and **Set Up** (F7: Audio
+  on the left; Spout, Visual Performance and Effects on the right). Arrange things your way and choose
+  **Save Current as** to make that a layout (it keeps which panels are open, where, the side widths
+  and where floating windows sit). **Reset Layouts** brings back the three as Kinseam ships them.
 
 On Windows and on the Mac it looks like this (the fourth button is **Spout** on Windows and
 **Syphon** on the Mac):
@@ -1263,7 +1275,8 @@ Shortcuts...** (the **MIDI** tab there lists your MIDI mappings).
 | Ctrl+Backspace | Clear the canvas |
 | Enter | Freeze |
 | Space | Hide or show the toolbars |
-| Tab | Hide everything (toolbars, menu bar, panels); again to bring it back |
+| Tab | Hide everything but the canvas (toolbars, menu bar, panels; the status stays at the top right); again to bring it back |
+| F5 / F6 / F7 | Layout: Perform / Build Brushes / Set Up |
 | Shift+Tab | Show or hide the colour bar |
 | K | Open or close the Brushes panel (Preview, Stroke, Properties) |
 | L | Show or hide the brush list |

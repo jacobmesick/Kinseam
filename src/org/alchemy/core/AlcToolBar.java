@@ -136,7 +136,7 @@ public class AlcToolBar extends AlcAbstractToolBar implements AlcConstants{
     private AlcBrushPanel brushPanel;
     private final java.util.List<AlcModule> brushModules = new java.util.ArrayList<AlcModule>();
 
-    private AlcBrushPanel brushPanel() {
+    AlcBrushPanel brushPanel() {
         if (brushPanel == null) {
             brushPanel = new AlcBrushPanel(Alchemy.window, brushModules);
         }
@@ -710,6 +710,7 @@ public class AlcToolBar extends AlcAbstractToolBar implements AlcConstants{
                     Alchemy.menuBar.setVisible(visible);
                     Alchemy.window.getRootPane().revalidate();
                 }
+                AlcStatus.floatOver(!visible);   // the status stays in sight
             }
         });
         Alchemy.shortcuts.setShortcut(null, KeyEvent.VK_TAB, "Hide Everything (Toolbars, Menus and Panels)", new AbstractAction() {
@@ -2128,7 +2129,7 @@ public class AlcToolBar extends AlcAbstractToolBar implements AlcConstants{
         AlcToolHighlight.watch(songsButton, new AlcToolHighlight.Test() {
 
             public boolean get() {
-                return AlcSongsPanel.peek() != null && AlcSongsPanel.peek().isVisible();
+                return AlcSongsPanel.peek() != null && AlcSongsPanel.peek().isUp();
             }
         }, new AlcToolHighlight.Test() {
 

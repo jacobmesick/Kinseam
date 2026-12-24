@@ -278,6 +278,15 @@ public final class McpTools {
                 "Run a menu command by its path from list_menu (case doesn't matter). Commands that open a window or a file dialog "
                 + "open it on screen for the person to finish.",
                 "{\"path\":{\"type\":\"string\"}}", "path");
+        tool("layout", "Panels and layouts", false, false,
+                "Where Kinseam's panels are. list: each panel's place (left, right or window) and whether it is open, plus the layouts. "
+                + "apply: put everything where a layout says (Perform, Build Brushes, Set Up). save: make a layout what is on screen now. "
+                + "reset: the layouts as Kinseam ships them. move: put a panel (scenes, echoes, palette, clips, songs, player, spout, layers, effects) "
+                + "in the left or right side of the window or its own window. hide_all: what the Tab key does (hide or bring back the "
+                + "toolbars, menu bar and panels; the status stays).",
+                "{\"action\":{\"type\":\"string\",\"enum\":[\"list\",\"apply\",\"save\",\"reset\",\"move\",\"hide_all\"]},"
+                + "\"name\":{\"type\":\"string\",\"description\":\"A layout (apply, save)\"},\"panel\":{\"type\":\"string\"},"
+                + "\"where\":{\"type\":\"string\",\"enum\":[\"left\",\"right\",\"window\"]}}", "action");
         tool("midi_mappings", "MIDI mappings", false, false,
                 "list: every control mapped to a MIDI knob or pad. map: map a control key (from list_controls) to a CC or note; "
                 + "brush:<name> is a pad that picks that brush of the brush list (one of Kinseam's, a Brush Lab example or the artist's), "
