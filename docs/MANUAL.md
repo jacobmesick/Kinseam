@@ -229,8 +229,10 @@ The [README](../README.md#what-kinseam-adds-to-alchemy) describes every one, and
   brush is measured on its own; an empty ring means you haven't drawn with it long enough yet.
   Each variation of a Brush Lab brush has its own small picture behind its name. **Find a brush...** searches
   brush and preset names; the chips **All**, **Line**, **Shape**, **Particles**, **Growth**,
-  **Music** and **Mine** narrow the list. Your own Brush Lab brushes come last, under **My Brush
-  Lab brushes**. The brush you are on is highlighted however you chose it (a key, MIDI, a Scene,
+  **Music**, **Examples** and **Mine** narrow the list. The Brush Lab's examples (Smoke Trail,
+  Inchworm Line, Silk Strands and the rest) are brushes of their own under **Brush Lab examples**:
+  click one to draw with it, or open it in the Brush Lab to see how it's made. Your own Brush Lab
+  brushes come last, under **My Brush Lab brushes**. The brush you are on is highlighted however you chose it (a key, MIDI, a Scene,
   a Song) and opens to its presets: click one to load it (the loaded one has a gold dot),
   right-click it to **Rename**, **Delete**, save over it or learn a MIDI pad, and **+ Save as
   preset...** keeps the brush's settings now. The small arrow opens another brush's presets

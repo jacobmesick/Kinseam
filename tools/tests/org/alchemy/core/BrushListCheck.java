@@ -34,8 +34,8 @@ public class BrushListCheck {
                 && "Particles".equals(AlcBrushList.kind("Glitter")) && "Growth".equals(AlcBrushList.kind("Vine"))
                 && "Music".equals(AlcBrushList.kind("Frequency Bloom")), "brushes have kinds");
         need("Line".equals(AlcBrushList.kind("Some New Brush")), "an unknown brush is a Line");
-        need(Arrays.asList(AlcBrushList.CHIPS).equals(Arrays.asList("All", "Line", "Shape", "Particles", "Growth", "Music", "Mine")),
-                "chips: All Line Shape Particles Growth Music Mine");
+        need(Arrays.asList(AlcBrushList.CHIPS).equals(Arrays.asList("All", "Line", "Shape", "Particles", "Growth", "Music", "Examples", "Mine")),
+                "chips: All Line Shape Particles Growth Music Examples Mine");
 
         List<AlcBrushList.Brush> all = new ArrayList<AlcBrushList.Brush>();
         all.add(b("Silk Ribbon", false, "Soft Silk", "Drop Storm"));
@@ -59,6 +59,26 @@ public class BrushListCheck {
         items = AlcBrushList.build(all, "", "Mine", "Silk Ribbon", new HashSet<String>());
         need(show(items).equals("header MY BRUSH LAB BRUSHES | brush Charcoal Shape (1) | brush Kick Confetti (0) | "), "Mine keeps your brushes: "
                 + show(items));
+
+        // the Brush Lab's examples: brushes of their own, under their own heading between Kinseam's brushes and yours
+        List<AlcBrushList.Brush> withEx = new ArrayList<AlcBrushList.Brush>(all);
+        withEx.add(3, AlcBrushList.example("Smoke Trail", new String[0]));
+        withEx.add(4, AlcBrushList.example("Inchworm Line", new String[0]));
+        items = AlcBrushList.build(withEx, "", "All", "Inchworm Line", new HashSet<String>());
+        need(show(items).equals("brush Silk Ribbon (2) | brush Glitter (0) | brush Vine (1) | header BRUSH LAB EXAMPLES | brush Smoke Trail (0) | "
+                + "brush Inchworm Line (0) open current | save Inchworm Line | header MY BRUSH LAB BRUSHES | brush Charcoal Shape (1) | brush Kick Confetti (0) | "),
+                "the examples come between, under their heading, the one in use open: " + show(items));
+        items = AlcBrushList.build(withEx, "", "Examples", "Silk Ribbon", new HashSet<String>());
+        need(show(items).equals("header BRUSH LAB EXAMPLES | brush Smoke Trail (0) | brush Inchworm Line (0) | "), "the Examples chip keeps them: " + show(items));
+        items = AlcBrushList.build(withEx, "smoke", "All", "Silk Ribbon", new HashSet<String>());
+        need(show(items).equals("header BRUSH LAB EXAMPLES | brush Smoke Trail (0) | "), "the search finds them: " + show(items));
+        need(!AlcBrushList.example("Smoke Trail", null).mine, "an example is not one of yours (no rename or delete)");
+        boolean every = true;
+        for (String n : AlcRecipes.exampleNames()) {
+            every &= AlcRecipes.hasBuiltIn(n);
+        }
+        need(every && AlcRecipes.exampleNames().contains("Smoke Trail") && AlcRecipes.exampleNames().contains("Inchworm Line")
+                && AlcRecipes.exampleNames().contains("Silk Strands"), "every Brush Lab example is listed (" + AlcRecipes.exampleNames().size() + ")");
 
         items = AlcBrushList.build(all, "sil", "All", "Glitter", new HashSet<String>());
         need(show(items).equals("brush Silk Ribbon (2) | "), "search finds a brush by name: " + show(items));

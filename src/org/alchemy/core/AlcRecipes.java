@@ -438,6 +438,11 @@ public final class AlcRecipes {
         return out;
     }
 
+    /** The Brush Lab's own examples (the built-ins), in order: brushes of their own in the brush list */
+    public static List<String> exampleNames() {
+        return new ArrayList<String>(BUILT_IN.keySet());
+    }
+
     /** Kinseam: the artist's own recipes (not the built-ins, even changed ones), A to Z - each is a brush of its own */
     public static List<String> userNames() {
         List<String> out = new ArrayList<String>();

@@ -58,8 +58,11 @@ import javax.swing.event.DocumentListener;
  */
 final class AlcBrushList extends JPanel implements AlcConstants {
 
-    static final String[] CHIPS = {"All", "Line", "Shape", "Particles", "Growth", "Music", "Mine"};
+    static final String[] CHIPS = {"All", "Line", "Shape", "Particles", "Growth", "Music", "Examples", "Mine"};
     static final String MINE_HEADING = "MY BRUSH LAB BRUSHES";
+    static final String EXAMPLES_HEADING = "BRUSH LAB EXAMPLES";
+    /** an example's kind (and its chip) */
+    static final String EXAMPLE = "Examples";
 
     // ---------------------------------------------------------------- kinds
 
@@ -98,6 +101,11 @@ final class AlcBrushList extends JPanel implements AlcConstants {
             }
         }
         return "Mine";
+    }
+
+    /** one of the Brush Lab's examples as a brush of the list (presets: the Brush Lab presets saved with it) */
+    static Brush example(String name, String[] presets) {
+        return new Brush(name, EXAMPLE, false, presets);
     }
 
     static String kind(String brush) {
@@ -148,6 +156,11 @@ final class AlcBrushList extends JPanel implements AlcConstants {
             this.current = current;
         }
 
+        /** a heading's text (its preset field: the examples', or else yours) */
+        String heading() {
+            return preset != null ? preset : MINE_HEADING;
+        }
+
         @Override
         public String toString() {
             switch (type) {
@@ -160,7 +173,7 @@ final class AlcBrushList extends JPanel implements AlcConstants {
                 case VARIATION:
                     return "variation " + brush.name + "/" + preset + (current ? " current" : "");
                 default:
-                    return "header " + MINE_HEADING;
+                    return "header " + heading();
             }
         }
     }
@@ -178,12 +191,12 @@ final class AlcBrushList extends JPanel implements AlcConstants {
     /** ... with the brush in use drawing this variation ("" its base): its row current */
     static List<Item> build(List<Brush> brushes, String query, String chip, String current, Set<String> opened, String variation) {
         String q = query == null ? "" : query.trim().toLowerCase(Locale.ROOT);
-        List<Item> theirs = new ArrayList<Item>(), mine = new ArrayList<Item>();
+        List<Item> theirs = new ArrayList<Item>(), examples = new ArrayList<Item>(), mine = new ArrayList<Item>();
         for (Brush b : brushes) {
             if (chip != null && !"All".equals(chip) && !(b.mine ? "Mine" : b.kind).equals(chip)) {
                 continue;
             }
-            List<Item> to = b.mine ? mine : theirs;
+            List<Item> to = b.mine ? mine : EXAMPLE.equals(b.kind) ? examples : theirs;
             boolean isCurrent = b.name.equals(current);
             if (q.length() > 0) {
                 boolean byName = b.name.toLowerCase(Locale.ROOT).contains(q);
@@ -225,6 +238,10 @@ final class AlcBrushList extends JPanel implements AlcConstants {
             }
         }
         List<Item> out = new ArrayList<Item>(theirs);
+        if (!examples.isEmpty()) {
+            out.add(new Item(HEADER, null, EXAMPLES_HEADING, false, false));
+            out.addAll(examples);
+        }
         if (!mine.isEmpty()) {
             out.add(new Item(HEADER, null, null, false, false));
             out.addAll(mine);
@@ -435,13 +452,46 @@ final class AlcBrushList extends JPanel implements AlcConstants {
             }
             out.add(b);
         }
+        // the Brush Lab's examples, each a brush of its own (a Kinseam brush of the same name keeps it)
+        AlcBrushEntries.Entry lab = AlcBrushEntries.labEntry();
+        if (lab != null) {
+            for (String n : AlcRecipes.exampleNames()) {
+                if (AlcBrushEntries.find(n) != null) {
+                    continue;
+                }
+                List<String> keep = new ArrayList<String>();
+                for (String p : AlcPresets.names(lab.module)) {
+                    if (n.equals(AlcPresets.listValue(lab.module, p, "Recipe"))) {
+                        keep.add(p);
+                    }
+                }
+                Brush b = example(n, keep.toArray(new String[0]));
+                b.entry = new AlcBrushEntries.Entry(lab.module, n);
+                b.look = look(AlcRecipes.get(n));
+                out.add(b);
+            }
+        }
         return out;
+    }
+
+    /** the brush in use as the list names it: an example when Brush Lab draws one */
+    static String currentName(AlcBrushEntries.Entry cur) {
+        if (cur == null) {
+            return null;
+        }
+        if (!cur.isRecipe() && AlcBrushEntries.LAB.equals(cur.module.getName())) {
+            String r = AlcRecipes.current();
+            if (r != null && AlcRecipes.hasBuiltIn(r) && AlcBrushEntries.find(r) == null) {
+                return r;
+            }
+        }
+        return cur.name();
     }
 
     /** read the list again (the brush in use, presets, the artist's brushes) */
     void refresh() {
         AlcBrushEntries.Entry cur = AlcBrushEntries.current();
-        String current = cur == null ? null : cur.name();
+        String current = currentName(cur);
         items = build(brushes(), search.getText(), chip, current, opened, cur != null && cur.isRecipe() ? AlcRecipes.variation() : "");
         rows.revalidate();
         rows.repaint();
@@ -671,7 +721,7 @@ final class AlcBrushList extends JPanel implements AlcConstants {
 
     private static boolean isCurrent(Brush b) {
         AlcBrushEntries.Entry cur = AlcBrushEntries.current();
-        return cur != null && b.entry != null && cur.equals(b.entry);
+        return cur != null && b.entry != null && (cur.equals(b.entry) || b.name.equals(currentName(cur)) && cur.module == b.entry.module);
     }
 
     private void click(Item i, int x) {
@@ -1330,7 +1380,7 @@ final class AlcBrushList extends JPanel implements AlcConstants {
                 if (i.type == HEADER) {
                     g.setColor(gold);
                     g.setFont(FONT_SMALL_BOLD.deriveFont(10.5f));
-                    g.drawString(MINE_HEADING, 12, y + h - 10);
+                    g.drawString(i.heading(), 12, y + h - 10);
                     y += h;
                     continue;
                 }

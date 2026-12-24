@@ -30,7 +30,7 @@ public final class AlcBrushEntries {
         /** The recipe, or null for the module itself */
         public final String recipe;
 
-        Entry(AlcModule module, String recipe) {
+        public Entry(AlcModule module, String recipe) {
             this.module = module;
             this.recipe = recipe;
         }
@@ -61,6 +61,13 @@ public final class AlcBrushEntries {
         public String toString() {
             return name();
         }
+    }
+
+    /** Brush Lab itself in the running Kinseam, or null */
+    static Entry labEntry() {
+        AlcPlugins p = Alchemy.plugins;
+        AlcModule lab = p == null ? null : lab(p.creates);
+        return lab == null ? null : new Entry(lab, null);
     }
 
     /** The Brush Lab module among these, or null */
