@@ -51,6 +51,14 @@ public class SetupCheckCheck {
         r = AlcSetupCheck.music("Microphone (USB Audio)", 0.4f);
         need(r.state == AlcSetupCheck.State.PASS && r.words.contains("Microphone"), "it heard you: " + r.words);
 
+        // the Music row names the input Kinseam listens to, not the first one Windows lists
+        need("Voicemeeter Out B1".equals(AlcSetupCheck.listeningTo("Voicemeeter Out B1", "Line In", "Primary Sound Capture Driver")),
+                "the input in use, by name");
+        need("Line In".equals(AlcSetupCheck.listeningTo(null, "Line In", "Primary Sound Capture Driver")), "else the one last chosen");
+        need("Primary Sound Capture Driver".equals(AlcSetupCheck.listeningTo(null, null, "Primary Sound Capture Driver")),
+                "else the system's first (the default)");
+        need("none".equals(AlcSetupCheck.listeningTo("Voicemeeter Out B1", null, "none")), "no input at all stays none");
+
         need(AlcSetupCheck.summary(new AlcSetupCheck.State[]{AlcSetupCheck.State.PASS, AlcSetupCheck.State.WARN}).startsWith("Ready"),
                 "warnings only: ready, with notes");
         need(AlcSetupCheck.summary(new AlcSetupCheck.State[]{AlcSetupCheck.State.PASS, AlcSetupCheck.State.FAIL}).contains("1"),
