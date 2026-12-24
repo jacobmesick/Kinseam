@@ -234,7 +234,7 @@ public final class McpTools {
                 + "path.glitch (slices shifted on the kicks, px) and path.slice (their length); "
                 + "copies (brush-wide): path.copykind = off|mirror|kaleido|spin|row with path.copies (0..12), path.turn and "
                 + "path.kickturn (spin), path.rowstep, path.rowangle and path.rowscale (row); path.crawl (an inchworm window, %) "
-                + "and path.inch (% per kick); lines: L1.fray (strands sway like silk, px); "
+                + "and path.inch (% per kick, or per beat), path.crawlmode = inch|glide|bounce|comet; lines: L1.fray (strands sway like silk, px); "
                 + "emit: particles thrown off the stroke, Ln.emiton = kick|snare|hats|beat|drawing|steady, Ln.particle = dots|sparks|stamps|puffs "
                 + "(stamps use Ln.shape), Ln.aim = out|up|down|along|any, Ln.amount (a hit), Ln.rate (a second), Ln.speed, Ln.fan, Ln.gravity "
                 + "(-100..100), Ln.drag, Ln.swirl, Ln.lifetime (ms), Ln.size, Ln.sizevar, Ln.growth, Ln.stretch (sparks), Ln.spin (stamps), "

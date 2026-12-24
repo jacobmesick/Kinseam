@@ -570,7 +570,10 @@ If one has the same name as a brush that comes with Kinseam, the built-in brush 
   degrees a second and **Kick turn** on each kick) or *row* (stepping on by **Row step** at **Row
   angle**, each **Row scale** bigger or smaller). Copies are part of the stroke: one undo takes
   them all, and Brush Cost counts them. **Crawl** makes an inchworm: only that much of the stroke
-  shows, and it inches along it on the kicks (**Inch** how far). On a lines layer, **Fray** lets
+  shows, and it inches along it on the kicks (**Inch** how far). **Crawl as** picks how it moves:
+  **inch** on the kicks, **glide** on steadily in time with the tempo (Inch a beat), **bounce** to
+  the end of the stroke and back, or **comet**, a glide that is thin at the tail and full at the
+  head. The examples Glide Line, Bounce Line and Comet Trail show each. On a lines layer, **Fray** lets
   the strands drift apart and sway with the music, like silk.
 
   **Seven examples**: **Mirror Ink**, **Kaleidoscope**, **Spin Petals** (petals spinning round the

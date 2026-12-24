@@ -2725,10 +2725,14 @@ public class BrushLab extends AlcModule implements AlcConstants {
                 }
                 cost += n / 8 + n * used / 16;
             } else if ("ribbon".equals(l.type) || "lines".equals(l.type)) {
+                boolean comet = "comet".equals(r.crawlMode) && s.worm != null && s != drawing && s.value("path.crawl", n / 2, 0, 0.5f, now) > 0;
                 float[] half = new float[n];
                 for (int i = 0; i < n; i++) {
                     float along = n < 2 ? 0.5f : arc[i] / Math.max(1e-3f, total);
                     half[i] = s.value(pre, "width", i, i, along, now) / 2 * AlcLab.taper(along, taper);
+                    if (comet) {
+                        half[i] *= AlcCopies.comet(along);   // Crawl as comet: thin at the tail, full at the head
+                    }
                 }
                 Color tinted = "tint".equals(l.colour)
                         ? AlcLab.gradient(gs, s.value(pre, "tint", n / 2, 0, 0.5f, now) / 100f)
@@ -3079,8 +3083,14 @@ public class BrushLab extends AlcModule implements AlcConstants {
                     s.worm = new AlcCopies.Worm();
                     s.worm.reset(len);
                 }
-                float h = s.worm.head, t = s.worm.tail;
-                s.worm.step(dt, kick, len, s.value("path.inch", mid, 0, 0.5f, now) / 100f);
+                float h = s.worm.head, t = s.worm.tail, inch = s.value("path.inch", mid, 0, 0.5f, now);
+                if ("inch".equals(r.crawlMode)) {
+                    s.worm.step(dt, kick, len, inch / 100f);
+                } else if ("bounce".equals(r.crawlMode)) {
+                    s.worm.bounce(dt, len, AlcCopies.travel(inch, audio.getBpm()));
+                } else {
+                    s.worm.glide(dt, len, AlcCopies.travel(inch, audio.getBpm()));   // glide and comet
+                }
                 s.growDirty |= Math.abs(s.worm.head - h) > 1e-4f || Math.abs(s.worm.tail - t) > 1e-4f;
             }
             if (music && frays(s)) {

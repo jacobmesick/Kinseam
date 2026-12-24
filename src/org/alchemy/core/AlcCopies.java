@@ -18,6 +18,8 @@ public final class AlcCopies {
 
     public static final String[] KINDS = {"off", "mirror", "kaleido", "spin", "row"};
     public static final int MAX = 12;
+    /** how Crawl moves: inch on the kicks, glide on steadily, bounce to the end and back, or a comet (a glide with a thin tail) */
+    public static final String[] CRAWL_MODES = {"inch", "glide", "bounce", "comet"};
 
     private AlcCopies() {
     }
@@ -128,10 +130,40 @@ public final class AlcCopies {
     public static final class Worm {
 
         public float head, tail, headTo, tailTo;
+        /** bounce: which way it is going */
+        int dir = 1;
 
         public void reset(float len) {
             tail = tailTo = 0;
             head = headTo = len;
+            dir = 1;
+        }
+
+        /** glide on speed (of the stroke a second), len long; off the end it comes in again from before the start */
+        public void glide(float dt, float len, float speed) {
+            head += speed * dt;
+            tail = head - len;
+            if (tail >= 1) {
+                head -= 1 + len;
+                tail = head - len;
+            }
+            headTo = head;
+            tailTo = tail;
+        }
+
+        /** glide to the end and back again, never off the stroke */
+        public void bounce(float dt, float len, float speed) {
+            tail += dir * speed * dt;
+            if (tail + len >= 1) {
+                tail = 1 - len;
+                dir = -1;
+            } else if (tail <= 0) {
+                tail = 0;
+                dir = 1;
+            }
+            head = tail + len;
+            headTo = head;
+            tailTo = tail;
         }
 
         /** a frame dt s long; kick: a kick this frame; len and inch: fractions of the stroke */
@@ -151,6 +183,16 @@ public final class AlcCopies {
                 tailTo -= back;
             }
         }
+    }
+
+    /** Comet: the width at a place along the crawl's window (0 the tail, 1 the head), thin at the tail */
+    public static float comet(float along) {
+        return 0.12f + 0.88f * (float) Math.pow(Math.max(0, Math.min(1, along)), 0.8);
+    }
+
+    /** how fast a glide goes (of the stroke a second): Inch (percent of the stroke) a beat, at bpm (120 without one) */
+    public static float travel(float inch, float bpm) {
+        return inch / 100f * (bpm > 1 ? bpm : 120) / 60f;
     }
 
     /**

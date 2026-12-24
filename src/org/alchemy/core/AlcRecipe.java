@@ -101,7 +101,7 @@ public final class AlcRecipe {
         r("rowangle", 0, 360, 0, "Row angle", "Copies in a row: which way they step, degrees (0 right, 90 down)");
         r("rowscale", -50, 50, 0, "Row scale", "Copies in a row: each this percent bigger (below 0 smaller) than the one before");
         r("crawl", 0, 100, 0, "Crawl", "An inchworm: only this much of the stroke shows (percent) and it inches along it on the kicks. 0 off");
-        r("inch", 1, 100, 15, "Inch", "Crawl: how far it inches on each kick, percent of the stroke");
+        r("inch", 1, 100, 15, "Inch", "Crawl: how far it goes, percent of the stroke: on each kick (inch), or each beat (glide, bounce, comet)");
         r("fray", 0, 100, 0, "Fray", "Lines: the strands drift apart and sway with the music like silk, up to this many pixels at the outside");
         r("taper", 0, 100, 0, "Taper", "Thins the start and the end of the stroke");
         r("width", 0.5f, 80, 10, "Width", "How wide the ribbon or each line is");
@@ -420,6 +420,8 @@ public final class AlcRecipe {
     public String route = "free";
     /** where the stroke's copies go (AlcCopies.KINDS): off, mirror, kaleido, spin or row */
     public String copyKind = "off";
+    /** how Crawl moves (AlcCopies.CRAWL_MODES) */
+    public String crawlMode = "inch";
     /** Keep: when a stroke over Keep starts to dissolve (LIFE_STARTS) */
     public String lifeStart = "now";
     /** Hush: what it listens for (LIFE_LISTENS); Hold: the strokes stop moving while hushed */
@@ -607,6 +609,9 @@ public final class AlcRecipe {
         } else if (key.equals("path.copykind")) {
             String v = value.trim().toLowerCase(Locale.ROOT);
             copyKind = indexOf(AlcCopies.KINDS, v) >= 0 ? v : "off";
+        } else if (key.equals("path.crawlmode")) {
+            String v = value.trim().toLowerCase(Locale.ROOT);
+            crawlMode = indexOf(AlcCopies.CRAWL_MODES, v) >= 0 ? v : "inch";
         } else if (key.equals("life.start") || key.equals("life.listen") || key.equals("life.hold")
                 || key.equals("life.ageclock") || key.equals("life.agepath") || key.equals("life.ghostpitch")) {
             lifeChoice(key, value);
@@ -656,6 +661,7 @@ public final class AlcRecipe {
         }
         m.put("path.route", route);
         m.put("path.copykind", copyKind);
+        m.put("path.crawlmode", crawlMode);
         for (String k : SHAPER_KEYS) {
             m.put("path." + k, num(get("path." + k)));
         }
@@ -984,7 +990,7 @@ public final class AlcRecipe {
 
     /** the file says nothing of the path shapers unless one is set */
     private boolean hasShaperLines() {
-        if (!"free".equals(route) || !"off".equals(copyKind)) {
+        if (!"free".equals(route) || !"off".equals(copyKind) || !"inch".equals(crawlMode)) {
             return true;
         }
         for (String k : SHAPER_KEYS) {
@@ -1028,6 +1034,7 @@ public final class AlcRecipe {
         r.pin = pin;
         r.route = route;
         r.copyKind = copyKind;
+        r.crawlMode = crawlMode;
         r.lifeStart = lifeStart;
         r.lifeListen = lifeListen;
         r.lifeHold = lifeHold;
@@ -1287,6 +1294,7 @@ public final class AlcRecipe {
         if (hasShaperLines()) {
             b.append("path.route = ").append(route).append('\n');
             b.append("path.copykind = ").append(copyKind).append('\n');
+            b.append("path.crawlmode = ").append(crawlMode).append('\n');
             for (String k : SHAPER_KEYS) {
                 b.append("path.").append(k).append(" = ").append(num(get("path." + k))).append('\n');
             }
@@ -1499,6 +1507,9 @@ public final class AlcRecipe {
             } else if (key.equals("path.copykind")) {
                 String v = value.trim().toLowerCase(Locale.ROOT);
                 r.copyKind = indexOf(AlcCopies.KINDS, v) >= 0 ? v : "off";
+            } else if (key.equals("path.crawlmode")) {
+                String v = value.trim().toLowerCase(Locale.ROOT);
+                r.crawlMode = indexOf(AlcCopies.CRAWL_MODES, v) >= 0 ? v : "inch";
             } else if (key.equals("life.start") || key.equals("life.listen") || key.equals("life.hold")
                     || key.equals("life.ageclock") || key.equals("life.agepath") || key.equals("life.ghostpitch")) {
                 r.lifeChoice(key, value);

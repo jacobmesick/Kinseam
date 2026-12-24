@@ -53,6 +53,10 @@ public class CopiesCheck {
         return false;
     }
 
+    static String plainCrawl() {
+        return AlcRecipe.parse("name = T\nlayer = ribbon\n").crawlMode;
+    }
+
     public static void main(String[] args) {
         // a 10 px box centred at (110, 60) on a 400 x 200 canvas (centre 200, 100)
         GeneralPath g = box(105, 55, 10, 10);
@@ -113,6 +117,42 @@ public class CopiesCheck {
             }
         }
         need(worm.tail < 1 && worm.head <= 1.3f + 0.01f, "off the end it starts again from the start (tail " + worm.tail + ")");
+
+        // Crawl as glide: on steadily, Inch a beat, round again off the end
+        AlcCopies.Worm gw = new AlcCopies.Worm();
+        gw.reset(0.3f);
+        for (int i = 0; i < 10; i++) {
+            gw.glide(0.05f, 0.3f, 0.4f);
+        }
+        need(Math.abs(gw.head - 0.5f) < 1e-3 && Math.abs(gw.head - gw.tail - 0.3f) < 1e-4, "Glide: 0.4 of the stroke a second, its length kept (" + gw.head + ")");
+        for (int i = 0; i < 60; i++) {
+            gw.glide(0.05f, 0.3f, 0.4f);
+        }
+        need(gw.tail < 1 && gw.head > -0.31f && gw.head < 1.31f, "and off the end it comes round from the start (" + gw.tail + ")");
+        // bounce: to the end and back, never off it
+        AlcCopies.Worm bw = new AlcCopies.Worm();
+        bw.reset(0.3f);
+        float maxHead = 0, minTail = 1;
+        boolean back = false;
+        for (int i = 0; i < 200; i++) {
+            float was = bw.tail;
+            bw.bounce(0.05f, 0.3f, 0.4f);
+            maxHead = Math.max(maxHead, bw.head);
+            minTail = Math.min(minTail, bw.tail);
+            back |= bw.tail < was;
+        }
+        need(back && maxHead <= 1.0001f && minTail >= -0.0001f && Math.abs(bw.head - bw.tail - 0.3f) < 1e-4, "Bounce: to the end and back, never off the stroke");
+        need(AlcCopies.comet(1) == 1 && AlcCopies.comet(0) < 0.2f && AlcCopies.comet(0.5f) > AlcCopies.comet(0.2f), "Comet: thin at the tail, full at the head");
+        need(AlcCopies.travel(20, 120) > 0.39f && AlcCopies.travel(20, 120) < 0.41f && AlcCopies.travel(20, 0) > 0.39f,
+                "Inch 20 at 120 BPM: 0.4 of the stroke a second (120 when there is no tempo)");
+        AlcRecipe cm = AlcRecipe.parse("name = T\npath.crawl = 30\npath.crawlmode = comet\n");
+        need("comet".equals(cm.crawlMode) && AlcRecipe.parse(cm.write()).write().equals(cm.write()) && cm.write().contains("path.crawlmode = comet"),
+                "the recipe reads and writes Crawl as");
+        need("inch".equals(AlcRecipe.parse("name = T\npath.crawlmode = wiggle\n").crawlMode) && "inch".equals(plainCrawl()), "an unknown or missing one is inch");
+        for (String[] e : new String[][]{{"Glide Line", "glide"}, {"Bounce Line", "bounce"}, {"Comet Trail", "comet"}}) {
+            AlcRecipe xr = AlcRecipes.get(e[0]);
+            need(xr != null && e[1].equals(xr.crawlMode) && xr.get("path.crawl") > 0, "the " + e[0] + " example (" + e[1] + ")");
+        }
 
         // Fray: strands
         float[] fx = new float[n], fy = new float[n];

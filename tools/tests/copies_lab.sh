@@ -1,7 +1,7 @@
 #!/bin/bash
 # Brush Lab strands and copies: Mirror draws the stroke again across the canvas middle (one undo
 # takes both), Spin copies turn, Crawl shows only part of the stroke and inches it along on the
-# kicks, and Fray strands sway with the music. Read from the SVG export.
+# kicks (and glides, and bounces to the end and back), and Fray strands sway with the music. Read from the SVG export.
 # Run from the repo root after ./build.sh (and the brushLab module built into KINSEAM_DIR):
 #   KINSEAM_DIR=<a working Kinseam folder> JAVA=<java 22+> PY=<python> DISPLAY=:99 tools/tests/copies_lab.sh
 set -u
@@ -83,6 +83,8 @@ def boxes(ls):
 brush('Copies Test Mirror', "path.copykind = mirror\npath.copies = 1\n")
 brush('Copies Test Spin', "path.copykind = spin\npath.copies = 3\npath.turn = 180\n")
 brush('Copies Test Crawl', "path.crawl = 30\npath.inch = 20\n")
+brush('Copies Test Glide', "path.crawl = 30\npath.crawlmode = glide\npath.inch = 15\n")
+brush('Copies Test Bounce', "path.crawl = 30\npath.crawlmode = bounce\npath.inch = 40\n")
 brush('Copies Test Fray', "", "layer = lines\nL1.count = 5\nL1.gap = 4\nL1.width = 1\nL1.fray = 30\n")
 kmcp.text('set_colors', color='#FF0000', second_color='#0000FF')
 kmcp.text('set_pen', canvas_fluid='off'); kmcp.text('clear_canvas'); time.sleep(0.5)
@@ -127,6 +129,29 @@ moved = len(set(round(s[0]) for s in spans)) >= 3
 need(short and moved, 'Crawl: only part of the stroke shows and it inches along (%s)' % [(round(a), round(b)) for a, b in spans[:6]])
 kmcp.text('clear_canvas'); time.sleep(0.5)
 
+def spans_of(name, frames=16):
+    kmcp.text('brush_lab', action='use', name=name)
+    kmcp.text('draw_stroke', points=[[0.2 + i * 0.03, 0.5] for i in range(21)], duration_ms=200)
+    time.sleep(0.4)
+    out = []
+    for i in range(frames):
+        b = boxes(lines())
+        if b:
+            out.append((min(q[0] for q in b), max(q[2] for q in b)))
+        time.sleep(0.12)
+    kmcp.text('clear_canvas'); time.sleep(0.5)
+    return out
+
+g = spans_of('Copies Test Glide')
+steps = [b[0] - a[0] for a, b in zip(g, g[1:])]
+forward = sum(1 for d in steps if d > 0.5)
+need(len(g) >= 10 and forward >= 0.6 * len(steps), 'Crawl as glide: it travels on frame after frame (%d of %d frames forward)' % (forward, len(steps)))
+bo = spans_of('Copies Test Bounce', 30)
+lefts = [a for a, b in bo]
+went_back = any(b < a - 0.5 for a, b in zip(lefts, lefts[1:]))
+inside = all(a >= 0.2 * W - 3 and b <= 0.8 * W + 3 for a, b in bo)
+need(went_back and inside, 'Crawl as bounce: it goes back as well as on, never off the stroke (%s)' % [round(a) for a in lefts[::3]])
+
 kmcp.text('brush_lab', action='use', name='Copies Test Fray')
 kmcp.text('draw_stroke', points=wave(0.3, 0.5), duration_ms=200)
 time.sleep(0.4)
@@ -135,7 +160,7 @@ for i in range(6):
     seen.add(tuple(d for d, w in lines()))
     time.sleep(0.05 + 0.09 * (i % 4))
 need(len(seen) >= 3, 'Fray: the strands sway with the music (%d different frames of 6)' % len(seen))
-for n in ('Copies Test Mirror', 'Copies Test Spin', 'Copies Test Crawl', 'Copies Test Fray'):
+for n in ('Copies Test Mirror', 'Copies Test Spin', 'Copies Test Crawl', 'Copies Test Glide', 'Copies Test Bounce', 'Copies Test Fray'):
     kmcp.text('brush_lab', action='delete', name=n)
 print('COPIES LAB TESTS OK' if fails == 0 else '%d FAILED' % fails)
 sys.exit(1 if fails else 0)
