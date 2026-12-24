@@ -1,13 +1,13 @@
 /*
  *  This file is part of the Alchemy project - http://al.chemy.org
- *  Kinseam fork - Erode (affect): the maths, kept apart so it can be tested
+ *  Kinseam fork - Erode: the maths, shared by the Erode affect and Brush Lab's Wear, kept apart so it can be tested
  *
  *  This program is free software: you can redistribute it and/or modify
  *  it under the terms of the GNU General Public License as published by
  *  the Free Software Foundation, either version 3 of the License, or
  *  (at your option) any later version.
  */
-package org.alchemy.affect;
+package org.alchemy.core;
 
 import java.awt.BasicStroke;
 import java.awt.geom.Area;
@@ -23,32 +23,32 @@ import java.util.Random;
  * bites that start on their edges and grow, and their edges wear in; lines break into
  * dashes whose gaps grow and get thinner. Everything fades out over the last quarter.
  */
-final class ErodeMath {
+public final class AlcErodeMath {
 
     /** Where the fade-out starts */
-    static final double FADE_FROM = 0.75;
+    public static final double FADE_FROM = 0.75;
 
-    private ErodeMath() {
+    private AlcErodeMath() {
     }
 
     /** Age after dtMs more, for a life of lifeBars bars of barMs each */
-    static double step(double age, double dtMs, double barMs, double lifeBars) {
+    public static double step(double age, double dtMs, double barMs, double lifeBars) {
         double life = Math.max(1, barMs * Math.max(0.25, lifeBars));
         return Math.min(1, age + dtMs / life);
     }
 
     /** A kick chips some off: Kick 0..100 % adds up to 8 % of the life */
-    static double chip(double age, double kick) {
+    public static double chip(double age, double kick) {
         return Math.min(1, age + Math.max(0, kick) / 100.0 * 0.08);
     }
 
     /** Which of n steps the age is in (the outline is only rebuilt when this changes) */
-    static int stage(double age, int n) {
+    public static int stage(double age, int n) {
         return (int) Math.max(0, Math.min(n, Math.floor(age * n + 1e-9)));
     }
 
     /** 1 while it erodes, then out over the last quarter */
-    static double fade(double age) {
+    public static double fade(double age) {
         if (age <= FADE_FROM) {
             return 1;
         }
@@ -57,17 +57,17 @@ final class ErodeMath {
     }
 
     /** A line's width as it ages: Thin 100 % takes it down to 40 % */
-    static double width(double w, double age, double thin) {
+    public static double width(double w, double age, double thin) {
         return w * (1 - Math.max(0, Math.min(100, thin)) / 100.0 * 0.6 * age);
     }
 
     /** How far the edges of a filled stroke have worn in, px each side */
-    static double wear(double age, double thin) {
+    public static double wear(double age, double thin) {
         return Math.max(0, Math.min(100, thin)) / 100.0 * 2.5 * age;
     }
 
     /** A bite's radius: none at first, growing with age; Crumble 0..100 % scales it */
-    static double bite(double size, double age, double crumble) {
+    public static double bite(double size, double age, double crumble) {
         if (age <= 0) {
             return 0;
         }
@@ -76,14 +76,14 @@ final class ErodeMath {
     }
 
     /** Bite seeds on a single outline {x0,y0,x1,y1,...}: x, y, size each */
-    static float[] seeds(Random r, float[] outline, int n, float maxSize) {
+    public static float[] seeds(Random r, float[] outline, int n, float maxSize) {
         List<float[]> one = new ArrayList<float[]>();
         one.add(outline);
         return seeds(r, one, n, maxSize);
     }
 
     /** Bite seeds spread along the outlines by length (so the edges erode first): x, y, size each */
-    static float[] seeds(Random r, List<float[]> lines, int n, float maxSize) {
+    public static float[] seeds(Random r, List<float[]> lines, int n, float maxSize) {
         double total = 0;
         for (float[] l : lines) {
             total += length(l);
@@ -121,7 +121,7 @@ final class ErodeMath {
     }
 
     /** Pits: bites that start inside a filled stroke (tried at random points in its bounds): x, y, size each */
-    static float[] pits(Random r, GeneralPath path, int n, float maxSize) {
+    public static float[] pits(Random r, GeneralPath path, int n, float maxSize) {
         java.awt.geom.Rectangle2D b = path.getBounds2D();
         List<float[]> found = new ArrayList<float[]>();
         if (b.getWidth() > 0 && b.getHeight() > 0) {
@@ -140,7 +140,7 @@ final class ErodeMath {
     }
 
     /** Two sets of seeds as one, in a shuffled order (so edge bites and pits take turns) */
-    static float[] mix(Random r, float[] a, float[] b) {
+    public static float[] mix(Random r, float[] a, float[] b) {
         int n = (a.length + b.length) / 3;
         float[] out = new float[n * 3];
         System.arraycopy(a, 0, out, 0, a.length);
@@ -157,12 +157,12 @@ final class ErodeMath {
     }
 
     /** A filled stroke at an age: its bites (each starting a little later than the last) taken out */
-    static GeneralPath erode(GeneralPath path, float[] seeds, double age, double crumble) {
+    public static GeneralPath erode(GeneralPath path, float[] seeds, double age, double crumble) {
         return erode(path, seeds, age, crumble, 0);
     }
 
     /** ... and its edges worn in by wearPx each side */
-    static GeneralPath erode(GeneralPath path, float[] seeds, double age, double crumble, double wearPx) {
+    public static GeneralPath erode(GeneralPath path, float[] seeds, double age, double crumble, double wearPx) {
         if (age <= 0) {
             return new GeneralPath(path);
         }
@@ -189,7 +189,7 @@ final class ErodeMath {
     }
 
     /** A line {x0,y0,...} at an age: the dashes left. The cells stay put, only the gaps grow */
-    static List<float[]> dash(float[] line, Random r, double age, double crumble) {
+    public static List<float[]> dash(float[] line, Random r, double age, double crumble) {
         List<float[]> out = new ArrayList<float[]>();
         double total = length(line);
         if (age <= 0 || total <= 0) {
@@ -211,7 +211,7 @@ final class ErodeMath {
     }
 
     /** Total length of dashes */
-    static double dashedLength(List<float[]> dashes) {
+    public static double dashedLength(List<float[]> dashes) {
         double t = 0;
         for (float[] d : dashes) {
             t += length(d);
@@ -219,7 +219,7 @@ final class ErodeMath {
         return t;
     }
 
-    static double length(float[] l) {
+    public static double length(float[] l) {
         double t = 0;
         for (int j = 0; j + 3 < l.length; j += 2) {
             t += Math.hypot(l[j + 2] - l[j], l[j + 3] - l[j + 1]);
@@ -228,7 +228,7 @@ final class ErodeMath {
     }
 
     /** The part of a polyline between two distances along it */
-    static float[] piece(float[] l, double from, double to) {
+    public static float[] piece(float[] l, double from, double to) {
         List<Float> pts = new ArrayList<Float>();
         double at = 0;
         for (int j = 0; j + 3 < l.length; j += 2) {
@@ -253,7 +253,7 @@ final class ErodeMath {
     }
 
     /** A path as polylines (curves flattened), one {x0,y0,...} per subpath */
-    static List<float[]> flatten(GeneralPath p) {
+    public static List<float[]> flatten(GeneralPath p) {
         List<float[]> out = new ArrayList<float[]>();
         List<Float> cur = new ArrayList<Float>();
         float[] c = new float[6];
@@ -291,7 +291,7 @@ final class ErodeMath {
     }
 
     /** Dashes back into one path */
-    static GeneralPath toPath(List<float[]> dashes) {
+    public static GeneralPath toPath(List<float[]> dashes) {
         GeneralPath g = new GeneralPath();
         for (float[] d : dashes) {
             if (d.length < 4) {

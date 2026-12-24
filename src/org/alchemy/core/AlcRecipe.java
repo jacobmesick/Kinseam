@@ -34,7 +34,7 @@ import java.util.Map;
 public final class AlcRecipe {
 
     public static final int MAX_LAYERS = 4, MAX_WIRES = 4;
-    public static final String[] TYPES = {"ribbon", "lines", "dots", "stamps", "shape"};
+    public static final String[] TYPES = {"ribbon", "lines", "dots", "stamps", "shape", "grow", "cells", "contours", "emit"};
     /** how a shape layer draws: filled, its outline, both, or the outline while drawing then filled */
     public static final String[] STYLES = {"fill", "outline", "both", "sketch"};
     /** A layer's shading on the graphics card (flat: as drawn; the processor and SVG are always flat) */
@@ -45,7 +45,21 @@ public final class AlcRecipe {
     public static final String[] STAMPS = {"star", "circle", "triangle", "diamond", "spark", "bar", "square"};
     public static final String[] SHAPES = {"straight", "ease in", "ease out", "smooth", "step", "invert"};
     static final String[] PATH_KEYS = {"smooth", "jitter", "wave", "wavelength", "taper"};
+    /** the path shapers (AlcPathShape): path settings written only when one is set, so older brushes write as before */
+    static final String[] SHAPER_KEYS = {"grid", "scrawl", "scope", "comb", "glitch", "slice",
+        "copies", "turn", "kickturn", "rowstep", "rowangle", "rowscale", "crawl", "inch"};
     /** Flow (after the pen lifts the stroke drifts, see AlcFlow): its numbers, as flow.strength and so on */
+    /** Life (Over time): what happens to the brush's strokes as they age and as more are drawn */
+    public static final String[] LIFE_KEYS = {"keep", "dissolve", "grey", "dim", "ease", "when", "swell", "kick", "wobble", "flicker", "stagger", "trail", "agefade", "split", "snap", "turn", "fringe", "wear", "crumble", "thin", "chip"};
+    /** Age colour: whether strokes also age on the beat or bar, and which way round the colours they go */
+    public static final String[] AGE_CLOCKS = {"off", "beat", "bar"}, AGE_PATHS = {"straight", "wheel"};
+    public static final int TRAIL_MIN = 3, TRAIL_MAX = 60;
+    /** Hush: what it listens for (AlcHushMeter.QUIET, BREAKDOWNS, BOTH) */
+    public static final String[] LIFE_LISTENS = {"quiet", "breakdowns", "both"};
+    /** Keep: when a stroke over Keep starts to dissolve */
+    public static final String[] LIFE_STARTS = {"now", "beat", "bar"};
+    /** Keep: 1 and 2 read as 3 (Keep is 0, off, or 3 to 24) */
+    public static final int KEEP_MIN = 3, KEEP_MAX = 24, KEEP_HEAVY = 12;
     public static final String[] FLOW_KEYS = {"strength", "size", "detail", "change", "time", "easeout", "bounce", "curl", "thickness", "stir", "push", "gap", "weight", "spin", "wind", "angle", "flutter", "stiffness", "droop"};
 
     /** A setting's limits and words */
@@ -74,16 +88,76 @@ public final class AlcRecipe {
         r("jitter", 0, 40, 0, "Jitter", "Shakes the path off its line, in pixels");
         r("wave", 0, 60, 0, "Wave", "A wave along the stroke: how far it swings, in pixels");
         r("wavelength", 10, 400, 80, "Wave length", "How long one wave is, in pixels");
+        r("grid", 0, 100, 0, "Grid", "Snaps the path's points to a grid this many pixels (0: off)");
+        r("scrawl", 0, 80, 0, "Scrawl", "Scribbles loops along the path, this many pixels round");
+        r("scope", 0, 100, 0, "Scope", "The live waveform in the path, like an oscilloscope: how far it swings, in pixels");
+        r("comb", 0, 100, 0, "Comb", "The spectrum as teeth along the path (low notes at the start): how tall at full, in pixels");
+        r("glitch", 0, 100, 0, "Glitch", "Cuts the path into slices and shifts some sideways, new ones on each kick: how far, in pixels");
+        r("slice", 3, 200, 40, "Slice", "Glitch: how long the slices are, in pixels");
+        r("copies", 0, AlcCopies.MAX, 0, "Copies", "How many copies of the whole stroke: Copy kind says where they go");
+        r("turn", -720, 720, 0, "Turn", "Copies spin: how fast they turn round the stroke, degrees a second (below 0 the other way)");
+        r("kickturn", 0, 180, 0, "Kick turn", "Copies spin: how far each kick turns them, degrees");
+        r("rowstep", 0, 400, 40, "Row step", "Copies in a row: how far each steps on from the one before, in pixels");
+        r("rowangle", 0, 360, 0, "Row angle", "Copies in a row: which way they step, degrees (0 right, 90 down)");
+        r("rowscale", -50, 50, 0, "Row scale", "Copies in a row: each this percent bigger (below 0 smaller) than the one before");
+        r("crawl", 0, 100, 0, "Crawl", "An inchworm: only this much of the stroke shows (percent) and it inches along it on the kicks. 0 off");
+        r("inch", 1, 100, 15, "Inch", "Crawl: how far it inches on each kick, percent of the stroke");
+        r("fray", 0, 100, 0, "Fray", "Lines: the strands drift apart and sway with the music like silk, up to this many pixels at the outside");
         r("taper", 0, 100, 0, "Taper", "Thins the start and the end of the stroke");
         r("width", 0.5f, 80, 10, "Width", "How wide the ribbon or each line is");
         r("count", 1, 8, 3, "Lines", "How many lines side by side");
         r("gap", 1, 40, 6, "Gap", "Space between the lines");
-        r("spacing", 2, 200, 14, "Spacing", "Space between marks along the stroke");
+        r("spacing", 2, 200, 14, "Spacing", "Space between marks along the stroke. Contours: space between the lines");
         r("size", 0.5f, 300, 6, "Size", "How big each mark is");
         r("stretch", 0.2f, 6, 1, "Stretch", "How long each mark is along the stroke, times its size (1: as long as wide)");
-        r("rough", 0, 100, 0, "Rough", "A ragged edge on each mark, different every time");
+        r("rough", 0, 100, 0, "Rough", "A ragged edge on each mark, different every time. Contours: how rough the ground under the lines is");
         r("scatter", 0, 300, 0, "Scatter", "Throws marks off the line, in pixels");
         r("spin", 0, 360, 0, "Spin", "Turns each mark by up to this many degrees");
+        // Grow layers (AlcGrow): branches planned out of the stroke, then grown by the music
+        r("seeds", 1, 20, 4, "Seeds", "Grow: how many branches start from the stroke, per 100 px of it");
+        r("length", 10, 400, 120, "Length", "Grow: how far the longest branch goes, in pixels");
+        r("branches", 0, 4, 2, "Branches", "Grow: levels of branching. 0: no side branches; each level costs more");
+        r("spread", 5, 90, 40, "Spread", "Grow: the angle side branches leave at, in degrees");
+        r("wander", 0, 100, 30, "Wander", "Grow: how much a branch meanders. Cracks: how jagged the seam is");
+        r("fine", 0, 100, 85, "Tips", "Grow: how fine the branches get towards their tips. 0 keeps the width, 100 ends in a point");
+        r("seek", 0, 400, 0, "Seek", "Grow, Threads: how far a tip senses another stroke, in pixels; it bends to it and joins it with a node. 0: off");
+        r("speed", 0, 2000, 300, "Speed", "Grow: how fast it grows, in pixels a second. 0: it appears all at once");
+        r("spurts", 0, 100, 40, "Spurts", "Grow: how much faster it grows with the bass");
+        r("still", 0, 100, 50, "Still", "Grow: how fast it keeps growing in silence, % of Speed. 0 waits for the music");
+        r("glow", 0, 100, 0, "Glow", "Grow: on each kick a bright band runs out along the branches (sap, a pulse, a flash): how bright. 0 off");
+        // Cells layers (AlcCells): the stroke's band, or the loop it closes, cut into cells that move with the music
+        r("band", 10, 500, 80, "Band", "Cells, Contours: how wide the band along the stroke is, in pixels (a loop with Fill on fills the loop instead)");
+        r("seam", 0, 20, 2, "Gap", "Cells: the space between the cells, in pixels");
+        r("angle", 0, 180, 0, "Angle", "Cells: turns the tiling. Contours, lines: turns the lines. In degrees");
+        r("focus", 0, 100, 0, "Focus", "Cells, voronoi: smaller cells towards the middle");
+        r("vary", 0, 100, 30, "Vary", "Cells: how much the cells' shades differ (solid colours)");
+        r("burst", 0, 100, 0, "Burst", "Cells: a kick throws the cells out from the middle, spinning, and they spring back");
+        r("back", 1, 100, 40, "Return", "Cells: how fast the cells spring back after a burst");
+        r("flip", 0, 100, 0, "Flip", "Cells: a kick sends a wave along the stroke that turns cells over like cards: how many turn");
+        r("swell", 0, 100, 0, "Swell", "Cells: the bass swells the cells into the gaps. Contours: the bass swells the field, drawing the lines in");
+        r("sparkle", 0, 100, 0, "Sparkle", "Cells: the hi-hats make a few cells flash");
+        // Contours layers (AlcContours): lines traced from a field over the band or the loop
+        r("moire", 0, 100, 0, "Moire", "Contours: a second set of lines on top, turned and stretched this much: where the sets cross, big interference waves");
+        r("sway", 0, 100, 0, "Sway", "Contours, Moire: the bass turns the top set, so the waves sweep");
+        r("snap", 0, 100, 0, "Snap", "Contours, Moire: a kick stretches the top set, and it eases back");
+        r("drift", 0, 100, 0, "Drift", "Contours, Moire: the top set turns slowly on its own");
+        r("index", 0, 10, 0, "Index", "Contours: every this many lines a heavier one, like a survey map (0: none)");
+        r("push", 0, 100, 0, "Push", "Contours: a kick pushes the lines out a step (rings outward, follow and ridge lines away from the stroke)");
+        r("roll", 0, 100, 0, "Roll", "Contours: the lines roll out steadily, faster when the music is loud");
+        // Emit layers (AlcEmit): particles thrown off the stroke on the hits, while drawing or steadily
+        r("amount", 1, 200, 12, "Amount", "Emit: particles thrown on each hit");
+        r("rate", 0, 200, 20, "Rate", "Emit, drawing and steady: particles a second (steady: more when the music is loud)");
+        r("fan", 0, 360, 40, "Fan", "Emit: how wide the particles spread around their aim, in degrees");
+        r("gravity", -100, 100, 0, "Gravity", "Emit: pulls the particles down (below 0: they float up)");
+        r("drag", 0, 100, 20, "Drag", "Emit: slows the particles down");
+        r("lifetime", 100, 20000, 1200, "Life", "Emit: how long a particle flies, in milliseconds");
+        r("sizevar", 0, 100, 50, "Size vary", "Emit: how much the particles' sizes differ");
+        r("growth", -100, 400, 0, "Grow", "Emit: how much the particles grow (below 0: shrink) over their life");
+        r("swirl", 0, 100, 0, "Swirl", "Emit: a turbulent drift, like smoke");
+        r("fade", 0, 100, 60, "Fade", "Emit: how the particles fade out over their life (0: they shrink away instead)");
+        r("settle", 0, 100, 0, "Settle", "Emit: how many of the particles stay where they stop, as marks of the stroke");
+        r("twinkle", 0, 100, 0, "Twinkle", "Emit: the hi-hats flash some of the particles bright");
+        r("wobble", 0, 100, 0, "Wobble", "Cells: the cells' corners sway with the music. Strings: how far the strings swing (the note picks the harmonic)");
         r("tint", 0, 100, 0, "Tint", "Where the colour sits between your first colour (0) and second colour (100)");
         r("gradstart", 0, 100, 0, "Gradient start", "Where the gradient starts along the stroke, in percent: before it the first colour "
                 + "holds, after it the colour blends to the last by the end. Wire it Live and the blend sweeps with the music");
@@ -109,6 +183,32 @@ public final class AlcRecipe {
         r("reach", 0, 800, 0, "Reach", "How far the Pulse reaches, in pixels: the fluid it breathes out is taken back that far away, "
                 + "so the wave stays round it. 0: the whole canvas");
         // Flow: kept by full key (flow.strength is not the grain's Strength)
+        r("life.keep", 0, KEEP_MAX, 0, "Keep", "How many strokes of this brush stay on the canvas: drawing one more dissolves its oldest. "
+                + "0 keeps them all; otherwise 3 to 24. Strokes of other brushes are never touched");
+        r("life.dissolve", 100, 8000, 1500, "Dissolve", "How long a stroke over Keep takes to fade away, in ms");
+        r("life.grey", 0, 100, 0, "Hush grey", "Hush: how much colour this brush's strokes lose when the music thins, %. "
+                + "0 with Hush dim 0: they don't hush");
+        r("life.dim", 0, 100, 0, "Hush dim", "Hush: how much this brush's strokes fade when the music thins, %");
+        r("life.ease", 1, 80, 20, "Hush ease", "Hush: how slowly the strokes hush and come back, in tenths of a second");
+        r("life.when", 0, 100, 50, "Hush when", "Hush: how quiet counts as quiet. Higher hushes sooner");
+        r("life.swell", 0, 100, 0, "Swell", "Breathe: how much this brush's strokes grow with the bass, round their own centre, %");
+        r("life.kick", 0, 100, 0, "Kick", "Breathe: how far they jump on each kick, and settle back, %");
+        r("life.wobble", 0, 45, 0, "Wobble", "Breathe: how far they turn to and fro with the music's level, in degrees");
+        r("life.flicker", 0, 100, 0, "Flicker", "Breathe: how much they dim, at random, with the hi-hats, %");
+        r("life.stagger", 0, 100, 30, "Stagger", "Breathe: how out of step the strokes are with each other. 0: all breathe together");
+        r("life.trail", 0, TRAIL_MAX, 0, "Age trail", "Age colour: after this many newer strokes of this brush, a stroke has gone all the way "
+                + "to its end colour (the Secondary colour it was drawn with). 0: strokes keep their colour; otherwise 3 to 60");
+        r("life.agefade", 0, 100, 0, "Age fade", "Age colour: how much a stroke fades as it ages, % at the end of the trail");
+        r("life.split", 0, 150, 0, "Ghost split", "Ghosts: how far two coloured copies of each shape pull apart with the music, px. "
+                + "0: no ghosts");
+        r("life.snap", 0, 100, 50, "Ghost snap", "Ghosts: how much further they jump on each snare, and settle back");
+        r("life.turn", 0, 100, 20, "Ghost turn", "Ghosts: how fast the direction they pull apart in turns. 0: always the same way");
+        r("life.fringe", 5, 100, 60, "Ghost fringe", "Ghosts: how strong the copies are, % of their shape's own opacity");
+        r("life.wear", 0, 32, 0, "Wear life", "Wear: how many bars this brush's strokes last, crumbling and thinning, "
+                + "before they are gone. 0: they don't wear");
+        r("life.crumble", 0, 100, 60, "Wear crumble", "Wear: how big the bites get. 0 wears a stroke smoothly, 100 breaks it into crumbs");
+        r("life.thin", 0, 100, 50, "Wear thin", "Wear: how much the edges wear in and lines get thinner");
+        r("life.chip", 0, 100, 30, "Wear chip", "Wear: how much each kick chips off");
         r("flow.strength", 0, 400, 60, "Strength", "How fast the flow moves the stroke, in pixels a second. Canvas fluid: how hard the fluid keeps swirling round "
                 + "the stroke while it flows. Wire it Live to the bass and it surges (gusts) with the music");
         r("flow.size", 10, 600, 120, "Swirl size", "How big the swirls are, in pixels (a whirlpool's reach). A stroke never drifts more than 1.5 swirls from where you drew it");
@@ -144,12 +244,15 @@ public final class AlcRecipe {
         if (key.startsWith("flow.")) {
             return indexOf(FLOW_KEYS, base(key)) >= 0 ? RANGES.get(key) : null;
         }
+        if (key.startsWith("life.")) {
+            return indexOf(LIFE_KEYS, base(key)) >= 0 ? RANGES.get(key) : null;
+        }
         return RANGES.get(base(key));
     }
 
     /** where a path-group setting is kept: flow settings by their full key, path settings by bare name */
     private static String pathKey(String key) {
-        return key.startsWith("flow.") ? key : base(key);
+        return key.startsWith("flow.") || key.startsWith("life.") ? key : base(key);
     }
 
     static String base(String key) {
@@ -160,11 +263,26 @@ public final class AlcRecipe {
     /** The settings a path or a layer type has, as bare names ("path" for the path) */
     public static String[] keysFor(String type) {
         if ("path".equals(type)) {
-            return PATH_KEYS.clone();
+            String[] k = java.util.Arrays.copyOf(PATH_KEYS, PATH_KEYS.length + SHAPER_KEYS.length);
+            System.arraycopy(SHAPER_KEYS, 0, k, PATH_KEYS.length, SHAPER_KEYS.length);
+            return k;
         } else if ("lines".equals(type)) {
-            return new String[]{"count", "gap", "width", "tint", "gradstart", "opacity", "movex", "movey", "grain", "strength", "grainx", "grainy", "follow", "depth", "travel", "pulse", "reach"};
+            return new String[]{"count", "gap", "fray", "width", "tint", "gradstart", "opacity", "movex", "movey", "grain", "strength", "grainx", "grainy", "follow", "depth", "travel", "pulse", "reach"};
         } else if ("dots".equals(type)) {
             return new String[]{"spacing", "size", "stretch", "rough", "scatter", "tint", "gradstart", "opacity", "movex", "movey", "grain", "strength", "grainx", "grainy", "follow", "depth", "travel", "pulse", "reach"};
+        } else if ("grow".equals(type)) {
+            return new String[]{"seeds", "length", "branches", "spread", "wander", "width", "fine", "seek", "speed", "spurts", "still", "glow",
+                "tint", "gradstart", "opacity", "movex", "movey", "grain", "strength", "grainx", "grainy", "depth", "travel"};
+        } else if ("cells".equals(type)) {
+            return new String[]{"size", "band", "seam", "angle", "focus", "vary", "width", "burst", "back", "flip", "swell", "sparkle", "wobble",
+                "tint", "gradstart", "opacity", "movex", "movey", "grain", "strength", "grainx", "grainy", "depth", "travel"};
+        } else if ("contours".equals(type)) {
+            return new String[]{"band", "spacing", "angle", "rough", "width", "index", "moire", "sway", "snap", "drift", "push", "roll", "swell",
+                "tint", "gradstart", "opacity", "movex", "movey", "grain", "strength", "grainx", "grainy", "depth", "travel"};
+        } else if ("emit".equals(type)) {
+            return new String[]{"amount", "rate", "speed", "fan", "gravity", "drag", "swirl", "lifetime", "size", "sizevar", "growth", "stretch",
+                "spin", "fade", "settle", "twinkle", "tint", "gradstart", "opacity", "movex", "movey", "grain", "strength", "grainx", "grainy",
+                "depth", "travel"};
         } else if ("stamps".equals(type)) {
             return new String[]{"spacing", "size", "stretch", "rough", "scatter", "spin", "tint", "gradstart", "opacity", "movex", "movey", "grain", "strength", "grainx", "grainy", "follow", "depth", "travel", "pulse", "reach"};
         }
@@ -204,6 +322,14 @@ public final class AlcRecipe {
         public String shading = "flat";
         /** dots: the drawn nib (AlcNib text, up to five shapes; "" = round dots) and how the dots pick its shapes */
         public String nib = "", pick = "order";
+        /** grow layers: the planning rule (AlcGrow.FORMS) and which way the branches head (AlcGrow.TOWARDS) */
+        public String form = "roots", toward = "out";
+        /** cells layers: the pattern (AlcCells.PATTERNS) and how the cells are drawn (AlcCells.STYLES) */
+        public String pattern = "voronoi", cellStyle = "fill";
+        /** contours layers: the field the lines are traced from (AlcContours.FIELDS) */
+        public String field = "lines";
+        /** emit layers: what throws the particles (AlcEmit.TRIGGERS), what they are (PARTICLES), where they head (AIMS) */
+        public String emitOn = "kick", particle = "dots", aim = "out";
         final Map<String, Float> values = new LinkedHashMap<String, Float>();
 
         Layer(String type) {
@@ -215,6 +341,16 @@ public final class AlcRecipe {
                 values.put("size", 12f);
             } else if ("shape".equals(this.type)) {
                 values.put("width", 3f);
+            } else if ("grow".equals(this.type)) {
+                values.put("width", 3f);
+            } else if ("cells".equals(this.type)) {
+                values.put("size", 30f);
+                values.put("width", 2f);
+            } else if ("contours".equals(this.type)) {
+                values.put("spacing", 8f);
+                values.put("width", 1f);
+            } else if ("emit".equals(this.type)) {
+                values.put("speed", 200f);
             }
         }
 
@@ -229,6 +365,14 @@ public final class AlcRecipe {
             l.shading = shading;
             l.nib = nib;
             l.pick = pick;
+            l.form = form;
+            l.toward = toward;
+            l.pattern = pattern;
+            l.cellStyle = cellStyle;
+            l.field = field;
+            l.emitOn = emitOn;
+            l.particle = particle;
+            l.aim = aim;
             l.on = on;
             l.values.clear();
             l.values.putAll(values);
@@ -272,6 +416,19 @@ public final class AlcRecipe {
     public String flowSource = "off", walls = "edge";
     /** Flag: which end is held (one of AlcFlag.PINS) */
     public String pin = "start";
+    /** the path's routing (AlcPathShape.ROUTES): as drawn, or straight runs at 45 or 90 degrees */
+    public String route = "free";
+    /** where the stroke's copies go (AlcCopies.KINDS): off, mirror, kaleido, spin or row */
+    public String copyKind = "off";
+    /** Keep: when a stroke over Keep starts to dissolve (LIFE_STARTS) */
+    public String lifeStart = "now";
+    /** Hush: what it listens for (LIFE_LISTENS); Hold: the strokes stop moving while hushed */
+    public String lifeListen = "both";
+    public boolean lifeHold;
+    /** Age colour: also ages a step each beat or bar (AGE_CLOCKS); straight or round the colour wheel (AGE_PATHS) */
+    public String ageClock = "off", agePath = "straight";
+    /** Ghosts: the copies' colours follow the pitch (off: red and cyan) */
+    public boolean ghostPitch = true;
     public Layer[] layers = {new Layer("ribbon")};
     final Map<String, Float> path = new LinkedHashMap<String, Float>();
     public final List<Wire> wires = new ArrayList<Wire>();
@@ -444,6 +601,15 @@ public final class AlcRecipe {
             fill = indexOf(FILLS, f) >= 0 ? f : "";
         } else if (key.equals("flow.source") || key.equals("flow.walls") || key.equals("flow.pin")) {
             flowChoice(key, value);
+        } else if (key.equals("path.route")) {
+            String v = value.trim().toLowerCase(Locale.ROOT);
+            route = indexOf(AlcPathShape.ROUTES, v) >= 0 ? v : "free";
+        } else if (key.equals("path.copykind")) {
+            String v = value.trim().toLowerCase(Locale.ROOT);
+            copyKind = indexOf(AlcCopies.KINDS, v) >= 0 ? v : "off";
+        } else if (key.equals("life.start") || key.equals("life.listen") || key.equals("life.hold")
+                || key.equals("life.ageclock") || key.equals("life.agepath") || key.equals("life.ghostpitch")) {
+            lifeChoice(key, value);
         } else if (key.equals("pins")) {
             setPins(list(value));
         } else if (key.startsWith("toolbar.")) {
@@ -488,11 +654,25 @@ public final class AlcRecipe {
         for (String k : PATH_KEYS) {
             m.put("path." + k, num(get("path." + k)));
         }
+        m.put("path.route", route);
+        m.put("path.copykind", copyKind);
+        for (String k : SHAPER_KEYS) {
+            m.put("path." + k, num(get("path." + k)));
+        }
         m.put("flow.source", flowSource);
         m.put("flow.walls", walls);
         m.put("flow.pin", pin);
         for (String k : FLOW_KEYS) {
             m.put("flow." + k, num(get("flow." + k)));
+        }
+        m.put("life.start", lifeStart);
+        m.put("life.listen", lifeListen);
+        m.put("life.hold", lifeHold ? "on" : "off");
+        m.put("life.ageclock", ageClock);
+        m.put("life.agepath", agePath);
+        m.put("life.ghostpitch", ghostPitch ? "on" : "off");
+        for (String k : LIFE_KEYS) {
+            m.put("life." + k, num(get("life." + k)));
         }
         for (int i = 0; i < layers.length; i++) {
             Layer l = layers[i];
@@ -507,6 +687,22 @@ public final class AlcRecipe {
             m.put(p + "on", l.on ? "on" : "off");
             m.put(p + "nib", l.nib);
             m.put(p + "pick", l.pick);
+            if ("grow".equals(l.type)) {
+                m.put(p + "form", l.form);
+                m.put(p + "toward", l.toward);
+            }
+            if ("cells".equals(l.type)) {
+                m.put(p + "pattern", l.pattern);
+                m.put(p + "cellstyle", l.cellStyle);
+            }
+            if ("contours".equals(l.type)) {
+                m.put(p + "field", l.field);
+            }
+            if ("emit".equals(l.type)) {
+                m.put(p + "emiton", l.emitOn);
+                m.put(p + "particle", l.particle);
+                m.put(p + "aim", l.aim);
+            }
             for (String k : keysFor(l.type)) {
                 m.put(p + k, num(get(p + k)));
             }
@@ -670,6 +866,146 @@ public final class AlcRecipe {
         }
     }
 
+    /** life.start, life.listen or life.hold from text (unknown words: at once, both, off) */
+    private void lifeChoice(String key, String value) {
+        String v = value.trim().toLowerCase(Locale.ROOT);
+        if (key.equals("life.start")) {
+            lifeStart = indexOf(LIFE_STARTS, v) >= 0 ? v : "now";
+        } else if (key.equals("life.listen")) {
+            lifeListen = indexOf(LIFE_LISTENS, v) >= 0 ? v : "both";
+        } else if (key.equals("life.ageclock")) {
+            ageClock = indexOf(AGE_CLOCKS, v) >= 0 ? v : "off";
+        } else if (key.equals("life.agepath")) {
+            agePath = indexOf(AGE_PATHS, v) >= 0 ? v : "straight";
+        } else if (key.equals("life.ghostpitch")) {
+            ghostPitch = !("off".equals(v) || "false".equals(v) || "0".equals(v));
+        } else {
+            lifeHold = "on".equals(v) || "true".equals(v) || "1".equals(v);
+        }
+    }
+
+    /** a grow layer is on: branches are planned out of the strokes and grown */
+    public static boolean grows(AlcRecipe r) {
+        return hasLayer(r, "grow");
+    }
+
+    /** a cells layer is on: the strokes are cut into cells */
+    public static boolean celled(AlcRecipe r) {
+        return hasLayer(r, "cells");
+    }
+
+    /** a contours layer is on: lines are traced over the strokes */
+    public static boolean contoured(AlcRecipe r) {
+        return hasLayer(r, "contours");
+    }
+
+    /** an emit layer is on: particles are thrown off the strokes */
+    public static boolean emits(AlcRecipe r) {
+        return hasLayer(r, "emit");
+    }
+
+    /** a layer of this type is on */
+    public static boolean hasLayer(AlcRecipe r, String type) {
+        for (Layer l : r.layers) {
+            if (l.on && type.equals(l.type)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Wear is on: the strokes crumble and fade away over Wear life bars */
+    public static boolean wears(AlcRecipe r) {
+        return r.get("life.wear") > 0 || !r.wiresFor("life.wear").isEmpty();
+    }
+
+    /** Ghosts are on: two coloured copies of each shape pull apart with the music */
+    public static boolean ghosts(AlcRecipe r) {
+        return r.get("life.split") > 0 || !r.wiresFor("life.split").isEmpty();
+    }
+
+    /** Age colour is on: strokes move to their end colour as newer ones arrive */
+    public static boolean ages(AlcRecipe r) {
+        return trailCount(r.get("life.trail")) > 0 || !r.wiresFor("life.trail").isEmpty();
+    }
+
+    /** Trail as it is used: 0 (off) or 3..60 */
+    public static int trailCount(float v) {
+        int k = Math.round(v);
+        return k <= 0 ? 0 : Math.max(TRAIL_MIN, Math.min(TRAIL_MAX, k));
+    }
+
+    /** how far along to its end colour a stroke this old is, 0..1 */
+    public static float ageMix(float age, int trail) {
+        return trail <= 1 ? 1f : Math.max(0f, Math.min(1f, age / (trail - 1)));
+    }
+
+    /** Breathe is on: the strokes swell, jump, turn or flicker with the music */
+    public static boolean breathes(AlcRecipe r) {
+        for (String k : new String[]{"life.swell", "life.kick", "life.wobble", "life.flicker"}) {
+            if (r.get(k) > 0 || !r.wiresFor(k).isEmpty()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Hush is on: the strokes grey, dim or hold when the music thins */
+    public static boolean hushes(AlcRecipe r) {
+        if (r.lifeHold || r.get("life.grey") > 0 || r.get("life.dim") > 0) {
+            return true;
+        }
+        return !r.wiresFor("life.grey").isEmpty() || !r.wiresFor("life.dim").isEmpty();
+    }
+
+    /** the file says nothing of Life unless something about it is set */
+    private boolean hasLifeLines() {
+        if (!"now".equals(lifeStart) || !"both".equals(lifeListen) || lifeHold || !"off".equals(ageClock) || !"straight".equals(agePath) || !ghostPitch) {
+            return true;
+        }
+        for (String k : LIFE_KEYS) {
+            if (path.containsKey("life." + k)) {
+                return true;
+            }
+        }
+        for (Wire w : wires) {
+            if (w.target.startsWith("life.")) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Keep as it is used: 0 (off) or 3..24 */
+    public static int keepCount(float v) {
+        int k = Math.round(v);
+        return k <= 0 ? 0 : Math.max(KEEP_MIN, Math.min(KEEP_MAX, k));
+    }
+
+    /** the file says nothing of the path shapers unless one is set */
+    private boolean hasShaperLines() {
+        if (!"free".equals(route) || !"off".equals(copyKind)) {
+            return true;
+        }
+        for (String k : SHAPER_KEYS) {
+            if (path.containsKey(k)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** how many copies of the stroke the brush draws besides it (0 with no copy kind) */
+    public static int copies(AlcRecipe r) {
+        return "off".equals(r.copyKind) ? 0 : Math.round(Math.max(0, Math.min(AlcCopies.MAX, r.get("path.copies"))));
+    }
+
+    /** a path shaper moves with the music: the stroke is laid out again every frame it plays */
+    public static boolean livePath(AlcRecipe r) {
+        return r.get("path.scope") > 0 || r.get("path.comb") > 0 || r.get("path.glitch") > 0
+                || !r.wiresFor("path.scope").isEmpty() || !r.wiresFor("path.comb").isEmpty() || !r.wiresFor("path.glitch").isEmpty();
+    }
+
     /** the file says nothing of Flow unless something about it is set (older brushes read and write as before) */
     private boolean hasFlowLines() {
         if (!"off".equals(flowSource) || !"edge".equals(walls) || !"start".equals(pin)) {
@@ -690,6 +1026,14 @@ public final class AlcRecipe {
         r.flowSource = flowSource;
         r.walls = walls;
         r.pin = pin;
+        r.route = route;
+        r.copyKind = copyKind;
+        r.lifeStart = lifeStart;
+        r.lifeListen = lifeListen;
+        r.lifeHold = lifeHold;
+        r.ageClock = ageClock;
+        r.agePath = agePath;
+        r.ghostPitch = ghostPitch;
         r.layers = new Layer[layers.length];
         for (int i = 0; i < layers.length; i++) {
             r.layers[i] = layers[i].copy();
@@ -709,7 +1053,7 @@ public final class AlcRecipe {
 
     /** The layer a key belongs to (L1 = 0), -1 for the path, -2 if neither */
     static int layerOf(String key) {
-        if (key.startsWith("path.") || key.startsWith("flow.")) {
+        if (key.startsWith("path.") || key.startsWith("flow.") || key.startsWith("life.")) {
             return -1;
         }
         if (key.length() > 3 && key.charAt(0) == 'L' && key.charAt(2) == '.' && Character.isDigit(key.charAt(1))) {
@@ -721,7 +1065,8 @@ public final class AlcRecipe {
     /** Is this a setting of this recipe (path.x, or Ln.x with an existing layer)? */
     public boolean has(String key) {
         int l = layerOf(key);
-        return range(key) != null && (l == -1 ? indexOf(key.startsWith("flow.") ? FLOW_KEYS : PATH_KEYS, base(key)) >= 0
+        return range(key) != null && (l == -1 ? (key.startsWith("flow.") ? indexOf(FLOW_KEYS, base(key)) >= 0 : key.startsWith("life.") ? indexOf(LIFE_KEYS, base(key)) >= 0
+                : indexOf(PATH_KEYS, base(key)) >= 0 || indexOf(SHAPER_KEYS, base(key)) >= 0)
                 : l >= 0 && l < layers.length);
     }
 
@@ -909,6 +1254,14 @@ public final class AlcRecipe {
         l.shading = old.shading;
         l.nib = old.nib;
         l.pick = old.pick;
+        l.form = old.form;
+        l.toward = old.toward;
+        l.pattern = old.pattern;
+        l.cellStyle = old.cellStyle;
+        l.field = old.field;
+        l.emitOn = old.emitOn;
+        l.particle = old.particle;
+        l.aim = old.aim;
         l.on = old.on;
         for (Map.Entry<String, Float> e : old.values.entrySet()) {
             if (indexOf(keysFor(type), e.getKey()) >= 0) {
@@ -931,12 +1284,30 @@ public final class AlcRecipe {
         for (String k : PATH_KEYS) {
             b.append("path.").append(k).append(" = ").append(num(get("path." + k))).append('\n');
         }
+        if (hasShaperLines()) {
+            b.append("path.route = ").append(route).append('\n');
+            b.append("path.copykind = ").append(copyKind).append('\n');
+            for (String k : SHAPER_KEYS) {
+                b.append("path.").append(k).append(" = ").append(num(get("path." + k))).append('\n');
+            }
+        }
         if (hasFlowLines()) {
             b.append("flow.source = ").append(flowSource).append('\n');
             b.append("flow.walls = ").append(walls).append('\n');
             b.append("flow.pin = ").append(pin).append('\n');
             for (String k : FLOW_KEYS) {
                 b.append("flow.").append(k).append(" = ").append(num(get("flow." + k))).append('\n');
+            }
+        }
+        if (hasLifeLines()) {
+            b.append("life.start = ").append(lifeStart).append('\n');
+            b.append("life.listen = ").append(lifeListen).append('\n');
+            b.append("life.hold = ").append(lifeHold ? "on" : "off").append('\n');
+            b.append("life.ageclock = ").append(ageClock).append('\n');
+            b.append("life.agepath = ").append(agePath).append('\n');
+            b.append("life.ghostpitch = ").append(ghostPitch ? "on" : "off").append('\n');
+            for (String k : LIFE_KEYS) {
+                b.append("life.").append(k).append(" = ").append(num(get("life." + k))).append('\n');
             }
         }
         for (int i = 0; i < layers.length; i++) {
@@ -947,11 +1318,27 @@ public final class AlcRecipe {
                 b.append(p).append("on = off\n");
             }
             b.append(p).append("colour = ").append(l.colour).append('\n');
-            if ("stamps".equals(l.type)) {
+            if ("stamps".equals(l.type) || "emit".equals(l.type) && "stamps".equals(l.particle)) {
                 b.append(p).append("shape = ").append(l.shape).append('\n');
             }
             if ("shape".equals(l.type)) {
                 b.append(p).append("style = ").append(l.style).append('\n');
+            }
+            if ("grow".equals(l.type)) {
+                b.append(p).append("form = ").append(l.form).append('\n');
+                b.append(p).append("toward = ").append(l.toward).append('\n');
+            }
+            if ("cells".equals(l.type)) {
+                b.append(p).append("pattern = ").append(l.pattern).append('\n');
+                b.append(p).append("cellstyle = ").append(l.cellStyle).append('\n');
+            }
+            if ("contours".equals(l.type)) {
+                b.append(p).append("field = ").append(l.field).append('\n');
+            }
+            if ("emit".equals(l.type)) {
+                b.append(p).append("emiton = ").append(l.emitOn).append('\n');
+                b.append(p).append("particle = ").append(l.particle).append('\n');
+                b.append(p).append("aim = ").append(l.aim).append('\n');
             }
             if ("dots".equals(l.type) && l.nib.length() > 0) {
                 b.append(p).append("nib = ").append(l.nib).append('\n');
@@ -976,7 +1363,7 @@ public final class AlcRecipe {
                 // newer settings at their default are left out, so older recipes read the same
                 if (("stretch".equals(k) && v == 1) || (("rough".equals(k) || "movex".equals(k) || "movey".equals(k) || "grainx".equals(k) || "grainy".equals(k) || "gradstart".equals(k)) && v == 0)
                         || (("grain".equals(k) || "strength".equals(k) || "follow".equals(k)) && v == 100)
-                        || (("travel".equals(k) || "pulse".equals(k) || "reach".equals(k)) && v == 0) || ("depth".equals(k) && "flat".equals(l.shading))) {
+                        || (("travel".equals(k) || "pulse".equals(k) || "reach".equals(k) || "fray".equals(k)) && v == 0) || ("depth".equals(k) && "flat".equals(l.shading))) {
                     continue;
                 }
                 b.append(p).append(k).append(" = ").append(num(v)).append('\n');
@@ -1034,6 +1421,30 @@ public final class AlcRecipe {
         } else if (l >= 0 && l < r.layers.length && key.endsWith(".nib")) {
             String t = value.trim();
             r.layers[l].nib = AlcNib.valid(t) ? t : "";
+        } else if (l >= 0 && l < r.layers.length && key.endsWith(".pattern")) {
+            String f = value.trim().toLowerCase(Locale.ROOT);
+            r.layers[l].pattern = indexOf(AlcCells.PATTERNS, f) >= 0 ? f : "voronoi";
+        } else if (l >= 0 && l < r.layers.length && key.endsWith(".emiton")) {
+            String f = value.trim().toLowerCase(Locale.ROOT);
+            r.layers[l].emitOn = indexOf(AlcEmit.TRIGGERS, f) >= 0 ? f : "kick";
+        } else if (l >= 0 && l < r.layers.length && key.endsWith(".particle")) {
+            String f = value.trim().toLowerCase(Locale.ROOT);
+            r.layers[l].particle = indexOf(AlcEmit.PARTICLES, f) >= 0 ? f : "dots";
+        } else if (l >= 0 && l < r.layers.length && key.endsWith(".aim")) {
+            String f = value.trim().toLowerCase(Locale.ROOT);
+            r.layers[l].aim = indexOf(AlcEmit.AIMS, f) >= 0 ? f : "out";
+        } else if (l >= 0 && l < r.layers.length && key.endsWith(".field")) {
+            String f = value.trim().toLowerCase(Locale.ROOT);
+            r.layers[l].field = indexOf(AlcContours.FIELDS, f) >= 0 ? f : "lines";
+        } else if (l >= 0 && l < r.layers.length && key.endsWith(".cellstyle")) {
+            String f = value.trim().toLowerCase(Locale.ROOT);
+            r.layers[l].cellStyle = indexOf(AlcCells.STYLES, f) >= 0 ? f : "fill";
+        } else if (l >= 0 && l < r.layers.length && key.endsWith(".form")) {
+            String f = value.trim().toLowerCase(Locale.ROOT);
+            r.layers[l].form = indexOf(AlcGrow.FORMS, f) >= 0 ? f : "roots";
+        } else if (l >= 0 && l < r.layers.length && key.endsWith(".toward")) {
+            String t = value.trim().toLowerCase(Locale.ROOT);
+            r.layers[l].toward = indexOf(AlcGrow.TOWARDS, t) >= 0 ? t : "out";
         } else if (l >= 0 && l < r.layers.length && key.endsWith(".pick")) {
             String pk = value.trim().toLowerCase(Locale.ROOT);
             r.layers[l].pick = indexOf(AlcNib.PICKS, pk) >= 0 ? pk : "order";
@@ -1082,6 +1493,15 @@ public final class AlcRecipe {
                 r.fill = indexOf(FILLS, f) >= 0 ? f : "";
             } else if (key.equals("flow.source") || key.equals("flow.walls") || key.equals("flow.pin")) {
                 r.flowChoice(key, value);
+            } else if (key.equals("path.route")) {
+                String v = value.trim().toLowerCase(Locale.ROOT);
+                r.route = indexOf(AlcPathShape.ROUTES, v) >= 0 ? v : "free";
+            } else if (key.equals("path.copykind")) {
+                String v = value.trim().toLowerCase(Locale.ROOT);
+                r.copyKind = indexOf(AlcCopies.KINDS, v) >= 0 ? v : "off";
+            } else if (key.equals("life.start") || key.equals("life.listen") || key.equals("life.hold")
+                    || key.equals("life.ageclock") || key.equals("life.agepath") || key.equals("life.ghostpitch")) {
+                r.lifeChoice(key, value);
             } else if (key.equals("layer")) {
                 if (layers.size() < MAX_LAYERS) {
                     layers.add(new Layer(value.toLowerCase(Locale.ROOT)));

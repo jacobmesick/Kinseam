@@ -1101,6 +1101,7 @@ public final class AlcBrushLabWindow extends JDialog {
             items.clear();
             items.addElement("Path");
             items.addElement(flowLabel());
+            items.addElement(lifeLabel());
             // like a layers panel: the top row is drawn last, over the others (Layer 1 is at the bottom)
             for (int r = FIRST_LAYER_ROW; r < FIRST_LAYER_ROW + w.layers.length; r++) {
                 items.addElement(layerLabel(layerAt(r)));
@@ -1115,8 +1116,44 @@ public final class AlcBrushLabWindow extends JDialog {
     }
 
     /** the list row of a layer: the top row (1, under Path) is the last layer, drawn over the others */
-    /** the list: Path, Flow, then the layers (top row drawn last) */
-    private static final int FLOW_ROW = 1, FIRST_LAYER_ROW = 2;
+    /** the list: Path, Flow, Life, then the layers (top row drawn last) */
+    private static final int FLOW_ROW = 1, LIFE_ROW = 2, FIRST_LAYER_ROW = 3;
+
+    /** Life's row: what happens to the strokes over time */
+    private String lifeLabel() {
+        return lifeLabel(w);
+    }
+
+    static String lifeLabel(AlcRecipe w) {
+        int k = AlcRecipe.keepCount(w.get("life.keep"));
+        List<String> on = new ArrayList<String>();
+        if (k > 0 || !w.wiresFor("life.keep").isEmpty()) {
+            on.add("Keep " + (k == 0 ? "wired" : String.valueOf(k)));
+        }
+        if (AlcRecipe.hushes(w)) {
+            on.add("Hush");
+        }
+        if (AlcRecipe.breathes(w)) {
+            on.add("Breathe");
+        }
+        if (AlcRecipe.ages(w)) {
+            on.add("Age colour");
+        }
+        if (AlcRecipe.ghosts(w)) {
+            on.add("Ghosts");
+        }
+        if (AlcRecipe.wears(w)) {
+            on.add("Wear");
+        }
+        if (on.isEmpty()) {
+            return "Life: Off";
+        }
+        StringBuilder b = new StringBuilder("Life: ");
+        for (int i = 0; i < on.size(); i++) {
+            b.append(i == 0 ? "" : ", ").append(on.get(i));
+        }
+        return b.toString();
+    }
 
     private int rowOf(int layer) {
         return w.layers.length - layer + FIRST_LAYER_ROW - 1;
@@ -1213,6 +1250,15 @@ public final class AlcBrushLabWindow extends JDialog {
             quiet = true;
             try {
                 items.set(FLOW_ROW, flowLabel());
+            } finally {
+                quiet = q;
+            }
+        }
+        if (!lifeLabel().equals(items.get(LIFE_ROW))) {
+            boolean q = quiet;
+            quiet = true;
+            try {
+                items.set(LIFE_ROW, lifeLabel());
             } finally {
                 quiet = q;
             }
@@ -1456,8 +1502,43 @@ public final class AlcBrushLabWindow extends JDialog {
             for (String k : AlcRecipe.PATH_KEYS) {
                 setting("path." + k);
             }
+            final JComboBox routeBox = new JComboBox(AlcPathShape.ROUTES);
+            routeBox.setSelectedItem(w.route);
+            routeBox.setToolTipText("free: the path as you draw it. 45 and 90: straight runs at 45 or 90 degrees, like circuit traces "
+                    + "(with Grid, on a grid)");
+            routeBox.addActionListener(new ActionListener() {
+
+                public void actionPerformed(ActionEvent e) {
+                    w.route = (String) routeBox.getSelectedItem();
+                    changed();
+                }
+            });
+            labelled("Route", routeBox);
+            final JComboBox copyBox = new JComboBox(AlcCopies.KINDS);
+            copyBox.setSelectedItem(w.copyKind);
+            copyBox.setToolTipText("Copies of the whole stroke. mirror: across the canvas middle (1 to 3 ways). kaleido: turned round "
+                    + "the canvas centre. spin: round the stroke's own centre, turning (Turn, Kick turn). row: stepping on (Row step, angle, scale)");
+            copyBox.addActionListener(new ActionListener() {
+
+                public void actionPerformed(ActionEvent e) {
+                    w.copyKind = (String) copyBox.getSelectedItem();
+                    changed();
+                    fillItems(0);   // the Path row: show the copy kind's own settings
+                }
+            });
+            labelled("Copy kind", copyBox);
+            for (String k : AlcRecipe.SHAPER_KEYS) {
+                boolean spinKey = k.equals("turn") || k.equals("kickturn"), rowKey = k.startsWith("row");
+                if (k.equals("copies") && "off".equals(w.copyKind) || spinKey && !"spin".equals(w.copyKind) || rowKey && !"row".equals(w.copyKind)
+                        || k.equals("inch") && w.get("path.crawl") <= 0 && w.wiresFor("path.crawl").isEmpty()) {
+                    continue;   // only the settings the copies (and Crawl) use
+                }
+                setting("path." + k);
+            }
         } else if (sel == FLOW_ROW) {
             showFlow();
+        } else if (sel == LIFE_ROW) {
+            showLife();
         } else {
             final int li = selLayer;
             final AlcRecipe.Layer l = w.layers[li];
@@ -1466,7 +1547,8 @@ public final class AlcBrushLabWindow extends JDialog {
             typeBox.setEnabled(variation.length() == 0);   // a variation keeps the base's layers
             typeBox.setSelectedItem(l.type);
             typeBox.setToolTipText("Ribbon: a filled band. Lines: 1-8 lines side by side. Dots: dots along the stroke. Stamps: a shape repeated along it. "
-                    + "Shape: the stroke's own outline, closed and filled");
+                    + "Shape: the stroke's own outline, closed and filled. Grow: branches grown out of the stroke. "
+                    + "Cells: the stroke's band cut into cells. Contours: lines traced over it. Emit: particles thrown off it");
             typeBox.addActionListener(new ActionListener() {
 
                 public void actionPerformed(ActionEvent e) {
@@ -1634,7 +1716,7 @@ public final class AlcBrushLabWindow extends JDialog {
                     labelled("Pick", pickBox);
                 }
             }
-            if ("stamps".equals(l.type)) {
+            if ("stamps".equals(l.type) || "emit".equals(l.type) && "stamps".equals(l.particle)) {
                 List<String> ss = new ArrayList<String>(java.util.Arrays.asList(AlcRecipe.STAMPS));
                 for (String f : AlcStamps.files()) {
                     ss.add("file:" + f);
@@ -1667,6 +1749,113 @@ public final class AlcBrushLabWindow extends JDialog {
                     }
                 });
                 labelled("Style", styleBox);
+            }
+            if ("grow".equals(l.type)) {
+                final JComboBox formBox = new JComboBox(AlcGrow.FORMS);
+                formBox.setSelectedItem(l.form);
+                formBox.setToolTipText("How the branches grow. needles: straight, on a 60-degree lattice, like frost. roots: they wander, "
+                        + "pulled towards Toward. threads: fine and branching; with Seek they find other strokes and join them. "
+                        + "bolts: jagged forks, like lightning. traces: runs at 0, 45 and 90 degrees with pads, like a circuit. "
+                        + "cracks: a jagged seam along the stroke with side cracks");
+                formBox.addActionListener(new ActionListener() {
+
+                    public void actionPerformed(ActionEvent e) {
+                        l.form = (String) formBox.getSelectedItem();
+                        changed();
+                    }
+                });
+                labelled("Form", formBox);
+                final JComboBox towardBox = new JComboBox(AlcGrow.TOWARDS);
+                towardBox.setSelectedItem(l.toward);
+                towardBox.setToolTipText("Which way the branches head: out from either side of the stroke, down, up, along it, or anywhere");
+                towardBox.addActionListener(new ActionListener() {
+
+                    public void actionPerformed(ActionEvent e) {
+                        l.toward = (String) towardBox.getSelectedItem();
+                        changed();
+                    }
+                });
+                labelled("Toward", towardBox);
+            }
+            if ("cells".equals(l.type)) {
+                final JComboBox patBox = new JComboBox(AlcCells.PATTERNS);
+                patBox.setSelectedItem(l.pattern);
+                patBox.setToolTipText("How the cells are cut. voronoi: random cells, like shards of glass or cells under a microscope. "
+                        + "The others are regular tilings: triangles, squares, hexagons, diamonds, bricks, basketweave, herringbone, "
+                        + "octagons (with squares), trihex (hexagons with triangles), snub (squares with triangles), cairo, kites");
+                patBox.addActionListener(new ActionListener() {
+
+                    public void actionPerformed(ActionEvent e) {
+                        l.pattern = (String) patBox.getSelectedItem();
+                        changed();
+                    }
+                });
+                labelled("Pattern", patBox);
+                final JComboBox asBox = new JComboBox(AlcCells.STYLES);
+                asBox.setSelectedItem(l.cellStyle);
+                asBox.setToolTipText("fill: solid cells. mesh: only their edges, Width wide. "
+                        + "strings: the edges as strings that vibrate with the music (Wobble), a point at each corner");
+                asBox.addActionListener(new ActionListener() {
+
+                    public void actionPerformed(ActionEvent e) {
+                        l.cellStyle = (String) asBox.getSelectedItem();
+                        changed();
+                    }
+                });
+                labelled("Cells as", asBox);
+            }
+            if ("emit".equals(l.type)) {
+                final JComboBox onBox = new JComboBox(AlcEmit.TRIGGERS);
+                onBox.setSelectedItem(l.emitOn);
+                onBox.setToolTipText("What throws the particles: a kick, a snare, the hi-hats, any of them (beat), the pen while you draw, "
+                        + "or steadily (more when the music is loud)");
+                onBox.addActionListener(new ActionListener() {
+
+                    public void actionPerformed(ActionEvent e) {
+                        l.emitOn = (String) onBox.getSelectedItem();
+                        changed();
+                        fillItems(rowOf(li));
+                    }
+                });
+                labelled("Emit on", onBox);
+                final JComboBox partBox = new JComboBox(AlcEmit.PARTICLES);
+                partBox.setSelectedItem(l.particle);
+                partBox.setToolTipText("What they are: dots, sparks (streaks along their flight), stamps (the Shape) or puffs (soft clouds that overlap into smoke)");
+                partBox.addActionListener(new ActionListener() {
+
+                    public void actionPerformed(ActionEvent e) {
+                        l.particle = (String) partBox.getSelectedItem();
+                        changed();
+                        fillItems(rowOf(li));
+                    }
+                });
+                labelled("Particles", partBox);
+                final JComboBox aimBox = new JComboBox(AlcEmit.AIMS);
+                aimBox.setSelectedItem(l.aim);
+                aimBox.setToolTipText("Where they head: out from the stroke (both sides), up, down, along the way you drew, or any way");
+                aimBox.addActionListener(new ActionListener() {
+
+                    public void actionPerformed(ActionEvent e) {
+                        l.aim = (String) aimBox.getSelectedItem();
+                        changed();
+                    }
+                });
+                labelled("Aim", aimBox);
+            }
+            if ("contours".equals(l.type)) {
+                final JComboBox fieldBox = new JComboBox(AlcContours.FIELDS);
+                fieldBox.setSelectedItem(l.field);
+                fieldBox.setToolTipText("What the lines trace. lines: straight lines across the band, at Angle. rings: rings round the stroke's middle. "
+                        + "follow: lines that follow the stroke. ridge: a hill along the stroke (or in a loop) drawn like a survey map. "
+                        + "Moire lays a second, turned set on top");
+                fieldBox.addActionListener(new ActionListener() {
+
+                    public void actionPerformed(ActionEvent e) {
+                        l.field = (String) fieldBox.getSelectedItem();
+                        changed();
+                    }
+                });
+                labelled("Field", fieldBox);
             }
             final String none = "(none)";
             List<String> ts = new ArrayList<String>();
@@ -1739,6 +1928,23 @@ public final class AlcBrushLabWindow extends JDialog {
                 labelled("", new JLabel("<html><small>Shading shows with Draw with: Graphics card</small></html>"));
             }
             for (String k : AlcRecipe.keysFor(l.type)) {
+                if ("seek".equals(k) && !"threads".equals(l.form)) {
+                    continue;   // only Threads seek other strokes
+                }
+                if ("cells".equals(l.type) && ("focus".equals(k) && !"voronoi".equals(l.pattern)
+                        || "width".equals(k) && "fill".equals(l.cellStyle) || "angle".equals(k) && "voronoi".equals(l.pattern))) {
+                    continue;   // Focus only for voronoi, Width only for lines, Angle only for tilings
+                }
+                if ("contours".equals(l.type) && "angle".equals(k) && !"lines".equals(l.field)) {
+                    continue;   // only straight lines have an angle
+                }
+                if ("emit".equals(l.type)) {
+                    boolean flowing = "drawing".equals(l.emitOn) || "steady".equals(l.emitOn);
+                    if ("rate".equals(k) && !flowing || "amount".equals(k) && flowing || "stretch".equals(k) && !"sparks".equals(l.particle)
+                            || "spin".equals(k) && !"stamps".equals(l.particle)) {
+                        continue;   // Rate for a flow, Amount for hits, Stretch for sparks, Spin for stamps
+                    }
+                }
                 if ("depth".equals(k) && "flat".equals(l.shading)) {
                     continue;   // only for Metal and Glass
                 }
@@ -1785,6 +1991,186 @@ public final class AlcBrushLabWindow extends JDialog {
             return "palette strip";
         }
         return rule;
+    }
+
+    private static final String[] START_NAMES = {"At once", "On the beat", "On the bar"};
+    /** Keep's note: what it keeps, and a warning past KEEP_HEAVY */
+    private JLabel lifeNote;
+
+    /** Life (Over time): Keep - the brush keeps its last strokes, one more dissolves its oldest (AlcStrokeKeep) */
+    private void showLife() {
+        heading("Life: what happens to this brush's strokes over time");
+        setting("life.keep");
+        lifeNote = new JLabel();
+        labelled("", lifeNote);
+        final JSlider ks = sliders.get("life.keep");
+        if (ks != null) {
+            ks.addChangeListener(new ChangeListener() {
+
+                public void stateChanged(ChangeEvent e) {
+                    // after the slider's own listener has set the value
+                    javax.swing.SwingUtilities.invokeLater(new Runnable() {
+
+                        public void run() {
+                            updateLifeNote();
+                        }
+                    });
+                }
+            });
+        }
+        setting("life.dissolve");
+        final JComboBox start = new JComboBox(START_NAMES);
+        start.setSelectedIndex(Math.max(0, AlcRecipe.indexOf(AlcRecipe.LIFE_STARTS, w.lifeStart)));
+        start.setToolTipText("When a stroke over Keep starts to dissolve: at once, or on the next beat or bar, "
+                + "so the canvas lets go in time with the music");
+        start.addActionListener(new ActionListener() {
+
+            public void actionPerformed(ActionEvent e) {
+                if (quiet) {
+                    return;
+                }
+                w.lifeStart = AlcRecipe.LIFE_STARTS[Math.max(0, start.getSelectedIndex())];
+                changed();
+            }
+        });
+        labelled("Start", start);
+        updateLifeNote();
+
+        heading("Hush: this brush's strokes grey and dim when the music thins");
+        setting("life.grey");
+        setting("life.dim");
+        final JComboBox listen = new JComboBox(LISTEN_NAMES);
+        listen.setSelectedIndex(Math.max(0, AlcRecipe.indexOf(AlcRecipe.LIFE_LISTENS, w.lifeListen)));
+        listen.setToolTipText("Quiet parts: when the music gets quieter than it has been lately. "
+                + "Breakdowns: when the drop detector finds a breakdown. Both: either");
+        listen.addActionListener(new ActionListener() {
+
+            public void actionPerformed(ActionEvent e) {
+                if (quiet) {
+                    return;
+                }
+                w.lifeListen = AlcRecipe.LIFE_LISTENS[Math.max(0, listen.getSelectedIndex())];
+                changed();
+            }
+        });
+        labelled("Listen", listen);
+        setting("life.when");
+        setting("life.ease");
+        final JCheckBox hold = new JCheckBox("Hold still while hushed");
+        hold.setSelected(w.lifeHold);
+        hold.setToolTipText("While the music is hushed, this brush's strokes stop moving with their Live wires and Flow, "
+                + "and pick up again when it comes back. Only this brush: the rest of the canvas keeps moving");
+        hold.addActionListener(new ActionListener() {
+
+            public void actionPerformed(ActionEvent e) {
+                if (quiet) {
+                    return;
+                }
+                w.lifeHold = hold.isSelected();
+                changed();
+            }
+        });
+        labelled("Hold", hold);
+
+        heading("Breathe: this brush's strokes pulse with the music, each round its own centre");
+        setting("life.swell");
+        setting("life.kick");
+        setting("life.wobble");
+        setting("life.flicker");
+        setting("life.stagger");
+
+        heading("Age colour: older strokes move to their end colour as newer ones arrive");
+        setting("life.trail");
+        setting("life.agefade");
+        final JComboBox path = new JComboBox(new String[]{"Straight across", "Round the colour wheel"});
+        path.setSelectedIndex(Math.max(0, AlcRecipe.indexOf(AlcRecipe.AGE_PATHS, w.agePath)));
+        path.setToolTipText("How the colour travels from the one drawn to the end colour (the Secondary colour at the time): "
+                + "straight across, or forward round the colour wheel - red, yellow, green, blue");
+        path.addActionListener(new ActionListener() {
+
+            public void actionPerformed(ActionEvent e) {
+                if (quiet) {
+                    return;
+                }
+                w.agePath = AlcRecipe.AGE_PATHS[Math.max(0, path.getSelectedIndex())];
+                changed();
+            }
+        });
+        labelled("Age path", path);
+        final JComboBox clock = new JComboBox(new String[]{"Only when you draw", "Also every beat", "Also every bar"});
+        clock.setSelectedIndex(Math.max(0, AlcRecipe.indexOf(AlcRecipe.AGE_CLOCKS, w.ageClock)));
+        clock.setToolTipText("Strokes age a step each time you draw another with this brush; with a beat or bar they also age "
+                + "a step on every beat or bar, so the colours drift with the music while you aren't drawing");
+        clock.addActionListener(new ActionListener() {
+
+            public void actionPerformed(ActionEvent e) {
+                if (quiet) {
+                    return;
+                }
+                w.ageClock = AlcRecipe.AGE_CLOCKS[Math.max(0, clock.getSelectedIndex())];
+                changed();
+            }
+        });
+        labelled("Age clock", clock);
+
+        heading("Ghosts: two coloured copies of each shape pull apart with the music");
+        setting("life.split");
+        setting("life.snap");
+        setting("life.turn");
+        setting("life.fringe");
+        final JCheckBox pitch = new JCheckBox("Colours follow the pitch");
+        pitch.setSelected(w.ghostPitch);
+        pitch.setToolTipText("The copies take the hue of the music's pitch and its opposite. Off: red and cyan");
+        pitch.addActionListener(new ActionListener() {
+
+            public void actionPerformed(ActionEvent e) {
+                if (quiet) {
+                    return;
+                }
+                w.ghostPitch = pitch.isSelected();
+                changed();
+            }
+        });
+        labelled("Ghost pitch", pitch);
+
+        heading("Wear: this brush's strokes crumble, thin and fade away over some bars");
+        setting("life.wear");
+        setting("life.crumble");
+        setting("life.thin");
+        setting("life.chip");
+    }
+
+    private static final String[] LISTEN_NAMES = {"Quiet parts", "Breakdowns", "Both"};
+
+    private void updateLifeNote() {
+        if (lifeNote == null) {
+            return;
+        }
+        lifeNote.setText(lifeNote(w.get("life.keep"), !w.wiresFor("life.keep").isEmpty()));
+        lifeNote.setForeground(w.get("life.keep") > AlcRecipe.KEEP_HEAVY ? new java.awt.Color(0xB0, 0x60, 0x00) : java.awt.Color.GRAY);
+    }
+
+    /** what Keep does at this value (shown under it) */
+    static String lifeNote(float keep, boolean wired) {
+        int k = AlcRecipe.keepCount(keep);
+        if (k == 0) {
+            return wired ? "Keep is wired: each stroke's wire says how many stay (0 keeps them all)"
+                    : "Keep is off: every stroke of this brush stays. Only this brush's strokes ever count";
+        }
+        String s = "The last " + k + " strokes of this brush stay; one more dissolves the oldest. Other brushes are never touched";
+        if (Math.round(keep) < AlcRecipe.KEEP_MIN) {
+            s = "Keeps 3 (the fewest). " + s;
+        }
+        if (keep > AlcRecipe.KEEP_HEAVY) {
+            s = "<html>" + s + "<br><b>More than " + AlcRecipe.KEEP_HEAVY + " kept: overkill for most sets.</b> "
+                    + "Every kept stroke is drawn each frame, and moving ones (Live wires, Flow) are worked out each frame,<br>"
+                    + "so " + k + " of them cost up to " + k + " times one. Fine if this is the only brush on the canvas</html>";
+        }
+        return s;
+    }
+
+    String lifeNoteText() {
+        return lifeNote == null ? "" : lifeNote.getText();
     }
 
     /** Flow: after the pen lifts the stroke drifts in a flow field, then eases to a stop (AlcFlow) */
@@ -1924,7 +2310,12 @@ public final class AlcBrushLabWindow extends JDialog {
         String key = "Fill".equals(label) ? "fill" : layerPrefix.length() == 0 ? null
                 : "Colour".equals(label) ? layerPrefix + "colour" : "Gradient".equals(label) ? layerPrefix + "gradient"
                 : "Colours".equals(label) ? layerPrefix + "alts" : "Shape".equals(label) ? layerPrefix + "shape"
-                : "Style".equals(label) ? layerPrefix + "style" : "Texture".equals(label) ? layerPrefix + "texture"
+                : "Style".equals(label) ? layerPrefix + "style" : "Form".equals(label) ? layerPrefix + "form"
+                : "Toward".equals(label) ? layerPrefix + "toward"
+                : "Pattern".equals(label) ? layerPrefix + "pattern" : "Cells as".equals(label) ? layerPrefix + "cellstyle"
+                : "Field".equals(label) ? layerPrefix + "field"
+                : "Emit on".equals(label) ? layerPrefix + "emiton" : "Particles".equals(label) ? layerPrefix + "particle"
+                : "Aim".equals(label) ? layerPrefix + "aim" : "Texture".equals(label) ? layerPrefix + "texture"
                 : "Nib".equals(label) ? layerPrefix + "nib" : "Pick".equals(label) ? layerPrefix + "pick"
                 : "Shading".equals(label) ? layerPrefix + "shading" : null;
         if (key != null) {

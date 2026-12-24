@@ -63,7 +63,7 @@ public class BrushLab extends AlcModule implements AlcConstants {
         return sizeSlider;
     }
 
-    private static final String[] LENGTHS = {"jitter", "wave", "wavelength", "width", "gap", "spacing", "size", "scatter", "movex", "movey"};
+    private static final String[] LENGTHS = {"jitter", "wave", "wavelength", "width", "gap", "spacing", "size", "scatter", "movex", "movey", "length", "seek"};
 
     // ---- Settings
     private int sizePct = 100, reaction = 100;
@@ -149,6 +149,50 @@ public class BrushLab extends AlcModule implements AlcConstants {
         final Map<AlcRecipe.Wire, Float> env = new IdentityHashMap<AlcRecipe.Wire, Float>();
         final AlcShape[] shapes;
         int cost;
+        /** Breathe: each shape as the layout left it (null: the brush doesn't breathe), its line width,
+         *  the stroke's centre, and what was last shown */
+        GeneralPath[] rest;
+        float[] restWidth;
+        float bcx, bcy, bRadius, bScale = 1, bFlick = 1;
+        double bRot;
+        boolean bCentre, bFresh;
+        /** Age colour: how many strokes of its brush came after it (and beats or bars, with a Clock),
+         *  what was last shown, and whether the layout has put its own colours back since */
+        float age;
+        int ageKey = 255;
+        boolean ageFresh;
+        /** Ghosts: two coloured copies of each shape (null: the brush has none), the shape's path each was
+         *  last moved from, and the direction they pull apart in */
+        AlcShape[] ghostA, ghostB;
+        GeneralPath[] ghostFrom;
+        float gAngle, gAngleShown, gD = -1;
+        int gKey;
+        /** Wear: each shape wearing (null: the brush doesn't wear), and the stroke's age, 0 drawn .. 1 gone */
+        AlcWear[] wear;
+        double wearAge;
+        /** Grow, per layer (null: no grow layer): its planned branches, what they were planned from, its growth
+         *  clock and the clock where its plan is full grown (px), and the glow's head (px, NaN: none);
+         *  growDirty: it grew or glowed this frame and wants laying out */
+        List<AlcGrow.Branch>[] growPlan;
+        long[] growSig;
+        float[] growClock, growTotal, glowHead;
+        boolean growDirty;
+        /** Cells, per layer (null: no cells layer): its cells, what they were cut from, a kick's burst (1 .. 0),
+         *  the flip wave's head along the stroke (NaN: none) and when a hat last lit some (ms) */
+        List<AlcCells.Cell>[] cellPlan;
+        long[] cellSig;
+        float[] cellBurst, cellFlip;
+        long[] cellLit;
+        /** Contours, per layer (null: no contours layer): its field, what it was made from, the lines' phase and
+         *  where the kicks push it (line steps), the top set's own turn (radians) and a kick's stretch (1 .. 0) */
+        AlcContours.Grid[] contPlan;
+        long[] contSig;
+        float[] contPhase, contTarget, contTurn, contSnap;
+        /** Emit, per layer (null: no emit layer): its particles, flying and settled */
+        AlcEmit.Swarm[] swarms;
+        // Strands and copies: the inchworm's window, the spin's turn (and where a kick turns it to), Fray's sway clock
+        AlcCopies.Worm worm;
+        float spin, spinTo, frayT;
         /** Pulse, per layer: its source map on the fluid's grid, and what it was made from */
         float[][] pulseMap;
         long[] pulseSig;
@@ -173,6 +217,55 @@ public class BrushLab extends AlcModule implements AlcConstants {
             }
             // a fill keeps two sets: the outline's and the fill's
             shapes = new AlcShape[r.layers.length * slots * (fill == OFF ? 1 : 2)];
+            if (AlcRecipe.wears(r)) {
+                wear = new AlcWear[shapes.length];
+            }
+            if (AlcRecipe.grows(r)) {
+                int k = r.layers.length;
+                @SuppressWarnings("unchecked")
+                List<AlcGrow.Branch>[] plans = new List[k];
+                growPlan = plans;
+                growSig = new long[k];
+                growClock = new float[k];
+                growTotal = new float[k];
+                glowHead = new float[k];
+                java.util.Arrays.fill(glowHead, Float.NaN);
+            }
+            if (AlcRecipe.celled(r)) {
+                int k = r.layers.length;
+                @SuppressWarnings("unchecked")
+                List<AlcCells.Cell>[] plans = new List[k];
+                cellPlan = plans;
+                cellSig = new long[k];
+                cellBurst = new float[k];
+                cellFlip = new float[k];
+                cellLit = new long[k];
+                java.util.Arrays.fill(cellFlip, Float.NaN);
+            }
+            if (AlcRecipe.emits(r)) {
+                swarms = new AlcEmit.Swarm[r.layers.length];
+                for (int k = 0; k < swarms.length; k++) {
+                    swarms[k] = new AlcEmit.Swarm(seed * 31 + k);
+                }
+            }
+            if (AlcRecipe.contoured(r)) {
+                int k = r.layers.length;
+                contPlan = new AlcContours.Grid[k];
+                contSig = new long[k];
+                contPhase = new float[k];
+                contTarget = new float[k];
+                contTurn = new float[k];
+                contSnap = new float[k];
+            }
+            if (AlcRecipe.ghosts(r)) {
+                ghostA = new AlcShape[shapes.length];
+                ghostB = new AlcShape[shapes.length];
+                ghostFrom = new GeneralPath[shapes.length];
+            }
+            if (AlcRecipe.breathes(r)) {
+                rest = new GeneralPath[shapes.length];
+                restWidth = new float[shapes.length];
+            }
             for (AlcRecipe.Wire w : r.wires) {
                 if (!AlcLab.isPen(w.source) && (isMusic(w.source) || AlcLab.isHit(w.source)) && !w.live) {
                     inked.put(w, new float[64]);
@@ -496,6 +589,508 @@ public class BrushLab extends AlcModule implements AlcConstants {
     protected void cleared() {
         park(live);
         live.clear();
+        keeper.clear();
+        ghosted.clear();
+        ghostSet.clear();
+    }
+
+    // ---------------------------------------------------------------- Keep (Life)
+
+    /** Keep: each brush's last strokes; one more dissolves its oldest (AlcStrokeKeep) */
+    private final AlcStrokeKeep keeper = new AlcStrokeKeep();
+    private final long[] keepBeat = {Long.MAX_VALUE}, keepBar = {Long.MAX_VALUE};
+    /** what was on the canvas when a Keep stroke began (to find what affects made from it) */
+    private IdentityHashMap<AlcShape, Boolean> keepBefore;
+
+    private static boolean keeps(AlcRecipe r) {
+        return r.get("life.keep") > 0 || !r.wiresFor("life.keep").isEmpty();
+    }
+
+    /** the pen lifted on a stroke of a Keep brush: count it (Keep and Dissolve are read now, through any wires) */
+    private void kept(final Stroke s, long now) {
+        int k = AlcRecipe.keepCount(s.value("life.keep", s.n / 2, 0, 0.5f, now));
+        final IdentityHashMap<AlcShape, Boolean> before = keepBefore;
+        keepBefore = null;
+        if (k == 0) {
+            return;
+        }
+        int d = Math.round(s.value("life.dissolve", s.n / 2, 0, 0.5f, now));
+        int st = Math.max(0, AlcRecipe.indexOf(AlcRecipe.LIFE_STARTS, s.recipe.lifeStart));
+        keeper.add(s.recipe.name, k, d, st, s.shapes, null);
+        if (before == null) {
+            return;
+        }
+        // Mirror and the like may add their copies a moment later: they dissolve with it
+        javax.swing.Timer t = new javax.swing.Timer(200, new ActionListener() {
+
+            public void actionPerformed(ActionEvent ev) {
+                List<AlcShape> extra = new ArrayList<AlcShape>();
+                for (AlcShape a : AlcStrokeRecorder.onCanvas().keySet()) {
+                    if (!before.containsKey(a)) {
+                        extra.add(a);
+                    }
+                }
+                keeper.addExtra(s.shapes, extra);
+            }
+        });
+        t.setRepeats(false);
+        t.start();
+    }
+
+    // ---------------------------------------------------------------- Hush (Life)
+
+    /** one brush's hush: how hushed the music is for it, what its strokes were last tinted at, Hold */
+    private static final class HushState {
+
+        final AlcHushMeter meter = new AlcHushMeter();
+        float applied = -1;
+        boolean holding;
+        int count = -1;
+        boolean seen;
+    }
+    private final Map<String, HushState> hushes = new HashMap<String, HushState>();
+
+    /** a frame: each Hush brush hears the music (its newest stroke's settings) and decides whether to Hold */
+    private void stepHush(float dt) {
+        if (live.isEmpty()) {
+            return;
+        }
+        for (HushState h : hushes.values()) {
+            h.seen = false;
+        }
+        float level = audio.getLevel();
+        boolean br = AlcHushMeter.breakdown();
+        for (int i = live.size() - 1; i >= 0; i--) {
+            AlcRecipe r = live.get(i).recipe;
+            if (!AlcRecipe.hushes(r)) {
+                continue;
+            }
+            HushState h = hushes.get(r.name);
+            if (h == null) {
+                h = new HushState();
+                hushes.put(r.name, h);
+            } else if (h.seen) {
+                continue;
+            }
+            h.seen = true;
+            int listen = Math.max(0, AlcRecipe.indexOf(AlcRecipe.LIFE_LISTENS, r.lifeListen));
+            float v = h.meter.step(dt, level, br, listen, r.get("life.when"), r.get("life.ease"));
+            h.holding = r.lifeHold && AlcHushMeter.held(h.holding, v);
+        }
+    }
+
+    /** Hold: this stroke's brush is hushed and holds still */
+    private boolean held(Stroke s) {
+        if (s == drawing || !s.recipe.lifeHold) {
+            return false;
+        }
+        HushState h = hushes.get(s.recipe.name);
+        return h != null && h.holding;
+    }
+
+    /** after the layouts: tint the Hush brushes' strokes (all of them when the hush moved, else those laid out again) */
+    private void applyHush(List<Stroke> laid, long now) {
+        if (hushes.isEmpty()) {
+            return;
+        }
+        java.util.Set<Stroke> again = java.util.Collections.newSetFromMap(new IdentityHashMap<Stroke, Boolean>());
+        again.addAll(laid);
+        boolean redraw = false;
+        for (Map.Entry<String, HushState> e : hushes.entrySet()) {
+            HushState h = e.getValue();
+            if (!h.seen) {
+                continue;
+            }
+            float v = h.meter.get();
+            boolean moved = Math.abs(v - h.applied) >= 0.015f || v == 0 && h.applied != 0;
+            int count = 0;
+            for (Stroke s : live) {
+                if (s.recipe.name.equals(e.getKey())) {
+                    count++;
+                }
+            }
+            boolean all = moved || count != h.count;
+            if (!all && v == 0) {
+                continue;   // playing, and nothing new: as drawn
+            }
+            for (Stroke s : live) {
+                if (!s.recipe.name.equals(e.getKey()) || !all && !again.contains(s)) {
+                    continue;
+                }
+                float grey = v * hushValue(s, "life.grey", now) / 100f, dim = v * hushValue(s, "life.dim", now) / 100f;
+                for (AlcShape a : s.shapes) {
+                    if (a != null) {
+                        AlcTint.hush(a, grey, dim);
+                    }
+                }
+            }
+            if (all) {
+                h.applied = v;
+                h.count = count;
+                redraw = true;
+            }
+        }
+        if (redraw) {
+            canvas.requestRedraw();
+        }
+    }
+
+    private static float hushValue(Stroke s, String key, long now) {
+        return s.recipe.wiresFor(key).isEmpty() ? s.recipe.get(key) : s.value(key, s.n / 2, 0, 0.5f, now);
+    }
+
+    // ---------------------------------------------------------------- Breathe (Life)
+
+    /** the music, smoothed, and the breathing maths (shared with the Living Pulse affect) */
+    private final AlcBreathe breathe = new AlcBreathe();
+    private final java.util.Random flickRandom = new java.util.Random();
+
+    /** a frame: the Breathe brushes' strokes grow, jump, turn and flicker round their own centre */
+    private void stepBreathe(float dt, long now) {
+        breathe.hear(dt, audio.getBass(), audio.getLevel(), audio.getHigh(), audio.getKickCount());
+        boolean redraw = false;
+        for (Stroke s : live) {
+            if (s.rest == null || s == drawing) {
+                continue;
+            }
+            float scale = 1, flick = 1;
+            double rot = 0;
+            if (!held(s)) {
+                float phase = (s.seed & 0xffff) / 65535f, stagger = hushValue(s, "life.stagger", now);
+                scale = breathe.scale(hushValue(s, "life.swell", now), hushValue(s, "life.kick", now), stagger, phase);
+                rot = breathe.rotation(hushValue(s, "life.wobble", now), phase);
+                flick = breathe.flicker(hushValue(s, "life.flicker", now), flickRandom.nextFloat());
+            } else {
+                scale = s.bScale;   // Hold: it stays as it was when the hush came
+                rot = s.bRot;
+                flick = s.bFlick;
+            }
+            if (!s.bCentre) {
+                Rectangle2D u = null;
+                for (GeneralPath g : s.rest) {
+                    if (g != null) {
+                        Rectangle2D b = g.getBounds2D();
+                        if (u == null) {
+                            u = b;
+                        } else {
+                            u.add(b);
+                        }
+                    }
+                }
+                if (u == null) {
+                    continue;
+                }
+                s.bcx = (float) u.getCenterX();
+                s.bcy = (float) u.getCenterY();
+                s.bRadius = (float) Math.hypot(u.getWidth(), u.getHeight()) / 2;
+                s.bCentre = true;
+            }
+            // nothing a quarter of a pixel's move: it rests (a faint bass in a quiet part doesn't keep it busy)
+            float near = 0.25f / Math.max(1f, s.bRadius);
+            if (!s.bFresh && Math.abs(scale - s.bScale) < near && Math.abs(rot - s.bRot) < near && Math.abs(flick - s.bFlick) < 0.004f) {
+                continue;
+            }
+            if (Math.abs(scale - 1f) < near && Math.abs(rot) < near) {
+                scale = 1f;   // as drawn, exactly
+                rot = 0;
+            }
+            boolean still = scale == 1f && rot == 0;
+            AffineTransform t = still ? null : AlcBreathe.about(s.bcx, s.bcy, scale, rot);
+            for (int i = 0; i < s.rest.length; i++) {
+                AlcShape a = s.shapes[i];
+                GeneralPath g = s.rest[i];
+                if (a == null || g == null) {
+                    continue;
+                }
+                if (still) {
+                    a.setPath(g);
+                } else {
+                    GeneralPath gp = new GeneralPath(g);
+                    gp.transform(t);
+                    a.setPath(gp);
+                }
+                if (a.getStyle() == STYLE_STROKE && s.restWidth[i] > 0) {
+                    a.setLineWidth(s.restWidth[i] * (float) Math.sqrt(scale));
+                }
+                if (flick != s.bFlick || s.bFresh) {
+                    AlcTint.flicker(a, flick);
+                }
+            }
+            s.bScale = scale;
+            s.bRot = rot;
+            s.bFlick = flick;
+            s.bFresh = false;
+            redraw = true;
+        }
+        if (redraw) {
+            canvas.requestRedraw();
+        }
+    }
+
+    // ---------------------------------------------------------------- Wear (Life)
+
+    /** outline rebuilds a frame, so a crowd of wearing strokes doesn't stall one (as the Erode affect) */
+    private static final int WEAR_REBUILDS = 3;
+    private int wearKick = Integer.MIN_VALUE;
+
+    /** a frame: the Wear brushes' strokes age by the bar, a kick chips them, and their shapes crumble, thin and fade */
+    private void stepWear(double dtMs, long now) {
+        int k = audio.getKickCount();
+        boolean kick = wearKick != Integer.MIN_VALUE && k != wearKick;
+        wearKick = k;
+        double bar = AlcAudioClock.get().periodMs(1);
+        IdentityHashMap<AlcShape, Boolean> on = null, gone = null;
+        int rebuilds = 0;
+        boolean redraw = false;
+        for (Stroke s : live) {
+            if (s.wear == null || s == drawing || held(s)) {
+                continue;   // still being drawn, or Hush's Hold: it holds still
+            }
+            if (on == null) {
+                on = AlcStrokeRecorder.onCanvas();
+            }
+            float life = hushValue(s, "life.wear", now);
+            if (life <= 0) {
+                continue;   // a wire took it to 0: it doesn't wear just now
+            }
+            s.wearAge = AlcErodeMath.step(s.wearAge, dtMs, bar, life);
+            if (kick) {
+                s.wearAge = AlcErodeMath.chip(s.wearAge, hushValue(s, "life.chip", now));
+            }
+            if (s.wearAge >= 1) {
+                if (drawing != null) {
+                    continue;   // it leaves between strokes, so Undo stays in step
+                }
+                if (gone == null) {
+                    gone = new IdentityHashMap<AlcShape, Boolean>();
+                }
+                for (AlcShape a : s.shapes) {
+                    if (a != null) {
+                        gone.put(a, Boolean.TRUE);   // the whole stroke at once (its Ghosts follow)
+                    }
+                }
+                continue;
+            }
+            float thin = hushValue(s, "life.thin", now), crumble = hushValue(s, "life.crumble", now);
+            for (int i = 0; i < s.shapes.length; i++) {
+                AlcShape a = s.shapes[i];
+                if (a == null || !on.containsKey(a) || a.getPath() == null) {
+                    s.wear[i] = null;
+                    continue;
+                }
+                AlcWear w = s.wear[i];
+                if (w == null || w.shape != a) {
+                    w = s.wear[i] = new AlcWear(a, s.seed * 31 + i, now);
+                }
+                w.follow(now);   // the layout (a Live wire, Flow) reshaped it: wear that
+                w.age = s.wearAge;
+                float f = w.fade();
+                AlcTint.wear(a, f);
+                redraw |= f < 1f;
+                // a breathing stroke is reshaped from its rest every move: it only fades
+                if (s.rest == null && rebuilds < WEAR_REBUILDS && w.due(now)) {
+                    rebuilds++;
+                    w.build(thin, crumble);
+                    redraw = true;
+                }
+            }
+        }
+        if (gone != null) {
+            AlcLayerLimit.removeShapes(gone);
+        } else if (redraw) {
+            canvas.requestRedraw();
+        }
+    }
+
+    // ---------------------------------------------------------------- Ghosts (Life)
+
+    /** the music, smoothed, and the ghosts' maths (shared with the Chromatic Aberration affect) */
+    private final AlcGhosts ghostMaths = new AlcGhosts();
+    /** the strokes with ghosts, and every copy (not walls, not strokes of their own) */
+    private final List<Stroke> ghosted = new ArrayList<Stroke>();
+    private final IdentityHashMap<AlcShape, Boolean> ghostSet = new IdentityHashMap<AlcShape, Boolean>();
+
+    /** a frame: each Ghosts stroke's copies follow its shapes, pulled apart with the music; a gone shape takes its copies */
+    private void stepGhosts(float dt, long now) {
+        if (ghosted.isEmpty()) {
+            return;
+        }
+        ghostMaths.hear(dt, audio.getLevel(), audio.getSnareCount(), audio.getPitchConfidence(), audio.getPitchNormalized());
+        IdentityHashMap<AlcShape, Boolean> on = AlcStrokeRecorder.onCanvas();
+        IdentityHashMap<AlcShape, Boolean> gone = new IdentityHashMap<AlcShape, Boolean>();
+        boolean redraw = false;
+        for (Iterator<Stroke> it = ghosted.iterator(); it.hasNext();) {
+            Stroke s = it.next();
+            boolean any = false;
+            float d = 0, ox = 0, oy = 0, fringe = 0;
+            Color[] cs = null;
+            int key = 0;
+            boolean hold = held(s), moved = false;
+            if (!hold) {
+                s.gAngle = AlcGhosts.turn(s.gAngle, dt, hushValue(s, "life.turn", now));
+                d = ghostMaths.distance(Math.max(0, hushValue(s, "life.split", now)), Math.max(0, hushValue(s, "life.snap", now)));
+                ox = (float) Math.cos(s.gAngle) * d;
+                oy = (float) Math.sin(s.gAngle) * d;
+                fringe = Math.max(5, hushValue(s, "life.fringe", now));
+                cs = ghostMaths.colours(s.recipe.ghostPitch);
+                key = cs[0].getRGB() * 31 + Math.round(fringe);
+                // a quarter of a pixel's move or less, the same colours: the copies rest
+                moved = s.gD < 0 || Math.abs(d - s.gD) > 0.25f || Math.abs(s.gAngle - s.gAngleShown) * d > 0.25f || key != s.gKey;
+            }
+            for (int i = 0; i < s.shapes.length; i++) {
+                AlcShape src = s.shapes[i];
+                boolean there = src != null && on.containsKey(src);
+                AlcShape ga = s.ghostA[i], gb = s.ghostB[i];
+                if (!there) {
+                    // undone (the copies went with it, in its stroke), dissolved or cut: the copies go too.
+                    // The copies are kept, so a Redo that brings the shape back brings them back
+                    if (ga != null && on.containsKey(ga)) {
+                        gone.put(ga, Boolean.TRUE);
+                        any = true;
+                    }
+                    if (gb != null && on.containsKey(gb)) {
+                        gone.put(gb, Boolean.TRUE);
+                        any = true;
+                    }
+                    if (src == null && ga != null) {
+                        ghostSet.remove(ga);
+                        ghostSet.remove(gb);
+                        s.ghostA[i] = s.ghostB[i] = null;
+                    }
+                    continue;
+                }
+                any = true;
+                if (ga == null || !on.containsKey(ga) || !on.containsKey(gb)) {
+                    if (s == drawing || hold) {
+                        continue;
+                    }
+                    int idx = canvas.shapes.indexOf(src);
+                    if (idx < 0) {
+                        continue;   // not committed yet: next frame
+                    }
+                    if (ga != null) {
+                        gone.put(ga, Boolean.TRUE);   // one of a pair left: start again
+                        gone.put(gb, Boolean.TRUE);
+                        ghostSet.remove(ga);
+                        ghostSet.remove(gb);
+                    }
+                    ga = src.customClone(new GeneralPath(src.getPath()));
+                    gb = src.customClone(new GeneralPath(src.getPath()));
+                    ga.setAlpha(0);
+                    gb.setAlpha(0);
+                    canvas.addWithShape(idx, gb);
+                    canvas.addWithShape(idx, ga);   // under their shape, in its stroke
+                    s.ghostA[i] = ga;
+                    s.ghostB[i] = gb;
+                    ghostSet.put(ga, Boolean.TRUE);
+                    ghostSet.put(gb, Boolean.TRUE);
+                    s.ghostFrom[i] = null;
+                }
+                AlcShape a = s.ghostA[i], b = s.ghostB[i];
+                int alpha = hold ? -1 : AlcGhosts.alpha(src.getAlpha(), fringe);
+                if (hold || (!moved && s.ghostFrom[i] == src.getPath() && a.getAlpha() == alpha)) {
+                    continue;
+                }
+                GeneralPath from = src.getPath();
+                GeneralPath pa = new GeneralPath(from), pb = new GeneralPath(from);
+                pa.transform(AffineTransform.getTranslateInstance(ox, oy));
+                pb.transform(AffineTransform.getTranslateInstance(-ox, -oy));
+                a.setPath(pa);
+                b.setPath(pb);
+                a.setColor(cs[0]);
+                b.setColor(cs[1]);
+                a.setAlpha(alpha);
+                b.setAlpha(alpha);
+                a.setLineWidth(src.getLineWidth());
+                b.setLineWidth(src.getLineWidth());
+                if (a.getStyle() != src.getStyle()) {
+                    a.setStyle(src.getStyle());
+                    b.setStyle(src.getStyle());
+                }
+                s.ghostFrom[i] = from;
+                redraw = true;
+            }
+            if (!hold) {
+                if (moved) {
+                    s.gD = d;
+                    s.gAngleShown = s.gAngle;
+                    s.gKey = key;
+                }
+            }
+            if (!any && s != drawing && !parked.contains(s)) {
+                it.remove();   // gone for good (a Redo can't bring it back): so are its copies
+            }
+        }
+        if (!gone.isEmpty()) {
+            AlcLayerLimit.removeShapes(gone);   // keeping Undo in step
+        } else if (redraw) {
+            canvas.requestRedraw();
+        }
+    }
+
+    // ---------------------------------------------------------------- Age colour (Life)
+
+    private final long[] ageBeat = {Long.MAX_VALUE}, ageBar = {Long.MAX_VALUE};
+
+    /** a stroke of an Age brush was drawn: the brush's older strokes age a step */
+    private void aged(Stroke s) {
+        for (Stroke t : live) {
+            if (t != s && t.recipe.name.equals(s.recipe.name) && AlcRecipe.ages(t.recipe)) {
+                t.age += 1;
+            }
+        }
+    }
+
+    /** a frame: with a Clock the strokes also age on the beat or bar; then each shows its age */
+    private void stepAge(long now) {
+        AlcAudioClock clock = AlcAudioClock.get();
+        boolean beat = clock.ticked(3, ageBeat), bar = clock.ticked(1, ageBar);
+        boolean redraw = false;
+        for (Stroke s : live) {
+            AlcRecipe r = s.recipe;
+            if (s == drawing || !AlcRecipe.ages(r)) {
+                continue;
+            }
+            if ("beat".equals(r.ageClock) && beat || "bar".equals(r.ageClock) && bar) {
+                s.age += 1;
+            }
+            float mix = AlcRecipe.ageMix(s.age, AlcRecipe.trailCount(hushValue(s, "life.trail", now)));
+            if (AlcRecipe.trailCount(hushValue(s, "life.trail", now)) == 0) {
+                mix = 0;
+            }
+            float alpha = 1f - hushValue(s, "life.agefade", now) / 100f * mix;
+            int key = Math.round(mix * 255) * 256 + Math.round(alpha * 255);
+            if (key == s.ageKey && !s.ageFresh) {
+                continue;
+            }
+            boolean wheel = "wheel".equals(r.agePath);
+            for (AlcShape a : s.shapes) {
+                if (a != null) {
+                    AlcTint.age(a, mix > 0 ? s.c2 : null, mix, wheel, alpha);
+                }
+            }
+            s.ageKey = key;
+            s.ageFresh = false;
+            redraw = true;
+        }
+        if (redraw) {
+            canvas.requestRedraw();
+        }
+    }
+
+    /** a frame: strokes over their brush's Keep dissolve */
+    private void stepKeep(long now) {
+        AlcAudioClock clock = AlcAudioClock.get();
+        boolean beat = clock.ticked(3, keepBeat), bar = clock.ticked(1, keepBar);
+        if (keeper.size() == 0) {
+            return;
+        }
+        Map<AlcShape, Boolean> gone = keeper.step(now, beat, bar, drawing != null, AlcStrokeRecorder.onCanvas());
+        if (!gone.isEmpty()) {
+            AlcLayerLimit.removeShapes(gone);
+        } else if (keeper.changed()) {
+            canvas.requestRedraw();
+        }
     }
 
     private void park(List<Stroke> ss) {
@@ -905,10 +1500,19 @@ public class BrushLab extends AlcModule implements AlcConstants {
                 return;     // on a line, or nothing encloses the tap
             }
         }
+        if (keeps(r)) {
+            keepBefore = new IdentityHashMap<AlcShape, Boolean>();
+            for (AlcShape a : canvas.shapes) {
+                keepBefore.put(a, Boolean.TRUE);
+            }
+        }
         Stroke s = new Stroke(r, fill);
         s.region = tapped;
         drawing = s;
         live.add(s);
+        if (s.ghostA != null) {
+            ghosted.add(s);
+        }
         penPressure.start();
         float p = pressure();
         s.waiting = p < 0;
@@ -987,6 +1591,12 @@ public class BrushLab extends AlcModule implements AlcConstants {
         canvas.redraw();
         canvas.commitShapes();
         canvas.redraw();
+        if (keeps(s.recipe)) {
+            kept(s, AlcTime.ms());
+        }
+        if (AlcRecipe.ages(s.recipe)) {
+            aged(s);
+        }
     }
 
     // ---------------------------------------------------------------- motion
@@ -1076,7 +1686,7 @@ public class BrushLab extends AlcModule implements AlcConstants {
         if (!wanted) {
             return;
         }
-        java.util.IdentityHashMap<AlcShape, Boolean> moving = new java.util.IdentityHashMap<AlcShape, Boolean>();
+        java.util.IdentityHashMap<AlcShape, Boolean> moving = new java.util.IdentityHashMap<AlcShape, Boolean>(ghostSet);   // ghosts are never walls
         for (Stroke s : live) {
             if (s == drawing || (s.flow != null && !s.flow.done) || (wallPush <= 0 && livelyWires(s.recipe))) {
                 for (AlcShape a : s.shapes) {
@@ -1274,8 +1884,9 @@ public class BrushLab extends AlcModule implements AlcConstants {
     }
 
     /** a setting that moves only the canvas fluid (Pulse, Reach), never the stroke's own shape */
+    /** a wire that doesn't move the stroke: Pulse and Reach move the fluid, Life's are read when the pen lifts */
     private static boolean fluidOnly(String key) {
-        return AlcFlowCost.fluidOnly(key);
+        return AlcFlowCost.fluidOnly(key) || key != null && key.startsWith("life.");
     }
 
     /** some layer of it breathes the canvas fluid: Pulse set, or wired */
@@ -1747,6 +2358,8 @@ public class BrushLab extends AlcModule implements AlcConstants {
         long now = AlcTime.ms();
         double dt = Math.min(100, now - lastFrame);
         lastFrame = now;
+        stepKeep(now);
+        stepGhosts((float) dt / 1000f, now);
         if (live.isEmpty() && parked.isEmpty()) {
             return;
         }
@@ -1756,8 +2369,17 @@ public class BrushLab extends AlcModule implements AlcConstants {
             if (on.containsKey(s.first())) {
                 pi.remove();
                 live.add(s);
+                if (s.ghostA != null && !ghosted.contains(s)) {
+                    ghosted.add(s);   // a Redo brought it back
+                }
             }
         }
+        stepHush((float) dt / 1000f);
+        stepGrow((float) dt / 1000f, now);
+        stepCells((float) dt / 1000f, now);
+        stepContours((float) dt / 1000f, now);
+        stepEmit((float) dt / 1000f, now);
+        stepPath((float) dt / 1000f, now);
         updateWalls();
         for (Stroke s : live) {
             if (s.flowParams != null) {
@@ -1780,7 +2402,7 @@ public class BrushLab extends AlcModule implements AlcConstants {
         List<Stroke> flowing = new ArrayList<Stroke>();
         for (Stroke s : live) {
             AlcShape f = s.first();
-            if (s.flow != null && s != drawing && !s.flow.done && f != null && on.containsKey(f)) {
+            if (s.flow != null && s != drawing && !s.flow.done && f != null && on.containsKey(f) && !held(s)) {
                 if (!s.recipe.wiresFor("flow.strength").isEmpty()) {
                     // a Live wire: it surges with the music (a Canvas fluid stroke gusts harder from the next frame)
                     s.flowParams.strength = s.value("flow.strength", s.n / 2, 0, 0.5f, now);
@@ -1828,10 +2450,15 @@ public class BrushLab extends AlcModule implements AlcConstants {
             if (s.flow != null && s != drawing) {
                 moves |= s.flowDirty;   // moved on above (Canvas fluid strokes with the fluid)
             }
-            if (!moves || s == drawing) {
+            boolean grows = s.growDirty;   // Grow: it grew or glowed (even while it is being drawn)
+            if (!grows && (!moves || s == drawing)) {
                 continue;
             }
-            if (!(s.flow != null && s.flowDirty) && !changed(s, now)) {
+            if (held(s)) {
+                kept++;     // Hush: Hold - it holds still while the music is hushed
+                continue;
+            }
+            if (!grows && !(s.flow != null && s.flowDirty) && !changed(s, now)) {
                 kept++;     // nothing it shows changed: it keeps its shape
                 continue;
             }
@@ -1839,10 +2466,15 @@ public class BrushLab extends AlcModule implements AlcConstants {
                 continue;   // too much this frame: it keeps last frame's shape
             }
             s.flowDirty = false;
+            s.growDirty = false;
             todo.add(s);
             budget -= s.cost;
         }
         layoutAll(todo, now);
+        stepBreathe((float) dt / 1000f, now);
+        stepAge(now);
+        applyHush(todo, now);
+        stepWear(dt, now);
         laidOut = todo.size();
         any = laidOut > 0;
         AlcPerf.lab(laidOut, kept);
@@ -1960,8 +2592,9 @@ public class BrushLab extends AlcModule implements AlcConstants {
             return Color.getHSBColor(s.hue + t * 0.6f, 0.7f, 1f);
         } else if (AlcRecipe.isPalette(c) && s.palette != null && !s.palette.isEmpty()) {
             int n = s.palette.size();
-            if ("random".equals(l.pick)) {
-                // Pick random: slot k of this stroke takes a palette colour at random (a shape or ribbon: one)
+            if ("random".equals(l.pick) && count < n) {
+                // Pick random: slot k of this stroke takes a palette colour at random (a shape or ribbon: one);
+                // with a slot for every colour, the slots are the palette and each mark picks a slot at random
                 return s.palette.get(Math.min(n - 1, (int) ((hash(s.seed, 101 + 31 * layerIndex(s, l) + 7 * k) + 1) / 2 * n)));
             }
             return s.palette.get(k % n);
@@ -1981,7 +2614,7 @@ public class BrushLab extends AlcModule implements AlcConstants {
         if (s.region != null) {
             cost += layoutFill(s, now);
         }
-        s.cost = Math.max(1, cost);
+        s.cost = Math.max(1, cost) * (1 + AlcRecipe.copies(s.recipe));
         s.shown = liveKs(s, now);
     }
 
@@ -2002,6 +2635,7 @@ public class BrushLab extends AlcModule implements AlcConstants {
         float wl = s.value("path.wavelength", n / 2, 0, 0.5f, now);
         float taper = s.value("path.taper", n / 2, 0, 0.5f, now);
         float[][] p = AlcLab.modifyPath(s.xs, s.ys, n, smooth, jit, wav, wl, s.seed);
+        p = shapePath(s, p[0], p[1], n, now);
         float[] px0 = p[0], py0 = p[1];
         float[] arc0 = AlcLab.arc(px0, py0, n);
         // Flow: the path moved by the flow (each layer takes its Follow share of it)
@@ -2016,6 +2650,13 @@ public class BrushLab extends AlcModule implements AlcConstants {
                 continue;   // switched off (the Lab's light bulb): draws nothing
             }
             String pre = "L" + (li + 1) + ".";
+            if (s.region != null && ("grow".equals(l.type) || "cells".equals(l.type) || "contours".equals(l.type) || "emit".equals(l.type))) {
+                // a fill: the fill's set draws it, from the loop (this set's shapes stay empty)
+                for (int k = 0; k < s.slots; k++) {
+                    put(s, li * s.slots + k, null, null, 0, null, null);
+                }
+                continue;
+            }
             float follow = fl == null && dw == null ? 0 : Math.max(0, Math.min(1, s.value(pre, "follow", n / 2, 0, 0.5f, now) / 100f));
             final float[] px, py, arc;
             if (dw != null && follow > 0) {
@@ -2064,6 +2705,7 @@ public class BrushLab extends AlcModule implements AlcConstants {
             GradientPaint grad = null;
             boolean tex = hasGrain(l);
             GeneralPath edge = null;
+            Extra glow = null;
             if ("shape".equals(l.type)) {
                 // the stroke's own outline, closed straight and filled (like the Shapes brush)
                 GeneralPath closed = path(px, py, n);
@@ -2119,7 +2761,17 @@ public class BrushLab extends AlcModule implements AlcConstants {
                         paths[k] = new GeneralPath(GeneralPath.WIND_NON_ZERO, n * 2 + 2);
                         cols[k] = tinted != null ? tinted : "along".equals(l.colour) ? gs.get(0) : colour(s, l, gs, k, used);
                     }
-                    AlcLab.lines(paths, px, py, n, used, gap, half);
+                    float fray = s.value(pre, "fray", n / 2, 0, 0.5f, now) * s.scale;
+                    if (fray > 0 && used > 1) {
+                        // Fray: the strands drift apart and sway, the outer ones most (Silk)
+                        for (int k = 0; k < used; k++) {
+                            float c = k - (used - 1) / 2f;
+                            float[][] q = AlcCopies.strand(px, py, n, c * gap, fray, Math.abs(c) / ((used - 1) / 2f), s.seed, k, s.frayT);
+                            AlcLab.ribbon(paths[k], q[0], q[1], n, half);
+                        }
+                    } else {
+                        AlcLab.lines(paths, px, py, n, used, gap, half);
+                    }
                 }
                 if ("along".equals(l.colour) && n > 1 && !bands) {
                     // Gradient start: the first colour holds up to the start, then blends to the end
@@ -2127,6 +2779,22 @@ public class BrushLab extends AlcModule implements AlcConstants {
                             px[n - 1], py[n - 1], gs.get(gs.size() - 1));
                 }
                 cost += n * used / 8;
+            } else if ("grow".equals(l.type)) {
+                glow = new Extra();
+                used = growPaint(s, l, li, pre, px0, py0, n, gs, gst, paths, cols, glow, now);
+                cost += glow.cost;
+            } else if ("cells".equals(l.type)) {
+                glow = new Extra();
+                used = cellsPaint(s, l, li, pre, null, px0, py0, n, gs, gst, paths, cols, glow, now);
+                cost += glow.cost;
+            } else if ("contours".equals(l.type)) {
+                glow = new Extra();
+                used = contoursPaint(s, l, li, pre, null, px0, py0, n, gs, gst, paths, cols, glow, now);
+                cost += glow.cost;
+            } else if ("emit".equals(l.type)) {
+                glow = new Extra();
+                used = emitPaint(s, l, li, pre, gs, gst, paths, cols, glow, now);
+                cost += glow.cost;
             } else {
                 float spacing = s.value(pre, "spacing", n / 2, 0, 0.5f, now);
                 float[] where = new float[MAX_MARKS * s.longest];
@@ -2192,12 +2860,832 @@ public class BrushLab extends AlcModule implements AlcConstants {
             grad = shift(grad, d);
             edgeGrad = shift(edgeGrad, d);
             int last = s.slots - 1;
-            for (int k = 0; k < last; k++) {
-                put(s, li * s.slots + k, k < used ? paths[k] : null, cols[k], alpha, grad, gr);
-            }
+            putSlots(s, li * s.slots, used, paths, cols, alpha, grad, gr, glow, d);
             outline(s, li * s.slots + last, li, edge, l, gs, pre, n / 2, alpha, edgeGrad, gr, now);
         }
         return cost;
+    }
+
+    // ---------------------------------------------------------------- Cells
+
+    /** how fast a flip wave runs along the stroke (strokes a second), and how long a sparkle lasts (ms) */
+    private static final float FLIP_SPEED = 1.4f;
+    private static final long SPARKLE_MS = 300;
+    private int cellKick = Integer.MIN_VALUE, cellHat = Integer.MIN_VALUE;
+
+    /** a frame: a kick bursts the cells or sends a flip along them, hats light a few, the bass and the level move them */
+    private void stepCells(float dt, long now) {
+        int k = audio.getKickCount(), h = audio.getHatCount();
+        boolean kick = cellKick != Integer.MIN_VALUE && k != cellKick, hat = cellHat != Integer.MIN_VALUE && h != cellHat;
+        cellKick = k;
+        cellHat = h;
+        boolean music = audio.getLevel() > 0.02f;
+        for (Stroke s : live) {
+            if (s.cellPlan == null || held(s)) {
+                continue;
+            }
+            AlcRecipe r = s.recipe;
+            for (int li = 0; li < r.layers.length; li++) {
+                AlcRecipe.Layer l = r.layers[li];
+                if (!l.on || !"cells".equals(l.type) || s.cellPlan[li] == null) {
+                    continue;
+                }
+                String pre = "L" + (li + 1) + ".";
+                int mid = s.n / 2;
+                if (s.value(pre, "burst", mid, 0, 0.5f, now) > 0) {
+                    if (kick) {
+                        s.cellBurst[li] = 1;
+                    } else if (s.cellBurst[li] > 0) {
+                        float back = s.value(pre, "back", mid, 0, 0.5f, now) / 100f;
+                        s.cellBurst[li] *= (float) Math.exp(-dt * (1 + back * 6));
+                        if (s.cellBurst[li] < 0.002f) {
+                            s.cellBurst[li] = 0;
+                        }
+                    }
+                    s.growDirty |= s.cellBurst[li] > 0 || kick;
+                }
+                if (s.value(pre, "flip", mid, 0, 0.5f, now) > 0) {
+                    if (kick && Float.isNaN(s.cellFlip[li])) {
+                        s.cellFlip[li] = 0;
+                    } else if (!Float.isNaN(s.cellFlip[li])) {
+                        s.cellFlip[li] += dt * FLIP_SPEED;
+                        if (s.cellFlip[li] > 1 + AlcCells.FLIP_SPAN) {
+                            s.cellFlip[li] = Float.NaN;
+                        }
+                    }
+                    s.growDirty |= !Float.isNaN(s.cellFlip[li]);
+                }
+                if (hat && s.value(pre, "sparkle", mid, 0, 0.5f, now) > 0) {
+                    s.cellLit[li] = now;
+                }
+                s.growDirty |= now - s.cellLit[li] < SPARKLE_MS + 40;
+                // the bass and the level move it while the music plays
+                s.growDirty |= music && (s.value(pre, "swell", mid, 0, 0.5f, now) > 0 || s.value(pre, "wobble", mid, 0, 0.5f, now) > 0);
+            }
+        }
+    }
+
+    /**
+     * Cells: cut the region (the band along the stroke, or the loop's own region) into cells (again only
+     * when what they are cut from changed), then lay them out moved by the music, in the layer's colours;
+     * the sparkle into x. Its slots used.
+     */
+    private int cellsPaint(Stroke s, AlcRecipe.Layer l, int li, String pre, Area region, float[] px, float[] py, int n, List<Color> gs,
+            float gst, GeneralPath[] paths, Color[] cols, Extra x, long now) {
+        int mid = n / 2;
+        AlcCells.Params p = new AlcCells.Params();
+        p.pattern = l.pattern;
+        p.size = s.value(pre, "size", mid, 0, 0.5f, now);
+        p.gap = s.value(pre, "seam", mid, 0, 0.5f, now);
+        p.angle = s.value(pre, "angle", mid, 0, 0.5f, now);
+        p.focus = s.value(pre, "focus", mid, 0, 0.5f, now);
+        p.seed = s.seed * 37 + li;
+        float bandW = s.value(pre, "band", mid, 0, 0.5f, now);
+        // while drawing it is cut again every few points, not every one
+        long sig = region != null ? System.identityHashCode(region) : (s == drawing ? n - n % 4 : n);
+        for (float v : new float[]{p.size, p.gap, p.angle, p.focus, region != null ? 0 : bandW}) {
+            sig = sig * 1000003L + Float.floatToIntBits(v);
+        }
+        sig = sig * 31 + l.pattern.hashCode();
+        List<AlcCells.Cell> plan = s.cellPlan[li];
+        if (plan == null || s.cellSig[li] != sig) {
+            Area reg = region != null ? region : AlcCells.band(px, py, n, bandW * s.scale);
+            plan = AlcCells.plan(reg, px, py, n, p);
+            s.cellPlan[li] = plan;
+            s.cellSig[li] = sig;
+        }
+        AlcCells.Motion m = new AlcCells.Motion();
+        m.burst = s.cellBurst[li] * s.value(pre, "burst", mid, 0, 0.5f, now) / 100f;
+        m.flipHead = s.cellFlip[li];
+        float flip = s.value(pre, "flip", mid, 0, 0.5f, now) / 100f;
+        boolean music = audio.getLevel() > 0.02f;
+        m.swell = music ? Math.min(1, audio.getBass()) * s.value(pre, "swell", mid, 0, 0.5f, now) / 100f : 0;
+        m.gap = p.gap;
+        float wobble = music ? s.value(pre, "wobble", mid, 0, 0.5f, now) / 100f * Math.min(1, audio.getLevel() * 2.5f) : 0;
+        m.time = (now - s.born) / 1000f;
+        String style = l.cellStyle;
+        boolean strings = "strings".equals(style), mesh = "mesh".equals(style);
+        m.wobble = strings ? 0 : wobble;
+        String c = l.colour;
+        boolean steps = !solid(c);
+        float vary = s.value(pre, "vary", mid, 0, 0.5f, now) / 100f;
+        int last = s.slots - 1;
+        boolean shades = !steps && vary > 0;   // a solid colour, varied: shades of it
+        int used = steps || shades ? Math.max(1, Math.min(s.steps, last - 1)) : 1;
+        boolean byPlace = "along".equals(c) || "inward".equals(c) || "spectrum".equals(c);
+        boolean alternate = "across".equals(c), tint = "tint".equals(c), random = "random".equals(c);
+        Color solidC = steps ? null : colour(s, l, gs, 0, 1);
+        float[] hsb = solidC == null ? null : Color.RGBtoHSB(solidC.getRed(), solidC.getGreen(), solidC.getBlue(), null);
+        for (int k = 0; k < used; k++) {
+            paths[k] = new GeneralPath(GeneralPath.WIND_NON_ZERO);
+            float f = k / (float) Math.max(1, used - 1);
+            cols[k] = shades ? Color.getHSBColor(hsb[0] + (f * 2 - 1) * vary * 0.04f,
+                    Math.max(0, Math.min(1, hsb[1] - Math.abs(f * 2 - 1) * vary * 0.2f)),
+                    Math.max(0, Math.min(1, hsb[2] + (f * 2 - 1) * vary * 0.35f)))
+                    : !steps ? solidC
+                    : alternate ? AlcLab.gradient(gs, k % 2)
+                    : tint ? AlcLab.gradient(gs, f)
+                    : byPlace ? AlcLab.gradient(gs, AlcLab.hold(f, gst))
+                    : colour(s, l, gs, k, used);
+        }
+        float w = Math.max(0.25f, s.value(pre, "width", mid, 0, 0.5f, now));
+        float amp = wobble * 8 * s.scale;
+        int harmonic = 1;
+        if (strings) {
+            float conf = audio.getPitchConfidence();
+            // a low note bows each string once, a high one makes up to three humps, each smaller
+            harmonic = 1 + Math.round((conf > 0.5f ? audio.getPitchNormalized() : audio.getBrightness()) * 2);
+            amp /= harmonic;
+        }
+        float sparkle = s.value(pre, "sparkle", mid, 0, 0.5f, now) / 100f;
+        long since = now - s.cellLit[li];
+        GeneralPath lit = sparkle > 0 && since < SPARKLE_MS ? new GeneralPath(GeneralPath.WIND_NON_ZERO) : null;
+        java.util.Set<Long> seen = strings ? new java.util.HashSet<Long>() : null;
+        for (int j = 0; j < plan.size(); j++) {
+            AlcCells.Cell cell = plan.get(j);
+            int slot = 0;
+            if (used > 1) {
+                slot = shades || random ? Math.min(used - 1, (int) (cell.shade * used))
+                        : alternate ? j % 2
+                        : tint ? AlcLab.tintSlot(s.value(pre, "tint", mid, j, cell.along, now), used)
+                        : AlcRecipe.isPalette(c) ? paletteSlot(s, l, j, used)
+                        : byPlace ? Math.min(used - 1, (int) (AlcLab.hold(cell.along, gst) * used))
+                        : j % used;
+            }
+            boolean flips = flip > 0 && AlcCells.flips(cell, s.seed, flip);
+            if (strings) {
+                AlcCells.strings(cell, w / 2, amp, harmonic, m.time, seen, paths[slot]);
+                AlcCells.points(cell, w * 1.2f, paths[slot]);
+            } else {
+                AlcCells.add(cell, m, flips, paths[slot]);
+            }
+            if (lit != null && AlcCells.sparkles(cell, s.cellLit[li] + s.seed, sparkle)) {
+                AlcCells.add(cell, m, flips, lit);
+            }
+        }
+        if (mesh) {
+            x.width = w;
+        }
+        if (lit != null) {
+            Color base = cols[0];
+            x.path = lit;
+            x.c = new Color((base.getRed() + 255 * 3) / 4, (base.getGreen() + 255 * 3) / 4, (base.getBlue() + 255 * 3) / 4);
+            x.alpha = Math.round(255 * (1 - since / (float) SPARKLE_MS));
+        }
+        x.cost = plan.size() / 8 + 1;
+        return used;
+    }
+
+    // ---------------------------------------------------------------- Path shapers
+
+    private int pathKick = Integer.MIN_VALUE;
+    private float[] pathWave;
+
+    /**
+     * a frame: a stroke whose path moves with the music (Scope, Comb; Glitch on a kick) is laid out again, and so is one
+     * whose copies spin, whose inchworm crawls or whose strands sway (Fray)
+     */
+    private void stepPath(float dt, long now) {
+        int k = audio.getKickCount();
+        boolean kick = pathKick != Integer.MIN_VALUE && k != pathKick;
+        pathKick = k;
+        float level = audio.getLevel();
+        boolean music = level > 0.02f;
+        for (Stroke s : live) {
+            AlcRecipe r = s.recipe;
+            if (held(s)) {
+                continue;
+            }
+            int mid = s.n / 2;
+            if (AlcRecipe.livePath(r)) {
+                boolean moves = music && (s.value("path.scope", mid, 0, 0.5f, now) > 0 || s.value("path.comb", mid, 0, 0.5f, now) > 0);
+                s.growDirty |= moves || kick && s.value("path.glitch", mid, 0, 0.5f, now) > 0;
+            }
+            if ("spin".equals(r.copyKind) && AlcRecipe.copies(r) > 0) {
+                float turn = s.value("path.turn", mid, 0, 0.5f, now), kt = s.value("path.kickturn", mid, 0, 0.5f, now);
+                if (kick && kt > 0) {
+                    s.spinTo += kt;
+                }
+                s.spin += turn * dt;
+                s.spinTo += turn * dt;
+                float was = s.spin;
+                s.spin += (s.spinTo - s.spin) * (1 - (float) Math.exp(-dt * 8));
+                s.growDirty |= turn != 0 || Math.abs(s.spin - was) > 0.01f;
+            }
+            float crawl = s.value("path.crawl", mid, 0, 0.5f, now);
+            if (crawl > 0 && s != drawing) {
+                float len = Math.min(1, crawl / 100f);
+                if (s.worm == null) {
+                    s.worm = new AlcCopies.Worm();
+                    s.worm.reset(len);
+                }
+                float h = s.worm.head, t = s.worm.tail;
+                s.worm.step(dt, kick, len, s.value("path.inch", mid, 0, 0.5f, now) / 100f);
+                s.growDirty |= Math.abs(s.worm.head - h) > 1e-4f || Math.abs(s.worm.tail - t) > 1e-4f;
+            }
+            if (music && frays(s)) {
+                s.frayT += dt * (0.3f + 2 * level);
+                s.growDirty = true;
+            }
+        }
+    }
+
+    /** a lines layer of the stroke has Fray */
+    private boolean frays(Stroke s) {
+        AlcRecipe r = s.recipe;
+        for (int li = 0; li < r.layers.length; li++) {
+            if (r.layers[li].on && "lines".equals(r.layers[li].type) && (r.get("L" + (li + 1) + ".fray") > 0 || !r.wiresFor("L" + (li + 1) + ".fray").isEmpty())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** the stroke's copies this frame (null when it has none) */
+    private AlcCopies.Set copySet(Stroke s) {
+        AlcRecipe r = s.recipe;
+        int c = AlcRecipe.copies(r);
+        if (c <= 0) {
+            return null;
+        }
+        float minX = Float.MAX_VALUE, minY = Float.MAX_VALUE, maxX = -Float.MAX_VALUE, maxY = -Float.MAX_VALUE;
+        for (int i = 0; i < s.n; i++) {
+            minX = Math.min(minX, s.xs[i]);
+            maxX = Math.max(maxX, s.xs[i]);
+            minY = Math.min(minY, s.ys[i]);
+            maxY = Math.max(maxY, s.ys[i]);
+        }
+        if (s.n < 1) {
+            return null;
+        }
+        long now = System.currentTimeMillis();
+        int mid = s.n / 2;
+        return new AlcCopies.Set(r.copyKind, c, canvas.getWidth() / 2.0, canvas.getHeight() / 2.0, (minX + maxX) / 2.0, (minY + maxY) / 2.0, s.spin,
+                s.value("path.rowstep", mid, 0, 0.5f, now) * s.scale, s.value("path.rowangle", mid, 0, 0.5f, now), s.value("path.rowscale", mid, 0, 0.5f, now));
+    }
+
+    /** the path after the shapers: Grid, Route, Scrawl, then Scope, Comb and Glitch across it (n points in, n out) */
+    private float[][] shapePath(Stroke s, float[] x, float[] y, int n, long now) {
+        AlcRecipe r = s.recipe;
+        int mid = n / 2;
+        float grid = s.value("path.grid", mid, 0, 0.5f, now) * s.scale;
+        float scrawl = s.value("path.scrawl", mid, 0, 0.5f, now) * s.scale;
+        float scope = s.value("path.scope", mid, 0, 0.5f, now) * s.scale;
+        float comb = s.value("path.comb", mid, 0, 0.5f, now) * s.scale;
+        float glitch = s.value("path.glitch", mid, 0, 0.5f, now) * s.scale;
+        boolean crawls = s.worm != null && s != drawing && s.value("path.crawl", mid, 0, 0.5f, now) > 0;
+        if (grid <= 0 && "free".equals(r.route) && scrawl <= 0 && scope <= 0 && comb <= 0 && glitch <= 0 && !crawls) {
+            return new float[][]{x, y};
+        }
+        AlcPathShape.snap(x, y, n, grid);
+        if (!"free".equals(r.route)) {
+            float[][] q = AlcPathShape.route(x, y, n, r.route, grid > 0 ? grid : 16 * s.scale);
+            x = q[0];
+            y = q[1];
+        }
+        AlcPathShape.scrawl(x, y, n, scrawl, s.seed);
+        if (crawls) {
+            // the inchworm: only its window of the stroke, the stroke's points spread over it
+            float[][] q = AlcCopies.window(x, y, n, s.worm.tail, s.worm.head);
+            x = q[0];
+            y = q[1];
+        }
+        if (scope > 0 || comb > 0 || glitch > 0) {
+            float[] off = new float[n];
+            boolean music = audio.getLevel() > 0.02f;
+            if (scope > 0 && music) {
+                pathWave = audio.getWaveform(pathWave);
+                float[] o = AlcPathShape.scope(n, pathWave, scope);
+                for (int i = 0; i < n; i++) {
+                    off[i] += o[i];
+                }
+            }
+            if (comb > 0 && music) {
+                int b = audio.getBandCount();
+                float[] bands = new float[Math.max(1, b)];
+                for (int i = 0; i < b; i++) {
+                    bands[i] = audio.getBand(i);
+                }
+                float[] o = AlcPathShape.comb(x, y, n, bands, comb);
+                for (int i = 0; i < n; i++) {
+                    off[i] += o[i];
+                }
+            }
+            if (glitch > 0) {
+                float[] o = AlcPathShape.glitch(x, y, n, glitch, s.value("path.slice", mid, 0, 0.5f, now) * s.scale, s.seed, audio.getKickCount());
+                for (int i = 0; i < n; i++) {
+                    off[i] += o[i];
+                }
+            }
+            AlcPathShape.across(x, y, n, off);
+        }
+        return new float[][]{x, y};
+    }
+
+    // ---------------------------------------------------------------- Emit
+
+    /** how long a hat lights twinkling particles (ms) */
+    private static final long TWINKLE_MS = 150;
+    private int emitKick = Integer.MIN_VALUE, emitSnare = Integer.MIN_VALUE, emitHat = Integer.MIN_VALUE;
+    private long emitHatAt;
+
+    /** an emit layer's settings this frame */
+    private static AlcEmit.Params emitParams(Stroke s, AlcRecipe.Layer l, String pre, long now) {
+        int mid = s.n / 2;
+        AlcEmit.Params p = new AlcEmit.Params();
+        p.aim = l.aim;
+        p.speed = s.value(pre, "speed", mid, 0, 0.5f, now) * s.scale;
+        p.fan = s.value(pre, "fan", mid, 0, 0.5f, now);
+        p.gravity = s.value(pre, "gravity", mid, 0, 0.5f, now);
+        p.drag = s.value(pre, "drag", mid, 0, 0.5f, now);
+        p.life = s.value(pre, "lifetime", mid, 0, 0.5f, now);
+        p.size = s.value(pre, "size", mid, 0, 0.5f, now) * s.scale;
+        p.sizeVary = s.value(pre, "sizevar", mid, 0, 0.5f, now);
+        p.spin = s.value(pre, "spin", mid, 0, 0.5f, now);
+        p.growth = s.value(pre, "growth", mid, 0, 0.5f, now);
+        p.swirl = s.value(pre, "swirl", mid, 0, 0.5f, now);
+        p.settle = s.value(pre, "settle", mid, 0, 0.5f, now);
+        return p;
+    }
+
+    /** a frame: each emit layer throws particles on its hits, while drawn or steadily, and they fly on */
+    private void stepEmit(float dt, long now) {
+        int k = audio.getKickCount(), sn = audio.getSnareCount(), h = audio.getHatCount();
+        boolean first = emitKick == Integer.MIN_VALUE;
+        boolean kick = !first && k != emitKick, snare = !first && sn != emitSnare, hat = !first && h != emitHat;
+        emitKick = k;
+        emitSnare = sn;
+        emitHat = h;
+        if (hat) {
+            emitHatAt = now;
+        }
+        float level = Math.min(1, audio.getLevel() * 2.5f);
+        for (Stroke s : live) {
+            if (s.swarms == null || held(s)) {
+                continue;
+            }
+            AlcRecipe r = s.recipe;
+            for (int li = 0; li < r.layers.length; li++) {
+                AlcRecipe.Layer l = r.layers[li];
+                if (!l.on || !"emit".equals(l.type)) {
+                    continue;
+                }
+                String pre = "L" + (li + 1) + ".";
+                AlcEmit.Swarm sw = s.swarms[li];
+                AlcEmit.Params p = emitParams(s, l, pre, now);
+                String on = l.emitOn;
+                int count = 0;
+                boolean atPen = false;
+                if ("drawing".equals(on)) {
+                    if (s == drawing) {
+                        count = AlcEmit.owed(sw, s.value(pre, "rate", s.n / 2, 0, 0.5f, now), dt);
+                        atPen = true;
+                    }
+                } else if ("steady".equals(on)) {
+                    count = AlcEmit.owed(sw, s.value(pre, "rate", s.n / 2, 0, 0.5f, now) * (0.2f + 0.8f * level), dt);
+                } else if ("kick".equals(on) && kick || "snare".equals(on) && snare || "hats".equals(on) && hat
+                        || "beat".equals(on) && (kick || snare || hat)) {
+                    count = Math.round(s.value(pre, "amount", s.n / 2, 0, 0.5f, now));
+                }
+                if (count > 0 && s.n > 0) {
+                    AlcEmit.emit(sw, s.xs, s.ys, s.n, count, atPen, p);   // from the stroke (a filled loop: its outline)
+                }
+                boolean flying = !sw.live.isEmpty();
+                if (flying) {
+                    AlcEmit.step(sw, dt, p);
+                }
+                boolean twinkling = s.value(pre, "twinkle", s.n / 2, 0, 0.5f, now) > 0 && now - emitHatAt < TWINKLE_MS + 40;
+                s.growDirty |= flying || count > 0 || twinkling;
+            }
+        }
+    }
+
+    /**
+     * Emit: the layer's particles, flying and settled, as dots, sparks, stamps or puffs in the layer's
+     * colours (with Fade, the slots are age bands, each fainter); those a hat lit into x. Its slots used.
+     */
+    private int emitPaint(Stroke s, AlcRecipe.Layer l, int li, String pre, List<Color> gs, float gst, GeneralPath[] paths, Color[] cols,
+            Extra x, long now) {
+        AlcEmit.Swarm sw = s.swarms[li];
+        AlcEmit.Params p = emitParams(s, l, pre, now);
+        int mid = s.n / 2;
+        int last = s.slots - 1;
+        // every slot is made with the stroke (and so is in its undo step), particles or not
+        int used = Math.max(1, Math.min(s.steps, last - 1));
+        String c = l.colour;
+        boolean steps = !solid(c);
+        float fade = s.value(pre, "fade", mid, 0, 0.5f, now) / 100f;
+        boolean bands = fade > 0;
+        boolean byPlace = "along".equals(c) || "spectrum".equals(c), inward = "inward".equals(c), alternate = "across".equals(c);
+        boolean puffs = "puffs".equals(l.particle);
+        x.slotAlpha = new float[used];
+        for (int k = 0; k < used; k++) {
+            paths[k] = new GeneralPath(GeneralPath.WIND_NON_ZERO);
+            float f = k / (float) Math.max(1, used - 1);
+            cols[k] = !steps ? colour(s, l, gs, 0, 1)
+                    : alternate && !bands ? AlcLab.gradient(gs, k % 2)
+                    : bands || byPlace || inward || "tint".equals(c) ? AlcLab.gradient(gs, AlcLab.hold(f, gst))
+                    : colour(s, l, gs, k, used);
+            float a = bands ? 1 - fade * (k + 0.5f) / used : 1;
+            x.slotAlpha[k] = Math.max(0, a) * (puffs ? 0.3f : 1);   // puffs: faint, so they build up where they overlap
+        }
+        GeneralPath unit = "stamps".equals(l.particle) ? unit(l.shape) : null;
+        float stretch = s.value(pre, "stretch", mid, 0, 0.5f, now);
+        float twinkle = s.value(pre, "twinkle", mid, 0, 0.5f, now) / 100f;
+        boolean lit = twinkle > 0 && now - emitHatAt < TWINKLE_MS;
+        GeneralPath bright = new GeneralPath(GeneralPath.WIND_NON_ZERO);
+        int hatKey = emitHat;
+        // the settled marks: where they stopped, at full strength
+        for (int i = 0; i < sw.keptN; i++) {
+            int o = i * 6;
+            float along = sw.kept[o + 4], hash = sw.kept[o + 5];
+            int slot = bands ? 0 : slotFor(c, byPlace, inward, alternate, along, 1, hash, i, used);
+            AlcEmit.mark(paths[slot], l.particle, unit, sw.kept[o], sw.kept[o + 1], sw.kept[o + 2], sw.kept[o + 3], 0, 0, stretch);
+            if (lit && twinkles(hash, hatKey, twinkle)) {
+                AlcEmit.mark(bright, l.particle, unit, sw.kept[o], sw.kept[o + 1], sw.kept[o + 2], sw.kept[o + 3], 0, 0, stretch);
+            }
+        }
+        for (int i = 0; i < sw.live.size(); i++) {
+            AlcEmit.P q = sw.live.get(i);
+            float f = Math.min(1, q.age / q.life);
+            float size = AlcEmit.size(q, p, f) * (bands ? 1 : Math.min(1, (1 - f) * 4));
+            int slot = bands ? Math.min(used - 1, (int) (f * used)) : slotFor(c, byPlace, inward, alternate, q.along, f, q.hash, i, used);
+            AlcEmit.mark(paths[slot], l.particle, unit, q.x, q.y, size, q.angle, q.vx, q.vy, stretch);
+            if (lit && twinkles(q.hash, hatKey, twinkle)) {
+                AlcEmit.mark(bright, l.particle, unit, q.x, q.y, size * 1.3f, q.angle, q.vx, q.vy, stretch);
+            }
+        }
+        Color b = cols[0];
+        x.path = bright;
+        x.c = new Color((b.getRed() + 255 * 3) / 4, (b.getGreen() + 255 * 3) / 4, (b.getBlue() + 255 * 3) / 4);
+        x.alpha = lit ? Math.round(255 * (1 - (now - emitHatAt) / (float) TWINKLE_MS)) : 0;
+        x.cost = (sw.live.size() + sw.keptN / 4) / 40 + 1;
+        return used;
+    }
+
+    /** an emit particle's colour slot, without Fade: by where it was born, its age, in turn, or its own */
+    private static int slotFor(String c, boolean byPlace, boolean inward, boolean alternate, float along, float age, float hash, int i, int used) {
+        if (used <= 1) {
+            return 0;
+        }
+        int k = byPlace ? (int) (along * used) : inward ? (int) (age * used) : alternate ? i % 2 : (int) (hash * used);
+        return Math.max(0, Math.min(used - 1, k));
+    }
+
+    /** a particle a hat lights (Twinkle: up to 40% of them, different ones each hat) */
+    private static boolean twinkles(float hash, int hat, float twinkle) {
+        float h = (hash * 7.13f + hat * 0.618f) % 1f;
+        return h < twinkle * 0.4f;
+    }
+
+    // ---------------------------------------------------------------- Contours
+
+    private int contKick = Integer.MIN_VALUE;
+
+    /** a frame: the lines roll and step out on the kicks, the top set turns on its own and stretches on a kick */
+    private void stepContours(float dt, long now) {
+        int k = audio.getKickCount();
+        boolean kick = contKick != Integer.MIN_VALUE && k != contKick;
+        contKick = k;
+        float level = audio.getLevel();
+        boolean music = level > 0.02f;
+        for (Stroke s : live) {
+            if (s.contPlan == null || held(s)) {
+                continue;
+            }
+            AlcRecipe r = s.recipe;
+            for (int li = 0; li < r.layers.length; li++) {
+                AlcRecipe.Layer l = r.layers[li];
+                if (!l.on || !"contours".equals(l.type) || s.contPlan[li] == null) {
+                    continue;
+                }
+                String pre = "L" + (li + 1) + ".";
+                int mid = s.n / 2;
+                float push = s.value(pre, "push", mid, 0, 0.5f, now) / 100f, roll = s.value(pre, "roll", mid, 0, 0.5f, now) / 100f;
+                float moire = s.value(pre, "moire", mid, 0, 0.5f, now), drift = s.value(pre, "drift", mid, 0, 0.5f, now) / 100f;
+                float snap = s.value(pre, "snap", mid, 0, 0.5f, now);
+                boolean moved = false;
+                if (kick && push > 0) {
+                    s.contTarget[li] += push;
+                }
+                if (roll > 0 && music) {
+                    s.contTarget[li] += dt * roll * 1.5f * (0.3f + 0.7f * Math.min(1, level * 2.5f));
+                }
+                float gap = s.contTarget[li] - s.contPhase[li];
+                if (Math.abs(gap) > 1e-4f) {
+                    // eases to where the kicks and the roll put it
+                    s.contPhase[li] += gap * Math.min(1, dt * 10);
+                    moved = true;
+                }
+                if (moire > 0) {
+                    if (drift > 0) {
+                        s.contTurn[li] += dt * drift * 0.12f;
+                        moved = true;
+                    }
+                    if (kick && snap > 0) {
+                        s.contSnap[li] = 1;
+                    } else if (s.contSnap[li] > 0) {
+                        s.contSnap[li] *= (float) Math.exp(-dt * 6);
+                        if (s.contSnap[li] < 0.002f) {
+                            s.contSnap[li] = 0;
+                        }
+                        moved = true;
+                    }
+                }
+                moved |= music && (s.value(pre, "swell", mid, 0, 0.5f, now) > 0 || moire > 0 && s.value(pre, "sway", mid, 0, 0.5f, now) > 0);
+                s.growDirty |= moved || kick && (push > 0 || moire > 0 && snap > 0);
+            }
+        }
+    }
+
+    /**
+     * Contours: the field over the region (the band along the stroke, or the loop's own region; made
+     * again only when what it is made from changed), its lines traced as the music moves them, in the
+     * layer's colours, every Index-th heavier into x. Its slots used.
+     */
+    private int contoursPaint(Stroke s, AlcRecipe.Layer l, int li, String pre, Area region, float[] px, float[] py, int n, List<Color> gs,
+            float gst, GeneralPath[] paths, Color[] cols, Extra x, long now) {
+        int mid = n / 2;
+        AlcContours.Params p = new AlcContours.Params();
+        p.field = l.field;
+        p.spacing = s.value(pre, "spacing", mid, 0, 0.5f, now) * s.scale;
+        p.angle = s.value(pre, "angle", mid, 0, 0.5f, now);
+        p.rough = s.value(pre, "rough", mid, 0, 0.5f, now);
+        p.seed = s.seed * 41 + li;
+        float bandW = s.value(pre, "band", mid, 0, 0.5f, now) * s.scale;
+        long sig = region != null ? System.identityHashCode(region) : (s == drawing ? n - n % 4 : n);
+        for (float v : new float[]{p.spacing, p.angle, p.rough, region != null ? 0 : bandW}) {
+            sig = sig * 1000003L + Float.floatToIntBits(v);
+        }
+        sig = sig * 31 + l.field.hashCode();
+        AlcContours.Grid g = s.contPlan[li];
+        if (g == null || s.contSig[li] != sig) {
+            g = AlcContours.plan(region, px, py, n, bandW, p);
+            s.contPlan[li] = g;
+            s.contSig[li] = sig;
+        }
+        boolean music = audio.getLevel() > 0.02f;
+        float bass = music ? Math.min(1, audio.getBass()) : 0;
+        AlcContours.Motion m = new AlcContours.Motion();
+        m.phase = s.contPhase[li];
+        m.swell = bass * s.value(pre, "swell", mid, 0, 0.5f, now) / 100f;
+        float moire = s.value(pre, "moire", mid, 0, 0.5f, now) / 100f;
+        if (moire > 0) {
+            m.top = true;
+            float sway = s.value(pre, "sway", mid, 0, 0.5f, now) / 100f, snap = s.value(pre, "snap", mid, 0, 0.5f, now) / 100f;
+            m.turn = (float) Math.toRadians(moire * 6 + sway * bass * 4) + s.contTurn[li];
+            m.scale = 1 + moire * 0.04f + snap * s.contSnap[li] * 0.06f;
+        }
+        String c = l.colour;
+        boolean steps = !solid(c);
+        int last = s.slots - 1;
+        int used = steps ? Math.max(1, Math.min(s.steps, last - 1)) : 1;
+        boolean byPlace = "along".equals(c) || "spectrum".equals(c);
+        boolean inward = "inward".equals(c), alternate = "across".equals(c), tint = "tint".equals(c), random = "random".equals(c);
+        for (int k = 0; k < used; k++) {
+            paths[k] = new GeneralPath(GeneralPath.WIND_NON_ZERO);
+            float f = k / (float) Math.max(1, used - 1);
+            cols[k] = !steps ? colour(s, l, gs, 0, 1)
+                    : alternate ? AlcLab.gradient(gs, k % 2)
+                    : tint || byPlace || inward ? AlcLab.gradient(gs, AlcLab.hold(f, gst))
+                    : colour(s, l, gs, k, used);
+        }
+        int by = byPlace ? AlcContours.BY_ALONG : inward ? AlcContours.BY_DEPTH : random ? AlcContours.BY_RANDOM : AlcContours.BY_LEVEL;
+        int index = Math.round(s.value(pre, "index", mid, 0, 0.5f, now));
+        GeneralPath heavy = new GeneralPath(GeneralPath.WIND_NON_ZERO);
+        int pieces = AlcContours.trace(g, m, used, by, index, s.seed, paths, index > 0 ? heavy : null);
+        float w = Math.max(0.25f, s.value(pre, "width", mid, 0, 0.5f, now));
+        x.width = w;
+        x.extraWidth = w * 2.2f;
+        x.path = heavy;
+        x.c = cols[0];
+        x.alpha = 255;
+        x.cost = pieces / 60 + 1;
+        return used;
+    }
+
+    // ---------------------------------------------------------------- Grow
+
+    /** a grow layer's glow or a cells layer's sparkle as last laid out: its shape, colour and strength; the
+     *  layer's cost; and the line width its slots are drawn with (NaN: filled) */
+    private static final class Extra {
+
+        GeneralPath path;
+        Color c;
+        int alpha, cost;
+        /** the slots' line width, and the extra's own (NaN: filled) */
+        float width = Float.NaN, extraWidth = Float.NaN;
+        /** each slot's share of the layer's opacity (null: all of it) */
+        float[] slotAlpha;
+    }
+
+    /**
+     * Put a grow or cells layer's slots: the colours, then its extra (the glow or the sparkle) in the slot
+     * after them - always a shape, empty when unlit, so it is made with the stroke and undoes with it.
+     */
+    private void putSlots(Stroke s, int base, int used, GeneralPath[] paths, Color[] cols, int alpha, GradientPaint grad, Grain gr,
+            Extra x, float[] d) {
+        int last = s.slots - 1;
+        if (x != null && x.path != null && d != null) {
+            x.path.transform(AffineTransform.getTranslateInstance(d[0], d[1]));
+        }
+        for (int k = 0; k < last; k++) {
+            if (x != null && k == used) {
+                put(s, base + k, x.path != null ? x.path : new GeneralPath(), x.c != null ? x.c : cols[0],
+                        Math.round(x.alpha * alpha / 255f), null, gr, x.extraWidth);
+                continue;
+            }
+            if (x != null && !Float.isNaN(x.width) && k < used) {
+                put(s, base + k, paths[k], cols[k], alpha, grad, gr, x.width);
+                continue;
+            }
+            int a = x != null && x.slotAlpha != null && k < x.slotAlpha.length ? Math.round(alpha * x.slotAlpha[k]) : alpha;
+            put(s, base + k, k < used ? paths[k] : null, cols[k], a, grad, gr);
+        }
+    }
+
+    /** the glow's band, px of growth clock, and how fast its head runs out (at least, px a second) */
+    private static final float GLOW_BAND = 40, GLOW_SPEED = 600;
+    /** most points of other strokes a Threads plan senses */
+    private static final int SEEK_POINTS = 4000;
+    private int growKick = Integer.MIN_VALUE;
+
+    /** a frame: each grow stroke's clock runs on with the music; a kick sends a glow out along it */
+    private void stepGrow(float dt, long now) {
+        int k = audio.getKickCount();
+        boolean kick = growKick != Integer.MIN_VALUE && k != growKick;
+        growKick = k;
+        float level = Math.min(1, audio.getLevel() * 2.5f), bass = Math.min(1, audio.getBass());
+        for (Stroke s : live) {
+            if (s.growPlan == null || held(s)) {
+                continue;   // no grow layer, or Hush's Hold: it holds still
+            }
+            AlcRecipe r = s.recipe;
+            for (int li = 0; li < r.layers.length; li++) {
+                AlcRecipe.Layer l = r.layers[li];
+                if (!l.on || !"grow".equals(l.type)) {
+                    continue;
+                }
+                String pre = "L" + (li + 1) + ".";
+                float total = s.growTotal[li];
+                float speed = s.value(pre, "speed", s.n / 2, 0, 0.5f, now);
+                if (speed > 0 && s.growClock[li] < total) {
+                    float still = s.value(pre, "still", s.n / 2, 0, 0.5f, now) / 100f;
+                    float spurts = s.value(pre, "spurts", s.n / 2, 0, 0.5f, now) / 100f;
+                    float rate = speed * (still + (1 - still) * level) + speed * spurts * 3 * bass;
+                    if (rate > 0) {
+                        s.growClock[li] = Math.min(total, s.growClock[li] + rate * dt);
+                        s.growDirty = true;
+                    }
+                }
+                float glow = s.value(pre, "glow", s.n / 2, 0, 0.5f, now);
+                if (kick && glow > 0 && s.growPlan[li] != null) {
+                    s.glowHead[li] = 0;
+                    s.growDirty = true;
+                } else if (!Float.isNaN(s.glowHead[li])) {
+                    s.glowHead[li] += dt * Math.max(GLOW_SPEED, speed * 2);
+                    if (s.glowHead[li] > total + GLOW_BAND) {
+                        s.glowHead[li] = Float.NaN;
+                    }
+                    s.growDirty = true;
+                }
+            }
+        }
+    }
+
+    /** the other Brush Lab strokes' points on the canvas, for Threads to seek (at most SEEK_POINTS) */
+    private float[][] seekTargets(Stroke me) {
+        IdentityHashMap<AlcShape, Boolean> on = AlcStrokeRecorder.onCanvas();
+        int count = 0;
+        List<Stroke> others = new ArrayList<Stroke>();
+        for (Stroke o : live) {
+            AlcShape f = o.first();
+            if (o != me && o.n > 0 && f != null && on.containsKey(f)) {
+                others.add(o);
+                count += o.n;
+            }
+        }
+        int stride = Math.max(1, (count + SEEK_POINTS - 1) / SEEK_POINTS);
+        float[] xs = new float[count / stride + others.size()], ys = new float[xs.length];
+        int m = 0;
+        for (Stroke o : others) {
+            for (int i = 0; i < o.n && m < xs.length; i += stride) {
+                xs[m] = o.xs[i];
+                ys[m] = o.ys[i];
+                m++;
+            }
+        }
+        return new float[][]{java.util.Arrays.copyOf(xs, m), java.util.Arrays.copyOf(ys, m)};
+    }
+
+    /**
+     * Grow: plan the layer's branches (again only when what they grow from changed), then lay out as
+     * much of them as the growth clock has grown, in the layer's colours; the glow into g. Its slots used.
+     */
+    private int growPaint(Stroke s, AlcRecipe.Layer l, int li, String pre, float[] px, float[] py, int n, List<Color> gs, float gst,
+            GeneralPath[] paths, Color[] cols, Extra g, long now) {
+        int mid = n / 2;
+        AlcGrow.Params p = new AlcGrow.Params();
+        p.form = l.form;
+        p.toward = l.toward;
+        p.seeds = s.value(pre, "seeds", mid, 0, 0.5f, now);
+        p.length = s.value(pre, "length", mid, 0, 0.5f, now);
+        p.branches = Math.round(s.value(pre, "branches", mid, 0, 0.5f, now));
+        p.spread = s.value(pre, "spread", mid, 0, 0.5f, now);
+        p.wander = s.value(pre, "wander", mid, 0, 0.5f, now);
+        p.width = s.value(pre, "width", mid, 0, 0.5f, now);
+        p.seek = "threads".equals(l.form) ? s.value(pre, "seek", mid, 0, 0.5f, now) : 0;
+        p.seed = s.seed * 31 + li;
+        long sig = n;
+        for (float v : new float[]{p.seeds, p.length, p.branches, p.spread, p.wander, p.width, p.seek}) {
+            sig = sig * 1000003L + Float.floatToIntBits(v);
+        }
+        sig = sig * 31 + l.form.hashCode() * 17 + l.toward.hashCode() + (s == drawing ? 1 : 0);
+        List<AlcGrow.Branch> plan = s.growPlan[li];
+        if (plan == null || s.growSig[li] != sig) {
+            if (p.seek > 0) {
+                float[][] t = seekTargets(s);
+                p.targetX = t[0];
+                p.targetY = t[1];
+                p.targets = t[0].length;
+            }
+            plan = AlcGrow.plan(px, py, n, p);
+            s.growPlan[li] = plan;
+            s.growSig[li] = sig;
+            s.growTotal[li] = AlcGrow.total(plan);
+        }
+        float total = s.growTotal[li];
+        float speed = s.value(pre, "speed", mid, 0, 0.5f, now);
+        float clock = speed <= 0 ? Float.MAX_VALUE : s.growClock[li];
+        float fine = s.value(pre, "fine", mid, 0, 0.5f, now);
+        String c = l.colour;
+        boolean steps = !solid(c);
+        int last = s.slots - 1;
+        // slots: the branches' colours, then the glow's (the outline's slot, the last, stays free)
+        int used = steps ? Math.max(1, Math.min(s.steps, last - 1)) : 1;
+        boolean byClock = "along".equals(c) || "inward".equals(c) || "spectrum".equals(c);
+        boolean alternate = "across".equals(c);
+        boolean tint = "tint".equals(c), random = "random".equals(c);
+        for (int k = 0; k < used; k++) {
+            paths[k] = new GeneralPath(GeneralPath.WIND_NON_ZERO);
+            cols[k] = !steps ? colour(s, l, gs, 0, 1)
+                    : alternate ? AlcLab.gradient(gs, k % 2)
+                    : tint ? AlcLab.gradient(gs, k / (float) Math.max(1, used - 1))
+                    : byClock ? AlcLab.gradient(gs, AlcLab.hold(k / (float) Math.max(1, used - 1), gst))
+                    : colour(s, l, gs, k, used);
+        }
+        int segs = 0;
+        for (int j = 0; j < plan.size(); j++) {
+            AlcGrow.Branch b = plan.get(j);
+            float grown = AlcGrow.grown(b, clock);
+            if (grown <= 0) {
+                continue;
+            }
+            segs += (int) Math.ceil(grown / AlcGrow.STEP);
+            if (byClock && used > 1 && total > 0) {
+                // from the stroke out: each stretch of the branch the colour of where it is on the clock
+                for (int k = 0; k < used; k++) {
+                    float c0 = total * k / used - b.start, c1 = total * (k + 1) / used - b.start + (k < used - 1 ? 1 : 0);
+                    if (c1 > 0 && c0 < grown) {
+                        AlcGrow.band(b, Math.max(0, c0), Math.min(grown, c1), fine, 1, paths[k]);
+                    }
+                }
+                if (b.node && grown >= b.len - 0.01f) {
+                    GeneralPath dot = new GeneralPath();
+                    AlcGrow.outline(b, Float.MAX_VALUE, fine, dot);
+                    paths[Math.min(used - 1, (int) ((b.start + b.len) / total * used))].append(dot, false);
+                }
+                continue;
+            }
+            int slot = 0;
+            if (steps && used > 1) {
+                slot = alternate ? j % 2
+                        : tint ? AlcLab.tintSlot(s.value(pre, "tint", mid, j, 0.5f, now), used)
+                        : random ? Math.min(used - 1, (int) (b.shade * used))
+                        : AlcRecipe.isPalette(c) ? paletteSlot(s, l, j, used)
+                        : Math.min(used - 1, b.depth);
+            }
+            AlcGrow.outline(b, clock, fine, paths[slot]);
+        }
+        g.cost = segs / 6 + plan.size() / 50 + 1;
+        // the glow: a bright band of the growth clock, running out from the stroke after a kick
+        float head = s.glowHead[li];
+        float glow = s.value(pre, "glow", mid, 0, 0.5f, now);
+        if (!Float.isNaN(head) && glow > 0) {
+            GeneralPath gp = new GeneralPath(GeneralPath.WIND_NON_ZERO);
+            boolean any = false;
+            for (AlcGrow.Branch b : plan) {
+                float grown = AlcGrow.grown(b, clock);
+                any |= grown > 0 && AlcGrow.band(b, head - GLOW_BAND - b.start, Math.min(grown, head - b.start), fine, 1.6f, gp);
+            }
+            if (any) {
+                Color base = cols[0];
+                g.path = gp;
+                g.c = new Color((base.getRed() + 255 * 2) / 3, (base.getGreen() + 255 * 2) / 3, (base.getBlue() + 255 * 2) / 3);
+                g.alpha = Math.round(255 * Math.min(1, glow / 100f));
+            }
+        }
+        return used;
     }
 
     /**
@@ -2234,6 +3722,23 @@ public class BrushLab extends AlcModule implements AlcConstants {
                     : "random".equals(l.colour) ? AlcLab.gradient(gs, (float) (hash(s.seed, 7 + li) + 1) / 2) : null;
             boolean tex = hasGrain(l);
             GeneralPath edge = null;
+            Extra extra = null;
+            if ("grow".equals(l.type) || "cells".equals(l.type) || "contours".equals(l.type) || "emit".equals(l.type)) {
+                // from the loop: branches out of its outline, cells or contour lines filling it, particles off its outline
+                extra = new Extra();
+                used = "grow".equals(l.type) ? growPaint(s, l, li, pre, s.xs, s.ys, s.n, gs, gst, paths, cols, extra, now)
+                        : "emit".equals(l.type) ? emitPaint(s, l, li, pre, gs, gst, paths, cols, extra, now)
+                        : "cells".equals(l.type) ? cellsPaint(s, l, li, pre, region, s.xs, s.ys, s.n, gs, gst, paths, cols, extra, now)
+                        : contoursPaint(s, l, li, pre, region, s.xs, s.ys, s.n, gs, gst, paths, cols, extra, now);
+                cost += extra.cost;
+                int alpha = Math.round(Math.max(0, Math.min(255, s.value(pre, "opacity", mid, 0, 0.5f, now))));
+                Grain gr = grain(s, l, pre, mid, now);
+                shade(s, l, pre, mid, now);
+                float[] d = move(s, pre, mid, now, paths, used, null);
+                putSlots(s, base + li * s.slots, used, paths, cols, alpha, null, gr, extra, d);
+                put(s, base + li * s.slots + s.slots - 1, null, null, 0, null, null);
+                continue;
+            }
             if ("shape".equals(l.type) && !"outline".equals(l.style) || "ribbon".equals(l.type)) {
                 float ga = across ? s.angle + 90 : s.angle;
                 if ("inward".equals(l.colour)) {
@@ -2417,12 +3922,23 @@ public class BrushLab extends AlcModule implements AlcConstants {
         List<Shape> walls = new ArrayList<Shape>();
         List<Float> widths = new ArrayList<Float>();
         try {
-            addWalls(new ArrayList<AlcShape>(canvas.shapes), walls, widths);
-            addWalls(new ArrayList<AlcShape>(canvas.createShapes), walls, widths);
+            addWalls(notGhosts(canvas.shapes), walls, widths);
+            addWalls(notGhosts(canvas.createShapes), walls, widths);
         } catch (RuntimeException e) {
             // the canvas changed while we looked: use what we have
         }
         return AlcAreaFill.tap(walls, widths, canvas.getWidth(), canvas.getHeight(), x, y, gapPx);
+    }
+
+    /** the shapes, less the Ghosts' copies (they aren't walls) */
+    private List<AlcShape> notGhosts(List<AlcShape> list) {
+        List<AlcShape> out = new ArrayList<AlcShape>(list.size());
+        for (AlcShape a : list) {
+            if (!ghostSet.containsKey(a)) {
+                out.add(a);
+            }
+        }
+        return out;
     }
 
     private static void addWalls(List<AlcShape> list, List<Shape> walls, List<Float> widths) {
@@ -2678,6 +4194,10 @@ public class BrushLab extends AlcModule implements AlcConstants {
 
     /** ...an outline Width wide (NaN: filled); while the stroke is laid out off the Swing thread, it waits in pending */
     private void put(Stroke s, int idx, GeneralPath g, Color c, int alpha, GradientPaint grad, Grain gr, float width) {
+        if (g != null && AlcRecipe.copies(s.recipe) > 0) {
+            // Copies: every shape of the stroke drawn again where its copies go (one shape, so one undo and one SVG path)
+            g = AlcCopies.apply(g, copySet(s));
+        }
         Put p = new Put(s, idx, g, c, alpha, grad, gr, width);
         if (s.pending != null) {
             s.pending.add(p);
@@ -2728,6 +4248,14 @@ public class BrushLab extends AlcModule implements AlcConstants {
             if (a.getLineWidth() != p.width) {
                 a.setLineWidth(p.width);
             }
+        }
+        s.ageFresh = true;
+        if (s.rest != null) {
+            // Breathe: what the layout made is the stroke at rest; it breathes from there
+            s.rest[idx] = a == null ? null : a.getPath();
+            s.restWidth[idx] = a == null ? 0 : a.getLineWidth();
+            s.bCentre = false;
+            s.bFresh = true;
         }
     }
 }

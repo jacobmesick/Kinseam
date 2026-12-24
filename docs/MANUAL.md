@@ -415,6 +415,189 @@ If one has the same name as a brush that comes with Kinseam, the built-in brush 
     and Ease out, and it hangs and settles where it is.
   - Walls: the canvas edge keeps it on the canvas. It doesn't bounce off drawn shapes yet.
 
+- **Life** (the row under Flow) says what happens to this brush's strokes over time. It's where
+  the classic over-time affects live as brush options, so each brush can have its own.
+  - **Keep**: how many strokes of this brush stay on the canvas, 3 to 24 (0, the default, keeps
+    them all). Draw one more and the oldest dissolves. Only this brush's strokes count, and only
+    those drawn while Keep was on: a background drawn with another brush, or with this one before
+    you turned Keep on, is never touched. Its variations share the count.
+  - Past 12 the Lab warns you: every kept stroke is drawn each frame, and moving ones (Live
+    wires, Flow) are worked out each frame too, so 20 kept cost up to 20 times one. That's fine
+    when it's the only brush on the canvas. Brush Cost shows it as a cause.
+  - **Dissolve**: how long the oldest takes to fade away, in ms. **Start**: *At once*, or on the
+    next *beat* or *bar*, so the canvas lets go in time with the music.
+  - Keep and Dissolve can be wired; they're read when the pen lifts (wire Keep to Pressure, and a
+    light stroke keeps fewer). While the pen is down a dissolved stroke waits, so Undo stays in step.
+  - **Hush**: this brush's strokes lose their colour (**Hush grey**, %) and fade (**Hush dim**, %)
+    when the music thins, and come back with it. Both 0: no hush. **Listen**: *Quiet parts* (quieter
+    than it has been lately), *Breakdowns* (the drop detector's), or *Both*. **Hush when**: higher
+    hushes sooner. **Hush ease**: how slowly it goes and comes back, in tenths of a second. It's the
+    Hush affect's own detector, but each brush has its own: one layer can hush in every quiet bar
+    while another waits for the breakdown, and a brush without Hush keeps its colour.
+  - **Hold still while hushed**: this brush's strokes stop moving (Live wires and Flow) while it's
+    hushed, and pick up again when the music comes back. Only this brush: unlike the affect's
+    Still, the rest of the canvas keeps moving. Wire Hush dim Live to the Treble and a hushed brush
+    still flickers with the hats.
+  - **Breathe**: this brush's strokes pulse with the music, each round its own centre (its layers
+    together). **Swell**: how much they grow with the bass. **Kick**: how far they jump on each kick
+    and settle back. **Wobble**: how far they turn to and fro with the level, in degrees. **Flicker**:
+    how much they dim, at random, with the hi-hats. **Stagger**: how out of step the strokes are with
+    each other; 0 breathes them all together. It's the Living Pulse affect's maths, per brush.
+  - Breathe moves the stroke without working it out again, so it's cheaper than a Live wire, and in
+    a quiet part the strokes settle back to the size you drew them and rest. With Hush's **Hold**,
+    they hold still while hushed. Brush Cost lists it as keeping the stroke moving with the music.
+  - **Age colour**: each new stroke of this brush moves its older strokes a step towards their end
+    colour, the Secondary colour each was drawn with. **Age trail**: after how many newer strokes a
+    stroke has got there (0 is off; 3 to 60). **Age fade**: how much it fades by then.
+    **Age path**: straight across, or forward round the colour wheel (red, yellow, green, blue).
+    **Age clock**: with a beat or a bar, strokes also age a step on every beat or bar, so the colours
+    drift with the music while you aren't drawing. Strokes of other brushes are left alone. With
+    Keep, a stroke can reach its end colour and then dissolve.
+  - **Ghosts**: two coloured copies of each of this brush's shapes, just under it, pull apart with
+    the music. **Ghost split**: how far, in pixels (0 is off). **Ghost snap**: how much further they
+    jump on each snare. **Ghost turn**: how fast the direction they pull apart in turns (0: always
+    side to side). **Ghost fringe**: how strong the copies are. **Colours follow the pitch**: the
+    copies take the hue of the music's pitch and its opposite; off, they are red and cyan. It's the
+    Chromatic Aberration affect's maths, for this brush only. The copies go with their stroke on Undo
+    and come back on Redo, fade with Hush, Age fade and Keep's dissolve, and are never walls.
+  - **Wear**: this brush's strokes wear away by the bar and then leave the canvas. **Wear life**:
+    how many bars a stroke lasts, from drawn to gone (0 is off). **Wear crumble**: how big the
+    bites get, from a smooth wearing to crumbs. **Wear thin**: how much edges wear in and lines get
+    thinner. **Wear chip**: how much each kick takes off. It's the Erode affect's maths, for this
+    brush only. A whole stroke wears together and leaves at once, between strokes, so Undo stays in
+    step. A stroke that breathes only fades (Breathe reshapes it every move). Hush's Hold stops the
+    clock. Brush Cost lists it: each stroke is cut 16 times on its way out.
+
+- **Grow: branches that grow out of the stroke.** A **grow** layer plans a tree of branches out of
+  the stroke and lets the music grow it. **Form** picks how they grow:
+  - *needles*: straight, tapering needles on a 60-degree lattice, in pairs, like frost on glass;
+  - *roots*: they wander and branch, pulled towards **Toward**, thick to fine;
+  - *threads*: fine, wandering and branching more, like mycelium. With **Seek** a tip that comes
+    within that many pixels of another Brush Lab stroke bends to it and joins it with a node, so
+    strokes knit together;
+  - *bolts*: jagged zigzags that fork, like lightning;
+  - *traces*: runs at 0, 45 and 90 degrees with doglegs and a pad at each end, like a circuit;
+  - *cracks*: a jagged seam along the stroke itself, with side cracks (Kintsugi with a gold colour).
+
+  **Toward**: out to either side of the stroke, down, up, along it, or anywhere. **Seeds**: how many
+  branches start, per 100 px of stroke. **Length**: how far the longest goes. **Branches**: levels of
+  side branches (each level costs more). **Spread**: the angle they leave at. **Wander**: how much
+  they meander (for cracks, how jagged the seam is). **Width** and **Tips** (how fine the tips get).
+  **Speed**: pixels a second it grows (0: it appears at once). **Spurts**: how much faster the bass
+  makes it grow. **Still**: how fast it keeps growing in silence, as a percent of Speed (0 waits for
+  the music). **Glow**: on each kick a bright band runs out along the branches, like sap or a pulse.
+  The colour rules work as on any layer; *along* and *spectrum* colour it from the stroke out to the
+  tips, *across* alternates branches, *random* and a palette give each branch its own. Every
+  setting can be wired; a Live wire on Length, Seeds or Spread regrows it the same way each time (a
+  stroke keeps its own seed). The branches belong to their stroke, so one Undo takes them all, and
+  they stay where you drew them when the stroke flows. The SVG has each colour's branches as one
+  clean filled path. Brush Cost lists each grow layer: it costs while it grows, and with Glow on
+  every kick. A stroke plans at most 2,000 branches.
+
+  **Six grow examples**, one for each Form: **Hoarfrost** (needles, cold from the stroke out, a glint
+  on the kicks), **Root System** (roots feeling their way down under a stem, sap on the kicks),
+  **Mycelium Net** (threads with Seek 150 that knit your strokes together), **Strike** (bolts all at
+  once, a flash on each kick, worn away in a bar with only the last three kept), **Circuit** (traces
+  with pads off a two-line bus) and **Gold Seam** (a gold crack through a broad band of glaze).
+
+- **Cells: the stroke cut into cells.** A **cells** layer cuts a band **Band** pixels wide along the
+  stroke into cells; with Fill on (the brush's own or the toolbar's) a loop fills with them instead.
+  **Pattern**: *voronoi* (random cells, like glass shards or cells under a microscope) or a regular
+  tiling: *triangles, squares, hexagons, diamonds, bricks, basketweave, herringbone, octagons* (with
+  squares), *trihex* (hexagons with triangles), *snub* (squares with triangles), *cairo* or *kites*.
+  **Cells as**: *fill* (solid), *mesh* (only their edges, **Width** wide) or *strings* (the edges as
+  strings that vibrate in standing waves, a low note bowing each once and a high one making up to
+  three humps, with a point at each corner; use Gap 0 so neighbours share their strings).
+  **Size**: how big the cells are. **Gap**: the space between them. **Angle**: turns a tiling.
+  **Focus** (voronoi): smaller cells towards the middle. **Vary**: how much a solid colour's cells
+  differ in shade. With the music: **Burst** (a kick throws the cells out from the middle, spinning;
+  **Return**: how fast they spring back), **Flip** (a kick sends a wave along the stroke that turns
+  cells over like cards), **Swell** (the bass grows them into the gaps), **Sparkle** (the hi-hats
+  flash a few) and **Wobble** (their corners sway; strings swing). The colour rules work as on any
+  layer: *along* runs the gradient along the stroke cell by cell, *across* alternates cells,
+  *random* and a palette give each its own. The cells undo with their stroke, stay where you drew
+  them when it flows, and are a few clean filled paths (or lines, for mesh) in the SVG. Brush Cost
+  lists a cells layer that moves (it is laid out again every frame the music moves it) and one cut
+  very fine. A stroke has at most 3,000 cells.
+
+  **Five cells examples**: **Shatter Pane** (draw round an area: a pane of glass in shards that
+  burst on the kicks), **Cell Weave** (a swaying voronoi mesh, like veins under a microscope),
+  **Mosaic Ribbon** (hexagon tiles in the palette strip's colours that turn over on the kicks),
+  **Tile Run** (Cairo tiles from your first colour to your second, swelling on the bass and glinting
+  on the hats) and **String Lattice** (a lattice of strings that vibrate with the notes).
+
+- **Contours: lines traced over the stroke.** A **contours** layer draws fine lines over a band
+  **Band** pixels wide along the stroke (or, with Fill on, inside the loop). **Field** says what the
+  lines trace: *lines* (straight lines across the band, turned by **Angle**), *rings* (round the
+  stroke's middle), *follow* (lines that follow the stroke, like echoes of it) or *ridge* (a hill
+  along the stroke, or inside a loop, drawn like a survey map). **Spacing**: the space between the
+  lines; **Width**: how thick they are; **Rough**: rough ground under them; **Index**: every this
+  many lines a heavier one. **Moire** lays a second set of lines on top, turned and stretched this
+  much: where the two sets cross, big interference waves appear, and the smallest movement of the
+  top set sweeps them through the band. **Sway** (the bass turns the top set), **Snap** (a kick
+  stretches it) and **Drift** (it turns on its own) move it. For all fields: **Push** (a kick steps
+  the lines out: rings outward, follow and ridge lines away from the stroke), **Roll** (they roll
+  out steadily, faster when the music is loud) and **Swell** (the bass draws them in). The colour
+  rules: *along* changes colour along the stroke, *inward* from the stroke out, *across* and the
+  others line by line. The lines are whole joined lines in the SVG, undo with their stroke, and
+  Brush Cost lists a contours layer that moves (it is traced again every frame the music moves it)
+  and one with very many lines.
+
+  **Four contours examples**: **Interference** (fine lines with a turned set on top, sweeping with
+  the bass), **Ripple Rings** (draw round an area: rings that step outward on the kicks and
+  ripple), **Survey Map** (a ridge with index lines, rough ground and the bass swelling the hill)
+  and **Echo Lines** (lines following the stroke out, rolling away with the music).
+
+- **Path shapers.** On the **Path** row, past Smooth, Jitter, Wave and Taper: **Route** (*free*
+  as drawn, or straight runs at *45* or *90* degrees like circuit traces), **Grid** (snaps the
+  path to a grid this many pixels), **Scrawl** (loops scribbled along it), **Scope** (the live
+  waveform in the path, like an oscilloscope), **Comb** (the spectrum as teeth along it, low notes
+  at the start), **Glitch** (the path cut into slices that jump sideways on each kick) and
+  **Slice** (how long they are). They shape the path every layer is laid along, so a ribbon, lines
+  or cells all follow the route or the waveform. Scope, Comb and Glitch move the stroke with the
+  music, so Brush Cost lists them.
+
+  **Six path examples**: **Circuit Run** (two traces in 90 degree runs on a grid), **Diagonal
+  Trace** (straight and 45 degree runs), **Scrawl Pen** (a pen that scribbles loops),
+  **Oscilloscope Line** (the waveform in the line), **Comb Edge** (the spectrum as teeth) and
+  **Glitch Line** (slices that jump on the kicks).
+
+- **Strands and copies.** Also on the **Path** row: **Copy kind** and **Copies** draw the whole
+  stroke again: *mirror* (across the canvas middle: 1 left-right, 2 up-down, 3 both), *kaleido*
+  (turned round the canvas centre), *spin* (round the stroke's own centre, turning by **Turn**
+  degrees a second and **Kick turn** on each kick) or *row* (stepping on by **Row step** at **Row
+  angle**, each **Row scale** bigger or smaller). Copies are part of the stroke: one undo takes
+  them all, and Brush Cost counts them. **Crawl** makes an inchworm: only that much of the stroke
+  shows, and it inches along it on the kicks (**Inch** how far). On a lines layer, **Fray** lets
+  the strands drift apart and sway with the music, like silk.
+
+  **Seven examples**: **Mirror Ink**, **Kaleidoscope**, **Spin Petals** (petals spinning round the
+  stroke, kicked on by the beat), **Echo Row** (the stroke repeated, each smaller), **Inchworm
+  Line**, **Silk Strands** and **Pulse Beads** (beads that swell on the kicks).
+
+- **Emit: particles thrown off the stroke.** An **emit** layer throws marks off the stroke and lets
+  them fly. **Emit on**: *kick*, *snare*, *hats*, *beat* (any of them), *drawing* (from the pen
+  while you draw) or *steady* (all the time, more when the music is loud). **Particles**: *dots*,
+  *sparks* (streaks along their flight, **Stretch** long), *stamps* (the layer's **Shape**, turned
+  by **Spin**) or *puffs* (faint soft clouds that build up into smoke where they overlap). **Aim**:
+  *out* from the stroke, *up*, *down*, *along* the way you drew, or *any*. **Amount** (a hit) or
+  **Rate** (a second, for drawing and steady), **Speed**, **Fan** (how wide around the aim),
+  **Gravity** (below 0 they float up), **Drag**, **Swirl** (a drift like smoke), **Life**,
+  **Size**, **Size vary**, **Grow** (bigger, or below 0 smaller, over their life), **Fade** (they
+  fade out over their life; at 0 they shrink away instead), **Settle** (how many stay where they
+  stop, as marks of the stroke: ink, stipple, glitter that lands) and **Twinkle** (the hi-hats
+  flash some of them). Colours: *along* by where on the stroke a particle was born, *inward* young
+  to old, *random* and the palettes each its own; with Fade on, the colour runs over each
+  particle's life (a spark from your first colour to your second). The particles are the stroke's
+  own: one undo takes them all, and they are plain shapes in the SVG. A stroke keeps at most 1,500
+  flying and 4,000 settled a layer. Brush Cost says about how many fly at once.
+
+  **Seven emit examples**: **Spark Burst** (sparks off a line on every kick, falling and fading),
+  **Glitter Fall** (glitter shaken off on the hats that glints and settles), **Smoke Trail** (smoke
+  rising off the stroke), **Ink Bleed** (ink blotting from the pen as you draw), **Fairy Lights**
+  (bulbs along a wire, twinkling on the hats), **Star Stamp** (stars spun off on the kicks) and
+  **Stipple** (fine stipple gathering round the stroke while the music plays).
+
   **Six flow examples** come with Brush Lab, each made only from the options above, so open
   one in the Lab to see how it's done, then make it yours:
   - **Ink in Water**: Canvas fluid. The pen stirs the water and the ink swirls in it, tapering,
@@ -476,7 +659,9 @@ If one has the same name as a brush that comes with Kinseam, the built-in brush 
   variation can switch a layer on or off (keep a spare layer in the brush, and let *Up tempo*
   bring it in). A layer is a **ribbon**, **lines** (1-8 side by
   side), **dots**, or **stamps** (a star, circle, triangle, diamond, spark, or any SVG or PDF you
-  added with *Add Shapes*, plus a **bar** and a **square** that make blocky swaths). Each layer has
+  added with *Add Shapes*, plus a **bar** and a **square** that make blocky swaths), or **grow**
+  (branches that grow out of the stroke, below), **cells** (the stroke cut into cells, below), **contours** (lines traced over the stroke, below) or
+**emit** (particles thrown off the stroke, below). Each layer has
   a **Colour** rule: *Primary* (your colour), *Secondary* (your second colour), *across* (centre
   to edge, or the two in turn), *along* (start to end), *spectrum*, a *palette*, *tint*, or
   **Colour alternate 1** / **Colour alternate 2**: the layer's own two colours (the same two squares

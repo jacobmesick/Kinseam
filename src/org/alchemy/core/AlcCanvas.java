@@ -1092,6 +1092,29 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
         }
     }
 
+    /**
+     * Put in a shape that belongs with the shape at idx (Ghosts' copies): it goes in that shape's
+     * stroke, so Undo takes them together and Redo puts them back together.
+     */
+    public void addWithShape(int idx, AlcShape s) {
+        shapes.add(idx, s);
+        if (shapeGroups == null) {
+            return;
+        }
+        int done = Math.min(shapeGroups.size(), shapeGroupsSize.size());
+        for (int g = 0; g < shapeGroups.size(); g++) {
+            int start = shapeGroups.get(g);
+            if (start > idx) {
+                shapeGroups.set(g, start + 1);
+            } else if (g < done && idx < start + shapeGroupsSize.get(g)) {
+                shapeGroupsSize.set(g, shapeGroupsSize.get(g) + 1);
+            }
+        }
+        if (strokeOpen()) {
+            lastShapesSize++;   // a stroke being drawn now doesn't count it
+        }
+    }
+
     /** Take out a shape that isn't part of the stroke being drawn, keeping stroke Undo in step */
     boolean removeOutsideStroke(AlcShape s) {
         int idx = -1;

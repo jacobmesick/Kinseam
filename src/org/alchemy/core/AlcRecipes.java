@@ -108,6 +108,179 @@ public final class AlcRecipes {
         BUILT_IN.put("Solid Shape", "name = Solid Shape\npath.smooth = 20\n"
                 + "layer = shape\nL1.style = fill\n"
                 + "pins = path.smooth, L1.opacity\n");
+        // Grow: made only from grow layers and the other Lab options, one for each Form
+        // frost on glass: short needle pairs on the lattice, cold from the stroke out, a glint on the kicks
+        BUILT_IN.put("Hoarfrost", "name = Hoarfrost\npath.smooth = 30\n"
+                + "layer = grow\nL1.form = needles\nL1.colour = along\nL1.seeds = 6\nL1.length = 60\nL1.branches = 2\nL1.spread = 60\n"
+                + "L1.wander = 10\nL1.width = 2\nL1.fine = 90\nL1.speed = 120\nL1.spurts = 40\nL1.still = 30\nL1.glow = 40\nL1.opacity = 230\n"
+                + "pins = L1.length, L1.seeds, L1.glow\n");
+        // roots under a stem: they feel their way down on the bass, sap running out on the kicks
+        BUILT_IN.put("Root System", "name = Root System\npath.smooth = 50\n"
+                + "layer = grow\nL1.form = roots\nL1.toward = down\nL1.colour = along\nL1.seeds = 3\nL1.length = 220\nL1.branches = 3\n"
+                + "L1.spread = 45\nL1.wander = 35\nL1.width = 6\nL1.fine = 90\nL1.speed = 60\nL1.spurts = 60\nL1.still = 40\nL1.glow = 30\n"
+                + "layer = ribbon\nL2.width = 8\nL2.colour = mine\n"
+                + "pins = L1.length, L1.branches, L1.speed\n");
+        // fine threads that find the other strokes and knit them together
+        BUILT_IN.put("Mycelium Net", "name = Mycelium Net\npath.smooth = 40\n"
+                + "layer = grow\nL1.form = threads\nL1.colour = along\nL1.seeds = 5\nL1.length = 160\nL1.branches = 3\nL1.wander = 50\n"
+                + "L1.width = 1.2\nL1.seek = 150\nL1.speed = 90\nL1.spurts = 30\nL1.still = 50\nL1.opacity = 210\n"
+                + "pins = L1.seek, L1.length, L1.seeds\n");
+        // lightning: all at once, a flash on every kick, and gone again in a bar (only the last three stay)
+        BUILT_IN.put("Strike", "name = Strike\nlife.keep = 3\nlife.dissolve = 400\nlife.wear = 1\nlife.crumble = 20\n"
+                + "layer = grow\nL1.form = bolts\nL1.toward = down\nL1.colour = mine\nL1.seeds = 1\nL1.length = 300\nL1.branches = 3\n"
+                + "L1.wander = 70\nL1.width = 3\nL1.fine = 70\nL1.speed = 0\nL1.glow = 80\n"
+                + "pins = L1.length, L1.wander, L1.branches\n");
+        // a circuit board: traces with pads off a bus of two lines, pulses running out on the kicks
+        BUILT_IN.put("Circuit", "name = Circuit\n"
+                + "layer = lines\nL1.count = 2\nL1.gap = 6\nL1.width = 1.5\nL1.colour = second\n"
+                + "layer = grow\nL2.form = traces\nL2.colour = mine\nL2.seeds = 4\nL2.length = 160\nL2.branches = 2\nL2.spread = 90\n"
+                + "L2.wander = 40\nL2.width = 2\nL2.fine = 0\nL2.speed = 200\nL2.glow = 60\n"
+                + "pins = L2.seeds, L2.length, L2.glow\n");
+        // kintsugi: a gold seam cracks through a band of glaze, and shines on the kicks
+        BUILT_IN.put("Gold Seam", "name = Gold Seam\npath.smooth = 40\npath.taper = 30\n"
+                + "layer = ribbon\nL1.width = 46\nL1.colour = second\n"
+                + "layer = grow\nL2.form = cracks\nL2.colour = alt1\nL2.alts = #e8b84a,#fff1b0\nL2.seeds = 3\nL2.branches = 1\n"
+                + "L2.wander = 60\nL2.width = 3\nL2.fine = 60\nL2.speed = 400\nL2.glow = 50\n"
+                + "pins = L2.width, L2.wander, L2.glow\n");
+        // Cells: made only from cells layers and the other Lab options
+        // draw round an area: a pane of glass in shards that burst on the kicks and spring back
+        BUILT_IN.put("Shatter Pane", "name = Shatter Pane\nfill = loop\n"
+                + "layer = cells\nL1.pattern = voronoi\nL1.colour = mine\nL1.size = 34\nL1.seam = 3\nL1.focus = 50\nL1.vary = 60\n"
+                + "L1.burst = 80\nL1.back = 30\nL1.opacity = 235\n"
+                + "pins = L1.size, L1.burst, L1.back\n");
+        // a living mesh of cells, like a leaf's veins under a microscope, swaying with the music
+        BUILT_IN.put("Cell Weave", "name = Cell Weave\npath.smooth = 50\n"
+                + "layer = cells\nL1.pattern = voronoi\nL1.cellstyle = mesh\nL1.colour = along\nL1.size = 22\nL1.band = 120\n"
+                + "L1.width = 1.5\nL1.seam = 0\nL1.wobble = 70\n"
+                + "pins = L1.size, L1.band, L1.wobble\n");
+        // a ribbon of hexagon tiles in the palette strip's colours that turn over on the kicks
+        BUILT_IN.put("Mosaic Ribbon", "name = Mosaic Ribbon\npath.smooth = 60\n"
+                + "layer = cells\nL1.pattern = hexagons\nL1.colour = palette\nL1.pick = random\nL1.size = 18\nL1.band = 70\nL1.seam = 2\n"
+                + "L1.flip = 60\n"
+                + "pins = L1.size, L1.band, L1.flip\n");
+        // Cairo tiles from your first colour to your second, swelling on the bass, glinting on the hats
+        BUILT_IN.put("Tile Run", "name = Tile Run\npath.smooth = 50\n"
+                + "layer = cells\nL1.pattern = cairo\nL1.colour = along\nL1.size = 26\nL1.band = 90\nL1.seam = 3\nL1.swell = 60\nL1.sparkle = 50\n"
+                + "pins = L1.size, L1.swell, L1.sparkle\n");
+        // a lattice of strings that vibrate with the music, the note picking the harmonic
+        BUILT_IN.put("String Lattice", "name = String Lattice\npath.smooth = 50\n"
+                + "layer = cells\nL1.pattern = triangles\nL1.cellstyle = strings\nL1.colour = spectrum\nL1.size = 36\nL1.band = 110\n"
+                + "L1.width = 1.5\nL1.seam = 0\nL1.wobble = 80\n"
+                + "pins = L1.size, L1.band, L1.wobble\n");
+        // Path shapers: made only from the path options and the other Lab options
+        // two traces in 90 degree runs on a grid, like a circuit board
+        BUILT_IN.put("Circuit Run", "name = Circuit Run\npath.route = 90\npath.grid = 16\n"
+                + "layer = lines\nL1.count = 2\nL1.gap = 6\nL1.width = 2\nL1.colour = mine\n"
+                + "pins = path.grid, L1.count, L1.gap\n");
+        // straight and 45 degree runs, a lighter trace beside a bright one
+        BUILT_IN.put("Diagonal Trace", "name = Diagonal Trace\npath.route = 45\n"
+                + "layer = ribbon\nL1.width = 7\nL1.colour = mine\nL1.opacity = 60\n"
+                + "layer = lines\nL2.count = 1\nL2.width = 2\nL2.colour = mine\n"
+                + "pins = L1.width, L2.width\n");
+        // a pen that scribbles loops as it goes
+        BUILT_IN.put("Scrawl Pen", "name = Scrawl Pen\npath.smooth = 30\npath.scrawl = 14\n"
+                + "layer = ribbon\nL1.width = 2\nL1.colour = along\n"
+                + "pins = path.scrawl, L1.width\n");
+        // the live waveform drawn into the line, like an oscilloscope trace
+        BUILT_IN.put("Oscilloscope Line", "name = Oscilloscope Line\npath.smooth = 60\npath.scope = 40\n"
+                + "layer = lines\nL1.count = 1\nL1.width = 2\nL1.colour = mine\n"
+                + "pins = path.scope, L1.width\n");
+        // the spectrum as teeth along the stroke, low notes at the start
+        BUILT_IN.put("Comb Edge", "name = Comb Edge\npath.smooth = 70\npath.comb = 50\n"
+                + "layer = ribbon\nL1.width = 3\nL1.colour = spectrum\n"
+                + "pins = path.comb, L1.width\n");
+        // a line cut into slices that jump sideways on every kick
+        BUILT_IN.put("Glitch Line", "name = Glitch Line\npath.smooth = 50\npath.glitch = 30\npath.slice = 30\n"
+                + "layer = ribbon\nL1.width = 8\nL1.colour = across\n"
+                + "pins = path.glitch, path.slice\n");
+        // Strands and copies: made only from Copies, Crawl, Fray and the other Lab options
+        // a ribbon and its mirror across the canvas, like ink blotted in a fold
+        BUILT_IN.put("Mirror Ink", "name = Mirror Ink\npath.copykind = mirror\npath.copies = 1\n"
+                + "layer = ribbon\nL1.width = 10\nL1.colour = along\nL1.opacity = 200\n"
+                + "pins = path.copies, L1.width\n");
+        // six turns round the canvas centre, a kaleidoscope
+        BUILT_IN.put("Kaleidoscope", "name = Kaleidoscope\npath.copykind = kaleido\npath.copies = 5\npath.smooth = 40\n"
+                + "layer = lines\nL1.count = 2\nL1.gap = 5\nL1.width = 2\nL1.colour = across\n"
+                + "pins = path.copies, L1.gap\n");
+        // petals spinning round the stroke, kicked on by the beat
+        BUILT_IN.put("Spin Petals", "name = Spin Petals\npath.copykind = spin\npath.copies = 4\npath.turn = 30\npath.kickturn = 20\n"
+                + "layer = ribbon\nL1.width = 8\nL1.colour = along\nL1.opacity = 170\npath.taper = 80\n"
+                + "pins = path.copies, path.turn, path.kickturn\n");
+        // the stroke repeated in a row, each a little smaller
+        BUILT_IN.put("Echo Row", "name = Echo Row\npath.copykind = row\npath.copies = 4\npath.rowstep = 30\npath.rowangle = 90\npath.rowscale = -12\n"
+                + "layer = lines\nL1.count = 1\nL1.width = 3\nL1.colour = mine\n"
+                + "pins = path.copies, path.rowstep, path.rowangle\n");
+        // an inchworm crawling along the stroke on the kicks
+        BUILT_IN.put("Inchworm Line", "name = Inchworm Line\npath.crawl = 40\npath.inch = 12\npath.taper = 40\n"
+                + "layer = ribbon\nL1.width = 12\nL1.colour = along\n"
+                + "pins = path.crawl, path.inch, L1.width\n");
+        // fine strands that drift apart and sway like silk
+        BUILT_IN.put("Silk Strands", "name = Silk Strands\npath.smooth = 60\n"
+                + "layer = lines\nL1.count = 7\nL1.gap = 3\nL1.width = 1\nL1.fray = 24\nL1.colour = across\nL1.opacity = 170\n"
+                + "pins = L1.fray, L1.count\n");
+        // beads along the stroke that swell on the kicks
+        BUILT_IN.put("Pulse Beads", "name = Pulse Beads\n"
+                + "layer = dots\nL1.spacing = 18\nL1.size = 8\nL1.colour = across\n"
+                + "wire = L1.size <- Kick, straight, 0.6 .. 1.8, live, decay 250\n"
+                + "pins = L1.spacing, L1.size\n");
+        // Emitters: made only from emit layers and the other Lab options
+        // sparks thrown off the stroke on every kick, falling and fading from your first colour to your second
+        BUILT_IN.put("Spark Burst", "name = Spark Burst\npath.smooth = 40\n"
+                + "layer = lines\nL1.count = 1\nL1.width = 2\nL1.colour = mine\n"
+                + "layer = emit\nL2.emiton = kick\nL2.particle = sparks\nL2.aim = out\nL2.colour = along\nL2.amount = 24\nL2.speed = 420\n"
+                + "L2.fan = 70\nL2.gravity = 45\nL2.drag = 25\nL2.lifetime = 900\nL2.size = 4\nL2.stretch = 2\nL2.fade = 80\n"
+                + "pins = L2.amount, L2.speed, L2.gravity\n");
+        // small dots shaken off on the hats that drift down, glint and settle along the stroke
+        BUILT_IN.put("Glitter Fall", "name = Glitter Fall\n"
+                + "layer = emit\nL1.emiton = hats\nL1.particle = dots\nL1.aim = any\nL1.colour = palette\nL1.amount = 10\nL1.speed = 60\n"
+                + "L1.fan = 360\nL1.gravity = 25\nL1.drag = 40\nL1.lifetime = 1600\nL1.size = 3\nL1.fade = 0\nL1.settle = 40\nL1.twinkle = 70\n"
+                + "pins = L1.amount, L1.settle, L1.twinkle\n");
+        // soft puffs that rise steadily off the stroke, swirling and spreading as they fade
+        BUILT_IN.put("Smoke Trail", "name = Smoke Trail\n"
+                + "layer = emit\nL1.emiton = steady\nL1.particle = puffs\nL1.aim = up\nL1.colour = mine\nL1.rate = 40\nL1.speed = 30\nL1.fan = 50\n"
+                + "L1.gravity = -10\nL1.drag = 40\nL1.swirl = 60\nL1.lifetime = 2500\nL1.size = 8\nL1.growth = 300\nL1.fade = 95\nL1.opacity = 150\n"
+                + "pins = L1.rate, L1.swirl, L1.growth\n");
+        // ink that bleeds from the pen as you draw: soft blots that spread a little and stay
+        BUILT_IN.put("Ink Bleed", "name = Ink Bleed\n"
+                + "layer = ribbon\nL1.width = 3\nL1.colour = mine\n"
+                + "layer = emit\nL2.emiton = drawing\nL2.particle = puffs\nL2.aim = any\nL2.colour = mine\nL2.rate = 40\nL2.speed = 12\nL2.fan = 360\n"
+                + "L2.drag = 60\nL2.lifetime = 600\nL2.size = 8\nL2.sizevar = 70\nL2.growth = 120\nL2.fade = 0\nL2.settle = 100\n"
+                + "pins = L2.rate, L2.size, L2.growth\n");
+        // bulbs set along the stroke as you draw, in the palette strip's colours, twinkling on the hats
+        BUILT_IN.put("Fairy Lights", "name = Fairy Lights\npath.smooth = 60\n"
+                + "layer = lines\nL1.count = 1\nL1.width = 1.5\nL1.colour = second\n"
+                + "layer = emit\nL2.emiton = drawing\nL2.particle = dots\nL2.aim = any\nL2.colour = palette\nL2.rate = 20\nL2.speed = 0\n"
+                + "L2.lifetime = 100\nL2.size = 9\nL2.sizevar = 0\nL2.fade = 0\nL2.settle = 100\nL2.twinkle = 80\n"
+                + "pins = L2.rate, L2.size, L2.twinkle\n");
+        // stars stamped off the stroke on the kicks, spinning out and fading
+        BUILT_IN.put("Star Stamp", "name = Star Stamp\n"
+                + "layer = emit\nL1.emiton = kick\nL1.particle = stamps\nL1.shape = star\nL1.aim = out\nL1.colour = random\nL1.amount = 6\n"
+                + "L1.speed = 160\nL1.fan = 90\nL1.drag = 50\nL1.lifetime = 1400\nL1.size = 22\nL1.spin = 180\nL1.growth = 60\nL1.fade = 70\n"
+                + "pins = L1.amount, L1.size, L1.spin\n");
+        // fine stipple that gathers steadily round the stroke while the music plays
+        BUILT_IN.put("Stipple", "name = Stipple\n"
+                + "layer = emit\nL1.emiton = steady\nL1.particle = dots\nL1.aim = out\nL1.colour = inward\nL1.rate = 60\nL1.speed = 30\n"
+                + "L1.fan = 120\nL1.drag = 80\nL1.lifetime = 400\nL1.size = 2\nL1.sizevar = 60\nL1.fade = 0\nL1.settle = 100\n"
+                + "pins = L1.rate, L1.speed, L1.size\n");
+        // Contours: made only from contours layers and the other Lab options
+        // fine lines with a second set on top: interference waves that sweep with the bass
+        BUILT_IN.put("Interference", "name = Interference\npath.smooth = 60\n"
+                + "layer = contours\nL1.field = lines\nL1.colour = mine\nL1.band = 140\nL1.spacing = 6\nL1.width = 1.2\nL1.angle = 90\n"
+                + "L1.moire = 40\nL1.sway = 70\nL1.drift = 20\n"
+                + "pins = L1.spacing, L1.moire, L1.sway\n");
+        // rings round the stroke's middle that step outward on the kicks, a turned set making them ripple
+        BUILT_IN.put("Ripple Rings", "name = Ripple Rings\nfill = loop\n"
+                + "layer = contours\nL1.field = rings\nL1.colour = inward\nL1.spacing = 9\nL1.width = 1.5\nL1.moire = 25\nL1.snap = 70\nL1.push = 50\n"
+                + "pins = L1.spacing, L1.push, L1.snap\n");
+        // a ridge drawn like a survey map: index lines every fifth, rough ground, the bass swelling the hill
+        BUILT_IN.put("Survey Map", "name = Survey Map\npath.smooth = 70\n"
+                + "layer = contours\nL1.field = ridge\nL1.colour = mine\nL1.band = 220\nL1.spacing = 6\nL1.width = 0.8\nL1.index = 5\n"
+                + "L1.rough = 45\nL1.swell = 40\nL1.push = 30\n"
+                + "pins = L1.band, L1.rough, L1.swell\n");
+        // lines that follow the stroke out from it, rolling away with the music, your two colours from the stroke out
+        BUILT_IN.put("Echo Lines", "name = Echo Lines\npath.smooth = 60\n"
+                + "layer = contours\nL1.field = follow\nL1.colour = inward\nL1.band = 120\nL1.spacing = 10\nL1.width = 2\nL1.roll = 35\n"
+                + "pins = L1.spacing, L1.roll, L1.band\n");
         // Flow (Fluid Flow part 4): made only from Lab options, each showing one way to flow
         // ink dropped in water: the pen stirs one fluid shared by the canvas; a taper and a gradient along
         BUILT_IN.put("Ink in Water", "name = Ink in Water\npath.smooth = 30\npath.taper = 60\n"

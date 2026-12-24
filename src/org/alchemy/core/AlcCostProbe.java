@@ -317,6 +317,188 @@ final class AlcCostProbe {
         return b >= 0 && b < names.length ? names[b] : "this blend mode";
     }
 
+    /** Breathe: the strokes swell and turn with the music, so they are drawn again every frame it plays */
+    static Part breatheCause(AlcRecipe r) {
+        if (!AlcRecipe.breathes(r)) {
+            return null;
+        }
+        return new Part("Breathe: the strokes swell, jump or turn with the music, moved every frame it plays "
+                + "(their shapes aren't worked out again, so it costs less than a Live wire)",
+                "Swell, Kick, Wobble and Flicker 0 on a brush that needn't breathe", 0, true);
+    }
+
+    /** Ghosts: two more copies of every shape, moved every frame */
+    static Part ghostCause(AlcRecipe r) {
+        if (!AlcRecipe.ghosts(r)) {
+            return null;
+        }
+        return new Part("Ghosts: two more copies of every shape are drawn, moved every frame the music plays "
+                + "(and while Ghost turn turns them)", "Ghost split 0 on a brush that needn't ghost", 0, true);
+    }
+
+    /** Wear: each stroke is cut again, bites and all, 16 times on its way out */
+    static Part wearCause(AlcRecipe r) {
+        if (!AlcRecipe.wears(r)) {
+            return null;
+        }
+        return new Part("Wear: each stroke is cut again 16 times on its way out (its bites worked out with Areas, "
+                + "the costliest shapes), and fades every frame", "Wear life 0 on a brush that needn't wear, "
+                + "or Wear crumble lower (fewer, smaller bites)", 0, true);
+    }
+
+    /** Grow: each grow layer is laid out again every frame while it grows, and on every kick with Glow (empty: none) */
+    static List<Part> growCauses(AlcRecipe r) {
+        List<Part> out = new ArrayList<Part>();
+        for (int i = 0; i < r.layers.length; i++) {
+            AlcRecipe.Layer l = r.layers[i];
+            if (!l.on || !"grow".equals(l.type)) {
+                continue;
+            }
+            String pre = "L" + (i + 1) + ".";
+            float speed = r.get(pre + "speed"), glow = r.get(pre + "glow");
+            float reach = r.get(pre + "length") * (1 + 0.5f * Math.round(r.get(pre + "branches")));
+            String grows = speed <= 0 ? "it appears at once" : "it grows for about " + Math.max(1, Math.round(reach / speed)) + " s at Speed";
+            boolean heavy = r.get(pre + "seeds") * Math.pow(2.5, Math.round(r.get(pre + "branches"))) > 200;
+            out.add(new Part("Grow (Layer " + (i + 1) + ", " + l.form + "): " + grows + ", laid out again every frame while it grows"
+                    + (glow > 0 ? "; Glow runs out along it on every kick, so it never settles" : "")
+                    + (heavy ? "; many Seeds with deep Branches make thousands of branches (at most " + AlcGrow.CAP + " a stroke)" : ""),
+                    heavy ? "fewer Seeds or Branches" : glow > 0 ? "Glow 0 on a brush that needn't flash" : "Speed 0 if it needn't grow",
+                    0, glow > 0 || speed > 0));
+        }
+        return out;
+    }
+
+    /** Cells: each cells layer that moves with the music is laid out again every frame it moves (empty: none) */
+    static List<Part> cellsCauses(AlcRecipe r) {
+        List<Part> out = new ArrayList<Part>();
+        for (int i = 0; i < r.layers.length; i++) {
+            AlcRecipe.Layer l = r.layers[i];
+            if (!l.on || !"cells".equals(l.type)) {
+                continue;
+            }
+            String pre = "L" + (i + 1) + ".";
+            List<String> moves = new ArrayList<String>();
+            for (String k : new String[]{"burst", "flip", "swell", "sparkle", "wobble"}) {
+                if (r.get(pre + k) > 0) {
+                    moves.add(AlcRecipe.range(pre + k).label);
+                }
+            }
+            float size = Math.max(3, r.get(pre + "size"));
+            boolean fine = r.get(pre + "band") * 400 / (size * size) > AlcCells.CAP / 2;
+            if (moves.isEmpty() && !fine) {
+                continue;
+            }
+            String what = "Cells (Layer " + (i + 1) + ", " + l.pattern + ")"
+                    + (moves.isEmpty() ? "" : ": " + String.join(", ", moves) + " move every cell, laid out again each frame the music moves it")
+                    + (fine ? (moves.isEmpty() ? ": " : "; ") + "small cells in a wide band make thousands (at most " + AlcCells.CAP + " a stroke)" : "");
+            out.add(new Part(what, fine ? "a bigger Size or a narrower Band" : "set the motions it needn't have to 0", 0, !moves.isEmpty()));
+        }
+        return out;
+    }
+
+    /** Contours: each contours layer that moves with the music is traced again every frame it moves; fine lines in a wide band */
+    static List<Part> contoursCauses(AlcRecipe r) {
+        List<Part> out = new ArrayList<Part>();
+        for (int i = 0; i < r.layers.length; i++) {
+            AlcRecipe.Layer l = r.layers[i];
+            if (!l.on || !"contours".equals(l.type)) {
+                continue;
+            }
+            String pre = "L" + (i + 1) + ".";
+            List<String> moves = new ArrayList<String>();
+            boolean moire = r.get(pre + "moire") > 0;
+            for (String k : new String[]{"push", "roll", "swell", "sway", "snap", "drift"}) {
+                boolean top = "sway".equals(k) || "snap".equals(k) || "drift".equals(k);
+                if (r.get(pre + k) > 0 && (moire || !top)) {
+                    moves.add(AlcRecipe.range(pre + k).label);
+                }
+            }
+            float spacing = Math.max(1.5f, r.get(pre + "spacing"));
+            boolean fine = r.get(pre + "band") / spacing * (moire ? 2 : 1) > 60;
+            if (moves.isEmpty() && !fine) {
+                continue;
+            }
+            String what = "Contours (Layer " + (i + 1) + ", " + l.field + (moire ? " with Moire" : "") + ")"
+                    + (moves.isEmpty() ? "" : ": " + String.join(", ", moves) + " move the lines, traced again each frame the music moves them")
+                    + (fine ? (moves.isEmpty() ? ": " : "; ") + "lines this close in a band this wide are many (at most "
+                    + AlcContours.MAX_PIECES + " pieces a stroke)" : "");
+            out.add(new Part(what, fine ? "a bigger Spacing or a narrower Band" : "set the motions it needn't have to 0", 0, !moves.isEmpty()));
+        }
+        return out;
+    }
+
+    /** Emit: each emit layer moves its particles every frame they fly; settled marks pile up */
+    static List<Part> emitCauses(AlcRecipe r) {
+        List<Part> out = new ArrayList<Part>();
+        for (int i = 0; i < r.layers.length; i++) {
+            AlcRecipe.Layer l = r.layers[i];
+            if (!l.on || !"emit".equals(l.type)) {
+                continue;
+            }
+            String pre = "L" + (i + 1) + ".";
+            boolean flow = "drawing".equals(l.emitOn) || "steady".equals(l.emitOn);
+            float life = r.get(pre + "lifetime") / 1000f;
+            // about how many fly at once: a flow's rate times their life, or a hit's amount times the hits in a life (2 a second)
+            float flying = flow ? r.get(pre + "rate") * life : r.get(pre + "amount") * Math.max(1, 2 * life);
+            boolean settles = r.get(pre + "settle") > 0;
+            String what = "Emit (Layer " + (i + 1) + ", " + l.particle + " on " + l.emitOn + "): about " + Math.round(Math.min(AlcEmit.LIVE_CAP, flying))
+                    + " particles flying, moved and drawn every frame while they fly"
+                    + (settles ? "; settled ones stay and are drawn with the stroke (at most " + AlcEmit.KEPT_CAP + ")" : "");
+            out.add(new Part(what, flying > 300 ? "a lower " + (flow ? "Rate" : "Amount") + " or a shorter Life" : "fine as it is", 0,
+                    !"drawing".equals(l.emitOn)));
+        }
+        return out;
+    }
+
+    /** Copies draw everything again; spinning copies, a crawl and fray strands are laid out again every frame they move */
+    static List<Part> copiesCauses(AlcRecipe r) {
+        List<Part> out = new ArrayList<Part>();
+        int c = AlcRecipe.copies(r);
+        if (c > 0) {
+            boolean spins = "spin".equals(r.copyKind) && (r.get("path.turn") != 0 || r.get("path.kickturn") > 0);
+            out.add(new Part("Copies " + c + " (" + r.copyKind + "): the whole stroke is drawn " + (c + 1) + " times"
+                    + (spins ? ", turning every frame" : ""), "fewer copies", 0, spins));
+        }
+        if (r.get("path.crawl") > 0) {
+            out.add(new Part("Crawl: the inchworm is laid out again while it inches", "Crawl 0 on strokes that needn't move", 0, true));
+        }
+        for (int li = 0; li < r.layers.length; li++) {
+            if (r.layers[li].on && "lines".equals(r.layers[li].type) && r.get("L" + (li + 1) + ".fray") > 0) {
+                out.add(new Part("Layer " + (li + 1) + " Fray: the strands sway with the music, laid out again every frame it plays",
+                        "Fray 0 on strokes that needn't move", 0, true));
+            }
+        }
+        return out;
+    }
+
+    /** Path shapers: Scope, Comb and Glitch move the whole stroke with the music, laid out again every frame it plays */
+    static List<Part> pathCauses(AlcRecipe r) {
+        List<Part> out = new ArrayList<Part>();
+        if (!AlcRecipe.livePath(r)) {
+            return out;
+        }
+        List<String> on = new ArrayList<String>();
+        for (String k : new String[]{"scope", "comb", "glitch"}) {
+            if (r.get("path." + k) > 0 || !r.wiresFor("path." + k).isEmpty()) {
+                on.add(AlcRecipe.range("path." + k).label);
+            }
+        }
+        out.add(new Part("Path " + String.join(", ", on) + ": the whole stroke moves with the music, laid out again every frame it plays",
+                "set them to 0 on strokes that needn't move", 0, true));
+        return out;
+    }
+
+    /** Keep past KEEP_HEAVY: more of this brush's strokes stay on the canvas at once (null: not worth a line) */
+    static Part keepCause(AlcRecipe r, boolean moving) {
+        int k = AlcRecipe.keepCount(r.get("life.keep"));
+        if (k <= AlcRecipe.KEEP_HEAVY) {
+            return null;
+        }
+        return new Part("Keep " + k + ": up to " + k + " strokes of this brush stay at once, each drawn every frame"
+                + (moving ? " and worked out every frame" : ""),
+                "Keep " + AlcRecipe.KEEP_HEAVY + " or fewer, unless this is the only brush on the canvas", 0, true);
+    }
+
     /** the causes any brush shows: what its shapes are made of, and whether it keeps moving */
     static void explain(Result res) {
         if (res.leavesCard) {
@@ -466,7 +648,8 @@ final class AlcCostProbe {
         all.causes.addAll(moving);
         // the Live wires keep a stroke moving with the music, playing or not right now: name them
         for (AlcRecipe.Wire wi : r.wires) {
-            if (wi.live && !AlcLab.isPen(wi.source) && !AlcFlowCost.fluidOnly(wi.target)) {   // (Pulse moves the fluid, not the stroke)
+            if (wi.live && !AlcLab.isPen(wi.source) && !AlcFlowCost.fluidOnly(wi.target)   // (Pulse moves the fluid, not the stroke)
+                    && !wi.target.startsWith("life.")) {   // (Keep is read once, when the pen lifts)
                 all.settle = Float.POSITIVE_INFINITY;
                 AlcRecipe.Range g = AlcRecipe.range(wi.target);
                 String target = g != null ? g.label : wi.target;
@@ -476,6 +659,41 @@ final class AlcCostProbe {
             }
         }
         all.causes.addAll(AlcFlowCost.pulseCauses(r));
+        Part br = breatheCause(r);
+        if (br != null) {
+            all.settle = Float.POSITIVE_INFINITY;
+            all.causes.add(br);
+        }
+        Part gh = ghostCause(r);
+        if (gh != null) {
+            all.settle = Float.POSITIVE_INFINITY;
+            all.causes.add(gh);
+        }
+        Part wr = wearCause(r);
+        if (wr != null) {
+            all.causes.add(wr);
+        }
+        for (int i = 0; i < r.layers.length; i++) {
+            if (r.layers[i].on && "grow".equals(r.layers[i].type) && r.get("L" + (i + 1) + ".glow") > 0) {
+                all.settle = Float.POSITIVE_INFINITY;   // Glow: on every kick
+            }
+        }
+        all.causes.addAll(growCauses(r));
+        List<Part> cellsAndContours = cellsCauses(r);
+        cellsAndContours.addAll(contoursCauses(r));
+        cellsAndContours.addAll(emitCauses(r));
+        cellsAndContours.addAll(pathCauses(r));
+        cellsAndContours.addAll(copiesCauses(r));
+        for (Part cp : cellsAndContours) {
+            if (cp.moving) {
+                all.settle = Float.POSITIVE_INFINITY;   // it moves with the music, as long as it plays
+            }
+            all.causes.add(cp);
+        }
+        Part keep = keepCause(r, all.never());
+        if (keep != null) {
+            all.causes.add(keep);
+        }
         // Flow: how long it flows is set by the brush, not watched (the watch is short and flow is exact),
         // and each control's cost is timed on this computer
         List<Part> flow = AlcFlowCost.causes(r, AlcFlowCost.PROBE_POINTS);
