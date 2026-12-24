@@ -500,6 +500,32 @@ If one has the same name as a brush that comes with Kinseam, the built-in brush 
   once, a flash on each kick, worn away in a bar with only the last three kept), **Circuit** (traces
   with pads off a two-line bus) and **Gold Seam** (a gold crack through a broad band of glaze).
 
+- **Cells: the stroke cut into cells.** A **cells** layer cuts a band **Band** pixels wide along the
+  stroke into cells; with Fill on (the brush's own or the toolbar's) a loop fills with them instead.
+  **Pattern**: *voronoi* (random cells, like glass shards or cells under a microscope) or a regular
+  tiling: *triangles, squares, hexagons, diamonds, bricks, basketweave, herringbone, octagons* (with
+  squares), *trihex* (hexagons with triangles), *snub* (squares with triangles), *cairo* or *kites*.
+  **Cells as**: *fill* (solid), *mesh* (only their edges, **Width** wide) or *strings* (the edges as
+  strings that vibrate in standing waves, a low note bowing each once and a high one making up to
+  three humps, with a point at each corner; use Gap 0 so neighbours share their strings).
+  **Size**: how big the cells are. **Gap**: the space between them. **Angle**: turns a tiling.
+  **Focus** (voronoi): smaller cells towards the middle. **Vary**: how much a solid colour's cells
+  differ in shade. With the music: **Burst** (a kick throws the cells out from the middle, spinning;
+  **Return**: how fast they spring back), **Flip** (a kick sends a wave along the stroke that turns
+  cells over like cards), **Swell** (the bass grows them into the gaps), **Sparkle** (the hi-hats
+  flash a few) and **Wobble** (their corners sway; strings swing). The colour rules work as on any
+  layer: *along* runs the gradient along the stroke cell by cell, *across* alternates cells,
+  *random* and a palette give each its own. The cells undo with their stroke, stay where you drew
+  them when it flows, and are a few clean filled paths (or lines, for mesh) in the SVG. Brush Cost
+  lists a cells layer that moves (it is laid out again every frame the music moves it) and one cut
+  very fine. A stroke has at most 3,000 cells.
+
+  **Five cells examples**: **Shatter Pane** (draw round an area: a pane of glass in shards that
+  burst on the kicks), **Cell Weave** (a swaying voronoi mesh, like veins under a microscope),
+  **Mosaic Ribbon** (hexagon tiles in the palette strip's colours that turn over on the kicks),
+  **Tile Run** (Cairo tiles from your first colour to your second, swelling on the bass and glinting
+  on the hats) and **String Lattice** (a lattice of strings that vibrate with the notes).
+
   **Six flow examples** come with Brush Lab, each made only from the options above, so open
   one in the Lab to see how it's done, then make it yours:
   - **Ink in Water**: Canvas fluid. The pen stirs the water and the ink swirls in it, tapering,
@@ -562,7 +588,7 @@ If one has the same name as a brush that comes with Kinseam, the built-in brush 
   bring it in). A layer is a **ribbon**, **lines** (1-8 side by
   side), **dots**, or **stamps** (a star, circle, triangle, diamond, spark, or any SVG or PDF you
   added with *Add Shapes*, plus a **bar** and a **square** that make blocky swaths), or **grow**
-  (branches that grow out of the stroke, below). Each layer has
+  (branches that grow out of the stroke, below), or **cells** (the stroke cut into cells, below). Each layer has
   a **Colour** rule: *Primary* (your colour), *Secondary* (your second colour), *across* (centre
   to edge, or the two in turn), *along* (start to end), *spectrum*, a *palette*, *tint*, or
   **Colour alternate 1** / **Colour alternate 2**: the layer's own two colours (the same two squares

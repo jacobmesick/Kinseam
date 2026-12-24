@@ -71,6 +71,8 @@ brush('Grow Test', "L1.form = roots\nL1.toward = down\nL1.seeds = 2\nL1.branches
 brush('Grow Test Now', "L1.form = roots\nL1.toward = down\nL1.seeds = 2\nL1.branches = 1\nL1.length = 200\nL1.speed = 0\n")
 brush('Grow Test Seek', "L1.form = threads\nL1.toward = down\nL1.seeds = 3\nL1.branches = 0\nL1.length = 300\nL1.wander = 5\nL1.seek = 150\nL1.speed = 0\n")
 brush('Grow Test Cracks', "L1.form = cracks\nL1.seeds = 4\nL1.branches = 1\nL1.speed = 0\n")
+brush('Grow Test Glow', "L1.form = roots\nL1.seeds = 3\nL1.speed = 0\nL1.glow = 100\n")
+kmcp.text('brush_lab', action='save', name='Grow Test Loop', text="name = Grow Test Loop\nfill = loop\nlayer = grow\nL1.colour = mine\nL1.form = bolts\nL1.toward = any\nL1.speed = 0\nL1.seeds = 3\n")
 kmcp.text('brush_lab', action='save', name='Grow Test Plain', text="name = Grow Test Plain\nlayer = ribbon\nL1.colour = second\nL1.width = 6\n")
 kmcp.text('set_colors', color='#FF0000', second_color='#0000FF')
 kmcp.text('set_pen', canvas_fluid='off'); kmcp.text('clear_canvas'); time.sleep(0.5)
@@ -124,7 +126,19 @@ kmcp.text('draw_stroke', points=line(0.5), duration_ms=200)
 time.sleep(0.5)
 c = shapes()['red']
 need(c and max(ys(c)) - min(ys(c)) > 10, 'Cracks: a jagged seam with side cracks in the SVG')
-for n in ('Grow Test', 'Grow Test Now', 'Grow Test Seek', 'Grow Test Cracks', 'Grow Test Plain'):
+kmcp.text('clear_canvas'); time.sleep(0.5)
+# the glow is made with the stroke (empty until a kick), so one undo still takes all of it after the kicks
+kmcp.text('brush_lab', action='use', name='Grow Test Glow')
+kmcp.text('draw_stroke', points=line(0.5), duration_ms=200)
+time.sleep(1.5)
+kmcp.text('undo'); time.sleep(0.8)
+need(not shapes()['red'], 'after some kicks with Glow, one undo still takes the stroke, its branches and its glow')
+# a loop with Fill on: the branches grow from the loop
+kmcp.text('brush_lab', action='use', name='Grow Test Loop')
+kmcp.text('draw_stroke', points=[[0.5 + 0.1 * math.cos(2 * math.pi * j / 32), 0.5 + 0.15 * math.sin(2 * math.pi * j / 32)] for j in range(33)], duration_ms=300)
+time.sleep(0.6)
+need(len(shapes()['red']) >= 1, 'a grow layer with a loop Fill grows from the loop')
+for n in ('Grow Test', 'Grow Test Now', 'Grow Test Seek', 'Grow Test Cracks', 'Grow Test Plain', 'Grow Test Glow', 'Grow Test Loop'):
     kmcp.text('brush_lab', action='delete', name=n)
 print('GROW LAB TESTS OK' if fails == 0 else '%d FAILED' % fails)
 sys.exit(1 if fails else 0)

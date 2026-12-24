@@ -368,6 +368,34 @@ final class AlcCostProbe {
         return out;
     }
 
+    /** Cells: each cells layer that moves with the music is laid out again every frame it moves (empty: none) */
+    static List<Part> cellsCauses(AlcRecipe r) {
+        List<Part> out = new ArrayList<Part>();
+        for (int i = 0; i < r.layers.length; i++) {
+            AlcRecipe.Layer l = r.layers[i];
+            if (!l.on || !"cells".equals(l.type)) {
+                continue;
+            }
+            String pre = "L" + (i + 1) + ".";
+            List<String> moves = new ArrayList<String>();
+            for (String k : new String[]{"burst", "flip", "swell", "sparkle", "wobble"}) {
+                if (r.get(pre + k) > 0) {
+                    moves.add(AlcRecipe.range(pre + k).label);
+                }
+            }
+            float size = Math.max(3, r.get(pre + "size"));
+            boolean fine = r.get(pre + "band") * 400 / (size * size) > AlcCells.CAP / 2;
+            if (moves.isEmpty() && !fine) {
+                continue;
+            }
+            String what = "Cells (Layer " + (i + 1) + ", " + l.pattern + ")"
+                    + (moves.isEmpty() ? "" : ": " + String.join(", ", moves) + " move every cell, laid out again each frame the music moves it")
+                    + (fine ? (moves.isEmpty() ? ": " : "; ") + "small cells in a wide band make thousands (at most " + AlcCells.CAP + " a stroke)" : "");
+            out.add(new Part(what, fine ? "a bigger Size or a narrower Band" : "set the motions it needn't have to 0", 0, !moves.isEmpty()));
+        }
+        return out;
+    }
+
     /** Keep past KEEP_HEAVY: more of this brush's strokes stay on the canvas at once (null: not worth a line) */
     static Part keepCause(AlcRecipe r, boolean moving) {
         int k = AlcRecipe.keepCount(r.get("life.keep"));
@@ -559,6 +587,12 @@ final class AlcCostProbe {
             }
         }
         all.causes.addAll(growCauses(r));
+        for (Part cp : cellsCauses(r)) {
+            if (cp.moving) {
+                all.settle = Float.POSITIVE_INFINITY;   // it moves with the music, as long as it plays
+            }
+            all.causes.add(cp);
+        }
         Part keep = keepCause(r, all.never());
         if (keep != null) {
             all.causes.add(keep);

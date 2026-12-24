@@ -142,6 +142,31 @@ public final class AlcRecipes {
                 + "layer = grow\nL2.form = cracks\nL2.colour = alt1\nL2.alts = #e8b84a,#fff1b0\nL2.seeds = 3\nL2.branches = 1\n"
                 + "L2.wander = 60\nL2.width = 3\nL2.fine = 60\nL2.speed = 400\nL2.glow = 50\n"
                 + "pins = L2.width, L2.wander, L2.glow\n");
+        // Cells: made only from cells layers and the other Lab options
+        // draw round an area: a pane of glass in shards that burst on the kicks and spring back
+        BUILT_IN.put("Shatter Pane", "name = Shatter Pane\nfill = loop\n"
+                + "layer = cells\nL1.pattern = voronoi\nL1.colour = mine\nL1.size = 34\nL1.seam = 3\nL1.focus = 50\nL1.vary = 60\n"
+                + "L1.burst = 80\nL1.back = 30\nL1.opacity = 235\n"
+                + "pins = L1.size, L1.burst, L1.back\n");
+        // a living mesh of cells, like a leaf's veins under a microscope, swaying with the music
+        BUILT_IN.put("Cell Weave", "name = Cell Weave\npath.smooth = 50\n"
+                + "layer = cells\nL1.pattern = voronoi\nL1.cellstyle = mesh\nL1.colour = along\nL1.size = 22\nL1.band = 120\n"
+                + "L1.width = 1.5\nL1.seam = 0\nL1.wobble = 70\n"
+                + "pins = L1.size, L1.band, L1.wobble\n");
+        // a ribbon of hexagon tiles in the palette strip's colours that turn over on the kicks
+        BUILT_IN.put("Mosaic Ribbon", "name = Mosaic Ribbon\npath.smooth = 60\n"
+                + "layer = cells\nL1.pattern = hexagons\nL1.colour = palette\nL1.pick = random\nL1.size = 18\nL1.band = 70\nL1.seam = 2\n"
+                + "L1.flip = 60\n"
+                + "pins = L1.size, L1.band, L1.flip\n");
+        // Cairo tiles from your first colour to your second, swelling on the bass, glinting on the hats
+        BUILT_IN.put("Tile Run", "name = Tile Run\npath.smooth = 50\n"
+                + "layer = cells\nL1.pattern = cairo\nL1.colour = along\nL1.size = 26\nL1.band = 90\nL1.seam = 3\nL1.swell = 60\nL1.sparkle = 50\n"
+                + "pins = L1.size, L1.swell, L1.sparkle\n");
+        // a lattice of strings that vibrate with the music, the note picking the harmonic
+        BUILT_IN.put("String Lattice", "name = String Lattice\npath.smooth = 50\n"
+                + "layer = cells\nL1.pattern = triangles\nL1.cellstyle = strings\nL1.colour = spectrum\nL1.size = 36\nL1.band = 110\n"
+                + "L1.width = 1.5\nL1.seam = 0\nL1.wobble = 80\n"
+                + "pins = L1.size, L1.band, L1.wobble\n");
         // Flow (Fluid Flow part 4): made only from Lab options, each showing one way to flow
         // ink dropped in water: the pen stirs one fluid shared by the canvas; a taper and a gradient along
         BUILT_IN.put("Ink in Water", "name = Ink in Water\npath.smooth = 30\npath.taper = 60\n"

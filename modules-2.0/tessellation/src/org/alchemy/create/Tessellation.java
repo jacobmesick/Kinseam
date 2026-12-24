@@ -38,7 +38,7 @@ public class Tessellation extends AlcModule implements AlcConstants {
     static final String TWO = "Your two colours", SPECTRUM = "Spectrum";
 
     // ---- Settings
-    private int tiles = TessMath.HEXAGONS;   // new strokes
+    private int tiles = AlcTessMath.HEXAGONS;   // new strokes
     private int size = 22;       // px, new strokes
     private int width = 120;     // px, new strokes
     private int angle = 0;       // degrees, new strokes
@@ -72,7 +72,7 @@ public class Tessellation extends AlcModule implements AlcConstants {
         int wave;
         float spark;
         AlcShape shape;
-        int kind;            // shape kind or way it lies (TessMath.kind): its own place in the palette
+        int kind;            // shape kind or way it lies (AlcTessMath.kind): its own place in the palette
     }
 
     /** One stroke's tiles */
@@ -220,10 +220,10 @@ public class Tessellation extends AlcModule implements AlcConstants {
         final AlcSubComboBox tileBox = new AlcSubComboBox("Tiles");
         tileBox.setToolTipText("The tile shape (new strokes). Diamonds: each hexagon split in three, like tumbling blocks. "
                 + "Cairo: interlocking pentagons. In the mixed ones each kind of shape takes its own colour");
-        for (String n : TessMath.NAMES) {
+        for (String n : AlcTessMath.NAMES) {
             tileBox.addItem(n);
         }
-        tileBox.getComboBox().setSelectedIndex(Math.max(0, Math.min(TessMath.COUNT - 1, tiles)));
+        tileBox.getComboBox().setSelectedIndex(Math.max(0, Math.min(AlcTessMath.COUNT - 1, tiles)));
         tileBox.addActionListener(new ActionListener() {
 
             public void actionPerformed(ActionEvent e) {
@@ -298,7 +298,7 @@ public class Tessellation extends AlcModule implements AlcConstants {
 
     private Color[] palette() {
         if (SPECTRUM.equals(colours)) {
-            return TessMath.spectrum();
+            return AlcTessMath.spectrum();
         }
         if (!TWO.equals(colours)) {
             List<Color> c = AlcPalettes.colours(colours);
@@ -422,18 +422,18 @@ public class Tessellation extends AlcModule implements AlcConstants {
             gx1 = Math.max(gx1, gx);
             gy1 = Math.max(gy1, gy);
         }
-        int[] r = TessMath.cellRange(b.type, b.tileSize, gx0, gy0, gx1, gy1);
+        int[] r = AlcTessMath.cellRange(b.type, b.tileSize, gx0, gy0, gx1, gy1);
         IdentityHashMap<AlcShape, Boolean> on = null;   // what is on the canvas, looked up once if needed
-        int subs = TessMath.subCount(b.type);
+        int subs = AlcTessMath.subCount(b.type);
         for (int i = r[0]; i <= r[1]; i++) {
             for (int j = r[2]; j <= r[3]; j++) {
                 for (int k = 0; k < subs; k++) {
-                    long key = TessMath.key(i, j, k);
+                    long key = AlcTessMath.key(i, j, k);
                     Tile old = b.keys.get(key);
                     if (old != null) {
                         // the stroke came closer: the tile sits further in (tiles are first met
                         // at the stroke's moving tip, near the band's edge)
-                        double[] n = TessMath.nearest(near, old.cx, old.cy);
+                        double[] n = AlcTessMath.nearest(near, old.cx, old.cy);
                         int at = Math.min(near.length - 1, (int) Math.round(n[1] / SAMPLE));
                         double hw = b.halfWidth * near[at][2];
                         if (hw > 0 && n[0] / hw < old.edge) {
@@ -445,13 +445,13 @@ public class Tessellation extends AlcModule implements AlcConstants {
                     if (b.tileList.size() >= MAX_TILES) {
                         continue;   // full: no new tiles, but the old ones still settle in
                     }
-                    double[][] poly = TessMath.tile(b.type, b.tileSize, i, j, k);
-                    double[] gc = TessMath.centroid(poly);
+                    double[][] poly = AlcTessMath.tile(b.type, b.tileSize, i, j, k);
+                    double[] gc = AlcTessMath.centroid(poly);
                     double cx = b.ox + b.cos * gc[0] - b.sin * gc[1], cy = b.oy + b.sin * gc[0] + b.cos * gc[1];
                     if (cx < x0 - reach || cx > x1 + reach || cy < y0 - reach || cy > y1 + reach) {
                         continue;
                     }
-                    double[] n = TessMath.nearest(near, cx, cy);
+                    double[] n = AlcTessMath.nearest(near, cx, cy);
                     int at = Math.min(near.length - 1, (int) Math.round(n[1] / SAMPLE));
                     double hw = b.halfWidth * near[at][2];
                     if (n[0] > hw) {
@@ -472,7 +472,7 @@ public class Tessellation extends AlcModule implements AlcConstants {
                         }
                     }
                     Tile t = new Tile();
-                    t.kind = TessMath.kind(b.type, i, j, k);
+                    t.kind = AlcTessMath.kind(b.type, i, j, k);
                     t.rel = new double[poly.length][];
                     for (int q = 0; q < poly.length; q++) {
                         t.rel[q] = new double[]{poly[q][0] - gc[0], poly[q][1] - gc[1]};
@@ -627,9 +627,9 @@ public class Tessellation extends AlcModule implements AlcConstants {
             double off = (1 - mx) * (t.s / BAND) + mx * t.rnd + (shown ? 0.5 : 0) - flowPos;
             if (t.kind != 0 && b.pal.length > 1) {
                 // mixed tilings: the other kind of shape is the next colour; otherwise a slight shift by the way it lies
-                off += (TessMath.mixed(b.type) ? 1.0 : 0.3) / b.pal.length;
+                off += (AlcTessMath.mixed(b.type) ? 1.0 : 0.3) / b.pal.length;
             }
-            Color c = TessMath.paletteAt(b.pal, off);
+            Color c = AlcTessMath.paletteAt(b.pal, off);
             if (t.spark > 0.01f) {
                 float k = Math.min(1f, t.spark);
                 c = new Color((int) (c.getRed() + (255 - c.getRed()) * k), (int) (c.getGreen() + (255 - c.getGreen()) * k),

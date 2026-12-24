@@ -1,12 +1,12 @@
-package org.alchemy.create;
+package org.alchemy.core;
 
 import java.awt.Color;
 
 /**
  * Headless check of the Tessellation brush's maths.
  * <pre>
- * javac -cp dist/Kinseam.jar -d /tmp/tm modules-2.0/tessellation/src/org/alchemy/create/TessMath.java tools/tests/org/alchemy/create/TessMathCheck.java
- * java -Djava.awt.headless=true -cp /tmp/tm:dist/Kinseam.jar org.alchemy.create.TessMathCheck
+ * Run with the core checks (it is in the core now, AlcTessMath):
+ *   bash checks.sh TessMathCheck
  * </pre>
  */
 public class TessMathCheck {
@@ -54,30 +54,30 @@ public class TessMathCheck {
         String[] names = {"Triangles", "Squares", "Hexagons", "Diamonds", "Bricks", "Basketweave", "Herringbone",
             "Octagons & Squares", "Hexagons & Triangles", "Squares & Triangles", "Cairo", "Kites"};
         int[] subs = {2, 1, 1, 3, 1, 2, 2, 2, 3, 6, 4, 6};
-        need(TessMath.COUNT == 12, "twelve tilings: " + TessMath.COUNT);
+        need(AlcTessMath.COUNT == 12, "twelve tilings: " + AlcTessMath.COUNT);
         for (int type = 0; type < 12; type++) {
             double s = 20;
-            need(TessMath.subCount(type) == subs[type], names[type] + " sub count");
-            need(names[type].equals(TessMath.NAMES[type]), names[type] + " name: " + TessMath.NAMES[type]);
+            need(AlcTessMath.subCount(type) == subs[type], names[type] + " sub count");
+            need(names[type].equals(AlcTessMath.NAMES[type]), names[type] + " name: " + AlcTessMath.NAMES[type]);
             // the tiles of one cell fill the cell exactly, anywhere on the grid
             for (int[] cell : new int[][]{{3, -2}, {-7, 5}}) {
-                double area = TessMath.cellArea(type, s), sum = 0;
-                for (int k = 0; k < TessMath.subCount(type); k++) {
-                    double[][] p = TessMath.tile(type, s, cell[0], cell[1], k);
+                double area = AlcTessMath.cellArea(type, s), sum = 0;
+                for (int k = 0; k < AlcTessMath.subCount(type); k++) {
+                    double[][] p = AlcTessMath.tile(type, s, cell[0], cell[1], k);
                     need(p.length >= 3 && convex(p), names[type] + " tile " + k + " is convex");
-                    sum += Math.abs(TessMath.area(p));
-                    int kd = TessMath.kind(type, cell[0], cell[1], k);
+                    sum += Math.abs(AlcTessMath.area(p));
+                    int kd = AlcTessMath.kind(type, cell[0], cell[1], k);
                     need(kd == 0 || kd == 1, names[type] + " kind 0/1");
                 }
                 need(Math.abs(sum - area) < 1e-6, names[type] + " tiles fill the cell: " + sum + " vs " + area);
             }
             // tile size is about the size asked for
-            double[][] p = TessMath.tile(type, s, 0, 0, 0);
-            double tileArea = Math.abs(TessMath.area(p));
+            double[][] p = AlcTessMath.tile(type, s, 0, 0, 0);
+            double tileArea = Math.abs(AlcTessMath.area(p));
             need(tileArea > s * s * 0.04 && tileArea < s * s * 1.2, names[type] + " tile area near size^2: " + tileArea);
             // every point is inside exactly one tile (no gaps, no overlaps), near and far from the origin
             for (double[] c : new double[][]{{0, 0}, {500, -300}, {-420, 260}}) {
-                int[] r = TessMath.cellRange(type, s, c[0] - 50, c[1] - 40, c[0] + 70, c[1] + 30);
+                int[] r = AlcTessMath.cellRange(type, s, c[0] - 50, c[1] - 40, c[0] + 70, c[1] + 30);
                 java.util.Random rnd = new java.util.Random(4);
                 int bad = 0;
                 for (int q = 0; q < 400; q++) {
@@ -86,11 +86,11 @@ public class TessMathCheck {
                     boolean edge = false;
                     for (int i = r[0]; i <= r[1]; i++) {
                         for (int j = r[2]; j <= r[3]; j++) {
-                            for (int k = 0; k < TessMath.subCount(type); k++) {
-                                double[][] t = TessMath.tile(type, s, i, j, k);
+                            for (int k = 0; k < AlcTessMath.subCount(type); k++) {
+                                double[][] t = AlcTessMath.tile(type, s, i, j, k);
                                 if (nearEdge(t, x, y)) {
                                     edge = true;
-                                } else if (TessMath.contains(t, x, y)) {
+                                } else if (AlcTessMath.contains(t, x, y)) {
                                     in++;
                                 }
                             }
@@ -105,31 +105,31 @@ public class TessMathCheck {
         }
         int[] sides = {3, 4, 6, 4, 4, 4, 4, 8, 6, 4, 5, 4};   // tile 0 of each
         for (int type = 0; type < 12; type++) {
-            need(TessMath.tile(type, 20, 2, 1, 0).length == sides[type], TessMath.NAMES[type] + " first tile sides");
+            need(AlcTessMath.tile(type, 20, 2, 1, 0).length == sides[type], AlcTessMath.NAMES[type] + " first tile sides");
         }
-        need(TessMath.tile(TessMath.CAIRO, 20, 0, 0, 3).length == 5 && TessMath.tile(TessMath.SNUB, 20, 0, 0, 5).length == 3,
+        need(AlcTessMath.tile(AlcTessMath.CAIRO, 20, 0, 0, 3).length == 5 && AlcTessMath.tile(AlcTessMath.SNUB, 20, 0, 0, 5).length == 3,
                 "Cairo tiles are pentagons, the snub tiling's last are triangles");
         for (int k = 0; k < 6; k++) {
             for (int k2 = k + 1; k2 < 6; k2++) {
-                need(TessMath.key(-3, 4, k) != TessMath.key(-3, 4, k2), "keys unique for six tiles a cell");
+                need(AlcTessMath.key(-3, 4, k) != AlcTessMath.key(-3, 4, k2), "keys unique for six tiles a cell");
             }
         }
         // nearest point on a polyline: distance and arc length
         float[][] line = {{0, 0}, {100, 0}, {100, 100}};
-        double[] n = TessMath.nearest(line, 50, 10);
+        double[] n = AlcTessMath.nearest(line, 50, 10);
         need(Math.abs(n[0] - 10) < 1e-6 && Math.abs(n[1] - 50) < 1e-6, "nearest on first leg: " + n[0] + "," + n[1]);
-        n = TessMath.nearest(line, 110, 60);
+        n = AlcTessMath.nearest(line, 110, 60);
         need(Math.abs(n[0] - 10) < 1e-6 && Math.abs(n[1] - 160) < 1e-6, "nearest on second leg: " + n[0] + "," + n[1]);
-        n = TessMath.nearest(new float[][]{{5, 5}}, 8, 9);
+        n = AlcTessMath.nearest(new float[][]{{5, 5}}, 8, 9);
         need(Math.abs(n[0] - 5) < 1e-6 && n[1] == 0, "nearest to a single point");
         // keys are unique per tile
-        need(TessMath.key(1, 2, 0) != TessMath.key(2, 1, 0) && TessMath.key(-1, 0, 2) != TessMath.key(-1, 0, 1), "keys unique");
+        need(AlcTessMath.key(1, 2, 0) != AlcTessMath.key(2, 1, 0) && AlcTessMath.key(-1, 0, 2) != AlcTessMath.key(-1, 0, 1), "keys unique");
         // palette
         Color[] rb = {Color.RED, Color.BLUE};
-        need(TessMath.paletteAt(rb, 0).equals(Color.RED) && TessMath.paletteAt(rb, 0.5).equals(Color.BLUE)
-                && TessMath.paletteAt(rb, 1.0).equals(Color.RED), "palette wraps");
-        need(TessMath.paletteAt(new Color[]{Color.GREEN}, 0.3).equals(Color.GREEN)
-                && TessMath.paletteAt(new Color[0], 0).equals(Color.WHITE), "palette one colour / empty");
+        need(AlcTessMath.paletteAt(rb, 0).equals(Color.RED) && AlcTessMath.paletteAt(rb, 0.5).equals(Color.BLUE)
+                && AlcTessMath.paletteAt(rb, 1.0).equals(Color.RED), "palette wraps");
+        need(AlcTessMath.paletteAt(new Color[]{Color.GREEN}, 0.3).equals(Color.GREEN)
+                && AlcTessMath.paletteAt(new Color[0], 0).equals(Color.WHITE), "palette one colour / empty");
         if (fails > 0) {
             System.exit(1);
         }

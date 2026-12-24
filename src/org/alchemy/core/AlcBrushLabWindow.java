@@ -1743,6 +1743,33 @@ public final class AlcBrushLabWindow extends JDialog {
                 });
                 labelled("Toward", towardBox);
             }
+            if ("cells".equals(l.type)) {
+                final JComboBox patBox = new JComboBox(AlcCells.PATTERNS);
+                patBox.setSelectedItem(l.pattern);
+                patBox.setToolTipText("How the cells are cut. voronoi: random cells, like shards of glass or cells under a microscope. "
+                        + "The others are regular tilings: triangles, squares, hexagons, diamonds, bricks, basketweave, herringbone, "
+                        + "octagons (with squares), trihex (hexagons with triangles), snub (squares with triangles), cairo, kites");
+                patBox.addActionListener(new ActionListener() {
+
+                    public void actionPerformed(ActionEvent e) {
+                        l.pattern = (String) patBox.getSelectedItem();
+                        changed();
+                    }
+                });
+                labelled("Pattern", patBox);
+                final JComboBox asBox = new JComboBox(AlcCells.STYLES);
+                asBox.setSelectedItem(l.cellStyle);
+                asBox.setToolTipText("fill: solid cells. mesh: only their edges, Width wide. "
+                        + "strings: the edges as strings that vibrate with the music (Wobble), a point at each corner");
+                asBox.addActionListener(new ActionListener() {
+
+                    public void actionPerformed(ActionEvent e) {
+                        l.cellStyle = (String) asBox.getSelectedItem();
+                        changed();
+                    }
+                });
+                labelled("Cells as", asBox);
+            }
             final String none = "(none)";
             List<String> ts = new ArrayList<String>();
             ts.add(none);
@@ -1816,6 +1843,10 @@ public final class AlcBrushLabWindow extends JDialog {
             for (String k : AlcRecipe.keysFor(l.type)) {
                 if ("seek".equals(k) && !"threads".equals(l.form)) {
                     continue;   // only Threads seek other strokes
+                }
+                if ("cells".equals(l.type) && ("focus".equals(k) && !"voronoi".equals(l.pattern)
+                        || "width".equals(k) && "fill".equals(l.cellStyle) || "angle".equals(k) && "voronoi".equals(l.pattern))) {
+                    continue;   // Focus only for voronoi, Width only for lines, Angle only for tilings
                 }
                 if ("depth".equals(k) && "flat".equals(l.shading)) {
                     continue;   // only for Metal and Glass
@@ -2183,7 +2214,8 @@ public final class AlcBrushLabWindow extends JDialog {
                 : "Colour".equals(label) ? layerPrefix + "colour" : "Gradient".equals(label) ? layerPrefix + "gradient"
                 : "Colours".equals(label) ? layerPrefix + "alts" : "Shape".equals(label) ? layerPrefix + "shape"
                 : "Style".equals(label) ? layerPrefix + "style" : "Form".equals(label) ? layerPrefix + "form"
-                : "Toward".equals(label) ? layerPrefix + "toward" : "Texture".equals(label) ? layerPrefix + "texture"
+                : "Toward".equals(label) ? layerPrefix + "toward"
+                : "Pattern".equals(label) ? layerPrefix + "pattern" : "Cells as".equals(label) ? layerPrefix + "cellstyle" : "Texture".equals(label) ? layerPrefix + "texture"
                 : "Nib".equals(label) ? layerPrefix + "nib" : "Pick".equals(label) ? layerPrefix + "pick"
                 : "Shading".equals(label) ? layerPrefix + "shading" : null;
         if (key != null) {

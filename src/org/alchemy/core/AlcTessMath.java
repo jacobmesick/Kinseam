@@ -7,7 +7,7 @@
  *  the Free Software Foundation, either version 3 of the License, or
  *  (at your option) any later version.
  */
-package org.alchemy.create;
+package org.alchemy.core;
 
 import java.awt.Color;
 
@@ -20,21 +20,21 @@ import java.awt.Color;
  * Triangles (snub square, 3.3.4.3.4). Cairo: pentagons, the snub square tiling's dual. Kites: each
  * hexagon split into six kites. Every tile is convex.
  */
-final class TessMath {
+public final class AlcTessMath {
 
-    static final int TRIANGLES = 0, SQUARES = 1, HEXAGONS = 2, DIAMONDS = 3, BRICKS = 4, BASKETWEAVE = 5,
+    public static final int TRIANGLES = 0, SQUARES = 1, HEXAGONS = 2, DIAMONDS = 3, BRICKS = 4, BASKETWEAVE = 5,
             HERRINGBONE = 6, OCTAGONS = 7, TRIHEX = 8, SNUB = 9, CAIRO = 10, KITES = 11;
-    static final int COUNT = 12;
-    static final String[] NAMES = {"Triangles", "Squares", "Hexagons", "Diamonds", "Bricks", "Basketweave", "Herringbone",
+    public static final int COUNT = 12;
+    public static final String[] NAMES = {"Triangles", "Squares", "Hexagons", "Diamonds", "Bricks", "Basketweave", "Herringbone",
         "Octagons & Squares", "Hexagons & Triangles", "Squares & Triangles", "Cairo", "Kites"};
     private static final double R3 = Math.sqrt(3), R2 = Math.sqrt(2);
     /** the snub square and Cairo motifs, for a cell of size 1 */
     private static final double[][][] SNUB_UNIT = snubUnit(), CAIRO_UNIT = cairoUnit();
 
-    private TessMath() {
+    private AlcTessMath() {
     }
 
-    static int subCount(int type) {
+    public static int subCount(int type) {
         switch (type) {
             case TRIANGLES:
             case BASKETWEAVE:
@@ -58,7 +58,7 @@ final class TessMath {
      * 0 or 1: in the mixed tilings the kind of shape (octagon / square, hexagon / triangle,
      * square / triangle); in Basketweave, Herringbone, Cairo and Kites which way the tile lies.
      */
-    static int kind(int type, int i, int j, int k) {
+    public static int kind(int type, int i, int j, int k) {
         switch (type) {
             case OCTAGONS:
             case HERRINGBONE:
@@ -78,7 +78,7 @@ final class TessMath {
     }
 
     /** True for the tilings that mix two kinds of shape */
-    static boolean mixed(int type) {
+    public static boolean mixed(int type) {
         return type == OCTAGONS || type == TRIHEX || type == SNUB;
     }
 
@@ -110,7 +110,7 @@ final class TessMath {
         }
     }
 
-    static double cellArea(int type, double s) {
+    public static double cellArea(int type, double s) {
         double[] b = basis(type, s);
         return Math.abs(b[0] * b[3] - b[1] * b[2]);
     }
@@ -128,7 +128,7 @@ final class TessMath {
     }
 
     /** Tile k of cell (i, j): its corners, in order */
-    static double[][] tile(int type, double s, int i, int j, int k) {
+    public static double[][] tile(int type, double s, int i, int j, int k) {
         double[] b = basis(type, s);
         double ox = i * b[0] + j * b[2], oy = i * b[1] + j * b[3];
         switch (type) {
@@ -259,7 +259,7 @@ final class TessMath {
     }
 
     /** Cells {i0, i1, j0, j1} whose tiles cover the box (grid frame) */
-    static int[] cellRange(int type, double s, double x0, double y0, double x1, double y1) {
+    public static int[] cellRange(int type, double s, double x0, double y0, double x1, double y1) {
         double[] b = basis(type, s);
         double det = b[0] * b[3] - b[1] * b[2];
         double iMin = Double.MAX_VALUE, iMax = -Double.MAX_VALUE, jMin = Double.MAX_VALUE, jMax = -Double.MAX_VALUE;
@@ -276,12 +276,12 @@ final class TessMath {
         return new int[]{(int) Math.floor(iMin) - 2, (int) Math.ceil(iMax) + 2, (int) Math.floor(jMin) - 2, (int) Math.ceil(jMax) + 2};
     }
 
-    static long key(int i, int j, int k) {
+    public static long key(int i, int j, int k) {
         return (((long) i & 0xFFFFFFL) << 27) | (((long) j & 0xFFFFFFL) << 3) | (k & 7);
     }
 
     /** Signed area (shoelace) */
-    static double area(double[][] p) {
+    public static double area(double[][] p) {
         double a = 0;
         for (int q = 0; q < p.length; q++) {
             double[] u = p[q], v = p[(q + 1) % p.length];
@@ -290,7 +290,7 @@ final class TessMath {
         return a / 2;
     }
 
-    static double[] centroid(double[][] p) {
+    public static double[] centroid(double[][] p) {
         double x = 0, y = 0;
         for (double[] q : p) {
             x += q[0];
@@ -300,7 +300,7 @@ final class TessMath {
     }
 
     /** Inside a convex polygon (either winding), edges included */
-    static boolean contains(double[][] p, double x, double y) {
+    public static boolean contains(double[][] p, double x, double y) {
         int sign = 0;
         for (int q = 0; q < p.length; q++) {
             double[] u = p[q], v = p[(q + 1) % p.length];
@@ -319,7 +319,7 @@ final class TessMath {
     }
 
     /** {distance, arc length at the nearest point} from (x, y) to the polyline */
-    static double[] nearest(float[][] pts, double x, double y) {
+    public static double[] nearest(float[][] pts, double x, double y) {
         if (pts.length == 1) {
             return new double[]{Math.hypot(x - pts[0][0], y - pts[0][1]), 0};
         }
@@ -339,7 +339,7 @@ final class TessMath {
     }
 
     /** x wraps into 0..1; smooth blend between neighbouring colours */
-    static Color paletteAt(Color[] pal, double x) {
+    public static Color paletteAt(Color[] pal, double x) {
         if (pal == null || pal.length == 0) {
             return Color.WHITE;
         }
@@ -357,7 +357,7 @@ final class TessMath {
                 (int) Math.round(c.getBlue() + (d.getBlue() - c.getBlue()) * t));
     }
 
-    static Color[] spectrum() {
+    public static Color[] spectrum() {
         Color[] c = new Color[6];
         for (int q = 0; q < 6; q++) {
             c[q] = Color.getHSBColor(q / 6f, 1f, 1f);

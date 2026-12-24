@@ -177,6 +177,12 @@ public class BrushLab extends AlcModule implements AlcConstants {
         long[] growSig;
         float[] growClock, growTotal, glowHead;
         boolean growDirty;
+        /** Cells, per layer (null: no cells layer): its cells, what they were cut from, a kick's burst (1 .. 0),
+         *  the flip wave's head along the stroke (NaN: none) and when a hat last lit some (ms) */
+        List<AlcCells.Cell>[] cellPlan;
+        long[] cellSig;
+        float[] cellBurst, cellFlip;
+        long[] cellLit;
         /** Pulse, per layer: its source map on the fluid's grid, and what it was made from */
         float[][] pulseMap;
         long[] pulseSig;
@@ -214,6 +220,17 @@ public class BrushLab extends AlcModule implements AlcConstants {
                 growTotal = new float[k];
                 glowHead = new float[k];
                 java.util.Arrays.fill(glowHead, Float.NaN);
+            }
+            if (AlcRecipe.celled(r)) {
+                int k = r.layers.length;
+                @SuppressWarnings("unchecked")
+                List<AlcCells.Cell>[] plans = new List[k];
+                cellPlan = plans;
+                cellSig = new long[k];
+                cellBurst = new float[k];
+                cellFlip = new float[k];
+                cellLit = new long[k];
+                java.util.Arrays.fill(cellFlip, Float.NaN);
             }
             if (AlcRecipe.ghosts(r)) {
                 ghostA = new AlcShape[shapes.length];
@@ -2334,6 +2351,7 @@ public class BrushLab extends AlcModule implements AlcConstants {
         }
         stepHush((float) dt / 1000f);
         stepGrow((float) dt / 1000f, now);
+        stepCells((float) dt / 1000f, now);
         updateWalls();
         for (Stroke s : live) {
             if (s.flowParams != null) {
@@ -2603,6 +2621,13 @@ public class BrushLab extends AlcModule implements AlcConstants {
                 continue;   // switched off (the Lab's light bulb): draws nothing
             }
             String pre = "L" + (li + 1) + ".";
+            if (s.region != null && ("grow".equals(l.type) || "cells".equals(l.type))) {
+                // a fill: the fill's set draws it, from the loop (this set's shapes stay empty)
+                for (int k = 0; k < s.slots; k++) {
+                    put(s, li * s.slots + k, null, null, 0, null, null);
+                }
+                continue;
+            }
             float follow = fl == null && dw == null ? 0 : Math.max(0, Math.min(1, s.value(pre, "follow", n / 2, 0, 0.5f, now) / 100f));
             final float[] px, py, arc;
             if (dw != null && follow > 0) {
@@ -2651,7 +2676,7 @@ public class BrushLab extends AlcModule implements AlcConstants {
             GradientPaint grad = null;
             boolean tex = hasGrain(l);
             GeneralPath edge = null;
-            GrowGlow glow = null;
+            Extra glow = null;
             if ("shape".equals(l.type)) {
                 // the stroke's own outline, closed straight and filled (like the Shapes brush)
                 GeneralPath closed = path(px, py, n);
@@ -2716,8 +2741,12 @@ public class BrushLab extends AlcModule implements AlcConstants {
                 }
                 cost += n * used / 8;
             } else if ("grow".equals(l.type)) {
-                glow = new GrowGlow();
+                glow = new Extra();
                 used = growPaint(s, l, li, pre, px0, py0, n, gs, gst, paths, cols, glow, now);
+                cost += glow.cost;
+            } else if ("cells".equals(l.type)) {
+                glow = new Extra();
+                used = cellsPaint(s, l, li, pre, null, px0, py0, n, gs, gst, paths, cols, glow, now);
                 cost += glow.cost;
             } else {
                 float spacing = s.value(pre, "spacing", n / 2, 0, 0.5f, now);
@@ -2784,30 +2813,216 @@ public class BrushLab extends AlcModule implements AlcConstants {
             grad = shift(grad, d);
             edgeGrad = shift(edgeGrad, d);
             int last = s.slots - 1;
-            if (glow != null && glow.path != null && d != null) {
-                glow.path.transform(AffineTransform.getTranslateInstance(d[0], d[1]));
-            }
-            for (int k = 0; k < last; k++) {
-                if (glow != null && k == used) {
-                    // Grow: the glow, over the branches
-                    put(s, li * s.slots + k, glow.path, glow.c, Math.round(glow.alpha * alpha / 255f), null, gr);
-                    continue;
-                }
-                put(s, li * s.slots + k, k < used ? paths[k] : null, cols[k], alpha, grad, gr);
-            }
+            putSlots(s, li * s.slots, used, paths, cols, alpha, grad, gr, glow, d);
             outline(s, li * s.slots + last, li, edge, l, gs, pre, n / 2, alpha, edgeGrad, gr, now);
         }
         return cost;
     }
 
+    // ---------------------------------------------------------------- Cells
+
+    /** how fast a flip wave runs along the stroke (strokes a second), and how long a sparkle lasts (ms) */
+    private static final float FLIP_SPEED = 1.4f;
+    private static final long SPARKLE_MS = 300;
+    private int cellKick = Integer.MIN_VALUE, cellHat = Integer.MIN_VALUE;
+
+    /** a frame: a kick bursts the cells or sends a flip along them, hats light a few, the bass and the level move them */
+    private void stepCells(float dt, long now) {
+        int k = audio.getKickCount(), h = audio.getHatCount();
+        boolean kick = cellKick != Integer.MIN_VALUE && k != cellKick, hat = cellHat != Integer.MIN_VALUE && h != cellHat;
+        cellKick = k;
+        cellHat = h;
+        boolean music = audio.getLevel() > 0.02f;
+        for (Stroke s : live) {
+            if (s.cellPlan == null || held(s)) {
+                continue;
+            }
+            AlcRecipe r = s.recipe;
+            for (int li = 0; li < r.layers.length; li++) {
+                AlcRecipe.Layer l = r.layers[li];
+                if (!l.on || !"cells".equals(l.type) || s.cellPlan[li] == null) {
+                    continue;
+                }
+                String pre = "L" + (li + 1) + ".";
+                int mid = s.n / 2;
+                if (s.value(pre, "burst", mid, 0, 0.5f, now) > 0) {
+                    if (kick) {
+                        s.cellBurst[li] = 1;
+                    } else if (s.cellBurst[li] > 0) {
+                        float back = s.value(pre, "back", mid, 0, 0.5f, now) / 100f;
+                        s.cellBurst[li] *= (float) Math.exp(-dt * (1 + back * 6));
+                        if (s.cellBurst[li] < 0.002f) {
+                            s.cellBurst[li] = 0;
+                        }
+                    }
+                    s.growDirty |= s.cellBurst[li] > 0 || kick;
+                }
+                if (s.value(pre, "flip", mid, 0, 0.5f, now) > 0) {
+                    if (kick && Float.isNaN(s.cellFlip[li])) {
+                        s.cellFlip[li] = 0;
+                    } else if (!Float.isNaN(s.cellFlip[li])) {
+                        s.cellFlip[li] += dt * FLIP_SPEED;
+                        if (s.cellFlip[li] > 1 + AlcCells.FLIP_SPAN) {
+                            s.cellFlip[li] = Float.NaN;
+                        }
+                    }
+                    s.growDirty |= !Float.isNaN(s.cellFlip[li]);
+                }
+                if (hat && s.value(pre, "sparkle", mid, 0, 0.5f, now) > 0) {
+                    s.cellLit[li] = now;
+                }
+                s.growDirty |= now - s.cellLit[li] < SPARKLE_MS + 40;
+                // the bass and the level move it while the music plays
+                s.growDirty |= music && (s.value(pre, "swell", mid, 0, 0.5f, now) > 0 || s.value(pre, "wobble", mid, 0, 0.5f, now) > 0);
+            }
+        }
+    }
+
+    /**
+     * Cells: cut the region (the band along the stroke, or the loop's own region) into cells (again only
+     * when what they are cut from changed), then lay them out moved by the music, in the layer's colours;
+     * the sparkle into x. Its slots used.
+     */
+    private int cellsPaint(Stroke s, AlcRecipe.Layer l, int li, String pre, Area region, float[] px, float[] py, int n, List<Color> gs,
+            float gst, GeneralPath[] paths, Color[] cols, Extra x, long now) {
+        int mid = n / 2;
+        AlcCells.Params p = new AlcCells.Params();
+        p.pattern = l.pattern;
+        p.size = s.value(pre, "size", mid, 0, 0.5f, now);
+        p.gap = s.value(pre, "seam", mid, 0, 0.5f, now);
+        p.angle = s.value(pre, "angle", mid, 0, 0.5f, now);
+        p.focus = s.value(pre, "focus", mid, 0, 0.5f, now);
+        p.seed = s.seed * 37 + li;
+        float bandW = s.value(pre, "band", mid, 0, 0.5f, now);
+        // while drawing it is cut again every few points, not every one
+        long sig = region != null ? System.identityHashCode(region) : (s == drawing ? n - n % 4 : n);
+        for (float v : new float[]{p.size, p.gap, p.angle, p.focus, region != null ? 0 : bandW}) {
+            sig = sig * 1000003L + Float.floatToIntBits(v);
+        }
+        sig = sig * 31 + l.pattern.hashCode();
+        List<AlcCells.Cell> plan = s.cellPlan[li];
+        if (plan == null || s.cellSig[li] != sig) {
+            Area reg = region != null ? region : AlcCells.band(px, py, n, bandW * s.scale);
+            plan = AlcCells.plan(reg, px, py, n, p);
+            s.cellPlan[li] = plan;
+            s.cellSig[li] = sig;
+        }
+        AlcCells.Motion m = new AlcCells.Motion();
+        m.burst = s.cellBurst[li] * s.value(pre, "burst", mid, 0, 0.5f, now) / 100f;
+        m.flipHead = s.cellFlip[li];
+        float flip = s.value(pre, "flip", mid, 0, 0.5f, now) / 100f;
+        boolean music = audio.getLevel() > 0.02f;
+        m.swell = music ? Math.min(1, audio.getBass()) * s.value(pre, "swell", mid, 0, 0.5f, now) / 100f : 0;
+        m.gap = p.gap;
+        float wobble = music ? s.value(pre, "wobble", mid, 0, 0.5f, now) / 100f * Math.min(1, audio.getLevel() * 2.5f) : 0;
+        m.time = (now - s.born) / 1000f;
+        String style = l.cellStyle;
+        boolean strings = "strings".equals(style), mesh = "mesh".equals(style);
+        m.wobble = strings ? 0 : wobble;
+        String c = l.colour;
+        boolean steps = !solid(c);
+        float vary = s.value(pre, "vary", mid, 0, 0.5f, now) / 100f;
+        int last = s.slots - 1;
+        boolean shades = !steps && vary > 0;   // a solid colour, varied: shades of it
+        int used = steps || shades ? Math.max(1, Math.min(s.steps, last - 1)) : 1;
+        boolean byPlace = "along".equals(c) || "inward".equals(c) || "spectrum".equals(c);
+        boolean alternate = "across".equals(c), tint = "tint".equals(c), random = "random".equals(c);
+        Color solidC = steps ? null : colour(s, l, gs, 0, 1);
+        float[] hsb = solidC == null ? null : Color.RGBtoHSB(solidC.getRed(), solidC.getGreen(), solidC.getBlue(), null);
+        for (int k = 0; k < used; k++) {
+            paths[k] = new GeneralPath(GeneralPath.WIND_NON_ZERO);
+            float f = k / (float) Math.max(1, used - 1);
+            cols[k] = shades ? Color.getHSBColor(hsb[0] + (f * 2 - 1) * vary * 0.04f,
+                    Math.max(0, Math.min(1, hsb[1] - Math.abs(f * 2 - 1) * vary * 0.2f)),
+                    Math.max(0, Math.min(1, hsb[2] + (f * 2 - 1) * vary * 0.35f)))
+                    : !steps ? solidC
+                    : alternate ? AlcLab.gradient(gs, k % 2)
+                    : tint ? AlcLab.gradient(gs, f)
+                    : byPlace ? AlcLab.gradient(gs, AlcLab.hold(f, gst))
+                    : colour(s, l, gs, k, used);
+        }
+        float w = Math.max(0.25f, s.value(pre, "width", mid, 0, 0.5f, now));
+        float amp = wobble * 8 * s.scale;
+        int harmonic = 1;
+        if (strings) {
+            float conf = audio.getPitchConfidence();
+            // a low note bows each string once, a high one makes up to three humps, each smaller
+            harmonic = 1 + Math.round((conf > 0.5f ? audio.getPitchNormalized() : audio.getBrightness()) * 2);
+            amp /= harmonic;
+        }
+        float sparkle = s.value(pre, "sparkle", mid, 0, 0.5f, now) / 100f;
+        long since = now - s.cellLit[li];
+        GeneralPath lit = sparkle > 0 && since < SPARKLE_MS ? new GeneralPath(GeneralPath.WIND_NON_ZERO) : null;
+        java.util.Set<Long> seen = strings ? new java.util.HashSet<Long>() : null;
+        for (int j = 0; j < plan.size(); j++) {
+            AlcCells.Cell cell = plan.get(j);
+            int slot = 0;
+            if (used > 1) {
+                slot = shades || random ? Math.min(used - 1, (int) (cell.shade * used))
+                        : alternate ? j % 2
+                        : tint ? AlcLab.tintSlot(s.value(pre, "tint", mid, j, cell.along, now), used)
+                        : AlcRecipe.isPalette(c) ? paletteSlot(s, l, j, used)
+                        : byPlace ? Math.min(used - 1, (int) (AlcLab.hold(cell.along, gst) * used))
+                        : j % used;
+            }
+            boolean flips = flip > 0 && AlcCells.flips(cell, s.seed, flip);
+            if (strings) {
+                AlcCells.strings(cell, w / 2, amp, harmonic, m.time, seen, paths[slot]);
+                AlcCells.points(cell, w * 1.2f, paths[slot]);
+            } else {
+                AlcCells.add(cell, m, flips, paths[slot]);
+            }
+            if (lit != null && AlcCells.sparkles(cell, s.cellLit[li] + s.seed, sparkle)) {
+                AlcCells.add(cell, m, flips, lit);
+            }
+        }
+        if (mesh) {
+            x.width = w;
+        }
+        if (lit != null) {
+            Color base = cols[0];
+            x.path = lit;
+            x.c = new Color((base.getRed() + 255 * 3) / 4, (base.getGreen() + 255 * 3) / 4, (base.getBlue() + 255 * 3) / 4);
+            x.alpha = Math.round(255 * (1 - since / (float) SPARKLE_MS));
+        }
+        x.cost = plan.size() / 8 + 1;
+        return used;
+    }
+
     // ---------------------------------------------------------------- Grow
 
-    /** a grow layer's glow as last laid out: its band, colour and strength, and the layer's cost */
-    private static final class GrowGlow {
+    /** a grow layer's glow or a cells layer's sparkle as last laid out: its shape, colour and strength; the
+     *  layer's cost; and the line width its slots are drawn with (NaN: filled) */
+    private static final class Extra {
 
         GeneralPath path;
         Color c;
         int alpha, cost;
+        float width = Float.NaN;
+    }
+
+    /**
+     * Put a grow or cells layer's slots: the colours, then its extra (the glow or the sparkle) in the slot
+     * after them - always a shape, empty when unlit, so it is made with the stroke and undoes with it.
+     */
+    private void putSlots(Stroke s, int base, int used, GeneralPath[] paths, Color[] cols, int alpha, GradientPaint grad, Grain gr,
+            Extra x, float[] d) {
+        int last = s.slots - 1;
+        if (x != null && x.path != null && d != null) {
+            x.path.transform(AffineTransform.getTranslateInstance(d[0], d[1]));
+        }
+        for (int k = 0; k < last; k++) {
+            if (x != null && k == used) {
+                put(s, base + k, x.path != null ? x.path : new GeneralPath(), x.c != null ? x.c : cols[0],
+                        Math.round(x.alpha * alpha / 255f), null, gr);
+                continue;
+            }
+            if (x != null && !Float.isNaN(x.width) && k < used) {
+                put(s, base + k, paths[k], cols[k], alpha, grad, gr, x.width);
+                continue;
+            }
+            put(s, base + k, k < used ? paths[k] : null, cols[k], alpha, grad, gr);
+        }
     }
 
     /** the glow's band, px of growth clock, and how fast its head runs out (at least, px a second) */
@@ -2889,7 +3104,7 @@ public class BrushLab extends AlcModule implements AlcConstants {
      * much of them as the growth clock has grown, in the layer's colours; the glow into g. Its slots used.
      */
     private int growPaint(Stroke s, AlcRecipe.Layer l, int li, String pre, float[] px, float[] py, int n, List<Color> gs, float gst,
-            GeneralPath[] paths, Color[] cols, GrowGlow g, long now) {
+            GeneralPath[] paths, Color[] cols, Extra g, long now) {
         int mid = n / 2;
         AlcGrow.Params p = new AlcGrow.Params();
         p.form = l.form;
@@ -3028,6 +3243,21 @@ public class BrushLab extends AlcModule implements AlcConstants {
                     : "random".equals(l.colour) ? AlcLab.gradient(gs, (float) (hash(s.seed, 7 + li) + 1) / 2) : null;
             boolean tex = hasGrain(l);
             GeneralPath edge = null;
+            Extra extra = null;
+            if ("grow".equals(l.type) || "cells".equals(l.type)) {
+                // from the loop: branches out of its outline, cells filling it
+                extra = new Extra();
+                used = "grow".equals(l.type) ? growPaint(s, l, li, pre, s.xs, s.ys, s.n, gs, gst, paths, cols, extra, now)
+                        : cellsPaint(s, l, li, pre, region, s.xs, s.ys, s.n, gs, gst, paths, cols, extra, now);
+                cost += extra.cost;
+                int alpha = Math.round(Math.max(0, Math.min(255, s.value(pre, "opacity", mid, 0, 0.5f, now))));
+                Grain gr = grain(s, l, pre, mid, now);
+                shade(s, l, pre, mid, now);
+                float[] d = move(s, pre, mid, now, paths, used, null);
+                putSlots(s, base + li * s.slots, used, paths, cols, alpha, null, gr, extra, d);
+                put(s, base + li * s.slots + s.slots - 1, null, null, 0, null, null);
+                continue;
+            }
             if ("shape".equals(l.type) && !"outline".equals(l.style) || "ribbon".equals(l.type)) {
                 float ga = across ? s.angle + 90 : s.angle;
                 if ("inward".equals(l.colour)) {

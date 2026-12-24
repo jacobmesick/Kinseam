@@ -34,7 +34,7 @@ import java.util.Map;
 public final class AlcRecipe {
 
     public static final int MAX_LAYERS = 4, MAX_WIRES = 4;
-    public static final String[] TYPES = {"ribbon", "lines", "dots", "stamps", "shape", "grow"};
+    public static final String[] TYPES = {"ribbon", "lines", "dots", "stamps", "shape", "grow", "cells"};
     /** how a shape layer draws: filled, its outline, both, or the outline while drawing then filled */
     public static final String[] STYLES = {"fill", "outline", "both", "sketch"};
     /** A layer's shading on the graphics card (flat: as drawn; the processor and SVG are always flat) */
@@ -107,6 +107,18 @@ public final class AlcRecipe {
         r("spurts", 0, 100, 40, "Spurts", "Grow: how much faster it grows with the bass");
         r("still", 0, 100, 50, "Still", "Grow: how fast it keeps growing in silence, % of Speed. 0 waits for the music");
         r("glow", 0, 100, 0, "Glow", "Grow: on each kick a bright band runs out along the branches (sap, a pulse, a flash): how bright. 0 off");
+        // Cells layers (AlcCells): the stroke's band, or the loop it closes, cut into cells that move with the music
+        r("band", 10, 500, 80, "Band", "Cells: how wide the band of cells along the stroke is, in pixels (a loop with Fill on fills the loop instead)");
+        r("seam", 0, 20, 2, "Gap", "Cells: the space between the cells, in pixels");
+        r("angle", 0, 180, 0, "Angle", "Cells: turns the tiling, in degrees");
+        r("focus", 0, 100, 0, "Focus", "Cells, voronoi: smaller cells towards the middle");
+        r("vary", 0, 100, 30, "Vary", "Cells: how much the cells' shades differ (solid colours)");
+        r("burst", 0, 100, 0, "Burst", "Cells: a kick throws the cells out from the middle, spinning, and they spring back");
+        r("back", 1, 100, 40, "Return", "Cells: how fast the cells spring back after a burst");
+        r("flip", 0, 100, 0, "Flip", "Cells: a kick sends a wave along the stroke that turns cells over like cards: how many turn");
+        r("swell", 0, 100, 0, "Swell", "Cells: the bass swells the cells into the gaps");
+        r("sparkle", 0, 100, 0, "Sparkle", "Cells: the hi-hats make a few cells flash");
+        r("wobble", 0, 100, 0, "Wobble", "Cells: the cells' corners sway with the music. Strings: how far the strings swing (the note picks the harmonic)");
         r("tint", 0, 100, 0, "Tint", "Where the colour sits between your first colour (0) and second colour (100)");
         r("gradstart", 0, 100, 0, "Gradient start", "Where the gradient starts along the stroke, in percent: before it the first colour "
                 + "holds, after it the colour blends to the last by the end. Wire it Live and the blend sweeps with the music");
@@ -220,6 +232,9 @@ public final class AlcRecipe {
         } else if ("grow".equals(type)) {
             return new String[]{"seeds", "length", "branches", "spread", "wander", "width", "fine", "seek", "speed", "spurts", "still", "glow",
                 "tint", "gradstart", "opacity", "movex", "movey", "grain", "strength", "grainx", "grainy", "depth", "travel"};
+        } else if ("cells".equals(type)) {
+            return new String[]{"size", "band", "seam", "angle", "focus", "vary", "width", "burst", "back", "flip", "swell", "sparkle", "wobble",
+                "tint", "gradstart", "opacity", "movex", "movey", "grain", "strength", "grainx", "grainy", "depth", "travel"};
         } else if ("stamps".equals(type)) {
             return new String[]{"spacing", "size", "stretch", "rough", "scatter", "spin", "tint", "gradstart", "opacity", "movex", "movey", "grain", "strength", "grainx", "grainy", "follow", "depth", "travel", "pulse", "reach"};
         }
@@ -261,6 +276,8 @@ public final class AlcRecipe {
         public String nib = "", pick = "order";
         /** grow layers: the planning rule (AlcGrow.FORMS) and which way the branches head (AlcGrow.TOWARDS) */
         public String form = "roots", toward = "out";
+        /** cells layers: the pattern (AlcCells.PATTERNS) and how the cells are drawn (AlcCells.STYLES) */
+        public String pattern = "voronoi", cellStyle = "fill";
         final Map<String, Float> values = new LinkedHashMap<String, Float>();
 
         Layer(String type) {
@@ -274,6 +291,9 @@ public final class AlcRecipe {
                 values.put("width", 3f);
             } else if ("grow".equals(this.type)) {
                 values.put("width", 3f);
+            } else if ("cells".equals(this.type)) {
+                values.put("size", 30f);
+                values.put("width", 2f);
             }
         }
 
@@ -290,6 +310,8 @@ public final class AlcRecipe {
             l.pick = pick;
             l.form = form;
             l.toward = toward;
+            l.pattern = pattern;
+            l.cellStyle = cellStyle;
             l.on = on;
             l.values.clear();
             l.values.putAll(values);
@@ -593,6 +615,10 @@ public final class AlcRecipe {
                 m.put(p + "form", l.form);
                 m.put(p + "toward", l.toward);
             }
+            if ("cells".equals(l.type)) {
+                m.put(p + "pattern", l.pattern);
+                m.put(p + "cellstyle", l.cellStyle);
+            }
             for (String k : keysFor(l.type)) {
                 m.put(p + k, num(get(p + k)));
             }
@@ -776,8 +802,18 @@ public final class AlcRecipe {
 
     /** a grow layer is on: branches are planned out of the strokes and grown */
     public static boolean grows(AlcRecipe r) {
+        return hasLayer(r, "grow");
+    }
+
+    /** a cells layer is on: the strokes are cut into cells */
+    public static boolean celled(AlcRecipe r) {
+        return hasLayer(r, "cells");
+    }
+
+    /** a layer of this type is on */
+    public static boolean hasLayer(AlcRecipe r, String type) {
         for (Layer l : r.layers) {
-            if (l.on && "grow".equals(l.type)) {
+            if (l.on && type.equals(l.type)) {
                 return true;
             }
         }
@@ -1099,6 +1135,8 @@ public final class AlcRecipe {
         l.pick = old.pick;
         l.form = old.form;
         l.toward = old.toward;
+        l.pattern = old.pattern;
+        l.cellStyle = old.cellStyle;
         l.on = old.on;
         for (Map.Entry<String, Float> e : old.values.entrySet()) {
             if (indexOf(keysFor(type), e.getKey()) >= 0) {
@@ -1157,6 +1195,10 @@ public final class AlcRecipe {
             if ("grow".equals(l.type)) {
                 b.append(p).append("form = ").append(l.form).append('\n');
                 b.append(p).append("toward = ").append(l.toward).append('\n');
+            }
+            if ("cells".equals(l.type)) {
+                b.append(p).append("pattern = ").append(l.pattern).append('\n');
+                b.append(p).append("cellstyle = ").append(l.cellStyle).append('\n');
             }
             if ("dots".equals(l.type) && l.nib.length() > 0) {
                 b.append(p).append("nib = ").append(l.nib).append('\n');
@@ -1239,6 +1281,12 @@ public final class AlcRecipe {
         } else if (l >= 0 && l < r.layers.length && key.endsWith(".nib")) {
             String t = value.trim();
             r.layers[l].nib = AlcNib.valid(t) ? t : "";
+        } else if (l >= 0 && l < r.layers.length && key.endsWith(".pattern")) {
+            String f = value.trim().toLowerCase(Locale.ROOT);
+            r.layers[l].pattern = indexOf(AlcCells.PATTERNS, f) >= 0 ? f : "voronoi";
+        } else if (l >= 0 && l < r.layers.length && key.endsWith(".cellstyle")) {
+            String f = value.trim().toLowerCase(Locale.ROOT);
+            r.layers[l].cellStyle = indexOf(AlcCells.STYLES, f) >= 0 ? f : "fill";
         } else if (l >= 0 && l < r.layers.length && key.endsWith(".form")) {
             String f = value.trim().toLowerCase(Locale.ROOT);
             r.layers[l].form = indexOf(AlcGrow.FORMS, f) >= 0 ? f : "roots";
