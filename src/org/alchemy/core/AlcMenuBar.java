@@ -1150,6 +1150,28 @@ class AlcMenuBar extends JMenuBar implements AlcConstants {
         //////////////////////////////////////////////////////////////
         AlcMenu helpMenu = new AlcMenu(getS("helpTitle"));
 
+        // Kinseam: Ctrl+K - find any command or brush by typing part of its name
+        AbstractAction findAction = new AbstractAction() {
+
+            public void actionPerformed(ActionEvent e) {
+                AlcCommandSearch.open();
+            }
+        };
+        AlcMenuItem findItem = new AlcMenuItem(findAction);
+        int findKey = Alchemy.shortcuts.setShortcut(findItem, KeyEvent.VK_K, "Find a Command", findAction, KEY_MODIFIER);
+        findItem.setup("Find a Command...", findKey);
+        findItem.setToolTipText("Type part of any menu command or brush name and press Enter - no need to know which menu it is in");
+        helpMenu.add(findItem);
+        AlcMenuItem sheetItem = new AlcMenuItem(new AbstractAction() {
+
+            public void actionPerformed(ActionEvent e) {
+                Alchemy.shortcuts.openSheet();
+            }
+        });
+        sheetItem.setup("Keyboard Shortcuts (Printable)");
+        sheetItem.setToolTipText("Every keyboard shortcut on one page, as you have them set, to print or keep beside the controller");
+        helpMenu.add(sheetItem);
+
         // Kinseam: the Kinseam Manual - the PDF that ships in lib (works offline at a venue), else online
         AbstractAction helpAction = new AbstractAction() {
 
