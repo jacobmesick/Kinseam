@@ -205,6 +205,9 @@ final class AlcUpdater {
 
     /** Help > Install update and restart: what is in the update folder, or (nothing there) the latest release */
     static void installFromMenu() {
+        if (AlcStageLock.blocks("Installing an update")) {
+            return;
+        }
         List<String> files = pending();
         if (files.isEmpty()) {
             AlcUpdateCheck.checkFromMenu();
@@ -273,6 +276,9 @@ final class AlcUpdater {
 
     /** Help > Restart Kinseam (no update) */
     static void restartFromMenu() {
+        if (AlcStageLock.blocks("Restart")) {
+            return;
+        }
         restart(new ArrayList<String>());
     }
 
@@ -281,6 +287,9 @@ final class AlcUpdater {
      * copies the new files in and starts it again.
      */
     static void restart(List<String> files) {
+        if (AlcStageLock.blocks(files.isEmpty() ? "Restart" : "Installing an update")) {
+            return;
+        }
         final boolean windows = Alchemy.OS == AlcConstants.OS_WINDOWS;
         final File script;
         try {

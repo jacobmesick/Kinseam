@@ -579,6 +579,7 @@ public final class AlcControl {
         AlcCanvas c = Alchemy.canvas;
         Map<String, Object> m = new LinkedHashMap<String, Object>();
         m.put("running", true);
+        m.put("stage_lock", AlcStageLock.isOn());
         m.put("kinseam_folder", System.getProperty("user.dir"));
         m.put("brush", Alchemy.plugins.creates[Alchemy.plugins.currentCreate].getName());
         if (AlcBrushEntries.LAB.equals(m.get("brush"))) {
@@ -2284,7 +2285,8 @@ public final class AlcControl {
             throw new Oops("No menu command \"" + path + "\". Use list_menu.");
         }
         if (!hit.isEnabled()) {
-            throw new Oops("\"" + key + "\" is disabled right now.");
+            String why = AlcWhy.reason(hit);
+            throw new Oops("\"" + key + "\" is disabled right now" + (why == null ? "." : ": " + why));
         }
         final JMenuItem item = hit;
         // later, so a command that opens a dialog doesn't hold up the reply

@@ -27,11 +27,33 @@ final class AlcStatus extends JPanel {
     private final JLabel ms = item("-- ms", "Time to draw one frame. 16.7 ms is the budget for 60 frames/s");
     private final JLabel strokes = item("Strokes --", "Strokes on the canvas, and the stroke limit (Performance) when it is on");
     private final JLabel mem = item("Mem --", "Memory Kinseam is using, out of what Java allows it");
+    /** Kinseam: LOCKED while Stage Lock is on - a mode must always be visible */
+    private final JLabel locked = item("LOCKED", "Stage Lock is on: New, Exit, Restart, updates, Unload Session and Open Set are blocked. Click (or File > Stage Lock, Ctrl+Shift+L) to turn it off.");
 
     AlcStatus() {
         super(new FlowLayout(FlowLayout.RIGHT, 12, 0));
         setOpaque(false);
         setBorder(BorderFactory.createEmptyBorder(0, 0, 0, 10));
+        locked.setForeground(AlcTheme.GOLD);
+        locked.setFont(locked.getFont().deriveFont(java.awt.Font.BOLD));
+        locked.setVisible(AlcStageLock.isOn());
+        locked.setCursor(java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.HAND_CURSOR));
+        locked.addMouseListener(new java.awt.event.MouseAdapter() {
+
+            @Override
+            public void mouseClicked(java.awt.event.MouseEvent e) {
+                AlcStageLock.set(false);
+            }
+        });
+        AlcStageLock.onChange(new Runnable() {
+
+            public void run() {
+                locked.setVisible(AlcStageLock.isOn());
+                revalidate();
+                repaint();
+            }
+        });
+        add(locked);
         add(AlcReplayUi.indicator());   // the replay buffer's REC dot, while it is on
         add(bpm);
         add(fps);

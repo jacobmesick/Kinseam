@@ -605,6 +605,9 @@ public class AlcWindow extends JFrame implements AlcConstants, WindowStateListen
      * @return Passed to the Mac quit handler - do or don't quit
      */
     boolean exitAlchemy() {
+        if (AlcStageLock.blocks("Exit")) {
+            return false;
+        }
         // Ask to quit
         // Kinseam: ask only when the drawing would be lost - by default the canvas is kept and
         // comes back the next time Kinseam starts

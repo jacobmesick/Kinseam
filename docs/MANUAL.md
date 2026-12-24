@@ -1107,6 +1107,17 @@ once it has been still for a moment it is cached and costs almost nothing. So th
 with the number of *moving* strokes, and with how heavy each one is. The read-out above the toolbar
 shows it: **FPS** and **ms** per frame.
 
+### Stage Lock
+
+Turn on **File > Stage Lock** (Ctrl+Shift+L) when the show starts. While it is on, the things that
+would end or replace the show are refused: **New**, **Exit** (and closing the window),
+**Restart Kinseam**, **Install update and restart**, **Unload Session** and **Open Set**. Their
+menu items are greyed out; hover one and it says Stage Lock is on. Everything you perform with
+keeps working: drawing, **Clear**, Undo, brushes, colours, Scenes, Songs, MIDI and Claude.
+
+A gold **LOCKED** sits at the left of the status readout (top right) while it is on. Click it,
+or choose **File > Stage Lock** again, to turn it off. Kinseam always starts unlocked.
+
 ### A brush's weight, before the show
 
 Kinseam measures what each brush costs on *your* computer, so you can find out in the studio, not
@@ -1273,6 +1284,7 @@ Shortcuts...** (the **MIDI** tab there lists your MIDI mappings).
 | Number pad + / - | Next / previous palette colour |
 | Number pad * and / | Less / more see-through |
 | Ctrl+N | New |
+| Ctrl+Shift+L | Stage Lock on or off |
 | Ctrl+E | Export |
 | Ctrl+S / Ctrl+D | Save page / Save page and clear |
 | Ctrl+R | Auto Record on or off |

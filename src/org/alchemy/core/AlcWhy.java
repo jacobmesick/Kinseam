@@ -43,6 +43,11 @@ final class AlcWhy {
         }
     }
 
+    /** Why the control is greyed out, or null (it is on, or no reason was given) */
+    static String reason(JComponent c) {
+        return c.isEnabled() ? null : (String) c.getClientProperty(WHY);
+    }
+
     private static void apply(JComponent c) {
         String why = (String) c.getClientProperty(WHY);
         if (!c.isEnabled()) {

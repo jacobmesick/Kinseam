@@ -58,6 +58,9 @@ final class AlcSetsWindow {
     }
 
     static void open() {
+        if (AlcStageLock.blocks("Open Set")) {
+            return;
+        }
         AlcFileChooser fc = new AlcFileChooser(AlcSets.folder().getAbsoluteFile());
         fc.setDialogTitle("Open Set");
         fc.setAcceptAllFileFilterUsed(false);

@@ -127,6 +127,27 @@ class AlcMenuBar extends JMenuBar implements AlcConstants {
         //////////////////////////////////////////////////////////////
         AlcMenu fileMenu = new AlcMenu(getS("fileTitle"));
 
+        // Kinseam: Stage Lock - for the show: refuses what would end or replace it (AlcStageLock)
+        final AlcCheckBoxMenuItem stageLockItem = new AlcCheckBoxMenuItem();
+        AbstractAction stageLockAction = new AbstractAction() {
+
+            public void actionPerformed(ActionEvent e) {
+                AlcStageLock.toggle();
+            }
+        };
+        stageLockItem.setAction(stageLockAction);
+        int stageLockKey = Alchemy.shortcuts.setShortcut(stageLockItem, KeyEvent.VK_L, "Stage Lock", stageLockAction, KEY_MODIFIER | KeyEvent.SHIFT_MASK);
+        stageLockItem.setup("Stage Lock", stageLockKey);
+        stageLockItem.setToolTipText("For the show: New, Exit, Restart, updates, Unload Session and Open Set are refused until you turn it off. Drawing and everything else keep working.");
+        AlcStageLock.onChange(new Runnable() {
+
+            public void run() {
+                stageLockItem.setSelected(AlcStageLock.isOn());
+            }
+        });
+        fileMenu.add(stageLockItem);
+        fileMenu.add(new JSeparator());
+
         // New
         String newTitle = getS("newTitle");
         AbstractAction newAction = new AbstractAction() {
@@ -135,6 +156,9 @@ class AlcMenuBar extends JMenuBar implements AlcConstants {
 
                 // Kinseam: no "are you sure?" - clearing is in the undo history, so a note says how
                 // to get the drawing back instead of asking first
+                if (AlcStageLock.blocks("New")) {
+                    return;
+                }
                 if (Alchemy.canvas.shapes.size() > 0) {
                     Alchemy.canvas.clear();
                     AlcNote.say("New canvas. Undo (" + (Alchemy.OS == OS_MAC ? "Cmd" : "Ctrl") + "+Z) brings the drawing back");
@@ -145,6 +169,7 @@ class AlcMenuBar extends JMenuBar implements AlcConstants {
         // Shortcut - Modifier n
         int newKey = Alchemy.shortcuts.setShortcut(newItem, KeyEvent.VK_N, "newTitle", newAction, KEY_MODIFIER);
         newItem.setup(newTitle, newKey);
+        AlcStageLock.guard(newItem);
         fileMenu.add(newItem);
 
         fileMenu.add(new JSeparator());
@@ -205,6 +230,7 @@ class AlcMenuBar extends JMenuBar implements AlcConstants {
 
             AlcMenuItem exitItem = new AlcMenuItem(exitAction);
             exitItem.setup(getS("exitTitle"));
+            AlcStageLock.guard(exitItem);
             fileMenu.add(exitItem);
         }
 
@@ -681,6 +707,7 @@ class AlcMenuBar extends JMenuBar implements AlcConstants {
             }
         });
         openSetItem.setup("Open Set...");
+        AlcStageLock.guard(openSetItem);
         sessionMenu.add(openSetItem);
 
         sessionMenu.add(new JSeparator());
@@ -814,6 +841,9 @@ class AlcMenuBar extends JMenuBar implements AlcConstants {
         AbstractAction unloadSessionAction = new AbstractAction() {
 
             public void actionPerformed(ActionEvent e) {
+                if (AlcStageLock.blocks("Unload Session")) {
+                    return;
+                }
                 Alchemy.session.unloadSessionFile();
                 nextPageItem.setEnabled(false);
                 previousPageItem.setEnabled(false);
@@ -823,6 +853,7 @@ class AlcMenuBar extends JMenuBar implements AlcConstants {
         };
         unloadSessionItem = new AlcMenuItem(unloadSessionAction);
         unloadSessionItem.setup(unloadSessionTitle);
+        AlcStageLock.guard(unloadSessionItem);
         AlcWhy.when(unloadSessionItem, "No session PDF is loaded");
         sessionMenu.add(unloadSessionItem);
         unloadSessionItem.setEnabled(false);
@@ -1164,6 +1195,7 @@ class AlcMenuBar extends JMenuBar implements AlcConstants {
             }
         });
         updateItem.setup("Install update and restart...");
+        AlcStageLock.guard(updateItem);
         updateItem.setToolTipText("Install the new files in Kinseam's update folder (or, if there are none, check for a new release): Kinseam closes, updates and opens again");
         helpMenu.add(updateItem);
         // Kinseam: what works on this computer, in one report to copy and send
@@ -1183,6 +1215,7 @@ class AlcMenuBar extends JMenuBar implements AlcConstants {
             }
         });
         restartKinseamItem.setup("Restart Kinseam");
+        AlcStageLock.guard(restartKinseamItem);
         helpMenu.add(restartKinseamItem);
         helpMenu.add(new JSeparator());
         // Kinseam: let Claude control Kinseam through the Kinseam MCP server (this computer only)
