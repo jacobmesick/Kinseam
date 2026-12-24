@@ -167,6 +167,32 @@ public final class AlcRecipes {
                 + "layer = cells\nL1.pattern = triangles\nL1.cellstyle = strings\nL1.colour = spectrum\nL1.size = 36\nL1.band = 110\n"
                 + "L1.width = 1.5\nL1.seam = 0\nL1.wobble = 80\n"
                 + "pins = L1.size, L1.band, L1.wobble\n");
+        // Path shapers: made only from the path options and the other Lab options
+        // two traces in 90 degree runs on a grid, like a circuit board
+        BUILT_IN.put("Circuit Run", "name = Circuit Run\npath.route = 90\npath.grid = 16\n"
+                + "layer = lines\nL1.count = 2\nL1.gap = 6\nL1.width = 2\nL1.colour = mine\n"
+                + "pins = path.grid, L1.count, L1.gap\n");
+        // straight and 45 degree runs, a lighter trace beside a bright one
+        BUILT_IN.put("Diagonal Trace", "name = Diagonal Trace\npath.route = 45\n"
+                + "layer = ribbon\nL1.width = 7\nL1.colour = mine\nL1.opacity = 60\n"
+                + "layer = lines\nL2.count = 1\nL2.width = 2\nL2.colour = mine\n"
+                + "pins = L1.width, L2.width\n");
+        // a pen that scribbles loops as it goes
+        BUILT_IN.put("Scrawl Pen", "name = Scrawl Pen\npath.smooth = 30\npath.scrawl = 14\n"
+                + "layer = ribbon\nL1.width = 2\nL1.colour = along\n"
+                + "pins = path.scrawl, L1.width\n");
+        // the live waveform drawn into the line, like an oscilloscope trace
+        BUILT_IN.put("Oscilloscope Line", "name = Oscilloscope Line\npath.smooth = 60\npath.scope = 40\n"
+                + "layer = lines\nL1.count = 1\nL1.width = 2\nL1.colour = mine\n"
+                + "pins = path.scope, L1.width\n");
+        // the spectrum as teeth along the stroke, low notes at the start
+        BUILT_IN.put("Comb Edge", "name = Comb Edge\npath.smooth = 70\npath.comb = 50\n"
+                + "layer = ribbon\nL1.width = 3\nL1.colour = spectrum\n"
+                + "pins = path.comb, L1.width\n");
+        // a line cut into slices that jump sideways on every kick
+        BUILT_IN.put("Glitch Line", "name = Glitch Line\npath.smooth = 50\npath.glitch = 30\npath.slice = 30\n"
+                + "layer = ribbon\nL1.width = 8\nL1.colour = across\n"
+                + "pins = path.glitch, path.slice\n");
         // Emitters: made only from emit layers and the other Lab options
         // sparks thrown off the stroke on every kick, falling and fading from your first colour to your second
         BUILT_IN.put("Spark Burst", "name = Spark Burst\npath.smooth = 40\n"

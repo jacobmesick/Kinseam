@@ -548,6 +548,20 @@ If one has the same name as a brush that comes with Kinseam, the built-in brush 
   ripple), **Survey Map** (a ridge with index lines, rough ground and the bass swelling the hill)
   and **Echo Lines** (lines following the stroke out, rolling away with the music).
 
+- **Path shapers.** On the **Path** row, past Smooth, Jitter, Wave and Taper: **Route** (*free*
+  as drawn, or straight runs at *45* or *90* degrees like circuit traces), **Grid** (snaps the
+  path to a grid this many pixels), **Scrawl** (loops scribbled along it), **Scope** (the live
+  waveform in the path, like an oscilloscope), **Comb** (the spectrum as teeth along it, low notes
+  at the start), **Glitch** (the path cut into slices that jump sideways on each kick) and
+  **Slice** (how long they are). They shape the path every layer is laid along, so a ribbon, lines
+  or cells all follow the route or the waveform. Scope, Comb and Glitch move the stroke with the
+  music, so Brush Cost lists them.
+
+  **Six path examples**: **Circuit Run** (two traces in 90 degree runs on a grid), **Diagonal
+  Trace** (straight and 45 degree runs), **Scrawl Pen** (a pen that scribbles loops),
+  **Oscilloscope Line** (the waveform in the line), **Comb Edge** (the spectrum as teeth) and
+  **Glitch Line** (slices that jump on the kicks).
+
 - **Emit: particles thrown off the stroke.** An **emit** layer throws marks off the stroke and lets
   them fly. **Emit on**: *kick*, *snare*, *hats*, *beat* (any of them), *drawing* (from the pen
   while you draw) or *steady* (all the time, more when the music is loud). **Particles**: *dots*,

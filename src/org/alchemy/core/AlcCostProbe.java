@@ -450,6 +450,23 @@ final class AlcCostProbe {
         return out;
     }
 
+    /** Path shapers: Scope, Comb and Glitch move the whole stroke with the music, laid out again every frame it plays */
+    static List<Part> pathCauses(AlcRecipe r) {
+        List<Part> out = new ArrayList<Part>();
+        if (!AlcRecipe.livePath(r)) {
+            return out;
+        }
+        List<String> on = new ArrayList<String>();
+        for (String k : new String[]{"scope", "comb", "glitch"}) {
+            if (r.get("path." + k) > 0 || !r.wiresFor("path." + k).isEmpty()) {
+                on.add(AlcRecipe.range("path." + k).label);
+            }
+        }
+        out.add(new Part("Path " + String.join(", ", on) + ": the whole stroke moves with the music, laid out again every frame it plays",
+                "set them to 0 on strokes that needn't move", 0, true));
+        return out;
+    }
+
     /** Keep past KEEP_HEAVY: more of this brush's strokes stay on the canvas at once (null: not worth a line) */
     static Part keepCause(AlcRecipe r, boolean moving) {
         int k = AlcRecipe.keepCount(r.get("life.keep"));
@@ -644,6 +661,7 @@ final class AlcCostProbe {
         List<Part> cellsAndContours = cellsCauses(r);
         cellsAndContours.addAll(contoursCauses(r));
         cellsAndContours.addAll(emitCauses(r));
+        cellsAndContours.addAll(pathCauses(r));
         for (Part cp : cellsAndContours) {
             if (cp.moving) {
                 all.settle = Float.POSITIVE_INFINITY;   // it moves with the music, as long as it plays

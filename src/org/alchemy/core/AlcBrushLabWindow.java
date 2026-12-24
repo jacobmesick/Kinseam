@@ -1502,6 +1502,21 @@ public final class AlcBrushLabWindow extends JDialog {
             for (String k : AlcRecipe.PATH_KEYS) {
                 setting("path." + k);
             }
+            final JComboBox routeBox = new JComboBox(AlcPathShape.ROUTES);
+            routeBox.setSelectedItem(w.route);
+            routeBox.setToolTipText("free: the path as you draw it. 45 and 90: straight runs at 45 or 90 degrees, like circuit traces "
+                    + "(with Grid, on a grid)");
+            routeBox.addActionListener(new ActionListener() {
+
+                public void actionPerformed(ActionEvent e) {
+                    w.route = (String) routeBox.getSelectedItem();
+                    changed();
+                }
+            });
+            labelled("Route", routeBox);
+            for (String k : AlcRecipe.SHAPER_KEYS) {
+                setting("path." + k);
+            }
         } else if (sel == FLOW_ROW) {
             showFlow();
         } else if (sel == LIFE_ROW) {

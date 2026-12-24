@@ -2376,6 +2376,7 @@ public class BrushLab extends AlcModule implements AlcConstants {
         stepCells((float) dt / 1000f, now);
         stepContours((float) dt / 1000f, now);
         stepEmit((float) dt / 1000f, now);
+        stepPath(now);
         updateWalls();
         for (Stroke s : live) {
             if (s.flowParams != null) {
@@ -2631,6 +2632,7 @@ public class BrushLab extends AlcModule implements AlcConstants {
         float wl = s.value("path.wavelength", n / 2, 0, 0.5f, now);
         float taper = s.value("path.taper", n / 2, 0, 0.5f, now);
         float[][] p = AlcLab.modifyPath(s.xs, s.ys, n, smooth, jit, wav, wl, s.seed);
+        p = shapePath(s, p[0], p[1], n, now);
         float[] px0 = p[0], py0 = p[1];
         float[] arc0 = AlcLab.arc(px0, py0, n);
         // Flow: the path moved by the flow (each layer takes its Follow share of it)
@@ -3019,6 +3021,79 @@ public class BrushLab extends AlcModule implements AlcConstants {
         }
         x.cost = plan.size() / 8 + 1;
         return used;
+    }
+
+    // ---------------------------------------------------------------- Path shapers
+
+    private int pathKick = Integer.MIN_VALUE;
+    private float[] pathWave;
+
+    /** a frame: a stroke whose path moves with the music (Scope, Comb; Glitch on a kick) is laid out again */
+    private void stepPath(long now) {
+        int k = audio.getKickCount();
+        boolean kick = pathKick != Integer.MIN_VALUE && k != pathKick;
+        pathKick = k;
+        boolean music = audio.getLevel() > 0.02f;
+        for (Stroke s : live) {
+            AlcRecipe r = s.recipe;
+            if (!AlcRecipe.livePath(r) || held(s)) {
+                continue;
+            }
+            int mid = s.n / 2;
+            boolean moves = music && (s.value("path.scope", mid, 0, 0.5f, now) > 0 || s.value("path.comb", mid, 0, 0.5f, now) > 0);
+            s.growDirty |= moves || kick && s.value("path.glitch", mid, 0, 0.5f, now) > 0;
+        }
+    }
+
+    /** the path after the shapers: Grid, Route, Scrawl, then Scope, Comb and Glitch across it (n points in, n out) */
+    private float[][] shapePath(Stroke s, float[] x, float[] y, int n, long now) {
+        AlcRecipe r = s.recipe;
+        int mid = n / 2;
+        float grid = s.value("path.grid", mid, 0, 0.5f, now) * s.scale;
+        float scrawl = s.value("path.scrawl", mid, 0, 0.5f, now) * s.scale;
+        float scope = s.value("path.scope", mid, 0, 0.5f, now) * s.scale;
+        float comb = s.value("path.comb", mid, 0, 0.5f, now) * s.scale;
+        float glitch = s.value("path.glitch", mid, 0, 0.5f, now) * s.scale;
+        if (grid <= 0 && "free".equals(r.route) && scrawl <= 0 && scope <= 0 && comb <= 0 && glitch <= 0) {
+            return new float[][]{x, y};
+        }
+        AlcPathShape.snap(x, y, n, grid);
+        if (!"free".equals(r.route)) {
+            float[][] q = AlcPathShape.route(x, y, n, r.route, grid > 0 ? grid : 16 * s.scale);
+            x = q[0];
+            y = q[1];
+        }
+        AlcPathShape.scrawl(x, y, n, scrawl, s.seed);
+        if (scope > 0 || comb > 0 || glitch > 0) {
+            float[] off = new float[n];
+            boolean music = audio.getLevel() > 0.02f;
+            if (scope > 0 && music) {
+                pathWave = audio.getWaveform(pathWave);
+                float[] o = AlcPathShape.scope(n, pathWave, scope);
+                for (int i = 0; i < n; i++) {
+                    off[i] += o[i];
+                }
+            }
+            if (comb > 0 && music) {
+                int b = audio.getBandCount();
+                float[] bands = new float[Math.max(1, b)];
+                for (int i = 0; i < b; i++) {
+                    bands[i] = audio.getBand(i);
+                }
+                float[] o = AlcPathShape.comb(x, y, n, bands, comb);
+                for (int i = 0; i < n; i++) {
+                    off[i] += o[i];
+                }
+            }
+            if (glitch > 0) {
+                float[] o = AlcPathShape.glitch(x, y, n, glitch, s.value("path.slice", mid, 0, 0.5f, now) * s.scale, s.seed, audio.getKickCount());
+                for (int i = 0; i < n; i++) {
+                    off[i] += o[i];
+                }
+            }
+            AlcPathShape.across(x, y, n, off);
+        }
+        return new float[][]{x, y};
     }
 
     // ---------------------------------------------------------------- Emit

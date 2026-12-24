@@ -45,6 +45,8 @@ public final class AlcRecipe {
     public static final String[] STAMPS = {"star", "circle", "triangle", "diamond", "spark", "bar", "square"};
     public static final String[] SHAPES = {"straight", "ease in", "ease out", "smooth", "step", "invert"};
     static final String[] PATH_KEYS = {"smooth", "jitter", "wave", "wavelength", "taper"};
+    /** the path shapers (AlcPathShape): path settings written only when one is set, so older brushes write as before */
+    static final String[] SHAPER_KEYS = {"grid", "scrawl", "scope", "comb", "glitch", "slice"};
     /** Flow (after the pen lifts the stroke drifts, see AlcFlow): its numbers, as flow.strength and so on */
     /** Life (Over time): what happens to the brush's strokes as they age and as more are drawn */
     public static final String[] LIFE_KEYS = {"keep", "dissolve", "grey", "dim", "ease", "when", "swell", "kick", "wobble", "flicker", "stagger", "trail", "agefade", "split", "snap", "turn", "fringe", "wear", "crumble", "thin", "chip"};
@@ -85,6 +87,12 @@ public final class AlcRecipe {
         r("jitter", 0, 40, 0, "Jitter", "Shakes the path off its line, in pixels");
         r("wave", 0, 60, 0, "Wave", "A wave along the stroke: how far it swings, in pixels");
         r("wavelength", 10, 400, 80, "Wave length", "How long one wave is, in pixels");
+        r("grid", 0, 100, 0, "Grid", "Snaps the path's points to a grid this many pixels (0: off)");
+        r("scrawl", 0, 80, 0, "Scrawl", "Scribbles loops along the path, this many pixels round");
+        r("scope", 0, 100, 0, "Scope", "The live waveform in the path, like an oscilloscope: how far it swings, in pixels");
+        r("comb", 0, 100, 0, "Comb", "The spectrum as teeth along the path (low notes at the start): how tall at full, in pixels");
+        r("glitch", 0, 100, 0, "Glitch", "Cuts the path into slices and shifts some sideways, new ones on each kick: how far, in pixels");
+        r("slice", 3, 200, 40, "Slice", "Glitch: how long the slices are, in pixels");
         r("taper", 0, 100, 0, "Taper", "Thins the start and the end of the stroke");
         r("width", 0.5f, 80, 10, "Width", "How wide the ribbon or each line is");
         r("count", 1, 8, 3, "Lines", "How many lines side by side");
@@ -245,7 +253,9 @@ public final class AlcRecipe {
     /** The settings a path or a layer type has, as bare names ("path" for the path) */
     public static String[] keysFor(String type) {
         if ("path".equals(type)) {
-            return PATH_KEYS.clone();
+            String[] k = java.util.Arrays.copyOf(PATH_KEYS, PATH_KEYS.length + SHAPER_KEYS.length);
+            System.arraycopy(SHAPER_KEYS, 0, k, PATH_KEYS.length, SHAPER_KEYS.length);
+            return k;
         } else if ("lines".equals(type)) {
             return new String[]{"count", "gap", "width", "tint", "gradstart", "opacity", "movex", "movey", "grain", "strength", "grainx", "grainy", "follow", "depth", "travel", "pulse", "reach"};
         } else if ("dots".equals(type)) {
@@ -396,6 +406,8 @@ public final class AlcRecipe {
     public String flowSource = "off", walls = "edge";
     /** Flag: which end is held (one of AlcFlag.PINS) */
     public String pin = "start";
+    /** the path's routing (AlcPathShape.ROUTES): as drawn, or straight runs at 45 or 90 degrees */
+    public String route = "free";
     /** Keep: when a stroke over Keep starts to dissolve (LIFE_STARTS) */
     public String lifeStart = "now";
     /** Hush: what it listens for (LIFE_LISTENS); Hold: the strokes stop moving while hushed */
@@ -577,6 +589,9 @@ public final class AlcRecipe {
             fill = indexOf(FILLS, f) >= 0 ? f : "";
         } else if (key.equals("flow.source") || key.equals("flow.walls") || key.equals("flow.pin")) {
             flowChoice(key, value);
+        } else if (key.equals("path.route")) {
+            String v = value.trim().toLowerCase(Locale.ROOT);
+            route = indexOf(AlcPathShape.ROUTES, v) >= 0 ? v : "free";
         } else if (key.equals("life.start") || key.equals("life.listen") || key.equals("life.hold")
                 || key.equals("life.ageclock") || key.equals("life.agepath") || key.equals("life.ghostpitch")) {
             lifeChoice(key, value);
@@ -622,6 +637,10 @@ public final class AlcRecipe {
         Map<String, String> m = new LinkedHashMap<String, String>();
         m.put("fill", fill);
         for (String k : PATH_KEYS) {
+            m.put("path." + k, num(get("path." + k)));
+        }
+        m.put("path.route", route);
+        for (String k : SHAPER_KEYS) {
             m.put("path." + k, num(get("path." + k)));
         }
         m.put("flow.source", flowSource);
@@ -947,6 +966,25 @@ public final class AlcRecipe {
         return k <= 0 ? 0 : Math.max(KEEP_MIN, Math.min(KEEP_MAX, k));
     }
 
+    /** the file says nothing of the path shapers unless one is set */
+    private boolean hasShaperLines() {
+        if (!"free".equals(route)) {
+            return true;
+        }
+        for (String k : SHAPER_KEYS) {
+            if (path.containsKey(k)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** a path shaper moves with the music: the stroke is laid out again every frame it plays */
+    public static boolean livePath(AlcRecipe r) {
+        return r.get("path.scope") > 0 || r.get("path.comb") > 0 || r.get("path.glitch") > 0
+                || !r.wiresFor("path.scope").isEmpty() || !r.wiresFor("path.comb").isEmpty() || !r.wiresFor("path.glitch").isEmpty();
+    }
+
     /** the file says nothing of Flow unless something about it is set (older brushes read and write as before) */
     private boolean hasFlowLines() {
         if (!"off".equals(flowSource) || !"edge".equals(walls) || !"start".equals(pin)) {
@@ -967,6 +1005,7 @@ public final class AlcRecipe {
         r.flowSource = flowSource;
         r.walls = walls;
         r.pin = pin;
+        r.route = route;
         r.lifeStart = lifeStart;
         r.lifeListen = lifeListen;
         r.lifeHold = lifeHold;
@@ -1004,7 +1043,8 @@ public final class AlcRecipe {
     /** Is this a setting of this recipe (path.x, or Ln.x with an existing layer)? */
     public boolean has(String key) {
         int l = layerOf(key);
-        return range(key) != null && (l == -1 ? indexOf(key.startsWith("flow.") ? FLOW_KEYS : key.startsWith("life.") ? LIFE_KEYS : PATH_KEYS, base(key)) >= 0
+        return range(key) != null && (l == -1 ? (key.startsWith("flow.") ? indexOf(FLOW_KEYS, base(key)) >= 0 : key.startsWith("life.") ? indexOf(LIFE_KEYS, base(key)) >= 0
+                : indexOf(PATH_KEYS, base(key)) >= 0 || indexOf(SHAPER_KEYS, base(key)) >= 0)
                 : l >= 0 && l < layers.length);
     }
 
@@ -1222,6 +1262,12 @@ public final class AlcRecipe {
         for (String k : PATH_KEYS) {
             b.append("path.").append(k).append(" = ").append(num(get("path." + k))).append('\n');
         }
+        if (hasShaperLines()) {
+            b.append("path.route = ").append(route).append('\n');
+            for (String k : SHAPER_KEYS) {
+                b.append("path.").append(k).append(" = ").append(num(get("path." + k))).append('\n');
+            }
+        }
         if (hasFlowLines()) {
             b.append("flow.source = ").append(flowSource).append('\n');
             b.append("flow.walls = ").append(walls).append('\n');
@@ -1424,6 +1470,9 @@ public final class AlcRecipe {
                 r.fill = indexOf(FILLS, f) >= 0 ? f : "";
             } else if (key.equals("flow.source") || key.equals("flow.walls") || key.equals("flow.pin")) {
                 r.flowChoice(key, value);
+            } else if (key.equals("path.route")) {
+                String v = value.trim().toLowerCase(Locale.ROOT);
+                r.route = indexOf(AlcPathShape.ROUTES, v) >= 0 ? v : "free";
             } else if (key.equals("life.start") || key.equals("life.listen") || key.equals("life.hold")
                     || key.equals("life.ageclock") || key.equals("life.agepath") || key.equals("life.ghostpitch")) {
                 r.lifeChoice(key, value);
