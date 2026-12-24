@@ -73,4 +73,38 @@ public final class AlcPerf {
     public static float getRepaintsPerSecond() {
         return paintsPerSec;
     }
+
+    // Brush Lab strokes laid out again (their shapes recomputed), and the ones a frame left as they were
+    private static long labLayouts, labKept, labStart = AlcTime.ms(), labLast;
+    private static volatile float labLayoutsPerSec, labKeptPerSec;
+
+    /** Brush Lab laid out this many strokes again, and kept this many that had not changed */
+    public static synchronized void lab(int laidOut, int kept) {
+        labLayouts += laidOut;
+        labKept += kept;
+        labLast = AlcTime.ms();
+        rollLab();
+    }
+
+    private static void rollLab() {
+        long now = AlcTime.ms(), dt = now - labStart;
+        if (dt >= 1000) {
+            labLayoutsPerSec = labLayouts * 1000f / dt;
+            labKeptPerSec = labKept * 1000f / dt;
+            labLayouts = labKept = 0;
+            labStart = now;
+        }
+    }
+
+    /** Brush Lab strokes laid out again per second (0 once it stops being told) */
+    public static synchronized float getLabLayoutsPerSecond() {
+        rollLab();
+        return AlcTime.ms() - labLast > 2000 ? 0 : labLayoutsPerSec;
+    }
+
+    /** Brush Lab strokes with Live wires a second that were left as they were: nothing they show had changed */
+    public static synchronized float getLabKeptPerSecond() {
+        rollLab();
+        return AlcTime.ms() - labLast > 2000 ? 0 : labKeptPerSec;
+    }
 }

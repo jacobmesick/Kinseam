@@ -251,8 +251,8 @@ final class AlcLayersPanel extends JDialog {
         coresRow.add(cores, BorderLayout.CENTER);
         coresRow.add(coresValue, BorderLayout.EAST);
         text.add(coresRow);
-        text.add(new JLabel("<html><small>More cores draw many strokes faster and move flowing strokes (Brush Lab Flow)<br>"
-                + "side by side. Leave a few free for Resolume,<br>"
+        text.add(new JLabel("<html><small>More cores draw many strokes faster, and work out moving Brush Lab strokes<br>"
+                + "(Live wires, Flow) side by side. Leave a few free for Resolume,<br>"
                 + "OBS or Blender (default: half of this computer's cores, at most 8).</small></html>"));
         // Kinseam: Driftwood pieces going fast bump with every other particle
         text.add(Box.createVerticalStrut(8));

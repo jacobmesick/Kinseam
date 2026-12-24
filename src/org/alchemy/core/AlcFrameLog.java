@@ -281,6 +281,8 @@ public final class AlcFrameLog {
                 cpuPct < 0 ? "n/a" : String.format("%.0f%% of all cores", cpuPct)));
         r.append(String.format("Canvas: %d shapes, %d strokes, live resolution %d%%%n", shapes,
                 AlcLayerLimit.get().getStrokeCount(), c == null ? 100 : Math.round(c.getRenderScale() * 100)));
+        r.append(String.format("Brush Lab: %.0f strokes recomputed a second, %.0f left as they were (nothing they show changed)%n",
+                AlcPerf.getLabLayoutsPerSecond(), AlcPerf.getLabKeptPerSecond()));
         r.append("Drawing: ").append(AlcGpu.status().replace("<br>", "\n         ")).append("\n");
 
         r.append("\nPer second, by part of the frame (ms total / times / ms each):\n");

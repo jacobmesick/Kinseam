@@ -2420,6 +2420,8 @@ public final class AlcControl {
         m.put("windows_held", held);
         // Kinseam: the shared canvas fluid (Brush Lab, Flow: Canvas fluid): asleep costs nothing
         AlcFluid fl = AlcFluid.current;
+        m.put("lab_layouts_per_second", round(AlcPerf.getLabLayoutsPerSecond()));
+        m.put("lab_kept_per_second", round(AlcPerf.getLabKeptPerSecond()));
         m.put("canvas_fluid", fl != null && AlcFluid.awake ? fl.nx + "x" + fl.ny + " cells, stepping (" + fl.steps + " steps)" : "asleep");
         // the wall map (Flow, Walls: Shapes): built when the shapes change, not every frame
         AlcWalls wm = AlcWalls.current;
