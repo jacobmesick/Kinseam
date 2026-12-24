@@ -327,6 +327,15 @@ final class AlcCostProbe {
                 "Swell, Kick, Wobble and Flicker 0 on a brush that needn't breathe", 0, true);
     }
 
+    /** Ghosts: two more copies of every shape, moved every frame */
+    static Part ghostCause(AlcRecipe r) {
+        if (!AlcRecipe.ghosts(r)) {
+            return null;
+        }
+        return new Part("Ghosts: two more copies of every shape are drawn, moved every frame the music plays "
+                + "(and while Ghost turn turns them)", "Ghost split 0 on a brush that needn't ghost", 0, true);
+    }
+
     /** Keep past KEEP_HEAVY: more of this brush's strokes stay on the canvas at once (null: not worth a line) */
     static Part keepCause(AlcRecipe r, boolean moving) {
         int k = AlcRecipe.keepCount(r.get("life.keep"));
@@ -502,6 +511,11 @@ final class AlcCostProbe {
         if (br != null) {
             all.settle = Float.POSITIVE_INFINITY;
             all.causes.add(br);
+        }
+        Part gh = ghostCause(r);
+        if (gh != null) {
+            all.settle = Float.POSITIVE_INFINITY;
+            all.causes.add(gh);
         }
         Part keep = keepCause(r, all.never());
         if (keep != null) {

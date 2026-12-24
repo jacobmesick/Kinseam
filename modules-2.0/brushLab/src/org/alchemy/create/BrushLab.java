@@ -161,6 +161,12 @@ public class BrushLab extends AlcModule implements AlcConstants {
         float age;
         int ageKey = 255;
         boolean ageFresh;
+        /** Ghosts: two coloured copies of each shape (null: the brush has none), the shape's path each was
+         *  last moved from, and the direction they pull apart in */
+        AlcShape[] ghostA, ghostB;
+        GeneralPath[] ghostFrom;
+        float gAngle, gAngleShown, gD = -1;
+        int gKey;
         /** Pulse, per layer: its source map on the fluid's grid, and what it was made from */
         float[][] pulseMap;
         long[] pulseSig;
@@ -185,6 +191,11 @@ public class BrushLab extends AlcModule implements AlcConstants {
             }
             // a fill keeps two sets: the outline's and the fill's
             shapes = new AlcShape[r.layers.length * slots * (fill == OFF ? 1 : 2)];
+            if (AlcRecipe.ghosts(r)) {
+                ghostA = new AlcShape[shapes.length];
+                ghostB = new AlcShape[shapes.length];
+                ghostFrom = new GeneralPath[shapes.length];
+            }
             if (AlcRecipe.breathes(r)) {
                 rest = new GeneralPath[shapes.length];
                 restWidth = new float[shapes.length];
@@ -513,6 +524,8 @@ public class BrushLab extends AlcModule implements AlcConstants {
         park(live);
         live.clear();
         keeper.clear();
+        ghosted.clear();
+        ghostSet.clear();
     }
 
     // ---------------------------------------------------------------- Keep (Life)
@@ -744,6 +757,132 @@ public class BrushLab extends AlcModule implements AlcConstants {
             redraw = true;
         }
         if (redraw) {
+            canvas.requestRedraw();
+        }
+    }
+
+    // ---------------------------------------------------------------- Ghosts (Life)
+
+    /** the music, smoothed, and the ghosts' maths (shared with the Chromatic Aberration affect) */
+    private final AlcGhosts ghostMaths = new AlcGhosts();
+    /** the strokes with ghosts, and every copy (not walls, not strokes of their own) */
+    private final List<Stroke> ghosted = new ArrayList<Stroke>();
+    private final IdentityHashMap<AlcShape, Boolean> ghostSet = new IdentityHashMap<AlcShape, Boolean>();
+
+    /** a frame: each Ghosts stroke's copies follow its shapes, pulled apart with the music; a gone shape takes its copies */
+    private void stepGhosts(float dt, long now) {
+        if (ghosted.isEmpty()) {
+            return;
+        }
+        ghostMaths.hear(dt, audio.getLevel(), audio.getSnareCount(), audio.getPitchConfidence(), audio.getPitchNormalized());
+        IdentityHashMap<AlcShape, Boolean> on = AlcStrokeRecorder.onCanvas();
+        IdentityHashMap<AlcShape, Boolean> gone = new IdentityHashMap<AlcShape, Boolean>();
+        boolean redraw = false;
+        for (Iterator<Stroke> it = ghosted.iterator(); it.hasNext();) {
+            Stroke s = it.next();
+            boolean any = false;
+            float d = 0, ox = 0, oy = 0, fringe = 0;
+            Color[] cs = null;
+            int key = 0;
+            boolean hold = held(s), moved = false;
+            if (!hold) {
+                s.gAngle = AlcGhosts.turn(s.gAngle, dt, hushValue(s, "life.turn", now));
+                d = ghostMaths.distance(Math.max(0, hushValue(s, "life.split", now)), Math.max(0, hushValue(s, "life.snap", now)));
+                ox = (float) Math.cos(s.gAngle) * d;
+                oy = (float) Math.sin(s.gAngle) * d;
+                fringe = Math.max(5, hushValue(s, "life.fringe", now));
+                cs = ghostMaths.colours(s.recipe.ghostPitch);
+                key = cs[0].getRGB() * 31 + Math.round(fringe);
+                // a quarter of a pixel's move or less, the same colours: the copies rest
+                moved = s.gD < 0 || Math.abs(d - s.gD) > 0.25f || Math.abs(s.gAngle - s.gAngleShown) * d > 0.25f || key != s.gKey;
+            }
+            for (int i = 0; i < s.shapes.length; i++) {
+                AlcShape src = s.shapes[i];
+                boolean there = src != null && on.containsKey(src);
+                AlcShape ga = s.ghostA[i], gb = s.ghostB[i];
+                if (!there) {
+                    // undone (the copies went with it, in its stroke), dissolved or cut: the copies go too.
+                    // The copies are kept, so a Redo that brings the shape back brings them back
+                    if (ga != null && on.containsKey(ga)) {
+                        gone.put(ga, Boolean.TRUE);
+                        any = true;
+                    }
+                    if (gb != null && on.containsKey(gb)) {
+                        gone.put(gb, Boolean.TRUE);
+                        any = true;
+                    }
+                    if (src == null && ga != null) {
+                        ghostSet.remove(ga);
+                        ghostSet.remove(gb);
+                        s.ghostA[i] = s.ghostB[i] = null;
+                    }
+                    continue;
+                }
+                any = true;
+                if (ga == null || !on.containsKey(ga) || !on.containsKey(gb)) {
+                    if (s == drawing || hold) {
+                        continue;
+                    }
+                    int idx = canvas.shapes.indexOf(src);
+                    if (idx < 0) {
+                        continue;   // not committed yet: next frame
+                    }
+                    if (ga != null) {
+                        gone.put(ga, Boolean.TRUE);   // one of a pair left: start again
+                        gone.put(gb, Boolean.TRUE);
+                        ghostSet.remove(ga);
+                        ghostSet.remove(gb);
+                    }
+                    ga = src.customClone(new GeneralPath(src.getPath()));
+                    gb = src.customClone(new GeneralPath(src.getPath()));
+                    ga.setAlpha(0);
+                    gb.setAlpha(0);
+                    canvas.addWithShape(idx, gb);
+                    canvas.addWithShape(idx, ga);   // under their shape, in its stroke
+                    s.ghostA[i] = ga;
+                    s.ghostB[i] = gb;
+                    ghostSet.put(ga, Boolean.TRUE);
+                    ghostSet.put(gb, Boolean.TRUE);
+                    s.ghostFrom[i] = null;
+                }
+                AlcShape a = s.ghostA[i], b = s.ghostB[i];
+                int alpha = hold ? -1 : AlcGhosts.alpha(src.getAlpha(), fringe);
+                if (hold || (!moved && s.ghostFrom[i] == src.getPath() && a.getAlpha() == alpha)) {
+                    continue;
+                }
+                GeneralPath from = src.getPath();
+                GeneralPath pa = new GeneralPath(from), pb = new GeneralPath(from);
+                pa.transform(AffineTransform.getTranslateInstance(ox, oy));
+                pb.transform(AffineTransform.getTranslateInstance(-ox, -oy));
+                a.setPath(pa);
+                b.setPath(pb);
+                a.setColor(cs[0]);
+                b.setColor(cs[1]);
+                a.setAlpha(alpha);
+                b.setAlpha(alpha);
+                a.setLineWidth(src.getLineWidth());
+                b.setLineWidth(src.getLineWidth());
+                if (a.getStyle() != src.getStyle()) {
+                    a.setStyle(src.getStyle());
+                    b.setStyle(src.getStyle());
+                }
+                s.ghostFrom[i] = from;
+                redraw = true;
+            }
+            if (!hold) {
+                if (moved) {
+                    s.gD = d;
+                    s.gAngleShown = s.gAngle;
+                    s.gKey = key;
+                }
+            }
+            if (!any && s != drawing && !parked.contains(s)) {
+                it.remove();   // gone for good (a Redo can't bring it back): so are its copies
+            }
+        }
+        if (!gone.isEmpty()) {
+            AlcLayerLimit.removeShapes(gone);   // keeping Undo in step
+        } else if (redraw) {
             canvas.requestRedraw();
         }
     }
@@ -1230,6 +1369,9 @@ public class BrushLab extends AlcModule implements AlcConstants {
         s.region = tapped;
         drawing = s;
         live.add(s);
+        if (s.ghostA != null) {
+            ghosted.add(s);
+        }
         penPressure.start();
         float p = pressure();
         s.waiting = p < 0;
@@ -1403,7 +1545,7 @@ public class BrushLab extends AlcModule implements AlcConstants {
         if (!wanted) {
             return;
         }
-        java.util.IdentityHashMap<AlcShape, Boolean> moving = new java.util.IdentityHashMap<AlcShape, Boolean>();
+        java.util.IdentityHashMap<AlcShape, Boolean> moving = new java.util.IdentityHashMap<AlcShape, Boolean>(ghostSet);   // ghosts are never walls
         for (Stroke s : live) {
             if (s == drawing || (s.flow != null && !s.flow.done) || (wallPush <= 0 && livelyWires(s.recipe))) {
                 for (AlcShape a : s.shapes) {
@@ -2076,6 +2218,7 @@ public class BrushLab extends AlcModule implements AlcConstants {
         double dt = Math.min(100, now - lastFrame);
         lastFrame = now;
         stepKeep(now);
+        stepGhosts((float) dt / 1000f, now);
         if (live.isEmpty() && parked.isEmpty()) {
             return;
         }
@@ -2085,6 +2228,9 @@ public class BrushLab extends AlcModule implements AlcConstants {
             if (on.containsKey(s.first())) {
                 pi.remove();
                 live.add(s);
+                if (s.ghostA != null && !ghosted.contains(s)) {
+                    ghosted.add(s);   // a Redo brought it back
+                }
             }
         }
         stepHush((float) dt / 1000f);
@@ -2754,12 +2900,23 @@ public class BrushLab extends AlcModule implements AlcConstants {
         List<Shape> walls = new ArrayList<Shape>();
         List<Float> widths = new ArrayList<Float>();
         try {
-            addWalls(new ArrayList<AlcShape>(canvas.shapes), walls, widths);
-            addWalls(new ArrayList<AlcShape>(canvas.createShapes), walls, widths);
+            addWalls(notGhosts(canvas.shapes), walls, widths);
+            addWalls(notGhosts(canvas.createShapes), walls, widths);
         } catch (RuntimeException e) {
             // the canvas changed while we looked: use what we have
         }
         return AlcAreaFill.tap(walls, widths, canvas.getWidth(), canvas.getHeight(), x, y, gapPx);
+    }
+
+    /** the shapes, less the Ghosts' copies (they aren't walls) */
+    private List<AlcShape> notGhosts(List<AlcShape> list) {
+        List<AlcShape> out = new ArrayList<AlcShape>(list.size());
+        for (AlcShape a : list) {
+            if (!ghostSet.containsKey(a)) {
+                out.add(a);
+            }
+        }
+        return out;
     }
 
     private static void addWalls(List<AlcShape> list, List<Shape> walls, List<Float> widths) {

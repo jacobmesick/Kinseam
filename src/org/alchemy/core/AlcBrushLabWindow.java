@@ -1139,6 +1139,9 @@ public final class AlcBrushLabWindow extends JDialog {
         if (AlcRecipe.ages(w)) {
             on.add("Age colour");
         }
+        if (AlcRecipe.ghosts(w)) {
+            on.add("Ghosts");
+        }
         if (on.isEmpty()) {
             return "Life: Off";
         }
@@ -1948,6 +1951,26 @@ public final class AlcBrushLabWindow extends JDialog {
             }
         });
         labelled("Age clock", clock);
+
+        heading("Ghosts: two coloured copies of each shape pull apart with the music");
+        setting("life.split");
+        setting("life.snap");
+        setting("life.turn");
+        setting("life.fringe");
+        final JCheckBox pitch = new JCheckBox("Colours follow the pitch");
+        pitch.setSelected(w.ghostPitch);
+        pitch.setToolTipText("The copies take the hue of the music's pitch and its opposite. Off: red and cyan");
+        pitch.addActionListener(new ActionListener() {
+
+            public void actionPerformed(ActionEvent e) {
+                if (quiet) {
+                    return;
+                }
+                w.ghostPitch = pitch.isSelected();
+                changed();
+            }
+        });
+        labelled("Ghost pitch", pitch);
     }
 
     private static final String[] LISTEN_NAMES = {"Quiet parts", "Breakdowns", "Both"};

@@ -55,8 +55,9 @@ public class ChromaticAberration extends AlcModule implements AlcConstants {
     private final List<Ghost> ghosts = new ArrayList<Ghost>();
     private IdentityHashMap<AlcShape, Boolean> known = new IdentityHashMap<AlcShape, Boolean>();
     private boolean penDown = false;
-    private float amount, snapBump, angle, hueSmooth = 0.5f;
-    private int lastSnare;
+    /** the music, smoothed, and the ghosts' maths (shared with Brush Lab's Ghosts) */
+    private final AlcGhosts maths = new AlcGhosts();
+    private float angle;
     private long lastFrame;
     private AlcToolBarSubSection subToolBarSection;
     private Timer timer;
@@ -69,7 +70,7 @@ public class ChromaticAberration extends AlcModule implements AlcConstants {
         createSubToolBarSection();
         toolBar.addSubToolBarSection(subToolBarSection);
         audio.use();
-        lastSnare = audio.getSnareCount();
+        maths.hear(0, 0, audio.getSnareCount(), 0, 0);
         refreshKnown();
         AlcLive.get().addListener(new AlcLive.Listener() {
 
@@ -209,31 +210,15 @@ public class ChromaticAberration extends AlcModule implements AlcConstants {
         if (!penDown) {
             refreshKnown();
         }
-        int sn = audio.getSnareCount();
-        if (sn != lastSnare) {
-            lastSnare = sn;
-            snapBump = 1f;
-        }
-        snapBump *= (float) Math.exp(-dt * 8);
-        float k = 1f - (float) Math.exp(-dt * 12);
-        amount += (audio.getLevel() - amount) * k;
-        angle += dt * (turn / 100f) * 1.5f;
-        if (audio.getPitchConfidence() > 0.5f) {
-            hueSmooth += (audio.getPitchNormalized() - hueSmooth) * (1f - (float) Math.exp(-dt * 4));
-        }
+        maths.hear(dt, audio.getLevel(), audio.getSnareCount(), audio.getPitchConfidence(), audio.getPitchNormalized());
+        angle = AlcGhosts.turn(angle, dt, turn);
         if (ghosts.isEmpty()) {
             return;
         }
-        float d = split * (0.15f + amount) + snap * 0.6f * snapBump;
+        float d = maths.distance(split, snap);
         float ox = (float) Math.cos(angle) * d, oy = (float) Math.sin(angle) * d;
-        Color ca, cb;
-        if (pitch) {
-            ca = Color.getHSBColor(hueSmooth, 0.9f, 1f);
-            cb = Color.getHSBColor(hueSmooth + 0.5f, 0.9f, 1f);
-        } else {
-            ca = new Color(255, 30, 40);
-            cb = new Color(0, 230, 255);
-        }
+        Color[] cs = maths.colours(pitch);
+        Color ca = cs[0], cb = cs[1];
         IdentityHashMap<AlcShape, Boolean> on = AlcStrokeRecorder.onCanvas();
         List<AlcShape> gone = new ArrayList<AlcShape>();
         Iterator<Ghost> it = ghosts.iterator();
@@ -252,7 +237,7 @@ public class ChromaticAberration extends AlcModule implements AlcConstants {
             pb.transform(AffineTransform.getTranslateInstance(-ox, -oy));
             g.a.setPath(pa);
             g.b.setPath(pb);
-            int alpha = Math.max(1, Math.round(g.alpha * fringe / 100f));
+            int alpha = AlcGhosts.alpha(g.alpha, fringe);
             g.a.setColor(ca);
             g.b.setColor(cb);
             g.a.setAlpha(alpha);

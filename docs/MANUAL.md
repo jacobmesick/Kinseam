@@ -453,6 +453,13 @@ If one has the same name as a brush that comes with Kinseam, the built-in brush 
     **Age clock**: with a beat or a bar, strokes also age a step on every beat or bar, so the colours
     drift with the music while you aren't drawing. Strokes of other brushes are left alone. With
     Keep, a stroke can reach its end colour and then dissolve.
+  - **Ghosts**: two coloured copies of each of this brush's shapes, just under it, pull apart with
+    the music. **Ghost split**: how far, in pixels (0 is off). **Ghost snap**: how much further they
+    jump on each snare. **Ghost turn**: how fast the direction they pull apart in turns (0: always
+    side to side). **Ghost fringe**: how strong the copies are. **Colours follow the pitch**: the
+    copies take the hue of the music's pitch and its opposite; off, they are red and cyan. It's the
+    Chromatic Aberration affect's maths, for this brush only. The copies go with their stroke on Undo
+    and come back on Redo, fade with Hush, Age fade and Keep's dissolve, and are never walls.
 
   **Six flow examples** come with Brush Lab, each made only from the options above, so open
   one in the Lab to see how it's done, then make it yours:

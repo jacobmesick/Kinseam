@@ -236,6 +236,8 @@ public final class McpTools {
                 + "life.wobble = 0..45 (degrees they turn with the level), life.flicker = 0..100 (% they dim with the hats), life.stagger = 0..100 (how out of step); "
                 + "life.trail = 0|3..60 (Age colour: after this many newer strokes of this brush a stroke has reached its end colour, the Secondary it was drawn with), "
                 + "life.agefade = 0..100 (% it fades by then), life.agepath = straight|wheel, life.ageclock = off|beat|bar (also ages a step each beat or bar); "
+                + "life.split = 0..150 (Ghosts: px two coloured copies of each shape pull apart with the music; 0 off), life.snap = 0..100 (more on each snare), "
+                + "life.turn = 0..100 (how fast their direction turns), life.fringe = 5..100 (% opacity), life.ghostpitch = on|off (colours follow the pitch; off: red and cyan); "
                 + "pins = <setting>, <setting>... (up to 8 settings shown on the toolbar as Pin 1..8; they change the strokes drawn next); "
                 + "toolbar.size|reaction|steps|angle|rows|gap|outline = n (toolbar values the brush brings); "
                 + "variation = <Name> then [<Name>] <key> = <value> lines (a named variation: only what it changes from the base; switch with select_brush variation or the toolbar's Variation list); "

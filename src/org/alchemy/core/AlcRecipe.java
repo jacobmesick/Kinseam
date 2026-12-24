@@ -47,7 +47,7 @@ public final class AlcRecipe {
     static final String[] PATH_KEYS = {"smooth", "jitter", "wave", "wavelength", "taper"};
     /** Flow (after the pen lifts the stroke drifts, see AlcFlow): its numbers, as flow.strength and so on */
     /** Life (Over time): what happens to the brush's strokes as they age and as more are drawn */
-    public static final String[] LIFE_KEYS = {"keep", "dissolve", "grey", "dim", "ease", "when", "swell", "kick", "wobble", "flicker", "stagger", "trail", "agefade"};
+    public static final String[] LIFE_KEYS = {"keep", "dissolve", "grey", "dim", "ease", "when", "swell", "kick", "wobble", "flicker", "stagger", "trail", "agefade", "split", "snap", "turn", "fringe"};
     /** Age colour: whether strokes also age on the beat or bar, and which way round the colours they go */
     public static final String[] AGE_CLOCKS = {"off", "beat", "bar"}, AGE_PATHS = {"straight", "wheel"};
     public static final int TRAIL_MIN = 3, TRAIL_MAX = 60;
@@ -136,6 +136,11 @@ public final class AlcRecipe {
         r("life.trail", 0, TRAIL_MAX, 0, "Age trail", "Age colour: after this many newer strokes of this brush, a stroke has gone all the way "
                 + "to its end colour (the Secondary colour it was drawn with). 0: strokes keep their colour; otherwise 3 to 60");
         r("life.agefade", 0, 100, 0, "Age fade", "Age colour: how much a stroke fades as it ages, % at the end of the trail");
+        r("life.split", 0, 150, 0, "Ghost split", "Ghosts: how far two coloured copies of each shape pull apart with the music, px. "
+                + "0: no ghosts");
+        r("life.snap", 0, 100, 50, "Ghost snap", "Ghosts: how much further they jump on each snare, and settle back");
+        r("life.turn", 0, 100, 20, "Ghost turn", "Ghosts: how fast the direction they pull apart in turns. 0: always the same way");
+        r("life.fringe", 5, 100, 60, "Ghost fringe", "Ghosts: how strong the copies are, % of their shape's own opacity");
         r("flow.strength", 0, 400, 60, "Strength", "How fast the flow moves the stroke, in pixels a second. Canvas fluid: how hard the fluid keeps swirling round "
                 + "the stroke while it flows. Wire it Live to the bass and it surges (gusts) with the music");
         r("flow.size", 10, 600, 120, "Swirl size", "How big the swirls are, in pixels (a whirlpool's reach). A stroke never drifts more than 1.5 swirls from where you drew it");
@@ -309,6 +314,8 @@ public final class AlcRecipe {
     public boolean lifeHold;
     /** Age colour: also ages a step each beat or bar (AGE_CLOCKS); straight or round the colour wheel (AGE_PATHS) */
     public String ageClock = "off", agePath = "straight";
+    /** Ghosts: the copies' colours follow the pitch (off: red and cyan) */
+    public boolean ghostPitch = true;
     public Layer[] layers = {new Layer("ribbon")};
     final Map<String, Float> path = new LinkedHashMap<String, Float>();
     public final List<Wire> wires = new ArrayList<Wire>();
@@ -482,7 +489,7 @@ public final class AlcRecipe {
         } else if (key.equals("flow.source") || key.equals("flow.walls") || key.equals("flow.pin")) {
             flowChoice(key, value);
         } else if (key.equals("life.start") || key.equals("life.listen") || key.equals("life.hold")
-                || key.equals("life.ageclock") || key.equals("life.agepath")) {
+                || key.equals("life.ageclock") || key.equals("life.agepath") || key.equals("life.ghostpitch")) {
             lifeChoice(key, value);
         } else if (key.equals("pins")) {
             setPins(list(value));
@@ -539,6 +546,7 @@ public final class AlcRecipe {
         m.put("life.hold", lifeHold ? "on" : "off");
         m.put("life.ageclock", ageClock);
         m.put("life.agepath", agePath);
+        m.put("life.ghostpitch", ghostPitch ? "on" : "off");
         for (String k : LIFE_KEYS) {
             m.put("life." + k, num(get("life." + k)));
         }
@@ -729,9 +737,16 @@ public final class AlcRecipe {
             ageClock = indexOf(AGE_CLOCKS, v) >= 0 ? v : "off";
         } else if (key.equals("life.agepath")) {
             agePath = indexOf(AGE_PATHS, v) >= 0 ? v : "straight";
+        } else if (key.equals("life.ghostpitch")) {
+            ghostPitch = !("off".equals(v) || "false".equals(v) || "0".equals(v));
         } else {
             lifeHold = "on".equals(v) || "true".equals(v) || "1".equals(v);
         }
+    }
+
+    /** Ghosts are on: two coloured copies of each shape pull apart with the music */
+    public static boolean ghosts(AlcRecipe r) {
+        return r.get("life.split") > 0 || !r.wiresFor("life.split").isEmpty();
     }
 
     /** Age colour is on: strokes move to their end colour as newer ones arrive */
@@ -770,7 +785,7 @@ public final class AlcRecipe {
 
     /** the file says nothing of Life unless something about it is set */
     private boolean hasLifeLines() {
-        if (!"now".equals(lifeStart) || !"both".equals(lifeListen) || lifeHold || !"off".equals(ageClock) || !"straight".equals(agePath)) {
+        if (!"now".equals(lifeStart) || !"both".equals(lifeListen) || lifeHold || !"off".equals(ageClock) || !"straight".equals(agePath) || !ghostPitch) {
             return true;
         }
         for (String k : LIFE_KEYS) {
@@ -817,6 +832,7 @@ public final class AlcRecipe {
         r.lifeHold = lifeHold;
         r.ageClock = ageClock;
         r.agePath = agePath;
+        r.ghostPitch = ghostPitch;
         r.layers = new Layer[layers.length];
         for (int i = 0; i < layers.length; i++) {
             r.layers[i] = layers[i].copy();
@@ -1072,6 +1088,7 @@ public final class AlcRecipe {
             b.append("life.hold = ").append(lifeHold ? "on" : "off").append('\n');
             b.append("life.ageclock = ").append(ageClock).append('\n');
             b.append("life.agepath = ").append(agePath).append('\n');
+            b.append("life.ghostpitch = ").append(ghostPitch ? "on" : "off").append('\n');
             for (String k : LIFE_KEYS) {
                 b.append("life.").append(k).append(" = ").append(num(get("life." + k))).append('\n');
             }
@@ -1220,7 +1237,7 @@ public final class AlcRecipe {
             } else if (key.equals("flow.source") || key.equals("flow.walls") || key.equals("flow.pin")) {
                 r.flowChoice(key, value);
             } else if (key.equals("life.start") || key.equals("life.listen") || key.equals("life.hold")
-                    || key.equals("life.ageclock") || key.equals("life.agepath")) {
+                    || key.equals("life.ageclock") || key.equals("life.agepath") || key.equals("life.ghostpitch")) {
                 r.lifeChoice(key, value);
             } else if (key.equals("layer")) {
                 if (layers.size() < MAX_LAYERS) {
