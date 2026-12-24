@@ -58,6 +58,9 @@ public class OutlineCheck {
 
     public static void main(String[] a) {
         long now = 100000;
+        // start from the default Recent time, whatever an earlier run (one cut short, say) left saved
+        long was = AlcOutline.recentMs();
+        AlcOutline.setRecentMs(AlcOutline.DEFAULT_RECENT_MS);
         // a new shape is stamped with the time it was made
         AlcShape fresh = new AlcShape(new GeneralPath(), Color.BLACK, 255, AlcConstants.STYLE_STROKE, 1);
         check(Math.abs(fresh.born - AlcTime.ms()) < 2000, "a new stroke knows when it was made");
@@ -97,7 +100,6 @@ public class OutlineCheck {
         check(AlcOutline.fade(AlcOutline.RECENT, now - AlcOutline.recentMs() - 1, now) == 0f, "Recent: gone after");
 
         // how long Recent lasts: a setting (Preferences), kept between runs
-        long was = AlcOutline.recentMs();
         AlcOutline.setRecentMs(10000);
         check(AlcOutline.recentMs() == 10000, "Recent can last 10 s");
         check(AlcOutline.fade(AlcOutline.RECENT, now - 8000, now) == 1f && AlcOutline.fade(AlcOutline.RECENT, now - 10001, now) == 0f,
