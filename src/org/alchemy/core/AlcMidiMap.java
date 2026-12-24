@@ -482,6 +482,12 @@ public final class AlcMidiMap {
                 }
                 continue;
             }
+            if (key.startsWith(AlcBrushList.BRUSH_PREFIX)) {
+                if (value > 0 && prev == 0 || id < AlcMidi.CC && value > 0) {
+                    AlcBrushList.brushFromKey(key.substring(AlcBrushList.BRUSH_PREFIX.length()));
+                }
+                continue;
+            }
             if (key.startsWith(AlcBrushList.VARIATION_PREFIX)) {
                 if (value > 0 && prev == 0 || id < AlcMidi.CC && value > 0) {
                     AlcBrushList.variationFromKey(key.substring(AlcBrushList.VARIATION_PREFIX.length()));

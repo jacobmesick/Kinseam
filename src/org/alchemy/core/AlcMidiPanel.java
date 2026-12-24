@@ -519,6 +519,11 @@ final class AlcMidiPanel extends JPanel {
             return "Save replay (the last seconds as a video)";
         } else if (k.startsWith(AlcClips.MIDI_PREFIX)) {
             return "Clip: " + k.substring(AlcClips.MIDI_PREFIX.length());
+        } else if (k.startsWith(AlcBrushList.BRUSH_PREFIX)) {
+            return "Brush: " + k.substring(AlcBrushList.BRUSH_PREFIX.length());
+        } else if (k.startsWith(AlcBrushList.VARIATION_PREFIX)) {
+            k = k.substring(AlcBrushList.VARIATION_PREFIX.length());
+            pre = "Variation: ";
         }
         return pre + k.replaceFirst("/", "  >  ");
     }

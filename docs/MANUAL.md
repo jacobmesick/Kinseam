@@ -239,7 +239,10 @@ The [README](../README.md#what-kinseam-adds-to-alchemy) describes every one, and
   brushes come last, under **My Brush Lab brushes**. The brush you are on is highlighted however you chose it (a key, MIDI, a Scene,
   a Song) and opens to its presets: click one to load it (the loaded one has a gold dot),
   right-click it to **Rename**, **Delete**, save over it or learn a MIDI pad, and **+ Save as
-  preset...** keeps the brush's settings now. The small arrow opens another brush's presets
+  preset...** keeps the brush's settings now. Right-click a brush itself (any of them: Kinseam's,
+  an example or yours) to **Edit in the Brush Lab...** or **Learn MIDI pad...**: press a pad on
+  your controller and from then on that pad picks the brush, in its Base (a variation's own menu
+  has both too). The small arrow opens another brush's presets
   without changing brush. Typing in the search box never sets off a shortcut; **Escape** clears
   it and **Enter** keeps it, and both give the keys back to the canvas. Your Brush Lab brushes
   also list their **variations** (a small diamond; gold on the one drawing) and offer **+ Save as

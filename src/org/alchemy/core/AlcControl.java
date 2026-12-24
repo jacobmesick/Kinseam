@@ -2340,8 +2340,15 @@ public final class AlcControl {
         AlcMidiMap mm = AlcMidiMap.get();
         if (act.equals("map")) {
             String key = str(a, "key", null);
-            if (control(key) == null) {
-                throw new Oops("No control \"" + key + "\". Use list_controls.");
+            if (key.startsWith(AlcBrushList.BRUSH_PREFIX)) {
+                String n = key.substring(AlcBrushList.BRUSH_PREFIX.length());
+                AlcBrushEntries.Entry e = AlcBrushList.padTarget(Alchemy.plugins == null ? null : Alchemy.plugins.creates, n);
+                if (e == null) {
+                    throw new Oops("No brush \"" + n + "\" in the brush list.");
+                }
+                key = AlcBrushList.brushKey(e.isRecipe() ? e.recipe : e.name());
+            } else if (!key.startsWith(AlcBrushList.VARIATION_PREFIX) && !key.startsWith(AlcPresets.MIDI_PREFIX) && control(key) == null) {
+                throw new Oops("No control \"" + key + "\". Use list_controls, or brush:<name> for a pad that picks a brush.");
             }
             int id;
             if (a.get("cc") != null) {

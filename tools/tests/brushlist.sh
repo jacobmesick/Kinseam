@@ -164,6 +164,13 @@ r = lst()
 need(row(r, 'header LINE closed') < 0 and len(r['rows']) == before, 'another click opens it again')
 need(r.get('focus') != 'text', 'and a click in the list gives the keys back to the canvas: %s' % r.get('focus'))
 
+# a MIDI pad for a brush of the list (here an example), named in the mappings
+m = json.loads(kmcp.text('midi_mappings', action='map', key='brush:smoke trail', note=99))
+need(m['mappings'].get('brush:Smoke Trail', '').lower().startswith('note'), 'a pad picks a brush of the list: %s' % m['mappings'].get('brush:Smoke Trail'))
+bad = kmcp.call('midi_mappings', action='map', key='brush:No Such Brush', note=98)
+need('No brush' in json.dumps(bad), 'and not one that is not there')
+kmcp.text('midi_mappings', action='unmap', key='brush:Smoke Trail')
+
 # the L key hides and shows the list
 from PIL import ImageGrab
 def dock_seen():

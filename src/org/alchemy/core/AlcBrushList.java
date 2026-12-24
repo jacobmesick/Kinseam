@@ -139,6 +139,8 @@ final class AlcBrushList extends JPanel implements AlcConstants {
     static final int BRUSH = 0, PRESET = 1, SAVE = 2, HEADER = 3, VARIATION = 4;
     /** a MIDI pad's key for a variation: this, then "brush/variation" */
     static final String VARIATION_PREFIX = "variation:";
+    /** a MIDI pad that picks a brush of the list (Kinseam's, an example or the artist's), in its Base */
+    static final String BRUSH_PREFIX = "brush:";
 
     /** one row */
     static final class Item {
@@ -852,6 +854,33 @@ final class AlcBrushList extends JPanel implements AlcConstants {
         return b.entry != null && b.entry.recipe != null ? b.entry.recipe : b.name;
     }
 
+    /** a MIDI pad's key for a brush of the list */
+    static String brushKey(String brush) {
+        return BRUSH_PREFIX + brush;
+    }
+
+    /** what a brush pad picks: the brush of that name, or the example Brush Lab draws; null if it is gone */
+    static AlcBrushEntries.Entry padTarget(AlcModule[] creates, String name) {
+        return creates == null ? null : AlcBrushEntries.findOrBuiltIn(creates, name);
+    }
+
+    /** a brush pad: draw with that brush, in its Base */
+    static void brushFromKey(final String name) {
+        SwingUtilities.invokeLater(new Runnable() {
+
+            public void run() {
+                AlcBrushEntries.Entry e = padTarget(Alchemy.plugins == null ? null : Alchemy.plugins.creates, name);
+                if (e == null) {
+                    return;
+                }
+                Brush b = new Brush(e.name(), "Mine", e.isRecipe(), null);
+                b.entry = e;
+                chooseBrush(b);
+                AlcRecipes.setVariation("");
+            }
+        });
+    }
+
     /** a MIDI pad's key for a brush's variation */
     static String variationKey(String brush, String variation) {
         return VARIATION_PREFIX + brush + "/" + variation;
@@ -1176,6 +1205,13 @@ final class AlcBrushList extends JPanel implements AlcConstants {
                     saveAsVariation(b, i.preset);
                 }
             }));
+            pop.add(item("Edit in the Brush Lab...", new Runnable() {
+
+                public void run() {
+                    chooseVariation(b, i.preset);
+                    AlcBrushLabWindow.openFor(m);
+                }
+            }));
             pop.add(item("Learn MIDI pad...", new Runnable() {
 
                 public void run() {
@@ -1231,6 +1267,12 @@ final class AlcBrushList extends JPanel implements AlcConstants {
                         AlcBrushEntries.select(b.entry);
                     }
                     AlcBrushLabWindow.openFor(m);
+                }
+            }));
+            pop.add(item("Learn MIDI pad...", new Runnable() {
+
+                public void run() {
+                    AlcMidiMap.get().learn(brushKey(b.name), rows);
                 }
             }));
         }

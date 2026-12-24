@@ -513,6 +513,9 @@ public final class AlcRecipes {
         boolean ok = f.isFile() && f.delete();
         if (ok) {
             AlcBrushPictures.deleted(name, null);
+            if (!BUILT_IN.containsKey(name)) {
+                AlcMidiMap.get().unbind(AlcBrushList.brushKey(name));   // its pad goes with it
+            }
             if (working != null && working.name.equals(name)) {
                 working = null;
             }

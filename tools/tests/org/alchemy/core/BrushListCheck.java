@@ -107,6 +107,13 @@ public class BrushListCheck {
         need("Line,Mine".equals(AlcBrushList.joinShut(new java.util.TreeSet<String>(shut))) && AlcBrushList.splitShut("Line,Mine").equals(shut)
                 && AlcBrushList.splitShut("").isEmpty(), "which folders are rolled up is kept");
 
+        // a MIDI pad for any brush of the list: Kinseam's, an example, or yours
+        need("brush:Smoke Trail".equals(AlcBrushList.brushKey("Smoke Trail")), "a brush's pad key: " + AlcBrushList.brushKey("Smoke Trail"));
+        need("Brush: Smoke Trail".equals(AlcMidiPanel.pretty("brush:Smoke Trail")), "the MIDI list names it: " + AlcMidiPanel.pretty("brush:Smoke Trail"));
+        need("Variation: Two Tone  >  A".equals(AlcMidiPanel.pretty(AlcBrushList.variationKey("Two Tone", "A"))),
+                "and a variation's: " + AlcMidiPanel.pretty(AlcBrushList.variationKey("Two Tone", "A")));
+        need(AlcBrushList.padTarget(new AlcModule[0], "Nothing Here") == null, "a pad for a brush that's gone does nothing");
+
         // variations: rows under a Lab brush, after its presets, the one in use current
         AlcBrushList.Brush tt = b("Two Tone", true, "Old");
         tt.variations = new String[]{"A", "B"};
