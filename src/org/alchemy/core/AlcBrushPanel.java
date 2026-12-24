@@ -302,6 +302,23 @@ final class AlcBrushPanel extends JDialog implements AlcConstants {
 
         // Kinseam: or inside the main window's right edge
         host = new AlcSideBay.Host(this, AlcWindow.rightBay);
+        ((javax.swing.JComponent) getContentPane()).putClientProperty(AlcSideBay.ACTIONS, new AlcSideBay.TabActions() {
+
+            public String otherSide() {
+                return null;
+            }
+
+            public void move() {
+            }
+
+            public void ownWindow() {
+                setInside(false);
+            }
+
+            public void close() {
+                AlcBrushPanel.this.close();
+            }
+        });
         if (host.canGoInside()) {
             host.bay().setOnSeparate(new Runnable() {
 

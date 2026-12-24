@@ -435,6 +435,42 @@ final class AlcAudioDock extends JDialog implements AlcConstants {
         getContentPane().add(tabBar, BorderLayout.NORTH);
         getContentPane().add(cards, BorderLayout.CENTER);
         showTab(tab);
+        // Kinseam: sharing a side bay, BRUSHES and AUDIO become tabs in the bay's strip
+        ((javax.swing.JComponent) getContentPane()).putClientProperty(AlcSideBay.SUBTABS, new AlcSideBay.SubTabs() {
+
+            public String[] names() {
+                return new String[]{"BRUSHES", "AUDIO"};
+            }
+
+            public String current() {
+                return BRUSHES.equals(tab) ? "BRUSHES" : "AUDIO";
+            }
+
+            public void open(String name) {
+                showTab("AUDIO".equals(name) ? AUDIO : BRUSHES);
+            }
+
+            public void ownBar(boolean visible) {
+                tabBar.setVisible(visible);
+            }
+        });
+        ((javax.swing.JComponent) getContentPane()).putClientProperty(AlcSideBay.ACTIONS, new AlcSideBay.TabActions() {
+
+            public String otherSide() {
+                return null;
+            }
+
+            public void move() {
+            }
+
+            public void ownWindow() {
+                setInside(false);
+            }
+
+            public void close() {
+                AlcAudioDock.this.close();
+            }
+        });
 
         bands.addListener(new Runnable() {
 
