@@ -42,8 +42,8 @@ def loudness(f):
 st = kmcp.obj('replay', action='status')
 need(st['on'] is False and st['ffmpeg'] is True, 'starts off; ffmpeg found')
 menu = kmcp.text('list_menu', filter='Replay')
-need('Session/Replay Buffer' in menu and 'Session/Save Replay' in menu and 'Session/Save Replay As...' in menu, 'the Session menu has Replay Buffer, Save Replay, Save Replay As...')
-need('Session/Gesture Clips...' in kmcp.text('list_menu', filter='Clips'), 'Clips... is now Gesture Clips... (it records strokes, not video)')
+need('Output/Replay Buffer' in menu and 'Output/Save Replay' in menu and 'Output/Save Replay As...' in menu, 'the Output menu has Replay Buffer, Save Replay, Save Replay As...')
+need('Brushes/Gesture Clips...' in kmcp.text('list_menu', filter='Clips'), 'Clips... is now Gesture Clips... (it records strokes, not video)')
 kmcp.text('run_menu', path='Session/Replay Buffer')
 for i in range(40):
     if kmcp.obj('replay', action='status')['on']: break

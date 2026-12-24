@@ -117,7 +117,7 @@ computer can connect. The installer sets it up for Claude Desktop. See [MCP.md](
     On a drop, petals (and with a high Shed, some leaves) come off and drift down, then grow back. In a
     breakdown it droops a little; in silence it wilts, leaves hanging and turning brown, and comes back to
     life with the music (Colours, Size, Leaves, Flowers, Grow, Shed, Wilt)
-  - **Brush Lab**: draws with a brush you make yourself in the Brush Lab window (**Session > Brush
+  - **Brush Lab**: draws with a brush you make yourself in the Brush Lab window (**Brushes > Brush
     Lab...**, the toolbar's **Brush Lab** button or the brush's **Edit...**). Each saved brush becomes
     a brush of its own in the list; **Edit...** on any other brush opens its settings with music wires
     and Save as preset (presets keep the wires). A Lab brush is up to four layers of vector marks along the stroke
@@ -215,7 +215,7 @@ computer can connect. The installer sets it up for Claude Desktop. See [MCP.md](
   control-click on the Mac), or any colour on the palette strip, to make it the second colour; in the Colour Palette window, right-click a colour >
   *Use as second colour*.
 - **Celadon theme**: the interface uses the logo's colours (dark lacquer, celadon green, gold for anything
-  switched on). Settings > Theme switches back to Alchemy's classic grey (applies on restart).
+  switched on). View > Theme switches back to Alchemy's classic grey (applies on restart).
 - **Mac version** with **Syphon output** (toolbar *Syphon* button, source "Kinseam" in Resolume's
   Sources > Syphon), Metal or OpenGL, with a *Flip vertically* switch for apps that read it upside down.
 - **NDI output** on Windows and the Mac: *Also send NDI* in the Spout / Syphon options sends the same
@@ -341,7 +341,7 @@ The Alchemy API documentation can be found in the [javadocs folder](javadocs).
 - **MIDI learn** - right-click any brush slider, toggle or button > Learn MIDI, then move a knob or press a pad
 - **Modulate** - right-click any brush slider > Modulate...: the music (Bass, Kick, Bright, Change...) or a tempo wave
   moves the slider around your own setting, shown as a gold tick. Your setting still follows drags, MIDI and presets
-- **Scenes** - Session > Scenes...: save the whole look (brush, affects, colours, settings, modulation) and recall it
+- **Scenes** - Show > Scenes...: save the whole look (brush, affects, colours, settings, modulation) and recall it
   live from the list, a MIDI pad or Claude. A recall can morph over 1-16 bars, starting on the next bar line:
   sliders and colours glide, and the brush and switches change at the start, middle or end.
   **On the next drop**: arm a scene (in the Scenes window, on a MIDI pad or by asking Claude) and Kinseam
@@ -351,25 +351,25 @@ The Alchemy API documentation can be found in the [javadocs folder](javadocs).
   **In songs**: a recall made while a song records goes in as one action, and plays back as the same morph (in time
   with the tempo playing then). In the song editor, *Scene here...* puts a recall at the playhead; the timeline
   shows it as a copper line, and Delete selection removes it like a Clear
-- **Gesture Clips** - Session > Gesture Clips...: record a drawing once (a logo, an eye) and fire it from a MIDI pad as a small
+- **Gesture Clips** - Brushes > Gesture Clips...: record a drawing once (a logo, an eye) and fire it from a MIDI pad as a small
   copy at the pen or mouse, drawn stroke by stroke at the Clip speed (or Instant) and Clip size you set, with each
   brush still animating it. Keep drawing while it plays; up to 8 animate at once, Undo takes a clip away in one
   step, and a clip fired while a song records plays back with the song. Sets carry your clips.
 - **Brush cost** - every brush is scored on your computer (a test stroke in a private copy): the brush list shows a weight dot (Light, Medium, Heavy, Very heavy), the Brush Lab's Weight box ranks what costs most in the brush you are editing (layers, textures, Live wires, stacked see-through layers, blend) with the cheapest fix, Performance > What is costing now splits the live frame by brush, and Measure every brush... saves a CSV. Also the MCP tool `brush_cost`.
-- **Replay Buffer** - Session > Replay Buffer keeps the last minute of the output and the music; Save Replay (Ctrl+Shift+R, the red REC at the top, or a MIDI pad) saves the last 15 s, 30 s, 45 s or 1 min as an MP4 shaped for posting: Vertical 9:16, Portrait 4:5, Square, Wide 16:9 or as on screen, with Fit (the rest of the frame in the background colour) or Crop, High (1080) or Smaller (720), with or without sound. Save Replay As... picks these. Recording runs off the drawing thread and repeats a frame rather than slow the show. ffmpeg comes with the Windows installer (a small build: tools/ffmpeg). Also the MCP tool `replay`.
-- **Render Video** - Session > Render Video...: a video of the set. Your recorded Songs play against the DJ's recording of the mix, frame by frame with the brushes hearing that mix, saved as an MP4 with the mix as its sound (uses ffmpeg). Also the MCP tool `render_video`.
-- **Player** - Session > Player...: play recorded songs for the audience, from MIDI pads. Arrange the songs in
+- **Replay Buffer** - Output > Replay Buffer keeps the last minute of the output and the music; Save Replay (Ctrl+Shift+R, the red REC at the top, or a MIDI pad) saves the last 15 s, 30 s, 45 s or 1 min as an MP4 shaped for posting: Vertical 9:16, Portrait 4:5, Square, Wide 16:9 or as on screen, with Fit (the rest of the frame in the background colour) or Crop, High (1080) or Smaller (720), with or without sound. Save Replay As... picks these. Recording runs off the drawing thread and repeats a frame rather than slow the show. ffmpeg comes with the Windows installer (a small build: tools/ffmpeg). Also the MCP tool `replay`.
+- **Render Video** - Output > Render Video...: a video of the set. Your recorded Songs play against the DJ's recording of the mix, frame by frame with the brushes hearing that mix, saved as an MP4 with the mix as its sound (uses ffmpeg). Also the MCP tool `render_video`.
+- **Player** - Audio > Player...: play recorded songs for the audience, from MIDI pads. Arrange the songs in
   the order you want (drag, or Up/Down) and right-click a song to learn a pad for it; pressing it plays the song.
   When a song ends the picture stays, unless *Auto-play* starts the next one (*Loop* goes back to the top;
   right-click a song to skip it). With *Clear between songs* on, a change waits for the next bar line, then
   either cuts there (*Cut on the beat*) or fades the old picture out over 1, 2 or 4 bars while the next song
   draws (*Fade*). Next, Stop (the picture stays), Clear, Auto-play and Spout each take a MIDI pad too, and
   *Spout options...* opens the same options as the toolbar. The order and switches travel in Sets
-- **Echo brushes** - Session > Echo Brushes...: one gesture draws with your brush plus up to two more. Each
+- **Echo brushes** - Brushes > Echo Brushes...: one gesture draws with your brush plus up to two more. Each
   echo can draw live with you or follow 1/16, 1/8, 1/4 or 1/2 beat behind (at the current BPM), shifted by an
   offset. Each brush only ever touches its own strokes, the whole gesture is one Undo, and scenes save the
   echo setup. Claude can set them too
-- **Sets** - Session > Save Set... / Open Set...: the whole show in one `.kset` file - every song and scene, the MIDI
+- **Sets** - File > Save Set... / Open Set...: the whole show in one `.kset` file - every song and scene, the MIDI
   map, modulation, brush presets, Reactions, each brush's music settings, the echo brushes and Motion. Take it to another
   computer or share it. Opening a set saves what you have first (Sets\Backups), so you can always go back.
   *Replace mine* swaps your maps for the set's; *Add to mine* keeps yours and adds the set's

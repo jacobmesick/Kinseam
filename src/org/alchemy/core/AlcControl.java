@@ -599,7 +599,8 @@ public final class AlcControl {
         m.put("running", true);
         m.put("stage_lock", AlcStageLock.isOn());
         m.put("kinseam_folder", System.getProperty("user.dir"));
-        m.put("last_flash", AlcFlash.lastText);   // what the last key or MIDI press said
+        m.put("last_flash", AlcFlash.lastText);
+        m.put("settings_window", AlcAllSettings.isOpen());   // what the last key or MIDI press said
         AlcBusy.Job job = AlcBusy.current();
         m.put("busy", job == null ? null : job.label());
         m.put("brush", Alchemy.plugins.creates[Alchemy.plugins.currentCreate].getName());
@@ -2340,7 +2341,7 @@ public final class AlcControl {
 
     static Object runMenu(String path) {
         JMenuItem hit = null;
-        String key = path.trim();
+        String key = AlcMenuTasks.resolve(path);   // an old path ("Session/Scenes...") finds where the item lives now
         for (Map.Entry<String, JMenuItem> e : menuItems().entrySet()) {
             if (e.getKey().equalsIgnoreCase(key)) {
                 hit = e.getValue();

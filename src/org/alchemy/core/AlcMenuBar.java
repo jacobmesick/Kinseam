@@ -1349,6 +1349,8 @@ class AlcMenuBar extends JMenuBar implements AlcConstants {
             this.add(javax.swing.Box.createHorizontalGlue());
             this.add(new AlcStatus());
         }
+        AlcMenuTasks.arrange(this);   // Kinseam: the menus by task (Draw, Brushes, Audio, Output, Show)
+        AlcAllSettings.install(this);   // Settings > All Settings... (Ctrl+,)
     }
 
     /** Get a string from the resource bundle */

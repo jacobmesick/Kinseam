@@ -29,7 +29,7 @@ def need(ok, what):
 
 menu = kmcp.text('list_menu')
 for item in ('Help/Kinseam Manual', 'Help/Kinseam on GitHub', 'Help/Report a Problem...',
-             'Open In/Open in Vector App', 'Open In/Choose Bitmap App...', 'View/Colour Puck'):
+             'Open In/Open in Vector App', 'Open In/Choose Bitmap App...', 'Brushes/Colour Puck'):
     need(item in menu, 'the menu has ' + item)
 for gone in ('Alchemy Help', 'Alchemy Website', 'Alchemy Forum', 'Switch/', 'Color Puck'):
     need(gone not in menu, 'no more ' + gone)
