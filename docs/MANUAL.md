@@ -768,6 +768,17 @@ If one has the same name as a brush that comes with Kinseam, the built-in brush 
   cores (**Performance > CPU cores**), then put on the canvas in order, so they look exactly as
   they would on one core. The frame report (**kinseam-perf.txt** in the Kinseam folder) says how
   many strokes were worked out again each second and how many rested.
+- Moving strokes share each frame by time, so heavy brushes can't stall the canvas. Kinseam times
+  how long each stroke takes to work out. A heavy one (a big Cells or Contours stroke can take
+  a tenth of a second) moves a few times a second, not every frame, and while you draw one its
+  stroke catches up a few times a second and fully when the pen lifts. Each frame gives the
+  moving strokes only part of its time: when frames run late that part shrinks, and it grows
+  back when they're on time. Strokes that wait keep their shape and go first next frame. So a
+  canvas full of heavy live strokes moves a little more coarsely, but the pen and everything
+  else stay smooth.
+- If the drawing ever stops for a moment, **kinseam-stalls.txt** in the Kinseam folder notes it:
+  any moment the drawing was held up for more than about a tenth of a second, what held it up,
+  and the brush in use.
 
 #### Pins and variations
 

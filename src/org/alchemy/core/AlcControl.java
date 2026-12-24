@@ -2391,6 +2391,7 @@ public final class AlcControl {
         m.put("fps", round(AlcPerf.getRendersPerSecond()));
         m.put("ms_per_frame", round(AlcPerf.getMsPerRender()));
         m.put("last_render_ms", Alchemy.canvas.getLastRenderMs());
+        m.put("worst_stall_ms", AlcStallMeter.takeWorstMs());   // the longest the drawing thread was held up since the last ask
         m.put("clock_fps", round(AlcFrameClock.get().getFramesPerSecond()));
         m.put("repaints_per_second", round(AlcPerf.getRepaintsPerSecond()));
         m.put("spout_sends_per_second", round(AlcPerf.getSpoutSendsPerSecond()));

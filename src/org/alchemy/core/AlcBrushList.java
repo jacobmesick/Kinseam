@@ -413,9 +413,7 @@ final class AlcBrushList extends JPanel implements AlcConstants {
                     if (k == java.awt.event.KeyEvent.VK_ESCAPE) {
                         search.setText("");
                     }
-                    if (Alchemy.window != null) {
-                        Alchemy.window.requestFocus();
-                    }
+                    keysToCanvas();
                 }
             }
         });
@@ -855,6 +853,21 @@ final class AlcBrushList extends JPanel implements AlcConstants {
     }
 
     /** a MIDI pad's key for a brush of the list */
+    /**
+     * The keys go back to Kinseam's shortcuts (heard by the main window itself). Asking the window for
+     * focus would hand it back to whatever last had it inside, often the search box; with no focus
+     * owner, Swing gives the keys to the focused window.
+     */
+    static void keysToCanvas() {
+        java.awt.KeyboardFocusManager k = java.awt.KeyboardFocusManager.getCurrentKeyboardFocusManager();
+        if (k.getFocusOwner() instanceof javax.swing.text.JTextComponent) {
+            k.clearFocusOwner();
+        }
+        if (Alchemy.window != null && !Alchemy.window.isFocused()) {
+            Alchemy.window.requestFocus();
+        }
+    }
+
     static String brushKey(String brush) {
         return BRUSH_PREFIX + brush;
     }
@@ -1405,9 +1418,7 @@ final class AlcBrushList extends JPanel implements AlcConstants {
                     if (SwingUtilities.isRightMouseButton(e) || e.isPopupTrigger()) {
                         menu(i, e.getX(), e.getY());
                     } else if (SwingUtilities.isLeftMouseButton(e)) {
-                        if (Alchemy.window != null) {
-                            Alchemy.window.requestFocus();   // a click in the list gives the keys back to the canvas
-                        }
+                        keysToCanvas();   // a click in the list gives the keys back to the canvas
                         click(i, e.getX());
                     }
                 }
