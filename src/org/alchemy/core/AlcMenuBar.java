@@ -1096,6 +1096,24 @@ class AlcMenuBar extends JMenuBar implements AlcConstants {
         }
         settingsMenu.add(fluidMenu);
 
+        // Kinseam: Interface Size - larger menus and panels for a 4K screen; shows after a restart
+        AlcMenu sizeMenu = new AlcMenu("Interface Size");
+        sizeMenu.setToolTipText("Makes menus, panels and text larger or smaller than the system sets them; takes effect when Kinseam restarts");
+        javax.swing.ButtonGroup sizeGroup = new javax.swing.ButtonGroup();
+        for (final int pc : AlcUiScale.SIZES) {
+            final javax.swing.JRadioButtonMenuItem it = new javax.swing.JRadioButtonMenuItem(AlcUiScale.label(pc), AlcUiScale.get() == pc);
+            it.addActionListener(new java.awt.event.ActionListener() {
+
+                public void actionPerformed(ActionEvent e) {
+                    AlcUiScale.set(pc);
+                    AlcNote.say("Interface size " + AlcUiScale.label(pc) + " from the next start (Help > Restart Kinseam)");
+                }
+            });
+            sizeGroup.add(it);
+            sizeMenu.add(it);
+        }
+        settingsMenu.add(sizeMenu);
+
         settingsMenu.add(new JSeparator());
 
         // Keyboard Shortcuts

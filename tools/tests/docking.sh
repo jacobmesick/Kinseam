@@ -87,11 +87,9 @@ lay(action='hide_all')
 s = state()
 need(not s['hidden'] and not s['status_floating'] and opened(s, 'scenes') and opened(s, 'dock'), 'Tab again: the status is back in the menu bar, the panels back')
 
-try:
-    kmcp.text('layout', action='apply', name='Nope')
-    need(False, 'an unknown layout is refused')
-except Exception as e:
-    need('No layout' in str(e), 'an unknown layout is refused: ' + str(e)[:60])
+r = kmcp.call('layout', action='apply', name='Nope')
+said = r['content'][0]['text']
+need(r.get('isError') and 'No layout' in said, 'an unknown layout is refused: ' + said[:60])
 
 # put things back as they were
 lay(action='move', panel='scenes', where='window')

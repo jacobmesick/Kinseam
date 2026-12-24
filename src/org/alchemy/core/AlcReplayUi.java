@@ -289,9 +289,7 @@ final class AlcReplayUi {
 
     /** in the status readout: shown while the buffer is on; click to save */
     static JLabel indicator() {
-        final JLabel l = new JLabel();
-        l.setFont(AlcConstants.FONT_MEDIUM);
-        l.setForeground(new Color(0xE0, 0x40, 0x40));
+        final JLabel l = new AlcBadge("REC", AlcBadge.LIVE);   // big and red: readable across the room
         l.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         l.setIconTextGap(4);
         l.setIcon(new Icon() {   // a drawn dot: not every font has the character

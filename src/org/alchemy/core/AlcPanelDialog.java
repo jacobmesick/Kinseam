@@ -141,6 +141,11 @@ class AlcPanelDialog extends JDialog {
         return isDocked() ? host.isOpen() : isVisible();
     }
 
+    /** in a side (as any tab, in front or behind) or showing in its own window: what a layout keeps */
+    boolean isPresent() {
+        return isDocked() ? host.isPresent() : isVisible();
+    }
+
     /** the bay it sits in, or null */
     AlcSideBay bay() {
         return isDocked() ? host.bay() : null;

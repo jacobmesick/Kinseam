@@ -152,7 +152,7 @@ final class AlcLayouts {
         }
         for (String[] p : AlcPanelDialog.PANELS) {
             AlcPanelDialog d = AlcPanelDialog.get(p[0]);
-            boolean open = d != null && d.isUp();
+            boolean open = d != null && d.isPresent();
             String where = AlcPanelDialog.where(p[0]);
             m.put(p[0], entry(where, open, null, open && !d.isDocked() ? d.getBounds() : null));
         }
@@ -178,7 +178,7 @@ final class AlcLayouts {
         // 1. close what the layout does not have open, so the sides are free
         for (String[] p : AlcPanelDialog.PANELS) {
             AlcPanelDialog d = AlcPanelDialog.get(p[0]);
-            if (d != null && d.isUp() && !isOpen(m.get(p[0]))) {
+            if (d != null && d.isPresent() && !isOpen(m.get(p[0]))) {
                 d.setVisible(false);
             }
         }
@@ -226,7 +226,7 @@ final class AlcLayouts {
             if (AlcPanelDialog.get(e.getKey()) != null || isPanel(e.getKey())) {
                 if (isOpen(e.getValue())) {
                     AlcPanelDialog d = AlcPanelDialog.get(e.getKey());
-                    if (d == null || !d.isUp()) {
+                    if (d == null || !d.isPresent()) {
                         open(e.getKey());
                     }
                     place(AlcPanelDialog.get(e.getKey()), e.getValue());
@@ -287,7 +287,7 @@ final class AlcLayouts {
             AlcClipsWindow.open();
         } else if ("songs".equals(key)) {
             AlcSongsPanel s = AlcSongsPanel.get();
-            if (!s.isUp()) {
+            if (!s.isPresent()) {
                 s.toggle();
             }
         } else if ("player".equals(key)) {

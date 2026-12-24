@@ -274,6 +274,7 @@ public class Alchemy implements AlcConstants {
     }
 
     public static void main(String[] args) {
+        AlcUiScale.applyEarly();   // Kinseam: Settings > Interface Size, read before any window exists
         // Kinseam: the look and the whole window are made on the Swing thread. Made on the main thread, a
         // component built while the Swing thread was already busy could read Nimbus's half-made defaults and
         // throw at start-up (about 1 launch in 15: "DerivedColor cannot be cast to Font").

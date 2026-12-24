@@ -202,6 +202,11 @@ final class AlcSideBay extends JPanel {
         }
 
         /** open: the bay holds this panel and is open, or the window is showing */
+        /** a tab in an open bay (in front or not), or its own window showing */
+        boolean isPresent() {
+            return inside ? bay != null && bay.isOpen() && bay.tabs.contains(content) : dialog.isVisible();
+        }
+
         boolean isOpen() {
             return inside ? bay.isOpen() && bay.body() == content : dialog.isVisible();
         }

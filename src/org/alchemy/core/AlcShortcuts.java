@@ -484,7 +484,7 @@ class AlcShortcuts extends JDialog implements AlcConstants {
             System.out.println("Kinseam: shortcut sheet " + f.getPath());
             java.awt.Desktop.getDesktop().browse(f.toURI());
         } catch (Exception ex) {
-            AlcNote.say("Could not open the shortcut sheet in a browser: " + ex.getMessage());
+            AlcNote.problem("Could not open the shortcut sheet in a browser: " + ex.getMessage());
         }
     }
 
