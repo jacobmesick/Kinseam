@@ -238,6 +238,8 @@ public final class McpTools {
                 + "life.agefade = 0..100 (% it fades by then), life.agepath = straight|wheel, life.ageclock = off|beat|bar (also ages a step each beat or bar); "
                 + "life.split = 0..150 (Ghosts: px two coloured copies of each shape pull apart with the music; 0 off), life.snap = 0..100 (more on each snare), "
                 + "life.turn = 0..100 (how fast their direction turns), life.fringe = 5..100 (% opacity), life.ghostpitch = on|off (colours follow the pitch; off: red and cyan); "
+                + "life.wear = 0..32 (Wear: bars this brush's strokes last, crumbling and thinning, before they are gone; 0 off), "
+                + "life.crumble = 0..100 (bite size), life.thin = 0..100 (edges wear in, lines thin), life.chip = 0..100 (more off on each kick); "
                 + "pins = <setting>, <setting>... (up to 8 settings shown on the toolbar as Pin 1..8; they change the strokes drawn next); "
                 + "toolbar.size|reaction|steps|angle|rows|gap|outline = n (toolbar values the brush brings); "
                 + "variation = <Name> then [<Name>] <key> = <value> lines (a named variation: only what it changes from the base; switch with select_brush variation or the toolbar's Variation list); "

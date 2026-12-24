@@ -460,6 +460,13 @@ If one has the same name as a brush that comes with Kinseam, the built-in brush 
     copies take the hue of the music's pitch and its opposite; off, they are red and cyan. It's the
     Chromatic Aberration affect's maths, for this brush only. The copies go with their stroke on Undo
     and come back on Redo, fade with Hush, Age fade and Keep's dissolve, and are never walls.
+  - **Wear**: this brush's strokes wear away by the bar and then leave the canvas. **Wear life**:
+    how many bars a stroke lasts, from drawn to gone (0 is off). **Wear crumble**: how big the
+    bites get, from a smooth wearing to crumbs. **Wear thin**: how much edges wear in and lines get
+    thinner. **Wear chip**: how much each kick takes off. It's the Erode affect's maths, for this
+    brush only. A whole stroke wears together and leaves at once, between strokes, so Undo stays in
+    step. A stroke that breathes only fades (Breathe reshapes it every move). Hush's Hold stops the
+    clock. Brush Cost lists it: each stroke is cut 16 times on its way out.
 
   **Six flow examples** come with Brush Lab, each made only from the options above, so open
   one in the Lab to see how it's done, then make it yours:

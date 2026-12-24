@@ -28,7 +28,7 @@ public final class AlcTint {
 
         int r, g, b, a;          // base, as drawn (or as the brush last set it)
         int lr, lg, lb, la;      // what we last set
-        float fade = 1, grey, dim, flick = 1;
+        float fade = 1, grey, dim, flick = 1, wear = 1;
         /** Age colour: how far towards its end colour (er, eg, eb), straight or round the wheel, and its fade */
         float age, ageAlpha = 1;
         int er, eg, eb;
@@ -57,6 +57,13 @@ public final class AlcTint {
         }
         t.wheel = wheel;
         t.ageAlpha = Math.max(0f, Math.min(1f, alpha));
+        apply(s, t);
+    }
+
+    /** Wear's fade, 1 = as drawn, 0 = gone: its own channel, so Keep's dissolve and Wear multiply */
+    public static void wear(AlcShape s, float f) {
+        T t = entry(s);
+        t.wear = Math.max(0f, Math.min(1f, f));
         apply(s, t);
     }
 
@@ -132,7 +139,7 @@ public final class AlcTint {
         if (s.getColor() == null) {
             return;
         }
-        if (t.fade >= 1f && t.grey <= 0f && t.dim <= 0f && t.flick >= 1f && t.age <= 0f && t.ageAlpha >= 1f) {
+        if (t.fade >= 1f && t.grey <= 0f && t.dim <= 0f && t.flick >= 1f && t.wear >= 1f && t.age <= 0f && t.ageAlpha >= 1f) {
             // nothing applied: exactly as drawn
             t.lr = t.r;
             t.lg = t.g;
@@ -163,7 +170,7 @@ public final class AlcTint {
         int r = Math.round(cr + (lum - cr) * t.grey);
         int g = Math.round(cg + (lum - cg) * t.grey);
         int b = Math.round(cb + (lum - cb) * t.grey);
-        int a = Math.round(t.a * t.fade * (1f - t.dim) * t.flick * t.ageAlpha);
+        int a = Math.round(t.a * t.fade * (1f - t.dim) * t.flick * t.wear * t.ageAlpha);
         r = clamp(r);
         g = clamp(g);
         b = clamp(b);

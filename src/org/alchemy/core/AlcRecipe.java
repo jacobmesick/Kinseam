@@ -47,7 +47,7 @@ public final class AlcRecipe {
     static final String[] PATH_KEYS = {"smooth", "jitter", "wave", "wavelength", "taper"};
     /** Flow (after the pen lifts the stroke drifts, see AlcFlow): its numbers, as flow.strength and so on */
     /** Life (Over time): what happens to the brush's strokes as they age and as more are drawn */
-    public static final String[] LIFE_KEYS = {"keep", "dissolve", "grey", "dim", "ease", "when", "swell", "kick", "wobble", "flicker", "stagger", "trail", "agefade", "split", "snap", "turn", "fringe"};
+    public static final String[] LIFE_KEYS = {"keep", "dissolve", "grey", "dim", "ease", "when", "swell", "kick", "wobble", "flicker", "stagger", "trail", "agefade", "split", "snap", "turn", "fringe", "wear", "crumble", "thin", "chip"};
     /** Age colour: whether strokes also age on the beat or bar, and which way round the colours they go */
     public static final String[] AGE_CLOCKS = {"off", "beat", "bar"}, AGE_PATHS = {"straight", "wheel"};
     public static final int TRAIL_MIN = 3, TRAIL_MAX = 60;
@@ -141,6 +141,11 @@ public final class AlcRecipe {
         r("life.snap", 0, 100, 50, "Ghost snap", "Ghosts: how much further they jump on each snare, and settle back");
         r("life.turn", 0, 100, 20, "Ghost turn", "Ghosts: how fast the direction they pull apart in turns. 0: always the same way");
         r("life.fringe", 5, 100, 60, "Ghost fringe", "Ghosts: how strong the copies are, % of their shape's own opacity");
+        r("life.wear", 0, 32, 0, "Wear life", "Wear: how many bars this brush's strokes last, crumbling and thinning, "
+                + "before they are gone. 0: they don't wear");
+        r("life.crumble", 0, 100, 60, "Wear crumble", "Wear: how big the bites get. 0 wears a stroke smoothly, 100 breaks it into crumbs");
+        r("life.thin", 0, 100, 50, "Wear thin", "Wear: how much the edges wear in and lines get thinner");
+        r("life.chip", 0, 100, 30, "Wear chip", "Wear: how much each kick chips off");
         r("flow.strength", 0, 400, 60, "Strength", "How fast the flow moves the stroke, in pixels a second. Canvas fluid: how hard the fluid keeps swirling round "
                 + "the stroke while it flows. Wire it Live to the bass and it surges (gusts) with the music");
         r("flow.size", 10, 600, 120, "Swirl size", "How big the swirls are, in pixels (a whirlpool's reach). A stroke never drifts more than 1.5 swirls from where you drew it");
@@ -742,6 +747,11 @@ public final class AlcRecipe {
         } else {
             lifeHold = "on".equals(v) || "true".equals(v) || "1".equals(v);
         }
+    }
+
+    /** Wear is on: the strokes crumble and fade away over Wear life bars */
+    public static boolean wears(AlcRecipe r) {
+        return r.get("life.wear") > 0 || !r.wiresFor("life.wear").isEmpty();
     }
 
     /** Ghosts are on: two coloured copies of each shape pull apart with the music */

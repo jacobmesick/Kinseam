@@ -336,6 +336,16 @@ final class AlcCostProbe {
                 + "(and while Ghost turn turns them)", "Ghost split 0 on a brush that needn't ghost", 0, true);
     }
 
+    /** Wear: each stroke is cut again, bites and all, 16 times on its way out */
+    static Part wearCause(AlcRecipe r) {
+        if (!AlcRecipe.wears(r)) {
+            return null;
+        }
+        return new Part("Wear: each stroke is cut again 16 times on its way out (its bites worked out with Areas, "
+                + "the costliest shapes), and fades every frame", "Wear life 0 on a brush that needn't wear, "
+                + "or Wear crumble lower (fewer, smaller bites)", 0, true);
+    }
+
     /** Keep past KEEP_HEAVY: more of this brush's strokes stay on the canvas at once (null: not worth a line) */
     static Part keepCause(AlcRecipe r, boolean moving) {
         int k = AlcRecipe.keepCount(r.get("life.keep"));
@@ -516,6 +526,10 @@ final class AlcCostProbe {
         if (gh != null) {
             all.settle = Float.POSITIVE_INFINITY;
             all.causes.add(gh);
+        }
+        Part wr = wearCause(r);
+        if (wr != null) {
+            all.causes.add(wr);
         }
         Part keep = keepCause(r, all.never());
         if (keep != null) {

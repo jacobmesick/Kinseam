@@ -34,9 +34,6 @@ import org.alchemy.core.*;
 public class Erode extends AlcModule implements AlcConstants {
 
     static final String[] TAKES = {"New strokes", "Everything"};
-    static final int STAGES = 16;
-    /** Outlines above this many points are too heavy to cut each step: they only fade */
-    static final int MAX_POINTS = 3000;
     /** Outline rebuilds per frame, so a crowd of strokes doesn't stall a frame */
     static final int REBUILDS_PER_FRAME = 3;
 
@@ -47,50 +44,7 @@ public class Erode extends AlcModule implements AlcConstants {
     private int kick = 30;      // %
     private int takes = 0;
 
-    private static final class Wear {
-
-        final AlcShape shape;
-        GeneralPath original;
-        GeneralPath lastSet;
-        final boolean line;
-        final float width;
-        final long seed;
-        float[] seeds;          // fills: the bites
-        boolean heavy;          // too many points to cut
-        double age;
-        int stage = 0;
-        long moved;             // when a brush last changed its outline
-
-        Wear(AlcShape s, long seed) {
-            shape = s;
-            line = s.getStyle() == STYLE_STROKE;
-            width = s.getLineWidth();
-            this.seed = seed;
-            rebase(s.getPath(), 0);
-        }
-
-        void rebase(GeneralPath p, long now) {
-            original = new GeneralPath(p);
-            lastSet = p;
-            moved = now;
-            seeds = null;
-            List<float[]> lines = ErodeMath.flatten(original);
-            int pts = 0;
-            for (float[] l : lines) {
-                pts += l.length / 2;
-            }
-            heavy = pts > MAX_POINTS;
-            if (!line && !heavy) {
-                java.awt.Rectangle b = original.getBounds();
-                float size = (float) Math.max(3, Math.min(40, Math.sqrt(b.getWidth() * b.getHeight()) / 6));
-                Random r = new Random(seed);
-                int n = 18 + Math.min(30, pts / 40);
-                seeds = ErodeMath.mix(r, ErodeMath.seeds(r, lines, n, size), ErodeMath.pits(r, original, n / 3, size));
-            }
-            stage = -1;
-        }
-    }
-    private final List<Wear> wears = new ArrayList<Wear>();
+    private final List<AlcWear> wears = new ArrayList<AlcWear>();
     private IdentityHashMap<AlcShape, Boolean> before;
     private boolean penDown;
     private int lastKick;
@@ -136,8 +90,9 @@ public class Erode extends AlcModule implements AlcConstants {
     /** Turned off: every stroke that hasn't gone comes back whole */
     @Override
     protected void deselect() {
-        for (Wear w : wears) {
-            restore(w);
+        for (AlcWear w : wears) {
+            w.restore();
+            AlcTint.fade(w.shape, 1f);
         }
         wears.clear();
         timer.stop();
@@ -147,16 +102,6 @@ public class Erode extends AlcModule implements AlcConstants {
     @Override
     protected void cleared() {
         wears.clear();
-    }
-
-    private void restore(Wear w) {
-        if (w.shape.getPath() == w.lastSet) {
-            w.shape.setPath(new GeneralPath(w.original));
-        }
-        if (w.line) {
-            w.shape.setLineWidth(w.width);
-        }
-        AlcTint.fade(w.shape, 1f);
     }
 
     // ----------------------------------------------------------------- UI
@@ -243,13 +188,13 @@ public class Erode extends AlcModule implements AlcConstants {
 
     private void adopt(IdentityHashMap<AlcShape, Boolean> skip) {
         IdentityHashMap<AlcShape, Boolean> taken = new IdentityHashMap<AlcShape, Boolean>();
-        for (Wear w : wears) {
+        for (AlcWear w : wears) {
             taken.put(w.shape, Boolean.TRUE);
         }
         for (AlcShape s : AlcStrokeRecorder.onCanvas().keySet()) {
             if (!skip.containsKey(s) && !taken.containsKey(s) && s.getPath() != null) {
                 AlcMusic.release(s);
-                wears.add(new Wear(s, nextSeed++ * 7919L));
+                wears.add(new AlcWear(s, nextSeed++ * 7919L, AlcTime.ms()));
             }
         }
     }
@@ -272,18 +217,13 @@ public class Erode extends AlcModule implements AlcConstants {
         int rebuilds = 0;
         boolean changed = false;
         for (int i = wears.size() - 1; i >= 0; i--) {
-            Wear w = wears.get(i);
+            AlcWear w = wears.get(i);
             if (!on.containsKey(w.shape) || w.shape.getPath() == null) {
                 wears.remove(i);    // undone, cleared or frozen away
                 continue;
             }
-            if (w.shape.getPath() != w.lastSet) {
-                w.rebase(w.shape.getPath(), now);   // a brush is still moving it
-            }
-            w.age = ErodeMath.step(w.age, dt, bar, life);
-            if (hit) {
-                w.age = ErodeMath.chip(w.age, kick);
-            }
+            w.follow(now);   // a brush is still moving it
+            w.step(dt, bar, life, hit, kick);
             if (w.age >= 1) {
                 if (penDown) {
                     continue;   // leave the canvas between strokes, so Undo stays in step
@@ -295,14 +235,11 @@ public class Erode extends AlcModule implements AlcConstants {
                 wears.remove(i);
                 continue;
             }
-            AlcTint.fade(w.shape, (float) ErodeMath.fade(w.age));
+            AlcTint.fade(w.shape, w.fade());
             changed = true;
-            boolean still = now - w.moved > 300;
-            int st = ErodeMath.stage(w.age, STAGES);
-            if (still && st != w.stage && rebuilds < REBUILDS_PER_FRAME) {
+            if (rebuilds < REBUILDS_PER_FRAME && w.due(now)) {
                 rebuilds++;
-                w.stage = st;
-                build(w);
+                w.build(thin, crumble);
             }
         }
         if (gone != null) {
@@ -312,24 +249,4 @@ public class Erode extends AlcModule implements AlcConstants {
         }
     }
 
-    /** The stroke's outline for its current step */
-    private void build(Wear w) {
-        double age = w.stage / (double) STAGES;
-        GeneralPath p;
-        if (w.line) {
-            w.shape.setLineWidth((float) ErodeMath.width(w.width, age, thin));
-            List<float[]> out = new ArrayList<float[]>();
-            Random r = new Random(w.seed);
-            for (float[] l : ErodeMath.flatten(w.original)) {
-                out.addAll(ErodeMath.dash(l, r, age, crumble));
-            }
-            p = ErodeMath.toPath(out);
-        } else if (w.heavy || w.seeds == null) {
-            return;
-        } else {
-            p = ErodeMath.erode(w.original, w.seeds, age, crumble, ErodeMath.wear(age, thin));
-        }
-        w.shape.setPath(p);
-        w.lastSet = w.shape.getPath();
-    }
 }

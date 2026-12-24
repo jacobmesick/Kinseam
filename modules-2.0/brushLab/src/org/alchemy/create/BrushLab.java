@@ -167,6 +167,9 @@ public class BrushLab extends AlcModule implements AlcConstants {
         GeneralPath[] ghostFrom;
         float gAngle, gAngleShown, gD = -1;
         int gKey;
+        /** Wear: each shape wearing (null: the brush doesn't wear), and the stroke's age, 0 drawn .. 1 gone */
+        AlcWear[] wear;
+        double wearAge;
         /** Pulse, per layer: its source map on the fluid's grid, and what it was made from */
         float[][] pulseMap;
         long[] pulseSig;
@@ -191,6 +194,9 @@ public class BrushLab extends AlcModule implements AlcConstants {
             }
             // a fill keeps two sets: the outline's and the fill's
             shapes = new AlcShape[r.layers.length * slots * (fill == OFF ? 1 : 2)];
+            if (AlcRecipe.wears(r)) {
+                wear = new AlcWear[shapes.length];
+            }
             if (AlcRecipe.ghosts(r)) {
                 ghostA = new AlcShape[shapes.length];
                 ghostB = new AlcShape[shapes.length];
@@ -757,6 +763,81 @@ public class BrushLab extends AlcModule implements AlcConstants {
             redraw = true;
         }
         if (redraw) {
+            canvas.requestRedraw();
+        }
+    }
+
+    // ---------------------------------------------------------------- Wear (Life)
+
+    /** outline rebuilds a frame, so a crowd of wearing strokes doesn't stall one (as the Erode affect) */
+    private static final int WEAR_REBUILDS = 3;
+    private int wearKick = Integer.MIN_VALUE;
+
+    /** a frame: the Wear brushes' strokes age by the bar, a kick chips them, and their shapes crumble, thin and fade */
+    private void stepWear(double dtMs, long now) {
+        int k = audio.getKickCount();
+        boolean kick = wearKick != Integer.MIN_VALUE && k != wearKick;
+        wearKick = k;
+        double bar = AlcAudioClock.get().periodMs(1);
+        IdentityHashMap<AlcShape, Boolean> on = null, gone = null;
+        int rebuilds = 0;
+        boolean redraw = false;
+        for (Stroke s : live) {
+            if (s.wear == null || s == drawing || held(s)) {
+                continue;   // still being drawn, or Hush's Hold: it holds still
+            }
+            if (on == null) {
+                on = AlcStrokeRecorder.onCanvas();
+            }
+            float life = hushValue(s, "life.wear", now);
+            if (life <= 0) {
+                continue;   // a wire took it to 0: it doesn't wear just now
+            }
+            s.wearAge = AlcErodeMath.step(s.wearAge, dtMs, bar, life);
+            if (kick) {
+                s.wearAge = AlcErodeMath.chip(s.wearAge, hushValue(s, "life.chip", now));
+            }
+            if (s.wearAge >= 1) {
+                if (drawing != null) {
+                    continue;   // it leaves between strokes, so Undo stays in step
+                }
+                if (gone == null) {
+                    gone = new IdentityHashMap<AlcShape, Boolean>();
+                }
+                for (AlcShape a : s.shapes) {
+                    if (a != null) {
+                        gone.put(a, Boolean.TRUE);   // the whole stroke at once (its Ghosts follow)
+                    }
+                }
+                continue;
+            }
+            float thin = hushValue(s, "life.thin", now), crumble = hushValue(s, "life.crumble", now);
+            for (int i = 0; i < s.shapes.length; i++) {
+                AlcShape a = s.shapes[i];
+                if (a == null || !on.containsKey(a) || a.getPath() == null) {
+                    s.wear[i] = null;
+                    continue;
+                }
+                AlcWear w = s.wear[i];
+                if (w == null || w.shape != a) {
+                    w = s.wear[i] = new AlcWear(a, s.seed * 31 + i, now);
+                }
+                w.follow(now);   // the layout (a Live wire, Flow) reshaped it: wear that
+                w.age = s.wearAge;
+                float f = w.fade();
+                AlcTint.wear(a, f);
+                redraw |= f < 1f;
+                // a breathing stroke is reshaped from its rest every move: it only fades
+                if (s.rest == null && rebuilds < WEAR_REBUILDS && w.due(now)) {
+                    rebuilds++;
+                    w.build(thin, crumble);
+                    redraw = true;
+                }
+            }
+        }
+        if (gone != null) {
+            AlcLayerLimit.removeShapes(gone);
+        } else if (redraw) {
             canvas.requestRedraw();
         }
     }
@@ -2326,6 +2407,7 @@ public class BrushLab extends AlcModule implements AlcConstants {
         stepBreathe((float) dt / 1000f, now);
         stepAge(now);
         applyHush(todo, now);
+        stepWear(dt, now);
         laidOut = todo.size();
         any = laidOut > 0;
         AlcPerf.lab(laidOut, kept);

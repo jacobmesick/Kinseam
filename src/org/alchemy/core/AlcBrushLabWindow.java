@@ -1142,6 +1142,9 @@ public final class AlcBrushLabWindow extends JDialog {
         if (AlcRecipe.ghosts(w)) {
             on.add("Ghosts");
         }
+        if (AlcRecipe.wears(w)) {
+            on.add("Wear");
+        }
         if (on.isEmpty()) {
             return "Life: Off";
         }
@@ -1971,6 +1974,12 @@ public final class AlcBrushLabWindow extends JDialog {
             }
         });
         labelled("Ghost pitch", pitch);
+
+        heading("Wear: this brush's strokes crumble, thin and fade away over some bars");
+        setting("life.wear");
+        setting("life.crumble");
+        setting("life.thin");
+        setting("life.chip");
     }
 
     private static final String[] LISTEN_NAMES = {"Quiet parts", "Breakdowns", "Both"};
