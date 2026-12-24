@@ -446,6 +446,13 @@ If one has the same name as a brush that comes with Kinseam, the built-in brush 
   - Breathe moves the stroke without working it out again, so it's cheaper than a Live wire, and in
     a quiet part the strokes settle back to the size you drew them and rest. With Hush's **Hold**,
     they hold still while hushed. Brush Cost lists it as keeping the stroke moving with the music.
+  - **Age colour**: each new stroke of this brush moves its older strokes a step towards their end
+    colour, the Secondary colour each was drawn with. **Age trail**: after how many newer strokes a
+    stroke has got there (0 is off; 3 to 60). **Age fade**: how much it fades by then.
+    **Age path**: straight across, or forward round the colour wheel (red, yellow, green, blue).
+    **Age clock**: with a beat or a bar, strokes also age a step on every beat or bar, so the colours
+    drift with the music while you aren't drawing. Strokes of other brushes are left alone. With
+    Keep, a stroke can reach its end colour and then dissolve.
 
   **Six flow examples** come with Brush Lab, each made only from the options above, so open
   one in the Lab to see how it's done, then make it yours:

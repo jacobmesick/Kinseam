@@ -1136,6 +1136,9 @@ public final class AlcBrushLabWindow extends JDialog {
         if (AlcRecipe.breathes(w)) {
             on.add("Breathe");
         }
+        if (AlcRecipe.ages(w)) {
+            on.add("Age colour");
+        }
         if (on.isEmpty()) {
             return "Life: Off";
         }
@@ -1911,6 +1914,40 @@ public final class AlcBrushLabWindow extends JDialog {
         setting("life.wobble");
         setting("life.flicker");
         setting("life.stagger");
+
+        heading("Age colour: older strokes move to their end colour as newer ones arrive");
+        setting("life.trail");
+        setting("life.agefade");
+        final JComboBox path = new JComboBox(new String[]{"Straight across", "Round the colour wheel"});
+        path.setSelectedIndex(Math.max(0, AlcRecipe.indexOf(AlcRecipe.AGE_PATHS, w.agePath)));
+        path.setToolTipText("How the colour travels from the one drawn to the end colour (the Secondary colour at the time): "
+                + "straight across, or forward round the colour wheel - red, yellow, green, blue");
+        path.addActionListener(new ActionListener() {
+
+            public void actionPerformed(ActionEvent e) {
+                if (quiet) {
+                    return;
+                }
+                w.agePath = AlcRecipe.AGE_PATHS[Math.max(0, path.getSelectedIndex())];
+                changed();
+            }
+        });
+        labelled("Age path", path);
+        final JComboBox clock = new JComboBox(new String[]{"Only when you draw", "Also every beat", "Also every bar"});
+        clock.setSelectedIndex(Math.max(0, AlcRecipe.indexOf(AlcRecipe.AGE_CLOCKS, w.ageClock)));
+        clock.setToolTipText("Strokes age a step each time you draw another with this brush; with a beat or bar they also age "
+                + "a step on every beat or bar, so the colours drift with the music while you aren't drawing");
+        clock.addActionListener(new ActionListener() {
+
+            public void actionPerformed(ActionEvent e) {
+                if (quiet) {
+                    return;
+                }
+                w.ageClock = AlcRecipe.AGE_CLOCKS[Math.max(0, clock.getSelectedIndex())];
+                changed();
+            }
+        });
+        labelled("Age clock", clock);
     }
 
     private static final String[] LISTEN_NAMES = {"Quiet parts", "Breakdowns", "Both"};

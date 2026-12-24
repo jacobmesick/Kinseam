@@ -234,6 +234,8 @@ public final class McpTools {
                 + "life.hold = on|off (while hushed this brush's strokes stop moving; only this brush); "
                 + "life.swell = 0..100 (Breathe: % the strokes grow with the bass, round their own centre), life.kick = 0..100 (% they jump on each kick), "
                 + "life.wobble = 0..45 (degrees they turn with the level), life.flicker = 0..100 (% they dim with the hats), life.stagger = 0..100 (how out of step); "
+                + "life.trail = 0|3..60 (Age colour: after this many newer strokes of this brush a stroke has reached its end colour, the Secondary it was drawn with), "
+                + "life.agefade = 0..100 (% it fades by then), life.agepath = straight|wheel, life.ageclock = off|beat|bar (also ages a step each beat or bar); "
                 + "pins = <setting>, <setting>... (up to 8 settings shown on the toolbar as Pin 1..8; they change the strokes drawn next); "
                 + "toolbar.size|reaction|steps|angle|rows|gap|outline = n (toolbar values the brush brings); "
                 + "variation = <Name> then [<Name>] <key> = <value> lines (a named variation: only what it changes from the base; switch with select_brush variation or the toolbar's Variation list); "

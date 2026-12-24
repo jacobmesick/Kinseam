@@ -156,6 +156,11 @@ public class BrushLab extends AlcModule implements AlcConstants {
         float bcx, bcy, bRadius, bScale = 1, bFlick = 1;
         double bRot;
         boolean bCentre, bFresh;
+        /** Age colour: how many strokes of its brush came after it (and beats or bars, with a Clock),
+         *  what was last shown, and whether the layout has put its own colours back since */
+        float age;
+        int ageKey = 255;
+        boolean ageFresh;
         /** Pulse, per layer: its source map on the fluid's grid, and what it was made from */
         float[][] pulseMap;
         long[] pulseSig;
@@ -743,6 +748,56 @@ public class BrushLab extends AlcModule implements AlcConstants {
         }
     }
 
+    // ---------------------------------------------------------------- Age colour (Life)
+
+    private final long[] ageBeat = {Long.MAX_VALUE}, ageBar = {Long.MAX_VALUE};
+
+    /** a stroke of an Age brush was drawn: the brush's older strokes age a step */
+    private void aged(Stroke s) {
+        for (Stroke t : live) {
+            if (t != s && t.recipe.name.equals(s.recipe.name) && AlcRecipe.ages(t.recipe)) {
+                t.age += 1;
+            }
+        }
+    }
+
+    /** a frame: with a Clock the strokes also age on the beat or bar; then each shows its age */
+    private void stepAge(long now) {
+        AlcAudioClock clock = AlcAudioClock.get();
+        boolean beat = clock.ticked(3, ageBeat), bar = clock.ticked(1, ageBar);
+        boolean redraw = false;
+        for (Stroke s : live) {
+            AlcRecipe r = s.recipe;
+            if (s == drawing || !AlcRecipe.ages(r)) {
+                continue;
+            }
+            if ("beat".equals(r.ageClock) && beat || "bar".equals(r.ageClock) && bar) {
+                s.age += 1;
+            }
+            float mix = AlcRecipe.ageMix(s.age, AlcRecipe.trailCount(hushValue(s, "life.trail", now)));
+            if (AlcRecipe.trailCount(hushValue(s, "life.trail", now)) == 0) {
+                mix = 0;
+            }
+            float alpha = 1f - hushValue(s, "life.agefade", now) / 100f * mix;
+            int key = Math.round(mix * 255) * 256 + Math.round(alpha * 255);
+            if (key == s.ageKey && !s.ageFresh) {
+                continue;
+            }
+            boolean wheel = "wheel".equals(r.agePath);
+            for (AlcShape a : s.shapes) {
+                if (a != null) {
+                    AlcTint.age(a, mix > 0 ? s.c2 : null, mix, wheel, alpha);
+                }
+            }
+            s.ageKey = key;
+            s.ageFresh = false;
+            redraw = true;
+        }
+        if (redraw) {
+            canvas.requestRedraw();
+        }
+    }
+
     /** a frame: strokes over their brush's Keep dissolve */
     private void stepKeep(long now) {
         AlcAudioClock clock = AlcAudioClock.get();
@@ -1255,6 +1310,9 @@ public class BrushLab extends AlcModule implements AlcConstants {
         canvas.redraw();
         if (keeps(s.recipe)) {
             kept(s, AlcTime.ms());
+        }
+        if (AlcRecipe.ages(s.recipe)) {
+            aged(s);
         }
     }
 
@@ -2120,6 +2178,7 @@ public class BrushLab extends AlcModule implements AlcConstants {
         }
         layoutAll(todo, now);
         stepBreathe((float) dt / 1000f, now);
+        stepAge(now);
         applyHush(todo, now);
         laidOut = todo.size();
         any = laidOut > 0;
@@ -3007,6 +3066,7 @@ public class BrushLab extends AlcModule implements AlcConstants {
                 a.setLineWidth(p.width);
             }
         }
+        s.ageFresh = true;
         if (s.rest != null) {
             // Breathe: what the layout made is the stroke at rest; it breathes from there
             s.rest[idx] = a == null ? null : a.getPath();

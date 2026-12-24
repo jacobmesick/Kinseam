@@ -29,6 +29,10 @@ public final class AlcTint {
         int r, g, b, a;          // base, as drawn (or as the brush last set it)
         int lr, lg, lb, la;      // what we last set
         float fade = 1, grey, dim, flick = 1;
+        /** Age colour: how far towards its end colour (er, eg, eb), straight or round the wheel, and its fade */
+        float age, ageAlpha = 1;
+        int er, eg, eb;
+        boolean wheel;
     }
     private static final IdentityHashMap<AlcShape, T> MAP = new IdentityHashMap<AlcShape, T>();
 
@@ -39,6 +43,20 @@ public final class AlcTint {
     public static void fade(AlcShape s, float f) {
         T t = entry(s);
         t.fade = Math.max(0f, Math.min(1f, f));
+        apply(s, t);
+    }
+
+    /** Age colour: mix 0..1 of the way to end (null: none), straight or round the colour wheel; alpha 1 = as drawn */
+    public static void age(AlcShape s, Color end, float mix, boolean wheel, float alpha) {
+        T t = entry(s);
+        t.age = end == null ? 0f : Math.max(0f, Math.min(1f, mix));
+        if (end != null) {
+            t.er = end.getRed();
+            t.eg = end.getGreen();
+            t.eb = end.getBlue();
+        }
+        t.wheel = wheel;
+        t.ageAlpha = Math.max(0f, Math.min(1f, alpha));
         apply(s, t);
     }
 
@@ -114,7 +132,7 @@ public final class AlcTint {
         if (s.getColor() == null) {
             return;
         }
-        if (t.fade >= 1f && t.grey <= 0f && t.dim <= 0f && t.flick >= 1f) {
+        if (t.fade >= 1f && t.grey <= 0f && t.dim <= 0f && t.flick >= 1f && t.age <= 0f && t.ageAlpha >= 1f) {
             // nothing applied: exactly as drawn
             t.lr = t.r;
             t.lg = t.g;
@@ -125,11 +143,27 @@ public final class AlcTint {
             MAP.remove(s);
             return;
         }
-        float lum = 0.3f * t.r + 0.59f * t.g + 0.11f * t.b;
-        int r = Math.round(t.r + (lum - t.r) * t.grey);
-        int g = Math.round(t.g + (lum - t.g) * t.grey);
-        int b = Math.round(t.b + (lum - t.b) * t.grey);
-        int a = Math.round(t.a * t.fade * (1f - t.dim) * t.flick);
+        float cr = t.r, cg = t.g, cb = t.b;
+        if (t.age > 0f) {
+            if (t.wheel) {
+                float[] h0 = Color.RGBtoHSB(t.r, t.g, t.b, null), h1 = Color.RGBtoHSB(t.er, t.eg, t.eb, null);
+                float hb = h1[0] < h0[0] ? h1[0] + 1f : h1[0];   // forward round the wheel: red, yellow, green, blue
+                float h = h0[0] + (hb - h0[0]) * t.age;
+                int rgb = Color.HSBtoRGB(h - (float) Math.floor(h), h0[1] + (h1[1] - h0[1]) * t.age, h0[2] + (h1[2] - h0[2]) * t.age);
+                cr = (rgb >> 16) & 255;
+                cg = (rgb >> 8) & 255;
+                cb = rgb & 255;
+            } else {
+                cr = t.r + (t.er - t.r) * t.age;
+                cg = t.g + (t.eg - t.g) * t.age;
+                cb = t.b + (t.eb - t.b) * t.age;
+            }
+        }
+        float lum = 0.3f * cr + 0.59f * cg + 0.11f * cb;
+        int r = Math.round(cr + (lum - cr) * t.grey);
+        int g = Math.round(cg + (lum - cg) * t.grey);
+        int b = Math.round(cb + (lum - cb) * t.grey);
+        int a = Math.round(t.a * t.fade * (1f - t.dim) * t.flick * t.ageAlpha);
         r = clamp(r);
         g = clamp(g);
         b = clamp(b);
