@@ -252,6 +252,7 @@ public class Alchemy implements AlcConstants {
                 }
                 if (!Boolean.getBoolean("kinseam.selfTestExit")) {
                     AlcSelfTest.checkAtStartup();
+                    AlcSetupCheck.firstRun();   // Kinseam: Check My Setup, the first time only
                 }
             }
         });

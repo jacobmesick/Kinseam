@@ -42,9 +42,18 @@ in order; after that, jump to whatever you need.
 
 Step-by-step pictures, updating and uninstalling are in [INSTALL.md](../INSTALL.md).
 
-The first time a new version starts on the Mac, it runs a **Self-Test** to check the graphics card,
-Syphon, the music input and MIDI. On Windows you can run it any time from
-**Help > Kinseam Self-Test...**.
+The first time Kinseam opens, **Check My Setup** looks at the five things a show needs and marks
+each one passed (a tick), worth a look (a triangle) or needing a fix (a cross), with what to do:
+
+- **Music**: clap or play something and watch its meter; the row turns to a tick once it hears you.
+- **MIDI**: names your controller (you can draw without one).
+- **Picture out**: Spout (Windows), Syphon (Mac) or NDI, ready to send to OBS or Resolume.
+- **Graphics card**: drawing on the card, or on the processor (which works, but slower).
+- **Replay buffer**: room on the disk, and ffmpeg to save the clips.
+
+Press **Run Again** after plugging something in. Open it any time from **Help > Check My Setup...**;
+**Full Report...** shows the longer **Self-Test** to copy and send when asking for help. On the Mac
+the Self-Test also runs by itself the first time a new version starts.
 
 ## 2. The window
 
@@ -1262,6 +1271,7 @@ on stage:
 
 ## 14. When something goes wrong
 
+- **Help > Check My Setup...** says in plain words what works and what to do about what doesn't.
 - **Help > Kinseam Self-Test...** checks the graphics card, Spout or Syphon, NDI, the music
   input and MIDI, and lists recent errors. Click **Copy** and paste the report in a message.
 - **No sound reaction:** the Audio panel's Level meter must move. Pick another input, raise the

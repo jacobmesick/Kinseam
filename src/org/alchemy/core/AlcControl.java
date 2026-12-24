@@ -600,7 +600,8 @@ public final class AlcControl {
         m.put("stage_lock", AlcStageLock.isOn());
         m.put("kinseam_folder", System.getProperty("user.dir"));
         m.put("last_flash", AlcFlash.lastText);
-        m.put("settings_window", AlcAllSettings.isOpen());   // what the last key or MIDI press said
+        m.put("settings_window", AlcAllSettings.isOpen());
+        m.put("setup_window", AlcSetupCheck.isOpen());   // what the last key or MIDI press said
         AlcBusy.Job job = AlcBusy.current();
         m.put("busy", job == null ? null : job.label());
         m.put("brush", Alchemy.plugins.creates[Alchemy.plugins.currentCreate].getName());

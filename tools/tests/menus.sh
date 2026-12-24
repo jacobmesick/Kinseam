@@ -15,7 +15,7 @@ for i in $(seq 60); do
 done
 [ $up = 1 ] || { echo "FAIL Kinseam did not start"; exit 1; }
 
-KINSEAM_DIR="$KINSEAM_DIR" SHOT="${SHOT:-/tmp/menus.png}" "$PY" - <<'PYEOF'
+KINSEAM_DIR="$KINSEAM_DIR" SHOT="${SHOT:-/tmp/menus.png}" SHOT2="${SHOT2:-/tmp/setup.png}" "$PY" - <<'PYEOF'
 import sys, os, time, json, subprocess
 sys.path.insert(0, 'tools/tests'); import kmcp
 kmcp.TIMEOUT = 60
@@ -48,6 +48,17 @@ kmcp.text('run_menu', path='Settings/All Settings...')
 time.sleep(1.5)
 need(status().get('settings_window') is True, 'All Settings... opens the Settings window')
 subprocess.run(['import', '-window', 'root', os.environ['SHOT']], check=False)
+
+kmcp.text('run_menu', path='Help/Check My Setup...')
+for i in range(30):
+    if status().get('setup_window'): break
+    time.sleep(0.3)
+need(status().get('setup_window') is True, 'Help > Check My Setup... opens its window')
+time.sleep(4)   # the probes run in the background
+subprocess.run(['import', '-window', 'root', os.environ.get('SHOT2', '/tmp/setup.png')], check=False)
+log = open(os.path.join(os.environ['KINSEAM_DIR'], 'menus-run.log'), errors='replace').read()
+need('Exception' not in log.split('Help/Check My Setup')[-1] if 'Help/Check My Setup' in log else 'AlcSetupCheck' not in log,
+     'and nothing went wrong while it checked')
 
 print('MENUS OK' if fails == 0 else 'FAILED %d' % fails)
 sys.exit(1 if fails else 0)

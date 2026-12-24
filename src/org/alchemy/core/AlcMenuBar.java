@@ -1273,6 +1273,16 @@ class AlcMenuBar extends JMenuBar implements AlcConstants {
         selfTestItem.setup("Kinseam Self-Test...");
         selfTestItem.setToolTipText("Check the graphics card, Spout or Syphon, NDI, music input and MIDI, and show a report to copy and send");
         helpMenu.add(selfTestItem);
+        // Kinseam: the five things a show needs, passed or failed in plain words (also once on the first run)
+        AlcMenuItem setupItem = new AlcMenuItem(new AbstractAction() {
+
+            public void actionPerformed(ActionEvent e) {
+                AlcSetupCheck.open();
+            }
+        });
+        setupItem.setup("Check My Setup...");
+        setupItem.setToolTipText("Music (clap and watch the meter), MIDI, the picture going out, the graphics card and room for the replay buffer: each passed or not, with what to do");
+        helpMenu.add(setupItem);
         AlcMenuItem restartKinseamItem = new AlcMenuItem(new AbstractAction() {
 
             public void actionPerformed(ActionEvent e) {
