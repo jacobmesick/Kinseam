@@ -45,17 +45,17 @@ public class BrushListCheck {
         all.add(b("Kick Confetti", true));
 
         List<AlcBrushList.Item> items = AlcBrushList.build(all, "", "All", "Silk Ribbon", new HashSet<String>());
-        need(show(items).equals("brush Silk Ribbon (2) open current | preset Silk Ribbon/Soft Silk | preset Silk Ribbon/Drop Storm | save Silk Ribbon | "
-                + "brush Glitter (0) | brush Vine (1) | header MY BRUSH LAB BRUSHES | brush Charcoal Shape (1) | brush Kick Confetti (0) | "),
-                "the current brush is open with its presets and Save as preset; yours come last under a heading: " + show(items));
+        need(show(items).equals("header LINE | brush Silk Ribbon (2) open current | preset Silk Ribbon/Soft Silk | preset Silk Ribbon/Drop Storm | save Silk Ribbon | "
+                + "header PARTICLES | brush Glitter (0) | header GROWTH | brush Vine (1) | header MY BRUSH LAB BRUSHES | brush Charcoal Shape (1) | brush Kick Confetti (0) | "),
+                "a folder for each kind; the current brush is open with its presets and Save as preset; yours come last: " + show(items));
 
         HashSet<String> open = new HashSet<String>(Arrays.asList("Vine"));
         items = AlcBrushList.build(all, "", "All", "Glitter", open);
-        need(show(items).startsWith("brush Silk Ribbon (2) | brush Glitter (0) open current | save Glitter | brush Vine (1) open | preset Vine/Wild | save Vine | "),
+        need(show(items).startsWith("header LINE | brush Silk Ribbon (2) | header PARTICLES | brush Glitter (0) open current | save Glitter | header GROWTH | brush Vine (1) open | preset Vine/Wild | save Vine | "),
                 "an opened brush shows its presets too; a brush without presets still offers Save: " + show(items));
 
         items = AlcBrushList.build(all, "", "Growth", "Silk Ribbon", new HashSet<String>());
-        need(show(items).equals("brush Vine (1) | "), "a chip keeps that kind: " + show(items));
+        need(show(items).equals("header GROWTH | brush Vine (1) | "), "a chip keeps that kind: " + show(items));
         items = AlcBrushList.build(all, "", "Mine", "Silk Ribbon", new HashSet<String>());
         need(show(items).equals("header MY BRUSH LAB BRUSHES | brush Charcoal Shape (1) | brush Kick Confetti (0) | "), "Mine keeps your brushes: "
                 + show(items));
@@ -65,11 +65,11 @@ public class BrushListCheck {
         withEx.add(3, AlcBrushList.example("Smoke Trail", new String[0]));
         withEx.add(4, AlcBrushList.example("Inchworm Line", new String[0]));
         items = AlcBrushList.build(withEx, "", "All", "Inchworm Line", new HashSet<String>());
-        need(show(items).equals("brush Silk Ribbon (2) | brush Glitter (0) | brush Vine (1) | header BRUSH LAB EXAMPLES | brush Smoke Trail (0) | "
-                + "brush Inchworm Line (0) open current | save Inchworm Line | header MY BRUSH LAB BRUSHES | brush Charcoal Shape (1) | brush Kick Confetti (0) | "),
-                "the examples come between, under their heading, the one in use open: " + show(items));
+        need(show(items).equals("header LINE | brush Silk Ribbon (2) | header PARTICLES | brush Glitter (0) | header GROWTH | brush Vine (1) | header BRUSH LAB EXAMPLES | "
+                + "brush Inchworm Line (0) open current | save Inchworm Line | brush Smoke Trail (0) | header MY BRUSH LAB BRUSHES | brush Charcoal Shape (1) | brush Kick Confetti (0) | "),
+                "the examples come between, A to Z in their folder, the one in use open: " + show(items));
         items = AlcBrushList.build(withEx, "", "Examples", "Silk Ribbon", new HashSet<String>());
-        need(show(items).equals("header BRUSH LAB EXAMPLES | brush Smoke Trail (0) | brush Inchworm Line (0) | "), "the Examples chip keeps them: " + show(items));
+        need(show(items).equals("header BRUSH LAB EXAMPLES | brush Inchworm Line (0) | brush Smoke Trail (0) | "), "the Examples chip keeps them: " + show(items));
         items = AlcBrushList.build(withEx, "smoke", "All", "Silk Ribbon", new HashSet<String>());
         need(show(items).equals("header BRUSH LAB EXAMPLES | brush Smoke Trail (0) | "), "the search finds them: " + show(items));
         need(!AlcBrushList.example("Smoke Trail", null).mine, "an example is not one of yours (no rename or delete)");
@@ -81,12 +81,31 @@ public class BrushListCheck {
                 && AlcRecipes.exampleNames().contains("Silk Strands"), "every Brush Lab example is listed (" + AlcRecipes.exampleNames().size() + ")");
 
         items = AlcBrushList.build(all, "sil", "All", "Glitter", new HashSet<String>());
-        need(show(items).equals("brush Silk Ribbon (2) | "), "search finds a brush by name: " + show(items));
+        need(show(items).equals("header LINE | brush Silk Ribbon (2) | "), "search finds a brush by name: " + show(items));
         items = AlcBrushList.build(all, "STORM", "All", "Glitter", new HashSet<String>());
-        need(show(items).equals("brush Silk Ribbon (2) open | preset Silk Ribbon/Drop Storm | "),
+        need(show(items).equals("header LINE | brush Silk Ribbon (2) open | preset Silk Ribbon/Drop Storm | "),
                 "search finds a preset and opens its brush to it (any case): " + show(items));
         items = AlcBrushList.build(all, "zzz", "All", "Glitter", new HashSet<String>());
         need(items.isEmpty(), "nothing matches: an empty list");
+
+        // A to Z in each folder (any case), and folders that roll up
+        List<AlcBrushList.Brush> az = new ArrayList<AlcBrushList.Brush>(all);
+        az.add(b("ribbon lace", false));
+        az.add(b("Aurora", false));
+        items = AlcBrushList.build(az, "", "Line", "Glitter", new HashSet<String>());
+        need(show(items).equals("header LINE | brush Aurora (0) | brush ribbon lace (0) | brush Silk Ribbon (2) | "), "A to Z in a folder, any case: " + show(items));
+        HashSet<String> shut = new HashSet<String>(Arrays.asList("Line", "Mine"));
+        items = AlcBrushList.build(az, "", "All", "Glitter", new HashSet<String>(), "", shut);
+        need(show(items).equals("header LINE closed | header PARTICLES | brush Glitter (0) open current | save Glitter | header GROWTH | brush Vine (1) | "
+                + "header MY BRUSH LAB BRUSHES closed | "), "a rolled-up folder shows only its heading: " + show(items));
+        items = AlcBrushList.build(az, "", "All", "Silk Ribbon", new HashSet<String>(), "", shut);
+        need(show(items).startsWith("header LINE closed | brush Silk Ribbon (2) open current | preset Silk Ribbon/Soft Silk | preset Silk Ribbon/Drop Storm | save Silk Ribbon | header PARTICLES"),
+                "but keeps the brush in use showing: " + show(items));
+        items = AlcBrushList.build(az, "aur", "All", "Glitter", new HashSet<String>(), "", shut);
+        need(show(items).equals("header LINE | brush Aurora (0) | "), "a search opens the folders to what it finds: " + show(items));
+        need(AlcBrushList.headerCount(AlcBrushList.build(az, "", "All", "Glitter", new HashSet<String>(), "", shut).get(0)) == 3, "a heading counts its brushes");
+        need("Line,Mine".equals(AlcBrushList.joinShut(new java.util.TreeSet<String>(shut))) && AlcBrushList.splitShut("Line,Mine").equals(shut)
+                && AlcBrushList.splitShut("").isEmpty(), "which folders are rolled up is kept");
 
         // variations: rows under a Lab brush, after its presets, the one in use current
         AlcBrushList.Brush tt = b("Two Tone", true, "Old");

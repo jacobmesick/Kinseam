@@ -221,7 +221,11 @@ A **brush** decides what a stroke becomes. Kinseam comes with dozens. A few to s
 
 The [README](../README.md#what-kinseam-adds-to-alchemy) describes every one, and [BRUSHES.md](BRUSHES.md) shows a picture of each.
 
-- **The brush list** (left, **L**): one row per brush. A picture of its stroke fills the row
+- **The brush list** (left, **L**): one row per brush, A to Z in a folder for each kind (**Line**,
+  **Shape**, **Particles**, **Growth**, **Music**), then **Brush Lab examples** and **My Brush Lab
+  brushes**. Click a folder's heading to roll it up (its number is how many brushes it holds) and
+  again to open it; Kinseam remembers which you rolled up. A rolled-up folder still shows the
+  brush you are on, and a search opens every folder to what it finds. A picture of its stroke fills the row
   from the left, behind its name; then the icon for its kind (line, shape, particles, growth,
   music; a Brush Lab brush shows the kind of mark its first layer makes), the number of presets
   or variations it has and, on the right, its **cost dot**: green light, amber medium, red heavy,

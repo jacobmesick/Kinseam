@@ -2462,6 +2462,15 @@ public final class AlcControl {
 
     // ------------------------------------------------------------ panels, size, background
 
+    /** what has the keys now, for tests: "text" for a text box, else the kind of component */
+    private static String focusName() {
+        java.awt.Component c = java.awt.KeyboardFocusManager.getCurrentKeyboardFocusManager().getFocusOwner();
+        if (c == null) {
+            return "none";
+        }
+        return c instanceof javax.swing.text.JTextComponent ? "text" : c.getClass().getName();
+    }
+
     /** Kinseam: where a side panel is - its own window, or a bay inside the main window */
     static Map<String, Object> placeOf(boolean inside, boolean open, AlcSideBay bay) {
         Map<String, Object> o = new LinkedHashMap<String, Object>();
@@ -2520,7 +2529,7 @@ public final class AlcControl {
                 int[] sb = d.brushList().screenSearch();
                 return Json.obj("tab", d.tab(), "query", d.brushList().query(), "rows", d.brushList().shown(), "screen", where,
                         "search", sb == null ? null : Json.arr(sb[0], sb[1], sb[2], sb[3]),
-                        "place", placeOf(d.isInside(), d.isOpen(), AlcWindow.leftBay));
+                        "place", placeOf(d.isInside(), d.isOpen(), AlcWindow.leftBay), "focus", focusName());
             }
             return Json.obj("panel", panel, "tab", d.tab(), "place", placeOf(d.isInside(), d.isOpen(), AlcWindow.leftBay));
         } else if (panel.equals("effects")) {
