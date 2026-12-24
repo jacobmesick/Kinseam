@@ -190,6 +190,9 @@ public class BrushLab extends AlcModule implements AlcConstants {
         float[] contPhase, contTarget, contTurn, contSnap;
         /** Emit, per layer (null: no emit layer): its particles, flying and settled */
         AlcEmit.Swarm[] swarms;
+        // Strands and copies: the inchworm's window, the spin's turn (and where a kick turns it to), Fray's sway clock
+        AlcCopies.Worm worm;
+        float spin, spinTo, frayT;
         /** Pulse, per layer: its source map on the fluid's grid, and what it was made from */
         float[][] pulseMap;
         long[] pulseSig;
@@ -2376,7 +2379,7 @@ public class BrushLab extends AlcModule implements AlcConstants {
         stepCells((float) dt / 1000f, now);
         stepContours((float) dt / 1000f, now);
         stepEmit((float) dt / 1000f, now);
-        stepPath(now);
+        stepPath((float) dt / 1000f, now);
         updateWalls();
         for (Stroke s : live) {
             if (s.flowParams != null) {
@@ -2611,7 +2614,7 @@ public class BrushLab extends AlcModule implements AlcConstants {
         if (s.region != null) {
             cost += layoutFill(s, now);
         }
-        s.cost = Math.max(1, cost);
+        s.cost = Math.max(1, cost) * (1 + AlcRecipe.copies(s.recipe));
         s.shown = liveKs(s, now);
     }
 
@@ -2758,7 +2761,17 @@ public class BrushLab extends AlcModule implements AlcConstants {
                         paths[k] = new GeneralPath(GeneralPath.WIND_NON_ZERO, n * 2 + 2);
                         cols[k] = tinted != null ? tinted : "along".equals(l.colour) ? gs.get(0) : colour(s, l, gs, k, used);
                     }
-                    AlcLab.lines(paths, px, py, n, used, gap, half);
+                    float fray = s.value(pre, "fray", n / 2, 0, 0.5f, now) * s.scale;
+                    if (fray > 0 && used > 1) {
+                        // Fray: the strands drift apart and sway, the outer ones most (Silk)
+                        for (int k = 0; k < used; k++) {
+                            float c = k - (used - 1) / 2f;
+                            float[][] q = AlcCopies.strand(px, py, n, c * gap, fray, Math.abs(c) / ((used - 1) / 2f), s.seed, k, s.frayT);
+                            AlcLab.ribbon(paths[k], q[0], q[1], n, half);
+                        }
+                    } else {
+                        AlcLab.lines(paths, px, py, n, used, gap, half);
+                    }
                 }
                 if ("along".equals(l.colour) && n > 1 && !bands) {
                     // Gradient start: the first colour holds up to the start, then blends to the end
@@ -3028,21 +3041,87 @@ public class BrushLab extends AlcModule implements AlcConstants {
     private int pathKick = Integer.MIN_VALUE;
     private float[] pathWave;
 
-    /** a frame: a stroke whose path moves with the music (Scope, Comb; Glitch on a kick) is laid out again */
-    private void stepPath(long now) {
+    /**
+     * a frame: a stroke whose path moves with the music (Scope, Comb; Glitch on a kick) is laid out again, and so is one
+     * whose copies spin, whose inchworm crawls or whose strands sway (Fray)
+     */
+    private void stepPath(float dt, long now) {
         int k = audio.getKickCount();
         boolean kick = pathKick != Integer.MIN_VALUE && k != pathKick;
         pathKick = k;
-        boolean music = audio.getLevel() > 0.02f;
+        float level = audio.getLevel();
+        boolean music = level > 0.02f;
         for (Stroke s : live) {
             AlcRecipe r = s.recipe;
-            if (!AlcRecipe.livePath(r) || held(s)) {
+            if (held(s)) {
                 continue;
             }
             int mid = s.n / 2;
-            boolean moves = music && (s.value("path.scope", mid, 0, 0.5f, now) > 0 || s.value("path.comb", mid, 0, 0.5f, now) > 0);
-            s.growDirty |= moves || kick && s.value("path.glitch", mid, 0, 0.5f, now) > 0;
+            if (AlcRecipe.livePath(r)) {
+                boolean moves = music && (s.value("path.scope", mid, 0, 0.5f, now) > 0 || s.value("path.comb", mid, 0, 0.5f, now) > 0);
+                s.growDirty |= moves || kick && s.value("path.glitch", mid, 0, 0.5f, now) > 0;
+            }
+            if ("spin".equals(r.copyKind) && AlcRecipe.copies(r) > 0) {
+                float turn = s.value("path.turn", mid, 0, 0.5f, now), kt = s.value("path.kickturn", mid, 0, 0.5f, now);
+                if (kick && kt > 0) {
+                    s.spinTo += kt;
+                }
+                s.spin += turn * dt;
+                s.spinTo += turn * dt;
+                float was = s.spin;
+                s.spin += (s.spinTo - s.spin) * (1 - (float) Math.exp(-dt * 8));
+                s.growDirty |= turn != 0 || Math.abs(s.spin - was) > 0.01f;
+            }
+            float crawl = s.value("path.crawl", mid, 0, 0.5f, now);
+            if (crawl > 0 && s != drawing) {
+                float len = Math.min(1, crawl / 100f);
+                if (s.worm == null) {
+                    s.worm = new AlcCopies.Worm();
+                    s.worm.reset(len);
+                }
+                float h = s.worm.head, t = s.worm.tail;
+                s.worm.step(dt, kick, len, s.value("path.inch", mid, 0, 0.5f, now) / 100f);
+                s.growDirty |= Math.abs(s.worm.head - h) > 1e-4f || Math.abs(s.worm.tail - t) > 1e-4f;
+            }
+            if (music && frays(s)) {
+                s.frayT += dt * (0.3f + 2 * level);
+                s.growDirty = true;
+            }
         }
+    }
+
+    /** a lines layer of the stroke has Fray */
+    private boolean frays(Stroke s) {
+        AlcRecipe r = s.recipe;
+        for (int li = 0; li < r.layers.length; li++) {
+            if (r.layers[li].on && "lines".equals(r.layers[li].type) && (r.get("L" + (li + 1) + ".fray") > 0 || !r.wiresFor("L" + (li + 1) + ".fray").isEmpty())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** the stroke's copies this frame (null when it has none) */
+    private AlcCopies.Set copySet(Stroke s) {
+        AlcRecipe r = s.recipe;
+        int c = AlcRecipe.copies(r);
+        if (c <= 0) {
+            return null;
+        }
+        float minX = Float.MAX_VALUE, minY = Float.MAX_VALUE, maxX = -Float.MAX_VALUE, maxY = -Float.MAX_VALUE;
+        for (int i = 0; i < s.n; i++) {
+            minX = Math.min(minX, s.xs[i]);
+            maxX = Math.max(maxX, s.xs[i]);
+            minY = Math.min(minY, s.ys[i]);
+            maxY = Math.max(maxY, s.ys[i]);
+        }
+        if (s.n < 1) {
+            return null;
+        }
+        long now = System.currentTimeMillis();
+        int mid = s.n / 2;
+        return new AlcCopies.Set(r.copyKind, c, canvas.getWidth() / 2.0, canvas.getHeight() / 2.0, (minX + maxX) / 2.0, (minY + maxY) / 2.0, s.spin,
+                s.value("path.rowstep", mid, 0, 0.5f, now) * s.scale, s.value("path.rowangle", mid, 0, 0.5f, now), s.value("path.rowscale", mid, 0, 0.5f, now));
     }
 
     /** the path after the shapers: Grid, Route, Scrawl, then Scope, Comb and Glitch across it (n points in, n out) */
@@ -3054,7 +3133,8 @@ public class BrushLab extends AlcModule implements AlcConstants {
         float scope = s.value("path.scope", mid, 0, 0.5f, now) * s.scale;
         float comb = s.value("path.comb", mid, 0, 0.5f, now) * s.scale;
         float glitch = s.value("path.glitch", mid, 0, 0.5f, now) * s.scale;
-        if (grid <= 0 && "free".equals(r.route) && scrawl <= 0 && scope <= 0 && comb <= 0 && glitch <= 0) {
+        boolean crawls = s.worm != null && s != drawing && s.value("path.crawl", mid, 0, 0.5f, now) > 0;
+        if (grid <= 0 && "free".equals(r.route) && scrawl <= 0 && scope <= 0 && comb <= 0 && glitch <= 0 && !crawls) {
             return new float[][]{x, y};
         }
         AlcPathShape.snap(x, y, n, grid);
@@ -3064,6 +3144,12 @@ public class BrushLab extends AlcModule implements AlcConstants {
             y = q[1];
         }
         AlcPathShape.scrawl(x, y, n, scrawl, s.seed);
+        if (crawls) {
+            // the inchworm: only its window of the stroke, the stroke's points spread over it
+            float[][] q = AlcCopies.window(x, y, n, s.worm.tail, s.worm.head);
+            x = q[0];
+            y = q[1];
+        }
         if (scope > 0 || comb > 0 || glitch > 0) {
             float[] off = new float[n];
             boolean music = audio.getLevel() > 0.02f;
@@ -4108,6 +4194,10 @@ public class BrushLab extends AlcModule implements AlcConstants {
 
     /** ...an outline Width wide (NaN: filled); while the stroke is laid out off the Swing thread, it waits in pending */
     private void put(Stroke s, int idx, GeneralPath g, Color c, int alpha, GradientPaint grad, Grain gr, float width) {
+        if (g != null && AlcRecipe.copies(s.recipe) > 0) {
+            // Copies: every shape of the stroke drawn again where its copies go (one shape, so one undo and one SVG path)
+            g = AlcCopies.apply(g, copySet(s));
+        }
         Put p = new Put(s, idx, g, c, alpha, grad, gr, width);
         if (s.pending != null) {
             s.pending.add(p);

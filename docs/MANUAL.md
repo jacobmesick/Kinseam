@@ -562,6 +562,19 @@ If one has the same name as a brush that comes with Kinseam, the built-in brush 
   **Oscilloscope Line** (the waveform in the line), **Comb Edge** (the spectrum as teeth) and
   **Glitch Line** (slices that jump on the kicks).
 
+- **Strands and copies.** Also on the **Path** row: **Copy kind** and **Copies** draw the whole
+  stroke again: *mirror* (across the canvas middle: 1 left-right, 2 up-down, 3 both), *kaleido*
+  (turned round the canvas centre), *spin* (round the stroke's own centre, turning by **Turn**
+  degrees a second and **Kick turn** on each kick) or *row* (stepping on by **Row step** at **Row
+  angle**, each **Row scale** bigger or smaller). Copies are part of the stroke: one undo takes
+  them all, and Brush Cost counts them. **Crawl** makes an inchworm: only that much of the stroke
+  shows, and it inches along it on the kicks (**Inch** how far). On a lines layer, **Fray** lets
+  the strands drift apart and sway with the music, like silk.
+
+  **Seven examples**: **Mirror Ink**, **Kaleidoscope**, **Spin Petals** (petals spinning round the
+  stroke, kicked on by the beat), **Echo Row** (the stroke repeated, each smaller), **Inchworm
+  Line**, **Silk Strands** and **Pulse Beads** (beads that swell on the kicks).
+
 - **Emit: particles thrown off the stroke.** An **emit** layer throws marks off the stroke and lets
   them fly. **Emit on**: *kick*, *snare*, *hats*, *beat* (any of them), *drawing* (from the pen
   while you draw) or *steady* (all the time, more when the music is loud). **Particles**: *dots*,

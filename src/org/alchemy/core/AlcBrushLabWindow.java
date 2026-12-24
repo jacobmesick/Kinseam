@@ -1514,7 +1514,25 @@ public final class AlcBrushLabWindow extends JDialog {
                 }
             });
             labelled("Route", routeBox);
+            final JComboBox copyBox = new JComboBox(AlcCopies.KINDS);
+            copyBox.setSelectedItem(w.copyKind);
+            copyBox.setToolTipText("Copies of the whole stroke. mirror: across the canvas middle (1 to 3 ways). kaleido: turned round "
+                    + "the canvas centre. spin: round the stroke's own centre, turning (Turn, Kick turn). row: stepping on (Row step, angle, scale)");
+            copyBox.addActionListener(new ActionListener() {
+
+                public void actionPerformed(ActionEvent e) {
+                    w.copyKind = (String) copyBox.getSelectedItem();
+                    changed();
+                    fillItems(0);   // the Path row: show the copy kind's own settings
+                }
+            });
+            labelled("Copy kind", copyBox);
             for (String k : AlcRecipe.SHAPER_KEYS) {
+                boolean spinKey = k.equals("turn") || k.equals("kickturn"), rowKey = k.startsWith("row");
+                if (k.equals("copies") && "off".equals(w.copyKind) || spinKey && !"spin".equals(w.copyKind) || rowKey && !"row".equals(w.copyKind)
+                        || k.equals("inch") && w.get("path.crawl") <= 0 && w.wiresFor("path.crawl").isEmpty()) {
+                    continue;   // only the settings the copies (and Crawl) use
+                }
                 setting("path." + k);
             }
         } else if (sel == FLOW_ROW) {

@@ -450,6 +450,27 @@ final class AlcCostProbe {
         return out;
     }
 
+    /** Copies draw everything again; spinning copies, a crawl and fray strands are laid out again every frame they move */
+    static List<Part> copiesCauses(AlcRecipe r) {
+        List<Part> out = new ArrayList<Part>();
+        int c = AlcRecipe.copies(r);
+        if (c > 0) {
+            boolean spins = "spin".equals(r.copyKind) && (r.get("path.turn") != 0 || r.get("path.kickturn") > 0);
+            out.add(new Part("Copies " + c + " (" + r.copyKind + "): the whole stroke is drawn " + (c + 1) + " times"
+                    + (spins ? ", turning every frame" : ""), "fewer copies", 0, spins));
+        }
+        if (r.get("path.crawl") > 0) {
+            out.add(new Part("Crawl: the inchworm is laid out again while it inches", "Crawl 0 on strokes that needn't move", 0, true));
+        }
+        for (int li = 0; li < r.layers.length; li++) {
+            if (r.layers[li].on && "lines".equals(r.layers[li].type) && r.get("L" + (li + 1) + ".fray") > 0) {
+                out.add(new Part("Layer " + (li + 1) + " Fray: the strands sway with the music, laid out again every frame it plays",
+                        "Fray 0 on strokes that needn't move", 0, true));
+            }
+        }
+        return out;
+    }
+
     /** Path shapers: Scope, Comb and Glitch move the whole stroke with the music, laid out again every frame it plays */
     static List<Part> pathCauses(AlcRecipe r) {
         List<Part> out = new ArrayList<Part>();
@@ -662,6 +683,7 @@ final class AlcCostProbe {
         cellsAndContours.addAll(contoursCauses(r));
         cellsAndContours.addAll(emitCauses(r));
         cellsAndContours.addAll(pathCauses(r));
+        cellsAndContours.addAll(copiesCauses(r));
         for (Part cp : cellsAndContours) {
             if (cp.moving) {
                 all.settle = Float.POSITIVE_INFINITY;   // it moves with the music, as long as it plays

@@ -46,7 +46,8 @@ public final class AlcRecipe {
     public static final String[] SHAPES = {"straight", "ease in", "ease out", "smooth", "step", "invert"};
     static final String[] PATH_KEYS = {"smooth", "jitter", "wave", "wavelength", "taper"};
     /** the path shapers (AlcPathShape): path settings written only when one is set, so older brushes write as before */
-    static final String[] SHAPER_KEYS = {"grid", "scrawl", "scope", "comb", "glitch", "slice"};
+    static final String[] SHAPER_KEYS = {"grid", "scrawl", "scope", "comb", "glitch", "slice",
+        "copies", "turn", "kickturn", "rowstep", "rowangle", "rowscale", "crawl", "inch"};
     /** Flow (after the pen lifts the stroke drifts, see AlcFlow): its numbers, as flow.strength and so on */
     /** Life (Over time): what happens to the brush's strokes as they age and as more are drawn */
     public static final String[] LIFE_KEYS = {"keep", "dissolve", "grey", "dim", "ease", "when", "swell", "kick", "wobble", "flicker", "stagger", "trail", "agefade", "split", "snap", "turn", "fringe", "wear", "crumble", "thin", "chip"};
@@ -93,6 +94,15 @@ public final class AlcRecipe {
         r("comb", 0, 100, 0, "Comb", "The spectrum as teeth along the path (low notes at the start): how tall at full, in pixels");
         r("glitch", 0, 100, 0, "Glitch", "Cuts the path into slices and shifts some sideways, new ones on each kick: how far, in pixels");
         r("slice", 3, 200, 40, "Slice", "Glitch: how long the slices are, in pixels");
+        r("copies", 0, AlcCopies.MAX, 0, "Copies", "How many copies of the whole stroke: Copy kind says where they go");
+        r("turn", -720, 720, 0, "Turn", "Copies spin: how fast they turn round the stroke, degrees a second (below 0 the other way)");
+        r("kickturn", 0, 180, 0, "Kick turn", "Copies spin: how far each kick turns them, degrees");
+        r("rowstep", 0, 400, 40, "Row step", "Copies in a row: how far each steps on from the one before, in pixels");
+        r("rowangle", 0, 360, 0, "Row angle", "Copies in a row: which way they step, degrees (0 right, 90 down)");
+        r("rowscale", -50, 50, 0, "Row scale", "Copies in a row: each this percent bigger (below 0 smaller) than the one before");
+        r("crawl", 0, 100, 0, "Crawl", "An inchworm: only this much of the stroke shows (percent) and it inches along it on the kicks. 0 off");
+        r("inch", 1, 100, 15, "Inch", "Crawl: how far it inches on each kick, percent of the stroke");
+        r("fray", 0, 100, 0, "Fray", "Lines: the strands drift apart and sway with the music like silk, up to this many pixels at the outside");
         r("taper", 0, 100, 0, "Taper", "Thins the start and the end of the stroke");
         r("width", 0.5f, 80, 10, "Width", "How wide the ribbon or each line is");
         r("count", 1, 8, 3, "Lines", "How many lines side by side");
@@ -257,7 +267,7 @@ public final class AlcRecipe {
             System.arraycopy(SHAPER_KEYS, 0, k, PATH_KEYS.length, SHAPER_KEYS.length);
             return k;
         } else if ("lines".equals(type)) {
-            return new String[]{"count", "gap", "width", "tint", "gradstart", "opacity", "movex", "movey", "grain", "strength", "grainx", "grainy", "follow", "depth", "travel", "pulse", "reach"};
+            return new String[]{"count", "gap", "fray", "width", "tint", "gradstart", "opacity", "movex", "movey", "grain", "strength", "grainx", "grainy", "follow", "depth", "travel", "pulse", "reach"};
         } else if ("dots".equals(type)) {
             return new String[]{"spacing", "size", "stretch", "rough", "scatter", "tint", "gradstart", "opacity", "movex", "movey", "grain", "strength", "grainx", "grainy", "follow", "depth", "travel", "pulse", "reach"};
         } else if ("grow".equals(type)) {
@@ -408,6 +418,8 @@ public final class AlcRecipe {
     public String pin = "start";
     /** the path's routing (AlcPathShape.ROUTES): as drawn, or straight runs at 45 or 90 degrees */
     public String route = "free";
+    /** where the stroke's copies go (AlcCopies.KINDS): off, mirror, kaleido, spin or row */
+    public String copyKind = "off";
     /** Keep: when a stroke over Keep starts to dissolve (LIFE_STARTS) */
     public String lifeStart = "now";
     /** Hush: what it listens for (LIFE_LISTENS); Hold: the strokes stop moving while hushed */
@@ -592,6 +604,9 @@ public final class AlcRecipe {
         } else if (key.equals("path.route")) {
             String v = value.trim().toLowerCase(Locale.ROOT);
             route = indexOf(AlcPathShape.ROUTES, v) >= 0 ? v : "free";
+        } else if (key.equals("path.copykind")) {
+            String v = value.trim().toLowerCase(Locale.ROOT);
+            copyKind = indexOf(AlcCopies.KINDS, v) >= 0 ? v : "off";
         } else if (key.equals("life.start") || key.equals("life.listen") || key.equals("life.hold")
                 || key.equals("life.ageclock") || key.equals("life.agepath") || key.equals("life.ghostpitch")) {
             lifeChoice(key, value);
@@ -640,6 +655,7 @@ public final class AlcRecipe {
             m.put("path." + k, num(get("path." + k)));
         }
         m.put("path.route", route);
+        m.put("path.copykind", copyKind);
         for (String k : SHAPER_KEYS) {
             m.put("path." + k, num(get("path." + k)));
         }
@@ -968,7 +984,7 @@ public final class AlcRecipe {
 
     /** the file says nothing of the path shapers unless one is set */
     private boolean hasShaperLines() {
-        if (!"free".equals(route)) {
+        if (!"free".equals(route) || !"off".equals(copyKind)) {
             return true;
         }
         for (String k : SHAPER_KEYS) {
@@ -977,6 +993,11 @@ public final class AlcRecipe {
             }
         }
         return false;
+    }
+
+    /** how many copies of the stroke the brush draws besides it (0 with no copy kind) */
+    public static int copies(AlcRecipe r) {
+        return "off".equals(r.copyKind) ? 0 : Math.round(Math.max(0, Math.min(AlcCopies.MAX, r.get("path.copies"))));
     }
 
     /** a path shaper moves with the music: the stroke is laid out again every frame it plays */
@@ -1006,6 +1027,7 @@ public final class AlcRecipe {
         r.walls = walls;
         r.pin = pin;
         r.route = route;
+        r.copyKind = copyKind;
         r.lifeStart = lifeStart;
         r.lifeListen = lifeListen;
         r.lifeHold = lifeHold;
@@ -1264,6 +1286,7 @@ public final class AlcRecipe {
         }
         if (hasShaperLines()) {
             b.append("path.route = ").append(route).append('\n');
+            b.append("path.copykind = ").append(copyKind).append('\n');
             for (String k : SHAPER_KEYS) {
                 b.append("path.").append(k).append(" = ").append(num(get("path." + k))).append('\n');
             }
@@ -1340,7 +1363,7 @@ public final class AlcRecipe {
                 // newer settings at their default are left out, so older recipes read the same
                 if (("stretch".equals(k) && v == 1) || (("rough".equals(k) || "movex".equals(k) || "movey".equals(k) || "grainx".equals(k) || "grainy".equals(k) || "gradstart".equals(k)) && v == 0)
                         || (("grain".equals(k) || "strength".equals(k) || "follow".equals(k)) && v == 100)
-                        || (("travel".equals(k) || "pulse".equals(k) || "reach".equals(k)) && v == 0) || ("depth".equals(k) && "flat".equals(l.shading))) {
+                        || (("travel".equals(k) || "pulse".equals(k) || "reach".equals(k) || "fray".equals(k)) && v == 0) || ("depth".equals(k) && "flat".equals(l.shading))) {
                     continue;
                 }
                 b.append(p).append(k).append(" = ").append(num(v)).append('\n');
@@ -1473,6 +1496,9 @@ public final class AlcRecipe {
             } else if (key.equals("path.route")) {
                 String v = value.trim().toLowerCase(Locale.ROOT);
                 r.route = indexOf(AlcPathShape.ROUTES, v) >= 0 ? v : "free";
+            } else if (key.equals("path.copykind")) {
+                String v = value.trim().toLowerCase(Locale.ROOT);
+                r.copyKind = indexOf(AlcCopies.KINDS, v) >= 0 ? v : "off";
             } else if (key.equals("life.start") || key.equals("life.listen") || key.equals("life.hold")
                     || key.equals("life.ageclock") || key.equals("life.agepath") || key.equals("life.ghostpitch")) {
                 r.lifeChoice(key, value);
