@@ -1533,6 +1533,20 @@ public final class AlcBrushLabWindow extends JDialog {
                         || k.equals("inch") && w.get("path.crawl") <= 0 && w.wiresFor("path.crawl").isEmpty()) {
                     continue;   // only the settings the copies (and Crawl) use
                 }
+                if (k.equals("inch")) {
+                    final JComboBox crawlBox = new JComboBox(AlcCopies.CRAWL_MODES);
+                    crawlBox.setSelectedItem(w.crawlMode);
+                    crawlBox.setToolTipText("How Crawl moves. inch: on each kick. glide: on steadily, Inch a beat. "
+                            + "bounce: glides to the end and back. comet: glides, thin at the tail and full at the head");
+                    crawlBox.addActionListener(new ActionListener() {
+
+                        public void actionPerformed(ActionEvent e) {
+                            w.crawlMode = (String) crawlBox.getSelectedItem();
+                            changed();
+                        }
+                    });
+                    labelled("Crawl as", crawlBox);
+                }
                 setting("path." + k);
             }
         } else if (sel == FLOW_ROW) {

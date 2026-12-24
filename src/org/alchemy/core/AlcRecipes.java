@@ -214,6 +214,17 @@ public final class AlcRecipes {
         BUILT_IN.put("Inchworm Line", "name = Inchworm Line\npath.crawl = 40\npath.inch = 12\npath.taper = 40\n"
                 + "layer = ribbon\nL1.width = 12\nL1.colour = along\n"
                 + "pins = path.crawl, path.inch, L1.width\n");
+        // the inchworm's cousins: a line that glides along its stroke in time, one that bounces to the end and back, and a comet
+        BUILT_IN.put("Glide Line", "name = Glide Line\npath.crawl = 35\npath.crawlmode = glide\npath.inch = 10\npath.taper = 40\n"
+                + "layer = ribbon\nL1.width = 8\nL1.colour = along\n"
+                + "pins = path.crawl, path.inch, L1.width\n");
+        BUILT_IN.put("Bounce Line", "name = Bounce Line\npath.crawl = 25\npath.crawlmode = bounce\npath.inch = 12\npath.taper = 50\n"
+                + "layer = ribbon\nL1.width = 10\nL1.colour = along\n"
+                + "pins = path.crawl, path.inch, L1.width\n");
+        BUILT_IN.put("Comet Trail", "name = Comet Trail\npath.crawl = 45\npath.crawlmode = comet\npath.inch = 15\n"
+                + "layer = ribbon\nL1.width = 14\nL1.colour = along\n"
+                + "layer = lines\nL2.count = 1\nL2.width = 2\nL2.colour = mine\nL2.opacity = 120\n"
+                + "pins = path.crawl, path.inch, L1.width\n");
         // fine strands that drift apart and sway like silk
         BUILT_IN.put("Silk Strands", "name = Silk Strands\npath.smooth = 60\n"
                 + "layer = lines\nL1.count = 7\nL1.gap = 3\nL1.width = 1\nL1.fray = 24\nL1.colour = across\nL1.opacity = 170\n"
@@ -438,6 +449,11 @@ public final class AlcRecipes {
         return out;
     }
 
+    /** The Brush Lab's own examples (the built-ins), in order: brushes of their own in the brush list */
+    public static List<String> exampleNames() {
+        return new ArrayList<String>(BUILT_IN.keySet());
+    }
+
     /** Kinseam: the artist's own recipes (not the built-ins, even changed ones), A to Z - each is a brush of its own */
     public static List<String> userNames() {
         List<String> out = new ArrayList<String>();
@@ -497,6 +513,9 @@ public final class AlcRecipes {
         boolean ok = f.isFile() && f.delete();
         if (ok) {
             AlcBrushPictures.deleted(name, null);
+            if (!BUILT_IN.containsKey(name)) {
+                AlcMidiMap.get().unbind(AlcBrushList.brushKey(name));   // its pad goes with it
+            }
             if (working != null && working.name.equals(name)) {
                 working = null;
             }

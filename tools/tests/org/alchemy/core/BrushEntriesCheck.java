@@ -64,6 +64,10 @@ public class BrushEntriesCheck {
         AlcBrushEntries.Entry bw = AlcBrushEntries.findOrBuiltIn(creates, "wisp");
         need(bw != null && "Wisp".equals(bw.recipe) && bw.isRecipe(), "but a built-in can be named to measure it (brush_cost): Wisp");
         need(AlcBrushEntries.findOrBuiltIn(creates, "Glitter").module == glitter, "and a brush's own name still finds the brush first");
+        AlcBrushEntries.Entry pt = AlcBrushList.padTarget(creates, "Smoke Trail");
+        need(pt != null && pt.module == lab && "Smoke Trail".equals(pt.recipe), "a brush pad finds an example in the list: Smoke Trail in Brush Lab");
+        need(AlcBrushList.padTarget(creates, "Glitter").module == glitter && "Zed".equals(AlcBrushList.padTarget(creates, "Zed").recipe),
+                "and Kinseam's brushes and yours");
 
         // review #3: a recipe named like a module (any case) is not a brush of its own anywhere
         AlcRecipe g2 = new AlcRecipe();

@@ -221,7 +221,11 @@ A **brush** decides what a stroke becomes. Kinseam comes with dozens. A few to s
 
 The [README](../README.md#what-kinseam-adds-to-alchemy) describes every one, and [BRUSHES.md](BRUSHES.md) shows a picture of each.
 
-- **The brush list** (left, **L**): one row per brush. A picture of its stroke fills the row
+- **The brush list** (left, **L**): one row per brush, A to Z in a folder for each kind (**Line**,
+  **Shape**, **Particles**, **Growth**, **Music**), then **Brush Lab examples** and **My Brush Lab
+  brushes**. Click a folder's heading to roll it up (its number is how many brushes it holds) and
+  again to open it; Kinseam remembers which you rolled up. A rolled-up folder still shows the
+  brush you are on, and a search opens every folder to what it finds. A picture of its stroke fills the row
   from the left, behind its name; then the icon for its kind (line, shape, particles, growth,
   music; a Brush Lab brush shows the kind of mark its first layer makes), the number of presets
   or variations it has and, on the right, its **cost dot**: green light, amber medium, red heavy,
@@ -229,11 +233,16 @@ The [README](../README.md#what-kinseam-adds-to-alchemy) describes every one, and
   brush is measured on its own; an empty ring means you haven't drawn with it long enough yet.
   Each variation of a Brush Lab brush has its own small picture behind its name. **Find a brush...** searches
   brush and preset names; the chips **All**, **Line**, **Shape**, **Particles**, **Growth**,
-  **Music** and **Mine** narrow the list. Your own Brush Lab brushes come last, under **My Brush
-  Lab brushes**. The brush you are on is highlighted however you chose it (a key, MIDI, a Scene,
+  **Music**, **Examples** and **Mine** narrow the list. The Brush Lab's examples (Smoke Trail,
+  Inchworm Line, Silk Strands and the rest) are brushes of their own under **Brush Lab examples**:
+  click one to draw with it, or open it in the Brush Lab to see how it's made. Your own Brush Lab
+  brushes come last, under **My Brush Lab brushes**. The brush you are on is highlighted however you chose it (a key, MIDI, a Scene,
   a Song) and opens to its presets: click one to load it (the loaded one has a gold dot),
   right-click it to **Rename**, **Delete**, save over it or learn a MIDI pad, and **+ Save as
-  preset...** keeps the brush's settings now. The small arrow opens another brush's presets
+  preset...** keeps the brush's settings now. Right-click a brush itself (any of them: Kinseam's,
+  an example or yours) to **Edit in the Brush Lab...** or **Learn MIDI pad...**: press a pad on
+  your controller and from then on that pad picks the brush, in its Base (a variation's own menu
+  has both too). The small arrow opens another brush's presets
   without changing brush. Typing in the search box never sets off a shortcut; **Escape** clears
   it and **Enter** keeps it, and both give the keys back to the canvas. Your Brush Lab brushes
   also list their **variations** (a small diamond; gold on the one drawing) and offer **+ Save as
@@ -568,7 +577,10 @@ If one has the same name as a brush that comes with Kinseam, the built-in brush 
   degrees a second and **Kick turn** on each kick) or *row* (stepping on by **Row step** at **Row
   angle**, each **Row scale** bigger or smaller). Copies are part of the stroke: one undo takes
   them all, and Brush Cost counts them. **Crawl** makes an inchworm: only that much of the stroke
-  shows, and it inches along it on the kicks (**Inch** how far). On a lines layer, **Fray** lets
+  shows, and it inches along it on the kicks (**Inch** how far). **Crawl as** picks how it moves:
+  **inch** on the kicks, **glide** on steadily in time with the tempo (Inch a beat), **bounce** to
+  the end of the stroke and back, or **comet**, a glide that is thin at the tail and full at the
+  head. The examples Glide Line, Bounce Line and Comet Trail show each. On a lines layer, **Fray** lets
   the strands drift apart and sway with the music, like silk.
 
   **Seven examples**: **Mirror Ink**, **Kaleidoscope**, **Spin Petals** (petals spinning round the

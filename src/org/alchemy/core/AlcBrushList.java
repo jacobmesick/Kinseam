@@ -58,8 +58,11 @@ import javax.swing.event.DocumentListener;
  */
 final class AlcBrushList extends JPanel implements AlcConstants {
 
-    static final String[] CHIPS = {"All", "Line", "Shape", "Particles", "Growth", "Music", "Mine"};
+    static final String[] CHIPS = {"All", "Line", "Shape", "Particles", "Growth", "Music", "Examples", "Mine"};
     static final String MINE_HEADING = "MY BRUSH LAB BRUSHES";
+    static final String EXAMPLES_HEADING = "BRUSH LAB EXAMPLES";
+    /** an example's kind (and its chip) */
+    static final String EXAMPLE = "Examples";
 
     // ---------------------------------------------------------------- kinds
 
@@ -100,6 +103,11 @@ final class AlcBrushList extends JPanel implements AlcConstants {
         return "Mine";
     }
 
+    /** one of the Brush Lab's examples as a brush of the list (presets: the Brush Lab presets saved with it) */
+    static Brush example(String name, String[] presets) {
+        return new Brush(name, EXAMPLE, false, presets);
+    }
+
     static String kind(String brush) {
         String k = brush == null ? null : KINDS.get(brush.toLowerCase(Locale.ROOT));
         return k == null ? "Line" : k;
@@ -131,6 +139,8 @@ final class AlcBrushList extends JPanel implements AlcConstants {
     static final int BRUSH = 0, PRESET = 1, SAVE = 2, HEADER = 3, VARIATION = 4;
     /** a MIDI pad's key for a variation: this, then "brush/variation" */
     static final String VARIATION_PREFIX = "variation:";
+    /** a MIDI pad that picks a brush of the list (Kinseam's, an example or the artist's), in its Base */
+    static final String BRUSH_PREFIX = "brush:";
 
     /** one row */
     static final class Item {
@@ -148,6 +158,17 @@ final class AlcBrushList extends JPanel implements AlcConstants {
             this.current = current;
         }
 
+        /** a heading's brushes */
+        int count;
+
+        /** a heading's text (its preset field holds its folder: a kind, Examples or Mine) */
+        String heading() {
+            if (preset == null || "Mine".equals(preset)) {
+                return MINE_HEADING;
+            }
+            return EXAMPLE.equals(preset) ? EXAMPLES_HEADING : preset.toUpperCase(Locale.ROOT);
+        }
+
         @Override
         public String toString() {
             switch (type) {
@@ -160,15 +181,16 @@ final class AlcBrushList extends JPanel implements AlcConstants {
                 case VARIATION:
                     return "variation " + brush.name + "/" + preset + (current ? " current" : "");
                 default:
-                    return "header " + MINE_HEADING;
+                    return "header " + heading() + (open ? "" : " closed");
             }
         }
     }
 
     /**
-     * The rows: Kinseam's brushes, then the artist's under a heading. A chip keeps
-     * one kind ("Mine": the artist's); the search keeps brushes whose name or a
-     * preset's name holds it (a preset match opens its brush to just those presets).
+     * The rows: a folder for each kind (Line, Shape, Particles, Growth, Music), then
+     * the Brush Lab's examples, then the artist's own, each A to Z. A chip keeps one
+     * folder; the search keeps brushes whose name or a preset's name holds it (a preset
+     * match opens its brush to just those presets) and opens every folder to them.
      * The brush in use and any opened by hand show their presets and Save as preset.
      */
     static List<Item> build(List<Brush> brushes, String query, String chip, String current, Set<String> opened) {
@@ -177,13 +199,35 @@ final class AlcBrushList extends JPanel implements AlcConstants {
 
     /** ... with the brush in use drawing this variation ("" its base): its row current */
     static List<Item> build(List<Brush> brushes, String query, String chip, String current, Set<String> opened, String variation) {
+        return build(brushes, query, chip, current, opened, variation, java.util.Collections.<String>emptySet());
+    }
+
+    /** ... with these folders rolled up (by kind, Examples or Mine): only their heading, and the brush in use if it is there */
+    static List<Item> build(List<Brush> brushes, String query, String chip, String current, Set<String> opened, String variation,
+            Set<String> shut) {
         String q = query == null ? "" : query.trim().toLowerCase(Locale.ROOT);
-        List<Item> theirs = new ArrayList<Item>(), mine = new ArrayList<Item>();
-        for (Brush b : brushes) {
-            if (chip != null && !"All".equals(chip) && !(b.mine ? "Mine" : b.kind).equals(chip)) {
+        List<Brush> sorted = new ArrayList<Brush>(brushes);
+        java.util.Collections.sort(sorted, new java.util.Comparator<Brush>() {
+
+            public int compare(Brush a, Brush b) {
+                int c = a.name.compareToIgnoreCase(b.name);
+                return c != 0 ? c : a.name.compareTo(b.name);
+            }
+        });
+        java.util.LinkedHashMap<String, List<Item>> folders = new java.util.LinkedHashMap<String, List<Item>>();
+        java.util.Map<String, Integer> counts = new java.util.HashMap<String, Integer>();
+        for (int c = 1; c < CHIPS.length; c++) {
+            folders.put(CHIPS[c], new ArrayList<Item>());
+        }
+        for (Brush b : sorted) {
+            String folder = b.mine ? "Mine" : b.kind;
+            if (chip != null && !"All".equals(chip) && !folder.equals(chip)) {
                 continue;
             }
-            List<Item> to = b.mine ? mine : theirs;
+            if (!folders.containsKey(folder)) {
+                folders.put(folder, new ArrayList<Item>());
+            }
+            List<Item> to = folders.get(folder);
             boolean isCurrent = b.name.equals(current);
             if (q.length() > 0) {
                 boolean byName = b.name.toLowerCase(Locale.ROOT).contains(q);
@@ -209,7 +253,14 @@ final class AlcBrushList extends JPanel implements AlcConstants {
                     for (String v : vhits) {
                         to.add(new Item(VARIATION, b, v, false, isCurrent && v.equals(variation)));
                     }
+                } else {
+                    continue;
                 }
+                counts.put(folder, (counts.containsKey(folder) ? counts.get(folder) : 0) + 1);
+                continue;
+            }
+            counts.put(folder, (counts.containsKey(folder) ? counts.get(folder) : 0) + 1);
+            if (shut.contains(folder) && !isCurrent) {
                 continue;
             }
             boolean open = isCurrent || opened.contains(b.name);
@@ -224,12 +275,50 @@ final class AlcBrushList extends JPanel implements AlcConstants {
                 to.add(new Item(SAVE, b, null, false, false));
             }
         }
-        List<Item> out = new ArrayList<Item>(theirs);
-        if (!mine.isEmpty()) {
-            out.add(new Item(HEADER, null, null, false, false));
-            out.addAll(mine);
+        List<Item> out = new ArrayList<Item>();
+        for (Map.Entry<String, List<Item>> f : folders.entrySet()) {
+            Integer n = counts.get(f.getKey());
+            if (n == null || n == 0) {
+                continue;
+            }
+            Item h = new Item(HEADER, null, f.getKey(), q.length() > 0 || !shut.contains(f.getKey()), false);
+            h.count = n;
+            out.add(h);
+            out.addAll(f.getValue());
         }
         return out;
+    }
+
+    /** how many brushes a heading's folder holds */
+    static int headerCount(Item header) {
+        return header == null ? 0 : header.count;
+    }
+
+    /** the rolled-up folders as kept in the preferences, and back */
+    static String joinShut(Set<String> shut) {
+        StringBuilder b = new StringBuilder();
+        for (String f : shut) {
+            b.append(b.length() > 0 ? "," : "").append(f);
+        }
+        return b.toString();
+    }
+
+    static Set<String> splitShut(String kept) {
+        Set<String> out = new java.util.TreeSet<String>();
+        if (kept != null) {
+            for (String f : kept.split(",")) {
+                if (f.trim().length() > 0) {
+                    out.add(f.trim());
+                }
+            }
+        }
+        return out;
+    }
+
+    private static final String SHUT_KEY = "brushListShut";
+
+    private static java.util.prefs.Preferences prefs() {
+        return java.util.prefs.Preferences.userRoot().node("org/alchemy/core/brushlist");
     }
 
     // ---------------------------------------------------------------- the panel
@@ -266,6 +355,8 @@ final class AlcBrushList extends JPanel implements AlcConstants {
     private final List<Chip> chips = new ArrayList<Chip>();
     private String chip = "All";
     private final Set<String> opened = new HashSet<String>();
+    /** the folders rolled up (kept between runs) */
+    private final Set<String> shut = splitShut(prefs().get(SHUT_KEY, ""));
     private final Rows rows = new Rows();
     private final JScrollPane scroll;
     private List<Item> items = new ArrayList<Item>();
@@ -435,14 +526,47 @@ final class AlcBrushList extends JPanel implements AlcConstants {
             }
             out.add(b);
         }
+        // the Brush Lab's examples, each a brush of its own (a Kinseam brush of the same name keeps it)
+        AlcBrushEntries.Entry lab = AlcBrushEntries.labEntry();
+        if (lab != null) {
+            for (String n : AlcRecipes.exampleNames()) {
+                if (AlcBrushEntries.find(n) != null) {
+                    continue;
+                }
+                List<String> keep = new ArrayList<String>();
+                for (String p : AlcPresets.names(lab.module)) {
+                    if (n.equals(AlcPresets.listValue(lab.module, p, "Recipe"))) {
+                        keep.add(p);
+                    }
+                }
+                Brush b = example(n, keep.toArray(new String[0]));
+                b.entry = new AlcBrushEntries.Entry(lab.module, n);
+                b.look = look(AlcRecipes.get(n));
+                out.add(b);
+            }
+        }
         return out;
+    }
+
+    /** the brush in use as the list names it: an example when Brush Lab draws one */
+    static String currentName(AlcBrushEntries.Entry cur) {
+        if (cur == null) {
+            return null;
+        }
+        if (!cur.isRecipe() && AlcBrushEntries.LAB.equals(cur.module.getName())) {
+            String r = AlcRecipes.current();
+            if (r != null && AlcRecipes.hasBuiltIn(r) && AlcBrushEntries.find(r) == null) {
+                return r;
+            }
+        }
+        return cur.name();
     }
 
     /** read the list again (the brush in use, presets, the artist's brushes) */
     void refresh() {
         AlcBrushEntries.Entry cur = AlcBrushEntries.current();
-        String current = cur == null ? null : cur.name();
-        items = build(brushes(), search.getText(), chip, current, opened, cur != null && cur.isRecipe() ? AlcRecipes.variation() : "");
+        String current = currentName(cur);
+        items = build(brushes(), search.getText(), chip, current, opened, cur != null && cur.isRecipe() ? AlcRecipes.variation() : "", shut);
         rows.revalidate();
         rows.repaint();
         askStills();
@@ -469,11 +593,14 @@ final class AlcBrushList extends JPanel implements AlcConstants {
         SwingUtilities.invokeLater(new Runnable() {
 
             public void run() {
-                int y = 0, start = -1;
+                int y = 0, start = -1, heading = 0;
                 for (Item i : items) {
                     int h = height(i);
                     if (start >= 0 && (i.type == BRUSH || i.type == HEADER)) {
                         break;
+                    }
+                    if (i.type == HEADER) {
+                        heading = y;
                     }
                     if (i.type == BRUSH && i.current) {
                         start = y;
@@ -481,8 +608,11 @@ final class AlcBrushList extends JPanel implements AlcConstants {
                     y += h;
                 }
                 if (start >= 0) {
-                    // the brush and its presets; the brush itself first if they don't all fit
+                    // the brush and its presets, with its folder's heading if that fits too; the brush itself first if they don't all fit
                     int room = scroll.getViewport().getExtentSize().height;
+                    if (y - heading <= room) {
+                        start = heading;
+                    }
                     rows.scrollRectToVisible(new Rectangle(0, start, 10, Math.min(y - start, Math.max(BRUSH_H, room))));
                 }
             }
@@ -671,11 +801,20 @@ final class AlcBrushList extends JPanel implements AlcConstants {
 
     private static boolean isCurrent(Brush b) {
         AlcBrushEntries.Entry cur = AlcBrushEntries.current();
-        return cur != null && b.entry != null && cur.equals(b.entry);
+        return cur != null && b.entry != null && (cur.equals(b.entry) || b.name.equals(currentName(cur)) && cur.module == b.entry.module);
     }
 
     private void click(Item i, int x) {
-        if (i == null || i.type == HEADER) {
+        if (i == null) {
+            return;
+        }
+        if (i.type == HEADER) {
+            // roll the folder up, or open it again
+            if (search.getText().trim().length() == 0 && !shut.remove(i.preset)) {
+                shut.add(i.preset);
+            }
+            prefs().put(SHUT_KEY, joinShut(shut));
+            refresh();
             return;
         }
         Brush b = i.brush;
@@ -713,6 +852,33 @@ final class AlcBrushList extends JPanel implements AlcConstants {
     /** the recipe a Brush Lab brush draws */
     private static String recipeOf(Brush b) {
         return b.entry != null && b.entry.recipe != null ? b.entry.recipe : b.name;
+    }
+
+    /** a MIDI pad's key for a brush of the list */
+    static String brushKey(String brush) {
+        return BRUSH_PREFIX + brush;
+    }
+
+    /** what a brush pad picks: the brush of that name, or the example Brush Lab draws; null if it is gone */
+    static AlcBrushEntries.Entry padTarget(AlcModule[] creates, String name) {
+        return creates == null ? null : AlcBrushEntries.findOrBuiltIn(creates, name);
+    }
+
+    /** a brush pad: draw with that brush, in its Base */
+    static void brushFromKey(final String name) {
+        SwingUtilities.invokeLater(new Runnable() {
+
+            public void run() {
+                AlcBrushEntries.Entry e = padTarget(Alchemy.plugins == null ? null : Alchemy.plugins.creates, name);
+                if (e == null) {
+                    return;
+                }
+                Brush b = new Brush(e.name(), "Mine", e.isRecipe(), null);
+                b.entry = e;
+                chooseBrush(b);
+                AlcRecipes.setVariation("");
+            }
+        });
     }
 
     /** a MIDI pad's key for a brush's variation */
@@ -1039,6 +1205,13 @@ final class AlcBrushList extends JPanel implements AlcConstants {
                     saveAsVariation(b, i.preset);
                 }
             }));
+            pop.add(item("Edit in the Brush Lab...", new Runnable() {
+
+                public void run() {
+                    chooseVariation(b, i.preset);
+                    AlcBrushLabWindow.openFor(m);
+                }
+            }));
             pop.add(item("Learn MIDI pad...", new Runnable() {
 
                 public void run() {
@@ -1094,6 +1267,12 @@ final class AlcBrushList extends JPanel implements AlcConstants {
                         AlcBrushEntries.select(b.entry);
                     }
                     AlcBrushLabWindow.openFor(m);
+                }
+            }));
+            pop.add(item("Learn MIDI pad...", new Runnable() {
+
+                public void run() {
+                    AlcMidiMap.get().learn(brushKey(b.name), rows);
                 }
             }));
         }
@@ -1226,6 +1405,9 @@ final class AlcBrushList extends JPanel implements AlcConstants {
                     if (SwingUtilities.isRightMouseButton(e) || e.isPopupTrigger()) {
                         menu(i, e.getX(), e.getY());
                     } else if (SwingUtilities.isLeftMouseButton(e)) {
+                        if (Alchemy.window != null) {
+                            Alchemy.window.requestFocus();   // a click in the list gives the keys back to the canvas
+                        }
                         click(i, e.getX());
                     }
                 }
@@ -1252,8 +1434,11 @@ final class AlcBrushList extends JPanel implements AlcConstants {
         @Override
         public String getToolTipText(MouseEvent e) {
             Item i = at(e.getY());
-            if (i == null || i.type == HEADER) {
+            if (i == null) {
                 return null;
+            }
+            if (i.type == HEADER) {
+                return i.open ? "Click: roll up " + i.heading().toLowerCase(Locale.ROOT) : "Click: open " + i.heading().toLowerCase(Locale.ROOT);
             }
             if (i.type == PRESET) {
                 return "Click: load " + i.preset + ". Right-click: rename, delete, MIDI pad";
@@ -1328,9 +1513,20 @@ final class AlcBrushList extends JPanel implements AlcConstants {
                     continue;
                 }
                 if (i.type == HEADER) {
+                    g.setColor(line);
+                    g.drawLine(0, y, w, y);
                     g.setColor(gold);
+                    int ax = 12, ay = y + h / 2;
+                    if (i.open) {
+                        g.fillPolygon(new int[]{ax, ax + 8, ax + 4}, new int[]{ay - 2, ay - 2, ay + 3}, 3);
+                    } else {
+                        g.fillPolygon(new int[]{ax + 2, ax + 2, ax + 7}, new int[]{ay - 4, ay + 4, ay}, 3);
+                    }
                     g.setFont(FONT_SMALL_BOLD.deriveFont(10.5f));
-                    g.drawString(MINE_HEADING, 12, y + h - 10);
+                    g.drawString(i.heading(), 26, y + h - 10);
+                    String cnt = String.valueOf(i.count);
+                    g.setColor(dim);
+                    g.drawString(cnt, w - 16 - g.getFontMetrics().stringWidth(cnt), y + h - 10);
                     y += h;
                     continue;
                 }
