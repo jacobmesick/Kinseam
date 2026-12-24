@@ -174,9 +174,10 @@ kmcp.text('midi_mappings', action='unmap', key='brush:Smoke Trail')
 # the L key hides and shows the list
 from PIL import ImageGrab
 def dock_seen():
-    # the gold BRUSHES tab title (the menu bar there when the list is hidden is grey and white)
+    # the gold BRUSHES tab title just above the list's search box, wherever the bay sits (under the
+    # toolbar, or at the top when the toolbars are hidden); when the list is hidden that place is canvas
     full = ImageGrab.grab(xdisplay=os.environ.get('DISPLAY', ':99'))
-    im = full.crop((5, 2, 120, 28)).convert('RGB')
+    im = full.crop((max(0, sb[0] - 15), max(0, sb[1] - 60), sb[0] + 110, sb[1])).convert('RGB')
     return sum(1 for (r, g, b) in im.getdata() if r > 150 and g > 100 and b < 110 and r - b > 80) > 15, full
 def dock_shown(want=True):
     # waits up to 2 s for the repaint; on a miss keeps the screen for a look
