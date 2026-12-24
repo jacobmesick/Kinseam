@@ -180,6 +180,9 @@ public class BrushLab extends AlcModule implements AlcConstants {
             }
         }
 
+        /** its Live wires' multipliers when it was last laid out (null: never) */
+        float[] shown;
+
         /** A shape of this stroke on the canvas (null if none yet) */
         AlcShape first() {
             for (AlcShape a : shapes) {
@@ -1552,6 +1555,64 @@ public class BrushLab extends AlcModule implements AlcConstants {
         return s.flow != null && (!s.flow.done || s.flowDirty);
     }
 
+    /** a Live wire's multiplier may move this much (0.2%) since the last layout before the stroke is laid out again */
+    static final float SHOWN_TOLERANCE = 0.002f;
+
+    /**
+     * What a stroke's Live wires (not the pen's, not the fluid's) multiply their settings by now, one per wire of
+     * the brush: 1 for the others; a hit random's count; NaN for Random and Noise, which change all the time.
+     */
+    private float[] liveKs(Stroke s, long now) {
+        List<AlcRecipe.Wire> ws = s.recipe.wires;
+        float[] k = new float[ws.size()];
+        for (int i = 0; i < k.length; i++) {
+            AlcRecipe.Wire w = ws.get(i);
+            String src = w.source;
+            if (!w.live || AlcLab.isPen(src) || fluidOnly(w.target)) {
+                k[i] = 1;
+                continue;
+            }
+            float f;
+            if (AlcLab.isHit(src)) {
+                k[i] = AlcLab.hits(src);
+                continue;
+            } else if ("Age".equals(src)) {
+                f = Math.min(1, (now - s.born) / 8000f);
+            } else if (isMusic(src)) {
+                Float e = s.env.get(w);
+                f = e == null ? 0 : e;
+            } else {
+                k[i] = Float.NaN;   // Random, Noise
+                continue;
+            }
+            k[i] = 1 + (AlcLab.mult(w, f) - 1) * reaction / 100f;
+        }
+        return k;
+    }
+
+    /** Whether something a stroke shows changed since it was last laid out: a Live wire moved, or a hit came */
+    private boolean changed(Stroke s, long now) {
+        float[] was = s.shown;
+        if (was == null) {
+            return true;
+        }
+        float[] k = liveKs(s, now);
+        if (k.length != was.length) {
+            return true;
+        }
+        List<AlcRecipe.Wire> ws = s.recipe.wires;
+        for (int i = 0; i < k.length; i++) {
+            if (Float.isNaN(k[i])) {
+                return true;
+            }
+            float tol = AlcLab.isHit(ws.get(i).source) ? 0 : SHOWN_TOLERANCE;
+            if (Math.abs(k[i] - was[i]) > tol) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private void animate() {
         long now = AlcTime.ms();
         double dt = Math.min(100, now - lastFrame);
@@ -1601,7 +1662,7 @@ public class BrushLab extends AlcModule implements AlcConstants {
         }
         advanceAll(flowing, now, LIVE_STEPS);
         Map<String, Float> music = new HashMap<String, Float>();
-        int budget = BUDGET, count = live.size();
+        int budget = BUDGET, count = live.size(), laidOut = 0, kept = 0;
         boolean any = false;
         if (count > 0) {
             rotate = (rotate + 1) % count;
@@ -1638,14 +1699,20 @@ public class BrushLab extends AlcModule implements AlcConstants {
             if (!moves || s == drawing) {
                 continue;
             }
+            if (!(s.flow != null && s.flowDirty) && !changed(s, now)) {
+                kept++;     // nothing it shows changed: it keeps its shape
+                continue;
+            }
             if (budget <= 0) {
                 continue;   // too much this frame: it keeps last frame's shape
             }
             s.flowDirty = false;
             layout(s, now);
+            laidOut++;
             budget -= s.cost;
             any = true;
         }
+        AlcPerf.lab(laidOut, kept);
         if (any) {
             canvas.requestRedraw();
         }
@@ -1753,6 +1820,7 @@ public class BrushLab extends AlcModule implements AlcConstants {
             cost += layoutFill(s, now);
         }
         s.cost = Math.max(1, cost);
+        s.shown = liveKs(s, now);
     }
 
     /** Lay out the stroke along its points into the first set of shapes; its cost */
