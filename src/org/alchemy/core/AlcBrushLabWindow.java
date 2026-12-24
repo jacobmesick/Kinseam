@@ -1457,9 +1457,71 @@ public final class AlcBrushLabWindow extends JDialog {
     // ---------------------------------------------------------------- the settings panel
 
     private int row;
+    /** Kinseam: More open (every option) or closed (each family's key options, plus any changed, wired or pinned) */
+    private static final java.util.prefs.Preferences LAB_PREFS = java.util.prefs.Preferences.userRoot().node("org/alchemy/lab");
+    private boolean more = LAB_PREFS.getBoolean("more", false);
+    /** this item's options waiting under More, and those that could (to offer Fewer) */
+    private int hidden, hideable;
+
+    void setMore(boolean on) {
+        more = on;
+        LAB_PREFS.putBoolean("more", on);
+        if (w != null) {   // nothing loaded yet: it applies when a brush is
+            showItem();
+        }
+    }
+
+    boolean isMore() {
+        return more;
+    }
+
+    int hiddenCount() {
+        return hidden;
+    }
+
+    /** the family a slider's key belongs to ("path", a layer's type), or null for one that always shows */
+    private String familyOf(String key) {
+        if (key.startsWith("path.")) {
+            return "path";
+        }
+        if (key.startsWith("L") && key.indexOf('.') > 1) {
+            try {
+                int li = Integer.parseInt(key.substring(1, key.indexOf('.'))) - 1;
+                return li >= 0 && li < w.layers.length ? w.layers[li].type : null;
+            } catch (NumberFormatException e) {
+                return null;
+            }
+        }
+        return null;
+    }
+
+    /** a More / Fewer row under the options */
+    private void moreRow() {
+        if (hidden == 0 && !(more && hideable > 0)) {
+            return;
+        }
+        final JButton b = new JButton(more ? "Fewer Options" : "More Options (" + hidden + ")");
+        b.setToolTipText(more ? "Show only the options most brushes of this kind use (changed, wired and pinned ones stay)"
+                : "Show every option this layer has. Ones you have changed, wired or pinned always show");
+        b.addActionListener(new ActionListener() {
+
+            public void actionPerformed(ActionEvent e) {
+                setMore(!more);
+            }
+        });
+        GridBagConstraints c = new GridBagConstraints();
+        c.gridy = row++;
+        c.gridx = 1;
+        c.gridwidth = 3;
+        c.anchor = GridBagConstraints.WEST;
+        c.insets = new Insets(8, 4, 2, 4);
+        settings.add(b, c);
+    }
 
     private void showItem() {
         settings.removeAll();
+        hidden = 0;
+        hideable = 0;
         sliders.clear();
         wireButtons.clear();
         boxes.clear();
@@ -1947,7 +2009,7 @@ public final class AlcBrushLabWindow extends JDialog {
             if (!AlcGpu.isWanted()) {
                 labelled("", new JLabel("<html><small>Shading shows with Draw with: Graphics card</small></html>"));
             }
-            for (String k : AlcRecipe.keysFor(l.type)) {
+            for (String k : AlcRecipe.labOrder(l.type)) {   // the family's own options, then the shared ones in one order
                 if ("seek".equals(k) && !"threads".equals(l.form)) {
                     continue;   // only Threads seek other strokes
                 }
@@ -1977,6 +2039,7 @@ public final class AlcBrushLabWindow extends JDialog {
                 setting("L" + (li + 1) + "." + k);
             }
         }
+        moreRow();
         GridBagConstraints c = new GridBagConstraints();
         c.gridy = row++;
         c.weighty = 1;
@@ -2353,6 +2416,17 @@ public final class AlcBrushLabWindow extends JDialog {
 
     private void setting(final String key) {
         final AlcRecipe.Range g = AlcRecipe.range(key);
+        String family = familyOf(key);
+        if (family != null && !AlcRecipe.isKeyOption(family, AlcRecipe.base(key))) {
+            boolean inUse = Math.abs(w.get(key) - g.def) > 1e-4f || !w.wiresFor(key).isEmpty() || w.pins.contains(key);
+            if (!inUse) {
+                hideable++;
+                if (!more) {
+                    hidden++;   // waits under More
+                    return;
+                }
+            }
+        }
         final JSlider s = new JSlider(0, STEPS, Math.round((w.get(key) - g.min) / (g.max - g.min) * STEPS));
         s.setToolTipText(g.tip);
         s.setPreferredSize(new Dimension(260, s.getPreferredSize().height));
@@ -2405,7 +2479,7 @@ public final class AlcBrushLabWindow extends JDialog {
         c.gridy = row;
         c.anchor = GridBagConstraints.WEST;
         c.insets = new Insets(4, 4, 0, 4);
-        JLabel l = new JLabel(g.label);
+        JLabel l = new JLabel(AlcRecipe.labelWithUnit(key));   // "Jitter (px)"
         l.setToolTipText(g.tip + " (right-click: pin it to the toolbar" + (variation.length() > 0 ? ", or use the base value)" : ")"));
         nameMenu(l, key);
         settings.add(l, c);

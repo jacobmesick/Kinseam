@@ -688,6 +688,13 @@ If one has the same name as a brush that comes with Kinseam, the built-in brush 
 
   Fills (Loop and Tap) don't flow yet. The output stays vector: a flowed stroke is the same
   strokes and shapes, moved.
+- **The key options first:** the Path and each layer show the options most brushes of that kind
+  use (a dots layer: Spacing, Size, Scatter, Opacity). **More Options (12)** at the bottom shows
+  the rest, and **Fewer Options** hides them again; the Lab remembers which you like. An option you
+  have changed, wired or pinned always shows, so nothing that matters is ever hidden. Every family
+  lists its options in one order: its own first, then Width, Tint, Gradient start, Opacity, Move,
+  Grain, Follow, Depth, Travel, Pulse and Reach. A slider's name carries its unit:
+  *Spacing (px)*, *Spread (°)*, *Gradient start (%)*, *Life (ms)*.
 - **Layers** (up to four) are what the stroke lays down. The list reads like a layers panel: the
   top row is drawn last, over the others, and Layer 1 is the bottom row. Each row shows its marks
   and its colour (for example *Layer 2: ribbon, Secondary*). **Add layer** (on top), **Duplicate
