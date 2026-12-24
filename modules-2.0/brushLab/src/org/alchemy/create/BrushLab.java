@@ -180,6 +180,9 @@ public class BrushLab extends AlcModule implements AlcConstants {
             }
         }
 
+        /** its shapes, laid out off the Swing thread and waiting to go on the canvas (null: put at once) */
+        List<Put> pending;
+
         /** its Live wires' multipliers when it was last laid out (null: never) */
         float[] shown;
 
@@ -1789,7 +1792,9 @@ public class BrushLab extends AlcModule implements AlcConstants {
         }
         advanceAll(flowing, now, LIVE_STEPS);
         Map<String, Float> music = new HashMap<String, Float>();
-        int budget = BUDGET, count = live.size(), laidOut = 0, kept = 0;
+        // more cores, more strokes a frame (the drawing and the putting stay on one)
+        int budget = BUDGET * Math.max(1, AlcParallel.getCores() / 2), count = live.size(), laidOut = 0, kept = 0;
+        List<Stroke> todo = new ArrayList<Stroke>();
         boolean any = false;
         if (count > 0) {
             rotate = (rotate + 1) % count;
@@ -1834,18 +1839,48 @@ public class BrushLab extends AlcModule implements AlcConstants {
                 continue;   // too much this frame: it keeps last frame's shape
             }
             s.flowDirty = false;
-            layout(s, now);
-            laidOut++;
+            todo.add(s);
             budget -= s.cost;
-            any = true;
         }
+        layoutAll(todo, now);
+        laidOut = todo.size();
+        any = laidOut > 0;
         AlcPerf.lab(laidOut, kept);
         if (any) {
             canvas.requestRedraw();
         }
     }
 
-    private GeneralPath unit(String shape) {
+    /**
+     * Lay out these strokes, side by side on the cores (the CPU cores setting) when there are several:
+     * each works out its own shapes, then they go on the canvas one stroke after another in this order,
+     * so the canvas ends up just as if they were laid out one at a time.
+     */
+    private void layoutAll(final List<Stroke> todo, final long now) {
+        if (todo.size() < 2 || AlcParallel.getCores() <= 1) {
+            for (Stroke s : todo) {
+                layout(s, now);
+            }
+            return;
+        }
+        for (Stroke s : todo) {
+            s.pending = new ArrayList<Put>();
+        }
+        try {
+            AlcParallel.forEach(todo.size(), new java.util.function.IntConsumer() {
+
+                public void accept(int i) {
+                    layout(todo.get(i), now);
+                }
+            });
+        } finally {
+            for (Stroke s : todo) {
+                commit(s);
+            }
+        }
+    }
+
+    private synchronized GeneralPath unit(String shape) {
         GeneralPath g = unitCache.get(shape);
         if (g != null) {
             return g;
@@ -2072,7 +2107,7 @@ public class BrushLab extends AlcModule implements AlcConstants {
                     // Follow shape: rings of the ribbon's own outline, edge to middle
                     GeneralPath whole = new GeneralPath(GeneralPath.WIND_NON_ZERO, n * 2 + 2);
                     AlcLab.ribbon(whole, px, py, n, half);
-                    used = ringPaint(s, li, whole, tex, gs, gst, paths, cols);
+                    used = ringPaint(s, li, whole, tex, gs, gst, paths, cols, now);
                 } else if ("ribbon".equals(l.type)) {
                     paths[0] = new GeneralPath(GeneralPath.WIND_NON_ZERO, n * 2 + 2);
                     AlcLab.ribbon(paths[0], px, py, n, half);
@@ -2203,7 +2238,7 @@ public class BrushLab extends AlcModule implements AlcConstants {
                 float ga = across ? s.angle + 90 : s.angle;
                 if ("inward".equals(l.colour)) {
                     // Follow shape: rings of the region, edge to middle
-                    used = ringPaint(s, li, region, tex, gs, gst, paths, cols);
+                    used = ringPaint(s, li, region, tex, gs, gst, paths, cols, now);
                 } else if ((along || across) && (gs.size() > 2 || tex)) {
                     // three or more colours: Steps bands across the region, each a colour of the gradient
                     used = nsteps;
@@ -2530,7 +2565,7 @@ public class BrushLab extends AlcModule implements AlcConstants {
             float angle, GeneralPath[] paths, Color[] cols, long now) {
         boolean along = "along".equals(l.colour), across = "across".equals(l.colour);
         if ("inward".equals(l.colour) && n >= 3 && s != drawing) {
-            return ringPaint(s, li, closed, hasGrain(l), gs, s.gst, paths, cols);
+            return ringPaint(s, li, closed, hasGrain(l), gs, s.gst, paths, cols, now);
         }
         if ((along || across) && (gs.size() > 2 || hasGrain(l)) && n >= 3) {
             // bands cut straight from the points (no Area: it gets slow on long strokes that cross themselves)
@@ -2559,14 +2594,14 @@ public class BrushLab extends AlcModule implements AlcConstants {
      * the gradient (Gradient start holds the outer ones); the slots used. The rings are kept and
      * cut again only when the outline changes (at most every 150 ms while it keeps moving).
      */
-    private int ringPaint(Stroke s, int li, Shape outline, boolean tex, List<Color> gs, float gst, GeneralPath[] paths, Color[] cols) {
+    private int ringPaint(Stroke s, int li, Shape outline, boolean tex, List<Color> gs, float gst, GeneralPath[] paths, Color[] cols, long now) {
         int layers = s.recipe.layers.length;
         if (s.rings == null) {
             s.rings = new GeneralPath[layers][];
             s.ringKey = new long[layers];
             s.ringAt = new long[layers];
         }
-        long key = shapeKey(outline), t = System.currentTimeMillis();
+        long key = shapeKey(outline), t = now;   // the frame's time: the same for every layout of this frame (and a video render's own clock)
         GeneralPath[] rg = s.rings[li];
         if (rg == null || key != s.ringKey[li] && t - s.ringAt[li] >= 150) {
             Area a = outline instanceof Area ? (Area) outline : new Area(outline);
@@ -2608,39 +2643,91 @@ public class BrushLab extends AlcModule implements AlcConstants {
                 : "random".equals(l.colour) ? AlcLab.gradient(gs, (float) (hash(s.seed, 7 + li) + 1) / 2)   // the fill's colour
                 : "along".equals(l.colour) || "across".equals(l.colour) || "inward".equals(l.colour) ? gs.get(0) : colour(s, l, gs, 0, 1);
         float w = Math.max(0.5f, s.value(pre, "width", i, 0, 0.5f, now));
-        put(s, idx, edge, c, alpha, grad, gr);
-        AlcShape a = s.shapes[idx];
-        if (a != null) {
-            if (a.getStyle() != STYLE_STROKE) {
-                a.setStyle(STYLE_STROKE);
-            }
-            if (a.getLineWidth() != w) {
-                a.setLineWidth(w);
-            }
+        put(s, idx, edge, c, alpha, grad, gr, w);
+    }
+
+    /** One shape of a stroke laid out off the Swing thread, put on the canvas after (Stroke.pending) */
+    private static final class Put {
+
+        final int idx, alpha, shadeKind;
+        final GeneralPath g;
+        final Color c;
+        final GradientPaint grad;
+        final Grain gr;
+        final float shadeDepth, shadeTravel, width;
+
+        Put(Stroke s, int idx, GeneralPath g, Color c, int alpha, GradientPaint grad, Grain gr, float width) {
+            this.idx = idx;
+            this.g = g;
+            this.c = c;
+            this.alpha = alpha;
+            this.grad = grad;
+            this.gr = gr;
+            this.width = width;
+            // the layer's shading as it is now: the next layer sets its own
+            shadeKind = s.shadeKind;
+            shadeDepth = s.shadeDepth;
+            shadeTravel = s.shadeTravel;
         }
     }
 
     /** Shape idx of the stroke: made the first time it has a path, emptied when it has none */
     private void put(Stroke s, int idx, GeneralPath g, Color c, int alpha, GradientPaint grad, Grain gr) {
+        put(s, idx, g, c, alpha, grad, gr, Float.NaN);
+    }
+
+    /** ...an outline Width wide (NaN: filled); while the stroke is laid out off the Swing thread, it waits in pending */
+    private void put(Stroke s, int idx, GeneralPath g, Color c, int alpha, GradientPaint grad, Grain gr, float width) {
+        Put p = new Put(s, idx, g, c, alpha, grad, gr, width);
+        if (s.pending != null) {
+            s.pending.add(p);
+        } else {
+            put(s, p);
+        }
+    }
+
+    /** Put the stroke's waiting shapes on the canvas, in the order it laid them out */
+    private void commit(Stroke s) {
+        List<Put> ps = s.pending;
+        s.pending = null;
+        if (ps != null) {
+            for (Put p : ps) {
+                put(s, p);
+            }
+        }
+    }
+
+    private void put(Stroke s, Put p) {
+        int idx = p.idx;
+        GeneralPath g = p.g;
         if (s.shapes[idx] == null) {
             if (g == null) {
                 return;
             }
-            s.shapes[idx] = new AlcShape(g, c, alpha, STYLE_FILL, 1);
+            s.shapes[idx] = new AlcShape(g, p.c, p.alpha, STYLE_FILL, 1);
             s.shapes[idx].setBlend(s.blend);
             canvas.createShapes.add(s.shapes[idx]);
         } else {
             s.shapes[idx].setPath(g == null ? new GeneralPath() : g);
             if (g != null) {
-                s.shapes[idx].setColor(c);
-                s.shapes[idx].setAlpha(alpha);
+                s.shapes[idx].setColor(p.c);
+                s.shapes[idx].setAlpha(p.alpha);
             }
         }
         if (g != null) {
             AlcShape a = s.shapes[idx];
-            a.setGradientPaint(grad);
-            a.setGrain(gr.texture, gr.strength, gr.size, gr.x, gr.y);   // the tile is made as it is drawn, with the fog's fade
-            a.setShading(s.shadeKind, s.shadeDepth, s.shadeTravel);
+            a.setGradientPaint(p.grad);
+            a.setGrain(p.gr.texture, p.gr.strength, p.gr.size, p.gr.x, p.gr.y);   // the tile is made as it is drawn, with the fog's fade
+            a.setShading(p.shadeKind, p.shadeDepth, p.shadeTravel);
+        }
+        AlcShape a = s.shapes[idx];
+        if (a != null && !Float.isNaN(p.width)) {
+            if (a.getStyle() != STYLE_STROKE) {
+                a.setStyle(STYLE_STROKE);
+            }
+            if (a.getLineWidth() != p.width) {
+                a.setLineWidth(p.width);
+            }
         }
     }
 }

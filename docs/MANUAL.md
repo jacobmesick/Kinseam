@@ -564,6 +564,13 @@ If one has the same name as a brush that comes with Kinseam, the built-in brush 
   built-in brushes' are drawn once, the first time Kinseam opens, in **Brushes/Pictures/Built-in**).
 - On the brush itself, **Size** scales the whole brush and **Reaction** turns all its Live wires
   up or down (0 holds every stroke still). Both work with MIDI, Modulation, presets and Scenes.
+- Strokes with Live wires cost nothing while what they show stays put: a stroke is worked out
+  again only when one of its Live wires has moved (more than a fifth of a percent) since it was
+  last drawn, so in a quiet break the canvas rests. Random and Noise wires keep their strokes
+  moving all the time. The strokes that do move are worked out side by side on the processor's
+  cores (**Performance > CPU cores**), then put on the canvas in order, so they look exactly as
+  they would on one core. The frame report (**kinseam-perf.txt** in the Kinseam folder) says how
+  many strokes were worked out again each second and how many rested.
 
 #### Pins and variations
 

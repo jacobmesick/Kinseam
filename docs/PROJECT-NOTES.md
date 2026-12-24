@@ -1237,3 +1237,28 @@ nothing copied from the book.
   The distance/containers pass (`end()`) still covers the whole grid: now about half the map's cost.
 - Tron, 216 leaves: water step 6.8 -> 1.4 ms on 8 cores (2.8 ms on 1); into the wall map 2.4 -> 1.1 ms.
   Test box (4 cores, software painting): the 216-leaf pile 15 -> 30 fps.
+
+## Brush Lab live strokes: rest when unchanged, settings looked up once, laid out on the cores (2026-12-24)
+
+Tron's frame logs (33,301 two-second readings): the slow ones were Brush Lab (5,987) and screen
+paint (348); every other brush together once. Profiling 60 of the artist's live-wired strokes
+(Swath, Shoal, Crepe, Everyday Sketch): `Stroke.value()` was 27% of the frame thread
+(`recipe.get` parsing the key, `wiresFor` scanning every wire into a new list, `pre + "size"`
+built per call), and every live stroke was laid out every frame even in silence.
+- **Rest**: `liveKs()` is each Live wire's multiplier now (music: its envelope; Age; a hit
+  random's count; Random and Noise NaN = always new). A stroke is laid out again only when one
+  moved more than `SHOWN_TOLERANCE` (0.2%) since `layout()` recorded `shown`, a hit came, or its
+  flow moved it. Quiet music: 30 strokes 1800 -> 0 layouts a second (`lab_speed.sh`).
+- **Settings once**: `Stroke.Slot` per setting (home value with Size, wires, each wire's source
+  kind and curve), found by layer and the literal name (`value(pre, "size", ...)`, identity maps).
+  Checked against the old path on 220 million values: same bits (one live Kick random whose count
+  moved between the two reads). `value()` 27% -> 5% of the frame thread.
+- **Cores**: `animate()` picks the strokes (budget `BUDGET x cores/2`), `layoutAll()` lays them out
+  with `AlcParallel.forEach`, each stroke's `put()`s queued in `pending` (with the layer's shading
+  captured), then `commit()` in stroke order: the canvas is as if laid out on one core (checked:
+  65,639 parallel layouts, each re-laid serially at the same `now`, all identical). `unit()` is
+  synchronized (`AlcStamps`' cache isn't thread-safe). Follow-shape rings are timed by the frame's
+  `now`, not the wall clock (repeatable, and right under a video render's clock).
+- Next: the marks themselves (`AlcLab.mark`, 26% now): a rough mark does `atan2` and three `sin`s
+  per outline point; the angles depend only on the unit and Stretch, so they could be kept per unit
+  (changes the shapes by rounding only). Then the 3.3 ms "copy back" on Tron.
