@@ -227,6 +227,8 @@ public final class McpTools {
                 + "Ln.grain = 10..400 (grain size %); Ln.strength = 0..100; Ln.movex|movey = -400..400 (px the layer is moved; wire it Live to sway with the music); Ln.grainx|grainy = -400..400 (px the texture slides inside the layer, which stays put); "
                 + "Ln.colour = mine|second|across|along|spectrum|palette:<name> (mine = Primary, second = Secondary; primary/secondary also read); Ln.gradient = (empty: Primary + Secondary)|two:#rrggbb,#rrggbb (two colours of the brush's own)|<palette name>; Ln.shape = star|circle|triangle|diamond|spark|file:<shapes file> (stamps); "
                 + "Ln.nib = <SVG path text: M x y, L x y, C x1 y1 x2 y2 x y, Z; points in -0.5..0.5, the stroke running left to right; up to 5 closed shapes separated by |> (dots: their drawn shape; left out: round); Ln.pick = order|random (dots with several nib shapes); "
+                + "life.keep = 0|3..24 (Life: this brush keeps its last N strokes, one more dissolves its oldest; 0 keeps them all; other brushes' strokes never count; 1 and 2 keep 3; past 12 it's costly); "
+                + "life.dissolve = 100..8000 (ms a stroke over Keep takes to fade away); life.start = now|beat|bar (when it starts to dissolve); "
                 + "pins = <setting>, <setting>... (up to 8 settings shown on the toolbar as Pin 1..8; they change the strokes drawn next); "
                 + "toolbar.size|reaction|steps|angle|rows|gap|outline = n (toolbar values the brush brings); "
                 + "variation = <Name> then [<Name>] <key> = <value> lines (a named variation: only what it changes from the base; switch with select_brush variation or the toolbar's Variation list); "

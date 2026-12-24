@@ -317,6 +317,17 @@ final class AlcCostProbe {
         return b >= 0 && b < names.length ? names[b] : "this blend mode";
     }
 
+    /** Keep past KEEP_HEAVY: more of this brush's strokes stay on the canvas at once (null: not worth a line) */
+    static Part keepCause(AlcRecipe r, boolean moving) {
+        int k = AlcRecipe.keepCount(r.get("life.keep"));
+        if (k <= AlcRecipe.KEEP_HEAVY) {
+            return null;
+        }
+        return new Part("Keep " + k + ": up to " + k + " strokes of this brush stay at once, each drawn every frame"
+                + (moving ? " and worked out every frame" : ""),
+                "Keep " + AlcRecipe.KEEP_HEAVY + " or fewer, unless this is the only brush on the canvas", 0, true);
+    }
+
     /** the causes any brush shows: what its shapes are made of, and whether it keeps moving */
     static void explain(Result res) {
         if (res.leavesCard) {
@@ -466,7 +477,8 @@ final class AlcCostProbe {
         all.causes.addAll(moving);
         // the Live wires keep a stroke moving with the music, playing or not right now: name them
         for (AlcRecipe.Wire wi : r.wires) {
-            if (wi.live && !AlcLab.isPen(wi.source) && !AlcFlowCost.fluidOnly(wi.target)) {   // (Pulse moves the fluid, not the stroke)
+            if (wi.live && !AlcLab.isPen(wi.source) && !AlcFlowCost.fluidOnly(wi.target)   // (Pulse moves the fluid, not the stroke)
+                    && !wi.target.startsWith("life.")) {   // (Keep is read once, when the pen lifts)
                 all.settle = Float.POSITIVE_INFINITY;
                 AlcRecipe.Range g = AlcRecipe.range(wi.target);
                 String target = g != null ? g.label : wi.target;
@@ -476,6 +488,10 @@ final class AlcCostProbe {
             }
         }
         all.causes.addAll(AlcFlowCost.pulseCauses(r));
+        Part keep = keepCause(r, all.never());
+        if (keep != null) {
+            all.causes.add(keep);
+        }
         // Flow: how long it flows is set by the brush, not watched (the watch is short and flow is exact),
         // and each control's cost is timed on this computer
         List<Part> flow = AlcFlowCost.causes(r, AlcFlowCost.PROBE_POINTS);

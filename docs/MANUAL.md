@@ -415,6 +415,20 @@ If one has the same name as a brush that comes with Kinseam, the built-in brush 
     and Ease out, and it hangs and settles where it is.
   - Walls: the canvas edge keeps it on the canvas. It doesn't bounce off drawn shapes yet.
 
+- **Life** (the row under Flow) says what happens to this brush's strokes over time. It's where
+  the classic over-time affects live as brush options, so each brush can have its own.
+  - **Keep**: how many strokes of this brush stay on the canvas, 3 to 24 (0, the default, keeps
+    them all). Draw one more and the oldest dissolves. Only this brush's strokes count, and only
+    those drawn while Keep was on: a background drawn with another brush, or with this one before
+    you turned Keep on, is never touched. Its variations share the count.
+  - Past 12 the Lab warns you: every kept stroke is drawn each frame, and moving ones (Live
+    wires, Flow) are worked out each frame too, so 20 kept cost up to 20 times one. That's fine
+    when it's the only brush on the canvas. Brush Cost shows it as a cause.
+  - **Dissolve**: how long the oldest takes to fade away, in ms. **Start**: *At once*, or on the
+    next *beat* or *bar*, so the canvas lets go in time with the music.
+  - Keep and Dissolve can be wired; they're read when the pen lifts (wire Keep to Pressure, and a
+    light stroke keeps fewer). While the pen is down a dissolved stroke waits, so Undo stays in step.
+
   **Six flow examples** come with Brush Lab, each made only from the options above, so open
   one in the Lab to see how it's done, then make it yours:
   - **Ink in Water**: Canvas fluid. The pen stirs the water and the ink swirls in it, tapering,

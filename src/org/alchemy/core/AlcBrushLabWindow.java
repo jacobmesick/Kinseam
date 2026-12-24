@@ -1101,6 +1101,7 @@ public final class AlcBrushLabWindow extends JDialog {
             items.clear();
             items.addElement("Path");
             items.addElement(flowLabel());
+            items.addElement(lifeLabel());
             // like a layers panel: the top row is drawn last, over the others (Layer 1 is at the bottom)
             for (int r = FIRST_LAYER_ROW; r < FIRST_LAYER_ROW + w.layers.length; r++) {
                 items.addElement(layerLabel(layerAt(r)));
@@ -1115,8 +1116,14 @@ public final class AlcBrushLabWindow extends JDialog {
     }
 
     /** the list row of a layer: the top row (1, under Path) is the last layer, drawn over the others */
-    /** the list: Path, Flow, then the layers (top row drawn last) */
-    private static final int FLOW_ROW = 1, FIRST_LAYER_ROW = 2;
+    /** the list: Path, Flow, Life, then the layers (top row drawn last) */
+    private static final int FLOW_ROW = 1, LIFE_ROW = 2, FIRST_LAYER_ROW = 3;
+
+    /** Life's row: what happens to the strokes over time */
+    private String lifeLabel() {
+        int k = AlcRecipe.keepCount(w.get("life.keep"));
+        return k == 0 && w.wiresFor("life.keep").isEmpty() ? "Life: Off" : "Life: Keep " + (k == 0 ? "wired" : String.valueOf(k));
+    }
 
     private int rowOf(int layer) {
         return w.layers.length - layer + FIRST_LAYER_ROW - 1;
@@ -1213,6 +1220,15 @@ public final class AlcBrushLabWindow extends JDialog {
             quiet = true;
             try {
                 items.set(FLOW_ROW, flowLabel());
+            } finally {
+                quiet = q;
+            }
+        }
+        if (!lifeLabel().equals(items.get(LIFE_ROW))) {
+            boolean q = quiet;
+            quiet = true;
+            try {
+                items.set(LIFE_ROW, lifeLabel());
             } finally {
                 quiet = q;
             }
@@ -1458,6 +1474,8 @@ public final class AlcBrushLabWindow extends JDialog {
             }
         } else if (sel == FLOW_ROW) {
             showFlow();
+        } else if (sel == LIFE_ROW) {
+            showLife();
         } else {
             final int li = selLayer;
             final AlcRecipe.Layer l = w.layers[li];
@@ -1785,6 +1803,81 @@ public final class AlcBrushLabWindow extends JDialog {
             return "palette strip";
         }
         return rule;
+    }
+
+    private static final String[] START_NAMES = {"At once", "On the beat", "On the bar"};
+    /** Keep's note: what it keeps, and a warning past KEEP_HEAVY */
+    private JLabel lifeNote;
+
+    /** Life (Over time): Keep - the brush keeps its last strokes, one more dissolves its oldest (AlcStrokeKeep) */
+    private void showLife() {
+        heading("Life: what happens to this brush's strokes over time");
+        setting("life.keep");
+        lifeNote = new JLabel();
+        labelled("", lifeNote);
+        final JSlider ks = sliders.get("life.keep");
+        if (ks != null) {
+            ks.addChangeListener(new ChangeListener() {
+
+                public void stateChanged(ChangeEvent e) {
+                    // after the slider's own listener has set the value
+                    javax.swing.SwingUtilities.invokeLater(new Runnable() {
+
+                        public void run() {
+                            updateLifeNote();
+                        }
+                    });
+                }
+            });
+        }
+        setting("life.dissolve");
+        final JComboBox start = new JComboBox(START_NAMES);
+        start.setSelectedIndex(Math.max(0, AlcRecipe.indexOf(AlcRecipe.LIFE_STARTS, w.lifeStart)));
+        start.setToolTipText("When a stroke over Keep starts to dissolve: at once, or on the next beat or bar, "
+                + "so the canvas lets go in time with the music");
+        start.addActionListener(new ActionListener() {
+
+            public void actionPerformed(ActionEvent e) {
+                if (quiet) {
+                    return;
+                }
+                w.lifeStart = AlcRecipe.LIFE_STARTS[Math.max(0, start.getSelectedIndex())];
+                changed();
+            }
+        });
+        labelled("Start", start);
+        updateLifeNote();
+    }
+
+    private void updateLifeNote() {
+        if (lifeNote == null) {
+            return;
+        }
+        lifeNote.setText(lifeNote(w.get("life.keep"), !w.wiresFor("life.keep").isEmpty()));
+        lifeNote.setForeground(w.get("life.keep") > AlcRecipe.KEEP_HEAVY ? new java.awt.Color(0xB0, 0x60, 0x00) : java.awt.Color.GRAY);
+    }
+
+    /** what Keep does at this value (shown under it) */
+    static String lifeNote(float keep, boolean wired) {
+        int k = AlcRecipe.keepCount(keep);
+        if (k == 0) {
+            return wired ? "Keep is wired: each stroke's wire says how many stay (0 keeps them all)"
+                    : "Keep is off: every stroke of this brush stays. Only this brush's strokes ever count";
+        }
+        String s = "The last " + k + " strokes of this brush stay; one more dissolves the oldest. Other brushes are never touched";
+        if (Math.round(keep) < AlcRecipe.KEEP_MIN) {
+            s = "Keeps 3 (the fewest). " + s;
+        }
+        if (keep > AlcRecipe.KEEP_HEAVY) {
+            s = "<html>" + s + "<br><b>More than " + AlcRecipe.KEEP_HEAVY + " kept: overkill for most sets.</b> "
+                    + "Every kept stroke is drawn each frame, and moving ones (Live wires, Flow) are worked out each frame,<br>"
+                    + "so " + k + " of them cost up to " + k + " times one. Fine if this is the only brush on the canvas</html>";
+        }
+        return s;
+    }
+
+    String lifeNoteText() {
+        return lifeNote == null ? "" : lifeNote.getText();
     }
 
     /** Flow: after the pen lifts the stroke drifts in a flow field, then eases to a stop (AlcFlow) */

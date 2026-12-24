@@ -496,6 +496,65 @@ public class BrushLab extends AlcModule implements AlcConstants {
     protected void cleared() {
         park(live);
         live.clear();
+        keeper.clear();
+    }
+
+    // ---------------------------------------------------------------- Keep (Life)
+
+    /** Keep: each brush's last strokes; one more dissolves its oldest (AlcStrokeKeep) */
+    private final AlcStrokeKeep keeper = new AlcStrokeKeep();
+    private final long[] keepBeat = {Long.MAX_VALUE}, keepBar = {Long.MAX_VALUE};
+    /** what was on the canvas when a Keep stroke began (to find what affects made from it) */
+    private IdentityHashMap<AlcShape, Boolean> keepBefore;
+
+    private static boolean keeps(AlcRecipe r) {
+        return r.get("life.keep") > 0 || !r.wiresFor("life.keep").isEmpty();
+    }
+
+    /** the pen lifted on a stroke of a Keep brush: count it (Keep and Dissolve are read now, through any wires) */
+    private void kept(final Stroke s, long now) {
+        int k = AlcRecipe.keepCount(s.value("life.keep", s.n / 2, 0, 0.5f, now));
+        final IdentityHashMap<AlcShape, Boolean> before = keepBefore;
+        keepBefore = null;
+        if (k == 0) {
+            return;
+        }
+        int d = Math.round(s.value("life.dissolve", s.n / 2, 0, 0.5f, now));
+        int st = Math.max(0, AlcRecipe.indexOf(AlcRecipe.LIFE_STARTS, s.recipe.lifeStart));
+        keeper.add(s.recipe.name, k, d, st, s.shapes, null);
+        if (before == null) {
+            return;
+        }
+        // Mirror and the like may add their copies a moment later: they dissolve with it
+        javax.swing.Timer t = new javax.swing.Timer(200, new ActionListener() {
+
+            public void actionPerformed(ActionEvent ev) {
+                List<AlcShape> extra = new ArrayList<AlcShape>();
+                for (AlcShape a : AlcStrokeRecorder.onCanvas().keySet()) {
+                    if (!before.containsKey(a)) {
+                        extra.add(a);
+                    }
+                }
+                keeper.addExtra(s.shapes, extra);
+            }
+        });
+        t.setRepeats(false);
+        t.start();
+    }
+
+    /** a frame: strokes over their brush's Keep dissolve */
+    private void stepKeep(long now) {
+        AlcAudioClock clock = AlcAudioClock.get();
+        boolean beat = clock.ticked(3, keepBeat), bar = clock.ticked(1, keepBar);
+        if (keeper.size() == 0) {
+            return;
+        }
+        Map<AlcShape, Boolean> gone = keeper.step(now, beat, bar, drawing != null, AlcStrokeRecorder.onCanvas());
+        if (!gone.isEmpty()) {
+            AlcLayerLimit.removeShapes(gone);
+        } else if (keeper.changed()) {
+            canvas.requestRedraw();
+        }
     }
 
     private void park(List<Stroke> ss) {
@@ -905,6 +964,12 @@ public class BrushLab extends AlcModule implements AlcConstants {
                 return;     // on a line, or nothing encloses the tap
             }
         }
+        if (keeps(r)) {
+            keepBefore = new IdentityHashMap<AlcShape, Boolean>();
+            for (AlcShape a : canvas.shapes) {
+                keepBefore.put(a, Boolean.TRUE);
+            }
+        }
         Stroke s = new Stroke(r, fill);
         s.region = tapped;
         drawing = s;
@@ -987,6 +1052,9 @@ public class BrushLab extends AlcModule implements AlcConstants {
         canvas.redraw();
         canvas.commitShapes();
         canvas.redraw();
+        if (keeps(s.recipe)) {
+            kept(s, AlcTime.ms());
+        }
     }
 
     // ---------------------------------------------------------------- motion
@@ -1274,8 +1342,9 @@ public class BrushLab extends AlcModule implements AlcConstants {
     }
 
     /** a setting that moves only the canvas fluid (Pulse, Reach), never the stroke's own shape */
+    /** a wire that doesn't move the stroke: Pulse and Reach move the fluid, Life's are read when the pen lifts */
     private static boolean fluidOnly(String key) {
-        return AlcFlowCost.fluidOnly(key);
+        return AlcFlowCost.fluidOnly(key) || key != null && key.startsWith("life.");
     }
 
     /** some layer of it breathes the canvas fluid: Pulse set, or wired */
@@ -1747,6 +1816,7 @@ public class BrushLab extends AlcModule implements AlcConstants {
         long now = AlcTime.ms();
         double dt = Math.min(100, now - lastFrame);
         lastFrame = now;
+        stepKeep(now);
         if (live.isEmpty() && parked.isEmpty()) {
             return;
         }

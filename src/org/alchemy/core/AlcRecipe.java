@@ -46,6 +46,12 @@ public final class AlcRecipe {
     public static final String[] SHAPES = {"straight", "ease in", "ease out", "smooth", "step", "invert"};
     static final String[] PATH_KEYS = {"smooth", "jitter", "wave", "wavelength", "taper"};
     /** Flow (after the pen lifts the stroke drifts, see AlcFlow): its numbers, as flow.strength and so on */
+    /** Life (Over time): what happens to the brush's strokes as they age and as more are drawn */
+    public static final String[] LIFE_KEYS = {"keep", "dissolve"};
+    /** Keep: when a stroke over Keep starts to dissolve */
+    public static final String[] LIFE_STARTS = {"now", "beat", "bar"};
+    /** Keep: 1 and 2 read as 3 (Keep is 0, off, or 3 to 24) */
+    public static final int KEEP_MIN = 3, KEEP_MAX = 24, KEEP_HEAVY = 12;
     public static final String[] FLOW_KEYS = {"strength", "size", "detail", "change", "time", "easeout", "bounce", "curl", "thickness", "stir", "push", "gap", "weight", "spin", "wind", "angle", "flutter", "stiffness", "droop"};
 
     /** A setting's limits and words */
@@ -109,6 +115,9 @@ public final class AlcRecipe {
         r("reach", 0, 800, 0, "Reach", "How far the Pulse reaches, in pixels: the fluid it breathes out is taken back that far away, "
                 + "so the wave stays round it. 0: the whole canvas");
         // Flow: kept by full key (flow.strength is not the grain's Strength)
+        r("life.keep", 0, KEEP_MAX, 0, "Keep", "How many strokes of this brush stay on the canvas: drawing one more dissolves its oldest. "
+                + "0 keeps them all; otherwise 3 to 24. Strokes of other brushes are never touched");
+        r("life.dissolve", 100, 8000, 1500, "Dissolve", "How long a stroke over Keep takes to fade away, in ms");
         r("flow.strength", 0, 400, 60, "Strength", "How fast the flow moves the stroke, in pixels a second. Canvas fluid: how hard the fluid keeps swirling round "
                 + "the stroke while it flows. Wire it Live to the bass and it surges (gusts) with the music");
         r("flow.size", 10, 600, 120, "Swirl size", "How big the swirls are, in pixels (a whirlpool's reach). A stroke never drifts more than 1.5 swirls from where you drew it");
@@ -144,12 +153,15 @@ public final class AlcRecipe {
         if (key.startsWith("flow.")) {
             return indexOf(FLOW_KEYS, base(key)) >= 0 ? RANGES.get(key) : null;
         }
+        if (key.startsWith("life.")) {
+            return indexOf(LIFE_KEYS, base(key)) >= 0 ? RANGES.get(key) : null;
+        }
         return RANGES.get(base(key));
     }
 
     /** where a path-group setting is kept: flow settings by their full key, path settings by bare name */
     private static String pathKey(String key) {
-        return key.startsWith("flow.") ? key : base(key);
+        return key.startsWith("flow.") || key.startsWith("life.") ? key : base(key);
     }
 
     static String base(String key) {
@@ -272,6 +284,8 @@ public final class AlcRecipe {
     public String flowSource = "off", walls = "edge";
     /** Flag: which end is held (one of AlcFlag.PINS) */
     public String pin = "start";
+    /** Keep: when a stroke over Keep starts to dissolve (LIFE_STARTS) */
+    public String lifeStart = "now";
     public Layer[] layers = {new Layer("ribbon")};
     final Map<String, Float> path = new LinkedHashMap<String, Float>();
     public final List<Wire> wires = new ArrayList<Wire>();
@@ -444,6 +458,8 @@ public final class AlcRecipe {
             fill = indexOf(FILLS, f) >= 0 ? f : "";
         } else if (key.equals("flow.source") || key.equals("flow.walls") || key.equals("flow.pin")) {
             flowChoice(key, value);
+        } else if (key.equals("life.start")) {
+            lifeStart(value);
         } else if (key.equals("pins")) {
             setPins(list(value));
         } else if (key.startsWith("toolbar.")) {
@@ -493,6 +509,10 @@ public final class AlcRecipe {
         m.put("flow.pin", pin);
         for (String k : FLOW_KEYS) {
             m.put("flow." + k, num(get("flow." + k)));
+        }
+        m.put("life.start", lifeStart);
+        for (String k : LIFE_KEYS) {
+            m.put("life." + k, num(get("life." + k)));
         }
         for (int i = 0; i < layers.length; i++) {
             Layer l = layers[i];
@@ -670,6 +690,36 @@ public final class AlcRecipe {
         }
     }
 
+    /** life.start from text (unknown words: at once) */
+    private void lifeStart(String value) {
+        String v = value.trim().toLowerCase(Locale.ROOT);
+        lifeStart = indexOf(LIFE_STARTS, v) >= 0 ? v : "now";
+    }
+
+    /** the file says nothing of Life unless something about it is set */
+    private boolean hasLifeLines() {
+        if (!"now".equals(lifeStart)) {
+            return true;
+        }
+        for (String k : LIFE_KEYS) {
+            if (path.containsKey("life." + k)) {
+                return true;
+            }
+        }
+        for (Wire w : wires) {
+            if (w.target.startsWith("life.")) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Keep as it is used: 0 (off) or 3..24 */
+    public static int keepCount(float v) {
+        int k = Math.round(v);
+        return k <= 0 ? 0 : Math.max(KEEP_MIN, Math.min(KEEP_MAX, k));
+    }
+
     /** the file says nothing of Flow unless something about it is set (older brushes read and write as before) */
     private boolean hasFlowLines() {
         if (!"off".equals(flowSource) || !"edge".equals(walls) || !"start".equals(pin)) {
@@ -690,6 +740,7 @@ public final class AlcRecipe {
         r.flowSource = flowSource;
         r.walls = walls;
         r.pin = pin;
+        r.lifeStart = lifeStart;
         r.layers = new Layer[layers.length];
         for (int i = 0; i < layers.length; i++) {
             r.layers[i] = layers[i].copy();
@@ -709,7 +760,7 @@ public final class AlcRecipe {
 
     /** The layer a key belongs to (L1 = 0), -1 for the path, -2 if neither */
     static int layerOf(String key) {
-        if (key.startsWith("path.") || key.startsWith("flow.")) {
+        if (key.startsWith("path.") || key.startsWith("flow.") || key.startsWith("life.")) {
             return -1;
         }
         if (key.length() > 3 && key.charAt(0) == 'L' && key.charAt(2) == '.' && Character.isDigit(key.charAt(1))) {
@@ -721,7 +772,7 @@ public final class AlcRecipe {
     /** Is this a setting of this recipe (path.x, or Ln.x with an existing layer)? */
     public boolean has(String key) {
         int l = layerOf(key);
-        return range(key) != null && (l == -1 ? indexOf(key.startsWith("flow.") ? FLOW_KEYS : PATH_KEYS, base(key)) >= 0
+        return range(key) != null && (l == -1 ? indexOf(key.startsWith("flow.") ? FLOW_KEYS : key.startsWith("life.") ? LIFE_KEYS : PATH_KEYS, base(key)) >= 0
                 : l >= 0 && l < layers.length);
     }
 
@@ -939,6 +990,12 @@ public final class AlcRecipe {
                 b.append("flow.").append(k).append(" = ").append(num(get("flow." + k))).append('\n');
             }
         }
+        if (hasLifeLines()) {
+            b.append("life.start = ").append(lifeStart).append('\n');
+            for (String k : LIFE_KEYS) {
+                b.append("life.").append(k).append(" = ").append(num(get("life." + k))).append('\n');
+            }
+        }
         for (int i = 0; i < layers.length; i++) {
             Layer l = layers[i];
             String p = "L" + (i + 1) + ".";
@@ -1082,6 +1139,8 @@ public final class AlcRecipe {
                 r.fill = indexOf(FILLS, f) >= 0 ? f : "";
             } else if (key.equals("flow.source") || key.equals("flow.walls") || key.equals("flow.pin")) {
                 r.flowChoice(key, value);
+            } else if (key.equals("life.start")) {
+                r.lifeStart(value);
             } else if (key.equals("layer")) {
                 if (layers.size() < MAX_LAYERS) {
                     layers.add(new Layer(value.toLowerCase(Locale.ROOT)));

@@ -122,8 +122,8 @@ public class LabWindowCheck {
         need(!w.layerButtonEnabled("Duplicate layer") && !w.layerButtonEnabled("Move up") && !w.layerButtonEnabled("Move down"),
                 "Duplicate layer and Move are off on the Path");
         // like a layers panel: the top row is drawn last, over the others; Layer 1 is the bottom row
-        need(w.rows().get(1).startsWith("Flow: "), "Flow has its own row, under Path: " + w.rows());
-        need(w.rows().get(2).startsWith("Layer 2: ") && w.rows().get(3).startsWith("Layer 1: lines, "),
+        need(w.rows().get(1).startsWith("Flow: ") && w.rows().get(2).equals("Life: Off"), "Flow and Life have their own rows, under Path: " + w.rows());
+        need(w.rows().get(3).startsWith("Layer 2: ") && w.rows().get(4).startsWith("Layer 1: lines, "),
                 "the top row is the layer drawn on top, rows say marks and colour: " + w.rows());
         w.selectItem("Layer 1");
         need(w.layerButtonEnabled("Duplicate layer") && w.layerButtonEnabled("Move up") && !w.layerButtonEnabled("Move down"),
@@ -133,7 +133,7 @@ public class LabWindowCheck {
                 "Duplicate copies the layer just above and selects the copy: " + w.selectedItem());
         w.clickLayerButton("Move up");
         need(w.hasItem("Layer 3: lines") && w.hasItem("Layer 2: dots") && w.selectedItem().startsWith("Layer 3")
-                && w.rows().get(2).startsWith("Layer 3: lines"),
+                && w.rows().get(3).startsWith("Layer 3: lines"),
                 "Move up brings it to the top (drawn last) and keeps it selected: " + w.rows());
         need(w.working().layers[2].type.equals("lines"), "the layer really moved in the stack");
         need(!w.layerButtonEnabled("Move up") && w.layerButtonEnabled("Move down"), "on the top layer: Move down, not Move up");
@@ -149,7 +149,7 @@ public class LabWindowCheck {
         need(w.layerOn(1), "layers start on");
         w.clickBulb(1);
         need(!w.working().layers[1].on && w.getTitle().endsWith("*"), "clicking the bulb switches the layer off (unsaved)");
-        need(w.rows().get(2).contains("(off)"), "its row says it is off: " + w.rows());
+        need(w.rows().get(3).contains("(off)"), "its row says it is off: " + w.rows());
         w.clickBulb(1);
         need(w.working().layers[1].on && !w.rows().get(1).contains("(off)"), "clicking again switches it back on");
         w.clickBulb(1);
