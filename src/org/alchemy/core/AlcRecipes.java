@@ -167,6 +167,25 @@ public final class AlcRecipes {
                 + "layer = cells\nL1.pattern = triangles\nL1.cellstyle = strings\nL1.colour = spectrum\nL1.size = 36\nL1.band = 110\n"
                 + "L1.width = 1.5\nL1.seam = 0\nL1.wobble = 80\n"
                 + "pins = L1.size, L1.band, L1.wobble\n");
+        // Contours: made only from contours layers and the other Lab options
+        // fine lines with a second set on top: interference waves that sweep with the bass
+        BUILT_IN.put("Interference", "name = Interference\npath.smooth = 60\n"
+                + "layer = contours\nL1.field = lines\nL1.colour = mine\nL1.band = 140\nL1.spacing = 6\nL1.width = 1.2\nL1.angle = 90\n"
+                + "L1.moire = 40\nL1.sway = 70\nL1.drift = 20\n"
+                + "pins = L1.spacing, L1.moire, L1.sway\n");
+        // rings round the stroke's middle that step outward on the kicks, a turned set making them ripple
+        BUILT_IN.put("Ripple Rings", "name = Ripple Rings\nfill = loop\n"
+                + "layer = contours\nL1.field = rings\nL1.colour = inward\nL1.spacing = 9\nL1.width = 1.5\nL1.moire = 25\nL1.snap = 70\nL1.push = 50\n"
+                + "pins = L1.spacing, L1.push, L1.snap\n");
+        // a ridge drawn like a survey map: index lines every fifth, rough ground, the bass swelling the hill
+        BUILT_IN.put("Survey Map", "name = Survey Map\npath.smooth = 70\n"
+                + "layer = contours\nL1.field = ridge\nL1.colour = mine\nL1.band = 220\nL1.spacing = 6\nL1.width = 0.8\nL1.index = 5\n"
+                + "L1.rough = 45\nL1.swell = 40\nL1.push = 30\n"
+                + "pins = L1.band, L1.rough, L1.swell\n");
+        // lines that follow the stroke out from it, rolling away with the music, your two colours from the stroke out
+        BUILT_IN.put("Echo Lines", "name = Echo Lines\npath.smooth = 60\n"
+                + "layer = contours\nL1.field = follow\nL1.colour = inward\nL1.band = 120\nL1.spacing = 10\nL1.width = 2\nL1.roll = 35\n"
+                + "pins = L1.spacing, L1.roll, L1.band\n");
         // Flow (Fluid Flow part 4): made only from Lab options, each showing one way to flow
         // ink dropped in water: the pen stirs one fluid shared by the canvas; a taper and a gradient along
         BUILT_IN.put("Ink in Water", "name = Ink in Water\npath.smooth = 30\npath.taper = 60\n"

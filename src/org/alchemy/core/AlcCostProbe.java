@@ -396,6 +396,37 @@ final class AlcCostProbe {
         return out;
     }
 
+    /** Contours: each contours layer that moves with the music is traced again every frame it moves; fine lines in a wide band */
+    static List<Part> contoursCauses(AlcRecipe r) {
+        List<Part> out = new ArrayList<Part>();
+        for (int i = 0; i < r.layers.length; i++) {
+            AlcRecipe.Layer l = r.layers[i];
+            if (!l.on || !"contours".equals(l.type)) {
+                continue;
+            }
+            String pre = "L" + (i + 1) + ".";
+            List<String> moves = new ArrayList<String>();
+            boolean moire = r.get(pre + "moire") > 0;
+            for (String k : new String[]{"push", "roll", "swell", "sway", "snap", "drift"}) {
+                boolean top = "sway".equals(k) || "snap".equals(k) || "drift".equals(k);
+                if (r.get(pre + k) > 0 && (moire || !top)) {
+                    moves.add(AlcRecipe.range(pre + k).label);
+                }
+            }
+            float spacing = Math.max(1.5f, r.get(pre + "spacing"));
+            boolean fine = r.get(pre + "band") / spacing * (moire ? 2 : 1) > 60;
+            if (moves.isEmpty() && !fine) {
+                continue;
+            }
+            String what = "Contours (Layer " + (i + 1) + ", " + l.field + (moire ? " with Moire" : "") + ")"
+                    + (moves.isEmpty() ? "" : ": " + String.join(", ", moves) + " move the lines, traced again each frame the music moves them")
+                    + (fine ? (moves.isEmpty() ? ": " : "; ") + "lines this close in a band this wide are many (at most "
+                    + AlcContours.MAX_PIECES + " pieces a stroke)" : "");
+            out.add(new Part(what, fine ? "a bigger Spacing or a narrower Band" : "set the motions it needn't have to 0", 0, !moves.isEmpty()));
+        }
+        return out;
+    }
+
     /** Keep past KEEP_HEAVY: more of this brush's strokes stay on the canvas at once (null: not worth a line) */
     static Part keepCause(AlcRecipe r, boolean moving) {
         int k = AlcRecipe.keepCount(r.get("life.keep"));
@@ -587,7 +618,9 @@ final class AlcCostProbe {
             }
         }
         all.causes.addAll(growCauses(r));
-        for (Part cp : cellsCauses(r)) {
+        List<Part> cellsAndContours = cellsCauses(r);
+        cellsAndContours.addAll(contoursCauses(r));
+        for (Part cp : cellsAndContours) {
             if (cp.moving) {
                 all.settle = Float.POSITIVE_INFINITY;   // it moves with the music, as long as it plays
             }

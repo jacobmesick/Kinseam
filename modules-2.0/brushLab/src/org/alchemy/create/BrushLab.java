@@ -183,6 +183,11 @@ public class BrushLab extends AlcModule implements AlcConstants {
         long[] cellSig;
         float[] cellBurst, cellFlip;
         long[] cellLit;
+        /** Contours, per layer (null: no contours layer): its field, what it was made from, the lines' phase and
+         *  where the kicks push it (line steps), the top set's own turn (radians) and a kick's stretch (1 .. 0) */
+        AlcContours.Grid[] contPlan;
+        long[] contSig;
+        float[] contPhase, contTarget, contTurn, contSnap;
         /** Pulse, per layer: its source map on the fluid's grid, and what it was made from */
         float[][] pulseMap;
         long[] pulseSig;
@@ -231,6 +236,15 @@ public class BrushLab extends AlcModule implements AlcConstants {
                 cellFlip = new float[k];
                 cellLit = new long[k];
                 java.util.Arrays.fill(cellFlip, Float.NaN);
+            }
+            if (AlcRecipe.contoured(r)) {
+                int k = r.layers.length;
+                contPlan = new AlcContours.Grid[k];
+                contSig = new long[k];
+                contPhase = new float[k];
+                contTarget = new float[k];
+                contTurn = new float[k];
+                contSnap = new float[k];
             }
             if (AlcRecipe.ghosts(r)) {
                 ghostA = new AlcShape[shapes.length];
@@ -2352,6 +2366,7 @@ public class BrushLab extends AlcModule implements AlcConstants {
         stepHush((float) dt / 1000f);
         stepGrow((float) dt / 1000f, now);
         stepCells((float) dt / 1000f, now);
+        stepContours((float) dt / 1000f, now);
         updateWalls();
         for (Stroke s : live) {
             if (s.flowParams != null) {
@@ -2621,7 +2636,7 @@ public class BrushLab extends AlcModule implements AlcConstants {
                 continue;   // switched off (the Lab's light bulb): draws nothing
             }
             String pre = "L" + (li + 1) + ".";
-            if (s.region != null && ("grow".equals(l.type) || "cells".equals(l.type))) {
+            if (s.region != null && ("grow".equals(l.type) || "cells".equals(l.type) || "contours".equals(l.type))) {
                 // a fill: the fill's set draws it, from the loop (this set's shapes stay empty)
                 for (int k = 0; k < s.slots; k++) {
                     put(s, li * s.slots + k, null, null, 0, null, null);
@@ -2747,6 +2762,10 @@ public class BrushLab extends AlcModule implements AlcConstants {
             } else if ("cells".equals(l.type)) {
                 glow = new Extra();
                 used = cellsPaint(s, l, li, pre, null, px0, py0, n, gs, gst, paths, cols, glow, now);
+                cost += glow.cost;
+            } else if ("contours".equals(l.type)) {
+                glow = new Extra();
+                used = contoursPaint(s, l, li, pre, null, px0, py0, n, gs, gst, paths, cols, glow, now);
                 cost += glow.cost;
             } else {
                 float spacing = s.value(pre, "spacing", n / 2, 0, 0.5f, now);
@@ -2989,6 +3008,132 @@ public class BrushLab extends AlcModule implements AlcConstants {
         return used;
     }
 
+    // ---------------------------------------------------------------- Contours
+
+    private int contKick = Integer.MIN_VALUE;
+
+    /** a frame: the lines roll and step out on the kicks, the top set turns on its own and stretches on a kick */
+    private void stepContours(float dt, long now) {
+        int k = audio.getKickCount();
+        boolean kick = contKick != Integer.MIN_VALUE && k != contKick;
+        contKick = k;
+        float level = audio.getLevel();
+        boolean music = level > 0.02f;
+        for (Stroke s : live) {
+            if (s.contPlan == null || held(s)) {
+                continue;
+            }
+            AlcRecipe r = s.recipe;
+            for (int li = 0; li < r.layers.length; li++) {
+                AlcRecipe.Layer l = r.layers[li];
+                if (!l.on || !"contours".equals(l.type) || s.contPlan[li] == null) {
+                    continue;
+                }
+                String pre = "L" + (li + 1) + ".";
+                int mid = s.n / 2;
+                float push = s.value(pre, "push", mid, 0, 0.5f, now) / 100f, roll = s.value(pre, "roll", mid, 0, 0.5f, now) / 100f;
+                float moire = s.value(pre, "moire", mid, 0, 0.5f, now), drift = s.value(pre, "drift", mid, 0, 0.5f, now) / 100f;
+                float snap = s.value(pre, "snap", mid, 0, 0.5f, now);
+                boolean moved = false;
+                if (kick && push > 0) {
+                    s.contTarget[li] += push;
+                }
+                if (roll > 0 && music) {
+                    s.contTarget[li] += dt * roll * 1.5f * (0.3f + 0.7f * Math.min(1, level * 2.5f));
+                }
+                float gap = s.contTarget[li] - s.contPhase[li];
+                if (Math.abs(gap) > 1e-4f) {
+                    // eases to where the kicks and the roll put it
+                    s.contPhase[li] += gap * Math.min(1, dt * 10);
+                    moved = true;
+                }
+                if (moire > 0) {
+                    if (drift > 0) {
+                        s.contTurn[li] += dt * drift * 0.12f;
+                        moved = true;
+                    }
+                    if (kick && snap > 0) {
+                        s.contSnap[li] = 1;
+                    } else if (s.contSnap[li] > 0) {
+                        s.contSnap[li] *= (float) Math.exp(-dt * 6);
+                        if (s.contSnap[li] < 0.002f) {
+                            s.contSnap[li] = 0;
+                        }
+                        moved = true;
+                    }
+                }
+                moved |= music && (s.value(pre, "swell", mid, 0, 0.5f, now) > 0 || moire > 0 && s.value(pre, "sway", mid, 0, 0.5f, now) > 0);
+                s.growDirty |= moved || kick && (push > 0 || moire > 0 && snap > 0);
+            }
+        }
+    }
+
+    /**
+     * Contours: the field over the region (the band along the stroke, or the loop's own region; made
+     * again only when what it is made from changed), its lines traced as the music moves them, in the
+     * layer's colours, every Index-th heavier into x. Its slots used.
+     */
+    private int contoursPaint(Stroke s, AlcRecipe.Layer l, int li, String pre, Area region, float[] px, float[] py, int n, List<Color> gs,
+            float gst, GeneralPath[] paths, Color[] cols, Extra x, long now) {
+        int mid = n / 2;
+        AlcContours.Params p = new AlcContours.Params();
+        p.field = l.field;
+        p.spacing = s.value(pre, "spacing", mid, 0, 0.5f, now) * s.scale;
+        p.angle = s.value(pre, "angle", mid, 0, 0.5f, now);
+        p.rough = s.value(pre, "rough", mid, 0, 0.5f, now);
+        p.seed = s.seed * 41 + li;
+        float bandW = s.value(pre, "band", mid, 0, 0.5f, now) * s.scale;
+        long sig = region != null ? System.identityHashCode(region) : (s == drawing ? n - n % 4 : n);
+        for (float v : new float[]{p.spacing, p.angle, p.rough, region != null ? 0 : bandW}) {
+            sig = sig * 1000003L + Float.floatToIntBits(v);
+        }
+        sig = sig * 31 + l.field.hashCode();
+        AlcContours.Grid g = s.contPlan[li];
+        if (g == null || s.contSig[li] != sig) {
+            g = AlcContours.plan(region, px, py, n, bandW, p);
+            s.contPlan[li] = g;
+            s.contSig[li] = sig;
+        }
+        boolean music = audio.getLevel() > 0.02f;
+        float bass = music ? Math.min(1, audio.getBass()) : 0;
+        AlcContours.Motion m = new AlcContours.Motion();
+        m.phase = s.contPhase[li];
+        m.swell = bass * s.value(pre, "swell", mid, 0, 0.5f, now) / 100f;
+        float moire = s.value(pre, "moire", mid, 0, 0.5f, now) / 100f;
+        if (moire > 0) {
+            m.top = true;
+            float sway = s.value(pre, "sway", mid, 0, 0.5f, now) / 100f, snap = s.value(pre, "snap", mid, 0, 0.5f, now) / 100f;
+            m.turn = (float) Math.toRadians(moire * 6 + sway * bass * 4) + s.contTurn[li];
+            m.scale = 1 + moire * 0.04f + snap * s.contSnap[li] * 0.06f;
+        }
+        String c = l.colour;
+        boolean steps = !solid(c);
+        int last = s.slots - 1;
+        int used = steps ? Math.max(1, Math.min(s.steps, last - 1)) : 1;
+        boolean byPlace = "along".equals(c) || "spectrum".equals(c);
+        boolean inward = "inward".equals(c), alternate = "across".equals(c), tint = "tint".equals(c), random = "random".equals(c);
+        for (int k = 0; k < used; k++) {
+            paths[k] = new GeneralPath(GeneralPath.WIND_NON_ZERO);
+            float f = k / (float) Math.max(1, used - 1);
+            cols[k] = !steps ? colour(s, l, gs, 0, 1)
+                    : alternate ? AlcLab.gradient(gs, k % 2)
+                    : tint || byPlace || inward ? AlcLab.gradient(gs, AlcLab.hold(f, gst))
+                    : colour(s, l, gs, k, used);
+        }
+        int by = byPlace ? AlcContours.BY_ALONG : inward ? AlcContours.BY_DEPTH : random ? AlcContours.BY_RANDOM : AlcContours.BY_LEVEL;
+        int index = Math.round(s.value(pre, "index", mid, 0, 0.5f, now));
+        GeneralPath heavy = new GeneralPath(GeneralPath.WIND_NON_ZERO);
+        int pieces = AlcContours.trace(g, m, used, by, index, s.seed, paths, index > 0 ? heavy : null);
+        float w = Math.max(0.25f, s.value(pre, "width", mid, 0, 0.5f, now));
+        x.width = w;
+        x.extraWidth = w * 2.2f;
+        x.path = heavy;
+        x.c = cols[0];
+        x.alpha = 255;
+        x.cost = pieces / 60 + 1;
+        return used;
+    }
+
     // ---------------------------------------------------------------- Grow
 
     /** a grow layer's glow or a cells layer's sparkle as last laid out: its shape, colour and strength; the
@@ -2998,7 +3143,8 @@ public class BrushLab extends AlcModule implements AlcConstants {
         GeneralPath path;
         Color c;
         int alpha, cost;
-        float width = Float.NaN;
+        /** the slots' line width, and the extra's own (NaN: filled) */
+        float width = Float.NaN, extraWidth = Float.NaN;
     }
 
     /**
@@ -3014,7 +3160,7 @@ public class BrushLab extends AlcModule implements AlcConstants {
         for (int k = 0; k < last; k++) {
             if (x != null && k == used) {
                 put(s, base + k, x.path != null ? x.path : new GeneralPath(), x.c != null ? x.c : cols[0],
-                        Math.round(x.alpha * alpha / 255f), null, gr);
+                        Math.round(x.alpha * alpha / 255f), null, gr, x.extraWidth);
                 continue;
             }
             if (x != null && !Float.isNaN(x.width) && k < used) {
@@ -3244,11 +3390,12 @@ public class BrushLab extends AlcModule implements AlcConstants {
             boolean tex = hasGrain(l);
             GeneralPath edge = null;
             Extra extra = null;
-            if ("grow".equals(l.type) || "cells".equals(l.type)) {
-                // from the loop: branches out of its outline, cells filling it
+            if ("grow".equals(l.type) || "cells".equals(l.type) || "contours".equals(l.type)) {
+                // from the loop: branches out of its outline, cells or contour lines filling it
                 extra = new Extra();
                 used = "grow".equals(l.type) ? growPaint(s, l, li, pre, s.xs, s.ys, s.n, gs, gst, paths, cols, extra, now)
-                        : cellsPaint(s, l, li, pre, region, s.xs, s.ys, s.n, gs, gst, paths, cols, extra, now);
+                        : "cells".equals(l.type) ? cellsPaint(s, l, li, pre, region, s.xs, s.ys, s.n, gs, gst, paths, cols, extra, now)
+                        : contoursPaint(s, l, li, pre, region, s.xs, s.ys, s.n, gs, gst, paths, cols, extra, now);
                 cost += extra.cost;
                 int alpha = Math.round(Math.max(0, Math.min(255, s.value(pre, "opacity", mid, 0, 0.5f, now))));
                 Grain gr = grain(s, l, pre, mid, now);

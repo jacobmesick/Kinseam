@@ -1770,6 +1770,21 @@ public final class AlcBrushLabWindow extends JDialog {
                 });
                 labelled("Cells as", asBox);
             }
+            if ("contours".equals(l.type)) {
+                final JComboBox fieldBox = new JComboBox(AlcContours.FIELDS);
+                fieldBox.setSelectedItem(l.field);
+                fieldBox.setToolTipText("What the lines trace. lines: straight lines across the band, at Angle. rings: rings round the stroke's middle. "
+                        + "follow: lines that follow the stroke. ridge: a hill along the stroke (or in a loop) drawn like a survey map. "
+                        + "Moire lays a second, turned set on top");
+                fieldBox.addActionListener(new ActionListener() {
+
+                    public void actionPerformed(ActionEvent e) {
+                        l.field = (String) fieldBox.getSelectedItem();
+                        changed();
+                    }
+                });
+                labelled("Field", fieldBox);
+            }
             final String none = "(none)";
             List<String> ts = new ArrayList<String>();
             ts.add(none);
@@ -1847,6 +1862,9 @@ public final class AlcBrushLabWindow extends JDialog {
                 if ("cells".equals(l.type) && ("focus".equals(k) && !"voronoi".equals(l.pattern)
                         || "width".equals(k) && "fill".equals(l.cellStyle) || "angle".equals(k) && "voronoi".equals(l.pattern))) {
                     continue;   // Focus only for voronoi, Width only for lines, Angle only for tilings
+                }
+                if ("contours".equals(l.type) && "angle".equals(k) && !"lines".equals(l.field)) {
+                    continue;   // only straight lines have an angle
                 }
                 if ("depth".equals(k) && "flat".equals(l.shading)) {
                     continue;   // only for Metal and Glass
@@ -2215,7 +2233,8 @@ public final class AlcBrushLabWindow extends JDialog {
                 : "Colours".equals(label) ? layerPrefix + "alts" : "Shape".equals(label) ? layerPrefix + "shape"
                 : "Style".equals(label) ? layerPrefix + "style" : "Form".equals(label) ? layerPrefix + "form"
                 : "Toward".equals(label) ? layerPrefix + "toward"
-                : "Pattern".equals(label) ? layerPrefix + "pattern" : "Cells as".equals(label) ? layerPrefix + "cellstyle" : "Texture".equals(label) ? layerPrefix + "texture"
+                : "Pattern".equals(label) ? layerPrefix + "pattern" : "Cells as".equals(label) ? layerPrefix + "cellstyle"
+                : "Field".equals(label) ? layerPrefix + "field" : "Texture".equals(label) ? layerPrefix + "texture"
                 : "Nib".equals(label) ? layerPrefix + "nib" : "Pick".equals(label) ? layerPrefix + "pick"
                 : "Shading".equals(label) ? layerPrefix + "shading" : null;
         if (key != null) {

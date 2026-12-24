@@ -526,6 +526,28 @@ If one has the same name as a brush that comes with Kinseam, the built-in brush 
   **Tile Run** (Cairo tiles from your first colour to your second, swelling on the bass and glinting
   on the hats) and **String Lattice** (a lattice of strings that vibrate with the notes).
 
+- **Contours: lines traced over the stroke.** A **contours** layer draws fine lines over a band
+  **Band** pixels wide along the stroke (or, with Fill on, inside the loop). **Field** says what the
+  lines trace: *lines* (straight lines across the band, turned by **Angle**), *rings* (round the
+  stroke's middle), *follow* (lines that follow the stroke, like echoes of it) or *ridge* (a hill
+  along the stroke, or inside a loop, drawn like a survey map). **Spacing**: the space between the
+  lines; **Width**: how thick they are; **Rough**: rough ground under them; **Index**: every this
+  many lines a heavier one. **Moire** lays a second set of lines on top, turned and stretched this
+  much: where the two sets cross, big interference waves appear, and the smallest movement of the
+  top set sweeps them through the band. **Sway** (the bass turns the top set), **Snap** (a kick
+  stretches it) and **Drift** (it turns on its own) move it. For all fields: **Push** (a kick steps
+  the lines out: rings outward, follow and ridge lines away from the stroke), **Roll** (they roll
+  out steadily, faster when the music is loud) and **Swell** (the bass draws them in). The colour
+  rules: *along* changes colour along the stroke, *inward* from the stroke out, *across* and the
+  others line by line. The lines are whole joined lines in the SVG, undo with their stroke, and
+  Brush Cost lists a contours layer that moves (it is traced again every frame the music moves it)
+  and one with very many lines.
+
+  **Four contours examples**: **Interference** (fine lines with a turned set on top, sweeping with
+  the bass), **Ripple Rings** (draw round an area: rings that step outward on the kicks and
+  ripple), **Survey Map** (a ridge with index lines, rough ground and the bass swelling the hill)
+  and **Echo Lines** (lines following the stroke out, rolling away with the music).
+
   **Six flow examples** come with Brush Lab, each made only from the options above, so open
   one in the Lab to see how it's done, then make it yours:
   - **Ink in Water**: Canvas fluid. The pen stirs the water and the ink swirls in it, tapering,
@@ -588,7 +610,7 @@ If one has the same name as a brush that comes with Kinseam, the built-in brush 
   bring it in). A layer is a **ribbon**, **lines** (1-8 side by
   side), **dots**, or **stamps** (a star, circle, triangle, diamond, spark, or any SVG or PDF you
   added with *Add Shapes*, plus a **bar** and a **square** that make blocky swaths), or **grow**
-  (branches that grow out of the stroke, below), or **cells** (the stroke cut into cells, below). Each layer has
+  (branches that grow out of the stroke, below), **cells** (the stroke cut into cells, below) or **contours** (lines traced over the stroke, below). Each layer has
   a **Colour** rule: *Primary* (your colour), *Secondary* (your second colour), *across* (centre
   to edge, or the two in turn), *along* (start to end), *spectrum*, a *palette*, *tint*, or
   **Colour alternate 1** / **Colour alternate 2**: the layer's own two colours (the same two squares

@@ -87,6 +87,27 @@ Shatter Pane (voronoi, Burst, a loop fill), Cell Weave (voronoi mesh, Wobble), M
 (triangles, strings, Gap 0). The contours layer (Moire, Topography) is the next part of this
 family.
 
+## contours: what the artist sees, and the calls made building it
+
+A layer type **Contours** (AlcContours). **Field**: *lines*, *rings*, *follow*, *ridge*. Band,
+Spacing, Angle (lines only), Rough, Width, Index; Moire (the top set: turned Moire x 6 degrees and
+stretched Moire x 4%) with Sway, Snap and Drift; Push, Roll and Swell.
+
+- The field lives on a grid of cells Spacing/3 px (1.5 to 4 px, bigger past 120,000 points); its
+  lines are traced with marching squares every frame the music moves them, at most 60,000 pieces.
+  The pieces are joined into whole lines by the grid edge and line they cross (coordinates alone
+  broke the lines where they pass close to a grid corner), so the SVG holds a few long paths.
+- Follow and ridge lines are drawn only once they fit whole in the region: a line just born at the
+  stroke is a loop thinner than a cell, and one leaving at the edge is cut, and both traced as
+  dashes. A ridge's Rough fades to nothing at the edge so it leaves no specks there.
+- Push adds a step per kick and the lines ease there (a tenth of a second); Roll adds 1.5 lines a
+  second at full, slower when the music is quiet. The top set turns about the stroke's middle.
+- Each stroke is its own map: Topography's mountain ranges that merge strokes into one map are
+  not part of this layer (each contours stroke stands alone, which suits layering and undo).
+- Index lines are drawn 2.2 x Width, in the layer's first colour.
+- Examples: Interference (lines, Moire, Sway, Drift), Ripple Rings (a loop of rings, Push, Snap),
+  Survey Map (ridge, Index 5, Rough, Swell, Push), Echo Lines (follow, inward colours, Roll).
+
 ## Tests
 
 CellsCheck: each pattern fills a band (cells inside it, about Band wide, sizes about Size), gap
@@ -94,3 +115,9 @@ shrinks cells, Focus makes middle cells smaller, a plan is the same for a seed, 
 outward and returns, flip turns cells and returns, the recipe keys round-trip, the cap.
 cells_lab.sh in the app: a cells stroke makes cells in the SVG, undo takes them in one step, a
 Burst stroke moves on a kick and comes back, a loop fills with cells.
+ContoursCheck: lines fill the band at Spacing and Angle, follow lines sit at their distances, the
+phase moves them, Index, Moire's second set, loops, colours along, the caps, the same seed, the
+pieces joined into whole lines (also while rolling), no specks from a rough ridge, the recipe keys,
+the examples and Brush Cost. contours_lab.sh in the app: whole lines in the SVG, still without
+motion settings, one undo, Push moves them on the kicks, a loop fills with rings, Index lines are
+heavier.

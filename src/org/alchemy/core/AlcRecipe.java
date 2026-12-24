@@ -34,7 +34,7 @@ import java.util.Map;
 public final class AlcRecipe {
 
     public static final int MAX_LAYERS = 4, MAX_WIRES = 4;
-    public static final String[] TYPES = {"ribbon", "lines", "dots", "stamps", "shape", "grow", "cells"};
+    public static final String[] TYPES = {"ribbon", "lines", "dots", "stamps", "shape", "grow", "cells", "contours"};
     /** how a shape layer draws: filled, its outline, both, or the outline while drawing then filled */
     public static final String[] STYLES = {"fill", "outline", "both", "sketch"};
     /** A layer's shading on the graphics card (flat: as drawn; the processor and SVG are always flat) */
@@ -89,10 +89,10 @@ public final class AlcRecipe {
         r("width", 0.5f, 80, 10, "Width", "How wide the ribbon or each line is");
         r("count", 1, 8, 3, "Lines", "How many lines side by side");
         r("gap", 1, 40, 6, "Gap", "Space between the lines");
-        r("spacing", 2, 200, 14, "Spacing", "Space between marks along the stroke");
+        r("spacing", 2, 200, 14, "Spacing", "Space between marks along the stroke. Contours: space between the lines");
         r("size", 0.5f, 300, 6, "Size", "How big each mark is");
         r("stretch", 0.2f, 6, 1, "Stretch", "How long each mark is along the stroke, times its size (1: as long as wide)");
-        r("rough", 0, 100, 0, "Rough", "A ragged edge on each mark, different every time");
+        r("rough", 0, 100, 0, "Rough", "A ragged edge on each mark, different every time. Contours: how rough the ground under the lines is");
         r("scatter", 0, 300, 0, "Scatter", "Throws marks off the line, in pixels");
         r("spin", 0, 360, 0, "Spin", "Turns each mark by up to this many degrees");
         // Grow layers (AlcGrow): branches planned out of the stroke, then grown by the music
@@ -108,16 +108,24 @@ public final class AlcRecipe {
         r("still", 0, 100, 50, "Still", "Grow: how fast it keeps growing in silence, % of Speed. 0 waits for the music");
         r("glow", 0, 100, 0, "Glow", "Grow: on each kick a bright band runs out along the branches (sap, a pulse, a flash): how bright. 0 off");
         // Cells layers (AlcCells): the stroke's band, or the loop it closes, cut into cells that move with the music
-        r("band", 10, 500, 80, "Band", "Cells: how wide the band of cells along the stroke is, in pixels (a loop with Fill on fills the loop instead)");
+        r("band", 10, 500, 80, "Band", "Cells, Contours: how wide the band along the stroke is, in pixels (a loop with Fill on fills the loop instead)");
         r("seam", 0, 20, 2, "Gap", "Cells: the space between the cells, in pixels");
-        r("angle", 0, 180, 0, "Angle", "Cells: turns the tiling, in degrees");
+        r("angle", 0, 180, 0, "Angle", "Cells: turns the tiling. Contours, lines: turns the lines. In degrees");
         r("focus", 0, 100, 0, "Focus", "Cells, voronoi: smaller cells towards the middle");
         r("vary", 0, 100, 30, "Vary", "Cells: how much the cells' shades differ (solid colours)");
         r("burst", 0, 100, 0, "Burst", "Cells: a kick throws the cells out from the middle, spinning, and they spring back");
         r("back", 1, 100, 40, "Return", "Cells: how fast the cells spring back after a burst");
         r("flip", 0, 100, 0, "Flip", "Cells: a kick sends a wave along the stroke that turns cells over like cards: how many turn");
-        r("swell", 0, 100, 0, "Swell", "Cells: the bass swells the cells into the gaps");
+        r("swell", 0, 100, 0, "Swell", "Cells: the bass swells the cells into the gaps. Contours: the bass swells the field, drawing the lines in");
         r("sparkle", 0, 100, 0, "Sparkle", "Cells: the hi-hats make a few cells flash");
+        // Contours layers (AlcContours): lines traced from a field over the band or the loop
+        r("moire", 0, 100, 0, "Moire", "Contours: a second set of lines on top, turned and stretched this much: where the sets cross, big interference waves");
+        r("sway", 0, 100, 0, "Sway", "Contours, Moire: the bass turns the top set, so the waves sweep");
+        r("snap", 0, 100, 0, "Snap", "Contours, Moire: a kick stretches the top set, and it eases back");
+        r("drift", 0, 100, 0, "Drift", "Contours, Moire: the top set turns slowly on its own");
+        r("index", 0, 10, 0, "Index", "Contours: every this many lines a heavier one, like a survey map (0: none)");
+        r("push", 0, 100, 0, "Push", "Contours: a kick pushes the lines out a step (rings outward, follow and ridge lines away from the stroke)");
+        r("roll", 0, 100, 0, "Roll", "Contours: the lines roll out steadily, faster when the music is loud");
         r("wobble", 0, 100, 0, "Wobble", "Cells: the cells' corners sway with the music. Strings: how far the strings swing (the note picks the harmonic)");
         r("tint", 0, 100, 0, "Tint", "Where the colour sits between your first colour (0) and second colour (100)");
         r("gradstart", 0, 100, 0, "Gradient start", "Where the gradient starts along the stroke, in percent: before it the first colour "
@@ -235,6 +243,9 @@ public final class AlcRecipe {
         } else if ("cells".equals(type)) {
             return new String[]{"size", "band", "seam", "angle", "focus", "vary", "width", "burst", "back", "flip", "swell", "sparkle", "wobble",
                 "tint", "gradstart", "opacity", "movex", "movey", "grain", "strength", "grainx", "grainy", "depth", "travel"};
+        } else if ("contours".equals(type)) {
+            return new String[]{"band", "spacing", "angle", "rough", "width", "index", "moire", "sway", "snap", "drift", "push", "roll", "swell",
+                "tint", "gradstart", "opacity", "movex", "movey", "grain", "strength", "grainx", "grainy", "depth", "travel"};
         } else if ("stamps".equals(type)) {
             return new String[]{"spacing", "size", "stretch", "rough", "scatter", "spin", "tint", "gradstart", "opacity", "movex", "movey", "grain", "strength", "grainx", "grainy", "follow", "depth", "travel", "pulse", "reach"};
         }
@@ -278,6 +289,8 @@ public final class AlcRecipe {
         public String form = "roots", toward = "out";
         /** cells layers: the pattern (AlcCells.PATTERNS) and how the cells are drawn (AlcCells.STYLES) */
         public String pattern = "voronoi", cellStyle = "fill";
+        /** contours layers: the field the lines are traced from (AlcContours.FIELDS) */
+        public String field = "lines";
         final Map<String, Float> values = new LinkedHashMap<String, Float>();
 
         Layer(String type) {
@@ -294,6 +307,9 @@ public final class AlcRecipe {
             } else if ("cells".equals(this.type)) {
                 values.put("size", 30f);
                 values.put("width", 2f);
+            } else if ("contours".equals(this.type)) {
+                values.put("spacing", 8f);
+                values.put("width", 1f);
             }
         }
 
@@ -312,6 +328,7 @@ public final class AlcRecipe {
             l.toward = toward;
             l.pattern = pattern;
             l.cellStyle = cellStyle;
+            l.field = field;
             l.on = on;
             l.values.clear();
             l.values.putAll(values);
@@ -619,6 +636,9 @@ public final class AlcRecipe {
                 m.put(p + "pattern", l.pattern);
                 m.put(p + "cellstyle", l.cellStyle);
             }
+            if ("contours".equals(l.type)) {
+                m.put(p + "field", l.field);
+            }
             for (String k : keysFor(l.type)) {
                 m.put(p + k, num(get(p + k)));
             }
@@ -808,6 +828,11 @@ public final class AlcRecipe {
     /** a cells layer is on: the strokes are cut into cells */
     public static boolean celled(AlcRecipe r) {
         return hasLayer(r, "cells");
+    }
+
+    /** a contours layer is on: lines are traced over the strokes */
+    public static boolean contoured(AlcRecipe r) {
+        return hasLayer(r, "contours");
     }
 
     /** a layer of this type is on */
@@ -1137,6 +1162,7 @@ public final class AlcRecipe {
         l.toward = old.toward;
         l.pattern = old.pattern;
         l.cellStyle = old.cellStyle;
+        l.field = old.field;
         l.on = old.on;
         for (Map.Entry<String, Float> e : old.values.entrySet()) {
             if (indexOf(keysFor(type), e.getKey()) >= 0) {
@@ -1199,6 +1225,9 @@ public final class AlcRecipe {
             if ("cells".equals(l.type)) {
                 b.append(p).append("pattern = ").append(l.pattern).append('\n');
                 b.append(p).append("cellstyle = ").append(l.cellStyle).append('\n');
+            }
+            if ("contours".equals(l.type)) {
+                b.append(p).append("field = ").append(l.field).append('\n');
             }
             if ("dots".equals(l.type) && l.nib.length() > 0) {
                 b.append(p).append("nib = ").append(l.nib).append('\n');
@@ -1284,6 +1313,9 @@ public final class AlcRecipe {
         } else if (l >= 0 && l < r.layers.length && key.endsWith(".pattern")) {
             String f = value.trim().toLowerCase(Locale.ROOT);
             r.layers[l].pattern = indexOf(AlcCells.PATTERNS, f) >= 0 ? f : "voronoi";
+        } else if (l >= 0 && l < r.layers.length && key.endsWith(".field")) {
+            String f = value.trim().toLowerCase(Locale.ROOT);
+            r.layers[l].field = indexOf(AlcContours.FIELDS, f) >= 0 ? f : "lines";
         } else if (l >= 0 && l < r.layers.length && key.endsWith(".cellstyle")) {
             String f = value.trim().toLowerCase(Locale.ROOT);
             r.layers[l].cellStyle = indexOf(AlcCells.STYLES, f) >= 0 ? f : "fill";
