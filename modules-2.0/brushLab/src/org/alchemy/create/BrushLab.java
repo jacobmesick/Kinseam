@@ -63,7 +63,7 @@ public class BrushLab extends AlcModule implements AlcConstants {
         return sizeSlider;
     }
 
-    private static final String[] LENGTHS = {"jitter", "wave", "wavelength", "width", "gap", "spacing", "size", "scatter", "movex", "movey"};
+    private static final String[] LENGTHS = {"jitter", "wave", "wavelength", "width", "gap", "spacing", "size", "scatter", "movex", "movey", "length", "seek"};
 
     // ---- Settings
     private int sizePct = 100, reaction = 100;
@@ -170,6 +170,13 @@ public class BrushLab extends AlcModule implements AlcConstants {
         /** Wear: each shape wearing (null: the brush doesn't wear), and the stroke's age, 0 drawn .. 1 gone */
         AlcWear[] wear;
         double wearAge;
+        /** Grow, per layer (null: no grow layer): its planned branches, what they were planned from, its growth
+         *  clock and the clock where its plan is full grown (px), and the glow's head (px, NaN: none);
+         *  growDirty: it grew or glowed this frame and wants laying out */
+        List<AlcGrow.Branch>[] growPlan;
+        long[] growSig;
+        float[] growClock, growTotal, glowHead;
+        boolean growDirty;
         /** Pulse, per layer: its source map on the fluid's grid, and what it was made from */
         float[][] pulseMap;
         long[] pulseSig;
@@ -196,6 +203,17 @@ public class BrushLab extends AlcModule implements AlcConstants {
             shapes = new AlcShape[r.layers.length * slots * (fill == OFF ? 1 : 2)];
             if (AlcRecipe.wears(r)) {
                 wear = new AlcWear[shapes.length];
+            }
+            if (AlcRecipe.grows(r)) {
+                int k = r.layers.length;
+                @SuppressWarnings("unchecked")
+                List<AlcGrow.Branch>[] plans = new List[k];
+                growPlan = plans;
+                growSig = new long[k];
+                growClock = new float[k];
+                growTotal = new float[k];
+                glowHead = new float[k];
+                java.util.Arrays.fill(glowHead, Float.NaN);
             }
             if (AlcRecipe.ghosts(r)) {
                 ghostA = new AlcShape[shapes.length];
@@ -2315,6 +2333,7 @@ public class BrushLab extends AlcModule implements AlcConstants {
             }
         }
         stepHush((float) dt / 1000f);
+        stepGrow((float) dt / 1000f, now);
         updateWalls();
         for (Stroke s : live) {
             if (s.flowParams != null) {
@@ -2385,14 +2404,15 @@ public class BrushLab extends AlcModule implements AlcConstants {
             if (s.flow != null && s != drawing) {
                 moves |= s.flowDirty;   // moved on above (Canvas fluid strokes with the fluid)
             }
-            if (!moves || s == drawing) {
+            boolean grows = s.growDirty;   // Grow: it grew or glowed (even while it is being drawn)
+            if (!grows && (!moves || s == drawing)) {
                 continue;
             }
             if (held(s)) {
                 kept++;     // Hush: Hold - it holds still while the music is hushed
                 continue;
             }
-            if (!(s.flow != null && s.flowDirty) && !changed(s, now)) {
+            if (!grows && !(s.flow != null && s.flowDirty) && !changed(s, now)) {
                 kept++;     // nothing it shows changed: it keeps its shape
                 continue;
             }
@@ -2400,6 +2420,7 @@ public class BrushLab extends AlcModule implements AlcConstants {
                 continue;   // too much this frame: it keeps last frame's shape
             }
             s.flowDirty = false;
+            s.growDirty = false;
             todo.add(s);
             budget -= s.cost;
         }
@@ -2630,6 +2651,7 @@ public class BrushLab extends AlcModule implements AlcConstants {
             GradientPaint grad = null;
             boolean tex = hasGrain(l);
             GeneralPath edge = null;
+            GrowGlow glow = null;
             if ("shape".equals(l.type)) {
                 // the stroke's own outline, closed straight and filled (like the Shapes brush)
                 GeneralPath closed = path(px, py, n);
@@ -2693,6 +2715,10 @@ public class BrushLab extends AlcModule implements AlcConstants {
                             px[n - 1], py[n - 1], gs.get(gs.size() - 1));
                 }
                 cost += n * used / 8;
+            } else if ("grow".equals(l.type)) {
+                glow = new GrowGlow();
+                used = growPaint(s, l, li, pre, px0, py0, n, gs, gst, paths, cols, glow, now);
+                cost += glow.cost;
             } else {
                 float spacing = s.value(pre, "spacing", n / 2, 0, 0.5f, now);
                 float[] where = new float[MAX_MARKS * s.longest];
@@ -2758,12 +2784,214 @@ public class BrushLab extends AlcModule implements AlcConstants {
             grad = shift(grad, d);
             edgeGrad = shift(edgeGrad, d);
             int last = s.slots - 1;
+            if (glow != null && glow.path != null && d != null) {
+                glow.path.transform(AffineTransform.getTranslateInstance(d[0], d[1]));
+            }
             for (int k = 0; k < last; k++) {
+                if (glow != null && k == used) {
+                    // Grow: the glow, over the branches
+                    put(s, li * s.slots + k, glow.path, glow.c, Math.round(glow.alpha * alpha / 255f), null, gr);
+                    continue;
+                }
                 put(s, li * s.slots + k, k < used ? paths[k] : null, cols[k], alpha, grad, gr);
             }
             outline(s, li * s.slots + last, li, edge, l, gs, pre, n / 2, alpha, edgeGrad, gr, now);
         }
         return cost;
+    }
+
+    // ---------------------------------------------------------------- Grow
+
+    /** a grow layer's glow as last laid out: its band, colour and strength, and the layer's cost */
+    private static final class GrowGlow {
+
+        GeneralPath path;
+        Color c;
+        int alpha, cost;
+    }
+
+    /** the glow's band, px of growth clock, and how fast its head runs out (at least, px a second) */
+    private static final float GLOW_BAND = 40, GLOW_SPEED = 600;
+    /** most points of other strokes a Threads plan senses */
+    private static final int SEEK_POINTS = 4000;
+    private int growKick = Integer.MIN_VALUE;
+
+    /** a frame: each grow stroke's clock runs on with the music; a kick sends a glow out along it */
+    private void stepGrow(float dt, long now) {
+        int k = audio.getKickCount();
+        boolean kick = growKick != Integer.MIN_VALUE && k != growKick;
+        growKick = k;
+        float level = Math.min(1, audio.getLevel() * 2.5f), bass = Math.min(1, audio.getBass());
+        for (Stroke s : live) {
+            if (s.growPlan == null || held(s)) {
+                continue;   // no grow layer, or Hush's Hold: it holds still
+            }
+            AlcRecipe r = s.recipe;
+            for (int li = 0; li < r.layers.length; li++) {
+                AlcRecipe.Layer l = r.layers[li];
+                if (!l.on || !"grow".equals(l.type)) {
+                    continue;
+                }
+                String pre = "L" + (li + 1) + ".";
+                float total = s.growTotal[li];
+                float speed = s.value(pre, "speed", s.n / 2, 0, 0.5f, now);
+                if (speed > 0 && s.growClock[li] < total) {
+                    float still = s.value(pre, "still", s.n / 2, 0, 0.5f, now) / 100f;
+                    float spurts = s.value(pre, "spurts", s.n / 2, 0, 0.5f, now) / 100f;
+                    float rate = speed * (still + (1 - still) * level) + speed * spurts * 3 * bass;
+                    if (rate > 0) {
+                        s.growClock[li] = Math.min(total, s.growClock[li] + rate * dt);
+                        s.growDirty = true;
+                    }
+                }
+                float glow = s.value(pre, "glow", s.n / 2, 0, 0.5f, now);
+                if (kick && glow > 0 && s.growPlan[li] != null) {
+                    s.glowHead[li] = 0;
+                    s.growDirty = true;
+                } else if (!Float.isNaN(s.glowHead[li])) {
+                    s.glowHead[li] += dt * Math.max(GLOW_SPEED, speed * 2);
+                    if (s.glowHead[li] > total + GLOW_BAND) {
+                        s.glowHead[li] = Float.NaN;
+                    }
+                    s.growDirty = true;
+                }
+            }
+        }
+    }
+
+    /** the other Brush Lab strokes' points on the canvas, for Threads to seek (at most SEEK_POINTS) */
+    private float[][] seekTargets(Stroke me) {
+        IdentityHashMap<AlcShape, Boolean> on = AlcStrokeRecorder.onCanvas();
+        int count = 0;
+        List<Stroke> others = new ArrayList<Stroke>();
+        for (Stroke o : live) {
+            AlcShape f = o.first();
+            if (o != me && o.n > 0 && f != null && on.containsKey(f)) {
+                others.add(o);
+                count += o.n;
+            }
+        }
+        int stride = Math.max(1, (count + SEEK_POINTS - 1) / SEEK_POINTS);
+        float[] xs = new float[count / stride + others.size()], ys = new float[xs.length];
+        int m = 0;
+        for (Stroke o : others) {
+            for (int i = 0; i < o.n && m < xs.length; i += stride) {
+                xs[m] = o.xs[i];
+                ys[m] = o.ys[i];
+                m++;
+            }
+        }
+        return new float[][]{java.util.Arrays.copyOf(xs, m), java.util.Arrays.copyOf(ys, m)};
+    }
+
+    /**
+     * Grow: plan the layer's branches (again only when what they grow from changed), then lay out as
+     * much of them as the growth clock has grown, in the layer's colours; the glow into g. Its slots used.
+     */
+    private int growPaint(Stroke s, AlcRecipe.Layer l, int li, String pre, float[] px, float[] py, int n, List<Color> gs, float gst,
+            GeneralPath[] paths, Color[] cols, GrowGlow g, long now) {
+        int mid = n / 2;
+        AlcGrow.Params p = new AlcGrow.Params();
+        p.form = l.form;
+        p.toward = l.toward;
+        p.seeds = s.value(pre, "seeds", mid, 0, 0.5f, now);
+        p.length = s.value(pre, "length", mid, 0, 0.5f, now);
+        p.branches = Math.round(s.value(pre, "branches", mid, 0, 0.5f, now));
+        p.spread = s.value(pre, "spread", mid, 0, 0.5f, now);
+        p.wander = s.value(pre, "wander", mid, 0, 0.5f, now);
+        p.width = s.value(pre, "width", mid, 0, 0.5f, now);
+        p.seek = "threads".equals(l.form) ? s.value(pre, "seek", mid, 0, 0.5f, now) : 0;
+        p.seed = s.seed * 31 + li;
+        long sig = n;
+        for (float v : new float[]{p.seeds, p.length, p.branches, p.spread, p.wander, p.width, p.seek}) {
+            sig = sig * 1000003L + Float.floatToIntBits(v);
+        }
+        sig = sig * 31 + l.form.hashCode() * 17 + l.toward.hashCode() + (s == drawing ? 1 : 0);
+        List<AlcGrow.Branch> plan = s.growPlan[li];
+        if (plan == null || s.growSig[li] != sig) {
+            if (p.seek > 0) {
+                float[][] t = seekTargets(s);
+                p.targetX = t[0];
+                p.targetY = t[1];
+                p.targets = t[0].length;
+            }
+            plan = AlcGrow.plan(px, py, n, p);
+            s.growPlan[li] = plan;
+            s.growSig[li] = sig;
+            s.growTotal[li] = AlcGrow.total(plan);
+        }
+        float total = s.growTotal[li];
+        float speed = s.value(pre, "speed", mid, 0, 0.5f, now);
+        float clock = speed <= 0 ? Float.MAX_VALUE : s.growClock[li];
+        float fine = s.value(pre, "fine", mid, 0, 0.5f, now);
+        String c = l.colour;
+        boolean steps = !solid(c);
+        int last = s.slots - 1;
+        // slots: the branches' colours, then the glow's (the outline's slot, the last, stays free)
+        int used = steps ? Math.max(1, Math.min(s.steps, last - 1)) : 1;
+        boolean byClock = "along".equals(c) || "inward".equals(c) || "spectrum".equals(c);
+        boolean alternate = "across".equals(c);
+        boolean tint = "tint".equals(c), random = "random".equals(c);
+        for (int k = 0; k < used; k++) {
+            paths[k] = new GeneralPath(GeneralPath.WIND_NON_ZERO);
+            cols[k] = !steps ? colour(s, l, gs, 0, 1)
+                    : alternate ? AlcLab.gradient(gs, k % 2)
+                    : tint ? AlcLab.gradient(gs, k / (float) Math.max(1, used - 1))
+                    : byClock ? AlcLab.gradient(gs, AlcLab.hold(k / (float) Math.max(1, used - 1), gst))
+                    : colour(s, l, gs, k, used);
+        }
+        int segs = 0;
+        for (int j = 0; j < plan.size(); j++) {
+            AlcGrow.Branch b = plan.get(j);
+            float grown = AlcGrow.grown(b, clock);
+            if (grown <= 0) {
+                continue;
+            }
+            segs += (int) Math.ceil(grown / AlcGrow.STEP);
+            if (byClock && used > 1 && total > 0) {
+                // from the stroke out: each stretch of the branch the colour of where it is on the clock
+                for (int k = 0; k < used; k++) {
+                    float c0 = total * k / used - b.start, c1 = total * (k + 1) / used - b.start + (k < used - 1 ? 1 : 0);
+                    if (c1 > 0 && c0 < grown) {
+                        AlcGrow.band(b, Math.max(0, c0), Math.min(grown, c1), fine, 1, paths[k]);
+                    }
+                }
+                if (b.node && grown >= b.len - 0.01f) {
+                    GeneralPath dot = new GeneralPath();
+                    AlcGrow.outline(b, Float.MAX_VALUE, fine, dot);
+                    paths[Math.min(used - 1, (int) ((b.start + b.len) / total * used))].append(dot, false);
+                }
+                continue;
+            }
+            int slot = 0;
+            if (steps && used > 1) {
+                slot = alternate ? j % 2
+                        : tint ? AlcLab.tintSlot(s.value(pre, "tint", mid, j, 0.5f, now), used)
+                        : random ? Math.min(used - 1, (int) (b.shade * used))
+                        : AlcRecipe.isPalette(c) ? paletteSlot(s, l, j, used)
+                        : Math.min(used - 1, b.depth);
+            }
+            AlcGrow.outline(b, clock, fine, paths[slot]);
+        }
+        g.cost = segs / 6 + plan.size() / 50 + 1;
+        // the glow: a bright band of the growth clock, running out from the stroke after a kick
+        float head = s.glowHead[li];
+        float glow = s.value(pre, "glow", mid, 0, 0.5f, now);
+        if (!Float.isNaN(head) && glow > 0) {
+            GeneralPath gp = new GeneralPath(GeneralPath.WIND_NON_ZERO);
+            boolean any = false;
+            for (AlcGrow.Branch b : plan) {
+                float grown = AlcGrow.grown(b, clock);
+                any |= grown > 0 && AlcGrow.band(b, head - GLOW_BAND - b.start, Math.min(grown, head - b.start), fine, 1.6f, gp);
+            }
+            if (any) {
+                Color base = cols[0];
+                g.path = gp;
+                g.c = new Color((base.getRed() + 255 * 2) / 3, (base.getGreen() + 255 * 2) / 3, (base.getBlue() + 255 * 2) / 3);
+                g.alpha = Math.round(255 * Math.min(1, glow / 100f));
+            }
+        }
+        return used;
     }
 
     /**

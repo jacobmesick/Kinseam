@@ -34,7 +34,7 @@ import java.util.Map;
 public final class AlcRecipe {
 
     public static final int MAX_LAYERS = 4, MAX_WIRES = 4;
-    public static final String[] TYPES = {"ribbon", "lines", "dots", "stamps", "shape"};
+    public static final String[] TYPES = {"ribbon", "lines", "dots", "stamps", "shape", "grow"};
     /** how a shape layer draws: filled, its outline, both, or the outline while drawing then filled */
     public static final String[] STYLES = {"fill", "outline", "both", "sketch"};
     /** A layer's shading on the graphics card (flat: as drawn; the processor and SVG are always flat) */
@@ -95,6 +95,18 @@ public final class AlcRecipe {
         r("rough", 0, 100, 0, "Rough", "A ragged edge on each mark, different every time");
         r("scatter", 0, 300, 0, "Scatter", "Throws marks off the line, in pixels");
         r("spin", 0, 360, 0, "Spin", "Turns each mark by up to this many degrees");
+        // Grow layers (AlcGrow): branches planned out of the stroke, then grown by the music
+        r("seeds", 1, 20, 4, "Seeds", "Grow: how many branches start from the stroke, per 100 px of it");
+        r("length", 10, 400, 120, "Length", "Grow: how far the longest branch goes, in pixels");
+        r("branches", 0, 4, 2, "Branches", "Grow: levels of branching. 0: no side branches; each level costs more");
+        r("spread", 5, 90, 40, "Spread", "Grow: the angle side branches leave at, in degrees");
+        r("wander", 0, 100, 30, "Wander", "Grow: how much a branch meanders. Cracks: how jagged the seam is");
+        r("fine", 0, 100, 85, "Tips", "Grow: how fine the branches get towards their tips. 0 keeps the width, 100 ends in a point");
+        r("seek", 0, 400, 0, "Seek", "Grow, Threads: how far a tip senses another stroke, in pixels; it bends to it and joins it with a node. 0: off");
+        r("speed", 0, 2000, 300, "Speed", "Grow: how fast it grows, in pixels a second. 0: it appears all at once");
+        r("spurts", 0, 100, 40, "Spurts", "Grow: how much faster it grows with the bass");
+        r("still", 0, 100, 50, "Still", "Grow: how fast it keeps growing in silence, % of Speed. 0 waits for the music");
+        r("glow", 0, 100, 0, "Glow", "Grow: on each kick a bright band runs out along the branches (sap, a pulse, a flash): how bright. 0 off");
         r("tint", 0, 100, 0, "Tint", "Where the colour sits between your first colour (0) and second colour (100)");
         r("gradstart", 0, 100, 0, "Gradient start", "Where the gradient starts along the stroke, in percent: before it the first colour "
                 + "holds, after it the colour blends to the last by the end. Wire it Live and the blend sweeps with the music");
@@ -205,6 +217,9 @@ public final class AlcRecipe {
             return new String[]{"count", "gap", "width", "tint", "gradstart", "opacity", "movex", "movey", "grain", "strength", "grainx", "grainy", "follow", "depth", "travel", "pulse", "reach"};
         } else if ("dots".equals(type)) {
             return new String[]{"spacing", "size", "stretch", "rough", "scatter", "tint", "gradstart", "opacity", "movex", "movey", "grain", "strength", "grainx", "grainy", "follow", "depth", "travel", "pulse", "reach"};
+        } else if ("grow".equals(type)) {
+            return new String[]{"seeds", "length", "branches", "spread", "wander", "width", "fine", "seek", "speed", "spurts", "still", "glow",
+                "tint", "gradstart", "opacity", "movex", "movey", "grain", "strength", "grainx", "grainy", "depth", "travel"};
         } else if ("stamps".equals(type)) {
             return new String[]{"spacing", "size", "stretch", "rough", "scatter", "spin", "tint", "gradstart", "opacity", "movex", "movey", "grain", "strength", "grainx", "grainy", "follow", "depth", "travel", "pulse", "reach"};
         }
@@ -244,6 +259,8 @@ public final class AlcRecipe {
         public String shading = "flat";
         /** dots: the drawn nib (AlcNib text, up to five shapes; "" = round dots) and how the dots pick its shapes */
         public String nib = "", pick = "order";
+        /** grow layers: the planning rule (AlcGrow.FORMS) and which way the branches head (AlcGrow.TOWARDS) */
+        public String form = "roots", toward = "out";
         final Map<String, Float> values = new LinkedHashMap<String, Float>();
 
         Layer(String type) {
@@ -254,6 +271,8 @@ public final class AlcRecipe {
                 values.put("spacing", 24f);
                 values.put("size", 12f);
             } else if ("shape".equals(this.type)) {
+                values.put("width", 3f);
+            } else if ("grow".equals(this.type)) {
                 values.put("width", 3f);
             }
         }
@@ -269,6 +288,8 @@ public final class AlcRecipe {
             l.shading = shading;
             l.nib = nib;
             l.pick = pick;
+            l.form = form;
+            l.toward = toward;
             l.on = on;
             l.values.clear();
             l.values.putAll(values);
@@ -568,6 +589,10 @@ public final class AlcRecipe {
             m.put(p + "on", l.on ? "on" : "off");
             m.put(p + "nib", l.nib);
             m.put(p + "pick", l.pick);
+            if ("grow".equals(l.type)) {
+                m.put(p + "form", l.form);
+                m.put(p + "toward", l.toward);
+            }
             for (String k : keysFor(l.type)) {
                 m.put(p + k, num(get(p + k)));
             }
@@ -747,6 +772,16 @@ public final class AlcRecipe {
         } else {
             lifeHold = "on".equals(v) || "true".equals(v) || "1".equals(v);
         }
+    }
+
+    /** a grow layer is on: branches are planned out of the strokes and grown */
+    public static boolean grows(AlcRecipe r) {
+        for (Layer l : r.layers) {
+            if (l.on && "grow".equals(l.type)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** Wear is on: the strokes crumble and fade away over Wear life bars */
@@ -1062,6 +1097,8 @@ public final class AlcRecipe {
         l.shading = old.shading;
         l.nib = old.nib;
         l.pick = old.pick;
+        l.form = old.form;
+        l.toward = old.toward;
         l.on = old.on;
         for (Map.Entry<String, Float> e : old.values.entrySet()) {
             if (indexOf(keysFor(type), e.getKey()) >= 0) {
@@ -1116,6 +1153,10 @@ public final class AlcRecipe {
             }
             if ("shape".equals(l.type)) {
                 b.append(p).append("style = ").append(l.style).append('\n');
+            }
+            if ("grow".equals(l.type)) {
+                b.append(p).append("form = ").append(l.form).append('\n');
+                b.append(p).append("toward = ").append(l.toward).append('\n');
             }
             if ("dots".equals(l.type) && l.nib.length() > 0) {
                 b.append(p).append("nib = ").append(l.nib).append('\n');
@@ -1198,6 +1239,12 @@ public final class AlcRecipe {
         } else if (l >= 0 && l < r.layers.length && key.endsWith(".nib")) {
             String t = value.trim();
             r.layers[l].nib = AlcNib.valid(t) ? t : "";
+        } else if (l >= 0 && l < r.layers.length && key.endsWith(".form")) {
+            String f = value.trim().toLowerCase(Locale.ROOT);
+            r.layers[l].form = indexOf(AlcGrow.FORMS, f) >= 0 ? f : "roots";
+        } else if (l >= 0 && l < r.layers.length && key.endsWith(".toward")) {
+            String t = value.trim().toLowerCase(Locale.ROOT);
+            r.layers[l].toward = indexOf(AlcGrow.TOWARDS, t) >= 0 ? t : "out";
         } else if (l >= 0 && l < r.layers.length && key.endsWith(".pick")) {
             String pk = value.trim().toLowerCase(Locale.ROOT);
             r.layers[l].pick = indexOf(AlcNib.PICKS, pk) >= 0 ? pk : "order";

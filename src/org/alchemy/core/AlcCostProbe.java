@@ -346,6 +346,28 @@ final class AlcCostProbe {
                 + "or Wear crumble lower (fewer, smaller bites)", 0, true);
     }
 
+    /** Grow: each grow layer is laid out again every frame while it grows, and on every kick with Glow (empty: none) */
+    static List<Part> growCauses(AlcRecipe r) {
+        List<Part> out = new ArrayList<Part>();
+        for (int i = 0; i < r.layers.length; i++) {
+            AlcRecipe.Layer l = r.layers[i];
+            if (!l.on || !"grow".equals(l.type)) {
+                continue;
+            }
+            String pre = "L" + (i + 1) + ".";
+            float speed = r.get(pre + "speed"), glow = r.get(pre + "glow");
+            float reach = r.get(pre + "length") * (1 + 0.5f * Math.round(r.get(pre + "branches")));
+            String grows = speed <= 0 ? "it appears at once" : "it grows for about " + Math.max(1, Math.round(reach / speed)) + " s at Speed";
+            boolean heavy = r.get(pre + "seeds") * Math.pow(2.5, Math.round(r.get(pre + "branches"))) > 200;
+            out.add(new Part("Grow (Layer " + (i + 1) + ", " + l.form + "): " + grows + ", laid out again every frame while it grows"
+                    + (glow > 0 ? "; Glow runs out along it on every kick, so it never settles" : "")
+                    + (heavy ? "; many Seeds with deep Branches make thousands of branches (at most " + AlcGrow.CAP + " a stroke)" : ""),
+                    heavy ? "fewer Seeds or Branches" : glow > 0 ? "Glow 0 on a brush that needn't flash" : "Speed 0 if it needn't grow",
+                    0, glow > 0 || speed > 0));
+        }
+        return out;
+    }
+
     /** Keep past KEEP_HEAVY: more of this brush's strokes stay on the canvas at once (null: not worth a line) */
     static Part keepCause(AlcRecipe r, boolean moving) {
         int k = AlcRecipe.keepCount(r.get("life.keep"));
@@ -531,6 +553,12 @@ final class AlcCostProbe {
         if (wr != null) {
             all.causes.add(wr);
         }
+        for (int i = 0; i < r.layers.length; i++) {
+            if (r.layers[i].on && "grow".equals(r.layers[i].type) && r.get("L" + (i + 1) + ".glow") > 0) {
+                all.settle = Float.POSITIVE_INFINITY;   // Glow: on every kick
+            }
+        }
+        all.causes.addAll(growCauses(r));
         Part keep = keepCause(r, all.never());
         if (keep != null) {
             all.causes.add(keep);

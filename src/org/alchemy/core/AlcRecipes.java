@@ -108,6 +108,40 @@ public final class AlcRecipes {
         BUILT_IN.put("Solid Shape", "name = Solid Shape\npath.smooth = 20\n"
                 + "layer = shape\nL1.style = fill\n"
                 + "pins = path.smooth, L1.opacity\n");
+        // Grow: made only from grow layers and the other Lab options, one for each Form
+        // frost on glass: short needle pairs on the lattice, cold from the stroke out, a glint on the kicks
+        BUILT_IN.put("Hoarfrost", "name = Hoarfrost\npath.smooth = 30\n"
+                + "layer = grow\nL1.form = needles\nL1.colour = along\nL1.seeds = 6\nL1.length = 60\nL1.branches = 2\nL1.spread = 60\n"
+                + "L1.wander = 10\nL1.width = 2\nL1.fine = 90\nL1.speed = 120\nL1.spurts = 40\nL1.still = 30\nL1.glow = 40\nL1.opacity = 230\n"
+                + "pins = L1.length, L1.seeds, L1.glow\n");
+        // roots under a stem: they feel their way down on the bass, sap running out on the kicks
+        BUILT_IN.put("Root System", "name = Root System\npath.smooth = 50\n"
+                + "layer = grow\nL1.form = roots\nL1.toward = down\nL1.colour = along\nL1.seeds = 3\nL1.length = 220\nL1.branches = 3\n"
+                + "L1.spread = 45\nL1.wander = 35\nL1.width = 6\nL1.fine = 90\nL1.speed = 60\nL1.spurts = 60\nL1.still = 40\nL1.glow = 30\n"
+                + "layer = ribbon\nL2.width = 8\nL2.colour = mine\n"
+                + "pins = L1.length, L1.branches, L1.speed\n");
+        // fine threads that find the other strokes and knit them together
+        BUILT_IN.put("Mycelium Net", "name = Mycelium Net\npath.smooth = 40\n"
+                + "layer = grow\nL1.form = threads\nL1.colour = along\nL1.seeds = 5\nL1.length = 160\nL1.branches = 3\nL1.wander = 50\n"
+                + "L1.width = 1.2\nL1.seek = 150\nL1.speed = 90\nL1.spurts = 30\nL1.still = 50\nL1.opacity = 210\n"
+                + "pins = L1.seek, L1.length, L1.seeds\n");
+        // lightning: all at once, a flash on every kick, and gone again in a bar (only the last three stay)
+        BUILT_IN.put("Strike", "name = Strike\nlife.keep = 3\nlife.dissolve = 400\nlife.wear = 1\nlife.crumble = 20\n"
+                + "layer = grow\nL1.form = bolts\nL1.toward = down\nL1.colour = mine\nL1.seeds = 1\nL1.length = 300\nL1.branches = 3\n"
+                + "L1.wander = 70\nL1.width = 3\nL1.fine = 70\nL1.speed = 0\nL1.glow = 80\n"
+                + "pins = L1.length, L1.wander, L1.branches\n");
+        // a circuit board: traces with pads off a bus of two lines, pulses running out on the kicks
+        BUILT_IN.put("Circuit", "name = Circuit\n"
+                + "layer = lines\nL1.count = 2\nL1.gap = 6\nL1.width = 1.5\nL1.colour = second\n"
+                + "layer = grow\nL2.form = traces\nL2.colour = mine\nL2.seeds = 4\nL2.length = 160\nL2.branches = 2\nL2.spread = 90\n"
+                + "L2.wander = 40\nL2.width = 2\nL2.fine = 0\nL2.speed = 200\nL2.glow = 60\n"
+                + "pins = L2.seeds, L2.length, L2.glow\n");
+        // kintsugi: a gold seam cracks through a band of glaze, and shines on the kicks
+        BUILT_IN.put("Gold Seam", "name = Gold Seam\npath.smooth = 40\npath.taper = 30\n"
+                + "layer = ribbon\nL1.width = 46\nL1.colour = second\n"
+                + "layer = grow\nL2.form = cracks\nL2.colour = alt1\nL2.alts = #e8b84a,#fff1b0\nL2.seeds = 3\nL2.branches = 1\n"
+                + "L2.wander = 60\nL2.width = 3\nL2.fine = 60\nL2.speed = 400\nL2.glow = 50\n"
+                + "pins = L2.width, L2.wander, L2.glow\n");
         // Flow (Fluid Flow part 4): made only from Lab options, each showing one way to flow
         // ink dropped in water: the pen stirs one fluid shared by the canvas; a taper and a gradient along
         BUILT_IN.put("Ink in Water", "name = Ink in Water\npath.smooth = 30\npath.taper = 60\n"

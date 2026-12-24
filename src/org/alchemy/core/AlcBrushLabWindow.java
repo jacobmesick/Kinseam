@@ -1716,6 +1716,33 @@ public final class AlcBrushLabWindow extends JDialog {
                 });
                 labelled("Style", styleBox);
             }
+            if ("grow".equals(l.type)) {
+                final JComboBox formBox = new JComboBox(AlcGrow.FORMS);
+                formBox.setSelectedItem(l.form);
+                formBox.setToolTipText("How the branches grow. needles: straight, on a 60-degree lattice, like frost. roots: they wander, "
+                        + "pulled towards Toward. threads: fine and branching; with Seek they find other strokes and join them. "
+                        + "bolts: jagged forks, like lightning. traces: runs at 0, 45 and 90 degrees with pads, like a circuit. "
+                        + "cracks: a jagged seam along the stroke with side cracks");
+                formBox.addActionListener(new ActionListener() {
+
+                    public void actionPerformed(ActionEvent e) {
+                        l.form = (String) formBox.getSelectedItem();
+                        changed();
+                    }
+                });
+                labelled("Form", formBox);
+                final JComboBox towardBox = new JComboBox(AlcGrow.TOWARDS);
+                towardBox.setSelectedItem(l.toward);
+                towardBox.setToolTipText("Which way the branches head: out from either side of the stroke, down, up, along it, or anywhere");
+                towardBox.addActionListener(new ActionListener() {
+
+                    public void actionPerformed(ActionEvent e) {
+                        l.toward = (String) towardBox.getSelectedItem();
+                        changed();
+                    }
+                });
+                labelled("Toward", towardBox);
+            }
             final String none = "(none)";
             List<String> ts = new ArrayList<String>();
             ts.add(none);
@@ -1787,6 +1814,9 @@ public final class AlcBrushLabWindow extends JDialog {
                 labelled("", new JLabel("<html><small>Shading shows with Draw with: Graphics card</small></html>"));
             }
             for (String k : AlcRecipe.keysFor(l.type)) {
+                if ("seek".equals(k) && !"threads".equals(l.form)) {
+                    continue;   // only Threads seek other strokes
+                }
                 if ("depth".equals(k) && "flat".equals(l.shading)) {
                     continue;   // only for Metal and Glass
                 }
@@ -2152,7 +2182,8 @@ public final class AlcBrushLabWindow extends JDialog {
         String key = "Fill".equals(label) ? "fill" : layerPrefix.length() == 0 ? null
                 : "Colour".equals(label) ? layerPrefix + "colour" : "Gradient".equals(label) ? layerPrefix + "gradient"
                 : "Colours".equals(label) ? layerPrefix + "alts" : "Shape".equals(label) ? layerPrefix + "shape"
-                : "Style".equals(label) ? layerPrefix + "style" : "Texture".equals(label) ? layerPrefix + "texture"
+                : "Style".equals(label) ? layerPrefix + "style" : "Form".equals(label) ? layerPrefix + "form"
+                : "Toward".equals(label) ? layerPrefix + "toward" : "Texture".equals(label) ? layerPrefix + "texture"
                 : "Nib".equals(label) ? layerPrefix + "nib" : "Pick".equals(label) ? layerPrefix + "pick"
                 : "Shading".equals(label) ? layerPrefix + "shading" : null;
         if (key != null) {

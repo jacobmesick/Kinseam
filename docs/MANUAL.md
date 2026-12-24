@@ -468,6 +468,38 @@ If one has the same name as a brush that comes with Kinseam, the built-in brush 
     step. A stroke that breathes only fades (Breathe reshapes it every move). Hush's Hold stops the
     clock. Brush Cost lists it: each stroke is cut 16 times on its way out.
 
+- **Grow: branches that grow out of the stroke.** A **grow** layer plans a tree of branches out of
+  the stroke and lets the music grow it. **Form** picks how they grow:
+  - *needles*: straight, tapering needles on a 60-degree lattice, in pairs, like frost on glass;
+  - *roots*: they wander and branch, pulled towards **Toward**, thick to fine;
+  - *threads*: fine, wandering and branching more, like mycelium. With **Seek** a tip that comes
+    within that many pixels of another Brush Lab stroke bends to it and joins it with a node, so
+    strokes knit together;
+  - *bolts*: jagged zigzags that fork, like lightning;
+  - *traces*: runs at 0, 45 and 90 degrees with doglegs and a pad at each end, like a circuit;
+  - *cracks*: a jagged seam along the stroke itself, with side cracks (Kintsugi with a gold colour).
+
+  **Toward**: out to either side of the stroke, down, up, along it, or anywhere. **Seeds**: how many
+  branches start, per 100 px of stroke. **Length**: how far the longest goes. **Branches**: levels of
+  side branches (each level costs more). **Spread**: the angle they leave at. **Wander**: how much
+  they meander (for cracks, how jagged the seam is). **Width** and **Tips** (how fine the tips get).
+  **Speed**: pixels a second it grows (0: it appears at once). **Spurts**: how much faster the bass
+  makes it grow. **Still**: how fast it keeps growing in silence, as a percent of Speed (0 waits for
+  the music). **Glow**: on each kick a bright band runs out along the branches, like sap or a pulse.
+  The colour rules work as on any layer; *along* and *spectrum* colour it from the stroke out to the
+  tips, *across* alternates branches, *random* and a palette give each branch its own. Every
+  setting can be wired; a Live wire on Length, Seeds or Spread regrows it the same way each time (a
+  stroke keeps its own seed). The branches belong to their stroke, so one Undo takes them all, and
+  they stay where you drew them when the stroke flows. The SVG has each colour's branches as one
+  clean filled path. Brush Cost lists each grow layer: it costs while it grows, and with Glow on
+  every kick. A stroke plans at most 2,000 branches.
+
+  **Six grow examples**, one for each Form: **Hoarfrost** (needles, cold from the stroke out, a glint
+  on the kicks), **Root System** (roots feeling their way down under a stem, sap on the kicks),
+  **Mycelium Net** (threads with Seek 150 that knit your strokes together), **Strike** (bolts all at
+  once, a flash on each kick, worn away in a bar with only the last three kept), **Circuit** (traces
+  with pads off a two-line bus) and **Gold Seam** (a gold crack through a broad band of glaze).
+
   **Six flow examples** come with Brush Lab, each made only from the options above, so open
   one in the Lab to see how it's done, then make it yours:
   - **Ink in Water**: Canvas fluid. The pen stirs the water and the ink swirls in it, tapering,
@@ -529,7 +561,8 @@ If one has the same name as a brush that comes with Kinseam, the built-in brush 
   variation can switch a layer on or off (keep a spare layer in the brush, and let *Up tempo*
   bring it in). A layer is a **ribbon**, **lines** (1-8 side by
   side), **dots**, or **stamps** (a star, circle, triangle, diamond, spark, or any SVG or PDF you
-  added with *Add Shapes*, plus a **bar** and a **square** that make blocky swaths). Each layer has
+  added with *Add Shapes*, plus a **bar** and a **square** that make blocky swaths), or **grow**
+  (branches that grow out of the stroke, below). Each layer has
   a **Colour** rule: *Primary* (your colour), *Secondary* (your second colour), *across* (centre
   to edge, or the two in turn), *along* (start to end), *spectrum*, a *palette*, *tint*, or
   **Colour alternate 1** / **Colour alternate 2**: the layer's own two colours (the same two squares
