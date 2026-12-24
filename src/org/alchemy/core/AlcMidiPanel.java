@@ -236,7 +236,7 @@ final class AlcMidiPanel extends JPanel {
     private void showDevices() {
         List<String> d = AlcMidi.get().getDeviceNames();
         devices.setText(d.isEmpty() ? "No MIDI controllers found" : "Controllers: " + join(d));
-        devices.setForeground(d.isEmpty() ? AlcTheme.bad() : AlcTheme.textDim());
+        devices.setForeground(d.isEmpty() ? AlcTheme.notice() : AlcTheme.textDim());
     }
 
     private static String join(List<String> l) {

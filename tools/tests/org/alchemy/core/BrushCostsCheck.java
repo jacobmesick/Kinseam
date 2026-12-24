@@ -35,7 +35,7 @@ public class BrushCostsCheck {
         need("Very heavy".equals(AlcBrushCosts.level(e)), "the level is kept: " + AlcBrushCosts.level(e));
         need(AlcBrushCosts.firstCause(e) != null && AlcBrushCosts.firstCause(e).contains("raise Spacing"), "with its biggest cause and fix");
         need(new File(dir, "Costs.properties").isFile(), "kept in Brushes/Costs.properties");
-        need(AlcBrushCosts.colour("Very heavy") == AlcTheme.CINNABAR && AlcBrushCosts.colour("Not measured") == null, "the dot's colours");
+        need(AlcBrushCosts.colour("Very heavy") == AlcTheme.EMBER && AlcBrushCosts.colour("Not measured") == null, "the dot's colours");
         // a score kept by an older version of the scoring is measured again
         java.util.Properties old = new java.util.Properties();
         old.load(new java.io.FileInputStream(new File(dir, "Costs.properties")));

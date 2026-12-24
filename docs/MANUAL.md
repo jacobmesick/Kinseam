@@ -257,7 +257,7 @@ The [README](../README.md#what-kinseam-adds-to-alchemy) describes every one, and
   brush you are on, and a search opens every folder to what it finds. A picture of its stroke fills the row
   from the left, behind its name; then the icon for its kind (line, shape, particles, growth,
   music; a Brush Lab brush shows the kind of mark its first layer makes), the number of presets
-  or variations it has and, on the right, its **weight mark**: a green circle for light, an amber diamond for medium, an orange triangle for heavy, a red square for very heavy (the shape says it without the colour),
+  or variations it has and, on the right, its **weight mark**: a green circle for light, an amber diamond for medium, a copper triangle for heavy, a bright orange square for very heavy (the shape says it without the colour; red is kept for LIVE, REC and things that cannot be undone),
   measured on your computer once you have drawn with it (hover a row to read it). A Brush Lab
   brush is measured on its own; an empty ring means you haven't drawn with it long enough yet.
   Each variation of a Brush Lab brush has its own small picture behind its name. **Find a brush...** searches

@@ -41,6 +41,8 @@ public final class AlcTheme {
     public static final Color JADE = new Color(0x6FB894);
     public static final Color SEAFOAM = new Color(0x8FC3C9);
     public static final Color CINNABAR = new Color(0xD0583F);
+    /** Kinseam: a hot orange for "heaviest" - warm, but not the red kept for live, recording and danger */
+    public static final Color EMBER = new Color(0xE8923A);
     /** The darkest surfaces: canvas surround, timeline wells */
     public static final Color WELL = new Color(0x111A16);
     public static final Color WELL_LIGHT = new Color(0x1A2620);
@@ -137,6 +139,12 @@ public final class AlcTheme {
         return CELADON ? GOLD : new Color(0xD08A00);
     }
 
+    /** Something to know about that is not wrong (no MIDI device yet): gold, never red */
+    public static Color notice() {
+        return warn();
+    }
+
+    /** Red: only for live, recording, destructive and real problems */
     public static Color bad() {
         return CELADON ? CINNABAR : new Color(0xC83020);
     }
