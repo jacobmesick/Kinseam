@@ -148,6 +148,11 @@ public class BrushLab extends AlcModule implements AlcConstants {
         /** Live wires on music: their decaying value now */
         final Map<AlcRecipe.Wire, Float> env = new IdentityHashMap<AlcRecipe.Wire, Float>();
         final AlcShape[] shapes;
+        /** a node brush at work on this stroke, and the stroke as it reads it (null: a list brush) */
+        final AlcGraphRun run;
+        final AlcGraphParts.Ink ink;
+        /** when its nodes last took in the music and the pen (ms; 0: never) */
+        long stepped;
         int cost;
         /** how long its layout takes (smoothed, ns) and when it was last laid out (ms): see AlcLabPace */
         long layoutNs, laidAt;
@@ -218,7 +223,30 @@ public class BrushLab extends AlcModule implements AlcConstants {
                 stops.add(AlcLab.stops(l.gradient, c1, c2));
             }
             // a fill keeps two sets: the outline's and the fill's
-            shapes = new AlcShape[r.layers.length * slots * (fill == OFF ? 1 : 2)];
+            shapes = new AlcShape[r.graph != null ? Math.max(1, r.graph.layers().size()) * AlcGraphRun.SLOTS
+                    : r.layers.length * slots * (fill == OFF ? 1 : 2)];
+            if (r.graph != null) {
+                ink = new AlcGraphParts.Ink();
+                ink.seed = seed;
+                ink.born = born;
+                ink.c1 = c1;
+                ink.c2 = c2;
+                ink.steps = steps;
+                ink.scale = scale;
+                ink.cx = canvas.getWidth() / 2f;
+                ink.cy = canvas.getHeight() / 2f;
+                if (canvas.swatch != null) {
+                    ink.strip = new ArrayList<Color>(canvas.swatch);
+                }
+                for (String src : AlcGraphRun.drawnSources(r.graph)) {
+                    ink.drawn.put(src, new float[64]);
+                }
+                shareInk();
+                run = new AlcGraphRun(r.graph, ink, AlcGraphPins.of(r.name));
+            } else {
+                ink = null;
+                run = null;
+            }
             if (AlcRecipe.wears(r)) {
                 wear = new AlcWear[shapes.length];
             }
@@ -275,6 +303,16 @@ public class BrushLab extends AlcModule implements AlcConstants {
             }
         }
 
+        /** the nodes read the stroke's own points */
+        private void shareInk() {
+            ink.xs = xs;
+            ink.ys = ys;
+            ink.ps = ps;
+            ink.sp = sp;
+            ink.tilt = tilt;
+            ink.ts = ts;
+        }
+
         /** its shapes, laid out off the Swing thread and waiting to go on the canvas (null: put at once) */
         List<Put> pending;
 
@@ -309,6 +347,12 @@ public class BrushLab extends AlcModule implements AlcConstants {
                 for (Map.Entry<AlcRecipe.Wire, float[]> e : inked.entrySet()) {
                     e.setValue(java.util.Arrays.copyOf(e.getValue(), m));
                 }
+                if (ink != null) {
+                    shareInk();
+                    for (Map.Entry<String, float[]> e : ink.drawn.entrySet()) {
+                        e.setValue(java.util.Arrays.copyOf(e.getValue(), m));
+                    }
+                }
             }
             float t = now - born;
             if (n > 0) {
@@ -327,7 +371,15 @@ public class BrushLab extends AlcModule implements AlcConstants {
                 // a hit random keeps the count it was drawn at (whole numbers stay exact in a float to 16M)
                 e.getValue()[n] = AlcLab.isHit(src) ? AlcLab.hits(src) : AlcLab.music(src, now);
             }
+            if (ink != null) {
+                for (Map.Entry<String, float[]> e : ink.drawn.entrySet()) {
+                    e.getValue()[n] = AlcLab.isHit(e.getKey()) ? heard.hits(e.getKey()) : heard.now(e.getKey());
+                }
+            }
             n++;
+            if (ink != null) {
+                ink.n = n;
+            }
         }
 
         /** A setting's home value (Size already in it for lengths) and its wires, looked up once a stroke */
@@ -532,6 +584,55 @@ public class BrushLab extends AlcModule implements AlcConstants {
                 && !AlcLab.isHit(s);
     }
 
+    /** the music for node brushes: each source worked out once a moment, however many strokes ask */
+    private static final class Heard implements AlcGraphParts.Music {
+
+        private final Map<String, Float> values = new HashMap<String, Float>();
+        private long at = Long.MIN_VALUE, waveAt = Long.MIN_VALUE, bandsAt = Long.MIN_VALUE;
+        private float[] wave, bands;
+
+        public float now(String source) {
+            long now = AlcTime.ms();
+            if (now != at) {
+                at = now;
+                values.clear();
+            }
+            Float f = values.get(source);
+            if (f == null) {
+                values.put(source, f = AlcLab.music(source, now));
+            }
+            return f;
+        }
+
+        public long hits(String source) {
+            return AlcLab.hits(source);
+        }
+
+        private static boolean silent() {
+            return !(AlcAudio.get().getLevel() > 0.02f);
+        }
+
+        public float[] wave() {
+            if (AlcTime.ms() != waveAt) {
+                waveAt = AlcTime.ms();
+                wave = silent() ? null : AlcAudio.get().getWaveform(null);
+            }
+            return wave;
+        }
+
+        public float[] bands() {
+            if (AlcTime.ms() != bandsAt) {
+                bandsAt = AlcTime.ms();
+                bands = silent() ? null : new float[Math.max(1, AlcAudio.get().getBandCount())];
+                for (int i = 0; bands != null && i < AlcAudio.get().getBandCount(); i++) {
+                    bands[i] = AlcAudio.get().getBand(i);
+                }
+            }
+            return bands;
+        }
+    }
+
+    private AlcGraphParts.Music heard = new Heard();
     private Stroke drawing;
     private final List<Stroke> live = new ArrayList<Stroke>();
     private final List<Stroke> parked = new ArrayList<Stroke>();
@@ -1450,11 +1551,19 @@ public class BrushLab extends AlcModule implements AlcConstants {
             return;
         }
         AlcRecipe r = withPins(AlcRecipes.forDrawing());
+        boolean nodes = r != null && r.graph != null;
         String f = r == null ? "" : r.fill;
-        if (f.equals(shownFill)) {
+        if ((nodes ? "nodes" : f).equals(shownFill)) {
             return;
         }
-        shownFill = f;
+        shownFill = nodes ? "nodes" : f;
+        syncFillSliders(nodes);
+        if (nodes) {
+            fillBox.setEnabled(false);
+            fillBox.getComboBox().setEnabled(false);
+            fillBox.setToolTipText(NODES_FILL);
+            return;
+        }
         syncingFill = true;
         try {
             int own = f.length() > 0 ? Math.max(0, AlcRecipe.indexOf(AlcRecipe.FILLS, f)) : -1;
@@ -1465,6 +1574,26 @@ public class BrushLab extends AlcModule implements AlcConstants {
                     + "or set it to (toolbar) there to choose here. " + FILL_TIP : FILL_TIP);
         } finally {
             syncingFill = false;
+        }
+    }
+
+    private static final String NODES_FILL = "Node brushes fill with the Shape and Points in an area nodes";
+    /** the fill settings' own tips, while a node brush has them switched off */
+    private final Map<javax.swing.JComponent, String> fillTips = new HashMap<javax.swing.JComponent, String>();
+
+    /** Fill angle, Rows, Gap and Outline are for list brushes: greyed out for one made of nodes */
+    private void syncFillSliders(boolean nodes) {
+        for (javax.swing.JComponent c : new javax.swing.JComponent[]{angleSlider, rowsSlider, gapSlider, outlineButton}) {
+            if (c == null || nodes == fillTips.containsKey(c)) {
+                continue;
+            }
+            c.setEnabled(!nodes);
+            if (nodes) {
+                fillTips.put(c, c.getToolTipText());
+                c.setToolTipText(NODES_FILL);
+            } else {
+                c.setToolTipText(fillTips.remove(c));
+            }
         }
     }
 
@@ -1497,7 +1626,7 @@ public class BrushLab extends AlcModule implements AlcConstants {
         if (r == null) {
             return;
         }
-        int fill = r.fill.length() > 0 ? Math.max(0, AlcRecipe.indexOf(AlcRecipe.FILLS, r.fill)) : fillMode;
+        int fill = r.graph != null ? OFF : r.fill.length() > 0 ? Math.max(0, AlcRecipe.indexOf(AlcRecipe.FILLS, r.fill)) : fillMode;
         Area tapped = null;
         if (fill == TAP) {
             tapped = tapRegion(e.getX(), e.getY());
@@ -2341,6 +2470,9 @@ public class BrushLab extends AlcModule implements AlcConstants {
 
     /** Whether something a stroke shows changed since it was last laid out: a Live wire moved, or a hit came */
     private boolean changed(Stroke s, long now) {
+        if (s.run != null) {
+            return s.run.changed();
+        }
         float[] was = s.shown;
         if (was == null) {
             return true;
@@ -2446,6 +2578,10 @@ public class BrushLab extends AlcModule implements AlcConstants {
                 continue;
             }
             boolean moves = false;
+            if (s.run != null) {
+                step(s, now);
+                moves = s.run.lives() || s.run.changed();   // (a pin or Reaction moves the ones that rest)
+            }
             for (AlcRecipe.Wire w : s.recipe.wires) {
                 if (w.live && !AlcLab.isPen(w.source)) {
                     moves |= !fluidOnly(w.target);
@@ -2648,7 +2784,63 @@ public class BrushLab extends AlcModule implements AlcConstants {
         }
     }
 
+    /** a node brush's frame: its nodes take in the music, the pen and the pins */
+    private void step(Stroke s, long now) {
+        s.run.advance(s.stepped == 0 ? 0 : now - s.stepped, heard, now, reaction);
+        s.stepped = now;
+    }
+
+    /** A node brush's shapes: each layer's pieces in its own places. A shape that stayed the same is left alone */
+    private void layoutGraph(Stroke s, long now) {
+        if (s.pending == null) {
+            step(s, now);   // under the pen (side by side with others, animate has done it)
+        }
+        int[] used = new int[s.shapes.length / AlcGraphRun.SLOTS];
+        boolean any = s.first() != null;
+        for (AlcGraphRun.Piece p : s.run.layout(now)) {
+            if (p.layer >= used.length || used[p.layer] >= AlcGraphRun.SLOTS) {
+                continue;
+            }
+            int idx = p.layer * AlcGraphRun.SLOTS + used[p.layer]++;
+            AlcShape a = s.shapes[idx];
+            any = true;
+            if (a == null || a.getPath() != p.path || a.getAlpha() != p.alpha || !p.colour.equals(a.getColor())) {
+                put(s, idx, p.path, p.colour, p.alpha, null, NO_GRAIN);
+            }
+        }
+        for (int i = 0; i < s.shapes.length; i++) {
+            AlcShape a = s.shapes[i];
+            if (a != null && i % AlcGraphRun.SLOTS >= used[i / AlcGraphRun.SLOTS] && a.getPath().getCurrentPoint() != null) {
+                put(s, i, null, null, 0, null, NO_GRAIN);
+            }
+        }
+        if (!any) {
+            // nothing to show yet: an empty shape keeps the stroke on the canvas until the music brings it out
+            put(s, 0, new GeneralPath(), s.c1, 255, null, NO_GRAIN);
+        }
+        s.cost = Math.max(1, s.run.cost());
+    }
+
+    /** A node brush's shape that wasn't there before goes in its own layer's place, whichever shapes came first */
+    private void place(Stroke s, int idx, AlcShape a) {
+        for (int i = idx + 1; i < s.shapes.length; i++) {
+            if (s.shapes[i] != null && canvas.addBeside(s.shapes[i], a, false)) {
+                return;
+            }
+        }
+        for (int i = idx - 1; i >= 0; i--) {
+            if (s.shapes[i] != null && canvas.addBeside(s.shapes[i], a, true)) {
+                return;
+            }
+        }
+        canvas.createShapes.add(a);
+    }
+
     private void layoutTimed(Stroke s, long now) {
+        if (s.run != null) {
+            layoutGraph(s, now);
+            return;
+        }
         int cost = 0;
         if (s.region == null || (s.fill == LOOP && s.edge)) {
             cost += layoutStroke(s, now);
@@ -4278,7 +4470,11 @@ public class BrushLab extends AlcModule implements AlcConstants {
             }
             s.shapes[idx] = new AlcShape(g, p.c, p.alpha, STYLE_FILL, 1);
             s.shapes[idx].setBlend(s.blend);
-            canvas.createShapes.add(s.shapes[idx]);
+            if (s.run != null) {
+                place(s, idx, s.shapes[idx]);
+            } else {
+                canvas.createShapes.add(s.shapes[idx]);
+            }
         } else {
             s.shapes[idx].setPath(g == null ? new GeneralPath() : g);
             if (g != null) {

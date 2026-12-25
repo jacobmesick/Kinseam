@@ -39,6 +39,15 @@ public class AlcSubSlider extends JPanel implements AlcConstants {
         label.setText(text);
     }
 
+    /** Kinseam: a slider that does nothing for this brush is greyed out and stays put under the mouse */
+    @Override
+    public void setEnabled(boolean on) {
+        super.setEnabled(on);
+        slider.setEnabled(on);
+        label.setEnabled(on);
+        repaint();
+    }
+
     /** Kinseam: the track's size (75 x 15 on the toolbar; the Dashboard draws pins larger) */
     public void setTrackSize(int w, int h) {
         slider.setTrack(w, h);

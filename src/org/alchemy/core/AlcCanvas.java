@@ -1115,6 +1115,32 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
         }
     }
 
+    /**
+     * Put a shape right under (or above) another one, in the same stroke: one being drawn, or one on the
+     * canvas already. False if that one isn't here.
+     */
+    public boolean addBeside(AlcShape near, AlcShape s, boolean above) {
+        int i = createShapes.indexOf(near);
+        if (i >= 0) {
+            createShapes.add(above ? i + 1 : i, s);
+            return true;
+        }
+        i = shapes.lastIndexOf(near);
+        if (i < 0) {
+            return false;
+        }
+        s.brush = near.brush;
+        s.costName = near.costName;
+        s.mirrorChecked = near.mirrorChecked;
+        s.setCarry(near.getCarry());
+        addWithShape(i, s);
+        if (above) {
+            shapes.set(i, near);
+            shapes.set(i + 1, s);
+        }
+        return true;
+    }
+
     /** Take out a shape that isn't part of the stroke being drawn, keeping stroke Undo in step */
     boolean removeOutsideStroke(AlcShape s) {
         int idx = -1;

@@ -113,6 +113,9 @@ public class AlcSliderCustom extends JComponent implements MouseListener, MouseM
     @Override
     public void paintComponent(Graphics g) {
         Graphics2D g2 = (Graphics2D) g;
+        if (!isEnabled()) {
+            g2.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, 0.35f));
+        }
         if (bgImage != null) {
             g2.drawImage(bgImage, 0, 0, null);
         } else {
@@ -231,11 +234,17 @@ public class AlcSliderCustom extends JComponent implements MouseListener, MouseM
     }
 
     public void mousePressed(MouseEvent e) {
+        if (!isEnabled()) {
+            return;
+        }
         mouseDown = true;
         this.requestFocus();
     }
 
     public void mouseReleased(MouseEvent e) {
+        if (!isEnabled()) {
+            return;
+        }
         moveSlider(e.getX());
         mouseDown = false;
         fireStateChanged();
@@ -269,6 +278,9 @@ public class AlcSliderCustom extends JComponent implements MouseListener, MouseM
     }
 
     public void mouseDragged(MouseEvent e) {
+        if (!isEnabled()) {
+            return;
+        }
         moveSlider(e.getX());
         fireStateChanged();
     }
@@ -280,6 +292,9 @@ public class AlcSliderCustom extends JComponent implements MouseListener, MouseM
     }
 
     public void keyPressed(KeyEvent e) {
+        if (!isEnabled()) {
+            return;
+        }
         switch (e.getKeyCode()) {
             case KeyEvent.VK_LEFT:
             case KeyEvent.VK_DOWN:
@@ -298,6 +313,9 @@ public class AlcSliderCustom extends JComponent implements MouseListener, MouseM
     }
 
     public void mouseWheelMoved(MouseWheelEvent e) {
+        if (!isEnabled()) {
+            return;
+        }
         int scrollAmount = Math.round(e.getUnitsToScroll() * step) * -1;
         this.setValue(trueValue + scrollAmount);
     }
