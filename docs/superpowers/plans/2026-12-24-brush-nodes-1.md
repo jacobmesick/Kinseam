@@ -10,7 +10,7 @@ strokes, pacing, Undo and export; for a graph brush only the step that turns poi
 new (`AlcGraphRun`). Everything about the graph except drawing the editor lives in window-free
 classes in `org.alchemy.core`, so the editor, the file reader and `brush_lab` share one set of rules.
 
-**Tech Stack:** Java 25 (ASCII sources), Swing, Java2D paths. No new libraries.
+**Tech Stack:** Core and modules compile as Java 8 and run on Java 25. Swing, Java2D paths. No new libraries.
 
 **Spec:** `docs/superpowers/specs/2026-12-24-brush-nodes-design.md` (stage 1 of "Building it").
 Look and behaviour: `docs/superpowers/specs/2026-12-24-brush-nodes-mockup.html`.
@@ -31,6 +31,8 @@ Look and behaviour: `docs/superpowers/specs/2026-12-24-brush-nodes-mockup.html`.
 
 **Commands** (`S` is the session scratchpad; run from the worktree):
 - Build: `./build.sh > $S/wbuild.log 2>&1; grep -i error -A3 $S/wbuild.log` (expected: no output)
+- Brush module, for live tests: `./build-module.sh modules-2.0/brushLab $S/run/modules`
+- A check that draws with the real Brush Lab starts with the line `// needs module: brushLab`.
 - Unit checks: `bash $S/wtchecks.sh ACheck BCheck` (expected: `ok   ACheck` for each)
 - Each check class follows `SetupCheckCheck.java`: `need(boolean, String)`, exit 1 on a failure.
 - Commit by path, with the session's trailers.

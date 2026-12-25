@@ -81,6 +81,9 @@ check() {   # $1: the check's .java file
         m=$(ls modules-2.0/*/src/org/alchemy/create/"$cls".java 2>/dev/null | head -1)
         [ -n "$m" ] && src=($(dirname "$m")/*.java)
     fi
+    # a core check that draws with a real brush says so on its first line: // needs module: brushLab
+    local needs=$(sed -n '1s/^\/\/ needs module: *//p' "$f")
+    [ -n "$needs" ] && src=($(find "modules-2.0/$needs/src" -name '*.java'))
     if ! javac -nowarn -cp dist/Kinseam.jar -d "$d" "${src[@]}" "$f" > "$d.log" 2>&1; then
         echo "FAIL compile $c"; tail -5 "$d.log"; return 1
     fi

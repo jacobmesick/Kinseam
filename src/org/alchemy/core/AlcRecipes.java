@@ -554,6 +554,14 @@ public final class AlcRecipes {
     /** a recipe for a private copy of the Brush Lab to draw (brush pictures), while it runs */
     static AlcRecipe sandboxRecipe;
 
+    /** checks: the seed a private copy's strokes take, so they draw the same every time (null: a new one each stroke) */
+    static Long sandboxSeed;
+
+    /** A new stroke's seed: everything it does by chance follows from it */
+    public static long strokeSeed() {
+        return sandboxSeed != null && AlcPreviewSandbox.current != null ? sandboxSeed : System.nanoTime();
+    }
+
     public static AlcRecipe forDrawing() {
         if (sandboxRecipe != null && AlcPreviewSandbox.current != null) {
             return sandboxRecipe.copy();

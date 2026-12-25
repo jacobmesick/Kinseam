@@ -92,7 +92,7 @@ public class BrushLab extends AlcModule implements AlcConstants {
     private final class Stroke {
 
         final AlcRecipe recipe;
-        final long seed = System.nanoTime(), born = AlcTime.ms();
+        final long seed = AlcRecipes.strokeSeed(), born = AlcTime.ms();
         final Color c1, c2;
         final float hue;
         final List<Color> palette;
@@ -204,7 +204,7 @@ public class BrushLab extends AlcModule implements AlcConstants {
             this.fill = fill;
             c1 = canvas.getColor();
             c2 = canvas.getSecondColor();
-            hue = (float) Math.random();
+            hue = new java.util.Random(seed).nextFloat();
             List<Color> pal = null;
             for (AlcRecipe.Layer l : r.layers) {
                 if (l.colour.startsWith("palette:")) {
