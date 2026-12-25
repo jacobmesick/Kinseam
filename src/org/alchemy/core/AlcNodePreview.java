@@ -200,7 +200,9 @@ class AlcNodePreview {
                 pieces(g, o.pieces);
                 paths(g, o.paths);
                 points(g, o.points);
-                marks(g, o.marks);
+                if (o.paths.length == 0) {   // (Grow makes both: its branches show it best)
+                    marks(g, o.marks);
+                }
             }
         } finally {
             g.dispose();
@@ -249,7 +251,12 @@ class AlcNodePreview {
             for (int i = 0; i < n; i++) {
                 m.draw(i, d);
             }
-            g.fill(d);
+            if (Float.isNaN(m.width())) {
+                g.fill(d);
+            } else {
+                g.setStroke(new java.awt.BasicStroke(m.width()));
+                g.draw(d);
+            }
             return;
         }
         for (int s = 0; s < 3; s++) {   // as a Layer puts them together

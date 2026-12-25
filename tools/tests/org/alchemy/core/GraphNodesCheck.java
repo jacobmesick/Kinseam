@@ -130,7 +130,11 @@ public class GraphNodesCheck {
             if (t.id.equals("pen")) {
                 continue;
             }
-            List<AlcGraphRun.Piece> l = draw(shows(t));
+            AlcGraphRun made = GraphRunCheck.run(shows(t), inked(90), new AlcGraphPins());
+            List<AlcGraphRun.Piece> l = GraphRunCheck.frame(made, music(), 100);
+            for (int k = 0; k < 10 && t.id.equals("particles"); k++) {   // nothing has been thrown yet
+                l = GraphRunCheck.frame(made, music(), 100);
+            }
             String w = wrong(shows(t), inked(90));
             boolean something = false;
             for (AlcGraphRun.Piece p : l) {

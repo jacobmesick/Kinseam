@@ -249,6 +249,13 @@ public class BrushLab extends AlcModule implements AlcConstants {
                     ink.drawn.put(src, new float[64]);
                 }
                 shareInk();
+                final Stroke me = this;
+                ink.others = new AlcGraphParts.Others() {
+
+                    public float[][] points() {
+                        return seekTargets(me);
+                    }
+                };
                 run = new AlcGraphRun(r.graph, ink, r.pinsNow());
                 given = new AlcGraphRun.Piece[shapes.length];
             } else {
@@ -2666,11 +2673,16 @@ public class BrushLab extends AlcModule implements AlcConstants {
                 continue;
             }
             boolean moves = false;
+            if (s.run != null && held(s)) {
+                s.stepped = now;   // Hush: Hold - what grows and flies in it waits too
+                kept++;
+                continue;
+            }
             if (s.run != null) {
                 if (s.flowDirty) {
                     s.ink.moved++;   // its nodes take the flow's new places
                 }
-                step(s, now);
+                step(s, now, true);
                 moves = s.run.lives() || s.run.changed();   // (a pin or Reaction moves the ones that rest)
             }
             for (AlcRecipe.Wire w : s.recipe.wires) {
@@ -2876,15 +2888,19 @@ public class BrushLab extends AlcModule implements AlcConstants {
     }
 
     /** a node brush's frame: its nodes take in the music, the pen and the pins */
-    private void step(Stroke s, long now) {
-        s.run.advance(s.stepped == 0 ? 0 : now - s.stepped, heard, now, reaction);
-        s.stepped = now;
+    private void step(Stroke s, long now, boolean frame) {
+        s.ink.down = s == drawing;
+        s.run.advance(s.stepped == 0 || !frame ? 0 : now - s.stepped, heard, now, reaction);
+        if (frame || s.stepped == 0) {
+            s.stepped = now;   // time goes by in frames; a new point under the pen only adds to the line
+        }
+        s.growDirty |= s.run.grew();
     }
 
     /** A node brush's shapes: each layer's pieces in its own places. A shape that stayed the same is left alone */
     private void layoutGraph(Stroke s, long now) {
         if (s.pending == null) {
-            step(s, now);   // under the pen (side by side with others, animate has done it)
+            step(s, now, false);   // under the pen (side by side with others, animate has done it)
         }
         int[] used = new int[s.shapes.length / AlcGraphRun.SLOTS];
         boolean any = s.first() != null;

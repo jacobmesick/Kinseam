@@ -237,7 +237,7 @@ public class NodeCanvasCheck {
         // ---- into empty space
         d.drag(d.c.socketAt("w", "o"), space);
         need(d.c.finder() != null && d.c.finder().model.size() > 5, "let go in space: the search opens");
-        d.c.finder().field.setText("stamps");
+        d.c.finder().field.setText("my svg");
         boolean none = d.c.finder().model.isEmpty();
         d.c.finder().field.setText("gro");
         need(none && d.c.finder().model.size() >= 1 && d.c.finder().model.get(0).id.equals("grow"), "with only what fits a path");

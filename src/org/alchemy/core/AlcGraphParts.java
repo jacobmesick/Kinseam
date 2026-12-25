@@ -39,6 +39,10 @@ public final class AlcGraphParts {
         /** after the pen lifts: where a Flow has taken what is drawn (null: nowhere), and a count of its moves */
         public Mover mover;
         public long moved;
+        /** is the pen still drawing it? */
+        public boolean down;
+        /** the other strokes on the canvas, for branches that seek them (null: none) */
+        public Others others;
         /** source name > its value (or hit count) as each point was drawn */
         public final Map<String, float[]> drawn = new HashMap<String, float[]>();
     }
@@ -47,6 +51,12 @@ public final class AlcGraphParts {
     public interface Mover {
 
         void move(int i, float x, float y, float[] to);
+    }
+
+    /** The points of the other strokes: {xs, ys} */
+    public interface Others {
+
+        float[][] points();
     }
 
     /** The music, as the brush hears it */
@@ -63,6 +73,13 @@ public final class AlcGraphParts {
 
         /** the spectrum, 0..1, low notes first (null: silence) */
         float[] bands();
+
+        /** how loud it is and how much bass there is, as they come, 0..1; and how high the note is, 0..1 (how bright the sound, with no clear note) */
+        float level();
+
+        float bass();
+
+        float note();
     }
 
     /** One place on what is drawn: a point of a path, a mark, or a stroke's middle */
@@ -75,6 +92,8 @@ public final class AlcGraphParts {
         int k;
         /** its own number, the same every time it is worked out */
         long id;
+        /** a mark's own shade, 0..1 (NaN: it has none) */
+        float shade = Float.NaN;
     }
 
     static final class Path {
@@ -178,6 +197,34 @@ public final class AlcGraphParts {
             return this;
         }
 
+        /** the line they are drawn with (NaN: they are filled) */
+        float width() {
+            return Float.NaN;
+        }
+
+        /** how much their shades differ when the layer has one colour, 0..1, and how many shades there are */
+        float vary() {
+            return 0;
+        }
+
+        int shades() {
+            return 1;
+        }
+
+        /** does each mark have its own strength (alpha, 0..1)? */
+        boolean fades() {
+            return false;
+        }
+
+        float alpha(int i) {
+            return 1;
+        }
+
+        /** one more shape on top of them all (null: none now) */
+        Extra extra() {
+            return null;
+        }
+
         /** marks in several colours of their own: how many parts each has (0: a mark is one shape, in its layer's colour) */
         int parts() {
             return 0;
@@ -196,6 +243,27 @@ public final class AlcGraphParts {
         int drawPart(int i, int j, GeneralPath out) {
             return 0;
         }
+    }
+
+    /** A shape in the layer's first colour, lightened: a sparkle, a glow, the heavier lines of a map */
+    static final class Extra {
+
+        final GeneralPath path = new GeneralPath(GeneralPath.WIND_NON_ZERO);
+        /** how far towards white, and how solid, 0..1 */
+        float white, alpha = 1;
+        /** its line (NaN: filled) */
+        float width = Float.NaN;
+    }
+
+    static void copy(At a, At to) {
+        to.x = a.x;
+        to.y = a.y;
+        to.angle = a.angle;
+        to.u = a.u;
+        to.ink = a.ink;
+        to.k = a.k;
+        to.id = a.id;
+        to.shade = a.shade;
     }
 
     static final Path[] NO_PATHS = new Path[0];

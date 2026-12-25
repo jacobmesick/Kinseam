@@ -120,6 +120,8 @@ public final class AlcGraphRun {
     double dt;
     int reaction = -1;
     boolean kicked, pinned;
+    /** did a node with a life of its own move on this frame? */
+    boolean grew;
     private long kicks = Long.MIN_VALUE;
     AlcGraphParts.Music music;
     /** the middle of the stroke */
@@ -262,6 +264,7 @@ public final class AlcGraphRun {
     /** A frame: take in the music, the pen and the pins. dtMs since the last; reaction 0..200 (the toolbar's) */
     public void advance(double dtMs, AlcGraphParts.Music m, long now, int reaction) {
         music = m;
+        grew = false;
         this.now = now;
         dt = Math.max(0, dtMs);
         long k = m.hits("Kick random");
@@ -334,6 +337,11 @@ public final class AlcGraphRun {
     /** Would layout() draw anything new? */
     public boolean changed() {
         return newest() > laid;
+    }
+
+    /** Did something grow, fly or flash this frame? Then it is worth drawing again even under the pen */
+    public boolean grew() {
+        return grew;
     }
 
     /** Does anything in it move by itself after the pen lifts? */

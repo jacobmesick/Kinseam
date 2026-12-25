@@ -25,6 +25,9 @@ import org.alchemy.core.AlcGraphParts.Points;
 /** Kinseam: what each node of a node brush does, by its type's id (AlcNodes) */
 final class AlcGraphNodes {
 
+    /** the smallest area a path can go round and have an inside, px */
+    static final double LEAST = 400;
+
     interface Maker {
 
         Op make();
@@ -67,6 +70,9 @@ final class AlcGraphNodes {
         boolean moves;
         /** when it last changed by itself; the newest change that reaches it; the one it was last worked out for */
         long own, stamp, done = -1;
+        /** its marks are made just as a slider brush's layer makes them, and which of its layers it is */
+        boolean like;
+        int layer;
         // what it made
         Path[] paths = AlcGraphParts.NO_PATHS;
         Points points = AlcGraphParts.NO_POINTS;
@@ -81,6 +87,8 @@ final class AlcGraphNodes {
             this.run = run;
             id = n.id;
             salt = n.id.hashCode() * 1000003L;
+            like = n.like > 0;
+            layer = Math.max(0, n.like - 1);
             plugs = in.values().toArray(new Plug[0]);
             vals = settings.values().toArray(new Val[0]);
             follow = settings.get("follow");
@@ -186,7 +194,7 @@ final class AlcGraphNodes {
         }
 
         /** half of how wide its marks are, for a Flow's walls (0: it makes none that flow) */
-        final float half() {
+        float half() {
             Val f = follow, w = set("width"), size = set("size"), count = set("count"), gap = set("gap");
             if (f != null && !(f.at(run.mid) > 0) || f == null && size == null) {
                 return 0;
@@ -1130,85 +1138,6 @@ final class AlcGraphNodes {
         }
     }
 
-    static final class Grow extends Op {
-
-        private final At mid = new At();
-
-        @Override
-        void make() {
-            List<Path> out = new ArrayList<Path>();
-            AlcGrow.Params q = new AlcGrow.Params();
-            int total = 0;
-            all:
-            for (Path a : pathsIn()) {
-                a.middle(mid);
-                q.form = set("form").choice(mid);
-                q.toward = set("toward").choice(mid);
-                q.seeds = set("seeds").at(mid);
-                q.length = set("length").at(mid);
-                q.branches = Math.round(set("branches").at(mid));
-                q.spread = set("spread").at(mid);
-                q.wander = set("wander").at(mid);
-                q.seed = seed(a.id);
-                List<AlcGrow.Branch> plan = AlcGrow.plan(a.xs, a.ys, a.n, q);
-                int[] from = new int[plan.size()];
-                for (int k = 0; k < plan.size(); k++) {
-                    AlcGrow.Branch b = plan.get(k);
-                    // the point of the line it grows from: its root's
-                    int i = b.parent >= 0 && !"cracks".equals(q.form) ? from[b.parent] : nearest(a, b.xs[0], b.ys[0]);
-                    from[k] = i;
-                    if (b.n < 2) {
-                        continue;
-                    }
-                    if (out.size() >= AlcGraphRun.MAX_PATHS || total + b.n > AlcGraphRun.MAX_POINTS * run.longest) {
-                        trimmed = out.size();
-                        break all;
-                    }
-                    total += b.n;
-                    float thick = (a.thin == null ? 1 : a.thin[i]) * 2 / q.width, gone = 0;
-                    float[] thin = new float[b.n];
-                    int[] ink = new int[b.n];
-                    for (int j = 0; j < b.n; j++) {
-                        gone += j == 0 ? 0 : (float) Math.hypot(b.xs[j] - b.xs[j - 1], b.ys[j] - b.ys[j - 1]);
-                        thin[j] = AlcGrow.half(b, gone, q.fine) * thick;
-                        ink[j] = a.ink[i];
-                    }
-                    out.add(new Path(b.n, b.xs, b.ys, thin, ink, AlcGraphParts.mix(a.id + salt, k)));
-                }
-            }
-            paths = out.toArray(new Path[0]);
-            // every branch ends in a tip
-            int n = paths.length;
-            float[] x = new float[n], y = new float[n], ang = new float[n], u = new float[n];
-            int[] ink = new int[n];
-            long[] ids = new long[n];
-            for (int k = 0; k < n; k++) {
-                Path b = paths[k];
-                int e = b.n - 1;
-                x[k] = b.xs[e];
-                y[k] = b.ys[e];
-                ang[k] = (float) Math.atan2(b.ys[e] - b.ys[e - 1], b.xs[e] - b.xs[e - 1]);
-                ink[k] = b.ink[e];
-                u[k] = run.ink.n < 2 ? 0.5f : ink[k] / (run.ink.n - 1f);
-                ids[k] = AlcGraphParts.mix(b.id, -1);
-            }
-            points = new Points(n, x, y, ang, u, null, ink, ids);
-        }
-
-        private static int nearest(Path a, float x, float y) {
-            int best = 0;
-            float d = Float.MAX_VALUE;
-            for (int i = 0; i < a.n && d > 0; i++) {
-                float dx = a.xs[i] - x, dy = a.ys[i] - y, e = dx * dx + dy * dy;
-                if (e < d) {
-                    d = e;
-                    best = i;
-                }
-            }
-            return best;
-        }
-    }
-
     // ---------------------------------------------------------------- points
 
     /** Gathers points, up to the limit */
@@ -1289,7 +1218,6 @@ final class AlcGraphNodes {
     static final class InArea extends Op {
 
         /** less inside than this is a line, not an area (px^2) */
-        private static final double LEAST = 400;
 
         @Override
         void make() {
@@ -1800,7 +1728,8 @@ final class AlcGraphNodes {
             }
             Col col = c != null && c.op instanceof Col ? (Col) c.op : null;
             Sig sig = c != null && c.op instanceof Sig ? (Sig) c.op : null;
-            Val c1 = set("c1"), c2 = set("c2"), opacity = set("opacity");
+            final Val c1 = set("c1"), opacity = set("opacity");
+            Val c2 = set("c2");
             int steps = Math.max(2, run.ink.steps);
             if (m.parts() > 0) {
                 At p = run.mid;
@@ -1809,11 +1738,15 @@ final class AlcGraphNodes {
                 return;
             }
             boolean plain = opacity.uniform && (col != null ? col.plain : sig != null ? sig.uniform && c1.uniform && c2.uniform : c1.uniform);
+            int shades = plain && m.vary() > 0 ? m.shades() : 1;   // one colour, varied: shades of it
             if (!plain) {
                 m = m.cut(steps);
-            } else {
+            } else if (shades < 2 && !m.fades()) {
                 shown = m;
+            } else {
+                plain = false;
             }
+            float width = m.width();
             int n = m.count(), last = -1;
             At p = new At();
             long[] keys = new long[AlcGraphRun.SLOTS];
@@ -1822,15 +1755,11 @@ final class AlcGraphNodes {
                 if (slot < 0 || !plain) {
                     m.at(i, p);
                     p.k = i;
-                    Color k;
-                    if (col != null) {
-                        k = col.at(p);
-                    } else if (sig != null) {
-                        k = AlcLab.mix(c1.colour(p), c2.colour(p), Math.round(unit(sig.at(p)) * (steps - 1)) / (float) (steps - 1));
-                    } else {
-                        k = c1.colour(p);
+                    Color k = colour(col, sig, steps, p);
+                    if (shades > 1) {
+                        k = shade(k, AlcGraphLife.slot(p.shade, shades) / (shades - 1f), m.vary());
                     }
-                    slot = slot(keys, k, Math.round(opacity.at(p)), last);
+                    slot = slot(keys, k, Math.round(opacity.at(p) * m.alpha(i)), last);
                     if (plain && was == m && kept != null) {
                         pieces.get(slot).path = kept;   // the same shape in another colour
                         break;
@@ -1842,6 +1771,34 @@ final class AlcGraphNodes {
                 last = slot;
             }
             cost = n;
+            for (AlcGraphRun.Piece q : pieces) {
+                q.width = width;
+            }
+            AlcGraphParts.Extra x = m.extra();
+            if (x != null && pieces.size() < AlcGraphRun.SLOTS) {
+                AlcGraphParts.copy(run.mid, p);
+                p.u = p.shade = p.k = 0;
+                Color k = colour(col, sig, steps, p);
+                k = shades > 1 ? shade(k, 0, m.vary()) : k;
+                AlcGraphRun.Piece q = new AlcGraphRun.Piece();
+                q.path = x.path;
+                q.colour = AlcLab.mix(k, Color.WHITE, x.white);
+                q.alpha = Math.round(Math.round(255 * x.alpha) * opacity.at(run.mid) / 255);
+                q.width = x.width;
+                pieces.add(q);
+            }
+        }
+
+        private Color colour(Col col, Sig sig, int steps, At p) {
+            return col != null ? col.at(p) : sig == null ? set("c1").colour(p)
+                    : AlcLab.mix(set("c1").colour(p), set("c2").colour(p), Math.round(unit(sig.at(p)) * (steps - 1)) / (float) (steps - 1));
+        }
+
+        /** a shade of a colour, f 0..1: a little darker or lighter, and a little round the colour wheel (as a slider brush's cells) */
+        private static Color shade(Color c, float f, float vary) {
+            float[] k = Color.RGBtoHSB(c.getRed(), c.getGreen(), c.getBlue(), null);
+            f = f * 2 - 1;
+            return Color.getHSBColor(k[0] + f * vary * 0.04f, Math.max(0, Math.min(1, k[1] - Math.abs(f) * vary * 0.2f)), Math.max(0, Math.min(1, k[2] + f * vary * 0.35f)));
         }
 
         /** Marks in their own colours: a piece for each part of each set. had: the same marks' pieces, to colour again. The layer's own colour and opacity are the stroke's middle's */
@@ -1973,7 +1930,10 @@ final class AlcGraphNodes {
             });
         }
         put("wave", Wave.class);
-        put("grow", Grow.class);
+        put("grow", AlcGraphLife.Grow.class);
+        put("cells", AlcGraphLife.Cells.class);
+        put("contours", AlcGraphLife.Contours.class);
+        put("particles", AlcGraphLife.Particles.class);
         put("along", Along.class);
         put("ribbon", Ribbon.class);
         put("stamps", Stamps.class);

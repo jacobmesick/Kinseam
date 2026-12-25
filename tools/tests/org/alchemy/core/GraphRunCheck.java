@@ -52,6 +52,18 @@ public class GraphRunCheck {
             return w;
         }
 
+        public float level() {
+            return now("Level");
+        }
+
+        public float bass() {
+            return now("Bass");
+        }
+
+        public float note() {
+            return now("Note");
+        }
+
         Fake set(String s, float v) {
             is.put(s, v);
             return this;
