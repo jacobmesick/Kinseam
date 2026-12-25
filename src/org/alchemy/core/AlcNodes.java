@@ -216,7 +216,13 @@ public final class AlcNodes {
     /** ...starting somewhere else (a node must do something the moment it is added) */
     private static Setting r(String key, float def) {
         AlcRecipe.Range g = AlcRecipe.range(key);
-        return new Setting(key, g.label, g.tip, g.min, g.max, def, null, 0, null);
+        return new Setting(key, g.label, words(g.tip), g.min, g.max, def, null, 0, null);
+    }
+
+    /** A list brush's words name the layers a setting is for ("Grow: how far..."); on a node that is plain */
+    private static String words(String tip) {
+        String t = tip.replaceFirst("^(Grow|Lines|Glitch|Copies in a row): ", "").replaceFirst("\\.? (Contours|Cracks): .*$", "");
+        return Character.toUpperCase(t.charAt(0)) + t.substring(1);
     }
 
     private static Setting list(String key, String label, String tip, String first, String... choices) {

@@ -29,7 +29,7 @@ final class AlcGraphEdit {
     private final Deque<AlcGraph> undo = new ArrayDeque<AlcGraph>(), redo = new ArrayDeque<AlcGraph>();
     /** as it was when a drag began, and how many begin()s are open */
     private AlcGraph before;
-    private int open;
+    private int open, version;
     private String said = "";
     private boolean bad;
     private AlcGraphPins pins;
@@ -37,6 +37,16 @@ final class AlcGraphEdit {
     AlcGraphEdit(AlcGraph g, Runnable changed) {
         this.g = g;
         this.changed = changed;
+    }
+
+    private void tell() {
+        version++;
+        changed.run();
+    }
+
+    /** Goes up with every change, so whoever draws the brush knows when to measure it again */
+    int version() {
+        return version;
     }
 
     /** The toolbar's pins, moved along with the brush's own */
@@ -104,7 +114,7 @@ final class AlcGraphEdit {
             before = null;
             if (!same(was)) {
                 restore(was);
-                changed.run();
+                tell();
             }
         }
     }
@@ -126,7 +136,7 @@ final class AlcGraphEdit {
             number();
             AlcGraphRules.check(g);
         }
-        changed.run();
+        tell();
     }
 
     private void restore(AlcGraph was) {
@@ -159,7 +169,7 @@ final class AlcGraphEdit {
         to.addLast(g.copy());
         restore(from.removeLast());
         say(word);
-        changed.run();
+        tell();
         return true;
     }
 
