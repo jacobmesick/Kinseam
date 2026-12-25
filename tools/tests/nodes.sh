@@ -1,7 +1,7 @@
 #!/bin/bash
 # Node brushes in the running program, with the real mouse: New... > Nodes, nodes dragged in from
 # the browser, wires drawn, a wire that isn't allowed refused with its reason, Save, drawing with it,
-# an SVG chosen for a node, previews opened from the menu and with P, several nodes boxed, moved and copied to another brush, a pin moving a finished stroke (again with Stage Lock on), Undo and Redo, SVG as paths, and
+# an SVG chosen for a node, previews opened from the menu and with P, several nodes boxed, moved and copied to another brush, a slider brush converted to nodes, a pin moving a finished stroke (again with Stage Lock on), Undo and Redo, SVG as paths, and
 # the saved brush still there after a restart.
 # PARTS=select runs only that part, without the restart.
 #   KINSEAM_DIR=<run folder> JAVA=<java 22+> PY=<python> DISPLAY=:99 tools/tests/nodes.sh
@@ -244,6 +244,30 @@ elif os.environ['PART'] == 'previews':
     t = kmcp.text('brush_lab', action='get', name='Seen')
     need('preview' not in before and t.count('.preview = on') == 2, 'Save keeps which are open')
     need(strokes() == plain, 'the canvas has what it had: %d shapes' % strokes())
+elif os.environ['PART'] == 'convert':
+    # ---- a slider brush made into nodes, by the button and by Claude
+    kmcp.text('set_pen', canvas_fluid='off')
+    kmcp.text('brush_lab', action='use', name='Silk Strands'); clear(); draw(0.5); a, was = canvas(), strokes(); n = ink(a)
+    slider = kmcp.text('brush_lab', action='get', name='Silk Strands')
+    kmcp.text('brush_lab', action='open'); time.sleep(1.5)
+    click('Convert to Nodes'); time.sleep(2.5)
+    if os.environ.get('SHOT'): screen().save(os.environ['SHOT'] + '.convert.png')
+    l = kmcp.text('brush_lab', action='list')
+    need('- Silk Strands nodes (nodes)' in l, 'the button makes the copy')
+    need('Convert to Nodes' not in where()['buttons'] and where().get('sockets'), 'and opens it; a node brush has no such button')
+    need(kmcp.text('brush_lab', action='get', name='Silk Strands') == slider, 'the slider brush is as it was')
+    clear(); draw(0.5)
+    need(strokes() == was > 0, 'it draws as many shapes: %d and %d' % (strokes(), was))
+    said = kmcp.text('brush_lab', action='convert', name='Kaleidoscope')
+    need('Kaleidoscope nodes' in said and 'as it was' in said, 'Claude can convert one: ' + said)
+    try: said = kmcp.text('brush_lab', action='convert', name='Shatter Pane')
+    except Exception as ex: said = str(ex)
+    need('Fill' in said, 'one that nodes cannot draw is refused, with the part: ' + said)
+    # ---- a new living part, with a variation
+    kmcp.text('brush_lab', action='save', name='Alive', text='nodebrush = 1\nnode pen pen 0 0\nnode c cells 235 0\nset c.band = 60\nnode r ramp 235 300\nset r.from = own\nset r.c1 = #ff2050\nset r.c2 = #20ff60\nset r.colours = 2\n'
+        'node l layer 470 0\nnode out brush 705 0\nwire pen.o -> c.a\nwire c.o -> l.a\nwire r.o -> l.c\nwire l.o -> out.1\nvariation = Wide\n[Wide] c.band = 140\n')
+    kmcp.text('brush_lab', action='use', name='Alive'); time.sleep(1)
+    need('[Wide] c.band = 140' in kmcp.text('brush_lab', action='get', name='Alive'), 'a node brush keeps its variation')
 else:
     # ---- after a restart
     need('- My Brush (nodes)' in kmcp.text('brush_lab', action='list'), 'the brush is still there after a restart')
@@ -274,6 +298,12 @@ else:
     draw(0.5); im = canvas(); a, b, c = ink(im), ink(im, STEM), ink(im, (242, 184, 75))
     if os.environ.get('SHOT'): im.save(os.environ['SHOT'] + '.bare.png')
     need(a > 4000 and b > 1000 and c > 300, 'the vine pasted into another brush is on the canvas: %d px, %d of its stem, %d of its stars' % (a, b, c))
+    kmcp.text('brush_lab', action='use', name='Silk Strands'); clear(); draw(0.5); a = ink(canvas())
+    kmcp.text('brush_lab', action='use', name='Silk Strands nodes'); clear(); draw(0.5); b = ink(canvas())
+    need(a > 1000 and abs(a - b) < 0.2 * a, 'the converted brush covers what the slider brush does: %d and %d px' % (a, b))
+    kmcp.text('brush_lab', action='use', name='Alive'); clear(); draw(0.5); im = canvas()
+    if os.environ.get('SHOT'): im.save(os.environ['SHOT'] + '.alive.png')
+    need(ink(im, (255, 32, 80)) > 300 and ink(im, (32, 255, 96)) > 300, 'Cells run from one colour of the Ramp to the other: %d and %d px' % (ink(im, (255, 32, 80)), ink(im, (32, 255, 96))))
     kmcp.text('brush_lab', action='use', name='Seen'); kmcp.text('brush_lab', action='open'); time.sleep(2)
     need(len(where()['previews']) == 2, 'the same previews are open after a restart: %s' % sorted(where()['previews']))
     clear(); draw(0.5); a = strokes(); kmcp.text('brush_lab', action='use', name='Night Vine'); clear(); draw(0.5)
@@ -284,7 +314,7 @@ PYEOF
 }
 rc=0
 start nodes-run.log
-for p in ${PARTS:-make previews select}; do part $p || rc=1; done
+for p in ${PARTS:-make previews select convert}; do part $p || rc=1; done
 [ -n "${PARTS:-}" ] || start nodes-run2.log
 [ -n "${PARTS:-}" ] || part again || rc=1
 pkill -f -- "-Dkinseam.nodesRun=true"
