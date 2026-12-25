@@ -524,6 +524,16 @@ public final class AlcRecipe {
     /** Toolbar values a brush (or a variation) can keep: Size, Reaction, Steps, Fill angle, Rows, Gap, Outline */
     public static final String[] TOOLBAR_KEYS = {"size", "reaction", "steps", "angle", "rows", "gap", "outline"};
     private static final float[][] TOOLBAR_RANGES = {{10, 300}, {0, 200}, {6, 32}, {0, 180}, {4, 120}, {0, 20}, {0, 1}};
+    private static final float[] TOOLBAR_STARTS = {100, 100, 8, 0, 12, 4, 0};
+    /** those that say how it fills, as the Brush Lab's Path page has them */
+    static final String[] FILL_KEYS = {"angle", "rows", "gap", "outline", "steps"};
+
+    /** the least and the most of a toolbar value, and what the toolbar starts with */
+    static float[] toolbarRange(String key) {
+        int i = indexOf(TOOLBAR_KEYS, key);
+        return new float[]{TOOLBAR_RANGES[i][0], TOOLBAR_RANGES[i][1], TOOLBAR_STARTS[i]};
+    }
+
     /** The settings on the toolbar, in order (each one this brush has) */
     public final List<String> pins = new ArrayList<String>();
     /** Toolbar values this brush keeps (only the ones set) */

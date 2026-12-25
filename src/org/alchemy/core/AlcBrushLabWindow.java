@@ -1773,6 +1773,8 @@ public final class AlcBrushLabWindow extends JDialog {
         boxes.clear();
         swatches.clear();
         combos.clear();
+        fillOwn.clear();
+        fillSliders.clear();
         typeBox = null;
         dotLabels.clear();
         row = 0;
@@ -1810,9 +1812,16 @@ public final class AlcBrushLabWindow extends JDialog {
                     Object o = fillBox.getSelectedItem();
                     w.fill = o == null || toolbar.equals(o) ? "" : o.toString();
                     changed();
+                    showItem();   // (each way to fill has settings of its own)
                 }
             });
             labelled("Fill", fillBox);
+            for (String k : AlcRecipe.FILL_KEYS) {
+                boolean used = "steps".equals(k) || !"off".equals(w.fill) && !("gap".equals(k) && "loop".equals(w.fill)) && !("outline".equals(k) && "tap".equals(w.fill));
+                if (used || w.toolbar.containsKey(k)) {
+                    fillRow(k);
+                }
+            }
             for (String k : AlcRecipe.PATH_KEYS) {
                 setting("path." + k);
             }
@@ -2630,13 +2639,22 @@ public final class AlcBrushLabWindow extends JDialog {
         settings.add(h, c);
     }
 
+    private static String fillKey(String label) {
+        for (String[] r : FILL_ROWS) {
+            if (r[1].equals(label)) {
+                return r[0];
+            }
+        }
+        return null;
+    }
+
     private void labelled(String label, Component comp) {
         GridBagConstraints c = new GridBagConstraints();
         c.gridy = row;
         c.anchor = GridBagConstraints.WEST;
         c.insets = new Insets(2, 4, 2, 4);
         JLabel name = new JLabel(label);
-        String key = "Fill".equals(label) ? "fill" : layerPrefix.length() == 0 ? null
+        String key = "Fill".equals(label) ? "fill" : layerPrefix.length() == 0 && fillKey(label) != null ? "toolbar." + fillKey(label) : layerPrefix.length() == 0 ? null
                 : "Colour".equals(label) ? layerPrefix + "colour" : "Gradient".equals(label) ? layerPrefix + "gradient"
                 : "Colours".equals(label) ? layerPrefix + "alts" : "Shape".equals(label) ? layerPrefix + "shape"
                 : "Style".equals(label) ? layerPrefix + "style" : "Form".equals(label) ? layerPrefix + "form"
@@ -2658,6 +2676,106 @@ public final class AlcBrushLabWindow extends JDialog {
         c.gridwidth = 3;
         settings.add(comp, c);
         row++;
+    }
+
+    private static final String[][] FILL_ROWS = {{"angle", "Fill angle", "Fills: the direction marks are laid in rows, and gradients run (degrees; 0 = left to right)"},
+        {"rows", "Rows", "Fills: how far apart the rows of lines, dots and stamps are (px)"},
+        {"gap", "Gap", "Tap fills: openings in your lines up to about twice this wide still count as closed (px)"},
+        {"outline", "Outline", "Loop fills: also draw the brush along the loop's edge"},
+        {"steps", "Steps", "Colour steps in gradients: marks' colours, bands of three or more colours, fills"}};
+
+    /** the ticks and sliders of the brush's own Fill settings now showing */
+    private final Map<String, JCheckBox> fillOwn = new HashMap<String, JCheckBox>();
+    private final Map<String, JSlider> fillSliders = new HashMap<String, JSlider>();
+
+    /** One of the toolbar's Fill settings: ticked, this brush has its own */
+    private void fillRow(final String k) {
+        String[] t = null;
+        for (String[] r : FILL_ROWS) {
+            t = r[0].equals(k) ? r : t;
+        }
+        final float[] g = AlcRecipe.toolbarRange(k);
+        final boolean outline = "outline".equals(k);
+        boolean own = w.toolbar.containsKey(k);
+        JPanel p = new JPanel();
+        p.setLayout(new BoxLayout(p, BoxLayout.X_AXIS));
+        final JCheckBox tick = new JCheckBox("own", own);
+        tick.setToolTipText("<html>Ticked: this brush has its own " + t[1] + ", saved with it.<br>Not ticked: whatever the toolbar's " + t[1] + " says.</html>");
+        tick.addActionListener(new ActionListener() {
+
+            public void actionPerformed(ActionEvent e) {
+                if (tick.isSelected()) {
+                    w.toolbar.put(k, outline ? 1 : g[2]);
+                } else {
+                    w.toolbar.remove(k);
+                }
+                changed();
+                showItem();
+            }
+        });
+        fillOwn.put(k, tick);
+        p.add(tick);
+        if (outline) {
+            final JCheckBox on = new JCheckBox("on", own && w.toolbar.get(k) > 0);
+            on.setToolTipText(t[2]);
+            on.setEnabled(own);
+            on.addActionListener(new ActionListener() {
+
+                public void actionPerformed(ActionEvent e) {
+                    w.toolbar.put(k, on.isSelected() ? 1f : 0f);
+                    changed();
+                }
+            });
+            p.add(on);
+        } else {
+            final JSlider s = new JSlider((int) g[0], (int) g[1], Math.round(own ? w.toolbar.get(k) : g[2]));
+            s.setToolTipText(t[2]);
+            s.setPreferredSize(new Dimension(240, s.getPreferredSize().height));
+            s.addChangeListener(new ChangeListener() {
+
+                public void stateChanged(ChangeEvent e) {
+                    if (tick.isSelected() && w.toolbar.get(k) != s.getValue()) {
+                        w.toolbar.put(k, (float) s.getValue());
+                        changed();
+                    }
+                }
+            });
+            JTextField value = AlcSliderBox.attach(s, g[0], g[1], g[2], true, new AlcSliderBox.Value() {
+
+                public float get() {
+                    return s.getValue();
+                }
+
+                public void set(float v) {
+                    s.setValue(Math.round(v));
+                }
+            });
+            fillSliders.put(k, s);
+            s.setEnabled(own);
+            value.setEnabled(own);
+            p.add(s);
+            p.add(value);
+            if (!own) {
+                JLabel l = new JLabel("  (toolbar)");
+                l.setEnabled(false);
+                p.add(l);
+            }
+        }
+        labelled(t[1], p);
+    }
+
+    boolean hasFill(String k) {
+        return fillOwn.containsKey(k);
+    }
+
+    void ownFill(String k, boolean on) {
+        if (fillOwn.get(k).isSelected() != on) {
+            fillOwn.get(k).doClick();
+        }
+    }
+
+    void fillValue(String k, int v) {
+        fillSliders.get(k).setValue(v);
     }
 
     private void setting(final String key) {

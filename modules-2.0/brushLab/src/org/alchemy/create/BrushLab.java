@@ -1461,6 +1461,7 @@ public class BrushLab extends AlcModule implements AlcConstants {
 
     /** the toolbar values a brush or variation replaced, as they were before it (key: TOOLBAR_KEYS) */
     private final Map<String, Integer> toolbarBefore = new HashMap<String, Integer>();
+    private Map<String, Float> shownToolbar = new HashMap<String, Float>();
 
     private AlcSubSlider toolbarSlider(String k) {
         return "size".equals(k) ? sizeSlider : "reaction".equals(k) ? reactionSlider : "steps".equals(k) ? stepsSlider
@@ -1560,7 +1561,8 @@ public class BrushLab extends AlcModule implements AlcConstants {
             if (r.graph != null) {
                 syncNodePins(r);
             }
-            if (fresh) {
+            if (fresh || !r.toolbar.equals(shownToolbar)) {   // (or they were changed in the Lab)
+                shownToolbar = new HashMap<String, Float>(r.toolbar);
                 // the brush's toolbar values go on; a value the last brush or variation set and this one
                 // doesn't goes back to what it was before (so Base looks like Base)
                 for (String k : AlcRecipe.TOOLBAR_KEYS) {

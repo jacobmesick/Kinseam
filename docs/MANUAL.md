@@ -839,6 +839,11 @@ the strokes you draw **next**; strokes already on the canvas keep their look (Re
 every Live stroke). Pins are ordinary toolbar sliders, so MIDI learn, Modulation, presets, Scenes
 and Songs all work on them. Every brush that comes with Kinseam has two to four pins already.
 
+**Fill in the Brush Lab.** The **Path** page has the brush's own Fill (off, loop or tap) and, under
+it, **Fill angle**, **Rows**, **Gap**, **Outline** and **Steps**. Tick **own** to give this brush a
+value of its own, saved with it; without the tick it uses whatever the toolbar says. Picking the
+brush puts its values on the toolbar, and picking another one puts yours back.
+
 **Variations** are named versions of one brush: an *Up tempo* and a *Smooth jazz* of the same
 ribbon, say. A variation keeps only what it changes from the brush (its **Base**): settings,
 colours, gradients, alternates, textures, shapes, styles, wires, pins, Fill and toolbar values. It
