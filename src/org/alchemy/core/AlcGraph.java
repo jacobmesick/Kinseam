@@ -356,6 +356,7 @@ public final class AlcGraph {
     public static AlcGraph read(String text) {
         AlcGraph g = new AlcGraph();
         List<String[]> wired = new ArrayList<String[]>();
+        List<String> sets = new ArrayList<String>();   // after the nodes, whichever came first in the text
         for (String line : (text == null ? "" : text.replace("\uFEFF", "")).split("\r?\n")) {
             String l = line.trim();
             if (l.length() == 0 || l.matches("(nodebrush|name)\\s*=.*")) {
@@ -363,13 +364,20 @@ public final class AlcGraph {
             }
             if (l.matches("order\\s*=.*") && AlcRecipe.indexOf(ORDERS, l.substring(l.indexOf('=') + 1).trim()) >= 0) {
                 g.order = l.substring(l.indexOf('=') + 1).trim();
-            } else if (!(l.startsWith("node ") && g.readNode(l.split("\\s+"))) && !(l.startsWith("set ") && g.readSet(l.substring(4)))) {
+            } else if (l.startsWith("set ")) {
+                sets.add(line);
+            } else if (!(l.startsWith("node ") && g.readNode(l.split("\\s+")))) {
                 String[] w = l.startsWith("wire ") ? l.substring(5).split("->") : new String[0];
                 if (w.length == 2 && w[0].trim().matches(ID + "\\." + ID) && w[1].trim().matches(ID + "\\." + ID)) {
                     wired.add(new String[]{w[0].trim(), w[1].trim(), line});
                 } else {
                     g.kept.add(line);
                 }
+            }
+        }
+        for (String line : sets) {
+            if (!g.readSet(line.trim().substring(4))) {
+                g.kept.add(line);
             }
         }
         if (!g.has(AlcNodes.PEN)) {

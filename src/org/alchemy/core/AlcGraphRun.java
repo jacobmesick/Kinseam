@@ -106,7 +106,11 @@ public final class AlcGraphRun {
             AlcGraph.Wire w = into.get(n.id + "." + s.key);
             o.settings.put(s.key, new AlcGraphNodes.Val(this, g, n, t, s, w == null ? null : add(g, g.node(w.from), into)));
         }
-        o.start(this, g, n);
+        try {
+            o.start(this, g, n);
+        } catch (RuntimeException ex) {
+            o.fail(ex);   // one node that can't start never stops the pen
+        }
         ops.add(o);
         byId.put(n.id, o);
         return o;

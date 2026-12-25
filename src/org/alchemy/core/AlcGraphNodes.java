@@ -277,6 +277,12 @@ final class AlcGraphNodes {
             return col == null ? own : col.at(p);
         }
 
+        /** the slider's place as the stroke starts: what is plugged in has nothing to say before the first frame */
+        void start(float v) {
+            base = v;
+            held = op == null ? of(1) : Float.NaN;
+        }
+
         /** a new slider place (a pin was moved) */
         void slide(float v) {
             base = v;
@@ -417,7 +423,7 @@ final class AlcGraphNodes {
             saved = g.num(n, "v");
             all = "all".equals(g.choice(n, "affects"));
             uniform = plain();
-            v.slide(v.s.clamp(run.pins.value(id, saved)));
+            v.start(v.s.clamp(run.pins.value(id, saved)));
         }
 
         @Override
@@ -718,7 +724,7 @@ final class AlcGraphNodes {
             swatch = g.colour(n, "c");
             all = "all".equals(g.choice(n, "affects"));
             plain = plain();
-            v.slide(v.s.clamp(run.pins.value(id, saved)));
+            v.start(v.s.clamp(run.pins.value(id, saved)));
             c.own = run.pins.colour(id, swatch);
         }
 

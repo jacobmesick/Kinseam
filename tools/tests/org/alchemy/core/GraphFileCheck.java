@@ -85,6 +85,8 @@ public class GraphFileCheck {
         // what this version doesn't know, and nonsense
         String odd = VINE.replace("wire pen.o", "node q sparkle-3000 1 2\nset q.fizz = 12 of them\nwire pen.o") + "wire st.o -> q.a\nshimmer = 4 # keep me\n";
         AlcGraph o = AlcGraph.read(odd);
+        AlcGraph early = AlcGraph.read("set z.width = 33\nnode z ribbon 0 0\n");
+        need(early.num(early.node("z"), "width") == 33 && early.kept.isEmpty(), "a setting may come before its node");
         need(o.node("q") != null && o.node("q").unknown, "a node from a newer Kinseam is kept, and marked");
         need(o.write("Night Vine").equals(odd), "...with its settings, its wires and lines it doesn't know");
         boolean ok = true;

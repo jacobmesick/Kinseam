@@ -1723,7 +1723,7 @@ public final class AlcRecipe {
         while (s.endsWith("0")) {
             s = s.substring(0, s.length() - 1);
         }
-        return s;
+        return s.endsWith(".") ? s.substring(0, s.length() - 1) : s;   // 249.9999 is 250
     }
 
     /** A colour rule that takes a palette's colours: "palette" (the palette strip) or "palette:<name>" */
