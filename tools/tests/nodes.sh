@@ -1,0 +1,175 @@
+#!/bin/bash
+# Node brushes in the running program, with the real mouse: New... > Nodes, nodes dragged in from
+# the browser, wires drawn, a wire that isn't allowed refused with its reason, Save, drawing with it,
+# a pin moving a finished stroke (again with Stage Lock on), Undo and Redo, SVG as paths, and
+# the saved brush still there after a restart.
+#   KINSEAM_DIR=<run folder> JAVA=<java 22+> PY=<python> DISPLAY=:99 tools/tests/nodes.sh
+set -u
+cp dist/Kinseam.jar "$KINSEAM_DIR/"
+JBIN=$(dirname "$JAVA")
+D=$(mktemp -d); "$JBIN/javac" -d "$D" tools/tests/org/alchemy/core/RobotDrag.java || { echo "FAIL compile RobotDrag"; exit 1; }
+B=$(mktemp -d)   # brushes of its own
+start() {
+  pkill -f -- "-Dkinseam.nodesRun=true"; sleep 1
+  rm -f "$KINSEAM_DIR/mcp/port.txt"
+  (cd "$KINSEAM_DIR" && nohup "$JAVA" --enable-native-access=ALL-UNNAMED -Djava.library.path=lib -Dkinseam.mcp=true \
+     -Dalchemy.audioDemo=true -Dkinseam.noPictures=true -Dkinseam.brushesDir="$B" -Dkinseam.nodesRun=true -jar Kinseam.jar > "$1" 2>&1 &)
+  for i in $(seq 45); do
+    KINSEAM_DIR="$KINSEAM_DIR" "$PY" -c "import sys; sys.path.insert(0,'tools/tests'); import kmcp; kmcp.call('performance')" >/dev/null 2>&1 && return 0
+    sleep 2
+  done
+  echo "FAIL Kinseam starts with MCP"; exit 1
+}
+part() {
+  KINSEAM_DIR="$KINSEAM_DIR" ROBOT="$JBIN/java -cp $D org.alchemy.core.RobotDrag" SHOT="${SHOT:-}" PART="$1" timeout 300 "$PY" - <<'PYEOF'
+import sys, os, json, time, re, subprocess
+sys.path.insert(0, 'tools/tests'); import kmcp
+from PIL import ImageGrab
+import numpy as np
+kmcp.TIMEOUT = 60
+D = os.environ['KINSEAM_DIR']
+fails = 0
+def need(ok, what):
+    global fails
+    print(('ok   ' if ok else 'FAIL ') + what, flush=True)
+    if not ok: fails += 1
+def robot(*a):
+    subprocess.run(os.environ['ROBOT'].split() + [str(x) for x in a], check=True, timeout=60)
+    time.sleep(0.5)
+def where(): return json.loads(kmcp.text('brush_lab', action='where'))
+def click(b):
+    p = where()['buttons'].get(b)
+    need(p is not None, 'there is a button ' + b)
+    if p: robot('click', *p)
+def drag(a, b): robot(a[0], a[1], b[0], b[1])
+def screen(): return ImageGrab.grab(xdisplay=os.environ.get('DISPLAY', ':99')).convert('RGB')
+def canvas():
+    k = json.loads(kmcp.text('kinseam_status'))
+    w, h = [int(v) for v in k['canvas'].split()[0].split('x')]
+    o = k.get('canvas_on_screen') or {'x': 0, 'y': 0}
+    return screen().crop((o['x'] + 305, o['y'] + 115, o['x'] + w, o['y'] + h - 90))   # between the panels
+def ink(im, colour=None):
+    a = np.asarray(im).astype(int)
+    if colour is None:   # against the empty canvas
+        return int((np.abs(a - np.asarray(clean).astype(int)).sum(axis=2) > 60).sum())
+    return int((np.abs(a - np.array(colour)).max(axis=2) < 24).sum())
+def clear():
+    global clean
+    kmcp.text('clear_canvas'); time.sleep(0.8); clean = canvas()
+def strokes(): return json.loads(kmcp.text('performance'))['strokes']
+def draw(y): kmcp.text('draw_stroke', points=[[0.36, y], [0.5, y - 0.1], [0.7, y + 0.1], [0.9, y]], duration_ms=500); time.sleep(0.8)
+def key(end):
+    m = re.search(r'([^"/\n]*/' + end + r')\b', kmcp.text('list_controls', filter=end))
+    return m.group(1).strip('- ') if m else None
+
+kmcp.text('set_colors', color='#FFFFFF', second_color='#808080', alpha=255, blend='normal')
+if os.environ['PART'] == 'make':
+    # ---- the four brushes, drawn without the Lab
+    kmcp.text('set_pen', canvas_fluid='off')
+    for n, low in (('Night Vine', 1500), ('Kick Mirror', 300), ('Colour Play', 300), ('Pressure Drives Everything', 300)):
+        need(kmcp.text('brush_lab', action='list').count('- ' + n + ' (nodes)') == 1, n + ' comes with Kinseam')
+        kmcp.text('brush_lab', action='use', name=n); clear()
+        draw(0.5)
+        c = ink(canvas())
+        need(strokes() > 0 and c > low, n + ' draws (%d ink px)' % c)
+
+    # ---- a pin moves a stroke that is already drawn; the same with Stage Lock on
+    kmcp.text('brush_lab', action='use', name='Night Vine'); clear()
+    for lock in (False, True):
+        if lock: kmcp.text('run_menu', path='File/Stage Lock'); time.sleep(0.5)
+        clear()
+        k = key('Pin 1')
+        need(k is not None, 'Properties has Pin 1: %s' % k)
+        kmcp.text('set_control', key=k, value=0); draw(0.5); thin = ink(canvas())
+        kmcp.text('set_control', key=k, value=100); time.sleep(1.5); fat = ink(canvas())
+        need(fat > thin * 1.2, 'Pin 1 (Stem width) changes the finished stroke%s: %d to %d px' % (' with Stage Lock on' if lock else '', thin, fat))
+        if lock: kmcp.text('run_menu', path='File/Stage Lock'); time.sleep(0.5)
+
+    # ---- undo and redo while its live layers move
+    clear(); draw(0.5); each = strokes(); draw(0.6); n = strokes()   # a stroke is a shape for each layer
+    kmcp.text('undo'); time.sleep(0.8); one = strokes()
+    kmcp.text('redo'); time.sleep(0.8)
+    need(each == 3 and n == 6 and one == 3 and strokes() == 6, 'undo and redo take whole strokes, layers that came later too: %d %d %d' % (n, one, strokes()))
+    kmcp.text('undo'); time.sleep(0.5); kmcp.text('undo'); time.sleep(0.8)
+    left = ink(canvas())
+    need(strokes() == 0 and left < 200, 'undoing both leaves nothing behind (%d shapes, %d px)' % (strokes(), left))
+    kmcp.text('redo'); time.sleep(0.8)
+    need(strokes() == 3 and ink(canvas()) > 1500, 'and redo draws it again')
+    svg = os.path.join(D, 'nodes-test.svg')
+    if os.path.exists(svg): os.remove(svg)
+    kmcp.text('canvas_file', action='export_vector', format='svg', path=svg)
+    for i in range(20):
+        if os.path.exists(svg): break
+        time.sleep(0.5)
+    s = open(svg, errors='replace').read() if os.path.exists(svg) else ''
+    need(s.count('<path') >= 3 and '<image' not in s, 'the SVG is paths only: %d paths' % s.count('<path'))
+    if s: os.remove(svg)
+    kmcp.text('clear_canvas')
+
+    # ---- a new one, by hand
+    kmcp.text('brush_lab', action='open'); time.sleep(1.5)
+    click('New...'); time.sleep(0.8)
+    click('Nodes'); click('Create brush'); time.sleep(1.2)
+    w = where()
+    need('canvas' in w and any(k.startswith('ribbon') for k in w.get('sockets', {})), 'New... > Nodes opens the node view with a brush to start from: %s' % sorted(w.get('sockets', {}))[:6])
+    def add(name, search, fx, fy):
+        w = where(); had = set(k.split('.')[0] for k in w['sockets'])
+        robot('fill', w['search'][0], w['search'][1], search); time.sleep(0.5)
+        w = where(); p = w['browser'].get(name)
+        need(p is not None, 'searching "%s" finds %s' % (search, name))
+        c = w['canvas']
+        drag(p, (c[0] + int(c[2] * fx), c[1] + int(c[3] * fy))); time.sleep(0.5)
+        w = where(); new = set(k.split('.')[0] for k in w['sockets']) - had
+        need(len(new) == 1, 'dragging %s in adds it: %s' % (name, new))
+        return new.pop() if new else '?'
+    grow = add('Grow', 'grow', 0.30, 0.68)
+    stamps = add('Stamps', 'stamps', 0.58, 0.68)
+    kick = add('Kick', 'kick', 0.06, 0.68)
+    layer = add('Layer', 'layer', 0.86, 0.68)
+    def wire(a, b):
+        s = where()['sockets']
+        need(a in s and b in s, 'sockets %s and %s are in sight' % (a, b))
+        if a in s and b in s: drag(s[a], s[b])
+        return where()['status']
+    print('     ' + ' '.join(sorted(where()['sockets'])))
+    wire('pen.o', grow + '.a')
+    wire(grow + '.t', stamps + '.a')
+    wire(stamps + '.o', layer + '.a')
+    wire(kick + '.o', stamps + '.size')
+    said = wire(layer + '.o', 'ribbon1.a')
+    need('plugs only into the Brush' in said, 'a Layer into the Ribbon is refused, and the Lab says why: ' + said)
+    wire(layer + '.o', 'brush.2')
+    if os.environ.get('SHOT'): screen().save(os.environ['SHOT'])
+    click('Save'); time.sleep(1.5)
+    t = kmcp.text('brush_lab', action='get', name='My Brush')
+    for a in ('pen.o -> %s.a' % grow, '%s.t -> %s.a' % (grow, stamps), '%s.o -> %s.a' % (stamps, layer), '%s.o -> %s.size' % (kick, stamps), '%s.o -> brush.2' % layer):
+        need('wire ' + a in t, 'saved: wire ' + a)
+    need('-> ribbon1.a' in t and 'wire %s.o -> ribbon1' % layer not in t, 'the refused wire is not there')
+    need(any(x.startswith('My Brush') for x in json.loads(kmcp.text('list_brushes'))['brushes']), 'it is in the brush list')
+else:
+    # ---- after a restart
+    need('- My Brush (nodes)' in kmcp.text('brush_lab', action='list'), 'the brush is still there after a restart')
+    said = kmcp.text('brush_lab', action='save', name='Two Inks', text='nodebrush = 1\nname = Two Inks\nnode pen pen 0 0\nnode r1 ribbon 235 0\nset r1.width = 40\nnode l1 layer 470 0\n'
+        'set l1.c1 = #ff2050\nnode r2 ribbon 235 200\nset r2.width = 12\nnode l2 layer 470 200\nset l2.c1 = #20ff60\nnode out brush 705 0\n'
+        'wire pen.o -> r1.a\nwire pen.o -> r2.a\nwire r1.o -> l1.a\nwire r2.o -> l2.a\nwire l1.o -> out.1\nwire l2.o -> out.2\nwire l1.o -> r2.a\n')
+    need(said.count('\n') == 1 and 'l1.o -> r2.a: ' in said, "Claude's save says which wire is wrong: " + said)
+    kmcp.text('select_brush', name='My Brush'); clear()
+    draw(0.5); c = ink(canvas())
+    need(strokes() > 0 and c > 500, 'and draws (%d ink px)' % c)
+    kmcp.text('select_brush', name='Two Inks'); clear()
+    draw(0.5); im = canvas(); a, b = ink(im, (255, 32, 80)), ink(im, (32, 255, 96))
+    need(a > 1500 and b > 800, 'both layers are drawn in their colours, the second in front: %d and %d px' % (a, b))
+    need(kmcp.text('brush_lab', action='nodes').count('\n') > 60, 'Claude can read what the nodes are')
+    kmcp.text('clear_canvas')
+sys.exit(1 if fails else 0)
+PYEOF
+}
+rc=0
+start nodes-run.log
+part make || rc=1
+start nodes-run2.log
+part again || rc=1
+pkill -f -- "-Dkinseam.nodesRun=true"
+if grep -a "Exception" "$KINSEAM_DIR/nodes-run.log" "$KINSEAM_DIR/nodes-run2.log"; then echo "FAIL errors in the log"; rc=1; fi
+[ $rc = 0 ] && echo "NODES TESTS OK" || echo "NODES TESTS FAILED"
+exit $rc

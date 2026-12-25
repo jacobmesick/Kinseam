@@ -436,6 +436,10 @@ public final class AlcControl {
     /** brush_lab: the Brush Lab brush's recipes */
     private static Object brushLab(Map<String, Object> a) throws Exception {
         String action = str(a, "action", null), name = opt(a, "name");
+        if (action.equals("where")) {   // for the live tests: where things are on the screen
+            AlcBrushLabWindow lw = AlcBrushLabWindow.shown();
+            return lw == null ? new LinkedHashMap<String, Object>() : lw.where();
+        }
         if (action.equals("edit")) {
             AlcPlugins p = Alchemy.plugins;
             AlcModule m = p.currentCreate >= 0 && p.currentCreate < p.creates.length ? p.creates[p.currentCreate] : null;

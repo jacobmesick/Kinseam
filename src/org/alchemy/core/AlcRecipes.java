@@ -395,6 +395,7 @@ public final class AlcRecipes {
         BUILT_IN.put("Charcoal Shape", "name = Charcoal Shape\npath.smooth = 20\n"
                 + "layer = shape\nL1.style = fill\nL1.colour = along\nL1.texture = charcoal.png\nL1.grain = 80\n"
                 + "pins = L1.grain, path.smooth\n");
+        BUILT_IN.putAll(AlcGraphBrushes.BUILT_IN);   // the ones made of nodes
     }
 
     private AlcRecipes() {

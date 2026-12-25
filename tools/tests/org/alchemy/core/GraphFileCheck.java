@@ -136,36 +136,37 @@ public class GraphFileCheck {
         // the folder
         File dir = Files.createTempDirectory("brushes").toFile();
         System.setProperty("kinseam.brushesDir", dir.getPath());
+        r.name = "My Vine";
         AlcRecipes.save(r);
-        File nodes = new File(dir, "Night Vine.nodebrush"), list = new File(dir, "Night Vine.brush");
+        File nodes = new File(dir, "My Vine.nodebrush"), list = new File(dir, "My Vine.brush");
         need(nodes.isFile() && !list.exists(), "a node brush is saved as .nodebrush");
-        need(AlcRecipes.names().contains("Night Vine") && AlcRecipes.get("Night Vine").graph != null && AlcRecipes.userNames().contains("Night Vine"), "it is listed and read");
-        AlcRecipe l = AlcRecipe.parse("name = Night Vine\nlayer = dots\n");
+        need(AlcRecipes.names().contains("My Vine") && AlcRecipes.get("My Vine").graph != null && AlcRecipes.userNames().contains("My Vine"), "it is listed and read");
+        AlcRecipe l = AlcRecipe.parse("name = My Vine\nlayer = dots\n");
         AlcRecipes.save(l);
-        need(!nodes.exists() && list.isFile() && AlcRecipes.get("Night Vine").graph == null, "a list brush of the same name replaces it");
+        need(!nodes.exists() && list.isFile() && AlcRecipes.get("My Vine").graph == null, "a list brush of the same name replaces it");
         AlcRecipes.save(r);
-        need(nodes.isFile() && !list.exists() && AlcRecipes.get("Night Vine").graph != null, "...and the other way round");
+        need(nodes.isFile() && !list.exists() && AlcRecipes.get("My Vine").graph != null, "...and the other way round");
         Files.write(list.toPath(), l.write().getBytes(StandardCharsets.UTF_8));
         list.setLastModified(nodes.lastModified() + 5000);
         int times = 0;
         for (String s : AlcRecipes.names()) {
-            times += s.equals("Night Vine") ? 1 : 0;
+            times += s.equals("My Vine") ? 1 : 0;
         }
-        need(times == 1 && AlcRecipes.get("Night Vine").graph == null, "two files of one name: listed once, the newer one read");
+        need(times == 1 && AlcRecipes.get("My Vine").graph == null, "two files of one name: listed once, the newer one read");
         list.setLastModified(nodes.lastModified() - 5000);
-        need(AlcRecipes.get("Night Vine").graph != null, "...whichever kind that is");
-        need(AlcRecipes.delete("Night Vine") && !nodes.exists() && !list.exists(), "Delete takes both");
+        need(AlcRecipes.get("My Vine").graph != null, "...whichever kind that is");
+        need(AlcRecipes.delete("My Vine") && !nodes.exists() && !list.exists(), "Delete takes both");
         // a save that can't finish leaves the old brush whole
         AlcRecipes.save(l);
-        new File(dir, "Night Vine.nodebrush.tmp").mkdir();
-        new File(dir, "Night Vine.nodebrush.tmp/x").createNewFile();
+        new File(dir, "My Vine.nodebrush.tmp").mkdir();
+        new File(dir, "My Vine.nodebrush.tmp/x").createNewFile();
         boolean threw = false;
         try {
             AlcRecipes.save(r);
         } catch (java.io.IOException ex) {
             threw = true;
         }
-        need(threw && list.isFile() && AlcRecipes.get("Night Vine").graph == null, "a save that fails says so and leaves the old brush whole");
+        need(threw && list.isFile() && AlcRecipes.get("My Vine").graph == null, "a save that fails says so and leaves the old brush whole");
         System.out.println(fails == 0 ? "ALL OK" : fails + " FAILED");
         System.exit(fails == 0 ? 0 : 1);
     }

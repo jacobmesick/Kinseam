@@ -33,6 +33,14 @@ public class RecipeCheck {
                 continue;
             }
             AlcRecipe r = AlcRecipes.get(n);
+            if (r.graph != null) {   // made of nodes: its pins are nodes
+                int pins = 0;
+                for (AlcGraph.Node p : r.graph.nodes) {
+                    pins += AlcNodes.isPin(p.type) ? 1 : 0;
+                }
+                need(pins <= 4 && r.graph.problems().isEmpty(), n + " comes with at most 4 pin nodes, and nothing wrong: " + pins + " " + r.graph.problems());
+                continue;
+            }
             boolean all = r.pins.size() >= 2 && r.pins.size() <= 4;
             for (String k : r.pins) {
                 all &= r.isSetting(k);

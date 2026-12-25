@@ -18,14 +18,20 @@ public final class RobotDrag {
             r.delay(200);
             return;
         }
-        if ("type".equals(a[0])) {
-            // "type <x> <y> <text>": click at (x, y), then type the letters (a-z, space)
+        if ("type".equals(a[0]) || "fill".equals(a[0])) {
+            // "type <x> <y> <text>": click at (x, y), then type the letters (a-z, space); "fill": in place of what is there
             Robot r = new Robot();
             r.setAutoDelay(40);
             r.mouseMove(Integer.parseInt(a[1]), Integer.parseInt(a[2]));
             r.mousePress(InputEvent.BUTTON1_DOWN_MASK);
             r.mouseRelease(InputEvent.BUTTON1_DOWN_MASK);
             r.delay(600);
+            if ("fill".equals(a[0])) {
+                r.keyPress(java.awt.event.KeyEvent.VK_CONTROL);
+                r.keyPress(java.awt.event.KeyEvent.VK_A);
+                r.keyRelease(java.awt.event.KeyEvent.VK_A);
+                r.keyRelease(java.awt.event.KeyEvent.VK_CONTROL);
+            }
             for (char ch : a[3].toUpperCase().toCharArray()) {
                 int k = ch == ' ' ? java.awt.event.KeyEvent.VK_SPACE : java.awt.event.KeyEvent.getExtendedKeyCodeForChar(ch);
                 r.keyPress(k);

@@ -664,6 +664,39 @@ public final class AlcBrushLabWindow extends JDialog {
         return w != null && w.graph != null ? nodeView : null;
     }
 
+    /** Where things are on the screen, for the live tests: buttons by their words, and the node view's parts */
+    Map<String, Object> where() {
+        Map<String, Object> m = new java.util.LinkedHashMap<String, Object>(), b = new java.util.LinkedHashMap<String, Object>();
+        for (java.awt.Window o : getOwnedWindows()) {
+            if (o.isShowing()) {
+                buttons(o, b);
+            }
+        }
+        buttons(this, b);
+        m.put("buttons", b);
+        if (nodes() != null && nodeView.isShowing()) {
+            nodeView.where(m);
+        }
+        return m;
+    }
+
+    static List<Object> onScreen(Component c, java.awt.Point p) {
+        java.awt.Point q = new java.awt.Point(p);
+        javax.swing.SwingUtilities.convertPointToScreen(q, c);
+        return new ArrayList<Object>(java.util.Arrays.<Object>asList(q.x, q.y));
+    }
+
+    private static void buttons(java.awt.Container c, Map<String, Object> to) {
+        for (Component k : c.getComponents()) {
+            if (k instanceof javax.swing.AbstractButton && k.isShowing() && ((javax.swing.AbstractButton) k).getText() != null
+                    && !to.containsKey(((javax.swing.AbstractButton) k).getText())) {
+                to.put(((javax.swing.AbstractButton) k).getText(), onScreen(k, new java.awt.Point(Math.min(20, k.getWidth() / 2), k.getHeight() / 2)));
+            } else if (k instanceof java.awt.Container) {
+                buttons((java.awt.Container) k, to);
+            }
+        }
+    }
+
     /** Sliders or nodes, whichever this brush is made with */
     private void showKind() {
         boolean nodes = w.graph != null;

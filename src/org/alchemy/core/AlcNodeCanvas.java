@@ -84,6 +84,8 @@ final class AlcNodeCanvas extends JComponent {
     private AlcGraphEdit edit;
     private double zoom = 1, px, py;
     private boolean fitSoon = true;
+    /** the size the whole brush was last fitted to (null: the artist has moved the view since) */
+    private java.awt.Dimension fitted;
     /** the nodes as drawn, the last on top; measured again when the brush changes */
     private final List<AlcNodeBox> boxes = new ArrayList<AlcNodeBox>();
     private int measured = -1;
@@ -424,6 +426,7 @@ final class AlcNodeCanvas extends JComponent {
     void zoom(double by, double x, double y) {
         double z = Math.max(SMALLEST, Math.min(LARGEST, zoom * by));
         closeField(true);
+        fitted = null;
         px = x - (x - px) * z / zoom;
         py = y - (y - py) * z / zoom;
         zoom = z;
@@ -437,6 +440,7 @@ final class AlcNodeCanvas extends JComponent {
             return;
         }
         fitSoon = false;
+        fitted = getSize();
         closeField(true);
         Rectangle2D r = null;
         for (AlcNodeBox b : boxes()) {
@@ -457,7 +461,7 @@ final class AlcNodeCanvas extends JComponent {
             b.setBounds(x -= w, y, w, h);
             x -= 6;
         }
-        if (fitSoon) {
+        if (fitSoon || fitted != null && !fitted.equals(getSize())) {
             fit();
         }
     }
@@ -897,6 +901,8 @@ final class AlcNodeCanvas extends JComponent {
             edit.cancel();
             if (why != null) {
                 deny(why, key(h.box, h.row), p, true);
+                edit.no(why);
+                said();
             } else {
                 quiet();
             }
@@ -1031,6 +1037,7 @@ final class AlcNodeCanvas extends JComponent {
         public void mouseDragged(MouseEvent e) {
             Point p = e.getPoint();
             if (drag == PAN) {
+                fitted = null;
                 px = startX + p.x - pressed.x;
                 py = startY + p.y - pressed.y;
                 repaint();
@@ -1176,6 +1183,7 @@ final class AlcNodeCanvas extends JComponent {
         }
         Point a = screen(b.n.x, b.n.y), z = screen(b.n.x + b.w, b.n.y + b.h);
         double dx = a.x < 8 ? 8 - a.x : Math.min(0, getWidth() - 8 - z.x), dy = a.y < 8 ? 8 - a.y : Math.min(0, getHeight() - 8 - z.y);
+        fitted = null;
         px += dx;
         py += dy;
         repaint();

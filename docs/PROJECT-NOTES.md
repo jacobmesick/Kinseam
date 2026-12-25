@@ -1054,6 +1054,25 @@ is on (run in order when let go). Hold button in the brush list header (MIDI "To
 MCP `hold`. Built-ins come with 2-4 pins. Tests: RecipeCheck, LabMathCheck, LabWindowCheck,
 BrushListCheck, HoldCheck, `tools/tests/pinsvariations.sh`.
 
+## Brush Lab: node brushes (2026-12-24)
+
+Spec `docs/superpowers/specs/2026-12-24-brush-nodes-design.md`, plan `docs/superpowers/plans/2026-12-24-brush-nodes-1.md`.
+A Brush Lab brush may be a graph (`AlcRecipe.graph`, file `Brushes/<name>.nodebrush`) instead of layers.
+The files, all in core:
+
+- `AlcNodes`: the catalogue (sockets, settings, tips; `describe()` is Claude's list). `AlcGraph`: nodes and
+  wires, and their text; unknown nodes and unread lines are kept. `AlcGraphRules`: what may join what,
+  and the words that say why not.
+- `AlcGraphRun`: works a stroke out, only the nodes whose input changed. `AlcGraphNodes` holds what each
+  node does, `AlcGraphParts` the pen's points and the music it is given. `AlcGraphHeard` is the real music.
+- `AlcGraphPins`: the pins' values by brush name, shared by every stroke. `AlcGraphBrushes`: the four built in.
+- `AlcGraphEdit`: every change with undo. `AlcNodeCanvas` (with `AlcNodeBox`, `AlcNodeFinder`, `AlcNodeSkin`),
+  `AlcNodeBrowser` and `AlcNodeStroke` (the test stroke) make up `AlcNodeView`, which the Lab window shows.
+- `AlcGraphCost`: what each node costs.
+
+The module draws a node brush's strokes as one shape a layer (extra shapes join the stroke's undo
+step). Tests: Graph*Check, Node*Check, `tools/tests/nodes.sh`.
+
 ## Stroke shading: Metal, Glass and Travel (2026-12-23)
 
 Spec `docs/superpowers/specs/2026-12-23-stroke-shading-design.md`, plan `docs/superpowers/plans/2026-12-23-stroke-shading.md`.

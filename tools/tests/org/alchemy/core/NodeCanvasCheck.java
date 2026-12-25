@@ -171,6 +171,20 @@ public class NodeCanvasCheck {
         Desk d = new Desk(base);
         String start = d.text();
 
+        // ---- the window finds its size after the brush is opened: all of it in sight, until the view is moved
+        for (int[] size : new int[][]{{1400, 900}, {620, 480}}) {
+            d.c.setSize(size[0], size[1]);
+            d.c.doLayout();
+            need(new java.awt.Rectangle(size[0], size[1]).contains(d.c.socketAt("w", "a")) && new java.awt.Rectangle(size[0], size[1]).contains(d.c.socketAt("out", "1")),
+                    "fitted to " + size[0] + " x " + size[1]);
+        }
+        d.c.zoom(1.5, 300, 200);
+        double kept = d.c.zoom();
+        d.c.setSize(1400, 900);
+        d.c.doLayout();
+        need(d.c.zoom() == kept, "a view the artist chose stays");
+        d = new Desk(base);
+
         // ---- wires, at three zooms
         for (double z : new double[]{0, 0.5, 2}) {
             d = new Desk(base);
@@ -195,6 +209,7 @@ public class NodeCanvasCheck {
             String was = d.text();
             d.lift(to);
             need(d.text().equals(was) && d.c.denied() != null && !d.c.dragging(), "let go there: nothing changes and the reason stays a while" + at);
+            need(AlcGraphRules.ONLY_BRUSH.equals(d.e.said()) && d.e.refused(), "and the status line says it too: " + d.e.said() + at);
         }
         d = new Desk(base);
         d.drag(d.c.socketAt("w", "o"), d.c.socketAt("k", "o"));

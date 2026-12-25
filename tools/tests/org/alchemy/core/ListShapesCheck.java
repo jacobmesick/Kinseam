@@ -135,7 +135,9 @@ public class ListShapesCheck {
                 try {
                     AlcRecipes.sandboxSeed = 42L;
                     for (String n : AlcRecipes.exampleNames()) {
-                        now.put(n, draw(lab, AlcRecipes.get(n)));
+                        if (AlcRecipes.get(n).graph == null) {
+                            now.put(n, draw(lab, AlcRecipes.get(n)));
+                        }
                     }
                 } catch (Exception ex) {
                     throw new RuntimeException(ex);

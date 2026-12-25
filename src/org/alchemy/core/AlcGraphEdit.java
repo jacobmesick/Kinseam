@@ -83,7 +83,7 @@ final class AlcGraphEdit {
         bad = false;
     }
 
-    private void no(String why) {
+    void no(String why) {
         said = why;
         bad = true;
     }

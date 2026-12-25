@@ -326,6 +326,33 @@ final class AlcNodeView extends JPanel {
         browser.cancel();
     }
 
+    /** for the live tests: sockets as "node.port", the browser's nodes in sight, and the status line */
+    void where(java.util.Map<String, Object> m) {
+        java.util.Map<String, Object> s = new java.util.LinkedHashMap<String, Object>(), l = new java.util.LinkedHashMap<String, Object>();
+        for (AlcGraph.Node n : canvas.edit().graph().nodes) {
+            for (AlcNodeBox.Row r : canvas.box(n.id).rows) {
+                Point p = r.port == null ? null : canvas.socketAt(n.id, r.port);
+                if (p != null) {
+                    s.put(n.id + "." + r.port, AlcBrushLabWindow.onScreen(canvas, p));
+                }
+            }
+        }
+        for (int i = 0; i < browser.model.size(); i++) {
+            java.awt.Rectangle b = browser.list.getCellBounds(i, i);
+            if (browser.model.get(i).type != null && browser.list.getVisibleRect().contains(b)) {
+                l.put(browser.model.get(i).type.name, AlcBrushLabWindow.onScreen(browser.list, new Point(b.x + 40, b.y + b.height / 2)));
+            }
+        }
+        m.put("sockets", s);
+        m.put("browser", l);
+        m.put("search", AlcBrushLabWindow.onScreen(browser.seek, new Point(20, 8)));
+        List<Object> c = AlcBrushLabWindow.onScreen(canvas, new Point());
+        c.add(canvas.getWidth());
+        c.add(canvas.getHeight());
+        m.put("canvas", c);
+        m.put("status", status.getText());
+    }
+
     /** The buttons, Properties and test stroke follow the brush */
     private void look() {
         undo.setEnabled(canvas.edit().canUndo());
@@ -416,7 +443,7 @@ final class AlcNodeView extends JPanel {
                 properties.add(r);
             }
             if (l.isEmpty()) {
-                JLabel none = new JLabel("<html>Nothing pinned yet. Right-click a wire and choose <b>Pin to properties</b> to have its slider here and on the toolbar.</html>");
+                JLabel none = new JLabel("<html><div style='width:200px'>Nothing pinned yet. Right-click a wire and choose <b>Pin to properties</b> to have its slider here and on the toolbar.</div></html>");
                 none.setFont(AlcNodeSkin.TEXT);
                 none.setBorder(BorderFactory.createEmptyBorder(0, 6, 6, 6));
                 none.setAlignmentX(0);
