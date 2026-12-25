@@ -201,7 +201,7 @@ final class AlcGraphEdit {
     // ---------------------------------------------------------------- nodes
 
     private AlcGraph.Node make(String type, float x, float y) {
-        AlcGraph.Node n = new AlcGraph.Node(g.freshId(type), type, Math.round(x), Math.round(y));
+        AlcGraph.Node n = new AlcGraph.Node(g.freshId(type, pins), type, Math.round(x), Math.round(y));
         if (AlcNodes.isPin(type)) {
             n.pin = g.freePin();
         }
@@ -377,7 +377,7 @@ final class AlcGraphEdit {
             return null;
         }
         begin();
-        AlcGraph.Node c = n.copy(g.freshId(n.type));
+        AlcGraph.Node c = n.copy(g.freshId(n.type, pins));
         c.x += 30;
         c.y += 40;
         c.pin = AlcNodes.isPin(n.type) ? g.freePin() : 0;
@@ -666,7 +666,7 @@ final class AlcGraphEdit {
         Map<String, String> as = new HashMap<String, String>();
         begin();
         for (AlcGraph.Node n : l) {
-            AlcGraph.Node q = n.copy(g.freshId(n.type));
+            AlcGraph.Node q = n.copy(g.freshId(n.type, pins));
             q.preview = false;
             q.x = AlcGraph.place(n.x + dx);
             q.y = AlcGraph.place(n.y + dy);

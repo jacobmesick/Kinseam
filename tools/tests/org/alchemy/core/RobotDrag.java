@@ -18,6 +18,31 @@ public final class RobotDrag {
             r.delay(200);
             return;
         }
+        if ("with".equals(a[0])) {
+            // "with <keycode> <x1> <y1> <x2> <y2>": drag (or click, if both are one place) with a key held; "with <keycode> <keycode>": press the second with the first held
+            Robot r = new Robot();
+            r.setAutoDelay(30);
+            int held = Integer.parseInt(a[1]);
+            r.keyPress(held);
+            try {
+                if (a.length == 3) {
+                    r.keyPress(Integer.parseInt(a[2]));
+                    r.keyRelease(Integer.parseInt(a[2]));
+                } else {
+                    int x1 = Integer.parseInt(a[2]), y1 = Integer.parseInt(a[3]), x2 = Integer.parseInt(a[4]), y2 = Integer.parseInt(a[5]);
+                    r.mouseMove(x1, y1);
+                    r.mousePress(InputEvent.BUTTON1_DOWN_MASK);
+                    for (int i = 1; i <= 10 && (x1 != x2 || y1 != y2); i++) {
+                        r.mouseMove(x1 + (x2 - x1) * i / 10, y1 + (y2 - y1) * i / 10);
+                    }
+                    r.mouseRelease(InputEvent.BUTTON1_DOWN_MASK);
+                }
+            } finally {
+                r.keyRelease(held);
+            }
+            r.delay(300);
+            return;
+        }
         if ("keys".equals(a[0])) {
             // "keys <text> [letter]": type to whatever has the keys (after Alt and that letter), a line end is Enter
             Robot r = new Robot();

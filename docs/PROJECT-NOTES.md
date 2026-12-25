@@ -1087,6 +1087,13 @@ passes any. Open is `set <node>.preview = on` in the brush. `AlcNodeBox.y` is wh
 was put: `AlcNodeCanvas.place()` pushes, `put()` goes back from a shown place to a saved one. Tests: PreviewCheck,
 PreviewCanvasCheck.
 
+Several at once (2026-12-25, plan `docs/superpowers/plans/2026-12-25-node-select.md`): `AlcNodeCanvas.chosen` is
+the selection in the order picked, `selected` its last. A drag on empty canvas is `BOX`; Space or the middle button
+pans. `AlcGraphEdit`'s group calls are one undo step each; copied nodes are brush-file text on the ordinary clipboard,
+so anything that isn't a brush is refused by `AlcGraph.isGraph`. A group is let go by `land()`: nothing may jump, and
+the nodes keep their distances. A new node never takes the id of a pin that was moved (`AlcGraph.freshId(type, pins)`):
+undo may bring that one back, and strokes may still follow it. Tests: GraphGroupCheck, NodeSelectCheck.
+
 The module draws a node brush's strokes as one shape a layer (extra shapes join the stroke's undo
 step). Tests: Graph*Check, Node*Check, `tools/tests/nodes.sh`.
 

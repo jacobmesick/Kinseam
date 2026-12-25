@@ -896,16 +896,33 @@ Working with them:
 - **Drag from socket to socket** to connect. While you drag, the sockets it can go to stay bright.
   If two can't be joined, Kinseam says why and nothing changes. Let go on empty canvas to choose
   from the nodes that would fit.
-- **Right-click** a node to delete, duplicate or disconnect it, a wire to pin or disconnect it, a
+- **Right-click** a node to delete, copy, duplicate or disconnect it, a wire to pin or disconnect it, a
   setting to put it back. The Pen path and the Brush always stay.
 - **Pin to properties** (on a wire, a setting or a colour) puts a pink node in the wire. The signal goes
   straight through it, and its slider or swatch shows in Properties and on the toolbar, where MIDI,
   Modulation and Scenes can move it. Pins move every stroke of this brush, the ones already drawn
   too; set the pin's **Affects** to *New strokes* to leave those alone.
-- Drag the empty canvas to move around, zoom with the wheel; **F** shows the whole brush, **P** opens
-  the selected node's preview.
+- **Move around** by dragging with **Space** or the **middle mouse button** held, and zoom with the wheel.
+  **F** shows the whole brush. (Dragging the empty canvas on its own now selects, see below.)
 - The **test stroke** on the right shows the brush with the music that is playing. Draw on it to try
   your own line. The nodes that cost the most say so underneath.
+
+**Several nodes at once.** Select a group of nodes and they move, copy and go together.
+
+![Night Vine with a box drawn around part of it: the nodes it touches light up](manual/node-select.png)
+
+- **Drag a box** on the empty canvas: every node it touches is selected. **Ctrl+click** a node to add it,
+  or to take it out again (Cmd on the Mac). **Ctrl** with a box switches every node it touches.
+- **Drag** any of them and all of them move. The **arrow keys** move them too, and one **Ctrl+Z** puts
+  them back.
+- **Ctrl+C** copies, **Ctrl+X** cuts and **Ctrl+V** pastes at the mouse, **into another brush too**: copy the
+  nodes, pick the other brush, paste. **Ctrl+D** duplicates them in place.
+- The wires between copied nodes come along. If the **Pen path** was in the selection, the copies follow
+  this brush's Pen path; if the **Brush** was, their layers plug in on top of the ones already there.
+- A brush can have 8 pins and 200 nodes. When a paste would go over, nothing is pasted and Kinseam says
+  why. Layers past the 16th are pasted but not plugged in.
+- **Right-click** the group for the same things, or to show and hide its previews (**P**). **Delete** removes
+  them, **Ctrl+A** selects everything and **Esc** nothing.
 
 **Previews.** A preview is a tiny picture above a node: what the brush has made up to there, drawn on
 the test stroke. They are off until you want one.

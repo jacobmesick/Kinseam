@@ -40,6 +40,11 @@ public final class AlcGraphPins {
         return c == null ? own : c;
     }
 
+    /** Has a pin of this id been moved, even one since deleted? Undo may bring it back, and strokes may still follow it */
+    synchronized boolean knows(String node) {
+        return values.containsKey(node) || colours.containsKey(node);
+    }
+
     public synchronized void set(String node, float v) {
         if (!Float.isNaN(v) && !Float.valueOf(v).equals(values.put(node, v))) {
             version++;

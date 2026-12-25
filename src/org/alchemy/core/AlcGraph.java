@@ -260,9 +260,14 @@ public final class AlcGraph {
 
     /** An id no node has yet */
     public String freshId(String type) {
+        return freshId(type, null);
+    }
+
+    /** one that no moved pin has either */
+    String freshId(String type, AlcGraphPins pins) {
         String base = type.replaceAll("[^A-Za-z0-9]", "");
         for (int k = 1;; k++) {
-            if (node(base + k) == null) {
+            if (node(base + k) == null && (pins == null || !pins.knows(base + k))) {
                 return base + k;
             }
         }

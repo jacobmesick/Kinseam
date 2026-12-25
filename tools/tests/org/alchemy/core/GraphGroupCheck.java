@@ -205,12 +205,41 @@ public class GraphGroupCheck {
         need(c != null && !c.contains("sparkle") && e.said().contains("newer"), "a newer node is left out of a copy: " + e.said());
     }
 
+    /** a pin whose id was used before must not stand where the old one was moved to */
+    static void pinsAgain() {
+        AlcGraphPins pins = new AlcGraphPins();
+        AlcGraphEdit from = edit("nodebrush = 1\nnode pen pen 0 0\nnode p pin 0 0\nset p.v = 0.5\npin p = 1\nnode q colourpin 0 200\nset q.c = #112233\npin q = 2\nnode out brush 900 0\n".replace("colourpin", AlcNodes.CPIN).replace("p pin ", "p " + AlcNodes.PIN + " "));
+        String two = from.copy(ids("p", "q"));
+        for (int how = 0; how < 3; how++) {
+            AlcGraphEdit e = edit(PLAIN);
+            e.pins(pins = new AlcGraphPins());
+            String a = e.add(AlcNodes.PIN, 0, 0).id, b = e.add(AlcNodes.CPIN, 0, 300).id;
+            pins.set(a, 1.8f);   // moved on the toolbar
+            pins.setColour(b, java.awt.Color.RED);
+            e.delete(ids(a, b));
+            if (how == 0) {
+                List<String> l = e.paste(two, 0, 0);
+                AlcGraph g = e.graph();
+                need(l.size() == 2 && pins.value(l.get(0), g.num(g.node(l.get(0)), "v")) == 0.5f, "a pasted pin stands where it was copied, not where a deleted one was");
+                need(pins.colour(l.get(1), g.colour(g.node(l.get(1)), "c")).getRGB() == 0xff112233, "a pasted colour pin too");
+                e.undo();
+            } else if (how == 1) {
+                AlcGraph.Node n = e.add(AlcNodes.PIN, 0, 0);
+                need(pins.value(n.id, e.graph().num(n, "v")) == e.graph().num(n, "v"), "and a new pin where it was made");
+                e.undo();
+            }
+            e.undo();
+            need(e.graph().node(a) != null && pins.value(a, 0) == 1.8f && pins.colour(b, null).equals(java.awt.Color.RED), "undone, the deleted pins stand where they did");
+        }
+    }
+
     public static void main(String[] a) {
         changes();
         copies();
         parts();
         limits();
         strange();
+        pinsAgain();
         System.exit(fails == 0 ? 0 : 1);
     }
 }

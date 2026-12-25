@@ -473,6 +473,22 @@ public class NodeSelectCheck {
         need(d.c.getInputMap(1).size() == 0 && d.c.getInputMap(2).size() == 0, "the canvas takes no keys from the Lab's text fields");
     }
 
+    static void picture(String to) throws Exception {
+        NodeCanvasCheck.Desk d = desk(AlcGraphBrushes.BUILT_IN.get("Night Vine"));
+        d.c.setSize(1100, 480);
+        d.c.doLayout();
+        d.c.fit();
+        d.c.removeAll();   // its buttons look like Kinseam's only in Kinseam
+        d.press(at(d, "gr", -40, -20));
+        d.move(at(d, "r2", 60, 40));
+        BufferedImage im = new BufferedImage(2200, 960, BufferedImage.TYPE_INT_RGB);
+        Graphics2D g = im.createGraphics();
+        g.scale(2, 2);
+        d.c.paint(g);
+        g.dispose();
+        javax.imageio.ImageIO.write(im, "png", new java.io.File(to, "node-select.png"));
+    }
+
     public static void main(String[] a) throws Exception {
         SwingUtilities.invokeAndWait(new Runnable() {
 
@@ -485,6 +501,9 @@ public class NodeSelectCheck {
                     view();
                     gone();
                     copying();
+                    if (System.getProperty("pictures") != null) {
+                        picture(System.getProperty("pictures"));
+                    }
                 } catch (Throwable t) {
                     t.printStackTrace();
                     fails++;
