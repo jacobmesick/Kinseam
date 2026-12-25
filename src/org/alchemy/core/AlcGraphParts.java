@@ -36,8 +36,17 @@ public final class AlcGraphParts {
         public float scale = 1;
         /** the canvas's middle, for copies */
         public float cx, cy;
+        /** after the pen lifts: where a Flow has taken what is drawn (null: nowhere), and a count of its moves */
+        public Mover mover;
+        public long moved;
         /** source name > its value (or hit count) as each point was drawn */
         public final Map<String, float[]> drawn = new HashMap<String, float[]>();
+    }
+
+    /** A Flow: where it has taken a place that came from point i of the ink */
+    public interface Mover {
+
+        void move(int i, float x, float y, float[] to);
     }
 
     /** The music, as the brush hears it */

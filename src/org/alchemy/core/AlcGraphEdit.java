@@ -477,6 +477,22 @@ final class AlcGraphEdit {
         }
     }
 
+    /** Open or fold away a node's section */
+    void fold(String id, String section, boolean open) {
+        AlcGraph.Node n = g.node(id);
+        if (n != null && !n.unknown && open != n.open.contains(section)) {
+            begin();
+            if (open) {
+                n.open.add(section);
+            } else {
+                n.open.remove(section);
+            }
+            end();
+            version++;
+            changed.run();   // it draws as it did
+        }
+    }
+
     boolean anyPreview() {
         for (AlcGraph.Node n : g.nodes) {
             if (n.preview) {
@@ -724,7 +740,11 @@ final class AlcGraphEdit {
             if (w.broken != null || !as.containsKey(w.from) || !as.containsKey(w.to)) {
                 continue;
             }
-            if (w.to.equals(c.brush().id) && ++layers > AlcGraph.MAX_LAYERS) {
+            boolean layer = w.to.equals(c.brush().id) && AlcNodes.isLayer(w.in);
+            if (w.to.equals(c.brush().id) && !layer && g.into(g.brush().id, w.in) != null) {
+                continue;   // that setting has a wire here already
+            }
+            if (layer && ++layers > AlcGraph.MAX_LAYERS) {
                 over++;
                 continue;
             }
@@ -749,7 +769,7 @@ final class AlcGraphEdit {
             no(a.why);
             return false;
         }
-        boolean end = AlcNodes.BRUSH.equals(g.node(to).type);
+        boolean end = AlcNodes.BRUSH.equals(g.node(to).type) && AlcNodes.isLayer(in);
         AlcGraph.Wire now = end ? null : g.into(to, in);
         if (now != null && now.broken == null && now.from.equals(from) && now.out.equals(out)) {
             say("Connected.");
@@ -824,7 +844,7 @@ final class AlcGraphEdit {
         AlcGraph.Node b = g.brush();
         for (int i = 0; i < g.wires.size(); i++) {
             AlcGraph.Wire w = g.wires.get(i);
-            if (w.to.equals(b.id)) {
+            if (w.to.equals(b.id) && AlcNodes.isLayer(w.in)) {
                 String in = String.valueOf(++k);
                 if (!w.in.equals(in)) {
                     AlcGraph.Wire n = new AlcGraph.Wire(w.from, w.out, w.to, in);

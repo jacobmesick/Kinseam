@@ -64,7 +64,8 @@ public final class AlcGraphRun {
     private List<Piece> shown = new ArrayList<Piece>();
 
     // this frame's
-    long now, inkStamp, reactionStamp;
+    long now, inkStamp, reactionStamp, flowStamp;
+    private long moved;
     double dt;
     int reaction = -1;
     boolean kicked, pinned;
@@ -72,6 +73,9 @@ public final class AlcGraphRun {
     AlcGraphParts.Music music;
     /** the middle of the stroke */
     final AlcGraphParts.At mid = new AlcGraphParts.At();
+    /** the Brush node's own settings (null: it has none) */
+    private AlcGraphNodes.Op end;
+    private final AlcGraphParts.At at = new AlcGraphParts.At();
 
     public AlcGraphRun(AlcGraph g, AlcGraphParts.Ink ink, AlcGraphPins pins) {
         this(g, ink, pins, Collections.<String>emptyList());
@@ -93,6 +97,11 @@ public final class AlcGraphRun {
                 layers.add(add(g, g.node(w.from), into));
             }
         }
+        if (g.brush() != null) {
+            end = add(g, g.brush(), into);
+            byId.remove(g.brush().id);
+            ops.remove(end);
+        }
         inBrush = ops.size();
         brush = g.brush() == null ? null : g.brush().id;
         for (String id : also) {
@@ -104,6 +113,31 @@ public final class AlcGraphRun {
         for (AlcGraphNodes.Op o : ops) {
             lives |= o.moves;
         }
+    }
+
+    /** One of the Brush's own settings at a point of the ink, with what is plugged into it */
+    public float value(String key, int i) {
+        AlcGraphNodes.Val v = end.set(key);
+        if (inkN < 1 || v.op == null) {
+            return v.s.length ? v.base * ink.scale : v.base;
+        }
+        i = Math.max(0, Math.min(ink.n - 1, i));
+        at.x = ink.xs[i];
+        at.y = ink.ys[i];
+        at.ink = i;
+        at.u = ink.n < 2 ? 0.5f : i / (ink.n - 1f);
+        float f = v.at(at);
+        return Float.isNaN(f) ? 0 : f;
+    }
+
+    /** Half of the widest marks a Flow moves, px: how far their edge is from the line */
+    public float inkHalf() {
+        float h = 0;
+        for (int i = 0; i < inBrush; i++) {
+            AlcGraphNodes.Op o = ops.get(i);
+            h = Math.max(h, o.failed != null ? 0 : o.half());
+        }
+        return h;
     }
 
     /** A node, after the ones it needs */
@@ -175,6 +209,10 @@ public final class AlcGraphRun {
                 mid.u = 0.5f;
             }
         }
+        if (ink.moved != moved) {
+            moved = ink.moved;
+            flowStamp = change();
+        }
         int v = pins.version();
         pinned = v != pinVersion;
         pinVersion = v;
@@ -187,6 +225,9 @@ public final class AlcGraphRun {
             } catch (RuntimeException ex) {
                 o.fail(ex);
             }
+        }
+        if (end != null) {
+            end.advance();
         }
     }
 

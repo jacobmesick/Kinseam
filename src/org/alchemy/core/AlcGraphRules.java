@@ -76,7 +76,8 @@ final class AlcGraphRules {
         if (between == null) {
             return no(mismatch(o.kind, needs, t.setting(in) != null));
         }
-        if (AlcNodes.BRUSH.equals(b.type)) {
+        boolean layer = needs == AlcNodes.Kind.LAYER;
+        if (layer) {
             int others = 0;
             for (AlcGraph.Wire w : g.connected()) {
                 others += w.from.equals(from) || w.broken != null ? 0 : 1;
@@ -85,7 +86,7 @@ final class AlcGraphRules {
                 return no(LAYERS);
             }
         }
-        if (feeds(g.wires, to, from, AlcNodes.BRUSH.equals(b.type) ? null : g.into(to, in))) {
+        if (feeds(g.wires, to, from, layer ? null : g.into(to, in))) {
             return no(LOOP);
         }
         if (g.nodes.size() + between.size() > AlcGraph.MAX_NODES) {
@@ -182,11 +183,11 @@ final class AlcGraphRules {
             AlcNodes.Kind out = AlcNodes.get(a.type).socket(w.out, true).kind;
             AlcNodes.Type t = AlcNodes.get(b.type);
             if (!direct(out, b.type, w.in)) {
-                w.broken = AlcNodes.BRUSH.equals(b.type) || between(out, b.type, w.in) == null ? mismatch(out, t.takes(w.in), t.setting(w.in) != null)
+                w.broken = t.takes(w.in) == AlcNodes.Kind.LAYER || between(out, b.type, w.in) == null ? mismatch(out, t.takes(w.in), t.setting(w.in) != null)
                         : "That socket takes " + t.takes(w.in).one() + ", and this is " + out.one() + ".";
             } else if (feeds(good, w.to, w.from, null)) {
                 w.broken = LOOP;
-            } else if (AlcNodes.BRUSH.equals(b.type) && ++layers > AlcGraph.MAX_LAYERS) {
+            } else if (t.takes(w.in) == AlcNodes.Kind.LAYER && ++layers > AlcGraph.MAX_LAYERS) {
                 w.broken = LAYERS;
             } else {
                 good.add(w);

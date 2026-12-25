@@ -67,6 +67,10 @@ public final class AlcNodes {
         public final Color colour;
         /** length: in pixels, scaled by the toolbar's Size; whole: one value for a whole line; counts: changes how many there are */
         public boolean length, whole, counts;
+        /** set by hand only: it has no socket */
+        public boolean fixed;
+        /** the foldaway section it is in, one of SECTIONS (null: always in sight) */
+        public String section;
 
         private Setting(String key, String label, String tip, float min, float max, float def, String[] choices, int first, Color colour) {
             this.key = key;
@@ -101,6 +105,16 @@ public final class AlcNodes {
 
         private Setting counts() {
             whole = counts = true;
+            return this;
+        }
+
+        private Setting fixed() {
+            fixed = true;
+            return this;
+        }
+
+        private Setting in(String section) {
+            this.section = section;
             return this;
         }
     }
@@ -162,9 +176,9 @@ public final class AlcNodes {
             }
             Setting t = setting(port);
             if (t != null) {
-                return t.takes();
+                return t.fixed ? null : t.takes();
             }
-            return BRUSH.equals(id) && port.matches("[1-9][0-9]?") ? Kind.LAYER : null;
+            return BRUSH.equals(id) && isLayer(port) ? Kind.LAYER : null;
         }
     }
 
@@ -192,6 +206,108 @@ public final class AlcNodes {
 
     static String sourceId(String source) {
         return "src-" + source.toLowerCase(Locale.ROOT).replace(' ', '-');
+    }
+
+    /** Is this one of the Brush's places for a layer (not one of its settings)? */
+    static boolean isLayer(String port) {
+        return port.matches("[1-9][0-9]?");
+    }
+
+    /** The foldaway sections of a node: how they are saved, and what they are called */
+    static final String FLOW = "flow", LIFE = "life";
+    private static final String[][] SECTIONS = {{FLOW, "Flow", "What moves the stroke after you let go"}, {LIFE, "Over time", "How strokes breathe, age, wear, hush and dissolve"}};
+
+    static String sectionName(String id) {
+        for (String[] s : SECTIONS) {
+            if (s[0].equals(id)) {
+                return s[1];
+            }
+        }
+        return null;
+    }
+
+    static String sectionTip(String id) {
+        for (String[] s : SECTIONS) {
+            if (s[0].equals(id)) {
+                return s[2];
+            }
+        }
+        return null;
+    }
+
+    /** Is it worth showing? Not one that does nothing until something else is on. One with a wire always is */
+    static boolean shown(AlcGraph g, AlcGraph.Node n, Setting s) {
+        if (g.into(n.id, s.key) != null) {
+            return true;
+        }
+        AlcGraph.Node b = g.brush();
+        String k = s.key, src = b == null ? "off" : g.choice(b, "flow.source");
+        if ("follow".equals(k)) {
+            return !"off".equals(src);
+        } else if (LIFE.equals(s.section)) {
+            String on = one(k, "dissolve start") ? "keep" : one(k, "crumble thin chip") ? "wear" : one(k, "snap turn fringe ghostpitch") ? "split"
+                    : one(k, "agefade ageclock agepath") ? "trail" : null;
+            if (on != null) {
+                return on(g, n, "life." + on);
+            } else if (one(k, "listen when ease")) {
+                return "on".equals(g.choice(n, "life.hold")) || on(g, n, "life.grey") || on(g, n, "life.dim");
+            }
+            return !"life.stagger".equals(k) || on(g, n, "life.swell") || on(g, n, "life.kick") || on(g, n, "life.wobble");
+        } else if (!FLOW.equals(s.section) || "flow.source".equals(k)) {
+            return true;
+        } else if ("off".equals(src)) {
+            return false;
+        } else if (one(k, "walls time easeout")) {
+            return true;
+        }
+        boolean flag = "flag".equals(src), drift = "driftwood".equals(src), fluid = flag || drift || "fluid".equals(src);
+        String walls = g.choice(n, "flow.walls");
+        if (one(k, "pin wind angle flutter stiffness droop")) {
+            return flag;
+        } else if (one(k, "curl thickness stir")) {
+            return fluid;
+        } else if (one(k, "weight")) {
+            return flag || drift;
+        } else if (one(k, "spin")) {
+            return drift;
+        } else if (one(k, "strength size")) {
+            return !flag && !drift;
+        } else if (one(k, "detail")) {
+            return "turbulence".equals(src) || "rise".equals(src);
+        } else if (one(k, "change")) {
+            return !flag && !drift && !"whirlpool".equals(src);
+        } else if (one(k, "bounce")) {
+            return drift || !flag && !"off".equals(walls);
+        } else if (one(k, "gap")) {
+            return !drift && !flag && !"off".equals(walls);
+        }
+        return drift || !flag && ("shapes".equals(walls) || "both".equals(walls));   // push
+    }
+
+    /** is a setting, by the last part of its name, one of these? */
+    private static boolean one(String key, String these) {
+        return (" " + these + " ").contains(" " + key.substring(key.indexOf('.') + 1) + " ");
+    }
+
+    private static boolean on(AlcGraph g, AlcGraph.Node n, String key) {
+        return g.num(n, key) > 0 || g.into(n.id, key) != null;
+    }
+
+    /** What a folded section has going on, in a few words ("": nothing) */
+    static String summary(AlcGraph g, AlcGraph.Node n, String section) {
+        if (FLOW.equals(section)) {
+            String s = g.choice(n, "flow.source");
+            return "off".equals(s) ? "" : AlcNodeBox.cap(s);
+        }
+        StringBuilder b = new StringBuilder();
+        for (String[] k : new String[][]{{"Keep", "keep"}, {"Hush", "grey", "dim"}, {"Breathe", "swell", "kick", "wobble", "flicker"}, {"Age", "trail"}, {"Ghosts", "split"}, {"Wear", "wear"}}) {
+            boolean any = "Hush".equals(k[0]) && "on".equals(g.choice(n, "life.hold"));
+            for (int i = 1; i < k.length; i++) {
+                any |= on(g, n, "life." + k[i]);
+            }
+            b.append(any ? b.length() > 0 ? ", " + k[0] : k[0] : "");
+        }
+        return b.toString();
     }
 
     public static boolean isPin(String type) {
@@ -295,14 +411,15 @@ public final class AlcNodes {
                 .set(list("form", "Form", "What it grows like", "roots", AlcGrow.FORMS), list("toward", "Towards", "Which way it grows", "out", AlcGrow.TOWARDS),
                         r("seeds").counts(), r("length").px().whole(), r("branches").counts(), r("spread").whole(), r("wander").whole());
 
-        add(new Type("along", "Points along", po, "Place", "Places points along a path")).in("a", "Path", Kind.PATH).out("o", "Points", Kind.POINTS).set(r("spacing").px());
+        add(new Type("along", "Points along", po, "Place", "Places points along a path")).in("a", "Path", Kind.PATH).out("o", "Points", Kind.POINTS).set(r("spacing").px(), r("follow").whole());
         add(new Type("area", "Points in an area", po, "Place", "Fills the area a path goes round with points, in rows")).in("a", "Path", Kind.PATH).out("o", "Points", Kind.POINTS)
-                .set(r("spacing").px().whole(), r("angle").whole(), r("scatter").px());
+                .set(r("spacing").px().whole(), r("angle").whole(), r("scatter").px(), r("follow").whole());
         add(new Type("scatter", "Scatter", po, "Move", "Throws points off their places")).in("a", "Points", Kind.POINTS).out("o", "Points", Kind.POINTS).set(r("scatter", 24).px());
 
-        add(new Type("ribbon", "Ribbon", ma, "Along a path", "A filled band along a path")).in("a", "Path", Kind.PATH).out("o", "Marks", Kind.MARKS).set(r("width").px());
+        Setting follow = r("follow").whole();
+        add(new Type("ribbon", "Ribbon", ma, "Along a path", "A filled band along a path")).in("a", "Path", Kind.PATH).out("o", "Marks", Kind.MARKS).set(r("width").px(), follow);
         add(new Type("lines", "Lines", ma, "Along a path", "Several thin lines running side by side along a path")).in("a", "Path", Kind.PATH).out("o", "Marks", Kind.MARKS)
-                .set(r("count").counts(), r("gap").px(), r("width", 2).px());
+                .set(r("count").counts(), r("gap").px(), r("width", 2).px(), follow);
         add(new Type("dots", "Dots", ma, "On points", "A dot on every point")).in("a", "Points", Kind.POINTS).out("o", "Marks", Kind.MARKS)
                 .set(r("size", 16).px(), r("stretch"), r("rough"));
         add(new Type("stamps", "Stamps", ma, "On points", "Puts a shape on every point. Plug Random into Shape for a mix")).in("a", "Points", Kind.POINTS).out("o", "Marks", Kind.MARKS)
@@ -313,7 +430,7 @@ public final class AlcNodes {
                         list("angle", "Angle", "Follow the line: turned the way you draw. Upright: as it is in the file", "follow the line", "follow the line", "upright"),
                         list("colours", "Colours", "File: the colours it was made in. Layer: one shape, in the Layer's colour", "file", "file", "layer"));
         add(new Type("shape", "Shape", ma, "Fill an area", "The shape a path goes round, closed straight and filled or outlined")).in("a", "Path", Kind.PATH).out("o", "Marks", Kind.MARKS)
-                .set(list("style", "Style", "Filled, outlined, or both", "fill", "fill", "outline", "both"), r("width", 3).px());
+                .set(list("style", "Style", "Filled, outlined, or both", "fill", "fill", "outline", "both"), r("width", 3).px(), follow);
 
         add(new Type("colour", "Colour", co, "Pick", "One colour you choose. Feed it to several layers and change them all in one place")).out("o", "Colour", Kind.COLOUR)
                 .set(c("c", "Colour", 0x8fc3c9, BYHAND));
@@ -346,8 +463,27 @@ public final class AlcNodes {
                 .in("a", "Marks", Kind.MARKS).in("c", "Colour", Kind.COLOUR).out("o", "Layer", Kind.LAYER)
                 .set(c("c1", "Swatch", 0x8fc3c9, "The layer's colour, when nothing is plugged into Colour"), c("c2", "Blends to", 0xddb65c, "A signal in Colour blends from the swatch to this"),
                         r("opacity"));
-        add(new Type(BRUSH, "Brush", "Layers", "The end", "The finished brush, where every layer ends. Layers number themselves in the order you connect them. "
-                + "Order says whether the first sits at the back or in front, or lets you arrange them by hand"));
+        Type b = add(new Type(BRUSH, "Brush", "Layers", "The end", "The finished brush, where every layer ends. Layers number themselves in the order you connect them. "
+                + "Order says whether the first sits at the back or in front, or lets you arrange them by hand. Flow and Over time are what the whole stroke does after you let go"));
+        b.set(list("flow.source", "Source", "After the pen lifts the stroke drifts, then eases to a stop. Turbulence: swirls. Whirlpool: one spinning eddy. Rise: lifts like smoke. "
+                + "Fluid: a fluid the whole canvas shares, which your pen stirs. Driftwood: floats as one solid piece. Flag: held at one end, it waves", "off", AlcFlow.SOURCES).fixed().in(FLOW),
+                list("flow.walls", "Walls", "Edge: it can't leave the canvas. Shapes: what is already drawn is a wall", "edge", AlcFlow.WALLS).fixed().in(FLOW),
+                list("flow.pin", "Pinned at", "Which end the flag is held at", "start", AlcFlag.PINS).fixed().in(FLOW));
+        for (String k : new String[]{"weight", "spin", "wind", "angle", "flutter", "stiffness", "droop", "strength", "size", "detail", "change", "curl", "thickness", "stir", "time", "easeout", "bounce",
+            "gap", "push"}) {
+            Setting s = r("flow." + k).whole().in(FLOW);
+            b.set("size".equals(k) || "gap".equals(k) ? s.px() : s);
+        }
+        String[][] life = {{"keep"}, {"dissolve"}, {"start", "Dissolves", "When a stroke over Keep starts to dissolve: now, or on the next beat or bar", "now", "now", "beat", "bar"}, {"grey"}, {"dim"},
+            {"hold", "Hush hold", "On: while the music is hushed its strokes hold still", "off", "off", "on"},
+            {"listen", "Hush hears", "Quiet: quieter parts. Breakdowns: when the drop detector finds one. Both: either", "both", "quiet", "breakdowns", "both"}, {"when"}, {"ease"},
+            {"swell"}, {"kick"}, {"wobble"}, {"flicker"}, {"stagger"}, {"trail"}, {"agefade"},
+            {"ageclock", "Age clock", "Off: strokes age as you draw more. Beat or bar: they also age on every one", "off", "off", "beat", "bar"},
+            {"agepath", "Age path", "How the colour gets to the end colour: straight across, or round the colour wheel", "straight", "straight", "wheel"}, {"split"}, {"snap"}, {"turn"}, {"fringe"},
+            {"ghostpitch", "Ghost pitch", "On: the ghosts take their colours from the music's pitch. Off: red and cyan", "on", "on", "off"}, {"wear"}, {"crumble"}, {"thin"}, {"chip"}};
+        for (String[] k : life) {
+            b.set((k.length == 1 ? r("life." + k[0]).whole() : list("life." + k[0], k[1], k[2], k[3], Arrays.copyOfRange(k, 4, k.length)).fixed()).in(LIFE));
+        }
     }
 
     private static Type path(String id, String name, String sub, String tip) {
@@ -372,7 +508,7 @@ public final class AlcNodes {
                 }
             }
             for (Setting s : t.settings) {
-                b.append("; ").append(s.key).append(" = ");
+                b.append("; ").append(s.key).append(s.fixed ? " (no socket) = " : " = ");
                 if (s.choices != null) {
                     b.append(String.join("|", s.choices)).append(" [").append(s.choices[s.first]).append(']');
                 } else if (s.colour != null) {

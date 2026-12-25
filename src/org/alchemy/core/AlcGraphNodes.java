@@ -59,6 +59,8 @@ final class AlcGraphNodes {
         final Map<String, Val> settings = new LinkedHashMap<String, Val>();
         private Plug[] plugs;
         private Val[] vals;
+        /** how much of a Flow it takes (null: none) */
+        private Val follow;
         /** does it move by itself after the pen lifts; does it hear live music, which Reaction scales? */
         boolean live, music;
         /** does anything that reaches it move by itself? */
@@ -81,6 +83,7 @@ final class AlcGraphNodes {
             salt = n.id.hashCode() * 1000003L;
             plugs = in.values().toArray(new Plug[0]);
             vals = settings.values().toArray(new Val[0]);
+            follow = settings.get("follow");
             for (Plug p : plugs) {
                 music |= p.op.music;
             }
@@ -111,7 +114,7 @@ final class AlcGraphNodes {
             for (Plug p : plugs) {
                 s = Math.max(s, p.op.stamp);
             }
-            stamp = s;
+            stamp = follow == null ? s : Math.max(s, run.flowStamp);
         }
 
         /** work it out again, if something changed */
@@ -151,6 +154,45 @@ final class AlcGraphNodes {
         final Path[] pathsIn() {
             Plug p = in.get("a");
             return p == null ? AlcGraphParts.NO_PATHS : p.op.paths;
+        }
+
+        /** the lines coming in, moved by a Flow as far as Follow says */
+        final Path[] flowed() {
+            Path[] from = pathsIn();
+            AlcGraphParts.Mover m = run.ink.mover;
+            if (m == null) {
+                return from;
+            }
+            Path[] to = new Path[from.length];
+            float[] q = new float[2];
+            At p = new At();
+            for (int k = 0; k < to.length; k++) {
+                Path a = from[k];
+                a.middle(p);
+                float f = follow.at(p) / 100;
+                if (!(f > 0)) {
+                    to[k] = a;
+                    continue;
+                }
+                float[] x = new float[a.n], y = new float[a.n];
+                for (int i = 0; i < a.n; i++) {
+                    m.move(a.ink[i], a.xs[i], a.ys[i], q);
+                    x[i] = a.xs[i] + (q[0] - a.xs[i]) * f;
+                    y[i] = a.ys[i] + (q[1] - a.ys[i]) * f;
+                }
+                to[k] = new Path(a.n, x, y, a.thin, a.ink, a.id);
+            }
+            return to;
+        }
+
+        /** half of how wide its marks are, for a Flow's walls (0: it makes none that flow) */
+        final float half() {
+            Val f = follow, w = set("width"), size = set("size"), count = set("count"), gap = set("gap");
+            if (f != null && !(f.at(run.mid) > 0) || f == null && size == null) {
+                return 0;
+            }
+            float h = w != null ? w.at(run.mid) / 2 : size != null ? size.at(run.mid) / 2 : 0;
+            return count != null && gap != null ? h + (Math.max(1, count.at(run.mid)) - 1) * gap.at(run.mid) / 2 : h;
         }
 
         final Points pointsIn() {
@@ -1210,7 +1252,7 @@ final class AlcGraphNodes {
             Val spacing = set("spacing");
             Gather g = new Gather();
             At p = new At();
-            for (Path a : pathsIn()) {
+            for (Path a : flowed()) {
                 if (a.n < 1) {
                     continue;
                 }
@@ -1255,7 +1297,7 @@ final class AlcGraphNodes {
             Gather g = new Gather();
             At p = new At();
             points = AlcGraphParts.NO_POINTS;
-            for (Path a : pathsIn()) {
+            for (Path a : flowed()) {
                 java.awt.geom.Area region = AlcAreaFill.loop(a.xs, a.ys, a.n, LEAST);
                 if (region == null) {
                     continue;
@@ -1324,7 +1366,7 @@ final class AlcGraphNodes {
 
         @Override
         void make() {
-            Path[] from = pathsIn();
+            Path[] from = flowed();
             List<Path> out = new ArrayList<Path>();
             List<float[]> half = new ArrayList<float[]>();
             Val width = set("width"), gap = set("gap");
@@ -1365,7 +1407,7 @@ final class AlcGraphNodes {
             List<Path> fill = new ArrayList<Path>(), edge = new ArrayList<Path>();
             List<float[]> half = new ArrayList<float[]>();
             At p = new At();
-            for (Path a : pathsIn()) {
+            for (Path a : flowed()) {
                 if (a.n < 3) {
                     continue;
                 }
@@ -1478,7 +1520,7 @@ final class AlcGraphNodes {
 
         @Override
         void make() {
-            Path[] from = pathsIn();
+            Path[] from = flowed();
             float[][] half = new float[from.length][];
             Val width = set("width");
             At p = new At();

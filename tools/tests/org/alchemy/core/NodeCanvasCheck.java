@@ -371,7 +371,7 @@ public class NodeCanvasCheck {
 
         // ---- layers by hand
         d = new Desk(base + "node m layer 600 400\nwire m.o -> out.2\n");
-        need(d.c.box("out").rows.size() == 4 && d.c.box("out").rows.get(1).end.equals("back") && d.c.box("out").rows.get(2).end.equals("front"), "the end node numbers its layers");
+        need(d.c.box("out").rows.size() == 6 && d.c.box("out").rows.get(1).end.equals("back") && d.c.box("out").rows.get(2).end.equals("front"), "the end node numbers its layers");
         d.e.order("hand");
         AlcNodeBox out = d.c.box("out");
         Rectangle2D.Double ar = out.arrow(out.rows.get(1), true);

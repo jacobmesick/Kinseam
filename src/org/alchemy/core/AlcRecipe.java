@@ -1149,6 +1149,32 @@ public final class AlcRecipe {
         return r;
     }
 
+    /** This brush (a copy, to draw with) with the Flow and Over time of a node brush's Brush node where a list brush has
+     *  them, so a stroke has one way to flow and age. A wire into one is NODES here: the stroke asks its nodes */
+    public AlcRecipe withBrush() {
+        AlcGraph.Node b = graph == null ? null : graph.brush();
+        if (b == null) {
+            return this;
+        }
+        wires.clear();
+        for (AlcNodes.Setting s : AlcNodes.get(b.type).settings) {
+            AlcGraph.Wire w = graph.into(b.id, s.key);
+            if (s.choices == null) {
+                set(s.key, graph.num(b, s.key));
+            } else if (AlcNodes.FLOW.equals(s.section)) {
+                flowChoice(s.key, graph.choice(b, s.key));
+            } else {
+                lifeChoice(s.key, graph.choice(b, s.key));
+            }
+            if (w != null && w.broken == null) {
+                wires.add(new Wire(s.key, NODES));
+            }
+        }
+        return this;
+    }
+
+    public static final String NODES = "Nodes";
+
     public AlcRecipe copy() {
         AlcRecipe r = new AlcRecipe();
         r.name = name;

@@ -56,6 +56,10 @@ public class GraphRulesCheck {
             for (AlcNodes.Socket o : from.out) {
                 for (AlcNodes.Type t : AlcNodes.all()) {
                     for (AlcNodes.Setting s : t.settings) {
+                        if (s.fixed) {
+                            bad += AlcGraphRules.connect(two(from.id, t.id), "x", o.id, "y", s.key).ok ? " " + from.id + ">" + t.id + "." + s.key : "";
+                            continue;
+                        }
                         AlcGraphRules.Answer a = AlcGraphRules.connect(two(from.id, t.id), "x", o.id, "y", s.key);
                         boolean fits = o.kind == AlcNodes.Kind.SIGNAL || o.kind == AlcNodes.Kind.COLOUR;
                         tried++;
