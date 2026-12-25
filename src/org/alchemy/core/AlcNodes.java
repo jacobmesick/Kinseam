@@ -1,0 +1,345 @@
+/*
+ *  This file is part of the Alchemy project - http://al.chemy.org
+ *
+ *  Alchemy is free software: you can redistribute it and/or modify
+ *  it under the terms of the GNU General Public License as published by
+ *  the Free Software Foundation, either version 3 of the License, or
+ *  (at your option) any later version.
+ */
+package org.alchemy.core;
+
+import java.awt.Color;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+
+/**
+ * Kinseam: the nodes a node brush is made of. One Type each: its sockets, its settings with their
+ * limits, and its words. The editor, the browser, the file reader, the connection rules and Claude's
+ * brush tools are all made from this list. Limits come from AlcRecipe.range where a list brush has
+ * the same setting. What each node does is in AlcGraphNodes.
+ */
+public final class AlcNodes {
+
+    /** What a wire carries */
+    public enum Kind {
+        SIGNAL("signal"), PATH("path"), POINTS("points"), MARKS("marks"), COLOUR("colour"), LAYER("layer");
+        /** as it reads in a sentence */
+        public final String word;
+
+        Kind(String word) {
+            this.word = word;
+        }
+
+        /** "a path", "points" */
+        public String one() {
+            return this == POINTS || this == MARKS ? word : "a " + word;
+        }
+    }
+
+    /** A place to plug a wire in, or out of */
+    public static final class Socket {
+
+        public final String id, label;
+        public final Kind kind;
+
+        Socket(String id, String label, Kind kind) {
+            this.id = id;
+            this.label = label;
+            this.kind = kind;
+        }
+    }
+
+    /** A number, a choice or a colour; each is also a socket of the same name */
+    public static final class Setting {
+
+        public final String key, label, tip;
+        public final float min, max, def;
+        /** the choices of a list, and which it starts on (null: not a list) */
+        public final String[] choices;
+        public final int first;
+        /** a colour's start (null: not a colour) */
+        public final Color colour;
+        /** length: in pixels, scaled by the toolbar's Size; whole: one value for a whole line; counts: changes how many there are */
+        public boolean length, whole, counts;
+
+        private Setting(String key, String label, String tip, float min, float max, float def, String[] choices, int first, Color colour) {
+            this.key = key;
+            this.label = label;
+            this.tip = tip;
+            this.min = min;
+            this.max = max;
+            this.def = def;
+            this.choices = choices;
+            this.first = first;
+            this.colour = colour;
+        }
+
+        /** What its socket takes */
+        public Kind takes() {
+            return colour != null ? Kind.COLOUR : Kind.SIGNAL;
+        }
+
+        public float clamp(float v) {
+            return Float.isNaN(v) || Float.isInfinite(v) ? def : Math.max(min, Math.min(max, v));
+        }
+
+        private Setting px() {
+            length = true;
+            return this;
+        }
+
+        private Setting whole() {
+            whole = true;
+            return this;
+        }
+
+        private Setting counts() {
+            whole = counts = true;
+            return this;
+        }
+    }
+
+    /** One kind of node */
+    public static final class Type {
+
+        public final String id, name, group, sub, tip;
+        public final List<Socket> in = new ArrayList<Socket>(), out = new ArrayList<Socket>();
+        public final List<Setting> settings = new ArrayList<Setting>();
+
+        Type(String id, String name, String group, String sub, String tip) {
+            this.id = id;
+            this.name = name;
+            this.group = group;
+            this.sub = sub;
+            this.tip = tip;
+        }
+
+        private Type in(String id, String label, Kind k) {
+            in.add(new Socket(id, label, k));
+            return this;
+        }
+
+        private Type out(String id, String label, Kind k) {
+            out.add(new Socket(id, label, k));
+            return this;
+        }
+
+        private Type set(Setting... s) {
+            settings.addAll(Arrays.asList(s));
+            return this;
+        }
+
+        public Setting setting(String key) {
+            for (Setting s : settings) {
+                if (s.key.equals(key)) {
+                    return s;
+                }
+            }
+            return null;
+        }
+
+        /** The plain socket of this name (settings have their own) */
+        public Socket socket(String id, boolean output) {
+            for (Socket s : output ? out : in) {
+                if (s.id.equals(id)) {
+                    return s;
+                }
+            }
+            return null;
+        }
+
+        /** What goes into a socket or setting of this name; null if there is none. The Brush has one for each layer */
+        public Kind takes(String port) {
+            Socket s = socket(port, false);
+            if (s != null) {
+                return s.kind;
+            }
+            Setting t = setting(port);
+            if (t != null) {
+                return t.takes();
+            }
+            return BRUSH.equals(id) && port.matches("[1-9][0-9]?") ? Kind.LAYER : null;
+        }
+    }
+
+    public static final String BRUSH = "brush", PEN = "pen", PIN = "pin", CPIN = "cpin", LAYER = "layer";
+    public static final String[] GROUPS = {"Signals", "Paths", "Points", "Marks", "Colours", "Layers"};
+    private static final Map<String, Type> ALL = new LinkedHashMap<String, Type>();
+    /** a source node's id > its source's name */
+    private static final Map<String, String> SOURCES = new LinkedHashMap<String, String>();
+
+    private AlcNodes() {
+    }
+
+    public static Collection<Type> all() {
+        return Collections.unmodifiableCollection(ALL.values());
+    }
+
+    public static Type get(String id) {
+        return ALL.get(id);
+    }
+
+    /** The source (AlcLab.sources()) a node reads, or null */
+    public static String source(String type) {
+        return SOURCES.get(type);
+    }
+
+    static String sourceId(String source) {
+        return "src-" + source.toLowerCase(Locale.ROOT).replace(' ', '-');
+    }
+
+    public static boolean isPin(String type) {
+        return PIN.equals(type) || CPIN.equals(type);
+    }
+
+    private static Type add(Type t) {
+        ALL.put(t.id, t);
+        return t;
+    }
+
+    /** A setting of its own */
+    private static Setting n(String key, String label, float min, float max, float def, String tip) {
+        return new Setting(key, label, tip, min, max, def, null, 0, null);
+    }
+
+    /** A setting list brushes have too: their limits and words */
+    private static Setting r(String key) {
+        return r(key, AlcRecipe.range(key).def);
+    }
+
+    /** ...starting somewhere else (a node must do something the moment it is added) */
+    private static Setting r(String key, float def) {
+        AlcRecipe.Range g = AlcRecipe.range(key);
+        return new Setting(key, g.label, g.tip, g.min, g.max, def, null, 0, null);
+    }
+
+    private static Setting list(String key, String label, String tip, String first, String... choices) {
+        return new Setting(key, label, tip, 0, 0, 0, choices, Math.max(0, AlcRecipe.indexOf(choices, first)), null);
+    }
+
+    private static Setting c(String key, String label, int rgb, String tip) {
+        return new Setting(key, label, tip, 0, 0, 0, null, 0, new Color(rgb));
+    }
+
+    private static final String BYHAND = "A colour you choose. Plug in a colour node to replace it";
+
+    static {
+        String sig = "Signals", pa = "Paths", po = "Points", ma = "Marks", co = "Colours";
+        for (String s : AlcLab.sources()) {
+            boolean pen = AlcLab.isPen(s);
+            String sub = pen ? "Pen" : AlcRecipe.indexOf(AlcLab.SECTIONS, s) >= 0 ? "Song sections"
+                    : AlcRecipe.indexOf(AlcLab.TIME, s) >= 0 || AlcRecipe.indexOf(AlcLab.CHANCE, s) >= 0 || AlcLab.isHit(s) ? "Time and chance"
+                    : AlcRecipe.indexOf(AlcModulation.WAVES, s) >= 0 ? "Waves on the tempo" : "Music";
+            String tip = AlcLab.describe(s);
+            Type t = add(new Type(sourceId(s), s, sig, sub, tip.length() > 0 ? tip : s + ", from the music")).out("o", "Value", Kind.SIGNAL);
+            if (!pen) {
+                t.set(list("when", "When", "Live: it goes on moving with the music after the pen lifts. Drawn: each part keeps the value from the moment you drew it",
+                        "live", "live", "drawn"));
+            }
+            SOURCES.put(t.id, s);
+        }
+        add(new Type("curve", "Curve", sig, "Change a signal", "Reshapes a signal and sets the range it covers. One Curve can feed as many settings as you like"))
+                .in("a", "Signal", Kind.SIGNAL).out("o", "Value", Kind.SIGNAL)
+                .set(list("shape", "Shape", "How it gets from the lowest to the highest", "straight", AlcRecipe.SHAPES),
+                        n("lo", "Lowest", 0, 3, 0, "What it gives when the signal is at 0"), n("hi", "Highest", 0, 3, 1, "What it gives when the signal is at 1"));
+        add(new Type("math", "Math", sig, "Change a signal", "Combines two signals: a kick that only counts when you press hard, for example"))
+                .in("a", "A", Kind.SIGNAL).in("b", "B", Kind.SIGNAL).out("o", "Value", Kind.SIGNAL)
+                .set(list("op", "Does", "What it does with the two", "multiply", "multiply", "add", "subtract", "biggest", "smallest"));
+        add(new Type("number", "Number", sig, "Change a signal", "One number you set by hand. Plug it into several settings to move them together"))
+                .out("o", "Value", Kind.SIGNAL).set(n("v", "Amount", 0, 2, 1, "The number"));
+        add(new Type("fall", "Fall", sig, "Change a signal", "Jumps up with a signal and falls away slowly: a kick that rings on. One value for the whole stroke"))
+                .in("a", "Signal", Kind.SIGNAL).out("o", "Value", Kind.SIGNAL).set(n("ms", "Fall time", 0, 4000, 300, "How long it takes to fall away, in milliseconds").whole());
+        Setting af = list("affects", "Affects", "All strokes: moving it changes the strokes on the canvas too. New strokes: only the ones you draw next", "all", "all", "new");
+        add(new Type(PIN, "Pin to properties", sig, "Properties", "Puts a slider in Properties. The signal goes straight through at 100%, and the slider turns it down or up. "
+                + "With nothing plugged in, it is a plain slider for the setting it feeds"))
+                .in("a", "In", Kind.SIGNAL).out("o", "Out", Kind.SIGNAL).set(n("v", "Slider", 0, 2, 1, "1 lets the signal straight through"), af);
+        add(new Type(CPIN, "Pin a colour", sig, "Properties", "Puts a swatch in Properties. The incoming colour goes straight through until you pick a swatch; the slider sets how much "
+                + "of the swatch takes over. With nothing plugged in, the swatch is the colour"))
+                .in("a", "In", Kind.COLOUR).out("o", "Out", Kind.COLOUR)
+                .set(c("c", "Swatch", 0xffffff, "The colour that takes over"), n("v", "Take over", 0, 1, 0, "0: the incoming colour goes straight through. 1: all swatch"), af);
+
+        add(new Type(PEN, "Pen path", pa, "Start here", "The line you draw. Every branch of the brush starts here")).out("o", "Path", Kind.PATH);
+        path("smooth", "Smooth", "Bend", "Irons out bumps in the path").set(r("smooth", 40).whole());
+        path("jitter", "Jitter", "Bend", "Shakes the path so it looks hand drawn").set(r("jitter", 8).px());
+        path("wave", "Wave", "Bend", "Swings the path from side to side").set(r("wave", 16).px(), r("wavelength").px().whole());
+        path("taper", "Taper", "Bend", "Thins whatever is drawn along the path towards its ends").set(r("taper", 70).whole());
+        path("grid", "Snap to grid", "Bend", "Pulls the path onto a grid, and can run it in straight steps")
+                .set(r("grid", 40).px().whole(), list("route", "Runs", "Free: as drawn. 45 or 90: straight runs that turn by that many degrees", "free", AlcPathShape.ROUTES));
+        path("scrawl", "Scrawl", "Bend", "Scribbles loops along the path").set(r("scrawl", 20).px().whole());
+        path("scope", "Scope", "Bend", "Puts the music's waveform in the path, like an oscilloscope").set(r("scope", 40).px().whole());
+        path("comb", "Comb", "Bend", "Stands the music's spectrum up along the path like the teeth of a comb").set(r("comb", 40).px().whole());
+        path("glitch", "Glitch", "Bend", "Cuts the path into slices and shifts some sideways, new ones on each kick").set(r("glitch", 30).px().whole(), r("slice").px().whole());
+        path("slice", "Slice", "Copy and grow", "Cuts the path into separate pieces with gaps between them")
+                .set(r("slice").px().whole(), n("gap", "Gap", 0, 100, 10, "Space between the pieces, in pixels").px().whole());
+        Setting copies = n("copies", "Copies", 0, AlcCopies.MAX, 3, "How many more besides the one you draw. One value for the whole stroke").counts();
+        path("mirror", "Mirror copies", "Copy and grow", "Repeats the path around the middle of the canvas")
+                .set(list("kind", "Kind", "Mirror: left to right, then up and down (3 at most). Kaleido: turned round the middle", "kaleido", "mirror", "kaleido"), copies);
+        path("rows", "Rows", "Copy and grow", "Repeats the path in a row").set(copies, r("rowstep").px().whole(), r("rowangle").whole(), r("rowscale").whole());
+        path("turn", "Turn", "Copy and grow", "Turns the path round its own middle, with copies spread evenly. Plug Beat into By and it spins")
+                .set(copies, n("turn", "Turn", 0, 360, 0, "How far it turns, in degrees").whole(), n("by", "By", 0, 1, 1, "How much of the turn: 0 none, 1 all of it").whole());
+        path("grow", "Grow", "Copy and grow", "Grows branches out of a path. The branches are paths themselves, and every tip is a point you can put a mark on")
+                .out("t", "Tips", Kind.POINTS)
+                .set(list("form", "Form", "What it grows like", "roots", AlcGrow.FORMS), list("toward", "Towards", "Which way it grows", "out", AlcGrow.TOWARDS),
+                        r("seeds").counts(), r("length").px().whole(), r("branches").counts(), r("spread").whole(), r("wander").whole());
+
+        add(new Type("along", "Points along", po, "Place", "Places points along a path")).in("a", "Path", Kind.PATH).out("o", "Points", Kind.POINTS).set(r("spacing").px());
+        add(new Type("area", "Points in an area", po, "Place", "Fills the area a path goes round with points, in rows")).in("a", "Path", Kind.PATH).out("o", "Points", Kind.POINTS)
+                .set(r("spacing").px().whole(), r("angle").whole(), r("scatter").px());
+        add(new Type("scatter", "Scatter", po, "Move", "Throws points off their places")).in("a", "Points", Kind.POINTS).out("o", "Points", Kind.POINTS).set(r("scatter", 24).px());
+
+        add(new Type("ribbon", "Ribbon", ma, "Along a path", "A filled band along a path")).in("a", "Path", Kind.PATH).out("o", "Marks", Kind.MARKS).set(r("width").px());
+        add(new Type("lines", "Lines", ma, "Along a path", "Several thin lines running side by side along a path")).in("a", "Path", Kind.PATH).out("o", "Marks", Kind.MARKS)
+                .set(r("count").counts(), r("gap").px(), r("width", 2).px());
+        add(new Type("dots", "Dots", ma, "On points", "A dot on every point")).in("a", "Points", Kind.POINTS).out("o", "Marks", Kind.MARKS)
+                .set(r("size", 16).px(), r("stretch"), r("rough"));
+        add(new Type("stamps", "Stamps", ma, "On points", "Puts a shape on every point. Plug Random into Shape for a mix")).in("a", "Points", Kind.POINTS).out("o", "Marks", Kind.MARKS)
+                .set(list("shape", "Shape", "What is stamped", "star", AlcRecipe.STAMPS), r("size", 16).px(), n("turn", "Turn", 0, 360, 0, "Turns every mark, in degrees"),
+                        r("spin"), r("stretch"), r("rough"));
+        add(new Type("shape", "Shape", ma, "Fill an area", "The shape a path goes round, closed straight and filled or outlined")).in("a", "Path", Kind.PATH).out("o", "Marks", Kind.MARKS)
+                .set(list("style", "Style", "Filled, outlined, or both", "fill", "fill", "outline", "both"), r("width", 3).px());
+
+        add(new Type("colour", "Colour", co, "Pick", "One colour you choose. Feed it to several layers and change them all in one place")).out("o", "Colour", Kind.COLOUR)
+                .set(c("c", "Colour", 0x8fc3c9, BYHAND));
+        add(new Type("mine", "My colour", co, "Pick", "The Primary or Secondary colour picked in Kinseam when the stroke starts, so the brush follows you")).out("o", "Colour", Kind.COLOUR)
+                .set(list("which", "Which", "Primary: left click on a colour. Secondary: right click", "Primary", "Primary", "Secondary"));
+        add(new Type("palette", "Palette", co, "Pick", "Five colours, or the palette strip. With nothing in Pick, each mark takes one by chance. Plug in Along, Beat or Kick random to choose another way"))
+                .in("a", "Pick", Kind.SIGNAL).out("o", "Colour", Kind.COLOUR)
+                .set(list("from", "From", "Own: the five here. Strip: Kinseam's palette strip as the stroke starts", "own", "own", "strip"), c("c1", "First", 0xe0563f, BYHAND),
+                        c("c2", "Second", 0xf7c65c, BYHAND), c("c3", "Third", 0x6fb894, BYHAND), c("c4", "Fourth", 0x4f8fd0, BYHAND), c("c5", "Fifth", 0xc07ad6, BYHAND));
+        add(new Type("alternate", "Alternate", co, "Pick", "Two colours in turn, mark by mark")).out("o", "Colour", Kind.COLOUR)
+                .set(c("c1", "First", 0x8fc3c9, BYHAND), c("c2", "Second", 0xddb65c, BYHAND), n("every", "Every", 1, 20, 1, "How many marks before it changes"));
+        add(new Type("gradient", "Gradient", co, "Blend", "Runs through three colours. Position says where: Pressure, Kick or any signal. With nothing plugged in, it runs along the line"))
+                .in("a", "Position", Kind.SIGNAL).out("o", "Colour", Kind.COLOUR)
+                .set(c("c1", "Start", 0x2f5fa8, BYHAND), c("c2", "Middle", 0xc0508f, BYHAND), c("c3", "End", 0xffd257, BYHAND));
+        add(new Type("spectrum", "Spectrum", co, "Blend", "The rainbow. Position moves through it; Start and Spread pick which part")).in("a", "Position", Kind.SIGNAL).out("o", "Colour", Kind.COLOUR)
+                .set(n("start", "Start", 0, 360, 0, "Where in the rainbow it starts, in degrees"), n("spread", "Spread", 0, 360, 300, "How much of the rainbow it covers, in degrees"),
+                        n("strength", "Strength", 0, 100, 75, "0 is grey, 100 the purest colour"), n("light", "Lightness", 0, 100, 62, "0 is black, 100 white"));
+        add(new Type("mix", "Mix colours", co, "Blend", "Blends two colours. Plug Kick into Amount to flash from one to the other")).out("o", "Colour", Kind.COLOUR)
+                .set(c("c1", "A", 0x3f8f74, BYHAND), c("c2", "B", 0xfff0c0, BYHAND), n("m", "Amount", 0, 100, 50, "0 is all A, 100 all B"));
+        add(new Type("adjust", "Adjust colour", co, "Change", "Shifts the hue, strength or brightness of any colour on its way through. In the middle, nothing changes"))
+                .in("a", "Colour", Kind.COLOUR).out("o", "Colour", Kind.COLOUR)
+                .set(n("hue", "Hue shift", -180, 180, 0, "Turns the colour round the rainbow, in degrees"), n("strength", "Strength", 0, 200, 100, "Below 100 greyer, above it purer"),
+                        n("light", "Brightness", 0, 200, 100, "Below 100 darker, above it lighter"));
+        add(new Type("readcolour", "Read colour", co, "Change", "Turns a colour back into a number: how bright it is, how strong, or its place in the rainbow"))
+                .in("a", "Colour", Kind.COLOUR).out("o", "Value", Kind.SIGNAL)
+                .set(list("read", "Read", "What it measures", "brightness", "brightness", "strength", "hue"));
+
+        add(new Type(LAYER, "Layer", "Layers", "Finish", "Gives marks their colour and turns them into a layer. Colour takes a colour node, or a signal that blends from the first swatch "
+                + "to the second. A layer plugs only into the Brush, so layers can never loop"))
+                .in("a", "Marks", Kind.MARKS).in("c", "Colour", Kind.COLOUR).out("o", "Layer", Kind.LAYER)
+                .set(c("c1", "Swatch", 0x8fc3c9, "The layer's colour, when nothing is plugged into Colour"), c("c2", "Blends to", 0xddb65c, "A signal in Colour blends from the swatch to this"),
+                        r("opacity"));
+        add(new Type(BRUSH, "Brush", "Layers", "The end", "The finished brush, where every layer ends. Layers number themselves in the order you connect them. "
+                + "Order says whether the first sits at the back or in front, or lets you arrange them by hand"));
+    }
+
+    private static Type path(String id, String name, String sub, String tip) {
+        return add(new Type(id, name, "Paths", sub, tip)).in("a", "Path", Kind.PATH).out("o", id.equals("grow") ? "Branches" : "Path", Kind.PATH);
+    }
+}

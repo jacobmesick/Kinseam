@@ -404,8 +404,22 @@ public final class AlcRecipes {
         return new File(System.getProperty("kinseam.brushesDir", "Brushes"));
     }
 
+    /** A list brush's file ends in .brush, a node brush's in .nodebrush: an older Kinseam, which would read one as a plain ribbon, doesn't see it */
+    private static final String LIST = ".brush", NODES = ".nodebrush";
+
+    private static File fileFor(String name, String ending) {
+        return new File(folder(), safe(name) + ending);
+    }
+
+    /** The brush's file: the newer one, should there be one of each kind */
     private static File fileFor(String name) {
-        return new File(folder(), safe(name) + ".brush");
+        File l = fileFor(name, LIST), n = fileFor(name, NODES);
+        return n.isFile() && (!l.isFile() || n.lastModified() >= l.lastModified()) ? n : l;
+    }
+
+    private static String ending(File f) {
+        String n = f.getName().toLowerCase(java.util.Locale.ROOT);
+        return n.endsWith(NODES) ? NODES : n.endsWith(LIST) ? LIST : null;
     }
 
     static String safe(String name) {
@@ -421,7 +435,7 @@ public final class AlcRecipes {
         List<File> out = new ArrayList<File>();
         if (fs != null) {
             for (File f : fs) {
-                if (f.isFile() && f.getName().toLowerCase(java.util.Locale.ROOT).endsWith(".brush")) {
+                if (f.isFile() && ending(f) != null) {
                     out.add(f);
                 }
             }
@@ -431,7 +445,7 @@ public final class AlcRecipes {
 
     private static String stem(File f) {
         String n = f.getName();
-        return n.substring(0, n.length() - ".brush".length());
+        return n.substring(0, n.length() - ending(f).length());
     }
 
     /** Built-ins first (in order), then the files, A to Z */
@@ -499,7 +513,12 @@ public final class AlcRecipes {
         if (!dir.isDirectory() && !dir.mkdirs()) {
             throw new java.io.IOException("Couldn't make the folder " + dir);
         }
-        Files.write(fileFor(r.name).toPath(), r.write().getBytes(StandardCharsets.UTF_8));
+        // written beside it first, so a save that can't finish leaves the brush as it was
+        File to = fileFor(r.name, r.graph != null ? NODES : LIST), other = fileFor(r.name, r.graph != null ? LIST : NODES);
+        File tmp = new File(dir, to.getName() + ".tmp");
+        Files.write(tmp.toPath(), r.write().getBytes(StandardCharsets.UTF_8));
+        Files.move(tmp.toPath(), to.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+        other.delete();   // a brush has one file: this one replaces a brush of the other kind
         AlcBrushPictures.firstSave(r.name);   // a picture the first time only; later ones when asked
         if (working != null && working != r && working.name.equals(r.name)) {
             working = null;   // saved from somewhere else (Claude): the newer file wins
@@ -509,8 +528,11 @@ public final class AlcRecipes {
 
     /** Delete a saved recipe (a built-in comes back if the file replaced one) */
     public static boolean delete(String name) {
-        File f = fileFor(name);
-        boolean ok = f.isFile() && f.delete();
+        boolean ok = false;
+        for (String e : new String[]{LIST, NODES}) {
+            File f = fileFor(name, e);
+            ok |= f.isFile() && f.delete();
+        }
         if (ok) {
             AlcBrushPictures.deleted(name, null);
             if (!BUILT_IN.containsKey(name)) {
