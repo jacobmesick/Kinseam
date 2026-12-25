@@ -463,7 +463,7 @@ public class NodeCanvasCheck {
             for (int p1 = 0; p1 < l.size(); p1++) {
                 for (int p2 = 0; p2 < p1; p2++) {
                     AlcNodeBox b1 = d.c.box(l.get(p1).id), b2 = d.c.box(l.get(p2).id);
-                    if (new Rectangle2D.Double(b1.n.x, b1.n.y, b1.w, b1.h).intersects(b2.n.x - 8, b2.n.y - 8, b2.w + 16, b2.h + 16)) {
+                    if (new Rectangle2D.Double(b1.n.x, b1.y, b1.w, b1.h).intersects(b2.n.x - 8, b2.y - 8, b2.w + 16, b2.h + 16)) {
                         o += b1.n.id + "/" + b2.n.id + " ";
                     }
                 }

@@ -96,7 +96,7 @@ final class AlcGraphNodes {
                 moves |= p.op.moves;
             }
             for (Val v : vals) {
-                moves |= v.op != null && v.op.moves;
+                moves |= v.op != null && v.op.moves && !v.s.aside;
             }
         }
 
@@ -109,7 +109,7 @@ final class AlcGraphNodes {
             long s = own;
             for (Val v : vals) {
                 v.advance();
-                s = Math.max(s, v.stamp);
+                s = v.s.aside ? s : Math.max(s, v.stamp);
             }
             for (Plug p : plugs) {
                 s = Math.max(s, p.op.stamp);
@@ -250,7 +250,7 @@ final class AlcGraphNodes {
             this.op = op;
             sig = op instanceof Sig ? (Sig) op : null;
             col = op instanceof Col ? (Col) op : null;
-            levels = "Colours".equals(t.group) || AlcNodes.LAYER.equals(t.id) ? Math.max(2, run.ink.steps) : 0;
+            levels = "Colours".equals(t.group) || AlcNodes.LAYER.equals(t.id) && (s.colour != null || "opacity".equals(s.key)) ? Math.max(2, run.ink.steps) : 0;
             if (s.colour != null) {
                 own = g.colour(n, s.key);
             } else if (s.choices != null) {
@@ -1745,14 +1745,54 @@ final class AlcGraphNodes {
 
         /** the marks its one shape was made of (null: more than one shape) */
         private Marks shown;
+        private String texture;
+        private int shading;
+
+        @Override
+        void begin(AlcGraph g, AlcGraph.Node n) {
+            shading = AlcRecipe.indexOf(AlcRecipe.SHADINGS, g.choice(n, "shading"));
+            texture = "none".equals(g.choice(n, "texture")) ? null : g.choice(n, "texture");
+        }
 
         @Override
         void make() {
+            fill();
+            At p = run.mid;
+            AlcGraphRun.Look look = AlcGraphRun.PLAIN_LOOK;
+            float travel = set("travel").at(p) / 100;
+            if (shading > 0 || texture != null || travel > 0) {
+                look = new AlcGraphRun.Look();
+                look.shading = SHADES[Math.max(0, shading)];
+                look.depth = shading > 0 ? set("depth").at(p) / 100 : 0.5f;
+                look.travel = travel;
+                if (texture != null) {
+                    look.texture = texture;
+                    look.strength = set("strength").at(p) / 100;
+                    look.grain = set("grain").at(p);
+                    look.grainX = set("grainx").at(p);
+                    look.grainY = set("grainy").at(p);
+                }
+            }
+            float dx = set("movex").at(p), dy = set("movey").at(p);
+            java.awt.geom.AffineTransform by = dx != 0 || dy != 0 ? java.awt.geom.AffineTransform.getTranslateInstance(dx, dy) : null;
+            for (AlcGraphRun.Piece q : pieces) {
+                q.look = look;
+                q.base = q.path;
+                if (by != null) {
+                    q.path = new GeneralPath(q.path);
+                    q.path.transform(by);
+                }
+            }
+        }
+
+        private static final int[] SHADES = {AlcShape.SHADE_FLAT, AlcShape.SHADE_METAL, AlcShape.SHADE_GLASS, AlcShape.SHADE_OIL};
+
+        private void fill() {
             Plug a = in.get("a"), c = in.get("c");
             Marks m = a == null ? null : a.op.marks;
             Marks was = shown;
             List<AlcGraphRun.Piece> had = pieces;
-            GeneralPath kept = pieces.size() == 1 ? pieces.get(0).path : null;
+            GeneralPath kept = pieces.size() == 1 ? pieces.get(0).base : null;
             shown = null;
             pieces = new ArrayList<AlcGraphRun.Piece>();
             if (m == null) {
@@ -1817,7 +1857,7 @@ final class AlcGraphNodes {
                         if (pieces.size() == had.size()) {
                             return;
                         }
-                        q.path = had.get(pieces.size()).path;
+                        q.path = had.get(pieces.size()).base;
                         pieces.add(q);
                         continue;
                     }

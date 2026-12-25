@@ -69,6 +69,10 @@ public final class AlcNodes {
         public boolean length, whole, counts;
         /** set by hand only: it has no socket */
         public boolean fixed;
+        /** a picture's name or none, not only one of its choices */
+        public boolean names;
+        /** read by the brush, not by the marks: a change needs nothing drawn again */
+        boolean aside;
         /** the foldaway section it is in, one of SECTIONS (null: always in sight) */
         public String section;
 
@@ -110,6 +114,16 @@ public final class AlcNodes {
 
         private Setting fixed() {
             fixed = true;
+            return this;
+        }
+
+        private Setting aside() {
+            aside = true;
+            return this;
+        }
+
+        private Setting names() {
+            names = fixed = true;
             return this;
         }
 
@@ -214,8 +228,9 @@ public final class AlcNodes {
     }
 
     /** The foldaway sections of a node: how they are saved, and what they are called */
-    static final String FLOW = "flow", LIFE = "life";
-    private static final String[][] SECTIONS = {{FLOW, "Flow", "What moves the stroke after you let go"}, {LIFE, "Over time", "How strokes breathe, age, wear, hush and dissolve"}};
+    static final String FLOW = "flow", LIFE = "life", LOOK = "look", MOVE = "move";
+    private static final String[][] SECTIONS = {{FLOW, "Flow", "What moves the stroke after you let go"}, {LIFE, "Over time", "How strokes breathe, age, wear, hush and dissolve"},
+        {LOOK, "Look", "Metal, glass or oil slick, and a texture"}, {MOVE, "Move", "Moves the layer off the stroke, and Pulse, which breathes the canvas fluid"}};
 
     static String sectionName(String id) {
         for (String[] s : SECTIONS) {
@@ -244,6 +259,10 @@ public final class AlcNodes {
         String k = s.key, src = b == null ? "off" : g.choice(b, "flow.source");
         if ("follow".equals(k)) {
             return !"off".equals(src);
+        } else if (LOOK.equals(s.section)) {
+            return "depth".equals(k) ? !"flat".equals(g.choice(n, "shading")) : !one(k, "strength grain grainx grainy") || !"none".equals(g.choice(n, "texture"));
+        } else if ("reach".equals(k)) {
+            return on(g, n, "pulse");
         } else if (LIFE.equals(s.section)) {
             String on = one(k, "dissolve start") ? "keep" : one(k, "crumble thin chip") ? "wear" : one(k, "snap turn fringe ghostpitch") ? "split"
                     : one(k, "agefade ageclock agepath") ? "trail" : null;
@@ -290,7 +309,7 @@ public final class AlcNodes {
     }
 
     private static boolean on(AlcGraph g, AlcGraph.Node n, String key) {
-        return g.num(n, key) > 0 || g.into(n.id, key) != null;
+        return g.num(n, key) != 0 || g.into(n.id, key) != null;
     }
 
     /** What a folded section has going on, in a few words ("": nothing) */
@@ -298,6 +317,13 @@ public final class AlcNodes {
         if (FLOW.equals(section)) {
             String s = g.choice(n, "flow.source");
             return "off".equals(s) ? "" : AlcNodeBox.cap(s);
+        }
+        if (LOOK.equals(section)) {
+            String s = g.choice(n, "shading"), t = "none".equals(g.choice(n, "texture")) ? on(g, n, "travel") ? "Travel" : "" : "texture";
+            return "flat".equals(s) ? AlcNodeBox.cap(t) : t.length() == 0 ? AlcNodeBox.cap(s) : AlcNodeBox.cap(s) + ", " + t;
+        } else if (MOVE.equals(section)) {
+            boolean m = on(g, n, "movex") || on(g, n, "movey"), p = on(g, n, "pulse");
+            return m && p ? "Moved, Pulse" : m ? "Moved" : p ? "Pulse" : "";
         }
         StringBuilder b = new StringBuilder();
         for (String[] k : new String[][]{{"Keep", "keep"}, {"Hush", "grey", "dim"}, {"Breathe", "swell", "kick", "wobble", "flicker"}, {"Age", "trail"}, {"Ghosts", "split"}, {"Wear", "wear"}}) {
@@ -462,7 +488,11 @@ public final class AlcNodes {
                 + "to the second. A layer plugs only into the Brush, so layers can never loop"))
                 .in("a", "Marks", Kind.MARKS).in("c", "Colour", Kind.COLOUR).out("o", "Layer", Kind.LAYER)
                 .set(c("c1", "Swatch", 0x8fc3c9, "The layer's colour, when nothing is plugged into Colour"), c("c2", "Blends to", 0xddb65c, "A signal in Colour blends from the swatch to this"),
-                        r("opacity"));
+                        r("opacity"),
+                        list("shading", "Shading", "Metal, glass or an oil slick. Shows with Draw with: Graphics card", "flat", AlcRecipe.SHADINGS).fixed().in(LOOK), r("depth").whole().in(LOOK),
+                        r("travel").whole().in(LOOK), list("texture", "Texture", "A greyscale grain the layer is painted through, pinned to the canvas", "none", "none").names().in(LOOK),
+                        r("strength").whole().in(LOOK), r("grain").whole().in(LOOK), r("grainx").whole().in(LOOK), r("grainy").whole().in(LOOK),
+                        r("movex").px().whole().in(MOVE), r("movey").px().whole().in(MOVE), r("pulse").whole().aside().in(MOVE), r("reach").whole().aside().in(MOVE));
         Type b = add(new Type(BRUSH, "Brush", "Layers", "The end", "The finished brush, where every layer ends. Layers number themselves in the order you connect them. "
                 + "Order says whether the first sits at the back or in front, or lets you arrange them by hand. Flow and Over time are what the whole stroke does after you let go"));
         b.set(list("flow.source", "Source", "After the pen lifts the stroke drifts, then eases to a stop. Turbulence: swirls. Whirlpool: one spinning eddy. Rise: lifts like smoke. "
@@ -482,7 +512,7 @@ public final class AlcNodes {
             {"agepath", "Age path", "How the colour gets to the end colour: straight across, or round the colour wheel", "straight", "straight", "wheel"}, {"split"}, {"snap"}, {"turn"}, {"fringe"},
             {"ghostpitch", "Ghost pitch", "On: the ghosts take their colours from the music's pitch. Off: red and cyan", "on", "on", "off"}, {"wear"}, {"crumble"}, {"thin"}, {"chip"}};
         for (String[] k : life) {
-            b.set((k.length == 1 ? r("life." + k[0]).whole() : list("life." + k[0], k[1], k[2], k[3], Arrays.copyOfRange(k, 4, k.length)).fixed()).in(LIFE));
+            b.set((k.length == 1 ? r("life." + k[0]).whole() : list("life." + k[0], k[1], k[2], k[3], Arrays.copyOfRange(k, 4, k.length)).fixed()).aside().in(LIFE));
         }
     }
 
@@ -510,7 +540,7 @@ public final class AlcNodes {
             for (Setting s : t.settings) {
                 b.append("; ").append(s.key).append(s.fixed ? " (no socket) = " : " = ");
                 if (s.choices != null) {
-                    b.append(String.join("|", s.choices)).append(" [").append(s.choices[s.first]).append(']');
+                    b.append(String.join("|", s.choices)).append(s.names ? "|a picture in textures/grain" : "").append(" [").append(s.choices[s.first]).append(']');
                 } else if (s.colour != null) {
                     b.append("#rrggbb [").append(AlcGraph.hex(s.colour)).append(']');
                 } else {

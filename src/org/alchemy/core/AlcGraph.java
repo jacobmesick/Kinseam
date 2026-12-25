@@ -189,7 +189,7 @@ public final class AlcGraph {
             value = value.toLowerCase(Locale.ROOT);
             def = hex(s.colour);
         } else if (s.choices != null) {
-            if (AlcRecipe.indexOf(s.choices, value) < 0) {
+            if (AlcRecipe.indexOf(s.choices, value) < 0 && (!s.names || value.length() < 1 || value.length() > 200 || value.matches("(?s).*\\p{Cntrl}.*"))) {
                 return false;
             }
             def = s.choices[s.first];

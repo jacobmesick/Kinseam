@@ -30,6 +30,8 @@ public class GraphFileCheck {
     static String offDefault(AlcNodes.Setting s) {
         if (s.colour != null) {
             return "#123456";
+        } else if (s.names) {
+            return "leaf.png";
         } else if (s.choices != null) {
             return s.choices[(s.first + 1) % s.choices.length];
         }

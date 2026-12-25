@@ -337,7 +337,7 @@ final class AlcNodeCanvas extends JComponent {
         return boxes;
     }
 
-    /** Where nodes are shown: open previews push the ones below them down. Where they were put stays as it is */
+    /** Where nodes are shown: open previews and sections push the ones below them down. Where they were put stays as it is */
     private void place() {
         if (held != null) {
             for (AlcNodeBox b : boxes) {
@@ -345,8 +345,6 @@ final class AlcNodeCanvas extends JComponent {
                     b.y = held.get(b.n.id);
                 }
             }
-            return;
-        } else if (!edit.anyPreview()) {
             return;
         }
         List<AlcNodeBox> l = new ArrayList<AlcNodeBox>(boxes);
@@ -363,7 +361,7 @@ final class AlcNodeCanvas extends JComponent {
                 if (beside(a, b.n.x, b.w)) {
                     continue;
                 }
-                double gap = b.n.y - (a.n.y + a.h);
+                double gap = b.n.y - (a.n.y + a.bare);
                 b.y = Math.max(b.y, b.n.preview ? a.y + a.h + 10 + AlcNodeBox.above(b.w) : gap >= 0 ? a.y + a.h + Math.min(gap, 10) : a.y + b.n.y - a.n.y);
             }
         }
@@ -1973,7 +1971,45 @@ final class AlcNodeCanvas extends JComponent {
                 }
             }));
         }
+        if (s.names) {
+            pictures(m, n.id, s.key, g().choice(n, s.key));
+        }
         return m;
+    }
+
+    /** the textures to choose from, Texture Fill's in a menu of their own */
+    private void pictures(JPopupMenu m, final String id, final String key, String now) {
+        List<String> all = AlcGrain.names();
+        if (!"none".equals(now) && !all.contains(now)) {
+            all.add(now);   // it is missing: chosen all the same
+        }
+        JMenu fill = new JMenu("From Texture Fill");
+        for (final String o : all) {
+            JMenuItem i = tick(AlcNodeBox.picture(o), o.equals(now), new Runnable() {
+
+                public void run() {
+                    edit.set(id, key, o);
+                }
+            });
+            if (o.startsWith("fill/")) {
+                fill.add(i);
+            } else {
+                m.add(i);
+            }
+        }
+        if (fill.getItemCount() > 0) {
+            m.add(fill);
+        }
+        m.addSeparator();
+        m.add(item("Add texture...", null, "Copy pictures into textures/grain (centre square, 256 px, used as greyscale)", new Runnable() {
+
+            public void run() {
+                java.io.File[] added = AlcGrain.add(AlcNodeCanvas.this);
+                if (added != null && added.length > 0 && g().node(id) != null) {
+                    edit.set(id, key, added[0].getName());
+                }
+            }
+        }));
     }
 
     private void pick(String id, AlcNodes.Setting s, Point p) {

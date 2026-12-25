@@ -9,6 +9,8 @@
 package org.alchemy.core;
 
 import java.awt.Color;
+import java.awt.GradientPaint;
+import java.awt.Graphics2D;
 import java.awt.geom.GeneralPath;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -44,6 +46,55 @@ public final class AlcGraphRun {
         public GeneralPath path;
         public Color colour;
         public int alpha;
+        /** an outline this wide (NaN: filled) */
+        public float width = Float.NaN;
+        public GradientPaint gradient;
+        /** its layer's shading and texture */
+        public Look look = PLAIN_LOOK;
+        /** the path before its layer was moved */
+        GeneralPath base;
+
+        /** would the same shape on the canvas do? */
+        public boolean same(Piece o) {
+            return o != null && path == o.path && alpha == o.alpha && gradient == o.gradient && Float.compare(width, o.width) == 0 && colour.equals(o.colour) && look.same(o.look);
+        }
+
+        /** Drawn small, without the graphics card's shading */
+        void paint(Graphics2D g) {
+            if (path == null || colour == null || alpha <= 0) {
+                return;
+            }
+            Color c = new Color(colour.getRed(), colour.getGreen(), colour.getBlue(), Math.min(255, alpha));
+            java.awt.Paint p = look.texture == null ? null : AlcGrain.paint(look.texture, colour, alpha, look.strength, look.grain, look.grainX, look.grainY);
+            g.setPaint(p != null ? p : gradient != null ? gradient : c);
+            java.awt.Composite was = g.getComposite();
+            if (p == null && gradient != null && alpha < 255) {
+                g.setComposite(java.awt.AlphaComposite.getInstance(java.awt.AlphaComposite.SRC_OVER, alpha / 255f));
+            }
+            if (Float.isNaN(width)) {
+                g.fill(path);
+            } else {
+                g.setStroke(new java.awt.BasicStroke(width, java.awt.BasicStroke.CAP_ROUND, java.awt.BasicStroke.JOIN_ROUND));
+                g.draw(path);
+            }
+            g.setComposite(was);
+        }
+    }
+
+    static final Look PLAIN_LOOK = new Look();
+
+    /** How a layer's shapes are shaded and textured (as AlcShape has them) */
+    public static final class Look {
+
+        public int shading = AlcShape.SHADE_FLAT;
+        public float depth = 0.5f, travel, strength, grain = 100, grainX, grainY;
+        /** null: none */
+        public String texture;
+
+        boolean same(Look o) {
+            return this == o || shading == o.shading && depth == o.depth && travel == o.travel && strength == o.strength && grain == o.grain && grainX == o.grainX && grainY == o.grainY
+                    && (texture == null ? o.texture == null : texture.equals(o.texture));
+        }
     }
 
     final AlcGraphParts.Ink ink;
@@ -110,9 +161,13 @@ public final class AlcGraphRun {
                 add(g, n, into);
             }
         }
-        for (AlcGraphNodes.Op o : ops) {
+        for (AlcGraphNodes.Op o : layers) {
             lives |= o.moves;
         }
+        for (AlcGraphNodes.Op o : ops.subList(inBrush, ops.size())) {   // a preview's
+            lives |= o.moves;
+        }
+        lives |= end != null && end.moves;
     }
 
     /** One of the Brush's own settings at a point of the ink, with what is plugged into it */
@@ -127,6 +182,24 @@ public final class AlcGraphRun {
         at.ink = i;
         at.u = ink.n < 2 ? 0.5f : i / (ink.n - 1f);
         float f = v.at(at);
+        return Float.isNaN(f) ? 0 : f;
+    }
+
+    /** Does a layer breathe the canvas fluid? */
+    public boolean pulses() {
+        for (AlcGraphNodes.Op o : layers) {
+            AlcGraphNodes.Val v = o.set("pulse");
+            if (v != null && (v.op != null || v.base != 0)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** A layer's Pulse (or its Reach) now */
+    public float pulse(int layer, boolean reach) {
+        AlcGraphNodes.Val v = inkN < 1 || layer >= layers.size() ? null : layers.get(layer).set(reach ? "reach" : "pulse");
+        float f = v == null ? 0 : v.at(mid);
         return Float.isNaN(f) ? 0 : f;
     }
 

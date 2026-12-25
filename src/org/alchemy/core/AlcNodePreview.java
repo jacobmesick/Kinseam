@@ -210,10 +210,7 @@ class AlcNodePreview {
 
     private static void pieces(Graphics2D g, List<AlcGraphRun.Piece> l) {
         for (AlcGraphRun.Piece p : l) {
-            if (p.path != null && p.colour != null && p.alpha > 0) {
-                g.setColor(new Color(p.colour.getRed(), p.colour.getGreen(), p.colour.getBlue(), Math.min(255, p.alpha)));
-                g.fill(p.path);
-            }
+            p.paint(g);
         }
     }
 

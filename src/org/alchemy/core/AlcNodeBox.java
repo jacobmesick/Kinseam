@@ -64,6 +64,8 @@ final class AlcNodeBox {
     final AlcNodes.Type t;
     final List<Row> rows = new ArrayList<Row>();
     final int w, h;
+    /** how high it is without what can be folded away: nodes below were put with that in mind */
+    final int bare;
     final String title, tag;
     /** where it is shown: lower than where it was put (n.y) while an open preview needs the room */
     double y;
@@ -84,12 +86,14 @@ final class AlcNodeBox {
         } else {
             plain();
         }
-        int y = TITLE + 4;
+        int y = TITLE + 4, more = 0;
         for (Row r : rows) {
             r.y = y;
             y += r.h;
+            more += r.section != null || r.setting != null && (r.setting.section != null || "follow".equals(r.setting.key)) ? r.h : 0;
         }
         h = y + 6;
+        bare = h - more;
         FontRenderContext f = new FontRenderContext(null, true, true);
         double need = width(title, AlcNodeSkin.BOLD, f) + (tag.length() > 0 ? 14 + width(tag, AlcNodeSkin.SMALL, f) : 0) + 20;
         for (Row r : rows) {
@@ -504,7 +508,7 @@ final class AlcNodeBox {
                 swatch(g2, control(r, true), c.colour(n, r.second));
             }
         } else if (s.choices != null) {
-            choice(g2, b, in == null ? cap(g.choice(n, s.key)) : "by the wire", in != null, f);
+            choice(g2, b, in == null ? s.names ? picture(g.choice(n, s.key)) : cap(g.choice(n, s.key)) : "by the wire", in != null, f);
         } else {
             float v = c.value(n, s), at = s.max > s.min ? (v - s.min) / (s.max - s.min) : 0;
             double mid = r.y + r.h / 2.0;
@@ -517,6 +521,12 @@ final class AlcNodeBox {
             String shown = c.text(n, s);
             text(g2, shown, w - PAD - width(shown, AlcNodeSkin.SMALL, f), base, AlcNodeSkin.SMALL, AlcTheme.text());
         }
+    }
+
+    /** a texture's name as it is shown */
+    static String picture(String s) {
+        int dot = s.lastIndexOf('.');
+        return cap(s.substring(s.lastIndexOf('/') + 1, dot > s.lastIndexOf('/') ? dot : s.length()));
     }
 
     static String cap(String s) {

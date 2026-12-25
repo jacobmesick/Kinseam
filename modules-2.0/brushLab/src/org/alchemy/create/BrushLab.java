@@ -2111,26 +2111,26 @@ public class BrushLab extends AlcModule implements AlcConstants {
         float[] sum = null;
         boolean[] solid = withWalls && walls != null && walls.nx == f.nx && walls.ny == f.ny ? walls.cells() : null;
         for (Stroke s : live) {
-            if (s == drawing || !pulses(s.recipe) || s.first() == null) {
+            if (s == drawing || !(s.run != null ? s.run.pulses() : pulses(s.recipe)) || s.first() == null) {
                 continue;
             }
-            int layers = s.recipe.layers.length;
+            int slots = s.run != null ? AlcGraphRun.SLOTS : s.slots, layers = s.run != null ? s.shapes.length / slots : s.recipe.layers.length;
             if (s.pulseMap == null || s.pulseMap.length != layers) {
                 s.pulseMap = new float[layers][];
                 s.pulseSig = new long[layers];
             }
             for (int li = 0; li < layers; li++) {
                 String pre = "L" + (li + 1) + ".";
-                float v = s.value(pre, "pulse", s.n / 2, 0, 0.5f, now);
+                float v = s.run != null ? s.run.pulse(li, false) : s.value(pre, "pulse", s.n / 2, 0, 0.5f, now);
                 if (v == 0) {
                     continue;
                 }
-                float reach = s.value(pre, "reach", s.n / 2, 0, 0.5f, now);
+                float reach = s.run != null ? s.run.pulse(li, true) : s.value(pre, "reach", s.n / 2, 0, 0.5f, now);
                 List<java.awt.Shape> parts = new ArrayList<java.awt.Shape>();
                 long sig = 1469598103934665603L;
-                int base = layers * s.slots;
-                for (int k = 0; k < s.slots; k++) {
-                    for (int idx : new int[]{li * s.slots + k, s.fill == OFF ? -1 : base + li * s.slots + k}) {
+                int base = layers * slots;
+                for (int k = 0; k < slots; k++) {
+                    for (int idx : new int[]{li * slots + k, s.fill == OFF ? -1 : base + li * slots + k}) {
                         AlcShape a = idx < 0 || idx >= s.shapes.length ? null : s.shapes[idx];
                         if (a == null) {
                             continue;
@@ -2895,9 +2895,13 @@ public class BrushLab extends AlcModule implements AlcConstants {
             int idx = p.layer * AlcGraphRun.SLOTS + used[p.layer]++;
             any = true;
             AlcGraphRun.Piece was = s.given[idx];
-            if (was == null || was.path != p.path || was.alpha != p.alpha || !p.colour.equals(was.colour)) {
+            if (!p.same(was)) {
                 s.given[idx] = p;   // (its shape may be breathing or wearing: what it was given says whether it is new)
-                put(s, idx, p.path, p.colour, p.alpha, null, NO_GRAIN);
+                s.shadeKind = p.look.shading;
+                s.shadeDepth = p.look.depth;
+                s.shadeTravel = p.look.travel;
+                put(s, idx, p.path, p.colour, p.alpha, p.gradient, p.look.texture == null || AlcGrain.grey(p.look.texture) == null ? NO_GRAIN
+                        : new Grain(p.look.texture, p.look.strength, p.look.grain, p.look.grainX, p.look.grainY), p.width);
             }
         }
         for (int i = 0; i < s.shapes.length; i++) {

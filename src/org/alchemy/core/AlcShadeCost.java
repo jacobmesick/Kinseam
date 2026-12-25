@@ -44,6 +44,15 @@ public final class AlcShadeCost {
                 travel |= w.target.equals("L" + (i + 1) + ".travel");
             }
         }
+        for (AlcGraph.Wire w : r.graph == null ? java.util.Collections.<AlcGraph.Wire>emptyList() : r.graph.layers()) {
+            AlcGraph.Node n = r.graph.node(w.from);
+            String s = r.graph.choice(n, "shading");
+            metal |= "metal".equals(s);
+            glass |= "glass".equals(s);
+            oil |= "oil".equals(s);
+            depth = "flat".equals(s) ? depth : Math.max(depth, r.graph.num(n, "depth"));
+            travel |= r.graph.num(n, "travel") > 0 || r.graph.into(n.id, "travel") != null;
+        }
         boolean timed = AlcGpuShade.ranLastFrame();
         float[] ms = AlcGpuShade.msLastFrame();
         String flatFix = "Flat (no shading)" + (depth > 50 ? ", or a smaller Depth (now " + Math.round(depth) + ")" : "");
