@@ -176,6 +176,19 @@ public class NodeFoldCheck {
         need(w.contains("Put in group"), "and one outside: " + w);
         w = NodeCanvasCheck.words(d.c.menu(d.c.frameAt()));
         need(w.startsWith("Fold, Rename..."), "the tray's menu: " + w);
+        // one dragged onto the tray goes in; what can't go in folds it
+        String text = d.text();
+        f = d.c.frame();
+        d.drag(d.c.titleAt("j"), d.c.screen(f.getCenterX(), f.getMaxY() - 12));
+        need(q(d).in.contains("j") && d.c.box("j").tier == 1 && d.e.said().contains("Kick line"), "a node dragged onto the tray joins the group: " + d.e.said());
+        need(d.c.edit().undo() && d.text().equals(text), "one undo step");
+        d.drag(d.c.titleAt("pen"), d.c.screen(f.getCenterX(), f.getMaxY() - 12));
+        need(d.c.open() == null && !q(d).in.contains("pen") && d.e.said().contains("folded"), "the Pen path can't: the group folds, so it isn't lost under the tray: " + d.e.said());
+        need(d.c.edit().undo() && d.text().equals(text), "one undo step");
+        d.c.choose(Arrays.asList("j", "k"));
+        d.drag(d.c.titleAt("k"), d.c.screen(f.getX() + 60, f.getMaxY() - 12));
+        need(q(d).in.contains("j") == q(d).in.contains("k") && q(d).in.contains("k"), "several go in together: " + q(d).in);
+        d.c.undo();
         // a box drawn on the tray picks only what is on it
         d.c.setSelected(null);
         f = d.c.frame();

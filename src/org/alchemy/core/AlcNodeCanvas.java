@@ -1004,23 +1004,22 @@ final class AlcNodeCanvas extends JComponent {
     }
 
     /** New nodes that would lie under the open group's tray go in the group, or it folds if they can't */
-    private void housed(Collection<String> ids) {
+    private void housed(Collection<String> ids, String s) {
         AlcGraph.Group q = open();
         Rectangle2D r = frame();
         boolean under = false, can = true;
         for (String id : ids) {
             AlcNodeBox b = box(id);
             under |= b != null && b.tier == 0 && r != null && r.intersects(b.n.x, b.top(), b.w, b.y + b.h - b.top());
-            can &= g().groupOf(id) == null;
+            can &= g().groupOf(id) == null && !AlcNodes.PEN.equals(g().node(id).type) && !AlcNodes.BRUSH.equals(g().node(id).type);
         }
         if (under) {
-            String s = edit.said();
             if (can) {
                 edit.join(q.id, ids);
-                edit.say(s + " It is in " + q.name + ".");
+                edit.say(s + (ids.size() == 1 ? "It is in " : "They are in ") + q.name + ".");
             } else {
                 edit.open(q.id, false);
-                edit.say(s + " " + q.name + " folded to make room.");
+                edit.say(s + q.name + " folded to make room.");
             }
         }
     }
@@ -1028,7 +1027,7 @@ final class AlcNodeCanvas extends JComponent {
     /** a node just made, put in the open group if it lies there: one undo step with the making of it (begin() came first) */
     private AlcGraph.Node housed(AlcGraph.Node n) {
         if (n != null) {
-            housed(Collections.singletonList(n.id));
+            housed(Collections.singletonList(n.id), edit.said() + " ");
         }
         edit.end();
         return n;
@@ -1713,6 +1712,11 @@ final class AlcNodeCanvas extends JComponent {
                     land();
                 } else if (b != null) {
                     edit.move(selected, b.n.x, put(selected, b.n.x, b.w, b.n.y));
+                }
+                if (b != null && framed(e.getPoint())) {   // let go on the open group
+                    List<String> l = new ArrayList<String>(chosen);
+                    l.removeAll(AlcNodeCanvas.this.open().in);
+                    housed(l, "");
                 }
                 endDrag();
                 if (!pan) {
@@ -3052,7 +3056,7 @@ final class AlcNodeCanvas extends JComponent {
     private boolean paste(String s, float x, float y) {
         edit.begin();
         List<String> l = edit.paste(s, x, y);
-        housed(l);
+        housed(l, edit.said() + " ");
         edit.end();
         if (!l.isEmpty()) {
             choose(l);
@@ -3070,7 +3074,7 @@ final class AlcNodeCanvas extends JComponent {
         } else {
             edit.begin();
             l = edit.duplicate(chosen);
-            housed(l);
+            housed(l, edit.said() + " ");
             edit.end();
         }
         if (!l.isEmpty()) {
