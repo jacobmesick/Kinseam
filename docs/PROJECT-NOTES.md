@@ -1087,6 +1087,13 @@ passes any. Open is `set <node>.preview = on` in the brush. `AlcNodeBox.y` is wh
 was put: `AlcNodeCanvas.place()` pushes, `put()` goes back from a shown place to a saved one. Tests: PreviewCheck,
 PreviewCanvasCheck.
 
+Several at once (2026-12-25, plan `docs/superpowers/plans/2026-12-25-node-select.md`): `AlcNodeCanvas.chosen` is
+the selection in the order picked, `selected` its last. A drag on empty canvas is `BOX`; Space or the middle button
+pans. `AlcGraphEdit`'s group calls are one undo step each; copied nodes are brush-file text on the ordinary clipboard,
+so anything that isn't a brush is refused by `AlcGraph.isGraph`. A group is let go by `land()`: nothing may jump, and
+the nodes keep their distances. A new node never takes the id of a pin that was moved (`AlcGraph.freshId(type, pins)`):
+undo may bring that one back, and strokes may still follow it. Tests: GraphGroupCheck, NodeSelectCheck.
+
 The module draws a node brush's strokes as one shape a layer (extra shapes join the stroke's undo
 step). Tests: Graph*Check, Node*Check, `tools/tests/nodes.sh`.
 
@@ -1298,3 +1305,17 @@ built per call), and every live stroke was laid out every frame even in silence.
 - Next: the marks themselves (`AlcLab.mark`, 26% now): a rough mark does `atan2` and three `sin`s
   per outline point; the angles depend only on the unit and Stretch, so they could be kept per unit
   (changes the shapes by rounding only). Then the 3.3 ms "copy back" on Tron.
+
+## Convert to Nodes (2026-12-25)
+
+`AlcGraphConvert` writes a slider brush as a graph. Every node it makes carries `like`: `"2"` (made as slider layer 2)
+or `"L2.size"` (decides that setting). A `like` node takes its chance from the slider brush's own numbers (stroke seed,
+list index `At.m`, target name), rounds colours to the same slots, tapers at the exact place along, and draws one shape
+per strand in slot order. Nodes without it are untouched. `AlcGraphRamp` holds the slider brush's colour rules;
+`AlcGraphLife.Crawl` and `Repeat` its inchworm and copies (a Layer applies `Repeat` to finished shapes).
+- **Proof**: `NodeConvertCheck` draws each built-in both ways at seven moments of the same tune and compares every shape
+  (0.05 px, one colour level, gradients, grain, shading). `NodeColourCheck` does it for every colour rule on every kind
+  of layer. 65 of 69 convert; the others are refused by the part's name (`why()`).
+- **One known difference**: while the pen is down a slider brush uses the last frame's music and nodes use now's.
+- Inside a `Marks` inner class, `set(...)` and `shades()` are the marks' own: say `Grow.this.shades()`. That mistake gave a
+  Grow or Contours layer one colour where it should have had a run of them.

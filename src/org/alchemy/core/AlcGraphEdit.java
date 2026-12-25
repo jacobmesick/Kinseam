@@ -12,6 +12,9 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Deque;
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.List;
 import java.util.Locale;
 
@@ -33,6 +36,7 @@ final class AlcGraphEdit {
     private String said = "";
     private boolean bad;
     private AlcGraphPins pins;
+    private String fixed;
 
     AlcGraphEdit(AlcGraph g, Runnable changed) {
         this.g = g;
@@ -86,6 +90,19 @@ final class AlcGraphEdit {
     void no(String why) {
         said = why;
         bad = true;
+    }
+
+    /** In a variation the nodes and wires are Base's: why they can't change here (null: they can) */
+    void fixed(String why) {
+        fixed = why;
+    }
+
+    /** True, and said(), when they can't */
+    boolean isFixed() {
+        if (fixed != null) {
+            no(fixed);
+        }
+        return fixed != null;
     }
 
     private static String name(String type) {
@@ -198,7 +215,7 @@ final class AlcGraphEdit {
     // ---------------------------------------------------------------- nodes
 
     private AlcGraph.Node make(String type, float x, float y) {
-        AlcGraph.Node n = new AlcGraph.Node(g.freshId(type), type, Math.round(x), Math.round(y));
+        AlcGraph.Node n = new AlcGraph.Node(g.freshId(type, pins), type, Math.round(x), Math.round(y));
         if (AlcNodes.isPin(type)) {
             n.pin = g.freePin();
         }
@@ -207,6 +224,9 @@ final class AlcGraphEdit {
     }
 
     private boolean mayAdd(String type) {
+        if (isFixed()) {
+            return false;
+        }
         String why = AlcNodes.get(type) == null ? AlcGraph.NEWER : AlcGraphRules.cannotAdd(g, type);
         if (why != null) {
             no(why);
@@ -331,6 +351,9 @@ final class AlcGraphEdit {
 
     /** False, and said(), if it must stay. A wire through it is joined back up */
     boolean delete(String id) {
+        if (isFixed()) {
+            return false;
+        }
         String why = AlcGraphRules.cannotDelete(g, id);
         if (why != null) {
             no(why);
@@ -338,6 +361,16 @@ final class AlcGraphEdit {
         }
         begin();
         AlcGraph.Node n = g.node(id);
+        boolean healed = remove(n);
+        say((AlcNodes.isPin(n.type) ? "Pin" : name(n.type)) + (healed ? " deleted, and its wire joined back up." : " deleted.") + " Undo brings it back.");
+        end();
+        done(true);
+        return true;
+    }
+
+    /** Take a node out. True if a wire through it was joined back up */
+    private boolean remove(AlcGraph.Node n) {
+        String id = n.id;
         AlcNodes.Type t = AlcNodes.get(n.type);
         AlcGraph.Wire in = t != null && through(t) ? g.into(id, t.in.get(0).id) : null;
         boolean healed = false;
@@ -355,10 +388,7 @@ final class AlcGraphEdit {
             }
         }
         g.nodes.remove(n);
-        say((AlcNodes.isPin(n.type) ? "Pin" : name(n.type)) + (healed ? " deleted, and its wire joined back up." : " deleted.") + " Undo brings it back.");
-        end();
-        done(true);
-        return true;
+        return healed;
     }
 
     AlcGraph.Node duplicate(String id) {
@@ -367,7 +397,7 @@ final class AlcGraphEdit {
             return null;
         }
         begin();
-        AlcGraph.Node c = n.copy(g.freshId(n.type));
+        AlcGraph.Node c = n.copy(g.freshId(n.type, pins));
         c.x += 30;
         c.y += 40;
         c.pin = AlcNodes.isPin(n.type) ? g.freePin() : 0;
@@ -380,6 +410,9 @@ final class AlcGraphEdit {
 
     /** Another drawing for a My SVG node */
     void draw(String id, AlcDrawing d) {
+        if (isFixed()) {
+            return;
+        }
         AlcGraph.Node n = g.node(id);
         if (n != null) {
             begin();
@@ -444,6 +477,22 @@ final class AlcGraphEdit {
         }
     }
 
+    /** Open or fold away a node's section */
+    void fold(String id, String section, boolean open) {
+        AlcGraph.Node n = g.node(id);
+        if (n != null && !n.unknown && open != n.open.contains(section)) {
+            begin();
+            if (open) {
+                n.open.add(section);
+            } else {
+                n.open.remove(section);
+            }
+            end();
+            version++;
+            changed.run();   // it draws as it did
+        }
+    }
+
     boolean anyPreview() {
         for (AlcGraph.Node n : g.nodes) {
             if (n.preview) {
@@ -489,6 +538,9 @@ final class AlcGraphEdit {
 
     /** A pin's name ("": after what it feeds) */
     void rename(String id, String name) {
+        if (isFixed()) {
+            return;
+        }
         AlcGraph.Node n = g.node(id);
         String s = AlcGraph.clean(name);
         s = s.length() > NAME ? s.substring(0, NAME).trim() : s;
@@ -501,16 +553,223 @@ final class AlcGraphEdit {
         }
     }
 
+    // ---------------------------------------------------------------- several at once
+
+    /** the longest text that is read as nodes */
+    static final int MOST_TEXT = 4 << 20;
+    static final String ENDS_STAY = "The Pen path and the Brush stay.";
+    static final String NO_NODES = "There are no copied nodes to paste.";
+
+    private static String nodes(int n) {
+        return n == 1 ? "1 node" : n + " nodes";
+    }
+
+    private static boolean end(AlcGraph.Node n) {
+        return AlcNodes.PEN.equals(n.type) || AlcNodes.BRUSH.equals(n.type);
+    }
+
+    private List<AlcGraph.Node> these(Collection<String> ids) {
+        List<AlcGraph.Node> l = new ArrayList<AlcGraph.Node>();
+        for (AlcGraph.Node n : g.nodes) {
+            if (ids.contains(n.id)) {
+                l.add(n);
+            }
+        }
+        return l;
+    }
+
+    /** Move them: each id, and where it goes */
+    void move(Map<String, float[]> to) {
+        boolean any = false;
+        begin();
+        for (Map.Entry<String, float[]> e : to.entrySet()) {
+            AlcGraph.Node n = g.node(e.getKey());
+            float x = Math.round(e.getValue()[0]), y = Math.round(e.getValue()[1]);
+            if (n != null && (n.x != x || n.y != y)) {
+                n.x = x;
+                n.y = y;
+                any = true;
+            }
+        }
+        end();
+        if (any) {
+            version++;
+            changed.run();   // it draws as it did
+        }
+    }
+
+    void preview(Collection<String> ids, boolean on) {
+        previews(these(ids), on);
+    }
+
+    /** Delete them, all but the ends. False, and said(), when nothing can go */
+    boolean delete(Collection<String> ids) {
+        if (isFixed()) {
+            return false;
+        }
+        List<AlcGraph.Node> l = these(ids);
+        String stays = "";
+        int gone = 0;
+        begin();
+        for (AlcGraph.Node n : l) {
+            if (AlcGraphRules.cannotDelete(g, n.id) != null) {
+                stays = " " + ENDS_STAY;
+            } else {
+                remove(n);
+                gone++;
+            }
+        }
+        if (gone > 0) {
+            say(nodes(gone) + " deleted." + stays + " Undo brings " + (gone == 1 ? "it" : "them") + " back.");
+        }
+        end();
+        if (gone == 0) {
+            no(l.isEmpty() ? "Select a node first." : ENDS_STAY);
+            return false;
+        }
+        done(true);
+        return true;
+    }
+
+    /** These nodes as a brush's text, with the wires between them. The ends only say where wires go. Null, and said(): nothing to copy */
+    String copy(Collection<String> ids) {
+        AlcGraph c = new AlcGraph();
+        int newer = 0, n = 0;
+        for (AlcGraph.Node a : these(ids)) {
+            if (a.unknown) {
+                newer++;
+            } else {
+                AlcGraph.Node b = a.copy(a.id);
+                b.preview = false;
+                c.nodes.add(b);
+                n += end(a) ? 0 : 1;
+            }
+        }
+        if (n == 0) {
+            no(newer > 0 ? AlcGraph.NEWER : c.nodes.isEmpty() ? "Select a node first." : ENDS_STAY + " Select other nodes to copy.");
+            return null;
+        }
+        for (AlcGraph.Wire w : g.wires) {
+            if (w.broken == null && c.node(w.from) != null && c.node(w.to) != null) {
+                c.wires.add(new AlcGraph.Wire(w.from, w.out, w.to, w.in));
+            }
+        }
+        if (pins != null) {
+            pins.keepIn(c);   // as they stand now
+        }
+        say(nodes(n) + " copied." + left(newer));
+        return c.write("Copied nodes");
+    }
+
+    private static String left(int newer) {
+        return newer == 0 ? "" : " " + nodes(newer) + " from a newer Kinseam left out.";
+    }
+
+    /** Put copied nodes in, their top left at x, y. Gives the new ids; none, and said(), when they can't all be */
+    List<String> paste(String text, float x, float y) {
+        if (isFixed()) {
+            return new ArrayList<String>();
+        }
+        return put(text, x, y, false, " pasted.");
+    }
+
+    /** The same nodes again, a little to the right and down */
+    List<String> duplicate(Collection<String> ids) {
+        if (isFixed()) {
+            return new ArrayList<String>();
+        }
+        String c = copy(ids);
+        return c == null ? new ArrayList<String>() : put(c, 30, 40, true, " duplicated.");
+    }
+
+    /** by: x and y are how far from where the text has them */
+    private List<String> put(String text, float x, float y, boolean by, String done) {
+        List<String> made = new ArrayList<String>();
+        if (text == null || text.length() > MOST_TEXT || !AlcGraph.isGraph(text)) {
+            no(text != null && text.length() > MOST_TEXT ? "That is too much text to be copied nodes." : NO_NODES);
+            return made;
+        }
+        int lines = 0;
+        for (String l : text.split("\n")) {
+            lines += l.trim().startsWith("node ") ? 1 : 0;
+        }
+        AlcGraph c = AlcGraph.read(text);
+        List<AlcGraph.Node> l = new ArrayList<AlcGraph.Node>();
+        int newer = 0, pinned = 0;
+        float left = Float.MAX_VALUE, top = Float.MAX_VALUE;
+        for (AlcGraph.Node n : c.nodes) {
+            if (n.unknown) {
+                newer++;
+            } else if (!end(n)) {
+                l.add(n);
+                pinned += AlcNodes.isPin(n.type) ? 1 : 0;
+                left = Math.min(left, n.x);
+                top = Math.min(top, n.y);
+            }
+        }
+        String why = l.isEmpty() ? newer > 0 ? AlcGraph.NEWER : NO_NODES : lines > AlcGraph.MAX_NODES || g.nodes.size() + l.size() > AlcGraph.MAX_NODES ? AlcGraphRules.NODES
+                : pinned > 0 && g.count(AlcNodes.PIN) + g.count(AlcNodes.CPIN) + pinned > AlcRecipe.MAX_PINS ? AlcGraphRules.PINS : null;
+        if (why != null) {
+            no(why);
+            return made;
+        }
+        float dx = by ? x : AlcGraph.place(x) - left, dy = by ? y : AlcGraph.place(y) - top;
+        Map<String, String> as = new HashMap<String, String>();
+        begin();
+        for (AlcGraph.Node n : l) {
+            AlcGraph.Node q = n.copy(g.freshId(n.type, pins));
+            q.preview = false;
+            q.x = AlcGraph.place(n.x + dx);
+            q.y = AlcGraph.place(n.y + dy);
+            q.pin = AlcNodes.isPin(n.type) ? g.freePin() : 0;
+            g.nodes.add(q);
+            as.put(n.id, q.id);
+            made.add(q.id);
+        }
+        String pen = null;
+        for (AlcGraph.Node n : g.nodes) {
+            pen = pen == null && AlcNodes.PEN.equals(n.type) ? n.id : pen;
+        }
+        for (AlcGraph.Node n : c.nodes) {
+            if (end(n)) {
+                as.put(n.id, AlcNodes.PEN.equals(n.type) ? pen : g.brush().id);
+            }
+        }
+        int layers = g.connected().size(), over = 0;
+        for (AlcGraph.Wire w : c.wires) {
+            if (w.broken != null || !as.containsKey(w.from) || !as.containsKey(w.to)) {
+                continue;
+            }
+            boolean layer = w.to.equals(c.brush().id) && AlcNodes.isLayer(w.in);
+            if (w.to.equals(c.brush().id) && !layer && g.into(g.brush().id, w.in) != null) {
+                continue;   // that setting has a wire here already
+            }
+            if (layer && ++layers > AlcGraph.MAX_LAYERS) {
+                over++;
+                continue;
+            }
+            g.wires.add(new AlcGraph.Wire(as.get(w.from), w.out, as.get(w.to), w.in));
+        }
+        number();
+        say(nodes(made.size()) + done + left(newer) + (over > 0 ? " " + AlcGraphRules.LAYERS + " " + (over == 1 ? "One is" : over + " are") + " left unplugged." : ""));
+        end();
+        done(true);
+        return made;
+    }
+
     // ---------------------------------------------------------------- wires
 
     /** Join an output to a socket or setting, adding the nodes that must stand between. False, and said(), if it can't be */
     boolean connect(String from, String out, String to, String in) {
+        if (isFixed()) {
+            return false;
+        }
         AlcGraphRules.Answer a = AlcGraphRules.connect(g, from, out, to, in);
         if (!a.ok) {
             no(a.why);
             return false;
         }
-        boolean end = AlcNodes.BRUSH.equals(g.node(to).type);
+        boolean end = AlcNodes.BRUSH.equals(g.node(to).type) && AlcNodes.isLayer(in);
         AlcGraph.Wire now = end ? null : g.into(to, in);
         if (now != null && now.broken == null && now.from.equals(from) && now.out.equals(out)) {
             say("Connected.");
@@ -585,7 +844,7 @@ final class AlcGraphEdit {
         AlcGraph.Node b = g.brush();
         for (int i = 0; i < g.wires.size(); i++) {
             AlcGraph.Wire w = g.wires.get(i);
-            if (w.to.equals(b.id)) {
+            if (w.to.equals(b.id) && AlcNodes.isLayer(w.in)) {
                 String in = String.valueOf(++k);
                 if (!w.in.equals(in)) {
                     AlcGraph.Wire n = new AlcGraph.Wire(w.from, w.out, w.to, in);
@@ -597,6 +856,9 @@ final class AlcGraphEdit {
     }
 
     boolean disconnect(int wire) {
+        if (isFixed()) {
+            return false;
+        }
         if (wire < 0 || wire >= g.wires.size()) {
             return false;
         }
@@ -614,6 +876,9 @@ final class AlcGraphEdit {
         if (mode.equals(g.order) || AlcRecipe.indexOf(AlcGraph.ORDERS, mode) < 0) {
             return;
         }
+        if (("hand".equals(mode) || "hand".equals(g.order)) && isFixed()) {
+            return;   // arranging them is moving wires
+        }
         begin();
         if ("hand".equals(mode) && "front".equals(g.order)) {
             List<AlcGraph.Wire> l = g.connected();
@@ -630,6 +895,9 @@ final class AlcGraphEdit {
 
     /** By hand: a layer (0 the first) goes up or down */
     void moveLayer(int layer, int by) {
+        if (isFixed()) {
+            return;
+        }
         List<AlcGraph.Wire> l = g.connected();
         int to = layer + by;
         if (layer < 0 || layer >= l.size() || to < 0 || to >= l.size()) {

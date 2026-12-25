@@ -31,7 +31,7 @@ final class AlcNodeBox {
     private static final int WIDEST = 300;
 
     enum Part {
-        OUT, IN, SETTING, ORDER, LAYER, NEXT, METER, STRIP, FILE
+        OUT, IN, SETTING, ORDER, LAYER, NEXT, METER, STRIP, FILE, SECTION
     }
 
     static final class Row {
@@ -47,6 +47,8 @@ final class AlcNodeBox {
         /** of a layer in the Brush: 0 the first */
         int layer = -1;
         String end = "";
+        /** of a foldaway section's header: which */
+        String section;
         int y, h = ROW;
 
         Row(Part part, String port, String label, AlcNodes.Kind kind) {
@@ -62,6 +64,8 @@ final class AlcNodeBox {
     final AlcNodes.Type t;
     final List<Row> rows = new ArrayList<Row>();
     final int w, h;
+    /** how high it is without what can be folded away: nodes below were put with that in mind */
+    final int bare;
     final String title, tag;
     /** where it is shown: lower than where it was put (n.y) while an open preview needs the room */
     double y;
@@ -82,12 +86,14 @@ final class AlcNodeBox {
         } else {
             plain();
         }
-        int y = TITLE + 4;
+        int y = TITLE + 4, more = 0;
         for (Row r : rows) {
             r.y = y;
             y += r.h;
+            more += r.section != null || r.setting != null && (r.setting.section != null || "follow".equals(r.setting.key)) ? r.h : 0;
         }
         h = y + 6;
+        bare = h - more;
         FontRenderContext f = new FontRenderContext(null, true, true);
         double need = width(title, AlcNodeSkin.BOLD, f) + (tag.length() > 0 ? 14 + width(tag, AlcNodeSkin.SMALL, f) : 0) + 20;
         for (Row r : rows) {
@@ -145,12 +151,11 @@ final class AlcNodeBox {
             rows.add(r);
         }
         for (AlcNodes.Setting s : t.settings) {
-            if (!layer || s.colour == null || g.into(n.id, s.key) != null) {
-                Row r = new Row(Part.SETTING, s.key, s.label, s.takes());
-                r.setting = s;
-                rows.add(r);
+            if (s.section == null && (!layer || s.colour == null || g.into(n.id, s.key) != null) && AlcNodes.shown(g, n, s)) {
+                setting(s);
             }
         }
+        sections();
         if ("Signals".equals(t.group) && !AlcNodes.CPIN.equals(t.id)) {
             Row r = new Row(Part.METER, null, "", null);
             r.h = 9;
@@ -159,6 +164,32 @@ final class AlcNodeBox {
             Row r = new Row(Part.STRIP, null, "", null);
             r.h = 17;
             rows.add(r);
+        }
+    }
+
+    private void setting(AlcNodes.Setting s) {
+        Row r = new Row(Part.SETTING, s.fixed ? null : s.key, s.label, s.fixed ? null : s.takes());
+        r.setting = s;
+        rows.add(r);
+    }
+
+    /** its foldaway sections: a header, and when open the settings that matter now */
+    private void sections() {
+        String at = null;
+        for (AlcNodes.Setting s : t.settings) {
+            if (s.section == null) {
+                continue;
+            }
+            if (!s.section.equals(at)) {
+                at = s.section;
+                Row r = new Row(Part.SECTION, null, AlcNodes.sectionName(at), null);
+                r.section = at;
+                r.end = AlcNodes.summary(g, n, at);
+                rows.add(r);
+            }
+            if (n.open.contains(at) && AlcNodes.shown(g, n, s)) {
+                setting(s);
+            }
         }
     }
 
@@ -177,6 +208,7 @@ final class AlcNodeBox {
         if (l.size() < AlcGraph.MAX_LAYERS) {
             rows.add(new Row(Part.NEXT, String.valueOf(l.size() + 1), "Next layer", AlcNodes.Kind.LAYER));
         }
+        sections();
     }
 
     boolean hand() {
@@ -201,6 +233,16 @@ final class AlcNodeBox {
     Row row(String port, boolean out) {
         for (Row r : rows) {
             if (port.equals(r.port) && out == (r.part == Part.OUT)) {
+                return r;
+            }
+        }
+        AlcNodes.Setting s = out || t == null ? null : t.setting(port);
+        return s == null || s.section == null ? null : header(s.section);   // folded away: its wire ends at the header
+    }
+
+    Row header(String section) {
+        for (Row r : rows) {
+            if (section.equals(r.section)) {
                 return r;
             }
         }
@@ -261,7 +303,7 @@ final class AlcNodeBox {
                 continue;
             }
             double wide = width(r.label, AlcNodeSkin.TEXT, f);
-            l.add(new Rectangle2D.Double(r.part == Part.OUT ? w - PAD - wide : PAD + (r.layer >= 0 ? 18 : 0), r.y, wide, r.h));
+            l.add(new Rectangle2D.Double(r.part == Part.OUT ? w - PAD - wide : PAD + (r.layer >= 0 ? 18 : r.section != null ? 14 : 0), r.y, wide, r.h));
         }
         return l;
     }
@@ -337,6 +379,9 @@ final class AlcNodeBox {
             case ORDER:
                 text(g2, r.label, PAD, base, AlcNodeSkin.TEXT, words);
                 choice(g2, control(r, false), order(g.order), false, f);
+                if (c.orderDiffers()) {
+                    dot(g2, r);
+                }
                 break;
             case LAYER:
                 Rectangle2D.Double sw = new Rectangle2D.Double(PAD, r.y + r.h / 2.0 - 5.5, 11, 11);
@@ -351,6 +396,27 @@ final class AlcNodeBox {
                 if (hand()) {
                     arrow(g2, arrow(r, false), false, r.layer > 0);
                     arrow(g2, arrow(r, true), true, r.layer < g.connected().size() - 1);
+                }
+                break;
+            case SECTION:
+                boolean open = n.open.contains(r.section);
+                g2.setStroke(new BasicStroke(1f));
+                g2.setColor(AlcTheme.lineAlpha());
+                g2.draw(new java.awt.geom.Line2D.Double(1, r.y, w - 1, r.y));
+                if (open) {
+                    triangle(g2, PAD + 4, r.y + r.h / 2.0, true, dim);
+                } else {
+                    java.awt.geom.AffineTransform was2 = g2.getTransform();
+                    g2.rotate(-Math.PI / 2, PAD + 4, r.y + r.h / 2.0);
+                    triangle(g2, PAD + 4, r.y + r.h / 2.0, true, dim);
+                    g2.setTransform(was2);
+                }
+                double name = width(r.label, AlcNodeSkin.BOLD, f);
+                text(g2, r.label, PAD + 14, base, AlcNodeSkin.BOLD, words);
+                String end = fit(r.end, w - 2 * PAD - 14 - name - 10, AlcNodeSkin.SMALL, f);
+                text(g2, end, w - PAD - width(end, AlcNodeSkin.SMALL, f), base, AlcNodeSkin.SMALL, dim);
+                if (!open && c.differsIn(n.id, r.section)) {
+                    dot(g2, r);
                 }
                 break;
             case METER:
@@ -377,6 +443,9 @@ final class AlcNodeBox {
                 break;
             default:
                 text(g2, r.label, PAD, base, AlcNodeSkin.TEXT, r.part == Part.NEXT ? dim : words);
+                if (r.setting != null && c.differs(n.id, r.setting.key)) {
+                    dot(g2, r);
+                }
                 if (r.setting != null) {
                     setting(g2, c, r, in, base, f);
                 }
@@ -392,6 +461,12 @@ final class AlcNodeBox {
                     state == AlcNodeCanvas.REFUSED ? AlcTheme.bad() : t == null ? AlcTheme.textDim() : AlcNodeSkin.of(r.kind));
             g2.setComposite(was);
         }
+    }
+
+    /** the gold dot: this variation changes it */
+    private void dot(Graphics2D g2, Row r) {
+        g2.setColor(new Color(214, 170, 60));
+        g2.fill(new java.awt.geom.Ellipse2D.Double(PAD - 6.5, r.y + r.h / 2.0 - 9, 5, 5));
     }
 
     /** the drawing, small, and its file; or where to choose one */
@@ -433,7 +508,7 @@ final class AlcNodeBox {
                 swatch(g2, control(r, true), c.colour(n, r.second));
             }
         } else if (s.choices != null) {
-            choice(g2, b, in == null ? cap(g.choice(n, s.key)) : "by the wire", in != null, f);
+            choice(g2, b, in == null ? s.names ? picture(g.choice(n, s.key)) : cap(g.choice(n, s.key)) : "by the wire", in != null, f);
         } else {
             float v = c.value(n, s), at = s.max > s.min ? (v - s.min) / (s.max - s.min) : 0;
             double mid = r.y + r.h / 2.0;
@@ -446,6 +521,12 @@ final class AlcNodeBox {
             String shown = c.text(n, s);
             text(g2, shown, w - PAD - width(shown, AlcNodeSkin.SMALL, f), base, AlcNodeSkin.SMALL, AlcTheme.text());
         }
+    }
+
+    /** a texture's name as it is shown */
+    static String picture(String s) {
+        int dot = s.lastIndexOf('.');
+        return cap(s.substring(s.lastIndexOf('/') + 1, dot > s.lastIndexOf('/') ? dot : s.length()));
     }
 
     static String cap(String s) {

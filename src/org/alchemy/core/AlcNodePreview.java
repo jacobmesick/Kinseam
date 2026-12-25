@@ -200,7 +200,9 @@ class AlcNodePreview {
                 pieces(g, o.pieces);
                 paths(g, o.paths);
                 points(g, o.points);
-                marks(g, o.marks);
+                if (o.paths.length == 0) {   // (Grow makes both: its branches show it best)
+                    marks(g, o.marks, o instanceof AlcGraphLife.Repeat ? ((AlcGraphLife.Repeat) o).copies() : null);
+                }
             }
         } finally {
             g.dispose();
@@ -210,10 +212,7 @@ class AlcNodePreview {
 
     private static void pieces(Graphics2D g, List<AlcGraphRun.Piece> l) {
         for (AlcGraphRun.Piece p : l) {
-            if (p.path != null && p.colour != null && p.alpha > 0) {
-                g.setColor(new Color(p.colour.getRed(), p.colour.getGreen(), p.colour.getBlue(), Math.min(255, p.alpha)));
-                g.fill(p.path);
-            }
+            p.paint(g);
         }
     }
 
@@ -241,7 +240,7 @@ class AlcNodePreview {
         }
     }
 
-    private static void marks(Graphics2D g, AlcGraphParts.Marks m) {
+    private static void marks(Graphics2D g, AlcGraphParts.Marks m, AlcCopies.Set copies) {
         if (m == null) {
             return;
         }
@@ -252,7 +251,13 @@ class AlcNodePreview {
             for (int i = 0; i < n; i++) {
                 m.draw(i, d);
             }
-            g.fill(d);
+            d = copies == null ? d : AlcCopies.apply(d, copies);
+            if (Float.isNaN(m.width())) {
+                g.fill(d);
+            } else {
+                g.setStroke(new java.awt.BasicStroke(m.width()));
+                g.draw(d);
+            }
             return;
         }
         for (int s = 0; s < 3; s++) {   // as a Layer puts them together

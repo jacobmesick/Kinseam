@@ -67,6 +67,14 @@ public final class AlcNodes {
         public final Color colour;
         /** length: in pixels, scaled by the toolbar's Size; whole: one value for a whole line; counts: changes how many there are */
         public boolean length, whole, counts;
+        /** set by hand only: it has no socket */
+        public boolean fixed;
+        /** a picture's name or none, not only one of its choices */
+        public boolean names;
+        /** read by the brush, not by the marks: a change needs nothing drawn again */
+        boolean aside;
+        /** the foldaway section it is in, one of SECTIONS (null: always in sight) */
+        public String section;
 
         private Setting(String key, String label, String tip, float min, float max, float def, String[] choices, int first, Color colour) {
             this.key = key;
@@ -101,6 +109,26 @@ public final class AlcNodes {
 
         private Setting counts() {
             whole = counts = true;
+            return this;
+        }
+
+        private Setting fixed() {
+            fixed = true;
+            return this;
+        }
+
+        private Setting aside() {
+            aside = true;
+            return this;
+        }
+
+        private Setting names() {
+            names = fixed = true;
+            return this;
+        }
+
+        private Setting in(String section) {
+            this.section = section;
             return this;
         }
     }
@@ -162,13 +190,15 @@ public final class AlcNodes {
             }
             Setting t = setting(port);
             if (t != null) {
-                return t.takes();
+                return t.fixed ? null : t.takes();
             }
-            return BRUSH.equals(id) && port.matches("[1-9][0-9]?") ? Kind.LAYER : null;
+            return BRUSH.equals(id) && isLayer(port) ? Kind.LAYER : null;
         }
     }
 
     public static final String BRUSH = "brush", PEN = "pen", PIN = "pin", CPIN = "cpin", LAYER = "layer", SVG = "mysvg";
+    /** what a contour's colour goes by */
+    static final String[] LINES_BY = {"along", "inward", "line by line", "by chance"};
     public static final String[] GROUPS = {"Signals", "Paths", "Points", "Marks", "Colours", "Layers"};
     private static final Map<String, Type> ALL = new LinkedHashMap<String, Type>();
     /** a source node's id > its source's name */
@@ -192,6 +222,149 @@ public final class AlcNodes {
 
     static String sourceId(String source) {
         return "src-" + source.toLowerCase(Locale.ROOT).replace(' ', '-');
+    }
+
+    /** Is this one of the Brush's places for a layer (not one of its settings)? */
+    static boolean isLayer(String port) {
+        return port.matches("[1-9][0-9]?");
+    }
+
+    /** The foldaway sections of a node: how they are saved, and what they are called */
+    static final String FLOW = "flow", LIFE = "life", LOOK = "look", MOVE = "move", MUSIC = "music";
+    private static final String[][] SECTIONS = {{FLOW, "Flow", "What moves the stroke after you let go"}, {LIFE, "Over time", "How strokes breathe, age, wear, hush and dissolve"},
+        {LOOK, "Look", "Metal, glass or oil slick, and a texture"}, {MOVE, "Move", "Moves the layer off the stroke, and Pulse, which breathes the canvas fluid"}, {MUSIC, "With the music", "What the beat, the bass and the hi-hats do to it"}};
+
+    static String sectionName(String id) {
+        for (String[] s : SECTIONS) {
+            if (s[0].equals(id)) {
+                return s[1];
+            }
+        }
+        return null;
+    }
+
+    static String sectionTip(String id) {
+        for (String[] s : SECTIONS) {
+            if (s[0].equals(id)) {
+                return s[2];
+            }
+        }
+        return null;
+    }
+
+    /** Is it worth showing? Not one that does nothing until something else is on. One with a wire always is */
+    static boolean shown(AlcGraph g, AlcGraph.Node n, Setting s) {
+        if (g.into(n.id, s.key) != null) {
+            return true;
+        }
+        AlcGraph.Node b = g.brush();
+        String k = s.key, src = b == null ? "off" : g.choice(b, "flow.source");
+        if ("follow".equals(k)) {
+            return !"off".equals(src);
+        } else if (LOOK.equals(s.section)) {
+            return "depth".equals(k) ? !"flat".equals(g.choice(n, "shading")) : !one(k, "strength grain grainx grainy") || !"none".equals(g.choice(n, "texture"));
+        } else if ("reach".equals(k)) {
+            return on(g, n, "pulse");
+        } else if ("cells".equals(n.type)) {
+            return "focus".equals(k) ? "voronoi".equals(g.choice(n, "pattern")) : "angle".equals(k) ? !"voronoi".equals(g.choice(n, "pattern"))
+                    : "width".equals(k) ? !"fill".equals(g.choice(n, "style")) : "band".equals(k) ? "along the path".equals(g.choice(n, "fills")) : !"back".equals(k) || on(g, n, "burst");
+        } else if ("contours".equals(n.type)) {
+            return one(k, "sway snap drift") ? on(g, n, "moire") : "angle".equals(k) ? "lines".equals(g.choice(n, "field")) : !"band".equals(k) || "along the path".equals(g.choice(n, "fills"));
+        } else if ("particles".equals(n.type)) {
+            boolean flow = one(g.choice(n, "on"), "drawing steady"), stamps = "stamps".equals(g.choice(n, "particle"));
+            return "rate".equals(k) ? flow : "amount".equals(k) ? !flow : "stretch".equals(k) ? "sparks".equals(g.choice(n, "particle")) : !one(k, "shape spin") || stamps;
+        } else if ("ramp".equals(n.type)) {
+            boolean own = "own".equals(g.choice(n, "from"));
+            return "place".equals(k) ? "by place".equals(g.choice(n, "by")) : "hold".equals(k) ? one(g.choice(n, "by"), "along across inward") : one(k, "from by")
+                    || own && ("colours".equals(k) || k.charAt(0) == 'c' && k.charAt(1) - '0' <= g.num(n, "colours"));
+        } else if ("repeat".equals(n.type)) {
+            String kind = g.choice(n, "kind");
+            return one(k, "kind copies") || (k.startsWith("row") ? "row" : "spin").equals(kind);
+        } else if ("grow".equals(n.type)) {
+            boolean drawn = false;
+            for (AlcGraph.Wire w : g.wires) {
+                drawn |= w.from.equals(n.id) && "m".equals(w.out);
+            }
+            return "seek".equals(k) ? "threads".equals(g.choice(n, "form")) : one(k, "spurts still") ? on(g, n, "speed") : !one(k, "width by") || drawn;
+        } else if (LIFE.equals(s.section)) {
+            String on = one(k, "dissolve start") ? "keep" : one(k, "crumble thin chip") ? "wear" : one(k, "snap turn fringe ghostpitch") ? "split"
+                    : one(k, "agefade ageclock agepath") ? "trail" : null;
+            if (on != null) {
+                return on(g, n, "life." + on);
+            } else if (one(k, "listen when ease")) {
+                return "on".equals(g.choice(n, "life.hold")) || on(g, n, "life.grey") || on(g, n, "life.dim");
+            }
+            return !"life.stagger".equals(k) || on(g, n, "life.swell") || on(g, n, "life.kick") || on(g, n, "life.wobble");
+        } else if (!FLOW.equals(s.section) || "flow.source".equals(k)) {
+            return true;
+        } else if ("off".equals(src)) {
+            return false;
+        } else if (one(k, "walls time easeout")) {
+            return true;
+        }
+        boolean flag = "flag".equals(src), drift = "driftwood".equals(src), fluid = flag || drift || "fluid".equals(src);
+        String walls = g.choice(n, "flow.walls");
+        if (one(k, "pin wind angle flutter stiffness droop")) {
+            return flag;
+        } else if (one(k, "curl thickness stir")) {
+            return fluid;
+        } else if (one(k, "weight")) {
+            return flag || drift;
+        } else if (one(k, "spin")) {
+            return drift;
+        } else if (one(k, "strength size")) {
+            return !flag && !drift;
+        } else if (one(k, "detail")) {
+            return "turbulence".equals(src) || "rise".equals(src);
+        } else if (one(k, "change")) {
+            return !flag && !drift && !"whirlpool".equals(src);
+        } else if (one(k, "bounce")) {
+            return drift || !flag && !"off".equals(walls);
+        } else if (one(k, "gap")) {
+            return !drift && !flag && !"off".equals(walls);
+        }
+        return drift || !flag && ("shapes".equals(walls) || "both".equals(walls));   // push
+    }
+
+    /** is a setting, by the last part of its name, one of these? */
+    private static boolean one(String key, String these) {
+        return (" " + these + " ").contains(" " + key.substring(key.indexOf('.') + 1) + " ");
+    }
+
+    private static boolean on(AlcGraph g, AlcGraph.Node n, String key) {
+        return g.num(n, key) != 0 || g.into(n.id, key) != null;
+    }
+
+    /** What a folded section has going on, in a few words ("": nothing) */
+    static String summary(AlcGraph g, AlcGraph.Node n, String section) {
+        if (FLOW.equals(section)) {
+            String s = g.choice(n, "flow.source");
+            return "off".equals(s) ? "" : AlcNodeBox.cap(s);
+        }
+        if (LOOK.equals(section)) {
+            String s = g.choice(n, "shading"), t = "none".equals(g.choice(n, "texture")) ? on(g, n, "travel") ? "Travel" : "" : "texture";
+            return "flat".equals(s) ? AlcNodeBox.cap(t) : t.length() == 0 ? AlcNodeBox.cap(s) : AlcNodeBox.cap(s) + ", " + t;
+        } else if (MOVE.equals(section)) {
+            boolean m = on(g, n, "movex") || on(g, n, "movey"), p = on(g, n, "pulse");
+            return m && p ? "Moved, Pulse" : m ? "Moved" : p ? "Pulse" : "";
+        }
+        StringBuilder b = new StringBuilder();
+        if (MUSIC.equals(section)) {
+            for (Setting s : get(n.type).settings) {
+                if (MUSIC.equals(s.section) && !one(s.key, "back spurts still index") && on(g, n, s.key) && shown(g, n, s)) {
+                    b.append(b.length() > 0 ? ", " : "").append(s.label);
+                }
+            }
+            return b.toString();
+        }
+        for (String[] k : new String[][]{{"Keep", "keep"}, {"Hush", "grey", "dim"}, {"Breathe", "swell", "kick", "wobble", "flicker"}, {"Age", "trail"}, {"Ghosts", "split"}, {"Wear", "wear"}}) {
+            boolean any = "Hush".equals(k[0]) && "on".equals(g.choice(n, "life.hold"));
+            for (int i = 1; i < k.length; i++) {
+                any |= on(g, n, "life." + k[i]);
+            }
+            b.append(any ? b.length() > 0 ? ", " + k[0] : k[0] : "");
+        }
+        return b.toString();
     }
 
     public static boolean isPin(String type) {
@@ -221,7 +394,7 @@ public final class AlcNodes {
 
     /** A list brush's words name the layers a setting is for ("Grow: how far..."); on a node that is plain */
     private static String words(String tip) {
-        String t = tip.replaceFirst("^(Grow|Lines|Glitch|Copies in a row): ", "").replaceFirst("\\.? (Contours|Cracks): .*$", "");
+        String t = tip.replaceFirst("^(Grow|Lines|Glitch|Copies in a row|Cells|Contours|Emit)(, [A-Za-z]+)*: ", "").replaceFirst("\\.? (Contours|Cracks): .*$", "");
         return Character.toUpperCase(t.charAt(0)) + t.substring(1);
     }
 
@@ -254,7 +427,7 @@ public final class AlcNodes {
         add(new Type("curve", "Curve", sig, "Change a signal", "Reshapes a signal and sets the range it covers. One Curve can feed as many settings as you like"))
                 .in("a", "Signal", Kind.SIGNAL).out("o", "Value", Kind.SIGNAL)
                 .set(list("shape", "Shape", "How it gets from the lowest to the highest", "straight", AlcRecipe.SHAPES),
-                        n("lo", "Lowest", 0, 3, 0, "What it gives when the signal is at 0"), n("hi", "Highest", 0, 3, 1, "What it gives when the signal is at 1"));
+                        n("lo", "Lowest", -4, 8, 0, "What it gives when the signal is at 0"), n("hi", "Highest", -4, 8, 1, "What it gives when the signal is at 1"));
         add(new Type("math", "Math", sig, "Change a signal", "Combines two signals: a kick that only counts when you press hard, for example"))
                 .in("a", "A", Kind.SIGNAL).in("b", "B", Kind.SIGNAL).out("o", "Value", Kind.SIGNAL)
                 .set(list("op", "Does", "What it does with the two", "multiply", "multiply", "add", "subtract", "biggest", "smallest"));
@@ -290,19 +463,25 @@ public final class AlcNodes {
         path("rows", "Rows", "Copy and grow", "Repeats the path in a row").set(copies, r("rowstep").px().whole(), r("rowangle").whole(), r("rowscale").whole());
         path("turn", "Turn", "Copy and grow", "Turns the path round its own middle, with copies spread evenly. Plug Beat into By and it spins")
                 .set(copies, n("turn", "Turn", 0, 360, 360, "How far it turns, in degrees").whole(), n("by", "By", 0, 1, 1, "How much of the turn: 0 none, 1 all of it").whole());
-        path("grow", "Grow", "Copy and grow", "Grows branches out of a path. The branches are paths themselves, and every tip is a point you can put a mark on")
-                .out("t", "Tips", Kind.POINTS)
+        path("crawl", "Crawl", "Bend", "Shows only part of the path, which travels along it after you let go")
+                .set(r("crawl", 40).whole(), list("mode", "Moves", "Inch: a step on each kick. Glide: steadily, round and round. Bounce: there and back. Comet: a glide with a thin tail", "inch", AlcCopies.CRAWL_MODES),
+                        r("inch").whole());
+        path("grow", "Grow", "Copy and grow", "Grows branches out of a path. The branches are paths themselves, every tip is a point you can put a mark on, and Marks are the branches ready to colour. Give it a Speed and it grows with the music")
+                .out("t", "Tips", Kind.POINTS).out("m", "Marks", Kind.MARKS)
                 .set(list("form", "Form", "What it grows like", "roots", AlcGrow.FORMS), list("toward", "Towards", "Which way it grows", "out", AlcGrow.TOWARDS),
-                        r("seeds").counts(), r("length").px().whole(), r("branches").counts(), r("spread").whole(), r("wander").whole());
+                        r("seeds").counts(), r("length").px().whole(), r("branches").counts(), r("spread").whole(), r("wander").whole(), r("fine").whole(), r("seek").px().whole(), r("width", 3).px(),
+                        list("by", "Colours run", "On the Marks output. Along: the colours change as it grows out. Branch: each branch has one colour", "along", "along", "branch"),
+                        r("speed", 0).whole().in(MUSIC), r("spurts").whole().in(MUSIC), r("still").whole().in(MUSIC), r("glow").whole().in(MUSIC));
 
-        add(new Type("along", "Points along", po, "Place", "Places points along a path")).in("a", "Path", Kind.PATH).out("o", "Points", Kind.POINTS).set(r("spacing").px());
+        add(new Type("along", "Points along", po, "Place", "Places points along a path")).in("a", "Path", Kind.PATH).out("o", "Points", Kind.POINTS).set(r("spacing").px(), r("follow").whole());
         add(new Type("area", "Points in an area", po, "Place", "Fills the area a path goes round with points, in rows")).in("a", "Path", Kind.PATH).out("o", "Points", Kind.POINTS)
-                .set(r("spacing").px().whole(), r("angle").whole(), r("scatter").px());
+                .set(r("spacing").px().whole(), r("angle").whole(), r("scatter").px(), r("follow").whole());
         add(new Type("scatter", "Scatter", po, "Move", "Throws points off their places")).in("a", "Points", Kind.POINTS).out("o", "Points", Kind.POINTS).set(r("scatter", 24).px());
 
-        add(new Type("ribbon", "Ribbon", ma, "Along a path", "A filled band along a path")).in("a", "Path", Kind.PATH).out("o", "Marks", Kind.MARKS).set(r("width").px());
+        Setting follow = r("follow").whole();
+        add(new Type("ribbon", "Ribbon", ma, "Along a path", "A filled band along a path")).in("a", "Path", Kind.PATH).out("o", "Marks", Kind.MARKS).set(r("width").px(), follow);
         add(new Type("lines", "Lines", ma, "Along a path", "Several thin lines running side by side along a path")).in("a", "Path", Kind.PATH).out("o", "Marks", Kind.MARKS)
-                .set(r("count").counts(), r("gap").px(), r("width", 2).px());
+                .set(r("count").counts(), r("gap").px(), r("width", 2).px(), r("fray").px().whole(), follow);
         add(new Type("dots", "Dots", ma, "On points", "A dot on every point")).in("a", "Points", Kind.POINTS).out("o", "Marks", Kind.MARKS)
                 .set(r("size", 16).px(), r("stretch"), r("rough"));
         add(new Type("stamps", "Stamps", ma, "On points", "Puts a shape on every point. Plug Random into Shape for a mix")).in("a", "Points", Kind.POINTS).out("o", "Marks", Kind.MARKS)
@@ -313,7 +492,32 @@ public final class AlcNodes {
                         list("angle", "Angle", "Follow the line: turned the way you draw. Upright: as it is in the file", "follow the line", "follow the line", "upright"),
                         list("colours", "Colours", "File: the colours it was made in. Layer: one shape, in the Layer's colour", "file", "file", "layer"));
         add(new Type("shape", "Shape", ma, "Fill an area", "The shape a path goes round, closed straight and filled or outlined")).in("a", "Path", Kind.PATH).out("o", "Marks", Kind.MARKS)
-                .set(list("style", "Style", "Filled, outlined, or both", "fill", "fill", "outline", "both"), r("width", 3).px());
+                .set(list("style", "Style", "Filled, outlined, or both", "fill", "fill", "outline", "both"), r("width", 3).px(), follow);
+        Setting fills = list("fills", "Fills", "A band along the path, or the area the path goes round", "along the path", "along the path", "inside");
+        add(new Type("cells", "Cells", ma, "Fill an area", "Cuts a band along the path, or the area it goes round, into a mosaic. The music can burst it, flip it and make it sparkle"))
+                .in("a", "Path", Kind.PATH).out("o", "Marks", Kind.MARKS)
+                .set(list("pattern", "Pattern", "What the cells are", "voronoi", AlcCells.PATTERNS), list("style", "Style", "Filled, a mesh of outlines, or strings that swing", "fill", AlcCells.STYLES),
+                        fills, r("band").px().whole(), r("size", 30).px(), r("seam"), r("angle").whole(), r("focus").whole(), r("vary").whole(), r("width", 2).px(),
+                        r("burst").whole().in(MUSIC), r("back").whole().in(MUSIC), r("flip").whole().in(MUSIC), r("swell").whole().in(MUSIC), r("sparkle").whole().in(MUSIC), r("wobble").whole().in(MUSIC));
+        add(new Type("contours", "Contours", ma, "Fill an area", "Lines like a map's, in a band along the path or the area it goes round. The music can push them out, roll them and make them shimmer"))
+                .in("a", "Path", Kind.PATH).out("o", "Marks", Kind.MARKS)
+                .set(list("field", "Lines", "Straight lines, rings round the middle, lines that follow the path, or a ridge along it", "lines", AlcContours.FIELDS), fills, r("band").px().whole(),
+                        r("spacing", 8).px(), r("angle").whole(), r("rough").whole(), r("width", 1).px(), r("index").whole(),
+                        list("by", "Colours run", "How the layer's colours are shared out: along the path, inwards, line by line, or by chance", "along", LINES_BY),
+                        r("moire").whole(), r("sway").whole().in(MUSIC), r("snap").whole().in(MUSIC), r("drift").whole().in(MUSIC), r("push").whole().in(MUSIC), r("roll").whole().in(MUSIC), r("swell").whole().in(MUSIC));
+        add(new Type("particles", "Particles", ma, "Along a path", "Throws dots, sparks, stamps or puffs off the path: on a hit, while you draw, or all the time. They fly, fade and can settle"))
+                .in("a", "Path", Kind.PATH).out("o", "Marks", Kind.MARKS)
+                .set(list("on", "Thrown on", "What throws them", "steady", AlcEmit.TRIGGERS), list("particle", "Particle", "What they are", "dots", AlcEmit.PARTICLES),
+                        list("shape", "Shape", "What is stamped", "star", AlcRecipe.STAMPS), list("aim", "Aim", "Which way they head", "out", AlcEmit.AIMS),
+                        r("rate", 60).whole(), r("amount").whole(), r("speed", 200).whole(), r("fan").whole(), r("gravity").whole(), r("drag").whole(), r("swirl").whole(), r("lifetime").whole(),
+                        r("size").px(), r("sizevar").whole(), r("growth").whole(), r("stretch"), r("spin").whole(), r("fade").whole(),
+                        list("by", "Colours run", "Place: by where on the path each was thrown. Age: as they get older", "place", "place", "age"), r("settle").whole(), r("twinkle").whole().in(MUSIC));
+
+        add(new Type("repeat", "Repeat marks", ma, "Copy", "Draws finished marks again: mirrored, round the canvas, spinning round the stroke, or in a row. Mirror copies and Rows repeat the path instead, so each copy can look different"))
+                .in("a", "Marks", Kind.MARKS).out("o", "Marks", Kind.MARKS)
+                .set(list("kind", "Kind", "Mirror: left to right, then up and down (3 at most). Kaleido: turned round the middle of the canvas. Spin: round the stroke, turning. Row: one after another", "kaleido",
+                        "mirror", "kaleido", "spin", "row"), copies, n("speed", "Turning", -720, 720, 30, "How fast they turn, in degrees a second. Below 0 the other way").whole(), r("kickturn").whole(),
+                        r("rowstep").px().whole(), r("rowangle").whole(), r("rowscale").whole());
 
         add(new Type("colour", "Colour", co, "Pick", "One colour you choose. Feed it to several layers and change them all in one place")).out("o", "Colour", Kind.COLOUR)
                 .set(c("c", "Colour", 0x8fc3c9, BYHAND));
@@ -328,6 +532,18 @@ public final class AlcNodes {
         add(new Type("gradient", "Gradient", co, "Blend", "Runs through three colours. Position says where: Pressure, Kick or any signal. With nothing plugged in, it runs along the line"))
                 .in("a", "Position", Kind.SIGNAL).out("o", "Colour", Kind.COLOUR)
                 .set(c("c1", "Start", 0x2f5fa8, BYHAND), c("c2", "Middle", 0xc0508f, BYHAND), c("c3", "End", 0xffd257, BYHAND));
+        Type ramp = add(new Type("ramp", "Ramp", co, "Blend", "Two to eight colours, or the rainbow, laid over the marks: along them, inward in rings, by chance, in turn, or wherever a signal says"))
+                .out("o", "Colour", Kind.COLOUR)
+                .set(list("from", "From", "My two: Primary and Secondary. Own: the colours here. Strip: Kinseam's palette strip. Rainbow: starting somewhere else each stroke", "own", AlcGraphRamp.FROM),
+                        list("by", "Colours run", "Along or across the marks, inward from the edge, by chance, one after another, or where Place says", "along", AlcGraphRamp.BY),
+                        n("place", "Place", 0, 100, 50, "Where in the colours each mark sits: 0 the first, 100 the last. Plug a signal in"),
+                        n("hold", "Start", 0, 100, 0, "How far along the first colour holds before the blending starts, in percent"),
+                        n("colours", "Colours", 2, 8, 3, "How many of the colours below it uses").whole());
+        int[] eight = {0x2f5fa8, 0xc0508f, 0xffd257, 0x6fb894, 0x4f8fd0, 0xc07ad6, 0xe0563f, 0xf6efe2};
+        String[] nth = {"First", "Second", "Third", "Fourth", "Fifth", "Sixth", "Seventh", "Eighth"};
+        for (int i = 0; i < 8; i++) {
+            ramp.set(c("c" + (i + 1), nth[i], eight[i], BYHAND));
+        }
         add(new Type("spectrum", "Spectrum", co, "Blend", "The rainbow. Position moves through it; Start and Spread pick which part")).in("a", "Position", Kind.SIGNAL).out("o", "Colour", Kind.COLOUR)
                 .set(n("start", "Start", 0, 360, 0, "Where in the rainbow it starts, in degrees"), n("spread", "Spread", 0, 360, 300, "How much of the rainbow it covers, in degrees"),
                         n("strength", "Strength", 0, 100, 75, "0 is grey, 100 the purest colour"), n("light", "Lightness", 0, 100, 62, "0 is black, 100 white"));
@@ -345,9 +561,32 @@ public final class AlcNodes {
                 + "to the second. A layer plugs only into the Brush, so layers can never loop"))
                 .in("a", "Marks", Kind.MARKS).in("c", "Colour", Kind.COLOUR).out("o", "Layer", Kind.LAYER)
                 .set(c("c1", "Swatch", 0x8fc3c9, "The layer's colour, when nothing is plugged into Colour"), c("c2", "Blends to", 0xddb65c, "A signal in Colour blends from the swatch to this"),
-                        r("opacity"));
-        add(new Type(BRUSH, "Brush", "Layers", "The end", "The finished brush, where every layer ends. Layers number themselves in the order you connect them. "
-                + "Order says whether the first sits at the back or in front, or lets you arrange them by hand"));
+                        r("opacity"),
+                        list("shading", "Shading", "Metal, glass or an oil slick. Shows with Draw with: Graphics card", "flat", AlcRecipe.SHADINGS).fixed().in(LOOK), r("depth").whole().in(LOOK),
+                        r("travel").whole().in(LOOK), list("texture", "Texture", "A greyscale grain the layer is painted through, pinned to the canvas", "none", "none").names().in(LOOK),
+                        r("strength").whole().in(LOOK), r("grain").whole().in(LOOK), r("grainx").whole().in(LOOK), r("grainy").whole().in(LOOK),
+                        r("movex").px().whole().in(MOVE), r("movey").px().whole().in(MOVE), r("pulse").whole().aside().in(MOVE), r("reach").whole().aside().in(MOVE));
+        Type b = add(new Type(BRUSH, "Brush", "Layers", "The end", "The finished brush, where every layer ends. Layers number themselves in the order you connect them. "
+                + "Order says whether the first sits at the back or in front, or lets you arrange them by hand. Flow and Over time are what the whole stroke does after you let go"));
+        b.set(list("flow.source", "Source", "After the pen lifts the stroke drifts, then eases to a stop. Turbulence: swirls. Whirlpool: one spinning eddy. Rise: lifts like smoke. "
+                + "Fluid: a fluid the whole canvas shares, which your pen stirs. Driftwood: floats as one solid piece. Flag: held at one end, it waves", "off", AlcFlow.SOURCES).fixed().in(FLOW),
+                list("flow.walls", "Walls", "Edge: it can't leave the canvas. Shapes: what is already drawn is a wall", "edge", AlcFlow.WALLS).fixed().in(FLOW),
+                list("flow.pin", "Pinned at", "Which end the flag is held at", "start", AlcFlag.PINS).fixed().in(FLOW));
+        for (String k : new String[]{"weight", "spin", "wind", "angle", "flutter", "stiffness", "droop", "strength", "size", "detail", "change", "curl", "thickness", "stir", "time", "easeout", "bounce",
+            "gap", "push"}) {
+            Setting s = r("flow." + k).whole().in(FLOW);
+            b.set("size".equals(k) || "gap".equals(k) ? s.px() : s);
+        }
+        String[][] life = {{"keep"}, {"dissolve"}, {"start", "Dissolves", "When a stroke over Keep starts to dissolve: now, or on the next beat or bar", "now", "now", "beat", "bar"}, {"grey"}, {"dim"},
+            {"hold", "Hush hold", "On: while the music is hushed its strokes hold still", "off", "off", "on"},
+            {"listen", "Hush hears", "Quiet: quieter parts. Breakdowns: when the drop detector finds one. Both: either", "both", "quiet", "breakdowns", "both"}, {"when"}, {"ease"},
+            {"swell"}, {"kick"}, {"wobble"}, {"flicker"}, {"stagger"}, {"trail"}, {"agefade"},
+            {"ageclock", "Age clock", "Off: strokes age as you draw more. Beat or bar: they also age on every one", "off", "off", "beat", "bar"},
+            {"agepath", "Age path", "How the colour gets to the end colour: straight across, or round the colour wheel", "straight", "straight", "wheel"}, {"split"}, {"snap"}, {"turn"}, {"fringe"},
+            {"ghostpitch", "Ghost pitch", "On: the ghosts take their colours from the music's pitch. Off: red and cyan", "on", "on", "off"}, {"wear"}, {"crumble"}, {"thin"}, {"chip"}};
+        for (String[] k : life) {
+            b.set((k.length == 1 ? r("life." + k[0]).whole() : list("life." + k[0], k[1], k[2], k[3], Arrays.copyOfRange(k, 4, k.length)).fixed()).aside().in(LIFE));
+        }
     }
 
     private static Type path(String id, String name, String sub, String tip) {
@@ -372,9 +611,9 @@ public final class AlcNodes {
                 }
             }
             for (Setting s : t.settings) {
-                b.append("; ").append(s.key).append(" = ");
+                b.append("; ").append(s.key).append(s.fixed ? " (no socket) = " : " = ");
                 if (s.choices != null) {
-                    b.append(String.join("|", s.choices)).append(" [").append(s.choices[s.first]).append(']');
+                    b.append(String.join("|", s.choices)).append(s.names ? "|a picture in textures/grain" : "").append(" [").append(s.choices[s.first]).append(']');
                 } else if (s.colour != null) {
                     b.append("#rrggbb [").append(AlcGraph.hex(s.colour)).append(']');
                 } else {

@@ -36,8 +36,13 @@ public final class AlcGraph {
         public int pin;
         /** is its preview open, in the Lab? */
         boolean preview;
+        /** its foldaway sections that are open, in the Lab */
+        final java.util.Set<String> open = new java.util.LinkedHashSet<String>();
         /** settings that aren't at their default, as written */
         final Map<String, String> set = new LinkedHashMap<String, String>();
+        /** from Convert to Nodes: made just as a slider brush makes it, by the same chance. "2": its layer 2; "L2.size": what
+         *  this node decides there ("": as nodes do) */
+        String like = "";
         /** a type this version doesn't have: kept, drawn grey, does nothing */
         final boolean unknown;
         /** a My SVG node's drawing (null: none chosen yet, or another kind of node) */
@@ -58,6 +63,8 @@ public final class AlcGraph {
             n.set.putAll(set);
             n.drawing = drawing;
             n.preview = preview && as.equals(id);
+            n.like = like;
+            n.open.addAll(open);
             return n;
         }
     }
@@ -143,7 +150,7 @@ public final class AlcGraph {
         List<Wire> l = new ArrayList<Wire>();
         Node b = brush();
         for (Wire w : wires) {
-            if (b != null && w.to.equals(b.id)) {
+            if (b != null && w.to.equals(b.id) && AlcNodes.isLayer(w.in)) {
                 l.add(w);
             }
         }
@@ -186,7 +193,7 @@ public final class AlcGraph {
             value = value.toLowerCase(Locale.ROOT);
             def = hex(s.colour);
         } else if (s.choices != null) {
-            if (AlcRecipe.indexOf(s.choices, value) < 0) {
+            if (AlcRecipe.indexOf(s.choices, value) < 0 && (!s.names || value.length() < 1 || value.length() > 200 || value.matches("(?s).*\\p{Cntrl}.*"))) {
                 return false;
             }
             def = s.choices[s.first];
@@ -260,9 +267,14 @@ public final class AlcGraph {
 
     /** An id no node has yet */
     public String freshId(String type) {
+        return freshId(type, null);
+    }
+
+    /** one that no moved pin has either */
+    String freshId(String type, AlcGraphPins pins) {
         String base = type.replaceAll("[^A-Za-z0-9]", "");
         for (int k = 1;; k++) {
-            if (node(base + k) == null) {
+            if (node(base + k) == null && (pins == null || !pins.knows(base + k))) {
                 return base + k;
             }
         }
@@ -283,6 +295,92 @@ public final class AlcGraph {
         return g;
     }
 
+    // ---------------------------------------------------------------- variations
+
+    /** Every setting as text, by id.setting, and the layers' order: what a variation can change */
+    Map<String, String> settings() {
+        Map<String, String> m = new LinkedHashMap<String, String>();
+        m.put("order", order);
+        for (Node n : nodes) {
+            if (!n.unknown) {
+                for (AlcNodes.Setting s : AlcNodes.get(n.type).settings) {
+                    m.put(n.id + "." + s.key, text(n, s));
+                }
+            }
+        }
+        return m;
+    }
+
+    /** A setting's value as it is written, its default too */
+    String text(Node n, AlcNodes.Setting s) {
+        String v = n.set.get(s.key);
+        return v != null ? v : s.colour != null ? hex(s.colour) : s.choices != null ? s.choices[s.first] : AlcRecipe.num(s.def);
+    }
+
+    /** One change of a variation; what makes no sense is passed over */
+    void over(String key, String value) {
+        int dot = key.indexOf('.');
+        Node n = dot < 1 ? null : node(key.substring(0, dot));
+        if ("order".equals(key)) {
+            if (!"hand".equals(order) && !"hand".equals(value.trim()) && AlcRecipe.indexOf(ORDERS, value.trim()) >= 0) {
+                order = value.trim();   // by hand is wires in another order: Base's
+            }
+        } else if (n != null && !n.unknown) {
+            String k = key.substring(dot + 1);
+            AlcNodes.Setting s = AlcNodes.get(n.type).setting(k);
+            if (s != null && (s.colour != null || s.choices != null || !Float.isNaN(number(value)))) {
+                put(n, k, value);
+            }
+        }
+    }
+
+    /** Is this a key over() could use? */
+    boolean takes(String key) {
+        int dot = key.indexOf('.');
+        Node n = dot < 1 ? null : node(key.substring(0, dot));
+        return "order".equals(key) || n != null && !n.unknown && AlcNodes.get(n.type).setting(key.substring(dot + 1)) != null;
+    }
+
+    /** Is it about a node that is here, even one, or a setting, only a newer Kinseam knows? */
+    boolean about(String key) {
+        int dot = key.indexOf('.');
+        return "order".equals(key) || dot > 0 && node(key.substring(0, dot)) != null;
+    }
+
+    /** The same nodes, joined the same way? Where they stand, their previews and settings don't count */
+    boolean sameNodes(AlcGraph o) {
+        return bare().equals(o.bare());
+    }
+
+    private String bare() {
+        AlcGraph g = copy();
+        for (Node n : g.nodes) {
+            n.x = n.y = 0;
+            n.preview = false;
+            n.like = "";
+            n.open.clear();
+            if (!n.unknown) {
+                n.set.clear();
+            }
+        }
+        g.order = "hand".equals(order) ? order : "back";
+        return g.write("");
+    }
+
+    /** Stand the nodes, and open the previews, as they are there */
+    void placeLike(AlcGraph o) {
+        for (Node n : nodes) {
+            Node q = o.node(n.id);
+            if (q != null) {
+                n.x = q.x;
+                n.y = q.y;
+                n.preview = q.preview;
+                n.open.clear();
+                n.open.addAll(q.open);
+            }
+        }
+    }
+
     /** What is wrong with it, a line each: broken wires, nodes this version doesn't have, lines it couldn't read */
     public List<String> problems() {
         List<String> l = new ArrayList<String>();
@@ -297,12 +395,12 @@ public final class AlcGraph {
             }
         }
         for (String k : kept) {
-            String[] w = k.trim().split("\\s+|\\.");   // wire a.o -> b.i
-            if (w.length == 6 && "wire".equals(w[0]) && node(w[1]) != null && node(w[4]) != null) {
-                AlcNodes.Type a = AlcNodes.get(node(w[1]).type), b = AlcNodes.get(node(w[4]).type);
-                boolean there = (a == null || a.socket(w[2], true) != null) && (b == null || b.takes(w[5]) != null);
-                l.add(w[1] + "." + w[2] + " -> " + w[4] + "." + w[5] + ": " + (there ? why(new Wire(w[1], w[2], w[4], w[5]))
-                        : "there is no socket " + (a != null && a.socket(w[2], true) == null ? w[1] + "." + w[2] : w[4] + "." + w[5]) + "."));
+            Wire w = wire(k);
+            if (w != null && node(w.from) != null && node(w.to) != null) {
+                AlcNodes.Type a = AlcNodes.get(node(w.from).type), b = AlcNodes.get(node(w.to).type);
+                boolean there = (a == null || a.socket(w.out, true) != null) && (b == null || b.takes(w.in) != null);
+                l.add(w.from + "." + w.out + " -> " + w.to + "." + w.in + ": " + (there ? why(w)
+                        : "there is no socket " + (a != null && a.socket(w.out, true) == null ? w.from + "." + w.out : w.to + "." + w.in) + "."));
                 continue;
             }
             k = k.trim();
@@ -342,8 +440,14 @@ public final class AlcGraph {
             if (n.pin > 0) {
                 b.append("set ").append(n.id).append(".pin = ").append(n.pin).append('\n');
             }
+            if (n.like.length() > 0) {
+                b.append("set ").append(n.id).append(".like = ").append(n.like).append('\n');
+            }
             if (n.preview) {
                 b.append("set ").append(n.id).append(".preview = on\n");
+            }
+            if (!n.open.isEmpty()) {
+                b.append("set ").append(n.id).append(".open = ").append(String.join(" ", n.open)).append('\n');
             }
             for (Map.Entry<String, String> e : n.set.entrySet()) {
                 b.append("set ").append(n.id).append('.').append(e.getKey()).append(" = ").append(e.getValue()).append('\n');
@@ -357,7 +461,7 @@ public final class AlcGraph {
         Node end = brush();
         int k = 0;
         for (Wire w : wires) {
-            boolean layer = end != null && w.to.equals(end.id);
+            boolean layer = end != null && w.to.equals(end.id) && AlcNodes.isLayer(w.in);
             b.append("wire ").append(w.from).append('.').append(w.out).append(" -> ").append(w.to).append('.').append(layer ? Integer.toString(++k) : w.in).append('\n');
         }
         for (String l : kept) {
@@ -367,10 +471,18 @@ public final class AlcGraph {
     }
 
     private static final String ID = "[A-Za-z0-9_-]{1,40}";
+    /** wire a.o -> b.i; the Brush's own settings are two words, as out.flow.strength */
+    private static final java.util.regex.Pattern WIRE = java.util.regex.Pattern.compile("\\s*wire\\s+(" + ID + ")\\.(" + ID + ")\\s*->\\s*(" + ID + ")\\.(" + ID + "(?:\\." + ID + ")?)\\s*");
+
+    /** a line as the wire it is, or null */
+    private static Wire wire(String line) {
+        java.util.regex.Matcher m = WIRE.matcher(line);
+        return m.matches() ? new Wire(m.group(1), m.group(2), m.group(3), m.group(4)) : null;
+    }
 
     public static AlcGraph read(String text) {
         AlcGraph g = new AlcGraph();
-        List<String[]> wired = new ArrayList<String[]>();
+        Map<String, Wire> wired = new LinkedHashMap<String, Wire>();   // by its line
         List<String> sets = new ArrayList<String>();   // after the nodes, whichever came first in the text
         Map<String, List<String>> svg = new LinkedHashMap<String, List<String>>();   // a node's drawing, a shape a line
         for (String line : (text == null ? "" : text.replace("\uFEFF", "")).split("\r?\n")) {
@@ -389,9 +501,10 @@ public final class AlcGraph {
                 }
                 svg.get(id).add(line);
             } else if (!(l.startsWith("node ") && g.readNode(l.split("\\s+")))) {
-                String[] w = l.startsWith("wire ") ? l.substring(5).split("->") : new String[0];
-                if (w.length == 2 && w[0].trim().matches(ID + "\\." + ID) && w[1].trim().matches(ID + "\\." + ID)) {
-                    wired.add(new String[]{w[0].trim(), w[1].trim(), line});
+                Wire w = wire(l);
+                if (w != null) {
+                    wired.remove(line);
+                    wired.put(line, w);
                 } else {
                     g.kept.add(line);
                 }
@@ -429,9 +542,9 @@ public final class AlcGraph {
                 n.pin = g.freePin();
             }
         }
-        for (String[] w : wired) {
-            if (!g.readWire(w[0].split("\\."), w[1].split("\\."))) {
-                g.kept.add(w[2]);
+        for (Map.Entry<String, Wire> w : wired.entrySet()) {
+            if (!g.readWire(w.getValue())) {
+                g.kept.add(w.getKey());
             }
         }
         AlcGraphRules.check(g);
@@ -467,9 +580,18 @@ public final class AlcGraph {
         } else if (key.equals("name")) {
             n.name = clean(v);
             return true;
+        } else if (key.equals("like")) {
+            n.like = v.matches("[1-9]|(L[1-9]|path|flow|life)\\.[a-z]+") ? v : "";
+            return true;
         } else if (key.equals("preview")) {
             n.preview = "on".equals(v);
             return true;
+        } else if (key.equals("open")) {
+            boolean all = true;
+            for (String s : v.split("\\s+")) {
+                all &= AlcNodes.sectionName(s) != null && n.open.add(s);
+            }
+            return all;
         } else if (key.equals("pin")) {
             float p = number(v);
             n.pin = AlcNodes.isPin(n.type) && p >= 1 && p <= AlcRecipe.MAX_PINS ? (int) p : 0;
@@ -488,20 +610,20 @@ public final class AlcGraph {
         return one.broken;
     }
 
-    private boolean readWire(String[] a, String[] b) {
-        Node from = node(a[0]), to = node(b[0]);
-        if (from == null || to == null || !from.unknown && AlcNodes.get(from.type).socket(a[1], true) == null
-                || !to.unknown && AlcNodes.get(to.type).takes(b[1]) == null) {
+    private boolean readWire(Wire w) {
+        Node from = node(w.from), to = node(w.to);
+        if (from == null || to == null || !from.unknown && AlcNodes.get(from.type).socket(w.out, true) == null
+                || !to.unknown && AlcNodes.get(to.type).takes(w.in) == null) {
             return false;
         }
-        if (to != brush()) {
-            Wire has = into(b[0], b[1]);
-            if (has != null && why(has) == null && why(new Wire(a[0], a[1], b[0], b[1])) != null) {
+        if (to != brush() || !AlcNodes.isLayer(w.in)) {
+            Wire has = into(w.to, w.in);
+            if (has != null && why(has) == null && why(w) != null) {
                 return false;   // one that can't be used doesn't push out one that can
             }
             wires.remove(has);   // a socket has one wire: the last
         }
-        wires.add(new Wire(a[0], a[1], b[0], b[1]));
+        wires.add(w);
         return true;
     }
 }

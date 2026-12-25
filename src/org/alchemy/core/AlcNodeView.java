@@ -300,7 +300,16 @@ final class AlcNodeView extends JPanel {
     // ---------------------------------------------------------------- the brush
 
     /** Show this brush. changed runs after every edit */
-    void open(String name, AlcGraph g, final Runnable changed) {
+    void open(String name, AlcGraph g, Runnable changed) {
+        open(name, "", g, null, changed);
+    }
+
+    private String shows;
+
+    /** ...or one of its variations: base is what it is a variation of (null: this is Base) */
+    void open(String name, String variation, AlcGraph g, AlcGraph base, final Runnable changed) {
+        boolean stay = name.equals(shows) && canvas.edit() != null && canvas.edit().graph().sameNodes(g);
+        shows = name;
         final AlcGraphEdit[] me = new AlcGraphEdit[1];
         me[0] = new AlcGraphEdit(g, new Runnable() {
 
@@ -312,9 +321,10 @@ final class AlcNodeView extends JPanel {
                 }
             }
         });
-        pins = AlcGraphPins.of(name);
+        pins = AlcGraphPins.of(name, variation);
         me[0].pins(pins);
-        canvas.open(me[0]);
+        me[0].fixed(base == null ? null : "Every variation has the same nodes and wires: change them in Base.");
+        canvas.open(me[0], base, stay);
         tried = -1;
         status.setText(HELP);
         status.setForeground(null);
@@ -360,6 +370,7 @@ final class AlcNodeView extends JPanel {
             pictures.put(id, at);
         }
         m.put("previews", pictures);
+        m.put("selected", new ArrayList<Object>(canvas.chosen()));
         List<Object> t = AlcBrushLabWindow.onScreen(stroke, new Point());
         t.add(stroke.getWidth());
         t.add(stroke.getHeight());

@@ -36,6 +36,23 @@ public final class AlcGraphHeard implements AlcGraphParts.Music {
         return AlcLab.hits(source);
     }
 
+    public float level() {
+        return AlcAudio.get().getLevel();
+    }
+
+    public float bass() {
+        return Math.min(1, AlcAudio.get().getBass());
+    }
+
+    public float tempo() {
+        return AlcAudio.get().getBpm();
+    }
+
+    public float note() {
+        AlcAudio a = AlcAudio.get();
+        return a.getPitchConfidence() > 0.5f ? a.getPitchNormalized() : a.getBrightness();
+    }
+
     private static boolean silent() {
         return !(AlcAudio.get().getLevel() > 0.02f);
     }

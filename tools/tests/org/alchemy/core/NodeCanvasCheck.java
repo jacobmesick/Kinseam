@@ -38,6 +38,8 @@ public class NodeCanvasCheck {
         final AlcGraphEdit e;
         final AlcGraphPins pins = new AlcGraphPins();
         int said;
+        /** keys held while the mouse works: InputEvent.CTRL_DOWN_MASK */
+        int mods;
 
         Desk(String text) {
             final AlcNodeCanvas[] box = new AlcNodeCanvas[1];
@@ -55,12 +57,13 @@ public class NodeCanvasCheck {
                     said++;
                 }
             };
+            c.clipboard = new java.awt.datatransfer.Clipboard("a check's own");
             c.setSize(1100, 700);
             c.doLayout();
         }
 
         void mouse(int id, Point p, int button, int clicks) {
-            int held = id == MouseEvent.MOUSE_RELEASED || button == 0 ? 0 : InputEvent.getMaskForButton(button);
+            int held = mods | (id == MouseEvent.MOUSE_RELEASED || button == 0 ? 0 : InputEvent.getMaskForButton(button));
             c.dispatchEvent(new MouseEvent(c, id, System.currentTimeMillis(), held, p.x, p.y, clicks, false, id == MouseEvent.MOUSE_DRAGGED ? 0 : button));
         }
 
@@ -234,7 +237,7 @@ public class NodeCanvasCheck {
         // ---- into empty space
         d.drag(d.c.socketAt("w", "o"), space);
         need(d.c.finder() != null && d.c.finder().model.size() > 5, "let go in space: the search opens");
-        d.c.finder().field.setText("stamps");
+        d.c.finder().field.setText("my svg");
         boolean none = d.c.finder().model.isEmpty();
         d.c.finder().field.setText("gro");
         need(none && d.c.finder().model.size() >= 1 && d.c.finder().model.get(0).id.equals("grow"), "with only what fits a path");
@@ -298,8 +301,10 @@ public class NodeCanvasCheck {
         need(d.c.titleAt("w").x < 1200, "it can't be dragged out of sight");
         d.e.undo();
         Point a = d.c.socketAt("k", "o");
-        d.drag(space, new Point(space.x + 40, space.y + 25));
-        need(d.c.socketAt("k", "o").equals(new Point(a.x + 40, a.y + 25)), "empty canvas pans");
+        d.mouse(MouseEvent.MOUSE_PRESSED, space, 2, 1);
+        d.mouse(MouseEvent.MOUSE_DRAGGED, new Point(space.x + 40, space.y + 25), 2, 0);
+        d.mouse(MouseEvent.MOUSE_RELEASED, new Point(space.x + 40, space.y + 25), 2, 1);
+        need(d.c.socketAt("k", "o").equals(new Point(a.x + 40, a.y + 25)), "the middle button moves the view");
         a = d.c.socketAt("r", "a");
         d.wheel(a, 5);
         Point b = d.c.socketAt("r", "a");
@@ -338,12 +343,12 @@ public class NodeCanvasCheck {
         }
 
         // ---- menus
-        need(words(d.c.menu(d.c.titleAt("w"))).equals("Show preview, Settings, Connect to..., Disconnect, -, Duplicate, Delete, "), "a node's menu: " + words(d.c.menu(d.c.titleAt("w"))));
+        need(words(d.c.menu(d.c.titleAt("w"))).equals("Show preview, Settings, Connect to..., Disconnect, -, Duplicate, Copy, Delete, "), "a node's menu: " + words(d.c.menu(d.c.titleAt("w"))));
         m = d.c.menu(d.c.titleAt("out"));
         need(words(m).contains("Delete (off)") && AlcGraphRules.BRUSH_STAYS.equals(find(m.getComponents(), "Delete").getToolTipText()), "the Brush's Delete is grey and says why");
         m = d.c.menu(d.c.titleAt("pen"));
         need(words(m).contains("Delete (off)") && AlcGraphRules.PEN_STAYS.equals(find(m.getComponents(), "Delete").getToolTipText()), "and the last Pen path's");
-        need(words(d.c.menu(space)).equals("Add node..., Fit to window, Show all previews, "), "the canvas's menu");
+        need(words(d.c.menu(space)).replace(" (off)", "").equals("Add node..., Paste, Select all, Fit to window, Show all previews, "), "the canvas's menu");
         Point on = d.c.wireAt(GraphEditCheck.wire(d.e, "k.o", "r.width"));
         m = d.c.menu(on);
         need(words(m).equals("Pin to properties, Disconnect, "), "a signal wire's menu: " + words(m) + d.c.hit(on));
@@ -366,7 +371,7 @@ public class NodeCanvasCheck {
 
         // ---- layers by hand
         d = new Desk(base + "node m layer 600 400\nwire m.o -> out.2\n");
-        need(d.c.box("out").rows.size() == 4 && d.c.box("out").rows.get(1).end.equals("back") && d.c.box("out").rows.get(2).end.equals("front"), "the end node numbers its layers");
+        need(d.c.box("out").rows.size() == 6 && d.c.box("out").rows.get(1).end.equals("back") && d.c.box("out").rows.get(2).end.equals("front"), "the end node numbers its layers");
         d.e.order("hand");
         AlcNodeBox out = d.c.box("out");
         Rectangle2D.Double ar = out.arrow(out.rows.get(1), true);
@@ -458,7 +463,7 @@ public class NodeCanvasCheck {
             for (int p1 = 0; p1 < l.size(); p1++) {
                 for (int p2 = 0; p2 < p1; p2++) {
                     AlcNodeBox b1 = d.c.box(l.get(p1).id), b2 = d.c.box(l.get(p2).id);
-                    if (new Rectangle2D.Double(b1.n.x, b1.n.y, b1.w, b1.h).intersects(b2.n.x - 8, b2.n.y - 8, b2.w + 16, b2.h + 16)) {
+                    if (new Rectangle2D.Double(b1.n.x, b1.y, b1.w, b1.h).intersects(b2.n.x - 8, b2.y - 8, b2.w + 16, b2.h + 16)) {
                         o += b1.n.id + "/" + b2.n.id + " ";
                     }
                 }

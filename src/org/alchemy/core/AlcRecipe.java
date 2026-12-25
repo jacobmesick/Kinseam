@@ -640,6 +640,11 @@ public final class AlcRecipe {
             variations.add(v);
         }
         LinkedHashMap<String, String> keep = new LinkedHashMap<String, String>(over);
+        for (Map.Entry<String, String> e : v.over.entrySet()) {
+            if (graph != null && !e.getKey().startsWith("toolbar.") && !graph.takes(e.getKey()) && !keep.containsKey(e.getKey())) {
+                keep.put(e.getKey(), e.getValue());   // a newer Kinseam's
+            }
+        }
         v.over.clear();
         v.over.putAll(keep);
         return true;
@@ -664,8 +669,10 @@ public final class AlcRecipe {
     public AlcRecipe resolve(String variation) {
         AlcRecipe r = copy();
         r.variations.clear();
+        r.variant = "";
         Variation v = variation == null ? null : variation(variation);
         if (v != null) {
+            r.variant = v.name;
             for (Map.Entry<String, String> e : v.over.entrySet()) {
                 r.over(e.getKey(), e.getValue());
             }
@@ -680,7 +687,9 @@ public final class AlcRecipe {
 
     /** One change of a variation (bad values are left out) */
     private void over(String key, String value) {
-        if (key.equals("fill")) {
+        if (graph != null && !key.startsWith("toolbar.")) {
+            graph.over(key, value);
+        } else if (key.equals("fill")) {
             String f = value.trim().toLowerCase(Locale.ROOT);
             fill = indexOf(FILLS, f) >= 0 ? f : "";
         } else if (key.equals("flow.source") || key.equals("flow.walls") || key.equals("flow.pin")) {
@@ -737,6 +746,15 @@ public final class AlcRecipe {
     /** Everything a brush sets, as text by key: what a variation can change, and what diff() compares */
     public Map<String, String> canonical() {
         Map<String, String> m = new LinkedHashMap<String, String>();
+        if (graph != null) {
+            m.putAll(graph.settings());
+            for (String k : TOOLBAR_KEYS) {
+                if (toolbar.containsKey(k)) {
+                    m.put("toolbar." + k, num(toolbar.get(k)));
+                }
+            }
+            return m;
+        }
         m.put("fill", fill);
         for (String k : PATH_KEYS) {
             m.put("path." + k, num(get("path." + k)));
@@ -816,8 +834,11 @@ public final class AlcRecipe {
         return m;
     }
 
-    /** Same number of layers, of the same types */
+    /** Same number of layers, of the same types; the same nodes and wires */
     public static boolean sameLayers(AlcRecipe a, AlcRecipe b) {
+        if (a.graph != null || b.graph != null) {
+            return a.graph != null && b.graph != null && a.graph.sameNodes(b.graph);
+        }
         if (a.layers.length != b.layers.length) {
             return false;
         }
@@ -1110,6 +1131,14 @@ public final class AlcRecipe {
     /** Kinseam: a brush made of nodes (null: a list brush). Its list part is one layer, switched off */
     public AlcGraph graph;
 
+    /** the variation this was resolved to ("": its base) */
+    private String variant = "";
+
+    /** Where a node brush's pins stand now: each variation has its own, so switching moves no stroke already drawn */
+    public AlcGraphPins pinsNow() {
+        return AlcGraphPins.of(name, variant);
+    }
+
     static AlcRecipe ofGraph(String name, AlcGraph g) {
         AlcRecipe r = new AlcRecipe();
         if (name.length() > 0) {
@@ -1120,10 +1149,37 @@ public final class AlcRecipe {
         return r;
     }
 
+    /** This brush (a copy, to draw with) with the Flow and Over time of a node brush's Brush node where a list brush has
+     *  them, so a stroke has one way to flow and age. A wire into one is NODES here: the stroke asks its nodes */
+    public AlcRecipe withBrush() {
+        AlcGraph.Node b = graph == null ? null : graph.brush();
+        if (b == null) {
+            return this;
+        }
+        wires.clear();
+        for (AlcNodes.Setting s : AlcNodes.get(b.type).settings) {
+            AlcGraph.Wire w = graph.into(b.id, s.key);
+            if (s.choices == null) {
+                set(s.key, graph.num(b, s.key));
+            } else if (AlcNodes.FLOW.equals(s.section)) {
+                flowChoice(s.key, graph.choice(b, s.key));
+            } else {
+                lifeChoice(s.key, graph.choice(b, s.key));
+            }
+            if (w != null && w.broken == null) {
+                wires.add(new Wire(s.key, NODES));
+            }
+        }
+        return this;
+    }
+
+    public static final String NODES = "Nodes";
+
     public AlcRecipe copy() {
         AlcRecipe r = new AlcRecipe();
         r.name = name;
         r.graph = graph == null ? null : graph.copy();
+        r.variant = variant;
         r.fill = fill;
         r.flowSource = flowSource;
         r.walls = walls;
@@ -1379,7 +1435,9 @@ public final class AlcRecipe {
 
     public String write() {
         if (graph != null) {
-            return graph.write(name);
+            StringBuilder b = new StringBuilder(graph.write(name));
+            writeVersions(b);
+            return b.toString();
         }
         StringBuilder b = new StringBuilder();
         b.append("# Kinseam Brush Lab recipe\n");
@@ -1483,6 +1541,12 @@ public final class AlcRecipe {
         if (!pins.isEmpty()) {
             b.append("pins = ").append(join(pins, ", ")).append('\n');
         }
+        writeVersions(b);
+        return b.toString();
+    }
+
+    /** the toolbar values it keeps, and its variations */
+    private void writeVersions(StringBuilder b) {
         for (String k : TOOLBAR_KEYS) {
             if (toolbar.containsKey(k)) {
                 b.append("toolbar.").append(k).append(" = ").append(num(toolbar.get(k))).append('\n');
@@ -1494,7 +1558,49 @@ public final class AlcRecipe {
                 b.append('[').append(v.name).append("] ").append(e.getKey()).append(" = ").append(e.getValue()).append('\n');
             }
         }
-        return b.toString();
+    }
+
+    /** Take the toolbar's and the variations' lines out of those a graph passed over */
+    private void readVersions(List<String> lines) {
+        List<String> left = new ArrayList<String>(), later = new ArrayList<String>();
+        for (String line : lines) {
+            int eq = line.indexOf('=');
+            String key = eq < 0 ? "" : line.substring(0, eq).trim(), value = eq < 0 ? "" : line.substring(eq + 1).trim();
+            if (key.equals("variation")) {
+                String n = cleanVariationName(value);
+                if (n != null && variation(n) == null) {
+                    variations.add(new Variation(n));
+                }
+            } else if (key.startsWith("toolbar.") && indexOf(TOOLBAR_KEYS, key.substring(8)) >= 0) {
+                over(key, value);
+            } else if (line.trim().startsWith("[") && line.indexOf(']') > 0) {
+                later.add(line);
+            } else {
+                left.add(line);
+            }
+        }
+        for (String line : later) {
+            String l = line.trim();
+            int end = l.indexOf(']'), eq = l.indexOf('=', end);
+            Variation v = variation(l.substring(1, end).trim());
+            if (v != null && eq > 0 && l.substring(end + 1, eq).trim().length() > 0) {
+                v.over.put(l.substring(end + 1, eq).trim(), l.substring(eq + 1).trim());
+            }
+        }
+        lines.clear();
+        lines.addAll(left);
+    }
+
+    /** Base lost some nodes: what the variations changed on them goes too */
+    void dropGone() {
+        for (Variation v : graph == null ? new ArrayList<Variation>() : variations) {
+            for (java.util.Iterator<String> i = v.over.keySet().iterator(); i.hasNext();) {
+                String k = i.next();
+                if (!k.startsWith("toolbar.") && !graph.about(k)) {
+                    i.remove();
+                }
+            }
+        }
     }
 
     /** One setting from text: a colour rule, gradient, alternates, style, texture, shape or number (bad values are left out) */
@@ -1572,7 +1678,9 @@ public final class AlcRecipe {
 
     public static AlcRecipe parse(String text) {
         if (AlcGraph.isGraph(text)) {
-            return ofGraph(AlcGraph.nameIn(text), AlcGraph.read(text));
+            AlcRecipe g = ofGraph(AlcGraph.nameIn(text), AlcGraph.read(text));
+            g.readVersions(g.graph.kept);
+            return g;
         }
         AlcRecipe r = new AlcRecipe();
         List<Layer> layers = new ArrayList<Layer>();

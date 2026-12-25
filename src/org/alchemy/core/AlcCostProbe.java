@@ -643,12 +643,13 @@ final class AlcCostProbe {
                 blend.add(p);
             }
         }
-        AlcGraphCost.Cost c = AlcGraphCost.measure(r.graph, AlcGraphPins.of(r.name), all.units * AlcCost.msPerUnit());
+        AlcGraphCost.Cost c = AlcGraphCost.measure(r.graph, r.pinsNow(), all.units * AlcCost.msPerUnit());
         all.causes.clear();
         if (!blend.isEmpty()) {
             all.causes.add(blend.get(0));
         }
         all.causes.addAll(AlcGraphCost.causes(r.graph, c));
+        all.causes.addAll(AlcShadeCost.causes(r));
         all.nodes.putAll(c.shares);
         if (c.lives) {
             all.settle = Float.POSITIVE_INFINITY;

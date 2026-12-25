@@ -244,10 +244,7 @@ final class AlcNodeStroke extends JPanel {
             g2.translate(0, (high() - 400) / 2);   // the sample stays in the middle
         }
         for (AlcGraphRun.Piece p : shown) {
-            if (p.path != null && p.colour != null && p.alpha > 0) {
-                g2.setColor(new Color(p.colour.getRed(), p.colour.getGreen(), p.colour.getBlue(), Math.min(255, p.alpha)));
-                g2.fill(p.path);
-            }
+            p.paint(g2);
         }
         g2.dispose();
     }

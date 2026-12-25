@@ -22,6 +22,8 @@ import java.awt.datatransfer.DataFlavor;
 import java.awt.dnd.DropTargetAdapter;
 import java.awt.dnd.DropTargetDropEvent;
 import java.awt.dnd.DropTargetEvent;
+import java.awt.datatransfer.Clipboard;
+import java.awt.datatransfer.StringSelection;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.awt.event.FocusAdapter;
@@ -46,6 +48,9 @@ import java.util.LinkedHashMap;
 import java.util.Comparator;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.Collection;
+import java.util.LinkedHashSet;
+import java.util.Set;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -74,12 +79,14 @@ final class AlcNodeCanvas extends JComponent {
     static final double SMALLEST = 0.25, LARGEST = 2;
     /** how a socket stands while a wire is being dragged */
     static final int PLAIN = 0, FITS = 1, FADED = 2, REFUSED = 3;
-    private static final int NONE = 0, PAN = 1, NODE = 2, WIRE = 3, SLIDE = 4;
+    private static final int NONE = 0, PAN = 1, NODE = 2, WIRE = 3, SLIDE = 4, BOX = 5;
+    /** a hand on a pen shakes this many pixels without meaning to drag */
+    private static final int SHAKE = 4;
 
     /** What is under the pointer */
     static final class Hit {
 
-        /** in, out, slider, choice, swatch, second, file, up, down, title, preview, node, wire or "" */
+        /** in, out, slider, choice, swatch, second, file, section, up, down, title, preview, node, wire or "" */
         final String what;
         final AlcNodeBox box;
         final AlcNodeBox.Row row;
@@ -105,7 +112,18 @@ final class AlcNodeCanvas extends JComponent {
     /** the nodes as drawn, the last on top; measured again when the brush changes */
     private final List<AlcNodeBox> boxes = new ArrayList<AlcNodeBox>();
     private int measured = -1;
+    /** the selected nodes in the order picked, and the last of them: the one the menu and the single-node keys are for */
+    private final LinkedHashSet<String> chosen = new LinkedHashSet<String>();
     private String selected;
+    /** a box being drawn: to here, whether it switches (Ctrl), and the nodes that would be selected */
+    private Point boxTo;
+    private boolean switching;
+    private Collection<String> boxed = Collections.emptyList();
+    /** where copied nodes go (null: the computer's own), and where the mouse is (null: elsewhere) */
+    Clipboard clipboard;
+    private Point mouse;
+    /** Space is down: a drag moves the view */
+    private boolean space;
     private AlcGraphRun run;
     private Map<String, String> notes = new HashMap<String, String>();
     private final Map<String, Float> levels = new HashMap<String, Float>();
@@ -117,6 +135,8 @@ final class AlcNodeCanvas extends JComponent {
     /** while a node is dragged: where every node was shown when it began (null: none is), and whether it has moved */
     private Map<String, Double> held;
     private boolean moved;
+    /** where the dragged nodes stood: x, where put, where shown */
+    private Map<String, double[]> stood = new HashMap<String, double[]>();
     private final AlcNodePreview.All previews = new AlcNodePreview.All();
     private AlcNodeBox.Row slideRow;
     private String slideNode;
@@ -199,6 +219,7 @@ final class AlcNodeCanvas extends JComponent {
             @Override
             public void focusLost(FocusEvent ev) {
                 cancel();
+                space(false);
                 repaint();
             }
 
@@ -233,6 +254,38 @@ final class AlcNodeCanvas extends JComponent {
 
     /** Show another brush */
     void open(AlcGraphEdit e) {
+        open(e, null, false);
+    }
+
+    /** what the variation on show is a variation of (null: Base is on show) */
+    private AlcGraph base;
+
+    /** Does the variation on show change this setting? */
+    boolean differs(String id, String key) {
+        AlcGraph.Node n = g().node(id), b = base == null ? null : base.node(id);
+        if (n == null || b == null || n.unknown || !b.type.equals(n.type)) {
+            return false;
+        }
+        AlcNodes.Setting s = AlcNodes.get(n.type).setting(key);
+        String now = !AlcNodes.isPin(n.type) || s.choices != null ? g().text(n, s) : s.colour != null ? AlcGraph.hex(colour(n, s)) : AlcRecipe.num(value(n, s));
+        return !now.equals(base.text(b, s));
+    }
+
+    /** ...and the layers' order? */
+    boolean orderDiffers() {
+        return base != null && !base.order.equals(g().order);
+    }
+
+    /** Put Base's value back */
+    void useBase(String id, String key) {
+        AlcGraph.Node b = base == null ? null : base.node(id);
+        if (b != null && !b.unknown && AlcNodes.get(b.type).setting(key) != null) {
+            edit.set(id, key, base.text(b, AlcNodes.get(b.type).setting(key)));
+        }
+    }
+
+    /** stay: the same nodes with other settings, so the view is left where it is */
+    void open(AlcGraphEdit e, AlcGraph base, boolean stay) {
         if (edit != null) {
             cancel();
             settle();
@@ -240,12 +293,13 @@ final class AlcNodeCanvas extends JComponent {
         closeField(false);
         closeFinder();
         edit = e;
+        this.base = base;
         reading++;   // a file still being read was for the other brush
         measured = -1;
         run = null;
         levels.clear();
         notes.clear();
-        fitSoon = true;
+        fitSoon |= !stay;
         select(null);
         doLayout();   // fits it, if there is room yet
         repaint();
@@ -269,29 +323,28 @@ final class AlcNodeCanvas extends JComponent {
                 boxes.add(new AlcNodeBox(g(), n));
             }
             place();
-            if (selected != null && g().node(selected) == null) {
-                select(null);
-            }
-            for (int i = 0; i < boxes.size(); i++) {
-                if (boxes.get(i).n.id.equals(selected)) {
-                    boxes.add(boxes.remove(i));
-                    break;
+            choose(new ArrayList<String>(chosen));   // those that are still there
+            for (String id : chosen) {
+                for (int i = 0; i < boxes.size(); i++) {
+                    if (boxes.get(i).n.id.equals(id)) {
+                        boxes.add(boxes.remove(i));
+                        break;
+                    }
                 }
             }
+            measured = edit.version();
         }
         return boxes;
     }
 
-    /** Where nodes are shown: open previews push the ones below them down. Where they were put stays as it is */
+    /** Where nodes are shown: open previews and sections push the ones below them down. Where they were put stays as it is */
     private void place() {
         if (held != null) {
             for (AlcNodeBox b : boxes) {
-                if (held.containsKey(b.n.id) && !(moved && b.n.id.equals(selected))) {
+                if (held.containsKey(b.n.id) && !(moved && chosen.contains(b.n.id))) {
                     b.y = held.get(b.n.id);
                 }
             }
-            return;
-        } else if (!edit.anyPreview()) {
             return;
         }
         List<AlcNodeBox> l = new ArrayList<AlcNodeBox>(boxes);
@@ -308,7 +361,7 @@ final class AlcNodeCanvas extends JComponent {
                 if (beside(a, b.n.x, b.w)) {
                     continue;
                 }
-                double gap = b.n.y - (a.n.y + a.h);
+                double gap = b.n.y - (a.n.y + a.bare);
                 b.y = Math.max(b.y, b.n.preview ? a.y + a.h + 10 + AlcNodeBox.above(b.w) : gap >= 0 ? a.y + a.h + Math.min(gap, 10) : a.y + b.n.y - a.n.y);
             }
         }
@@ -320,9 +373,14 @@ final class AlcNodeCanvas extends JComponent {
 
     /** Where to put a node (id null: a new one) so that it is shown at y, or as near as the pushed ones below it allow */
     private float put(String id, double x, double w, double y) {
+        return putOne(id == null ? Collections.<String>emptySet() : Collections.singleton(id), x, w, y);
+    }
+
+    /** the same, for one of these, which move together */
+    private float putOne(Collection<String> ids, double x, double w, double y) {
         double to = y;
         for (AlcNodeBox b : boxes()) {
-            if (!b.n.id.equals(id) && b.y > y && !beside(b, x, w)) {
+            if (!ids.contains(b.n.id) && b.y > y && !beside(b, x, w)) {
                 to = Math.min(to, b.n.y - 1);
             }
         }
@@ -350,7 +408,7 @@ final class AlcNodeCanvas extends JComponent {
         return (y - py) / zoom;
     }
 
-    private Point screen(double x, double y) {
+    Point screen(double x, double y) {
         return new Point((int) Math.round(x * zoom + px), (int) Math.round(y * zoom + py));
     }
 
@@ -469,6 +527,9 @@ final class AlcNodeCanvas extends JComponent {
                     } else if (b.arrow(r, true).contains(ix, iy)) {
                         return new Hit("down", b, r, -1);
                     }
+                }
+                if (r.section != null) {
+                    return new Hit("section", b, r, -1);
                 }
                 Rectangle2D.Double c = b.control(r, false);
                 if (r.second != null && b.control(r, true).contains(ix, iy)) {
@@ -625,6 +686,21 @@ final class AlcNodeCanvas extends JComponent {
         }
     }
 
+    /** Open the previews of the selected nodes, or close them if all are open */
+    private void previewChosen() {
+        edit.preview(chosen, !allPreviewed());
+    }
+
+    private boolean allPreviewed() {
+        for (String id : chosen) {
+            AlcGraph.Node n = g().node(id);
+            if (!n.preview && !n.unknown) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     private void preview(String id, boolean on) {
         edit.preview(id, on);
         if (on) {
@@ -759,7 +835,7 @@ final class AlcNodeCanvas extends JComponent {
         }
         for (AlcNodeBox b : boxes()) {
             if (clip == null || clip.intersects(b.n.x - 12, b.top() - 4, b.w + 60, b.y + b.h - b.top() + 24)) {
-                b.paint(g2, this, b.n.id.equals(selected));
+                b.paint(g2, this, (drag == BOX && moved ? boxed : chosen).contains(b.n.id));
             }
         }
         if (drag == WIRE && pullTo != null) {
@@ -773,6 +849,17 @@ final class AlcNodeCanvas extends JComponent {
             }
         }
         g2.setTransform(was);
+        if (drag == BOX && moved) {
+            Rectangle r = new Rectangle(pressed);
+            r.add(boxTo);
+            Color a = AlcTheme.accent();
+            g2.setColor(new Color(a.getRed(), a.getGreen(), a.getBlue(), 36));
+            g2.fill(r);
+            g2.setColor(a);
+            g2.setStroke(new BasicStroke(1f));
+            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_OFF);
+            g2.drawRect(r.x, r.y, r.width, r.height);
+        }
         if (isFocusOwner()) {
             g2.setColor(AlcTheme.accent());
             g2.setStroke(new BasicStroke(1f));
@@ -874,6 +961,8 @@ final class AlcNodeCanvas extends JComponent {
                 s = "Takes " + r.kind.one();
             } else if (h.is("out")) {
                 s = "Gives " + r.kind.one();
+            } else if (h.is("section")) {
+                s = AlcNodes.sectionTip(r.section) + ". Click to " + (h.box.n.open.contains(r.section) ? "fold it away" : "open it");
             } else if (r != null && r.part == AlcNodeBox.Part.ORDER) {
                 s = "Whether the first layer you connect is at the back or in front, or you arrange them by hand";
             } else if (r != null && r.part == AlcNodeBox.Part.FILE) {
@@ -928,13 +1017,32 @@ final class AlcNodeCanvas extends JComponent {
         select(id);
     }
 
+    /** the selected nodes, in the order picked */
+    Set<String> chosen() {
+        boxes();
+        return Collections.unmodifiableSet(chosen);
+    }
+
     private void select(String id) {
-        if (id == null ? selected == null : id.equals(selected)) {
+        choose(id == null ? Collections.<String>emptyList() : Collections.singletonList(id));
+    }
+
+    /** Select these and no others: the last is the main one */
+    void choose(Collection<String> ids) {
+        List<String> l = new ArrayList<String>();
+        for (String id : ids) {
+            if (g().node(id) != null) {
+                l.add(id);
+            }
+        }
+        if (l.equals(new ArrayList<String>(chosen))) {
             return;
         }
         String was = getAccessibleContext().getAccessibleName();
-        selected = id;
-        measured = -1;   // the selected node is drawn on top
+        chosen.clear();
+        chosen.addAll(l);
+        selected = l.isEmpty() ? null : l.get(l.size() - 1);
+        measured = -1;   // the selected nodes are drawn on top
         repaint();
         if (edit != null) {
             getAccessibleContext().firePropertyChange(AccessibleContext.ACCESSIBLE_NAME_PROPERTY, was, getAccessibleContext().getAccessibleName());
@@ -942,6 +1050,99 @@ final class AlcNodeCanvas extends JComponent {
         if (onSelect != null) {
             onSelect.run();
         }
+    }
+
+    /** Choose these, and say how many */
+    private void pickAll(Collection<String> ids) {
+        choose(ids);
+        edit.say(chosen.isEmpty() ? "No nodes selected." : chosen.size() == 1 ? "1 node selected." : chosen.size() + " nodes selected.");
+        said();
+    }
+
+    /** the selection with these switched: in if they were out, out if they were in */
+    private Collection<String> switched(Collection<String> ids) {
+        LinkedHashSet<String> l = new LinkedHashSet<String>(chosen);
+        for (String id : ids) {
+            if (!l.remove(id)) {
+                l.add(id);
+            }
+        }
+        return l;
+    }
+
+    /** the nodes a box on the screen touches, their open previews too */
+    private List<String> touched(Point a, Point z) {
+        double x = Math.min(wx(a.x), wx(z.x)), y = Math.min(wy(a.y), wy(z.y)), w = Math.abs(a.x - z.x) / zoom, h = Math.abs(a.y - z.y) / zoom;
+        List<String> l = new ArrayList<String>();
+        for (AlcNodeBox b : boxes()) {
+            if (x <= b.n.x + b.w && x + w >= b.n.x && y <= b.y + b.h && y + h >= b.top()) {
+                l.add(b.n.id);
+            }
+        }
+        return l;
+    }
+
+    private void space(boolean on) {
+        if (space != on) {
+            space = on;
+            if (drag == NONE) {
+                setCursor(Cursor.getPredefinedCursor(on ? Cursor.MOVE_CURSOR : Cursor.DEFAULT_CURSOR));
+            }
+        }
+    }
+
+    // ---------------------------------------------------------------- moving nodes
+
+    /** Note where the selected nodes stand */
+    private void stand() {
+        stood = new HashMap<String, double[]>();
+        for (AlcNodeBox b : boxes()) {
+            if (chosen.contains(b.n.id)) {
+                stood.put(b.n.id, new double[]{b.n.x, b.n.y, b.y});
+            }
+        }
+    }
+
+    /** Put the nodes that stood there this much further: from where they were put (at 1) or shown (at 2) */
+    private void further(double dx, double dy, int at) {
+        Map<String, float[]> to = new HashMap<String, float[]>();
+        for (Map.Entry<String, double[]> e : stood.entrySet()) {
+            to.put(e.getKey(), new float[]{(float) (e.getValue()[0] + dx), (float) (e.getValue()[at] + dy)});
+        }
+        edit.move(to);
+    }
+
+    /** are they shown this much further down than they stood? */
+    private boolean arrived(double dy) {
+        measured = -1;
+        for (AlcNodeBox b : boxes()) {
+            if (stood.containsKey(b.n.id) && Math.abs(b.y - stood.get(b.n.id)[2] - dy) > 1) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** Several nodes let go: shown just where they are now, as far apart as they were. Where they were put moves along if it can */
+    private void land() {
+        AlcNodeBox b = box(selected);
+        double dx = b.n.x - stood.get(selected)[0], dy = b.y - stood.get(selected)[2];
+        Map<String, Double> was = held;
+        held = null;
+        further(dx, dy, 1);
+        if (arrived(dy)) {
+            return;
+        }
+        held = was;
+        further(dx, dy, 2);
+        measured = -1;
+        double up = 0;
+        for (AlcNodeBox q : boxes()) {
+            if (chosen.contains(q.n.id)) {
+                up = Math.max(up, q.n.y - putOne(chosen, q.n.x, q.w, q.n.y));
+            }
+        }
+        further(dx, dy - up, 2);
     }
 
     // ---------------------------------------------------------------- dragging
@@ -964,7 +1165,7 @@ final class AlcNodeCanvas extends JComponent {
     /** Give up a drag: everything as it was */
     void cancel() {
         if (drag != NONE) {
-            boolean undo = drag != PAN;
+            boolean undo = drag != PAN && drag != BOX;
             endDrag();
             if (undo) {
                 edit.cancel();
@@ -985,7 +1186,8 @@ final class AlcNodeCanvas extends JComponent {
         }
         pullTo = null;
         takes.clear();
-        setCursor(Cursor.getDefaultCursor());
+        boxed = Collections.emptyList();
+        setCursor(space ? Cursor.getPredefinedCursor(Cursor.MOVE_CURSOR) : Cursor.getDefaultCursor());
         repaint();
     }
 
@@ -997,6 +1199,12 @@ final class AlcNodeCanvas extends JComponent {
         AlcNodes.Type t = AlcNodes.get(g().node(id).type);
         pullKind = t == null ? AlcNodes.Kind.SIGNAL : fromOut ? t.socket(port, true).kind : t.takes(port);
         drag = WIRE;
+        fitting();
+        repaint();
+    }
+
+    /** which sockets the wire being dragged fits */
+    private void fitting() {
         takes.clear();
         for (AlcNodeBox b : boxes()) {
             for (AlcNodeBox.Row r : b.rows) {
@@ -1005,7 +1213,6 @@ final class AlcNodeCanvas extends JComponent {
                 }
             }
         }
-        repaint();
     }
 
     /** why the wire being dragged can't go into this socket; null: it can */
@@ -1105,8 +1312,18 @@ final class AlcNodeCanvas extends JComponent {
                 return;
             }
             pressed = p;
-            Hit h = SwingUtilities.isMiddleMouseButton(e) ? new Hit("", null, null, -1) : under(p);
-            if (h.is("out", "in") && h.box.t != null) {
+            boolean ctrl = e.isControlDown() || e.isMetaDown();
+            if (space || SwingUtilities.isMiddleMouseButton(e)) {
+                startX = px;
+                startY = py;
+                drag = PAN;
+                setCursor(Cursor.getPredefinedCursor(Cursor.MOVE_CURSOR));
+                return;
+            }
+            Hit h = under(p);
+            if (ctrl && h.box != null) {
+                pickAll(switched(Collections.singletonList(h.box.n.id)));
+            } else if (h.is("out", "in") && h.box.t != null) {
                 AlcGraph.Wire w = h.is("out") ? null : h.row.part == AlcNodeBox.Part.LAYER ? g().connected().get(h.row.layer) : g().into(h.box.n.id, h.row.port);
                 pullOff = w != null && AlcNodes.get(g().node(w.from).type) != null;
                 edit.begin();
@@ -1138,11 +1355,21 @@ final class AlcNodeCanvas extends JComponent {
             } else if (h.is("file")) {
                 select(h.box.n.id);
                 choose(h.box.n.id);
+            } else if (h.is("section")) {
+                select(h.box.n.id);
+                edit.fold(h.box.n.id, h.row.section, !h.box.n.open.contains(h.row.section));
             } else if (h.is("up", "down")) {
                 edit.moveLayer(h.row.layer, h.is("up") ? -1 : 1);
                 said();
             } else if (h.box != null) {
-                select(h.box.n.id);
+                if (chosen.contains(h.box.n.id)) {   // it may be the start of moving them all
+                    List<String> l = new ArrayList<String>(chosen);
+                    l.remove(h.box.n.id);
+                    l.add(h.box.n.id);
+                    choose(l);
+                } else {
+                    select(h.box.n.id);
+                }
                 if (e.getClickCount() == 2 && h.is("title") && AlcNodes.isPin(h.box.n.type)) {
                     rename(h.box.n.id);
                     return;
@@ -1157,16 +1384,17 @@ final class AlcNodeCanvas extends JComponent {
                     l.put(b.n.id, b.y);
                 }
                 held = l;
+                stand();
             } else {
-                select(null);
-                if (e.getClickCount() == 2 && SwingUtilities.isLeftMouseButton(e)) {
+                if (e.getClickCount() == 2) {
+                    select(null);
                     find(p, null, null, false);
                     return;
                 }
-                startX = px;
-                startY = py;
-                drag = PAN;
-                setCursor(Cursor.getPredefinedCursor(Cursor.MOVE_CURSOR));
+                drag = BOX;
+                moved = false;
+                switching = ctrl;
+                boxTo = p;
             }
         }
 
@@ -1183,15 +1411,35 @@ final class AlcNodeCanvas extends JComponent {
                 px = startX + p.x - pressed.x;
                 py = startY + p.y - pressed.y;
                 repaint();
+            } else if (drag == BOX) {
+                if (moved || p.distance(pressed) >= SHAKE) {
+                    moved = true;
+                    boxTo = p;
+                    boxed = touched(pressed, p);
+                    boxed = switching ? switched(boxed) : boxed;
+                    repaint();
+                }
             } else if (drag == NODE && selected != null) {
+                if (!moved && chosen.size() > 1 && p.distance(pressed) < SHAKE) {
+                    return;   // a click on one of several: just that one
+                }
                 // a node can't be dragged out of sight
                 moved = true;
                 double x = Math.max(0, Math.min(getWidth(), p.x)), y = Math.max(0, Math.min(getHeight(), p.y));
-                edit.move(selected, (float) (startX + (x - pressed.x) / zoom), (float) (startY + (y - pressed.y) / zoom));
+                if (chosen.size() > 1) {
+                    further((x - pressed.x) / zoom, (y - pressed.y) / zoom, 2);
+                } else {
+                    edit.move(selected, (float) (startX + (x - pressed.x) / zoom), (float) (startY + (y - pressed.y) / zoom));
+                }
             } else if (drag == SLIDE) {
                 slide(p);
             } else if (drag == WIRE) {
                 pullTo = p;
+                Hit over = pullOut ? under(p) : null;
+                if (over != null && over.is("section") && !over.box.n.open.contains(over.row.section)) {
+                    edit.fold(over.box.n.id, over.row.section, true);   // to let it in
+                    fitting();
+                }
                 Hit h = target(p);
                 String why = h == null ? null : why(h.box, h.row);
                 if (why == null) {
@@ -1205,12 +1453,26 @@ final class AlcNodeCanvas extends JComponent {
 
         @Override
         public void mouseReleased(MouseEvent e) {
+            mouse = e.getPoint();
             if (drag == WIRE) {
                 drop(e.getPoint());
+            } else if (drag == BOX) {
+                Collection<String> l = boxed;
+                boolean box = moved;
+                endDrag();
+                if (box) {
+                    pickAll(l);
+                } else if (!switching) {
+                    select(null);
+                }
             } else if (drag != NONE) {
                 boolean pan = drag == PAN;
                 AlcNodeBox b = drag == NODE && moved ? box(selected) : null;
-                if (b != null) {
+                if (drag == NODE && !moved) {
+                    select(selected);
+                } else if (b != null && chosen.size() > 1) {
+                    land();
+                } else if (b != null) {
                     edit.move(selected, b.n.x, put(selected, b.n.x, b.w, b.n.y));
                 }
                 endDrag();
@@ -1221,9 +1483,18 @@ final class AlcNodeCanvas extends JComponent {
         }
 
         @Override
+        public void mouseExited(MouseEvent e) {
+            mouse = null;
+        }
+
+        @Override
         public void mouseMoved(MouseEvent e) {
+            mouse = e.getPoint();
+            if (space) {
+                return;
+            }
             Hit h = under(e.getPoint());
-            setCursor(Cursor.getPredefinedCursor(h.is("in", "out") ? Cursor.CROSSHAIR_CURSOR : h.is("slider", "choice", "swatch", "second", "file", "up", "down") ? Cursor.HAND_CURSOR
+            setCursor(Cursor.getPredefinedCursor(h.is("in", "out") ? Cursor.CROSSHAIR_CURSOR : h.is("slider", "choice", "swatch", "second", "file", "section", "up", "down") ? Cursor.HAND_CURSOR
                     : Cursor.DEFAULT_CURSOR));
         }
 
@@ -1234,7 +1505,7 @@ final class AlcNodeCanvas extends JComponent {
             }
             Hit h = under(e.getPoint());
             // only the selected node's sliders take the wheel, so zooming never changes a brush
-            if (drag == NONE && h.is("slider") && h.box.n.id.equals(selected) && !e.isControlDown()) {
+            if (drag == NONE && h.is("slider") && h.box.n.id.equals(selected) && chosen.size() == 1 && !e.isControlDown()) {
                 AlcNodes.Setting s = h.row.setting;
                 more();
                 float by = Math.max(step(s), Math.round((s.max - s.min) / 100 / step(s)) * step(s));
@@ -1369,6 +1640,23 @@ final class AlcNodeCanvas extends JComponent {
             lit = id;
             repaint();
         }
+    }
+
+    /** where the header of a node's section is on the screen */
+    Point sectionAt(String id, String section) {
+        AlcNodeBox b = box(id);
+        AlcNodeBox.Row r = b.header(section);
+        return screen(b.n.x + b.w / 2.0, b.y + r.y + r.h / 2.0);
+    }
+
+    /** Does this variation change anything in a section? */
+    boolean differsIn(String id, String section) {
+        for (AlcNodes.Setting s : AlcNodes.get(g().node(id).type).settings) {
+            if (section.equals(s.section) && differs(id, s.key)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** where a My SVG node's file row is on the screen */
@@ -1668,16 +1956,60 @@ final class AlcNodeCanvas extends JComponent {
                 }));
             }
         } else {
-            for (final String o : r.setting.choices) {
-                m.add(tick(AlcNodeBox.cap(o), o.equals(g().choice(b.n, r.setting.key)), new Runnable() {
-
-                    public void run() {
-                        edit.set(id, r.setting.key, o);
-                    }
-                }));
-            }
+            return choices(b.n, r.setting);
         }
         return m;
+    }
+
+    private JPopupMenu choices(final AlcGraph.Node n, final AlcNodes.Setting s) {
+        JPopupMenu m = new JPopupMenu();
+        for (final String o : s.choices) {
+            m.add(tick(AlcNodeBox.cap(o), o.equals(g().choice(n, s.key)), new Runnable() {
+
+                public void run() {
+                    edit.set(n.id, s.key, o);
+                }
+            }));
+        }
+        if (s.names) {
+            pictures(m, n.id, s.key, g().choice(n, s.key));
+        }
+        return m;
+    }
+
+    /** the textures to choose from, Texture Fill's in a menu of their own */
+    private void pictures(JPopupMenu m, final String id, final String key, String now) {
+        List<String> all = AlcGrain.names();
+        if (!"none".equals(now) && !all.contains(now)) {
+            all.add(now);   // it is missing: chosen all the same
+        }
+        JMenu fill = new JMenu("From Texture Fill");
+        for (final String o : all) {
+            JMenuItem i = tick(AlcNodeBox.picture(o), o.equals(now), new Runnable() {
+
+                public void run() {
+                    edit.set(id, key, o);
+                }
+            });
+            if (o.startsWith("fill/")) {
+                fill.add(i);
+            } else {
+                m.add(i);
+            }
+        }
+        if (fill.getItemCount() > 0) {
+            m.add(fill);
+        }
+        m.addSeparator();
+        m.add(item("Add texture...", null, "Copy pictures into textures/grain (centre square, 256 px, used as greyscale)", new Runnable() {
+
+            public void run() {
+                java.io.File[] added = AlcGrain.add(AlcNodeCanvas.this);
+                if (added != null && added.length > 0 && g().node(id) != null) {
+                    edit.set(id, key, added[0].getName());
+                }
+            }
+        }));
     }
 
     private void pick(String id, AlcNodes.Setting s, Point p) {
@@ -1730,7 +2062,7 @@ final class AlcNodeCanvas extends JComponent {
 
     private JMenuItem item(JMenuItem i, String key, String tip, final Runnable r) {
         if (key != null) {
-            i.setAccelerator(javax.swing.KeyStroke.getKeyStroke(key));
+            i.setAccelerator(javax.swing.KeyStroke.getKeyStroke(Alchemy.OS == AlcConstants.OS_MAC ? key.replace("ctrl", "meta") : key));
         }
         i.setToolTipText(tip);
         i.setEnabled(r != null);
@@ -1752,10 +2084,52 @@ final class AlcNodeCanvas extends JComponent {
     JPopupMenu menu(Point p) {
         Hit h = under(p);
         if (h.box != null) {
+            if (chosen.size() > 1 && chosen.contains(h.box.n.id)) {
+                return groupMenu();
+            }
             select(h.box.n.id);
-            return menu(h.box.n.id, h.is("slider") ? h.row.setting : null);
+            return menu(h.box.n.id, h.is("slider") ? h.row.setting : null, h.row == null ? null : h.row.setting);
         }
         return h.wire >= 0 ? wireMenu(h.wire, p) : emptyMenu(p);
+    }
+
+    /** The menu of several selected nodes */
+    private JPopupMenu groupMenu() {
+        JPopupMenu m = new JPopupMenu();
+        m.add(item(chosen.size() + " nodes", null, null, null));
+        m.addSeparator();
+        m.add(item(allPreviewed() ? "Hide previews" : "Show previews", "P", "A tiny picture above each: what the brush has made up to there", new Runnable() {
+
+            public void run() {
+                previewChosen();
+            }
+        }));
+        m.addSeparator();
+        m.add(item("Duplicate", "ctrl D", "With the wires between them", new Runnable() {
+
+            public void run() {
+                duplicate();
+            }
+        }));
+        m.add(item("Copy", "ctrl C", "To paste here or in another brush", new Runnable() {
+
+            public void run() {
+                copy();
+            }
+        }));
+        m.add(item("Cut", "ctrl X", null, new Runnable() {
+
+            public void run() {
+                cut();
+            }
+        }));
+        m.add(item("Delete", "DELETE", null, new Runnable() {
+
+            public void run() {
+                edit.delete(new ArrayList<String>(chosen));
+            }
+        }));
+        return m;
     }
 
     private JPopupMenu emptyMenu(final Point p) {
@@ -1764,6 +2138,18 @@ final class AlcNodeCanvas extends JComponent {
 
             public void run() {
                 find(p, null, null, false);
+            }
+        }));
+        m.add(item("Paste", "ctrl V", pastable() ? "The copied nodes, here" : AlcGraphEdit.NO_NODES, !pastable() ? null : new Runnable() {
+
+            public void run() {
+                paste(p);
+            }
+        }));
+        m.add(item("Select all", "ctrl A", null, new Runnable() {
+
+            public void run() {
+                selectAll();
             }
         }));
         m.add(item("Fit to window", "F", "Show the whole brush", new Runnable() {
@@ -1809,11 +2195,27 @@ final class AlcNodeCanvas extends JComponent {
     }
 
     /** A node's menu; on a slider it begins with that slider's default */
-    JPopupMenu menu(final String id, final AlcNodes.Setting s) {
+    JPopupMenu menu(String id, AlcNodes.Setting s) {
+        return menu(id, s, s);
+    }
+
+    /** at: the setting under the pointer, whatever its kind; s: the same if it is a number */
+    private JPopupMenu menu(final String id, final AlcNodes.Setting s, final AlcNodes.Setting at) {
         JPopupMenu m = new JPopupMenu();
         final AlcGraph.Node n = g().node(id);
         AlcNodes.Type t = AlcNodes.get(n.type);
         final boolean pin = AlcNodes.isPin(n.type);
+        if (at != null && base != null) {
+            m.add(item(at.label + ": use the base value", null, differs(id, at.key) ? null : "This variation doesn't change it", !differs(id, at.key) ? null : new Runnable() {
+
+                public void run() {
+                    useBase(id, at.key);
+                }
+            }));
+            if (s == null) {
+                m.addSeparator();
+            }
+        }
         if (s != null) {
             String def = pin && "v".equals(s.key) ? Math.round(s.def * 100) + "%" : AlcRecipe.num(s.def);
             m.add(item(s.label + ": back to " + def, null, null, value(n, s) == s.def ? null : new Runnable() {
@@ -1839,11 +2241,21 @@ final class AlcNodeCanvas extends JComponent {
             }));
         }
         if (t != null && !t.settings.isEmpty()) {
-            JMenu set = new JMenu("Settings");
+            final JMenu all = new JMenu("Settings");
+            JMenu set = all;
+            String in = null;
             for (final AlcNodes.Setting q : t.settings) {
+                if (!AlcNodes.shown(g(), n, q)) {
+                    continue;
+                }
+                if (q.section != null && !q.section.equals(in)) {
+                    in = q.section;
+                    set = new JMenu(AlcNodes.sectionName(in));
+                    all.add(set);
+                }
                 if (q.choices != null) {
                     JMenu c = new JMenu(q.label);
-                    for (Component o : choices(box(id), box(id).row(q.key, false)).getComponents()) {
+                    for (Component o : choices(n, q).getComponents()) {
                         c.add(o);
                     }
                     set.add(c);
@@ -1851,6 +2263,9 @@ final class AlcNodeCanvas extends JComponent {
                     set.add(item(q.label + (q.colour != null ? "..." : ": " + text(n, q) + "..."), null, q.tip, new Runnable() {
 
                         public void run() {
+                            if (q.section != null) {
+                                edit.fold(id, q.section, true);
+                            }
                             show(id);
                             if (q.colour != null) {
                                 Point p = controlAt(id, q.key, 0);
@@ -1862,7 +2277,20 @@ final class AlcNodeCanvas extends JComponent {
                     }));
                 }
             }
-            m.add(set);
+            m.add(all);
+            in = null;
+            for (AlcNodes.Setting q : t.settings) {
+                if (q.section != null && !q.section.equals(in)) {
+                    final String section = in = q.section;
+                    final boolean open = n.open.contains(section);
+                    m.add(item((open ? "Fold away " : "Open ") + AlcNodes.sectionName(section), null, AlcNodes.sectionTip(section), new Runnable() {
+
+                        public void run() {
+                            edit.fold(id, section, !open);
+                        }
+                    }));
+                }
+            }
         }
         if (t != null && !t.out.isEmpty()) {
             m.add(connectMenu(n, t));
@@ -1873,7 +2301,9 @@ final class AlcNodeCanvas extends JComponent {
                 boolean in = w.to.equals(id);
                 AlcNodeBox other = box(in ? w.from : w.to);
                 AlcNodeBox.Row r = (in ? box(id) : other).row(w.in, false);
-                unplug.add(item((in ? r.label + ", from " + other.title : "From " + other.title + (r == null ? "" : ", " + r.label)), null, null, new Runnable() {
+                AlcNodes.Setting q = r == null || r.section == null ? null : AlcNodes.get((in ? n : other.n).type).setting(w.in);
+                String into = r == null ? "" : q != null ? q.label : r.label;
+                unplug.add(item((in ? into + ", from " + other.title : "To " + other.title + (r == null ? "" : ", " + into)), null, null, new Runnable() {
 
                     public void run() {
                         edit.disconnect(g().wires.indexOf(w));
@@ -1908,6 +2338,13 @@ final class AlcNodeCanvas extends JComponent {
                 if (c != null) {
                     select(c.id);
                 }
+            }
+        }));
+        boolean end = AlcNodes.PEN.equals(n.type) || AlcNodes.BRUSH.equals(n.type);
+        m.add(item("Copy", "ctrl C", t == null ? AlcGraph.NEWER : end ? AlcGraphEdit.ENDS_STAY : "To paste here or in another brush", t == null || end ? null : new Runnable() {
+
+            public void run() {
+                copy();
             }
         }));
         m.add(item("Delete", "DELETE", cannotGo, cannotGo != null ? null : new Runnable() {
@@ -1952,6 +2389,110 @@ final class AlcNodeCanvas extends JComponent {
         return m;
     }
 
+    // ---------------------------------------------------------------- copying
+
+    private static final String BUSY = "Another program is using the clipboard. Try again.";
+
+    private void selectAll() {
+        List<String> l = new ArrayList<String>();
+        for (AlcGraph.Node n : g().nodes) {
+            l.add(n.id);
+        }
+        pickAll(l);
+    }
+
+    private Clipboard clipboard() {
+        return clipboard != null ? clipboard : getToolkit().getSystemClipboard();
+    }
+
+    /** The clipboard's text ("": it has none). Throws IllegalStateException while another program has it */
+    private String copied() {
+        try {
+            Clipboard c = clipboard();
+            Object o = c.isDataFlavorAvailable(DataFlavor.stringFlavor) ? c.getData(DataFlavor.stringFlavor) : null;
+            return o == null ? "" : o.toString();
+        } catch (IllegalStateException ex) {
+            throw ex;
+        } catch (Exception ex) {
+            return "";   // it changed under us, or can't be read as text
+        }
+    }
+
+    private boolean pastable() {
+        try {
+            String s = copied();
+            return s.length() <= AlcGraphEdit.MOST_TEXT && AlcGraph.isGraph(s);
+        } catch (IllegalStateException ex) {
+            return true;   // busy: choosing it says so
+        }
+    }
+
+    /** False, and said, when nothing was copied */
+    private boolean copy() {
+        String s = edit.copy(chosen);
+        if (s == null) {
+            return false;
+        }
+        try {
+            clipboard().setContents(new StringSelection(s), null);
+            return true;
+        } catch (IllegalStateException ex) {
+            edit.no(BUSY);
+            return false;
+        }
+    }
+
+    private void cut() {
+        if (copy()) {
+            List<String> l = new ArrayList<String>();
+            for (String id : chosen) {
+                if (!g().node(id).unknown) {   // one from a newer Kinseam wasn't copied
+                    l.add(id);
+                }
+            }
+            edit.delete(l);
+            edit.say(edit.said().replace(" deleted.", " cut."));
+        }
+    }
+
+    private void paste(Point p) {
+        String s;
+        try {
+            s = copied();
+        } catch (IllegalStateException ex) {
+            edit.no(BUSY);
+            return;
+        }
+        float x = (float) wx(p.x), y = put(null, wx(p.x), AlcNodeBox.WIDTH, wy(p.y));
+        for (int i = 0; i < g().nodes.size(); i++) {
+            AlcGraph.Node n = g().nodes.get(i);
+            if (Math.abs(n.x - x) < 10 && Math.abs(n.y - y) < 10) {
+                x += 30;   // pasted twice in one place: beside the first
+                y += 30;
+                i = -1;
+            }
+        }
+        List<String> l = edit.paste(s, x, y);
+        if (!l.isEmpty()) {
+            choose(l);
+        }
+    }
+
+    private void duplicate() {
+        List<String> l = new ArrayList<String>();
+        if (chosen.size() == 1) {
+            AlcGraph.Node n = edit.duplicate(selected);
+            if (n != null) {
+                l.add(n.id);
+            }
+        } else {
+            l = edit.duplicate(chosen);
+        }
+        if (!l.isEmpty()) {
+            choose(l);
+        }
+    }
+
     // ---------------------------------------------------------------- keys
 
     void undo() {
@@ -1985,6 +2526,13 @@ final class AlcNodeCanvas extends JComponent {
         }
 
         @Override
+        public void keyReleased(KeyEvent e) {
+            if (e.getKeyCode() == KeyEvent.VK_SPACE) {
+                space(false);
+            }
+        }
+
+        @Override
         public void keyPressed(KeyEvent e) {
             e.consume();
             int k = e.getKeyCode();
@@ -2004,6 +2552,20 @@ final class AlcNodeCanvas extends JComponent {
                 }
             } else if (ctrl && k == KeyEvent.VK_Y) {
                 redo();
+            } else if (ctrl && (k == KeyEvent.VK_A || k == KeyEvent.VK_C || k == KeyEvent.VK_X || k == KeyEvent.VK_V || k == KeyEvent.VK_D)) {
+                settle();
+                if (k == KeyEvent.VK_A) {
+                    selectAll();
+                } else if (k == KeyEvent.VK_C) {
+                    copy();
+                } else if (k == KeyEvent.VK_X) {
+                    cut();
+                } else if (k == KeyEvent.VK_V) {
+                    paste(mouse != null && contains(mouse) ? mouse : new Point(getWidth() / 2, getHeight() / 2));
+                } else {
+                    duplicate();
+                }
+                said();
             } else if (k == KeyEvent.VK_TAB) {
                 tab(shift ? -1 : 1);
             } else if (k == KeyEvent.VK_ESCAPE) {
@@ -2011,12 +2573,16 @@ final class AlcNodeCanvas extends JComponent {
                 quiet();
             } else if (k == KeyEvent.VK_CONTEXT_MENU || k == KeyEvent.VK_F10 && shift) {
                 Point p = n == null ? new Point(getWidth() / 2, getHeight() / 2) : titleAt(n.id);
-                (n == null ? emptyMenu(p) : menu(n.id, null)).show(AlcNodeCanvas.this, p.x, p.y + 10);
+                (n == null ? emptyMenu(p) : chosen.size() > 1 ? groupMenu() : menu(n.id, null)).show(AlcNodeCanvas.this, p.x, p.y + 10);
             } else if (k == KeyEvent.VK_ENTER && n != null && AlcNodes.SVG.equals(n.type)) {
                 choose(n.id);
+            } else if (k == KeyEvent.VK_SPACE && !ctrl) {
+                space(true);
             } else if (k == KeyEvent.VK_P && !ctrl) {
                 settle();
-                if (n == null) {
+                if (chosen.size() > 1) {
+                    previewChosen();
+                } else if (n == null) {
                     edit.say("Select a node first.");
                 } else if (n.unknown) {
                     edit.no(AlcGraph.NEWER);
@@ -2028,18 +2594,36 @@ final class AlcNodeCanvas extends JComponent {
                 fit();
             } else if (n != null && (k == KeyEvent.VK_DELETE || k == KeyEvent.VK_BACK_SPACE)) {
                 settle();
-                edit.delete(n.id);
+                if (chosen.size() > 1) {
+                    edit.delete(new ArrayList<String>(chosen));
+                } else {
+                    edit.delete(n.id);
+                }
                 said();
             } else if (n != null && (k == KeyEvent.VK_LEFT || k == KeyEvent.VK_RIGHT || k == KeyEvent.VK_UP || k == KeyEvent.VK_DOWN)) {
                 int by = shift ? 1 : 10;
                 more();
                 double y = box(n.id).y;
-                if (k == KeyEvent.VK_LEFT || k == KeyEvent.VK_RIGHT) {
+                if (chosen.size() > 1) {
+                    nudge(k == KeyEvent.VK_LEFT ? -by : k == KeyEvent.VK_RIGHT ? by : 0, k == KeyEvent.VK_UP ? -by : k == KeyEvent.VK_DOWN ? by : 0);
+                } else if (k == KeyEvent.VK_LEFT || k == KeyEvent.VK_RIGHT) {
                     edit.move(n.id, n.x + (k == KeyEvent.VK_LEFT ? -by : by), n.y);
                 } else if (k == KeyEvent.VK_DOWN || y == n.y) {   // one that was pushed down is as high as it goes
                     edit.move(n.id, n.x, put(n.id, n.x, box(n.id).w, k == KeyEvent.VK_UP ? y - by : y + by));
                 }
                 show(n.id);
+            }
+        }
+
+        /** Move the selected nodes. Up stops at a preview that pushed one of them down */
+        private void nudge(int dx, int dy) {
+            stand();
+            further(dx, dy, 1);
+            if (dy != 0 && !arrived(dy)) {
+                further(dx, dy, 2);
+                if (dy < 0 && !arrived(dy)) {
+                    further(0, 0, 1);
+                }
             }
         }
 
@@ -2068,6 +2652,17 @@ final class AlcNodeCanvas extends JComponent {
         if (n == null) {
             return "Node canvas, " + g().nodes.size() + " nodes";
         }
+        if (chosen.size() > 1) {
+            StringBuilder s = new StringBuilder(chosen.size() + " nodes selected");
+            String by = ": ";
+            for (String id : chosen) {
+                if (g().node(id) != null) {   // it was just undone
+                    s.append(by).append(new AlcNodeBox(g(), g().node(id)).title);
+                    by = ", ";
+                }
+            }
+            return s.toString();
+        }
         AlcNodeBox b = new AlcNodeBox(g(), n);
         StringBuilder s = new StringBuilder(b.title);
         if (AlcNodes.isPin(n.type)) {
@@ -2080,6 +2675,10 @@ final class AlcNodeCanvas extends JComponent {
             AlcGraph.Wire w = r.port == null || r.part == AlcNodeBox.Part.OUT || r.part == AlcNodeBox.Part.NEXT ? null : g().into(n.id, r.port);
             if (r.part == AlcNodeBox.Part.FILE) {
                 s.append(n.drawing == null ? ". No drawing yet. Enter chooses an SVG file" : ". Drawing " + n.drawing.name + ", " + n.drawing.size());
+            }
+            if (r.section != null) {
+                s.append(". ").append(r.label).append(n.open.contains(r.section) ? " open" : " folded away").append(r.end.length() > 0 ? ", " + r.end : "");
+                continue;
             }
             if (r.setting == null && w == null) {
                 continue;

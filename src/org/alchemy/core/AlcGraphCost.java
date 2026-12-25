@@ -54,6 +54,22 @@ final class AlcGraphCost {
             return wavy(0.5f);
         }
 
+        public float level() {
+            return now("Level");
+        }
+
+        public float bass() {
+            return now("Bass");
+        }
+
+        public float tempo() {
+            return 120;
+        }
+
+        public float note() {
+            return now("Note");
+        }
+
         private float[] wavy(float size) {
             float[] f = new float[64];
             for (int i = 0; i < f.length; i++) {
@@ -193,7 +209,13 @@ final class AlcGraphCost {
         String group = AlcNodes.get(n.type).group;
         if ("grow".equals(n.type)) {
             return "fewer Seeds or Branches";
-        } else if ("mirror".equals(n.type) || "rows".equals(n.type) || "turn".equals(n.type)) {
+        } else if ("cells".equals(n.type)) {
+            return "bigger cells, or a narrower Band";
+        } else if ("contours".equals(n.type)) {
+            return "a wider Spacing, or a narrower Band";
+        } else if ("particles".equals(n.type)) {
+            return "fewer particles, or a shorter Life";
+        } else if ("mirror".equals(n.type) || "rows".equals(n.type) || "repeat".equals(n.type) || "turn".equals(n.type)) {
             return "fewer copies";
         } else if (AlcNodes.SVG.equals(n.type)) {
             return "fewer points into it, or a simpler drawing";

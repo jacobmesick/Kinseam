@@ -21,7 +21,15 @@ public final class AlcGraphPins {
     private volatile int version;
 
     /** A brush's pins, by its name, until Kinseam closes */
-    public static synchronized AlcGraphPins of(String brush) {
+    public static AlcGraphPins of(String brush) {
+        return of(brush, "");
+    }
+
+    /** ...and those of one of its variations ("": its base) */
+    public static synchronized AlcGraphPins of(String brush, String variation) {
+        if (variation.length() > 0) {
+            brush += "\n" + variation;
+        }
         AlcGraphPins p = ALL.get(brush);
         if (p == null) {
             ALL.put(brush, p = new AlcGraphPins());
@@ -38,6 +46,11 @@ public final class AlcGraphPins {
     public synchronized Color colour(String node, Color own) {
         Color c = colours.get(node);
         return c == null ? own : c;
+    }
+
+    /** Has a pin of this id been moved, even one since deleted? Undo may bring it back, and strokes may still follow it */
+    synchronized boolean knows(String node) {
+        return values.containsKey(node) || colours.containsKey(node);
     }
 
     public synchronized void set(String node, float v) {

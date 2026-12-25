@@ -517,6 +517,15 @@ public final class AlcControl {
         }
         if (action.equals("get")) {
             return AlcRecipes.get(name).write();
+        } else if (action.equals("convert")) {
+            AlcRecipe r = AlcRecipes.get(name);
+            String why = AlcGraphConvert.why(r);
+            if (why.length() > 0) {
+                throw new Oops("Couldn't convert " + name + ". " + why);
+            }
+            AlcGraphConvert.Result to = AlcGraphConvert.convert(r, AlcGraphConvert.nameFor(name, AlcRecipes.names()));
+            AlcRecipes.save(to.recipe);
+            return savedNodes(to.recipe) + " " + name + " is as it was." + (to.left.isEmpty() ? "" : " Variations left behind (they change which parts or wires there are): " + to.left + ".");
         } else if (action.equals("picture")) {
             int n = AlcBrushPictures.make(name, true);
             return n == 0 ? "Couldn't draw a picture of " + name + "." : "Drew " + n + (n == 1 ? " picture" : " pictures")
@@ -533,7 +542,7 @@ public final class AlcControl {
             AlcRecipes.setCurrent(name);
             return "Brush: Brush Lab, recipe " + name + ".";
         }
-        throw new Oops("Unknown action " + action + ": use list, get, save, nodes, delete, use, open, edit, wire, unwire or save_preset.");
+        throw new Oops("Unknown action " + action + ": use list, get, save, nodes, convert, delete, use, open, edit, wire, unwire or save_preset.");
     }
 
     static String str(Map<String, Object> a, String k, String def) {

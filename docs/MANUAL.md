@@ -896,16 +896,33 @@ Working with them:
 - **Drag from socket to socket** to connect. While you drag, the sockets it can go to stay bright.
   If two can't be joined, Kinseam says why and nothing changes. Let go on empty canvas to choose
   from the nodes that would fit.
-- **Right-click** a node to delete, duplicate or disconnect it, a wire to pin or disconnect it, a
+- **Right-click** a node to delete, copy, duplicate or disconnect it, a wire to pin or disconnect it, a
   setting to put it back. The Pen path and the Brush always stay.
 - **Pin to properties** (on a wire, a setting or a colour) puts a pink node in the wire. The signal goes
   straight through it, and its slider or swatch shows in Properties and on the toolbar, where MIDI,
   Modulation and Scenes can move it. Pins move every stroke of this brush, the ones already drawn
   too; set the pin's **Affects** to *New strokes* to leave those alone.
-- Drag the empty canvas to move around, zoom with the wheel; **F** shows the whole brush, **P** opens
-  the selected node's preview.
+- **Move around** by dragging with **Space** or the **middle mouse button** held, and zoom with the wheel.
+  **F** shows the whole brush. (Dragging the empty canvas on its own now selects, see below.)
 - The **test stroke** on the right shows the brush with the music that is playing. Draw on it to try
   your own line. The nodes that cost the most say so underneath.
+
+**Several nodes at once.** Select a group of nodes and they move, copy and go together.
+
+![Night Vine with a box drawn around part of it: the nodes it touches light up](manual/node-select.png)
+
+- **Drag a box** on the empty canvas: every node it touches is selected. **Ctrl+click** a node to add it,
+  or to take it out again (Cmd on the Mac). **Ctrl** with a box switches every node it touches.
+- **Drag** any of them and all of them move. The **arrow keys** move them too, and one **Ctrl+Z** puts
+  them back.
+- **Ctrl+C** copies, **Ctrl+X** cuts and **Ctrl+V** pastes at the mouse, **into another brush too**: copy the
+  nodes, pick the other brush, paste. **Ctrl+D** duplicates them in place.
+- The wires between copied nodes come along. If the **Pen path** was in the selection, the copies follow
+  this brush's Pen path; if the **Brush** was, their layers plug in on top of the ones already there.
+- A brush can have 8 pins and 200 nodes. When a paste would go over, nothing is pasted and Kinseam says
+  why. Layers past the 16th are pasted but not plugged in.
+- **Right-click** the group for the same things, or to show and hide its previews (**P**). **Delete** removes
+  them, **Ctrl+A** selects everything and **Esc** nothing.
 
 **Previews.** A preview is a tiny picture above a node: what the brush has made up to there, drawn on
 the test stroke. They are off until you want one.
@@ -943,6 +960,38 @@ the test stroke. They are off until you want one.
   are joined to the nearest. The simpler the drawing, the more of them a stroke can hold.
 - The brush **keeps its drawing**: you can move or delete the file, and the brush still works on
   another computer.
+
+**Living parts.** Four nodes keep moving with the music after you let go. They are under **Paths** and
+**Marks**, and plug into a Layer like anything else:
+
+- **Grow** branches out of your line: needles, roots, threads, lightning bolts, circuit traces or cracks. Turn its **Speed** up and it
+  grows while you watch, faster on the beat. Its **Marks** output is the finished branches, with a glow on
+  the kick; its **Path** and **Tips** outputs still take other nodes, as in Night Vine.
+- **Cells** cuts the stroke into a mosaic: triangles, hexagons, bricks and more. They breathe, turn and sparkle.
+- **Contours** traces lines over it, like a map. They roll outward and step on the kick.
+- **Particles** are thrown from your line, on the beat or steadily, and fade, fly on or settle.
+
+Click a heading on one of these nodes (**Music**, say) to open the settings under it.
+
+**Look.** A **Layer** has the shading and textures of the slider brushes (**Metal**, **Glass**, **Oil slick**),
+moves, and **Pulse**. The **Brush** node has **Flow** and **Over time** for the whole stroke: water, wind, a flag,
+fading and wear. **Ramp** (under Colours) runs two to eight colours along the marks, across them, inward in
+rings, by chance, in turn or wherever a signal says. **Repeat marks** mirrors or spins finished marks, and
+**Crawl** shows a piece of the line that travels along it.
+
+**Variations** work here too. Choose **New variation...** in the list at the top, turn some settings and press
+**Save**. A variation can change every setting, but not which nodes there are or how they are wired; do that
+in **Base** and every variation follows.
+
+**Convert to Nodes.** Open a brush made with sliders and press **Convert to Nodes** at the top of the Brush Lab.
+You get a copy called *Name nodes*, which draws the same, with its pins and music wires in place, ready to
+take apart. The first brush stays as it was. There is no way back from nodes to sliders, so keep both.
+
+- A few parts have no node: a brush's own **Fill**, a **nib** you drew, stamps from your own file, a **Shape** that
+  is not simply filled, and a palette on particles. The button is grey then, and says which it is. Of the 69
+  slider brushes that come with Kinseam, 65 convert.
+- Variations come along when they only turn settings. One that switches a layer or changes its colour rule stays
+  with the first brush, and Kinseam tells you its name.
 
 **Save** keeps it like any other brush of yours (as a *.nodebrush* file in the **Brushes** folder).
 
