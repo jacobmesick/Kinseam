@@ -38,6 +38,8 @@ public class NodeCanvasCheck {
         final AlcGraphEdit e;
         final AlcGraphPins pins = new AlcGraphPins();
         int said;
+        /** keys held while the mouse works: InputEvent.CTRL_DOWN_MASK */
+        int mods;
 
         Desk(String text) {
             final AlcNodeCanvas[] box = new AlcNodeCanvas[1];
@@ -60,7 +62,7 @@ public class NodeCanvasCheck {
         }
 
         void mouse(int id, Point p, int button, int clicks) {
-            int held = id == MouseEvent.MOUSE_RELEASED || button == 0 ? 0 : InputEvent.getMaskForButton(button);
+            int held = mods | (id == MouseEvent.MOUSE_RELEASED || button == 0 ? 0 : InputEvent.getMaskForButton(button));
             c.dispatchEvent(new MouseEvent(c, id, System.currentTimeMillis(), held, p.x, p.y, clicks, false, id == MouseEvent.MOUSE_DRAGGED ? 0 : button));
         }
 
@@ -298,8 +300,10 @@ public class NodeCanvasCheck {
         need(d.c.titleAt("w").x < 1200, "it can't be dragged out of sight");
         d.e.undo();
         Point a = d.c.socketAt("k", "o");
-        d.drag(space, new Point(space.x + 40, space.y + 25));
-        need(d.c.socketAt("k", "o").equals(new Point(a.x + 40, a.y + 25)), "empty canvas pans");
+        d.mouse(MouseEvent.MOUSE_PRESSED, space, 2, 1);
+        d.mouse(MouseEvent.MOUSE_DRAGGED, new Point(space.x + 40, space.y + 25), 2, 0);
+        d.mouse(MouseEvent.MOUSE_RELEASED, new Point(space.x + 40, space.y + 25), 2, 1);
+        need(d.c.socketAt("k", "o").equals(new Point(a.x + 40, a.y + 25)), "the middle button moves the view");
         a = d.c.socketAt("r", "a");
         d.wheel(a, 5);
         Point b = d.c.socketAt("r", "a");
