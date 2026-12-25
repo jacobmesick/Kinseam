@@ -353,9 +353,9 @@ class AlcNodePreview {
                     open.put(e.getKey(), p = make(e.getKey()));
                 }
                 p.tick(run, now);
-                Dimension d = e.getValue();
-                boolean still = d.equals(before.get(e.getKey()));   // not while the zoom turns
-                if (!resting && (still || p.image == null || p.changed(run, view, canvas)) && p.stale(run, view, canvas, d.width, d.height)) {
+                Dimension d = e.getValue();   // null: it is out of sight
+                boolean still = d != null && d.equals(before.get(e.getKey()));   // not while the zoom turns
+                if (!resting && d != null && (still || p.image == null || p.changed(run, view, canvas)) && p.stale(run, view, canvas, d.width, d.height)) {
                     due.add(p);
                 }
             }

@@ -63,10 +63,13 @@ final class AlcNodeBox {
     final List<Row> rows = new ArrayList<Row>();
     final int w, h;
     final String title, tag;
+    /** where it is shown: lower than where it was put (n.y) while an open preview needs the room */
+    double y;
 
     AlcNodeBox(AlcGraph g, AlcGraph.Node n) {
         this.g = g;
         this.n = n;
+        y = n.y;
         t = AlcNodes.get(n.type);
         String source = AlcNodes.source(n.type);
         title = t == null ? n.type : AlcNodes.isPin(n.type) ? g.pinName(n) : t.name;
@@ -91,6 +94,21 @@ final class AlcNodeBox {
             need = Math.max(need, PAD + width(r.label, AlcNodeSkin.TEXT, f) + 8 + control(r) + PAD);
         }
         w = (int) Math.min(WIDEST, Math.max(WIDTH, Math.ceil(need)));
+    }
+
+    /** the room a preview takes above a node this wide */
+    static int above(double w) {
+        return high(w) + 6;
+    }
+
+    /** how high its picture is */
+    static int high(double w) {
+        return (int) (w * 10 / 16);
+    }
+
+    /** the top of it all, its preview too */
+    double top() {
+        return n.preview ? y - above(w) : y;
     }
 
     static double width(String s, Font f, FontRenderContext c) {
@@ -191,7 +209,7 @@ final class AlcNodeBox {
 
     /** the middle of a socket, on the canvas's own scale */
     Point2D.Double socket(Row r) {
-        return new Point2D.Double(n.x + (r.part == Part.OUT ? w : 0), n.y + r.y + r.h / 2.0);
+        return new Point2D.Double(n.x + (r.part == Part.OUT ? w : 0), y + r.y + r.h / 2.0);
     }
 
     /** where a row's control is, within the node (null: it has none) */
@@ -249,7 +267,7 @@ final class AlcNodeBox {
     }
 
     void paint(Graphics2D g2, AlcNodeCanvas c, boolean chosen) {
-        g2.translate(n.x, n.y);
+        g2.translate(n.x, y);
         FontRenderContext f = g2.getFontRenderContext();
         AlcGraphRun run = c.run();
         String failed = t == null || run == null ? null : run.failed(n.id);
@@ -281,7 +299,31 @@ final class AlcNodeBox {
         if (below != null) {
             text(g2, fit(below, w + 40, AlcNodeSkin.SMALL, f), 4, h + 14, AlcNodeSkin.SMALL, failed != null ? AlcTheme.bad() : t == null ? AlcTheme.textDim() : AlcTheme.warn());
         }
-        g2.translate(-n.x, -n.y);
+        if (n.preview) {
+            picture(g2, c.preview(n.id), chosen, f);
+        }
+        g2.translate(-n.x, -y);
+    }
+
+    /** what the brush has made up to here, above the node (p null: not drawn yet) */
+    private void picture(Graphics2D g2, AlcNodePreview p, boolean chosen, FontRenderContext f) {
+        int high = high(w), top = -above(w);
+        String words = p == null ? "" : p.words();
+        g2.setColor(AlcNodeSkin.WELL);
+        g2.fillRect(0, top, w, high);
+        if (p != null && p.image() != null && words.length() == 0) {
+            java.awt.Image i = p.image();
+            Object was = g2.getRenderingHint(java.awt.RenderingHints.KEY_INTERPOLATION);
+            g2.setRenderingHint(java.awt.RenderingHints.KEY_INTERPOLATION, java.awt.RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+            g2.drawImage(i, 0, top, w, high, null);
+            if (was != null) {
+                g2.setRenderingHint(java.awt.RenderingHints.KEY_INTERPOLATION, was);
+            }
+        }
+        text(g2, words, (w - width(words, AlcNodeSkin.SMALL, f)) / 2, top + high / 2.0 + 4, AlcNodeSkin.SMALL, AlcTheme.textDim());
+        g2.setStroke(new BasicStroke(chosen ? 2f : 1f));
+        g2.setColor(chosen ? AlcTheme.accent() : AlcTheme.line());
+        g2.draw(new Rectangle2D.Double(0, top, w, high));
     }
 
     private void paint(Graphics2D g2, AlcNodeCanvas c, Row r, FontRenderContext f) {
@@ -346,7 +388,7 @@ final class AlcNodeBox {
             if (state == AlcNodeCanvas.FADED) {
                 g2.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, 0.22f));
             }
-            AlcNodeSkin.socket(g2, r.kind, p.x - n.x, p.y - n.y, AlcNodeSkin.SOCKET * (state == AlcNodeCanvas.FITS || state == AlcNodeCanvas.REFUSED ? 1.5 : 1),
+            AlcNodeSkin.socket(g2, r.kind, p.x - n.x, p.y - y, AlcNodeSkin.SOCKET * (state == AlcNodeCanvas.FITS || state == AlcNodeCanvas.REFUSED ? 1.5 : 1),
                     state == AlcNodeCanvas.REFUSED ? AlcTheme.bad() : t == null ? AlcTheme.textDim() : AlcNodeSkin.of(r.kind));
             g2.setComposite(was);
         }

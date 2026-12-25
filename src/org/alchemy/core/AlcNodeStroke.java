@@ -158,6 +158,11 @@ final class AlcNodeStroke extends JPanel {
         return getWidth() < 1 ? 400 : WIDE * (float) getHeight() / getWidth();
     }
 
+    /** The colour behind it: the canvas's own */
+    Color canvas() {
+        return Alchemy.canvas != null ? Alchemy.canvas.getBackgroundColor() : Color.BLACK;
+    }
+
     /** The part of the stroke's space it shows */
     Rectangle2D view() {
         return new Rectangle2D.Double(0, own ? 0 : (400 - high()) / 2, WIDE, high());
@@ -230,7 +235,7 @@ final class AlcNodeStroke extends JPanel {
     @Override
     protected void paintComponent(Graphics g) {
         Graphics2D g2 = (Graphics2D) g.create();
-        g2.setColor(Alchemy.canvas != null ? Alchemy.canvas.getBackgroundColor() : Color.BLACK);
+        g2.setColor(canvas());
         g2.fillRect(0, 0, getWidth(), getHeight());
         g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
         double k = getWidth() / (double) WIDE;
