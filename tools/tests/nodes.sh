@@ -236,8 +236,8 @@ elif os.environ['PART'] == 'previews':
     if end:
         r = w['previews'][end[0]]; a = shot(r); t = w['stroke']
         robot(t[0] + 30, t[1] + 20, t[0] + t[2] - 30, t[1] + 24); time.sleep(1.2); b = shot(r)
-        low = lambda p: int((np.abs(p[len(p) * 3 // 4:] - p[-1][0]).sum(axis=2) > 60).sum())
-        need(low(a) > 20 and low(b) == 0 and differ(a, b) > 100, 'it follows a stroke drawn along the top of the test stroke: %d px in its lowest quarter, then %d' % (low(a), low(b)))
+        high = lambda p: float(np.nonzero(np.abs(p - p[-1][0]).sum(axis=2) > 60)[0].mean() / len(p))   # how far down its middle is: the vine itself is different every time
+        need(high(a) > 0.4 and high(b) < high(a) - 0.12 and differ(a, b) > 100, 'it follows a stroke drawn along the top of the test stroke: its middle %.2f of the way down, then %.2f' % (high(a), high(b)))
     before = kmcp.text('brush_lab', action='get', name='Seen')
     if os.environ.get('SHOT'): screen().save(os.environ['SHOT'] + '.previews.png')
     click('Save'); time.sleep(1.5)
