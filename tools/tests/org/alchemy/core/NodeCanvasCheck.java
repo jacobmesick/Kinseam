@@ -57,6 +57,7 @@ public class NodeCanvasCheck {
                     said++;
                 }
             };
+            c.clipboard = new java.awt.datatransfer.Clipboard("a check's own");
             c.setSize(1100, 700);
             c.doLayout();
         }
@@ -342,12 +343,12 @@ public class NodeCanvasCheck {
         }
 
         // ---- menus
-        need(words(d.c.menu(d.c.titleAt("w"))).equals("Show preview, Settings, Connect to..., Disconnect, -, Duplicate, Delete, "), "a node's menu: " + words(d.c.menu(d.c.titleAt("w"))));
+        need(words(d.c.menu(d.c.titleAt("w"))).equals("Show preview, Settings, Connect to..., Disconnect, -, Duplicate, Copy, Delete, "), "a node's menu: " + words(d.c.menu(d.c.titleAt("w"))));
         m = d.c.menu(d.c.titleAt("out"));
         need(words(m).contains("Delete (off)") && AlcGraphRules.BRUSH_STAYS.equals(find(m.getComponents(), "Delete").getToolTipText()), "the Brush's Delete is grey and says why");
         m = d.c.menu(d.c.titleAt("pen"));
         need(words(m).contains("Delete (off)") && AlcGraphRules.PEN_STAYS.equals(find(m.getComponents(), "Delete").getToolTipText()), "and the last Pen path's");
-        need(words(d.c.menu(space)).equals("Add node..., Fit to window, Show all previews, "), "the canvas's menu");
+        need(words(d.c.menu(space)).replace(" (off)", "").equals("Add node..., Paste, Select all, Fit to window, Show all previews, "), "the canvas's menu");
         Point on = d.c.wireAt(GraphEditCheck.wire(d.e, "k.o", "r.width"));
         m = d.c.menu(on);
         need(words(m).equals("Pin to properties, Disconnect, "), "a signal wire's menu: " + words(m) + d.c.hit(on));

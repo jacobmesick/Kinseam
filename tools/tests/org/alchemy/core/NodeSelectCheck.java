@@ -317,6 +317,162 @@ public class NodeSelectCheck {
         need(chosen(d).equals("[]"), "and Ctrl+click on the preview takes it away");
     }
 
+    static String menu(NodeCanvasCheck.Desk d, Point p) {
+        return NodeCanvasCheck.words(d.c.menu(p));
+    }
+
+    static void pick(JPopupMenu m, String item) {
+        NodeCanvasCheck.find(m.getComponents(), item).doClick();
+    }
+
+    static java.awt.datatransfer.Clipboard clip = new java.awt.datatransfer.Clipboard("a check's own");
+
+    static void put(final Object what, final java.awt.datatransfer.DataFlavor as) {
+        clip.setContents(new java.awt.datatransfer.Transferable() {
+
+            public java.awt.datatransfer.DataFlavor[] getTransferDataFlavors() {
+                return new java.awt.datatransfer.DataFlavor[]{as};
+            }
+
+            public boolean isDataFlavorSupported(java.awt.datatransfer.DataFlavor f) {
+                return as.equals(f);
+            }
+
+            public Object getTransferData(java.awt.datatransfer.DataFlavor f) throws java.io.IOException {
+                if (what == null) {
+                    throw new java.io.IOException("gone");
+                }
+                return what;
+            }
+        }, null);
+    }
+
+    static void copying() {
+        java.awt.datatransfer.DataFlavor text = java.awt.datatransfer.DataFlavor.stringFlavor;
+        NodeCanvasCheck.Desk d = desk(BASE), o = desk(TALL);
+        d.c.clipboard = o.c.clipboard = clip;
+        String was = d.text(), there = o.text();
+        // what isn't nodes
+        Point empty = at(d, "k", 60, 130);
+        for (int k = 0; k < 4; k++) {
+            if (k == 1) {
+                put("just some words", text);
+            } else if (k == 2) {
+                put(new BufferedImage(2, 2, 1), java.awt.datatransfer.DataFlavor.imageFlavor);
+            } else if (k == 3) {
+                put(null, text);
+            }
+            d.key(KeyEvent.VK_V, CTRL);
+            need(d.text().equals(was) && !d.e.canUndo() && d.e.said().length() > 10 && menu(d, empty).contains("Paste (off)"), "nothing to paste (" + k + "): " + d.e.said());
+        }
+        d.c.clipboard = new java.awt.datatransfer.Clipboard("busy") {
+
+            @Override
+            public java.awt.datatransfer.Transferable getContents(Object r) {
+                throw new IllegalStateException("cannot open system clipboard");
+            }
+
+            @Override
+            public Object getData(java.awt.datatransfer.DataFlavor f) {
+                throw new IllegalStateException("cannot open system clipboard");
+            }
+
+            @Override
+            public void setContents(java.awt.datatransfer.Transferable t, java.awt.datatransfer.ClipboardOwner w) {
+                throw new IllegalStateException("cannot open system clipboard");
+            }
+
+            @Override
+            public boolean isDataFlavorAvailable(java.awt.datatransfer.DataFlavor f) {
+                throw new IllegalStateException("cannot open system clipboard");
+            }
+        };
+        d.c.choose(Arrays.asList("w", "r"));
+        for (int k : new int[]{KeyEvent.VK_C, KeyEvent.VK_X, KeyEvent.VK_V}) {
+            d.key(k, CTRL);
+            need(d.text().equals(was) && d.e.refused() && d.e.said().contains("clipboard"), "the clipboard is busy: nothing changed: " + d.e.said());
+        }
+        d.c.clipboard = clip;
+
+        // keys
+        d.key(KeyEvent.VK_A, CTRL);
+        need(d.c.chosen().size() == 6, "Ctrl+A selects all");
+        d.c.choose(Arrays.asList("w", "r"));
+        d.key(KeyEvent.VK_C, CTRL);
+        need(d.text().equals(was) && d.e.said().equals("2 nodes copied."), "Ctrl+C copies: " + d.e.said());
+        Point m = at(o, "s", 0, 220);
+        o.mouse(MouseEvent.MOUSE_MOVED, m, 0, 0);
+        o.key(KeyEvent.VK_V, CTRL);
+        need(o.c.chosen().size() == 2 && o.e.graph().nodes.size() == 8 && o.e.said().equals("2 nodes pasted."), "Ctrl+V in another brush: there, and selected: " + o.e.said());
+        AlcGraph.Node n = o.e.graph().node(o.c.chosen().iterator().next());
+        need(o.c.titleAt(n.id).distance(m) < 40, "at the mouse");
+        java.util.Set<String> first = new TreeSet<String>(o.c.chosen());
+        o.key(KeyEvent.VK_V, CTRL);
+        AlcGraph.Node q = o.e.graph().node(o.c.chosen().iterator().next());
+        need(!first.contains(q.id) && (q.x != n.x || q.y != n.y), "pasted again it doesn't cover the first");
+        o.c.undo();
+        o.c.undo();
+        need(o.text().equals(there), "a paste is one undo step");
+        o.mouse(MouseEvent.MOUSE_EXITED, new Point(-5, -5), 0, 0);
+        o.key(KeyEvent.VK_V, CTRL);
+        Point c = o.c.titleAt(o.c.chosen().iterator().next());
+        need(c.x > 300 && c.x < 800 && c.y > 200 && c.y < 500, "with the mouse elsewhere, in the middle of the view");
+        o.c.undo();
+
+        d.key(KeyEvent.VK_X, CTRL);
+        need(d.e.graph().node("w") == null && d.e.graph().node("r") == null && d.e.said().equals("2 nodes cut. Undo brings them back."), "Ctrl+X cuts: " + d.e.said());
+        d.key(KeyEvent.VK_V, CTRL);
+        need(d.e.graph().nodes.size() == 6, "and they paste back");
+        d.c.undo();
+        d.c.undo();
+        need(d.text().equals(was) && !d.e.canUndo(), "one step each");
+        d.c.choose(Arrays.asList("w", "r"));
+        d.key(KeyEvent.VK_D, CTRL);
+        need(d.e.graph().nodes.size() == 8 && d.c.chosen().size() == 2 && !d.c.chosen().contains("w"), "Ctrl+D duplicates, and the new ones are selected");
+        d.c.undo();
+        d.c.setSelected("k");
+        d.key(KeyEvent.VK_D, CTRL);
+        need(d.e.graph().nodes.size() == 7, "one alone too");
+        d.c.undo();
+        d.c.setSelected(null);
+        for (int k : new int[]{KeyEvent.VK_C, KeyEvent.VK_X, KeyEvent.VK_D}) {
+            d.key(k, CTRL);
+            need(d.e.refused() && d.text().equals(was), "none selected: " + d.e.said());
+        }
+
+        // menus
+        d.c.choose(Arrays.asList("w", "r", "l"));
+        String g = menu(d, at(d, "r", 60, 10));
+        need(g.startsWith("3 nodes (off), ") && g.contains("Duplicate, ") && g.contains("Copy, ") && g.contains("Cut, ") && g.contains("Show previews, ") && g.contains("Delete, ") && d.c.chosen().size() == 3, "a group's menu: " + g);
+        pick(d.c.menu(at(d, "r", 60, 10)), "Delete");
+        need(d.e.graph().nodes.size() == 3, "its Delete deletes them all");
+        d.c.undo();
+        d.c.choose(Arrays.asList("w", "r", "l"));
+        String one = menu(d, at(d, "k", 60, 10));
+        need(chosen(d).equals("[k]") && one.contains("Copy, "), "a node outside the group gets its own menu, with Copy: " + one);
+        need(menu(d, at(d, "pen", 60, 10)).contains("Copy (off)"), "the Pen path's Copy is off");
+        d.c.setSelected("k");
+        d.key(KeyEvent.VK_C, CTRL);
+        String none = menu(d, empty);
+        need(none.contains("Select all, ") && none.contains("Paste, "), "the empty canvas has Select all and Paste: " + none);
+        pick(d.c.menu(empty), "Paste");
+        need(d.e.graph().nodes.size() == 7 && d.c.titleAt(d.c.selected()).distance(empty) < 40, "Paste puts it there");
+        pick(d.c.menu(empty), "Select all");
+        need(d.c.chosen().size() == 7, "Select all selects all");
+
+        // read aloud
+        d = desk(BASE);
+        d.c.choose(Arrays.asList("w", "r", "l"));
+        need(d.c.getAccessibleContext().getAccessibleName().equals("3 nodes selected: Wave, Ribbon, Layer"), "read aloud: " + d.c.getAccessibleContext().getAccessibleName());
+        // Up against a preview
+        d = desk(TALL);
+        d.c.choose(Arrays.asList("b", "c"));
+        String t = d.text();
+        d.key(KeyEvent.VK_UP, 0);
+        need(d.text().equals(t), "Up on two that a preview pushed down does nothing");
+        need(d.c.getInputMap(1).size() == 0 && d.c.getInputMap(2).size() == 0, "the canvas takes no keys from the Lab's text fields");
+    }
+
     public static void main(String[] a) throws Exception {
         SwingUtilities.invokeAndWait(new Runnable() {
 
@@ -328,6 +484,7 @@ public class NodeSelectCheck {
                     overPreview();
                     view();
                     gone();
+                    copying();
                 } catch (Throwable t) {
                     t.printStackTrace();
                     fails++;

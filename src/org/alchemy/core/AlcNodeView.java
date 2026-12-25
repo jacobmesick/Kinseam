@@ -360,6 +360,7 @@ final class AlcNodeView extends JPanel {
             pictures.put(id, at);
         }
         m.put("previews", pictures);
+        m.put("selected", new ArrayList<Object>(canvas.chosen()));
         List<Object> t = AlcBrushLabWindow.onScreen(stroke, new Point());
         t.add(stroke.getWidth());
         t.add(stroke.getHeight());
