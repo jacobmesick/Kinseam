@@ -1,0 +1,240 @@
+/*
+ *  This file is part of the Alchemy project - http://al.chemy.org
+ *
+ *  Alchemy is free software: you can redistribute it and/or modify
+ *  it under the terms of the GNU General Public License as published by
+ *  the Free Software Foundation, either version 3 of the License, or
+ *  (at your option) any later version.
+ */
+package org.alchemy.core;
+import java.awt.Color;
+import java.awt.Dimension;
+import java.awt.Graphics;
+import java.awt.Graphics2D;
+import java.awt.RenderingHints;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Set;
+import javax.swing.JPanel;
+
+/**
+ * Kinseam: a stroke of the brush being built, beside the node canvas. It is worked out by the same
+ * code as a stroke on the canvas, but it is never on the canvas or in Undo. Draw on it to try your own.
+ */
+final class AlcNodeStroke extends JPanel {
+
+    static final int WIDE = 640, MAX = 400;
+
+    private AlcGraphParts.Ink ink;
+    private AlcGraph graph;
+    private AlcGraphPins pins = new AlcGraphPins();
+    private AlcGraphRun run;
+    private Set<String> heardAsDrawn;
+    private AlcGraphParts.Music music = new AlcGraphHeard();
+    private List<AlcGraphRun.Piece> shown = new ArrayList<AlcGraphRun.Piece>();
+    private long last;
+    private boolean own, drawing;
+    /** a stroke was drawn, or put back */
+    Runnable onStroke;
+
+    AlcNodeStroke() {
+        setToolTipText("Draw here to try your own stroke. It never goes on the canvas");
+        getAccessibleContext().setAccessibleName("Test stroke");
+        setPreferredSize(new Dimension(320, 200));
+        setMinimumSize(new Dimension(120, 80));
+        MouseAdapter m = new MouseAdapter() {
+
+            @Override
+            public void mousePressed(MouseEvent e) {
+                own = drawing = true;
+                begin();
+                point(e);
+                restart();
+                if (onStroke != null) {
+                    onStroke.run();
+                }
+            }
+
+            @Override
+            public void mouseDragged(MouseEvent e) {
+                if (drawing) {
+                    point(e);
+                }
+            }
+
+            @Override
+            public void mouseReleased(MouseEvent e) {
+                drawing = false;
+            }
+        };
+        addMouseListener(m);
+        addMouseMotionListener(m);
+        sample();
+    }
+
+    /** tests: other music */
+    void hear(AlcGraphParts.Music m) {
+        music = m;
+    }
+
+    boolean isOwn() {
+        return own;
+    }
+
+    AlcGraphRun run() {
+        return run;
+    }
+
+    AlcGraphParts.Ink ink() {
+        return ink;
+    }
+
+    List<AlcGraphRun.Piece> shown() {
+        return shown;
+    }
+
+    /** Try this brush */
+    void brush(AlcGraph g, AlcGraphPins p) {
+        graph = g.copy();
+        pins = p;
+        restart();
+    }
+
+    private void restart() {
+        if (graph == null) {
+            return;
+        }
+        heardAsDrawn = AlcGraphRun.drawnSources(graph);
+        if (!drawing || ink.drawn.isEmpty()) {
+            for (String s : heardAsDrawn) {
+                if (!ink.drawn.containsKey(s)) {
+                    ink.drawn.put(s, pretend());   // this stroke was drawn before the brush listened to it
+                }
+            }
+        }
+        run = new AlcGraphRun(graph, ink, pins);
+        shown = new ArrayList<AlcGraphRun.Piece>();
+    }
+
+    /** beats along the stroke, for a source that wasn't heard while it was drawn */
+    private float[] pretend() {
+        float[] v = new float[MAX];
+        for (int i = 0; i < MAX; i++) {
+            v[i] = (float) Math.exp(-(i % 18) / 6.0);
+        }
+        return v;
+    }
+
+    private void begin() {
+        ink = new AlcGraphParts.Ink();
+        ink.xs = new float[MAX];
+        ink.ys = new float[MAX];
+        ink.ps = new float[MAX];
+        ink.sp = new float[MAX];
+        ink.tilt = new float[MAX];
+        ink.ts = new float[MAX];
+        ink.seed = 5;
+        ink.born = AlcTime.ms();
+        ink.cx = WIDE / 2f;
+        ink.cy = high() / 2f;
+        if (Alchemy.canvas != null) {
+            ink.c1 = Alchemy.canvas.getColor();
+            ink.c2 = Alchemy.canvas.getSecondColor();
+            if (Alchemy.canvas.swatch != null) {
+                ink.strip = new ArrayList<Color>(Alchemy.canvas.swatch);
+            }
+        } else {
+            ink.c1 = Color.WHITE;
+        }
+    }
+
+    private float high() {
+        return getWidth() < 1 ? 400 : WIDE * (float) getHeight() / getWidth();
+    }
+
+    private void point(MouseEvent e) {
+        float k = WIDE / (float) Math.max(1, getWidth());
+        float x = e.getX() * k, y = e.getY() * k;
+        int n = ink.n;
+        if (n >= MAX || n > 0 && Math.hypot(x - ink.xs[n - 1], y - ink.ys[n - 1]) < 5) {
+            return;
+        }
+        put(x, y, 0, AlcTime.ms() - ink.born);
+        // a mouse has no pressure: slow is heavy, fast is light
+        float speed = n == 0 ? 0 : Math.min(1, (float) (Math.hypot(x - ink.xs[n - 1], y - ink.ys[n - 1]) / Math.max(4, ink.ts[n] - ink.ts[n - 1]) / 2));
+        ink.sp[n] = n == 0 ? 0 : ink.sp[n - 1] * 0.7f + speed * 0.3f;
+        ink.ps[n] = Math.min(1, 0.25f + n / 12f) * (1 - 0.6f * ink.sp[n]);
+        if (heardAsDrawn != null) {
+            for (String s : heardAsDrawn) {
+                if (!ink.drawn.containsKey(s)) {
+                    ink.drawn.put(s, new float[MAX]);
+                }
+                ink.drawn.get(s)[n] = AlcLab.isHit(s) ? music.hits(s) : music.now(s);
+            }
+        }
+    }
+
+    private void put(float x, float y, float p, float t) {
+        int n = ink.n;
+        ink.xs[n] = x;
+        ink.ys[n] = y;
+        ink.ps[n] = p;
+        ink.tilt[n] = 0.5f;
+        ink.ts[n] = t;
+        ink.n++;
+    }
+
+    /** The stroke it starts with: a wave, pressed harder in the middle */
+    void sample() {
+        own = drawing = false;
+        begin();
+        ink.cy = 200;
+        for (int k = 0; k <= 90; k++) {
+            float u = k / 90f;
+            put(50 + 540 * u, (float) (200 + Math.sin(u * Math.PI * 1.9 + 0.4) * 88), (float) (0.35 + 0.65 * Math.sin(u * Math.PI)), k * 11);
+            ink.sp[k] = 0.3f + 0.3f * (float) Math.sin(u * 9);
+        }
+        restart();
+        repaint();
+        if (onStroke != null) {
+            onStroke.run();
+        }
+    }
+
+    /** A frame. True if it drew something new */
+    boolean step(long now) {
+        if (run == null) {
+            return false;
+        }
+        run.advance(last == 0 ? 16 : Math.min(200, now - last), music, now, 100);
+        last = now;
+        if (!run.changed()) {
+            return false;
+        }
+        shown = run.layout(now);
+        repaint();
+        return true;
+    }
+
+    @Override
+    protected void paintComponent(Graphics g) {
+        Graphics2D g2 = (Graphics2D) g.create();
+        g2.setColor(Alchemy.canvas != null ? Alchemy.canvas.getBackgroundColor() : Color.BLACK);
+        g2.fillRect(0, 0, getWidth(), getHeight());
+        g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        double k = getWidth() / (double) WIDE;
+        g2.scale(k, k);
+        if (!own) {
+            g2.translate(0, (high() - 400) / 2);   // the sample stays in the middle
+        }
+        for (AlcGraphRun.Piece p : shown) {
+            if (p.path != null && p.colour != null && p.alpha > 0) {
+                g2.setColor(new Color(p.colour.getRed(), p.colour.getGreen(), p.colour.getBlue(), Math.min(255, p.alpha)));
+                g2.fill(p.path);
+            }
+        }
+        g2.dispose();
+    }
+}

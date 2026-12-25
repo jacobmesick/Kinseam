@@ -1,0 +1,1697 @@
+/*
+ *  This file is part of the Alchemy project - http://al.chemy.org
+ *
+ *  Alchemy is free software: you can redistribute it and/or modify
+ *  it under the terms of the GNU General Public License as published by
+ *  the Free Software Foundation, either version 3 of the License, or
+ *  (at your option) any later version.
+ */
+package org.alchemy.core;
+import java.awt.BasicStroke;
+import java.awt.Color;
+import java.awt.Component;
+import java.awt.Cursor;
+import java.awt.Dimension;
+import java.awt.FontMetrics;
+import java.awt.Graphics;
+import java.awt.Graphics2D;
+import java.awt.Point;
+import java.awt.Rectangle;
+import java.awt.RenderingHints;
+import java.awt.event.ActionEvent;
+import java.awt.event.ActionListener;
+import java.awt.event.FocusAdapter;
+import java.awt.event.FocusEvent;
+import java.awt.event.HierarchyEvent;
+import java.awt.event.HierarchyListener;
+import java.awt.event.KeyAdapter;
+import java.awt.event.KeyEvent;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
+import java.awt.event.MouseWheelEvent;
+import java.awt.geom.CubicCurve2D;
+import java.awt.geom.Point2D;
+import java.awt.geom.Rectangle2D;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import javax.accessibility.AccessibleContext;
+import javax.accessibility.AccessibleRole;
+import javax.swing.JButton;
+import javax.swing.JCheckBoxMenuItem;
+import javax.swing.JComponent;
+import javax.swing.JMenu;
+import javax.swing.JMenuItem;
+import javax.swing.JPopupMenu;
+import javax.swing.JTextField;
+import javax.swing.SwingUtilities;
+import javax.swing.Timer;
+
+/**
+ * Kinseam: where a node brush is put together. Draws the nodes and wires and turns the mouse and the
+ * keyboard into edits; every change goes through AlcGraphEdit, which decides whether it may be.
+ */
+final class AlcNodeCanvas extends JComponent {
+
+    static final double SMALLEST = 0.25, LARGEST = 2;
+    /** how a socket stands while a wire is being dragged */
+    static final int PLAIN = 0, FITS = 1, FADED = 2, REFUSED = 3;
+    private static final int NONE = 0, PAN = 1, NODE = 2, WIRE = 3, SLIDE = 4;
+
+    /** What is under the pointer */
+    static final class Hit {
+
+        /** in, out, slider, choice, swatch, second, up, down, title, node, wire or "" */
+        final String what;
+        final AlcNodeBox box;
+        final AlcNodeBox.Row row;
+        final int wire;
+
+        Hit(String what, AlcNodeBox box, AlcNodeBox.Row row, int wire) {
+            this.what = what;
+            this.box = box;
+            this.row = row;
+            this.wire = wire;
+        }
+
+        boolean is(String... any) {
+            return AlcRecipe.indexOf(any, what) >= 0;
+        }
+    }
+
+    private AlcGraphEdit edit;
+    private double zoom = 1, px, py;
+    private boolean fitSoon = true;
+    /** the size the whole brush was last fitted to (null: the artist has moved the view since) */
+    private java.awt.Dimension fitted;
+    /** the nodes as drawn, the last on top; measured again when the brush changes */
+    private final List<AlcNodeBox> boxes = new ArrayList<AlcNodeBox>();
+    private int measured = -1;
+    private String selected;
+    private AlcGraphRun run;
+    private Map<String, String> notes = new HashMap<String, String>();
+    private final Map<String, Float> levels = new HashMap<String, Float>();
+
+    // a drag
+    private int drag = NONE;
+    private Point pressed;
+    private double startX, startY;
+    private AlcNodeBox.Row slideRow;
+    private String slideNode;
+    /** the wire being dragged: from this socket to the pointer */
+    private String pullNode, pullPort;
+    private boolean pullOut, pullOff;
+    private AlcNodes.Kind pullKind;
+    private Point pullTo;
+    private final Map<String, Boolean> takes = new HashMap<String, Boolean>();
+    /** the socket that said no, and the words beside the pointer */
+    private String refused;
+    private String no;
+    private Point noAt;
+    private final Timer hush, still;
+    private int hint = -1;
+    /** a node on its way in from the browser */
+    private String ghost;
+    private Point ghostAt;
+
+    private AlcNodeFinder finder;
+    private JTextField field;
+    private Runnable fieldDone;
+    private final JButton out = button("\u2212", "Zoom out"), in = button("+", "Zoom in"), all = button("Fit", "Show the whole brush (F)");
+
+    /** the selection moved; something was said */
+    Runnable onSelect, onSay;
+
+    AlcNodeCanvas(AlcGraphEdit e) {
+        setLayout(null);
+        setFocusable(true);
+        setFocusTraversalKeysEnabled(false);
+        setOpaque(true);
+        setToolTipText("");
+        hush = new Timer(5000, new ActionListener() {
+
+            public void actionPerformed(ActionEvent ev) {
+                quiet();
+            }
+        });
+        hush.setRepeats(false);
+        // turning the wheel on a slider, or picking colours one after another, is one undo step
+        still = new Timer(600, new ActionListener() {
+
+            public void actionPerformed(ActionEvent ev) {
+                settle();
+            }
+        });
+        still.setRepeats(false);
+        add(out);
+        add(in);
+        add(all);
+        out.addActionListener(new ActionListener() {
+
+            public void actionPerformed(ActionEvent ev) {
+                zoom(0.8, getWidth() / 2, getHeight() / 2);
+            }
+        });
+        in.addActionListener(new ActionListener() {
+
+            public void actionPerformed(ActionEvent ev) {
+                zoom(1.25, getWidth() / 2, getHeight() / 2);
+            }
+        });
+        all.addActionListener(new ActionListener() {
+
+            public void actionPerformed(ActionEvent ev) {
+                fit();
+            }
+        });
+        Mouse m = new Mouse();
+        addMouseListener(m);
+        addMouseMotionListener(m);
+        addMouseWheelListener(m);
+        addKeyListener(new Keys());
+        addFocusListener(new FocusAdapter() {
+
+            @Override
+            public void focusLost(FocusEvent ev) {
+                cancel();
+                repaint();
+            }
+
+            @Override
+            public void focusGained(FocusEvent ev) {
+                repaint();
+            }
+        });
+        addHierarchyListener(new HierarchyListener() {
+
+            public void hierarchyChanged(HierarchyEvent ev) {
+                if (!isShowing()) {
+                    cancel();
+                    settle();
+                    closeField(false);
+                    closeFinder();
+                }
+            }
+        });
+        open(e);
+    }
+
+    private static JButton button(String text, String tip) {
+        JButton b = new JButton(text);
+        b.setToolTipText(tip);
+        b.getAccessibleContext().setAccessibleName(tip);
+        b.setFocusable(false);
+        b.setMargin(new java.awt.Insets(2, 4, 2, 4));
+        return b;
+    }
+
+    /** Show another brush */
+    void open(AlcGraphEdit e) {
+        if (edit != null) {
+            cancel();
+            settle();
+        }
+        closeField(false);
+        closeFinder();
+        edit = e;
+        measured = -1;
+        run = null;
+        levels.clear();
+        notes.clear();
+        fitSoon = true;
+        select(null);
+        doLayout();   // fits it, if there is room yet
+        repaint();
+    }
+
+    AlcGraphEdit edit() {
+        return edit;
+    }
+
+    private AlcGraph g() {
+        return edit.graph();
+    }
+
+    // ---------------------------------------------------------------- places
+
+    private List<AlcNodeBox> boxes() {
+        if (measured != edit.version() || boxes.size() != g().nodes.size()) {
+            measured = edit.version();
+            boxes.clear();
+            for (AlcGraph.Node n : g().nodes) {
+                boxes.add(new AlcNodeBox(g(), n));
+            }
+            if (selected != null && g().node(selected) == null) {
+                select(null);
+            }
+            for (int i = 0; i < boxes.size(); i++) {
+                if (boxes.get(i).n.id.equals(selected)) {
+                    boxes.add(boxes.remove(i));
+                    break;
+                }
+            }
+        }
+        return boxes;
+    }
+
+    AlcNodeBox box(String id) {
+        for (AlcNodeBox b : boxes()) {
+            if (b.n.id.equals(id)) {
+                return b;
+            }
+        }
+        return null;
+    }
+
+    double zoom() {
+        return zoom;
+    }
+
+    private double wx(double x) {
+        return (x - px) / zoom;
+    }
+
+    private double wy(double y) {
+        return (y - py) / zoom;
+    }
+
+    private Point screen(double x, double y) {
+        return new Point((int) Math.round(x * zoom + px), (int) Math.round(y * zoom + py));
+    }
+
+    /** Where a socket is on the screen (null: there is none) */
+    Point socketAt(String id, String port) {
+        Point p = socketAt(id, port, true);
+        return p == null ? socketAt(id, port, false) : p;
+    }
+
+    private Point socketAt(String id, String port, boolean out) {
+        AlcNodeBox b = box(id);
+        AlcNodeBox.Row r = b == null ? null : b.row(port, out);
+        if (r == null) {
+            return null;
+        }
+        Point2D.Double p = b.socket(r);
+        return screen(p.x, p.y);
+    }
+
+    /** Where a setting's control is on the screen (at: 0 its left, 1 its right) */
+    Point controlAt(String id, String key, double at) {
+        AlcNodeBox b = box(id);
+        for (AlcNodeBox.Row r : b.rows) {
+            boolean second = r.second != null && r.second.key.equals(key);
+            if (second || r.setting != null && r.setting.key.equals(key)) {
+                Rectangle2D.Double c = b.control(r, second);
+                return screen(b.n.x + c.x + c.width * at, b.n.y + c.getCenterY());
+            }
+        }
+        return null;
+    }
+
+    Point titleAt(String id) {
+        AlcNodeBox b = box(id);
+        return screen(b.n.x + 20, b.n.y + 12);
+    }
+
+    private CubicCurve2D.Double curve(AlcGraph.Wire w) {
+        AlcNodeBox a = box(w.from), b = box(w.to);
+        AlcNodeBox.Row o = a == null ? null : a.row(w.out, true), i = b == null ? null : b.row(w.in, false);
+        return o == null || i == null ? null : curve(a.socket(o), b.socket(i));
+    }
+
+    private static CubicCurve2D.Double curve(Point2D a, Point2D b) {
+        double h = Math.max(36, Math.abs(b.getX() - a.getX()) * 0.5);
+        return new CubicCurve2D.Double(a.getX(), a.getY(), a.getX() + h, a.getY(), b.getX() - h, b.getY(), b.getX(), b.getY());
+    }
+
+    private static double away(CubicCurve2D.Double c, double x, double y) {
+        double best = 1e9;
+        for (int k = 0; k <= 60; k++) {
+            double t = k / 60.0, u = 1 - t, a = u * u * u, b = 3 * u * u * t, d = 3 * u * t * t, e = t * t * t;
+            best = Math.min(best, Math.hypot(a * c.x1 + b * c.ctrlx1 + d * c.ctrlx2 + e * c.x2 - x, a * c.y1 + b * c.ctrly1 + d * c.ctrly2 + e * c.y2 - y));
+        }
+        return best;
+    }
+
+    /** The nearest wire within so many screen pixels that a node of this type can sit on (null: any wire), or -1 */
+    int wireNear(Point p, String type, double reach) {
+        int best = -1;
+        double d = reach / zoom;
+        for (int i = 0; i < g().wires.size(); i++) {
+            AlcGraph.Wire w = g().wires.get(i);
+            CubicCurve2D.Double c = type != null && edit.onWire(type, w) == null ? null : curve(w);
+            double a = c == null ? 1e9 : away(c, wx(p.x), wy(p.y));
+            if (a < d) {
+                d = a;
+                best = i;
+            }
+        }
+        return best;
+    }
+
+    /** a wire's middle, on the screen */
+    Point wireAt(int wire) {
+        CubicCurve2D.Double c = curve(g().wires.get(wire));
+        return screen((c.x1 + 3 * c.ctrlx1 + 3 * c.ctrlx2 + c.x2) / 8, (c.y1 + 3 * c.ctrly1 + 3 * c.ctrly2 + c.y2) / 8);
+    }
+
+    Hit under(Point p) {
+        double x = wx(p.x), y = wy(p.y), reach = Math.min(16, Math.max(AlcNodeSkin.SOCKET, 8 / zoom));
+        List<AlcNodeBox> l = boxes();
+        for (int i = l.size() - 1; i >= 0; i--) {
+            AlcNodeBox b = l.get(i);
+            AlcNodeBox.Row near = null;
+            double best = reach;
+            for (AlcNodeBox.Row r : b.rows) {
+                if (r.port != null) {
+                    double d = b.socket(r).distance(x, y);
+                    if (d < best) {
+                        best = d;
+                        near = r;
+                    }
+                }
+            }
+            if (near != null) {
+                return new Hit(near.part == AlcNodeBox.Part.OUT ? "out" : "in", b, near, -1);
+            }
+            double ix = x - b.n.x, iy = y - b.n.y;
+            if (ix < 0 || iy < 0 || ix > b.w || iy > b.h) {
+                continue;
+            }
+            if (iy < AlcNodeBox.TITLE) {
+                return new Hit("title", b, null, -1);
+            }
+            for (AlcNodeBox.Row r : b.rows) {
+                if (iy < r.y || iy >= r.y + r.h) {
+                    continue;
+                }
+                if (r.layer >= 0 && b.hand()) {
+                    if (b.arrow(r, false).contains(ix, iy)) {
+                        return new Hit("up", b, r, -1);
+                    } else if (b.arrow(r, true).contains(ix, iy)) {
+                        return new Hit("down", b, r, -1);
+                    }
+                }
+                Rectangle2D.Double c = b.control(r, false);
+                if (r.second != null && b.control(r, true).contains(ix, iy)) {
+                    return new Hit(coloured(b, r) ? "node" : "second", b, r, -1);
+                }
+                boolean slider = r.setting != null && r.setting.colour == null && r.setting.choices == null;
+                if (c != null && (slider ? ix > c.x - 6 : c.contains(ix, iy))) {
+                    boolean colour = r.setting != null && r.setting.colour != null;
+                    return new Hit(slider ? "slider" : !colour ? "choice" : coloured(b, r) ? "node" : "swatch", b, r, -1);
+                }
+                return new Hit("node", b, r, -1);
+            }
+            return new Hit("node", b, null, -1);
+        }
+        int w = wireNear(p, null, 9);
+        return new Hit(w < 0 ? "" : "wire", null, null, w);
+    }
+
+    /** is this swatch replaced by the colour plugged in? */
+    private boolean coloured(AlcNodeBox b, AlcNodeBox.Row r) {
+        AlcGraph.Wire w = g().into(b.n.id, r.port);
+        return w != null && w.broken == null && (r.second == null || kindOf(w) == AlcNodes.Kind.COLOUR);
+    }
+
+    /** What is at a point: "out k.o", "in r.width", "slider r.width", "title r", "wire 3" or "" */
+    String hit(Point p) {
+        Hit h = under(p);
+        return h.box == null ? h.wire < 0 ? "" : "wire " + h.wire : h.what + " " + h.box.n.id + (h.row == null || h.row.port == null || h.what.equals("node") ? "" : "." + h.row.port);
+    }
+
+    void zoom(double by, double x, double y) {
+        double z = Math.max(SMALLEST, Math.min(LARGEST, zoom * by));
+        closeField(true);
+        fitted = null;
+        px = x - (x - px) * z / zoom;
+        py = y - (y - py) * z / zoom;
+        zoom = z;
+        repaint();
+    }
+
+    /** Show the whole brush */
+    void fit() {
+        if (getWidth() < 40 || getHeight() < 40) {
+            fitSoon = true;
+            return;
+        }
+        fitSoon = false;
+        fitted = getSize();
+        closeField(true);
+        Rectangle2D r = null;
+        for (AlcNodeBox b : boxes()) {
+            Rectangle2D n = new Rectangle2D.Double(b.n.x, b.n.y, b.w, b.h);
+            r = r == null ? n : r.createUnion(n);
+        }
+        zoom = Math.max(SMALLEST, Math.min(1.1, Math.min((getWidth() - 44) / r.getWidth(), (getHeight() - 76) / r.getHeight())));
+        px = (getWidth() - r.getWidth() * zoom) / 2 - r.getX() * zoom;
+        py = Math.max(14, (getHeight() - 46 - r.getHeight() * zoom) / 2) - r.getY() * zoom;
+        repaint();
+    }
+
+    @Override
+    public void doLayout() {
+        int h = 28, x = getWidth() - 10, y = getHeight() - 10 - h;
+        for (JButton b : new JButton[]{all, in, out}) {
+            int w = Math.max(32, b.getPreferredSize().width);
+            b.setBounds(x -= w, y, w, h);
+            x -= 6;
+        }
+        if (fitSoon || fitted != null && !fitted.equals(getSize())) {
+            fit();
+        }
+    }
+
+    @Override
+    public Dimension getPreferredSize() {
+        return isPreferredSizeSet() ? super.getPreferredSize() : new Dimension(760, 460);
+    }
+
+    @Override
+    public Dimension getMinimumSize() {
+        return new Dimension(240, 200);
+    }
+
+    // ---------------------------------------------------------------- what the nodes show
+
+    AlcGraphRun run() {
+        return run;
+    }
+
+    /** A stroke of this brush at work: its levels, colours, trimmed and failed nodes */
+    void live(AlcGraphRun r) {
+        boolean other = r != run;
+        run = r;
+        if (other) {
+            repaint();
+            return;
+        }
+        for (AlcNodeBox b : boxes()) {
+            for (AlcNodeBox.Row row : b.rows) {
+                if (row.part == AlcNodeBox.Part.METER) {
+                    float v = level(b.n.id);
+                    Float was = levels.put(b.n.id, v);
+                    if (was == null || Math.abs(was - v) > 0.004f) {
+                        repaintRow(b, row);
+                    }
+                } else if (row.part == AlcNodeBox.Part.STRIP || row.part == AlcNodeBox.Part.LAYER) {
+                    AlcGraphNodes.Op o = r == null ? null : r.op(row.part == AlcNodeBox.Part.STRIP ? b.n.id : g().connected().get(row.layer).from);
+                    if (o != null && o.moves) {
+                        repaintRow(b, row);
+                    }
+                }
+            }
+        }
+    }
+
+    private void repaintRow(AlcNodeBox b, AlcNodeBox.Row r) {
+        Point p = screen(b.n.x, b.n.y + r.y);
+        repaint(p.x, p.y - 1, (int) (b.w * zoom) + 2, (int) (r.h * zoom) + 3);
+    }
+
+    /** What to write under some nodes: their share of the cost, or that they were cut short */
+    void notes(Map<String, String> m) {
+        if (!m.equals(notes)) {
+            notes = new HashMap<String, String>(m);
+            repaint();
+        }
+    }
+
+    String note(String id) {
+        Integer t = run == null ? null : run.trimmed().get(id);
+        String cost = notes.get(id);
+        return t != null ? "trimmed at " + String.format(Locale.ROOT, "%,d", t) : cost;
+    }
+
+    float level(String id) {
+        AlcGraphNodes.Op o = run == null ? null : run.op(id);
+        if (o instanceof AlcGraphNodes.Sig && run.ink.n > 0) {
+            float v = ((AlcGraphNodes.Sig) o).at(run.mid);
+            return Float.isNaN(v) ? 0 : v;
+        }
+        return 0;
+    }
+
+    /** the colours a colour node gives along the stroke */
+    Color[] strip(String id) {
+        AlcGraphNodes.Op o = run == null ? null : run.op(id);
+        if (!(o instanceof AlcGraphNodes.Col) || run.ink.n < 1) {
+            AlcGraph.Node n = g().node(id);
+            return n != null && "colour".equals(n.type) ? new Color[]{g().colour(n, "c")} : new Color[0];
+        }
+        Color[] l = new Color[12];
+        AlcGraphParts.At p = new AlcGraphParts.At();
+        for (int i = 0; i < l.length; i++) {
+            p.u = i / (l.length - 1f);
+            p.ink = Math.round(p.u * (run.ink.n - 1));
+            p.x = run.ink.xs[p.ink];
+            p.y = run.ink.ys[p.ink];
+            p.id = p.k = i;
+            Color c = ((AlcGraphNodes.Col) o).at(p);
+            l[i] = c == null ? AlcNodeSkin.WELL : c;
+        }
+        return l;
+    }
+
+    /** a layer's colour as it is drawn now */
+    Color layerColour(AlcGraph.Wire w) {
+        AlcGraph.Node n = g().node(w.from);
+        AlcGraphNodes.Op o = run == null ? null : run.op(w.from);
+        if (o != null && !o.pieces.isEmpty() && o.pieces.get(0).colour != null) {
+            return o.pieces.get(o.pieces.size() / 2).colour;
+        }
+        return AlcNodes.LAYER.equals(n.type) ? g().colour(n, "c1") : AlcNodeSkin.WELL;
+    }
+
+    AlcNodes.Kind kindOf(AlcGraph.Wire w) {
+        AlcNodes.Type t = AlcNodes.get(g().node(w.from).type);
+        AlcNodes.Socket s = t == null ? null : t.socket(w.out, true);
+        return s == null ? null : s.kind;
+    }
+
+    /** a slider's place: a pin's is wherever the toolbar has it */
+    float value(AlcGraph.Node n, AlcNodes.Setting s) {
+        float v = g().num(n, s.key);
+        return edit.pins() != null && AlcNodes.isPin(n.type) && "v".equals(s.key) ? s.clamp(edit.pins().value(n.id, v)) : v;
+    }
+
+    Color colour(AlcGraph.Node n, AlcNodes.Setting s) {
+        Color c = g().colour(n, s.key);
+        return edit.pins() != null && AlcNodes.CPIN.equals(n.type) && "c".equals(s.key) ? edit.pins().colour(n.id, c) : c;
+    }
+
+    String text(AlcGraph.Node n, AlcNodes.Setting s) {
+        float v = value(n, s);
+        return AlcNodes.isPin(n.type) && "v".equals(s.key) ? Math.round(v * 100) + "%" : AlcRecipe.num(Math.round(v * 100) / 100f);
+    }
+
+    int state(AlcNodeBox b, AlcNodeBox.Row r) {
+        String key = key(b, r);
+        if (key.equals(refused)) {
+            return REFUSED;
+        } else if (drag != WIRE) {
+            return PLAIN;
+        } else if (b.n.id.equals(pullNode) && r.port.equals(pullPort) && pullOut == (r.part == AlcNodeBox.Part.OUT)) {
+            return FITS;
+        }
+        return Boolean.TRUE.equals(takes.get(key)) ? FITS : FADED;
+    }
+
+    private static String key(AlcNodeBox b, AlcNodeBox.Row r) {
+        return (r.part == AlcNodeBox.Part.OUT ? "o " : "i ") + b.n.id + "." + r.port;
+    }
+
+    // ---------------------------------------------------------------- drawing
+
+    @Override
+    protected void paintComponent(Graphics g1) {
+        Graphics2D g2 = (Graphics2D) g1.create();
+        g2.setColor(AlcNodeSkin.WELL);
+        g2.fillRect(0, 0, getWidth(), getHeight());
+        g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+        g2.setRenderingHint(RenderingHints.KEY_FRACTIONALMETRICS, RenderingHints.VALUE_FRACTIONALMETRICS_ON);
+        g2.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
+        java.awt.geom.AffineTransform was = g2.getTransform();
+        g2.translate(px, py);
+        g2.scale(zoom, zoom);
+        Rectangle2D clip = g2.getClipBounds();
+        for (int i = 0; i < g().wires.size(); i++) {
+            AlcGraph.Wire w = g().wires.get(i);
+            CubicCurve2D.Double c = curve(w);
+            if (c != null) {
+                boolean pin = AlcNodes.isPin(g().node(w.from).type) || AlcNodes.isPin(g().node(w.to).type);
+                AlcNodes.Kind k = kindOf(w);
+                g2.setColor(w.broken != null ? AlcTheme.bad() : i == hint ? Color.WHITE : pin ? AlcNodeSkin.PIN : AlcNodeSkin.of(k));
+                float wide = i == hint ? 6f : 2.6f;
+                g2.setStroke(w.broken == null ? new BasicStroke(wide, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND)
+                        : new BasicStroke(wide, BasicStroke.CAP_BUTT, BasicStroke.JOIN_ROUND, 1, new float[]{7, 6}, 0));
+                g2.draw(c);
+            }
+        }
+        for (AlcNodeBox b : boxes()) {
+            if (clip == null || clip.intersects(b.n.x - 12, b.n.y - 4, b.w + 60, b.h + 24)) {
+                b.paint(g2, this, b.n.id.equals(selected));
+            }
+        }
+        if (drag == WIRE && pullTo != null) {
+            AlcNodeBox b = box(pullNode);
+            AlcNodeBox.Row r = b == null ? null : b.row(pullPort, pullOut);
+            if (r != null) {
+                Point2D.Double a = b.socket(r), z = new Point2D.Double(wx(pullTo.x), wy(pullTo.y));
+                g2.setColor(AlcNodeSkin.of(pullKind));
+                g2.setStroke(new BasicStroke(2.6f, BasicStroke.CAP_BUTT, BasicStroke.JOIN_ROUND, 1, new float[]{7, 6}, 0));
+                g2.draw(pullOut ? curve(a, z) : curve(z, a));
+            }
+        }
+        g2.setTransform(was);
+        if (isFocusOwner()) {
+            g2.setColor(AlcTheme.accent());
+            g2.setStroke(new BasicStroke(1f));
+            g2.drawRect(0, 0, getWidth() - 1, getHeight() - 1);
+        }
+        g2.dispose();
+    }
+
+    /** over the nodes and the buttons: why not */
+    @Override
+    protected void paintChildren(Graphics g1) {
+        super.paintChildren(g1);
+        if (ghost != null) {
+            Graphics2D g2 = (Graphics2D) g1.create();
+            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+            AlcNodes.Type t = AlcNodes.get(ghost);
+            FontMetrics m = g2.getFontMetrics(AlcNodeSkin.BOLD);
+            int w = m.stringWidth(t.name) + 24;
+            g2.setColor(AlcNodeSkin.of(t));
+            g2.fillRoundRect(ghostAt.x - w / 2, ghostAt.y - 13, w, 26, 10, 10);
+            g2.setColor(AlcNodeSkin.ON_TITLE);
+            g2.setFont(AlcNodeSkin.BOLD);
+            g2.drawString(t.name, ghostAt.x - w / 2 + 12, ghostAt.y + 4);
+            g2.dispose();
+        }
+        if (no == null) {
+            return;
+        }
+        Graphics2D g2 = (Graphics2D) g1.create();
+        g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+        FontMetrics m = g2.getFontMetrics(AlcNodeSkin.TEXT);
+        List<String> l = wrap(no, m, 240);
+        int w = m.stringWidth("Can't connect");
+        for (String s : l) {
+            w = Math.max(w, m.stringWidth(s));
+        }
+        w += 22;
+        int h = (l.size() + 1) * m.getHeight() + 14;
+        int x = Math.max(6, Math.min(getWidth() - w - 6, noAt.x + 18)), y = Math.max(6, Math.min(getHeight() - h - 6, noAt.y + 18));
+        g2.setColor(new Color(0x4A2019));
+        g2.fillRoundRect(x, y, w, h, 10, 10);
+        g2.setColor(AlcTheme.CINNABAR);
+        g2.drawRoundRect(x, y, w, h, 10, 10);
+        g2.setColor(Color.WHITE);
+        g2.setFont(AlcNodeSkin.BOLD);
+        g2.drawString("Can't connect", x + 11, y + 7 + m.getAscent());
+        g2.setFont(AlcNodeSkin.TEXT);
+        g2.setColor(new Color(0xFFE3DA));
+        for (int i = 0; i < l.size(); i++) {
+            g2.drawString(l.get(i), x + 11, y + 7 + m.getAscent() + (i + 1) * m.getHeight());
+        }
+        g2.dispose();
+    }
+
+    private static List<String> wrap(String s, FontMetrics m, int wide) {
+        List<String> l = new ArrayList<String>();
+        String line = "";
+        for (String w : s.split(" ")) {
+            String t = line.length() == 0 ? w : line + " " + w;
+            if (m.stringWidth(t) > wide && line.length() > 0) {
+                l.add(line);
+                t = w;
+            }
+            line = t;
+        }
+        l.add(line);
+        return l;
+    }
+
+    @Override
+    public String getToolTipText(MouseEvent e) {
+        if (drag != NONE || no != null) {
+            return null;
+        }
+        Hit h = under(e.getPoint());
+        String s = null;
+        if (h.is("wire")) {
+            s = g().wires.get(h.wire).broken;
+        } else if (h.box != null && h.box.t == null) {
+            s = AlcGraph.NEWER + " It is kept as it is";
+        } else if (h.box != null) {
+            String failed = run == null ? null : run.failed(h.box.n.id);
+            AlcNodeBox.Row r = h.row;
+            AlcGraph.Wire w = r == null || r.port == null || r.part == AlcNodeBox.Part.OUT ? null : g().into(h.box.n.id, r.port);
+            if (failed != null) {
+                s = failed;
+            } else if (w != null && w.broken != null) {
+                s = w.broken;
+            } else if (h.is("second")) {
+                s = r.second.tip;
+            } else if (r != null && r.setting != null) {
+                AlcNodes.Setting q = r.setting;
+                s = q.tip + (q.colour == null && q.choices == null ? ". " + AlcRecipe.num(q.min) + " to " + AlcRecipe.num(q.max) + ". Double-click to type" : "");
+            } else if (h.is("in")) {
+                s = "Takes " + r.kind.one();
+            } else if (h.is("out")) {
+                s = "Gives " + r.kind.one();
+            } else if (r != null && r.part == AlcNodeBox.Part.ORDER) {
+                s = "Whether the first layer you connect is at the back or in front, or you arrange them by hand";
+            } else {
+                s = h.box.t.tip;
+            }
+        }
+        return s == null ? null : "<html><div style='width:230px'>" + s.replace("&", "&amp;").replace("<", "&lt;") + "</div></html>";
+    }
+
+    // ---------------------------------------------------------------- saying no
+
+    private void said() {
+        if (onSay != null) {
+            onSay.run();
+        }
+    }
+
+    private void quiet() {
+        hush.stop();
+        if (no != null || refused != null) {
+            no = refused = null;
+            repaint();
+        }
+    }
+
+    private void deny(String why, String socket, Point p, boolean stay) {
+        no = why;
+        refused = socket;
+        noAt = p;
+        hush.stop();
+        if (stay) {
+            hush.restart();
+        }
+        repaint();
+    }
+
+    /** the words beside the pointer, or null */
+    String denied() {
+        return no;
+    }
+
+    // ---------------------------------------------------------------- selecting
+
+    String selected() {
+        return selected;
+    }
+
+    void setSelected(String id) {
+        select(id);
+    }
+
+    private void select(String id) {
+        if (id == null ? selected == null : id.equals(selected)) {
+            return;
+        }
+        String was = getAccessibleContext().getAccessibleName();
+        selected = id;
+        measured = -1;   // the selected node is drawn on top
+        repaint();
+        if (edit != null) {
+            getAccessibleContext().firePropertyChange(AccessibleContext.ACCESSIBLE_NAME_PROPERTY, was, getAccessibleContext().getAccessibleName());
+        }
+        if (onSelect != null) {
+            onSelect.run();
+        }
+    }
+
+    // ---------------------------------------------------------------- dragging
+
+    /** End a run of wheel turns or colour picks: they become one undo step */
+    private void settle() {
+        if (still.isRunning()) {
+            still.stop();
+            edit.end();
+        }
+    }
+
+    private void more() {
+        if (!still.isRunning()) {
+            edit.begin();
+        }
+        still.restart();
+    }
+
+    /** Give up a drag: everything as it was */
+    void cancel() {
+        if (drag != NONE) {
+            boolean undo = drag != PAN;
+            endDrag();
+            if (undo) {
+                edit.cancel();
+            }
+            quiet();
+        }
+    }
+
+    boolean dragging() {
+        return drag != NONE;
+    }
+
+    private void endDrag() {
+        drag = NONE;
+        pullTo = null;
+        takes.clear();
+        setCursor(Cursor.getDefaultCursor());
+        repaint();
+    }
+
+    private void pull(String id, String port, boolean fromOut, Point p) {
+        pullNode = id;
+        pullPort = port;
+        pullOut = fromOut;
+        pullTo = p;
+        AlcNodes.Type t = AlcNodes.get(g().node(id).type);
+        pullKind = t == null ? AlcNodes.Kind.SIGNAL : fromOut ? t.socket(port, true).kind : t.takes(port);
+        drag = WIRE;
+        takes.clear();
+        for (AlcNodeBox b : boxes()) {
+            for (AlcNodeBox.Row r : b.rows) {
+                if (r.port != null) {
+                    takes.put(key(b, r), why(b, r) == null);
+                }
+            }
+        }
+        repaint();
+    }
+
+    /** why the wire being dragged can't go into this socket; null: it can */
+    private String why(AlcNodeBox b, AlcNodeBox.Row r) {
+        boolean o = r.part == AlcNodeBox.Part.OUT;
+        if (o == pullOut) {
+            return b.n.id.equals(pullNode) && r.port.equals(pullPort) ? null : o ? AlcGraphRules.BOTH_OUT : AlcGraphRules.BOTH_IN;
+        }
+        return (pullOut ? AlcGraphRules.connect(g(), pullNode, pullPort, b.n.id, r.port) : AlcGraphRules.connect(g(), b.n.id, r.port, pullNode, pullPort)).why;
+    }
+
+    /** the row a dragged wire would go to: a socket, or the row it belongs to */
+    private Hit target(Point p) {
+        Hit h = under(p);
+        return h.row != null && h.row.port != null ? h : null;
+    }
+
+    private void drop(Point p) {
+        Hit h = target(p);
+        boolean inside = contains(p);
+        String node = pullNode, port = pullPort;
+        boolean fromOut = pullOut, off = pullOff;
+        String why = h == null ? null : why(h.box, h.row);
+        endDrag();
+        if (why != null || !inside) {
+            edit.cancel();
+            if (why != null) {
+                deny(why, key(h.box, h.row), p, true);
+                edit.no(why);
+                said();
+            } else {
+                quiet();
+            }
+            return;
+        }
+        quiet();
+        if (h != null) {
+            if (h.box.n.id.equals(node) && h.row.port.equals(port)) {
+                edit.cancel();
+                return;
+            }
+            boolean ok = fromOut ? edit.connect(node, port, h.box.n.id, h.row.port) : edit.connect(h.box.n.id, h.row.port, node, port);
+            edit.end();
+            if (!ok) {
+                deny(edit.said(), key(h.box, h.row), p, true);
+            }
+            said();
+            return;
+        }
+        edit.end();
+        if (!off && under(p).box == null) {
+            find(p, node, port, fromOut);
+        }
+        said();
+    }
+
+    private void slide(Point p) {
+        AlcNodeBox b = box(slideNode);
+        if (b == null) {
+            return;
+        }
+        Rectangle2D.Double c = b.control(slideRow, false);
+        AlcNodes.Setting s = slideRow.setting;
+        double f = Math.max(0, Math.min(1, (wx(p.x) - b.n.x - c.x) / c.width));
+        put(b.n, s, (float) (s.min + (s.max - s.min) * f));
+    }
+
+    private static float step(AlcNodes.Setting s) {
+        return s.counts ? 1 : s.max - s.min <= 3 ? 0.01f : s.max - s.min < 100 ? 0.5f : 1;
+    }
+
+    private void put(AlcGraph.Node n, AlcNodes.Setting s, float v) {
+        float k = step(s);
+        v = v <= s.min ? s.min : s.clamp(Math.round(v / k) * k);
+        if (v != value(n, s)) {
+            edit.set(n.id, s.key, AlcRecipe.num(v));
+            said();
+        }
+    }
+
+    private final class Mouse extends MouseAdapter {
+
+        @Override
+        public void mousePressed(MouseEvent e) {
+            requestFocusInWindow();
+            if (drag != NONE) {
+                cancel();   // another button during a drag gives it up
+                return;
+            }
+            settle();
+            quiet();
+            closeField(true);
+            closeFinder();
+            Point p = e.getPoint();
+            if (SwingUtilities.isRightMouseButton(e) || e.isPopupTrigger()) {
+                menu(p).show(AlcNodeCanvas.this, p.x, p.y);
+                return;
+            }
+            pressed = p;
+            Hit h = SwingUtilities.isMiddleMouseButton(e) ? new Hit("", null, null, -1) : under(p);
+            if (h.is("out", "in") && h.box.t != null) {
+                AlcGraph.Wire w = h.is("out") ? null : h.row.part == AlcNodeBox.Part.LAYER ? g().connected().get(h.row.layer) : g().into(h.box.n.id, h.row.port);
+                pullOff = w != null && AlcNodes.get(g().node(w.from).type) != null;
+                edit.begin();
+                if (pullOff) {
+                    edit.disconnect(g().wires.indexOf(w));
+                    pull(w.from, w.out, true, p);
+                } else {
+                    pull(h.box.n.id, h.row.port, h.is("out"), p);
+                }
+            } else if (h.is("slider")) {
+                select(h.box.n.id);
+                if (e.getClickCount() == 2) {
+                    type(h.box.n.id, h.row.setting);
+                    return;
+                }
+                slideNode = h.box.n.id;
+                slideRow = h.row;
+                edit.begin();
+                drag = SLIDE;
+                if (b(h).contains(wx(p.x) - h.box.n.x, wy(p.y) - h.box.n.y)) {
+                    slide(p);
+                }
+            } else if (h.is("choice")) {
+                select(h.box.n.id);
+                choices(h.box, h.row).show(AlcNodeCanvas.this, p.x, p.y);
+            } else if (h.is("swatch", "second")) {
+                select(h.box.n.id);
+                pick(h.box.n.id, h.is("second") ? h.row.second : h.row.setting, p);
+            } else if (h.is("up", "down")) {
+                edit.moveLayer(h.row.layer, h.is("up") ? -1 : 1);
+                said();
+            } else if (h.box != null) {
+                select(h.box.n.id);
+                if (e.getClickCount() == 2 && h.is("title") && AlcNodes.isPin(h.box.n.type)) {
+                    rename(h.box.n.id);
+                    return;
+                }
+                startX = h.box.n.x;
+                startY = h.box.n.y;
+                edit.begin();
+                drag = NODE;
+            } else {
+                select(null);
+                if (e.getClickCount() == 2 && SwingUtilities.isLeftMouseButton(e)) {
+                    find(p, null, null, false);
+                    return;
+                }
+                startX = px;
+                startY = py;
+                drag = PAN;
+                setCursor(Cursor.getPredefinedCursor(Cursor.MOVE_CURSOR));
+            }
+        }
+
+        private Rectangle2D.Double b(Hit h) {
+            Rectangle2D.Double c = h.box.control(h.row, false);
+            return new Rectangle2D.Double(c.x - 6, c.y - 3, c.width + 12, c.height + 6);
+        }
+
+        @Override
+        public void mouseDragged(MouseEvent e) {
+            Point p = e.getPoint();
+            if (drag == PAN) {
+                fitted = null;
+                px = startX + p.x - pressed.x;
+                py = startY + p.y - pressed.y;
+                repaint();
+            } else if (drag == NODE && selected != null) {
+                // a node can't be dragged out of sight
+                double x = Math.max(0, Math.min(getWidth(), p.x)), y = Math.max(0, Math.min(getHeight(), p.y));
+                edit.move(selected, (float) (startX + (x - pressed.x) / zoom), (float) (startY + (y - pressed.y) / zoom));
+            } else if (drag == SLIDE) {
+                slide(p);
+            } else if (drag == WIRE) {
+                pullTo = p;
+                Hit h = target(p);
+                String why = h == null ? null : why(h.box, h.row);
+                if (why == null) {
+                    quiet();
+                } else {
+                    deny(why, key(h.box, h.row), p, false);
+                }
+                repaint();
+            }
+        }
+
+        @Override
+        public void mouseReleased(MouseEvent e) {
+            if (drag == WIRE) {
+                drop(e.getPoint());
+            } else if (drag != NONE) {
+                boolean pan = drag == PAN;
+                endDrag();
+                if (!pan) {
+                    edit.end();
+                }
+            }
+        }
+
+        @Override
+        public void mouseMoved(MouseEvent e) {
+            Hit h = under(e.getPoint());
+            setCursor(Cursor.getPredefinedCursor(h.is("in", "out") ? Cursor.CROSSHAIR_CURSOR : h.is("slider", "choice", "swatch", "second", "up", "down") ? Cursor.HAND_CURSOR
+                    : Cursor.DEFAULT_CURSOR));
+        }
+
+        @Override
+        public void mouseWheelMoved(MouseWheelEvent e) {
+            if (drag != NONE && drag != WIRE) {
+                return;
+            }
+            Hit h = under(e.getPoint());
+            // only the selected node's sliders take the wheel, so zooming never changes a brush
+            if (drag == NONE && h.is("slider") && h.box.n.id.equals(selected) && !e.isControlDown()) {
+                AlcNodes.Setting s = h.row.setting;
+                more();
+                float by = Math.max(step(s), Math.round((s.max - s.min) / 100 / step(s)) * step(s));
+                put(h.box.n, s, value(h.box.n, s) - (float) e.getPreciseWheelRotation() * by);
+            } else {
+                zoom(Math.exp(-e.getPreciseWheelRotation() * 0.14), e.getX(), e.getY());
+            }
+        }
+    }
+
+    // ---------------------------------------------------------------- adding
+
+    AlcNodeFinder finder() {
+        return finder;
+    }
+
+    /** Search for a node to add at a point; with a socket, only those that fit it */
+    void find(final Point at, final String id, final String port, final boolean fromOut) {
+        closeFinder();
+        finder = new AlcNodeFinder(id == null ? AlcNodes.all() : edit.fits(id, port, fromOut), new AlcNodeFinder.Pick() {
+
+            public void picked(AlcNodes.Type t) {
+                closeFinder();
+                requestFocusInWindow();
+                if (t == null) {
+                    return;
+                }
+                float x = (float) wx(at.x), y = (float) wy(at.y);
+                AlcGraph.Node n = id == null ? edit.add(t.id, x - AlcNodeBox.WIDTH / 2, y - 12)
+                        : edit.addFrom(t.id, id, port, fromOut, fromOut ? x : x - AlcNodeBox.WIDTH, y - AlcNodeBox.TITLE - 16);
+                if (n != null) {
+                    select(n.id);
+                }
+                said();
+            }
+        });
+        int h = Math.min(AlcNodeFinder.HIGH, Math.max(120, getHeight() - 12));
+        finder.setBounds(Math.max(6, Math.min(getWidth() - AlcNodeFinder.WIDE - 6, at.x)), Math.max(6, Math.min(getHeight() - h - 6, at.y)), AlcNodeFinder.WIDE, h);
+        add(finder, 0);
+        finder.validate();
+        finder.field.requestFocusInWindow();
+        repaint();
+    }
+
+    private void closeFinder() {
+        if (finder != null) {
+            remove(finder);
+            finder = null;
+            repaint();
+        }
+    }
+
+    /** A node being dragged in from the browser: light up the wire it would slot into (null: gone) */
+    void over(String type, Point p) {
+        int w = type == null || !contains(p) ? -1 : wireNear(p, type, 18);
+        ghost = type != null && contains(p) ? type : null;
+        ghostAt = p;
+        hint = w;
+        repaint();
+    }
+
+    /** ...and let go. Null, with said(), if it can't be */
+    AlcGraph.Node dropped(String type, Point p) {
+        settle();
+        int w = wireNear(p, type, 18);
+        over(null, p);
+        float x = (float) wx(p.x) - AlcNodeBox.WIDTH / 2, y = (float) wy(p.y);
+        return added(w >= 0 ? edit.addOnWire(type, w, x, y - 40) : edit.add(type, x, y - 12));
+    }
+
+    /** In the middle, clear of the others */
+    AlcGraph.Node addMiddle(String type) {
+        settle();
+        float[] at = edit.free((float) wx(getWidth() / 2.0) - AlcNodeBox.WIDTH / 2, (float) wy(getHeight() / 2.0) - 40);
+        return added(edit.add(type, at[0], at[1]));
+    }
+
+    private AlcGraph.Node added(AlcGraph.Node n) {
+        if (n != null) {
+            select(n.id);
+            show(n.id);
+        }
+        repaint();
+        said();
+        return n;
+    }
+
+    /** bring a node into sight */
+    private void show(String id) {
+        AlcNodeBox b = box(id);
+        if (getWidth() < 40 || b == null) {
+            return;
+        }
+        Point a = screen(b.n.x, b.n.y), z = screen(b.n.x + b.w, b.n.y + b.h);
+        double dx = a.x < 8 ? 8 - a.x : Math.min(0, getWidth() - 8 - z.x), dy = a.y < 8 ? 8 - a.y : Math.min(0, getHeight() - 8 - z.y);
+        fitted = null;
+        px += dx;
+        py += dy;
+        repaint();
+    }
+
+    // ---------------------------------------------------------------- typing and picking
+
+    JTextField field() {
+        return field;
+    }
+
+    private void openField(String text, Point at, int wide, final Runnable done) {
+        closeField(false);
+        final JTextField f = field = new JTextField(text);
+        fieldDone = done;
+        int h = f.getPreferredSize().height;
+        f.setBounds(Math.max(2, Math.min(getWidth() - wide - 2, at.x)), Math.max(2, Math.min(getHeight() - h - 2, at.y - h / 2)), wide, h);
+        f.addKeyListener(new KeyAdapter() {
+
+            @Override
+            public void keyPressed(KeyEvent e) {
+                if (e.getKeyCode() == KeyEvent.VK_ENTER || e.getKeyCode() == KeyEvent.VK_ESCAPE) {
+                    e.consume();
+                    closeField(e.getKeyCode() == KeyEvent.VK_ENTER);
+                    requestFocusInWindow();
+                }
+            }
+        });
+        f.addFocusListener(new FocusAdapter() {
+
+            @Override
+            public void focusLost(FocusEvent e) {
+                if (!e.isTemporary() && field == f) {
+                    closeField(true);
+                }
+            }
+        });
+        add(f, 0);
+        f.selectAll();
+        f.requestFocusInWindow();
+        repaint();
+    }
+
+    private void closeField(boolean keep) {
+        if (field != null) {
+            Runnable r = fieldDone;
+            JTextField f = field;
+            field = null;
+            if (keep) {
+                typed = f.getText();
+                r.run();
+            }
+            remove(f);
+            repaint();
+        }
+    }
+
+    private String typed;
+
+    /** Type a number into a slider */
+    private void type(final String id, final AlcNodes.Setting s) {
+        settle();
+        final AlcGraph.Node n = g().node(id);
+        final boolean pin = AlcNodes.isPin(n.type) && "v".equals(s.key);
+        Point p = controlAt(id, s.key, 0);
+        openField(pin ? String.valueOf(Math.round(value(n, s) * 100)) : AlcRecipe.num(value(n, s)), p, 74, new Runnable() {
+
+            public void run() {
+                float v = AlcGraph.number(typed.replace("%", "").replace(',', '.'));
+                if (!Float.isNaN(v) && g().node(id) != null) {
+                    v = s.clamp(pin ? v / 100 : v);
+                    if (v != value(g().node(id), s)) {
+                        edit.set(id, s.key, AlcRecipe.num(s.counts ? Math.round(v) : v));
+                    }
+                } else if (typed.trim().length() > 0) {
+                    edit.say("Type a number from " + AlcRecipe.num(s.min) + " to " + AlcRecipe.num(s.max) + ".");
+                }
+                said();
+            }
+        });
+    }
+
+    void rename(final String id) {
+        settle();
+        AlcNodeBox b = box(id);
+        openField(b.n.name.length() > 0 ? b.n.name : b.title, screen(b.n.x + 4, b.n.y + 12), 190, new Runnable() {
+
+            public void run() {
+                AlcGraph.Node n = g().node(id);
+                if (n != null && !(n.name.length() == 0 && typed.trim().equals(g().pinName(n)))) {
+                    edit.rename(id, typed);
+                    said();
+                }
+            }
+        });
+    }
+
+    private JPopupMenu choices(AlcNodeBox b, final AlcNodeBox.Row r) {
+        JPopupMenu m = new JPopupMenu();
+        final String id = b.n.id;
+        if (r.part == AlcNodeBox.Part.ORDER) {
+            for (final String o : AlcGraph.ORDERS) {
+                m.add(tick(AlcNodeBox.order(o), o.equals(g().order), new Runnable() {
+
+                    public void run() {
+                        edit.order(o);
+                    }
+                }));
+            }
+        } else {
+            for (final String o : r.setting.choices) {
+                m.add(tick(AlcNodeBox.cap(o), o.equals(g().choice(b.n, r.setting.key)), new Runnable() {
+
+                    public void run() {
+                        edit.set(id, r.setting.key, o);
+                    }
+                }));
+            }
+        }
+        return m;
+    }
+
+    private void pick(String id, AlcNodes.Setting s, Point p) {
+        pick(id, s, this, p);
+    }
+
+    /** The colour picker, on the canvas or on a swatch elsewhere */
+    void pick(final String id, final AlcNodes.Setting s, Component on, Point p) {
+        final JPopupMenu pop = new JPopupMenu();
+        pop.add(new AlcColorPicker(new java.util.function.Consumer<Color>() {
+
+            public void accept(Color c) {
+                if (c != null) {
+                    picked(id, s.key, c);
+                }
+            }
+        }, new java.util.function.Supplier<Color>() {
+
+            public Color get() {
+                AlcGraph.Node n = g().node(id);
+                return n == null ? Color.WHITE : colour(n, s);
+            }
+        }, new Runnable() {
+
+            public void run() {
+                pop.setVisible(false);
+            }
+        }));
+        pop.show(on, p.x, p.y);
+    }
+
+    /** A colour from the picker (the full selector gives several while it is dragged) */
+    void picked(String id, String key, Color c) {
+        if (g().node(id) != null) {
+            more();
+            edit.set(id, key, AlcGraph.hex(c));
+            said();
+        }
+    }
+
+    // ---------------------------------------------------------------- menus
+
+    private JMenuItem item(String text, String key, String tip, final Runnable r) {
+        return item(new JMenuItem(text), key, tip, r);
+    }
+
+    private JMenuItem tick(String text, boolean on, Runnable r) {
+        return item(new JCheckBoxMenuItem(text, on), null, null, r);
+    }
+
+    private JMenuItem item(JMenuItem i, String key, String tip, final Runnable r) {
+        if (key != null) {
+            i.setAccelerator(javax.swing.KeyStroke.getKeyStroke(key));
+        }
+        i.setToolTipText(tip);
+        i.setEnabled(r != null);
+        if (r != null) {
+            i.addActionListener(new ActionListener() {
+
+                public void actionPerformed(ActionEvent e) {
+                    settle();
+                    r.run();
+                    said();
+                    repaint();
+                }
+            });
+        }
+        return i;
+    }
+
+    /** What right-click gives at a point */
+    JPopupMenu menu(Point p) {
+        Hit h = under(p);
+        if (h.box != null) {
+            select(h.box.n.id);
+            return menu(h.box.n.id, h.is("slider") ? h.row.setting : null);
+        }
+        return h.wire >= 0 ? wireMenu(h.wire, p) : emptyMenu(p);
+    }
+
+    private JPopupMenu emptyMenu(final Point p) {
+        JPopupMenu m = new JPopupMenu();
+        m.add(item("Add node...", null, "Search for a node and put it here", new Runnable() {
+
+            public void run() {
+                find(p, null, null, false);
+            }
+        }));
+        m.add(item("Fit to window", "F", "Show the whole brush", new Runnable() {
+
+            public void run() {
+                fit();
+            }
+        }));
+        return m;
+    }
+
+    private JPopupMenu wireMenu(int wire, final Point p) {
+        JPopupMenu m = new JPopupMenu();
+        final AlcGraph.Wire w = g().wires.get(wire);
+        boolean pinned = AlcNodes.isPin(g().node(w.from).type) || AlcNodes.isPin(g().node(w.to).type);
+        if (!pinned && edit.onWire(AlcNodes.PIN, w) != null) {
+            m.add(item("Pin to properties", null, "Put a slider or a swatch for this in Properties", new Runnable() {
+
+                public void run() {
+                    float[] at = edit.free((float) wx(p.x) - AlcNodeBox.WIDTH / 2, (float) wy(p.y) - 40);
+                    AlcGraph.Node n = edit.addOnWire(AlcNodes.PIN, g().wires.indexOf(w), at[0], at[1]);
+                    if (n != null) {
+                        select(n.id);
+                    }
+                }
+            }));
+        }
+        m.add(item("Disconnect", null, null, new Runnable() {
+
+            public void run() {
+                edit.disconnect(g().wires.indexOf(w));
+            }
+        }));
+        return m;
+    }
+
+    /** A node's menu; on a slider it begins with that slider's default */
+    JPopupMenu menu(final String id, final AlcNodes.Setting s) {
+        JPopupMenu m = new JPopupMenu();
+        final AlcGraph.Node n = g().node(id);
+        AlcNodes.Type t = AlcNodes.get(n.type);
+        final boolean pin = AlcNodes.isPin(n.type);
+        if (s != null) {
+            String def = pin && "v".equals(s.key) ? Math.round(s.def * 100) + "%" : AlcRecipe.num(s.def);
+            m.add(item(s.label + ": back to " + def, null, null, value(n, s) == s.def ? null : new Runnable() {
+
+                public void run() {
+                    edit.set(id, s.key, AlcRecipe.num(s.def));
+                }
+            }));
+            m.addSeparator();
+        }
+        if (t != null && !t.settings.isEmpty()) {
+            JMenu set = new JMenu("Settings");
+            for (final AlcNodes.Setting q : t.settings) {
+                if (q.choices != null) {
+                    JMenu c = new JMenu(q.label);
+                    for (Component o : choices(box(id), box(id).row(q.key, false)).getComponents()) {
+                        c.add(o);
+                    }
+                    set.add(c);
+                } else {
+                    set.add(item(q.label + (q.colour != null ? "..." : ": " + text(n, q) + "..."), null, q.tip, new Runnable() {
+
+                        public void run() {
+                            show(id);
+                            if (q.colour != null) {
+                                Point p = controlAt(id, q.key, 0);
+                                pick(id, q, p == null ? titleAt(id) : p);
+                            } else {
+                                type(id, q);
+                            }
+                        }
+                    }));
+                }
+            }
+            m.add(set);
+        }
+        if (t != null && !t.out.isEmpty()) {
+            m.add(connectMenu(n, t));
+        }
+        JMenu unplug = new JMenu("Disconnect");
+        for (final AlcGraph.Wire w : g().wires) {
+            if (w.to.equals(id) || w.from.equals(id)) {
+                boolean in = w.to.equals(id);
+                AlcNodeBox other = box(in ? w.from : w.to);
+                AlcNodeBox.Row r = (in ? box(id) : other).row(w.in, false);
+                unplug.add(item((in ? r.label + ", from " + other.title : "From " + other.title + (r == null ? "" : ", " + r.label)), null, null, new Runnable() {
+
+                    public void run() {
+                        edit.disconnect(g().wires.indexOf(w));
+                    }
+                }));
+            }
+        }
+        if (unplug.getItemCount() > 0) {
+            m.add(unplug);
+        }
+        if (pin) {
+            m.add(item("Rename...", null, "The name it has in Properties", new Runnable() {
+
+                public void run() {
+                    rename(id);
+                }
+            }));
+            boolean shown = n.pin >= 1;
+            m.add(item("MIDI Learn", null, "Move a knob or fader to give it this pin's slider", shown ? new Runnable() {
+
+                public void run() {
+                    AlcMidiMap.get().learn(midiKey(n), AlcNodeCanvas.this);
+                }
+            } : null));
+        }
+        m.addSeparator();
+        String cannotCopy = t == null ? AlcGraph.NEWER : AlcGraphRules.cannotAdd(g(), n.type), cannotGo = AlcGraphRules.cannotDelete(g(), id);
+        m.add(item("Duplicate", null, cannotCopy, cannotCopy != null ? null : new Runnable() {
+
+            public void run() {
+                AlcGraph.Node c = edit.duplicate(id);
+                if (c != null) {
+                    select(c.id);
+                }
+            }
+        }));
+        m.add(item("Delete", "DELETE", cannotGo, cannotGo != null ? null : new Runnable() {
+
+            public void run() {
+                edit.delete(id);
+            }
+        }));
+        return m;
+    }
+
+    /** what a pin's slider is called where MIDI knobs are kept: the toolbar's pin of the same place */
+    static String midiKey(AlcGraph.Node pin) {
+        return AlcBrushEntries.LAB + "/Pin " + pin.pin;
+    }
+
+    private JMenu connectMenu(final AlcGraph.Node n, AlcNodes.Type t) {
+        JMenu m = new JMenu("Connect to...");
+        for (final AlcNodes.Socket o : t.out) {
+            JMenu into = t.out.size() == 1 ? m : new JMenu(o.label);
+            for (final AlcNodeBox b : boxes()) {
+                JMenu one = new JMenu(b.title);
+                for (final AlcNodeBox.Row r : b.rows) {
+                    if (r.port != null && r.part != AlcNodeBox.Part.OUT && b.t != null && AlcGraphRules.connect(g(), n.id, o.id, b.n.id, r.port).ok) {
+                        one.add(item(r.label, null, null, new Runnable() {
+
+                            public void run() {
+                                edit.connect(n.id, o.id, b.n.id, r.port);
+                            }
+                        }));
+                    }
+                }
+                if (one.getItemCount() > 0) {
+                    into.add(one);
+                }
+            }
+            if (into != m && into.getItemCount() > 0) {
+                m.add(into);
+            }
+        }
+        m.setEnabled(m.getItemCount() > 0);
+        return m;
+    }
+
+    // ---------------------------------------------------------------- keys
+
+    void undo() {
+        cancel();
+        settle();
+        closeField(false);
+        if (!edit.undo()) {
+            edit.say("Nothing to undo.");
+        }
+        said();
+        repaint();
+    }
+
+    void redo() {
+        cancel();
+        settle();
+        closeField(false);
+        if (!edit.redo()) {
+            edit.say("Nothing to redo.");
+        }
+        said();
+        repaint();
+    }
+
+    private final class Keys extends KeyAdapter {
+
+        /** Every key stops here: none may reach Kinseam's own shortcuts */
+        @Override
+        public void keyTyped(KeyEvent e) {
+            e.consume();
+        }
+
+        @Override
+        public void keyPressed(KeyEvent e) {
+            e.consume();
+            int k = e.getKeyCode();
+            boolean ctrl = e.isControlDown() || e.isMetaDown(), shift = e.isShiftDown();
+            if (drag != NONE) {
+                if (k == KeyEvent.VK_ESCAPE) {
+                    cancel();
+                }
+                return;
+            }
+            AlcGraph.Node n = selected == null ? null : g().node(selected);
+            if (ctrl && k == KeyEvent.VK_Z) {
+                if (shift) {
+                    redo();
+                } else {
+                    undo();
+                }
+            } else if (ctrl && k == KeyEvent.VK_Y) {
+                redo();
+            } else if (k == KeyEvent.VK_TAB) {
+                tab(shift ? -1 : 1);
+            } else if (k == KeyEvent.VK_ESCAPE) {
+                select(null);
+                quiet();
+            } else if (k == KeyEvent.VK_CONTEXT_MENU || k == KeyEvent.VK_F10 && shift) {
+                Point p = n == null ? new Point(getWidth() / 2, getHeight() / 2) : titleAt(n.id);
+                (n == null ? emptyMenu(p) : menu(n.id, null)).show(AlcNodeCanvas.this, p.x, p.y + 10);
+            } else if (k == KeyEvent.VK_F && !ctrl) {
+                fit();
+            } else if (n != null && (k == KeyEvent.VK_DELETE || k == KeyEvent.VK_BACK_SPACE)) {
+                settle();
+                edit.delete(n.id);
+                said();
+            } else if (n != null && (k == KeyEvent.VK_LEFT || k == KeyEvent.VK_RIGHT || k == KeyEvent.VK_UP || k == KeyEvent.VK_DOWN)) {
+                int by = shift ? 1 : 10;
+                more();
+                edit.move(n.id, n.x + (k == KeyEvent.VK_LEFT ? -by : k == KeyEvent.VK_RIGHT ? by : 0), n.y + (k == KeyEvent.VK_UP ? -by : k == KeyEvent.VK_DOWN ? by : 0));
+                show(n.id);
+            }
+        }
+
+        private void tab(int by) {
+            List<AlcGraph.Node> l = g().nodes;
+            int at = selected == null ? by > 0 ? -1 : l.size() : l.indexOf(g().node(selected));
+            at += by;
+            if (at < 0 || at >= l.size()) {
+                select(null);
+                if (by > 0) {
+                    transferFocus();
+                } else {
+                    transferFocusBackward();
+                }
+            } else {
+                select(l.get(at).id);
+                show(selected);
+            }
+        }
+    }
+
+    // ---------------------------------------------------------------- read aloud
+
+    private String aloud() {
+        AlcGraph.Node n = selected == null ? null : g().node(selected);
+        if (n == null) {
+            return "Node canvas, " + g().nodes.size() + " nodes";
+        }
+        AlcNodeBox b = new AlcNodeBox(g(), n);
+        StringBuilder s = new StringBuilder(b.title);
+        if (AlcNodes.isPin(n.type)) {
+            s.append(", pinned");
+        }
+        for (AlcNodeBox.Row r : b.rows) {
+            AlcGraph.Wire w = r.port == null || r.part == AlcNodeBox.Part.OUT || r.part == AlcNodeBox.Part.NEXT ? null : g().into(n.id, r.port);
+            if (r.setting == null && w == null) {
+                continue;
+            }
+            s.append(". ").append(r.label);
+            if (r.setting != null && r.second == null) {
+                s.append(' ').append(r.setting.colour != null ? AlcGraph.hex(colour(n, r.setting)) : r.setting.choices != null ? g().choice(n, r.setting.key) : text(n, r.setting));
+            }
+            if (w != null) {
+                s.append(", from ").append(new AlcNodeBox(g(), g().node(w.from)).title);
+            }
+        }
+        return s.toString();
+    }
+
+    @Override
+    public AccessibleContext getAccessibleContext() {
+        if (accessibleContext == null) {
+            accessibleContext = new AccessibleJComponent() {
+
+                @Override
+                public String getAccessibleName() {
+                    return edit == null ? "Node canvas" : aloud();
+                }
+
+                @Override
+                public AccessibleRole getAccessibleRole() {
+                    return AccessibleRole.CANVAS;
+                }
+            };
+        }
+        return accessibleContext;
+    }
+}

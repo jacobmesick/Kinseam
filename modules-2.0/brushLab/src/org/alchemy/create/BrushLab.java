@@ -75,6 +75,11 @@ public class BrushLab extends AlcModule implements AlcConstants {
     /** the toolbar's Variation list and pins (Pin 1..8: the title MIDI, presets and Songs use; the label shows the setting) */
     private AlcSubComboBox variationBox;
     private final AlcSubSlider[] pinSliders = new AlcSubSlider[AlcRecipe.MAX_PINS];
+    /** a node brush's colour pins, one for each place */
+    private final AlcSubSwatch[] pinSwatches = new AlcSubSwatch[AlcRecipe.MAX_PINS];
+    /** the node brush whose pins show now (null: a list brush) */
+    private AlcGraph pinGraph;
+    private AlcGraphPins nodePins;
     private AlcSubToggleButton morePins;
     /** the Dashboard's hint for a brush with no pins */
     private javax.swing.JLabel noPins;
@@ -92,7 +97,7 @@ public class BrushLab extends AlcModule implements AlcConstants {
     private final class Stroke {
 
         final AlcRecipe recipe;
-        final long seed = System.nanoTime(), born = AlcTime.ms();
+        final long seed = AlcRecipes.strokeSeed(), born = AlcTime.ms();
         final Color c1, c2;
         final float hue;
         final List<Color> palette;
@@ -148,6 +153,11 @@ public class BrushLab extends AlcModule implements AlcConstants {
         /** Live wires on music: their decaying value now */
         final Map<AlcRecipe.Wire, Float> env = new IdentityHashMap<AlcRecipe.Wire, Float>();
         final AlcShape[] shapes;
+        /** a node brush at work on this stroke, and the stroke as it reads it (null: a list brush) */
+        final AlcGraphRun run;
+        final AlcGraphParts.Ink ink;
+        /** when its nodes last took in the music and the pen (ms; 0: never) */
+        long stepped;
         int cost;
         /** how long its layout takes (smoothed, ns) and when it was last laid out (ms): see AlcLabPace */
         long layoutNs, laidAt;
@@ -204,7 +214,7 @@ public class BrushLab extends AlcModule implements AlcConstants {
             this.fill = fill;
             c1 = canvas.getColor();
             c2 = canvas.getSecondColor();
-            hue = (float) Math.random();
+            hue = new java.util.Random(seed).nextFloat();
             List<Color> pal = null;
             for (AlcRecipe.Layer l : r.layers) {
                 if (l.colour.startsWith("palette:")) {
@@ -218,7 +228,30 @@ public class BrushLab extends AlcModule implements AlcConstants {
                 stops.add(AlcLab.stops(l.gradient, c1, c2));
             }
             // a fill keeps two sets: the outline's and the fill's
-            shapes = new AlcShape[r.layers.length * slots * (fill == OFF ? 1 : 2)];
+            shapes = new AlcShape[r.graph != null ? Math.max(1, r.graph.layers().size()) * AlcGraphRun.SLOTS
+                    : r.layers.length * slots * (fill == OFF ? 1 : 2)];
+            if (r.graph != null) {
+                ink = new AlcGraphParts.Ink();
+                ink.seed = seed;
+                ink.born = born;
+                ink.c1 = c1;
+                ink.c2 = c2;
+                ink.steps = steps;
+                ink.scale = scale;
+                ink.cx = canvas.getWidth() / 2f;
+                ink.cy = canvas.getHeight() / 2f;
+                if (canvas.swatch != null) {
+                    ink.strip = new ArrayList<Color>(canvas.swatch);
+                }
+                for (String src : AlcGraphRun.drawnSources(r.graph)) {
+                    ink.drawn.put(src, new float[64]);
+                }
+                shareInk();
+                run = new AlcGraphRun(r.graph, ink, AlcGraphPins.of(r.name));
+            } else {
+                ink = null;
+                run = null;
+            }
             if (AlcRecipe.wears(r)) {
                 wear = new AlcWear[shapes.length];
             }
@@ -275,6 +308,16 @@ public class BrushLab extends AlcModule implements AlcConstants {
             }
         }
 
+        /** the nodes read the stroke's own points */
+        private void shareInk() {
+            ink.xs = xs;
+            ink.ys = ys;
+            ink.ps = ps;
+            ink.sp = sp;
+            ink.tilt = tilt;
+            ink.ts = ts;
+        }
+
         /** its shapes, laid out off the Swing thread and waiting to go on the canvas (null: put at once) */
         List<Put> pending;
 
@@ -309,6 +352,12 @@ public class BrushLab extends AlcModule implements AlcConstants {
                 for (Map.Entry<AlcRecipe.Wire, float[]> e : inked.entrySet()) {
                     e.setValue(java.util.Arrays.copyOf(e.getValue(), m));
                 }
+                if (ink != null) {
+                    shareInk();
+                    for (Map.Entry<String, float[]> e : ink.drawn.entrySet()) {
+                        e.setValue(java.util.Arrays.copyOf(e.getValue(), m));
+                    }
+                }
             }
             float t = now - born;
             if (n > 0) {
@@ -327,7 +376,15 @@ public class BrushLab extends AlcModule implements AlcConstants {
                 // a hit random keeps the count it was drawn at (whole numbers stay exact in a float to 16M)
                 e.getValue()[n] = AlcLab.isHit(src) ? AlcLab.hits(src) : AlcLab.music(src, now);
             }
+            if (ink != null) {
+                for (Map.Entry<String, float[]> e : ink.drawn.entrySet()) {
+                    e.getValue()[n] = AlcLab.isHit(e.getKey()) ? heard.hits(e.getKey()) : heard.now(e.getKey());
+                }
+            }
             n++;
+            if (ink != null) {
+                ink.n = n;
+            }
         }
 
         /** A setting's home value (Size already in it for lengths) and its wires, looked up once a stroke */
@@ -532,6 +589,7 @@ public class BrushLab extends AlcModule implements AlcConstants {
                 && !AlcLab.isHit(s);
     }
 
+    private AlcGraphParts.Music heard = new AlcGraphHeard();
     private Stroke drawing;
     private final List<Stroke> live = new ArrayList<Stroke>();
     private final List<Stroke> parked = new ArrayList<Stroke>();
@@ -1175,12 +1233,31 @@ public class BrushLab extends AlcModule implements AlcConstants {
                 subToolBarSection.add(morePins);
             }
             final int n = i;
+            final AlcSubSwatch sw = new AlcSubSwatch("Pin " + (i + 1) + " colour", Color.WHITE);
+            sw.onPick(new Runnable() {
+
+                public void run() {
+                    pickPin(n);
+                }
+            });
+            pinSwatches[i] = sw;
+            sw.putClientProperty(AlcToolBarSubSection.DASHBOARD, Boolean.TRUE);
+            sw.setVisible(false);
+            subToolBarSection.add(sw);
             final AlcSubSlider ps = new AlcSubSlider("Pin " + (i + 1), 0, 100, 0);
             ps.setToolTipText("A setting this brush pinned to the toolbar (pin settings in the Brush Lab: right-click > Pin to the toolbar). "
                     + "It changes the strokes you draw next");
             ps.addChangeListener(new ChangeListener() {
 
                 public void stateChanged(ChangeEvent e) {
+                    if (!syncing && pinGraph != null) {
+                        AlcGraph.Node p = pinGraph.pin(n + 1);
+                        if (p != null) {
+                            nodePins.set(p.id, ps.getValue() / (AlcNodes.PIN.equals(p.type) ? 50f : 100f));
+                            nodePinTip(n);
+                        }
+                        return;
+                    }
                     if (syncing || n >= pinKeys.size()) {
                         return;
                     }
@@ -1198,8 +1275,7 @@ public class BrushLab extends AlcModule implements AlcConstants {
         }
         // the Dashboard of a brush with no pins (shown only in the Properties panel)
         // (a set width so it wraps onto as many lines as it needs, never cut off)
-        noPins = new javax.swing.JLabel("<html><body style='width:140px'>No pins yet. In the Brush Lab, right-click a setting's name "
-                + "&gt; Pin to the toolbar</body></html>");
+        noPins = new javax.swing.JLabel(NO_PINS);
         noPins.setFont(FONT_SMALL);
         noPins.setForeground(AlcTheme.textDim());
         noPins.putClientProperty(AlcToolBarSubSection.DASHBOARD, Boolean.TRUE);
@@ -1280,8 +1356,62 @@ public class BrushLab extends AlcModule implements AlcConstants {
         syncToolbar();
     }
 
+    private static final String NO_PINS = "<html><body style='width:140px'>No pins yet. In the Brush Lab, right-click a setting's name &gt; Pin to the toolbar</body></html>";
+    private static final String NO_NODE_PINS = "<html><body style='width:140px'>No pins yet. In the Brush Lab, put a Pin node on a wire</body></html>";
+
+    /** a colour pin with something plugged in: its slider says how much the swatch takes over */
+    private boolean takesOver(AlcGraph.Node p) {
+        return AlcNodes.CPIN.equals(p.type) && pinGraph.into(p.id, "a") != null;
+    }
+
+    /** the swatch in place n (0 the first) was picked */
+    private void pickPin(int n) {
+        AlcGraph.Node p = syncing || pinGraph == null ? null : pinGraph.pin(n + 1);
+        if (p != null) {
+            nodePins.setColour(p.id, pinSwatches[n].getColour());
+            if (takesOver(p) && pinSliders[n].getValue() == 0) {
+                pinSliders[n].setValue(100);   // a colour was picked: show it
+            }
+        }
+    }
+
+    private void nodePinTip(int i) {
+        AlcGraph.Node p = pinGraph.pin(i + 1);
+        String who = "all".equals(pinGraph.choice(p, "affects")) ? "It moves every stroke of this brush" : "It changes the strokes you draw next";
+        String name = pinGraph.pinName(p);
+        pinSwatches[i].setToolTipText(name + ". " + who);
+        pinSliders[i].setToolTipText(AlcNodes.PIN.equals(p.type) ? name + ": " + pinSliders[i].getValue() * 2 + "% (the middle, 100%, is straight through). " + who
+                : "How much of the " + name + " swatch takes over from the brush's own colour: " + pinSliders[i].getValue() + "%. " + who);
+    }
+
+    /** the toolbar's pins for a node brush: each in its own place, 1 to 8 */
+    private void syncNodePins(AlcRecipe r) {
+        pinGraph = r.graph;
+        pinKeys = new ArrayList<String>();
+        pinLive.clear();
+        AlcGraphPins pins = nodePins = AlcGraphPins.of(r.name);
+        for (int i = 0; i < pinSliders.length; i++) {
+            AlcGraph.Node p = pinGraph.pin(i + 1);
+            if (p == null) {
+                pinSliders[i].setLabel("Pin " + (i + 1));
+                continue;
+            }
+            boolean signal = AlcNodes.PIN.equals(p.type);
+            pinSliders[i].setLabel(signal ? pinGraph.pinName(p) : "Take over");
+            pinSliders[i].setValue(Math.max(0, Math.min(100, Math.round(pins.value(p.id, pinGraph.num(p, "v")) * (signal ? 50 : 100)))));
+            if (!signal) {
+                pinSwatches[i].setLabel(pinGraph.pinName(p));
+                pinSwatches[i].show(pins.colour(p.id, pinGraph.colour(p, "c")));
+            }
+            nodePinTip(i);
+        }
+    }
+
     /** A new stroke's recipe with the pins moved by hand */
     private AlcRecipe withPins(AlcRecipe r) {
+        if (r == null || r.graph != null) {
+            return r;   // a node brush's strokes read its pins themselves
+        }
         for (Map.Entry<String, Float> e : pinLive.entrySet()) {
             if (r.isSetting(e.getKey())) {
                 r.set(e.getKey(), e.getValue());
@@ -1339,9 +1469,21 @@ public class BrushLab extends AlcModule implements AlcConstants {
     private void showPins() {
         int n = pinKeys.size();
         boolean panel = subToolBarSection.isInPanel();
-        for (int i = 0; i < pinSliders.length; i++) {
-            pinSliders[i].setVisible(i < n && (i < 4 || panel || morePins.isSelected()));
+        if (pinGraph != null) {
+            n = 0;
+            for (int i = 0; i < pinSliders.length; i++) {
+                AlcGraph.Node p = pinGraph.pin(i + 1);
+                boolean on = p != null && (n++ < 4 || panel || morePins.isSelected()), colour = p != null && AlcNodes.CPIN.equals(p.type);
+                pinSwatches[i].setVisible(on && colour);
+                pinSliders[i].setVisible(on && (!colour || takesOver(p)));
+            }
+        } else {
+            for (int i = 0; i < pinSliders.length; i++) {
+                pinSwatches[i].setVisible(false);
+                pinSliders[i].setVisible(i < n && (i < 4 || panel || morePins.isSelected()));
+            }
         }
+        noPins.setText(pinGraph != null ? NO_NODE_PINS : NO_PINS);
         morePins.setVisible(n > 4 && !panel);
         noPins.setVisible(n == 0 && panel);
         subToolBarSection.refit();
@@ -1377,6 +1519,12 @@ public class BrushLab extends AlcModule implements AlcConstants {
             }
             box.setSelectedItem(v.length() == 0 ? "Base" : v);
             variationBox.setVisible(!names.isEmpty());
+            if (r.graph == null && pinGraph != null) {
+                pinGraph = null;
+                for (AlcSubSlider p : pinSliders) {
+                    p.setToolTipText("A setting this brush pinned to the toolbar (pin settings in the Brush Lab: right-click > Pin to the toolbar)");
+                }
+            }
             if (fresh || !pinKeys.equals(r.pins)) {
                 pinLive.keySet().retainAll(fresh ? java.util.Collections.<String>emptySet() : r.pins);
             }
@@ -1391,6 +1539,9 @@ public class BrushLab extends AlcModule implements AlcConstants {
                 } else {
                     pinSliders[i].setLabel("Pin " + (i + 1));
                 }
+            }
+            if (r.graph != null) {
+                syncNodePins(r);
             }
             if (fresh) {
                 // the brush's toolbar values go on; a value the last brush or variation set and this one
@@ -1450,11 +1601,19 @@ public class BrushLab extends AlcModule implements AlcConstants {
             return;
         }
         AlcRecipe r = withPins(AlcRecipes.forDrawing());
+        boolean nodes = r != null && r.graph != null;
         String f = r == null ? "" : r.fill;
-        if (f.equals(shownFill)) {
+        if ((nodes ? "nodes" : f).equals(shownFill)) {
             return;
         }
-        shownFill = f;
+        shownFill = nodes ? "nodes" : f;
+        syncFillSliders(nodes);
+        if (nodes) {
+            fillBox.setEnabled(false);
+            fillBox.getComboBox().setEnabled(false);
+            fillBox.setToolTipText(NODES_FILL);
+            return;
+        }
         syncingFill = true;
         try {
             int own = f.length() > 0 ? Math.max(0, AlcRecipe.indexOf(AlcRecipe.FILLS, f)) : -1;
@@ -1465,6 +1624,26 @@ public class BrushLab extends AlcModule implements AlcConstants {
                     + "or set it to (toolbar) there to choose here. " + FILL_TIP : FILL_TIP);
         } finally {
             syncingFill = false;
+        }
+    }
+
+    private static final String NODES_FILL = "Node brushes fill with the Shape and Points in an area nodes";
+    /** the fill settings' own tips, while a node brush has them switched off */
+    private final Map<javax.swing.JComponent, String> fillTips = new HashMap<javax.swing.JComponent, String>();
+
+    /** Fill angle, Rows, Gap and Outline are for list brushes: greyed out for one made of nodes */
+    private void syncFillSliders(boolean nodes) {
+        for (javax.swing.JComponent c : new javax.swing.JComponent[]{angleSlider, rowsSlider, gapSlider, outlineButton}) {
+            if (c == null || nodes == fillTips.containsKey(c)) {
+                continue;
+            }
+            c.setEnabled(!nodes);
+            if (nodes) {
+                fillTips.put(c, c.getToolTipText());
+                c.setToolTipText(NODES_FILL);
+            } else {
+                c.setToolTipText(fillTips.remove(c));
+            }
         }
     }
 
@@ -1497,7 +1676,7 @@ public class BrushLab extends AlcModule implements AlcConstants {
         if (r == null) {
             return;
         }
-        int fill = r.fill.length() > 0 ? Math.max(0, AlcRecipe.indexOf(AlcRecipe.FILLS, r.fill)) : fillMode;
+        int fill = r.graph != null ? OFF : r.fill.length() > 0 ? Math.max(0, AlcRecipe.indexOf(AlcRecipe.FILLS, r.fill)) : fillMode;
         Area tapped = null;
         if (fill == TAP) {
             tapped = tapRegion(e.getX(), e.getY());
@@ -2341,6 +2520,9 @@ public class BrushLab extends AlcModule implements AlcConstants {
 
     /** Whether something a stroke shows changed since it was last laid out: a Live wire moved, or a hit came */
     private boolean changed(Stroke s, long now) {
+        if (s.run != null) {
+            return s.run.changed();
+        }
         float[] was = s.shown;
         if (was == null) {
             return true;
@@ -2446,6 +2628,10 @@ public class BrushLab extends AlcModule implements AlcConstants {
                 continue;
             }
             boolean moves = false;
+            if (s.run != null) {
+                step(s, now);
+                moves = s.run.lives() || s.run.changed();   // (a pin or Reaction moves the ones that rest)
+            }
             for (AlcRecipe.Wire w : s.recipe.wires) {
                 if (w.live && !AlcLab.isPen(w.source)) {
                     moves |= !fluidOnly(w.target);
@@ -2648,7 +2834,63 @@ public class BrushLab extends AlcModule implements AlcConstants {
         }
     }
 
+    /** a node brush's frame: its nodes take in the music, the pen and the pins */
+    private void step(Stroke s, long now) {
+        s.run.advance(s.stepped == 0 ? 0 : now - s.stepped, heard, now, reaction);
+        s.stepped = now;
+    }
+
+    /** A node brush's shapes: each layer's pieces in its own places. A shape that stayed the same is left alone */
+    private void layoutGraph(Stroke s, long now) {
+        if (s.pending == null) {
+            step(s, now);   // under the pen (side by side with others, animate has done it)
+        }
+        int[] used = new int[s.shapes.length / AlcGraphRun.SLOTS];
+        boolean any = s.first() != null;
+        for (AlcGraphRun.Piece p : s.run.layout(now)) {
+            if (p.layer >= used.length || used[p.layer] >= AlcGraphRun.SLOTS) {
+                continue;
+            }
+            int idx = p.layer * AlcGraphRun.SLOTS + used[p.layer]++;
+            AlcShape a = s.shapes[idx];
+            any = true;
+            if (a == null || a.getPath() != p.path || a.getAlpha() != p.alpha || !p.colour.equals(a.getColor())) {
+                put(s, idx, p.path, p.colour, p.alpha, null, NO_GRAIN);
+            }
+        }
+        for (int i = 0; i < s.shapes.length; i++) {
+            AlcShape a = s.shapes[i];
+            if (a != null && i % AlcGraphRun.SLOTS >= used[i / AlcGraphRun.SLOTS] && a.getPath().getCurrentPoint() != null) {
+                put(s, i, null, null, 0, null, NO_GRAIN);
+            }
+        }
+        if (!any) {
+            // nothing to show yet: an empty shape keeps the stroke on the canvas until the music brings it out
+            put(s, 0, new GeneralPath(), s.c1, 255, null, NO_GRAIN);
+        }
+        s.cost = Math.max(1, s.run.cost());
+    }
+
+    /** A node brush's shape that wasn't there before goes in its own layer's place, whichever shapes came first */
+    private void place(Stroke s, int idx, AlcShape a) {
+        for (int i = idx + 1; i < s.shapes.length; i++) {
+            if (s.shapes[i] != null && canvas.addBeside(s.shapes[i], a, false)) {
+                return;
+            }
+        }
+        for (int i = idx - 1; i >= 0; i--) {
+            if (s.shapes[i] != null && canvas.addBeside(s.shapes[i], a, true)) {
+                return;
+            }
+        }
+        canvas.createShapes.add(a);
+    }
+
     private void layoutTimed(Stroke s, long now) {
+        if (s.run != null) {
+            layoutGraph(s, now);
+            return;
+        }
         int cost = 0;
         if (s.region == null || (s.fill == LOOP && s.edge)) {
             cost += layoutStroke(s, now);
@@ -4278,7 +4520,11 @@ public class BrushLab extends AlcModule implements AlcConstants {
             }
             s.shapes[idx] = new AlcShape(g, p.c, p.alpha, STYLE_FILL, 1);
             s.shapes[idx].setBlend(s.blend);
-            canvas.createShapes.add(s.shapes[idx]);
+            if (s.run != null) {
+                place(s, idx, s.shapes[idx]);
+            } else {
+                canvas.createShapes.add(s.shapes[idx]);
+            }
         } else {
             s.shapes[idx].setPath(g == null ? new GeneralPath() : g);
             if (g != null) {

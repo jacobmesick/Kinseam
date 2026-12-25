@@ -87,8 +87,10 @@ final class AlcCostProbe {
         String blendName = "";
         final List<Part> causes = new ArrayList<Part>();
 
-        /** Flow: the stroke's own flow work a frame while it flows, ms (on top of drawing it) */
+        /** Flow: the stroke's own flow work a frame while it flows, ms (on top of drawing it); a node brush: working its nodes out */
         float flowMs;
+        /** a node brush: each node's share of the cost, 0..1 */
+        final Map<String, Float> nodes = new java.util.LinkedHashMap<String, Float>();
 
         float msPerStroke() {
             return units * AlcCost.msPerUnit() + flowMs;
@@ -633,10 +635,35 @@ final class AlcCostProbe {
         }
     }
 
+    /** A brush made of nodes: the dearest nodes, and what keeps it moving */
+    private static Result combineNodes(AlcRecipe r, Result all) {
+        List<Part> blend = new ArrayList<Part>();
+        for (Part p : all.causes) {
+            if (p.share >= 1 && all.leavesCard) {
+                blend.add(p);
+            }
+        }
+        AlcGraphCost.Cost c = AlcGraphCost.measure(r.graph, AlcGraphPins.of(r.name), all.units * AlcCost.msPerUnit());
+        all.causes.clear();
+        if (!blend.isEmpty()) {
+            all.causes.add(blend.get(0));
+        }
+        all.causes.addAll(AlcGraphCost.causes(r.graph, c));
+        all.nodes.putAll(c.shares);
+        if (c.lives) {
+            all.settle = Float.POSITIVE_INFINITY;
+            all.flowMs = c.ms;
+        }
+        return all;
+    }
+
     static Result combine(AlcRecipe r, Map<String, Result> got, List<Integer> layers) {
         Result all = got.get("all");
         if (!all.measured) {
             return all;
+        }
+        if (r.graph != null) {
+            return combineNodes(r, all);
         }
         List<Part> moving = new ArrayList<Part>();
         for (Part p : all.causes) {

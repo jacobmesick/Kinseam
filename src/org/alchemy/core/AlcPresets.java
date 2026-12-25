@@ -234,6 +234,10 @@ public final class AlcPresets {
                 node.put("c:" + box.getTitle(), String.valueOf(box.getComboBox().getSelectedItem()));
                 continue;
             }
+            if (c instanceof AlcSubSwatch) {
+                node.put("w:" + ((AlcSubSwatch) c).getTitle(), AlcGraph.hex(((AlcSubSwatch) c).getColour()));
+                continue;
+            }
             String n = AlcMidiMap.name(c);
             if (n == null) {
                 continue;
@@ -269,6 +273,13 @@ public final class AlcPresets {
                 String v = node.get("c:" + ((AlcSubComboBox) c).getTitle(), null);
                 if (v != null) {
                     AlcSongs.applyListValue(((AlcSubComboBox) c).getComboBox(), "@" + v);
+                }
+                continue;
+            }
+            if (c instanceof AlcSubSwatch) {
+                String v = node.get("w:" + ((AlcSubSwatch) c).getTitle(), "");
+                if (v.matches("#[0-9a-fA-F]{6}") && c.isVisible()) {
+                    ((AlcSubSwatch) c).pick(java.awt.Color.decode(v));
                 }
                 continue;
             }

@@ -1,0 +1,467 @@
+/*
+ *  This file is part of the Alchemy project - http://al.chemy.org
+ *
+ *  Alchemy is free software: you can redistribute it and/or modify
+ *  it under the terms of the GNU General Public License as published by
+ *  the Free Software Foundation, either version 3 of the License, or
+ *  (at your option) any later version.
+ */
+package org.alchemy.core;
+
+import java.awt.Color;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+
+/**
+ * Kinseam: a brush made of nodes. The nodes, the wires between them (in the order they were
+ * connected) and the order of the layers. Saved as text, one thing a line. Reading never fails:
+ * what this version doesn't understand is kept and written back, and there is always a Pen path
+ * and a Brush.
+ */
+public final class AlcGraph {
+
+    public static final int MAX_NODES = 200, MAX_LAYERS = 16;
+    static final String NEWER = "This node comes from a newer Kinseam.";
+
+    public static final class Node {
+
+        public final String id, type;
+        public float x, y;
+        /** a pin's name ("": named after what it feeds) and its place, 1 to 8 (0: not a pin, or no place left) */
+        public String name = "";
+        public int pin;
+        /** settings that aren't at their default, as written */
+        final Map<String, String> set = new LinkedHashMap<String, String>();
+        /** a type this version doesn't have: kept, drawn grey, does nothing */
+        final boolean unknown;
+
+        Node(String id, String type, float x, float y) {
+            this.id = id;
+            this.type = type;
+            this.x = x;
+            this.y = y;
+            unknown = AlcNodes.get(type) == null;
+        }
+
+        Node copy(String as) {
+            Node n = new Node(as, type, x, y);
+            n.name = name;
+            n.pin = pin;
+            n.set.putAll(set);
+            return n;
+        }
+    }
+
+    public static final class Wire {
+
+        public final String from, out, to, in;
+        /** why it isn't used (null: it is) */
+        public String broken;
+
+        Wire(String from, String out, String to, String in) {
+            this.from = from;
+            this.out = out;
+            this.to = to;
+            this.in = in;
+        }
+
+        boolean goesTo(String node, String port) {
+            return to.equals(node) && in.equals(port);
+        }
+    }
+
+    public final List<Node> nodes = new ArrayList<Node>();
+    public final List<Wire> wires = new ArrayList<Wire>();
+    /** the layers: back (first connected at the back), front (in front) or hand (as arranged) */
+    public String order = "back";
+    static final String[] ORDERS = {"back", "front", "hand"};
+    /** lines not understood, written back as they were */
+    final List<String> kept = new ArrayList<String>();
+
+    public Node node(String id) {
+        for (Node n : nodes) {
+            if (n.id.equals(id)) {
+                return n;
+            }
+        }
+        return null;
+    }
+
+    public boolean has(String type) {
+        return count(type) > 0;
+    }
+
+    int count(String type) {
+        int k = 0;
+        for (Node n : nodes) {
+            k += n.type.equals(type) ? 1 : 0;
+        }
+        return k;
+    }
+
+    /** The end node */
+    public Node brush() {
+        for (Node n : nodes) {
+            if (n.type.equals(AlcNodes.BRUSH)) {
+                return n;
+            }
+        }
+        return null;
+    }
+
+    /** The wire into a socket or setting, or null */
+    public Wire into(String id, String port) {
+        for (Wire w : wires) {
+            if (w.goesTo(id, port)) {
+                return w;
+            }
+        }
+        return null;
+    }
+
+    /** The wires into the Brush, the back layer first */
+    public List<Wire> layers() {
+        List<Wire> l = connected();
+        if ("front".equals(order)) {
+            Collections.reverse(l);
+        }
+        return l;
+    }
+
+    /** The wires into the Brush, in the order connected (or arranged): layer 1, 2, 3... */
+    List<Wire> connected() {
+        List<Wire> l = new ArrayList<Wire>();
+        Node b = brush();
+        for (Wire w : wires) {
+            if (b != null && w.to.equals(b.id)) {
+                l.add(w);
+            }
+        }
+        return l;
+    }
+
+    // ---------------------------------------------------------------- settings
+
+    public float num(Node n, String key) {
+        AlcNodes.Setting s = AlcNodes.get(n.type).setting(key);
+        String v = n.set.get(key);
+        return v == null ? s.def : s.clamp(number(v));
+    }
+
+    public String choice(Node n, String key) {
+        AlcNodes.Setting s = AlcNodes.get(n.type).setting(key);
+        String v = n.set.get(key);
+        return v == null ? s.choices[s.first] : v;
+    }
+
+    public Color colour(Node n, String key) {
+        AlcNodes.Setting s = AlcNodes.get(n.type).setting(key);
+        String v = n.set.get(key);
+        return v == null ? s.colour : new Color(Integer.parseInt(v.substring(1), 16));
+    }
+
+    /** Set a setting from text; false (and nothing changes) if it isn't one or the value makes no sense */
+    boolean put(Node n, String key, String value) {
+        AlcNodes.Type t = AlcNodes.get(n.type);
+        AlcNodes.Setting s = t == null ? null : t.setting(key);
+        if (s == null || value == null) {
+            return false;
+        }
+        value = value.trim();
+        String def;
+        if (s.colour != null) {
+            if (!value.matches("#[0-9a-fA-F]{6}")) {
+                return false;
+            }
+            value = value.toLowerCase(Locale.ROOT);
+            def = hex(s.colour);
+        } else if (s.choices != null) {
+            if (AlcRecipe.indexOf(s.choices, value) < 0) {
+                return false;
+            }
+            def = s.choices[s.first];
+        } else {
+            value = AlcRecipe.num(s.clamp(number(value)));
+            def = AlcRecipe.num(s.def);
+        }
+        if (value.equals(def)) {
+            n.set.remove(key);
+        } else {
+            n.set.put(key, value);
+        }
+        return true;
+    }
+
+    static float number(String v) {
+        try {
+            return Float.parseFloat(v.trim());
+        } catch (NumberFormatException ex) {
+            return Float.NaN;
+        }
+    }
+
+    static String hex(Color c) {
+        return String.format(Locale.ROOT, "#%06x", c.getRGB() & 0xffffff);
+    }
+
+    /** A name on one line, without control characters */
+    static String clean(String name) {
+        String s = name == null ? "" : name.replaceAll("\\p{Cntrl}", " ").trim();
+        return s.length() > 40 ? s.substring(0, 40).trim() : s;
+    }
+
+    /** The lowest pin place not taken, or 0 when all are */
+    int freePin() {
+        for (int k = 1; k <= AlcRecipe.MAX_PINS; k++) {
+            if (pin(k) == null) {
+                return k;
+            }
+        }
+        return 0;
+    }
+
+    /** The pin node at place 1 to 8, or null */
+    public Node pin(int place) {
+        for (Node n : nodes) {
+            if (n.pin == place && AlcNodes.isPin(n.type)) {
+                return n;
+            }
+        }
+        return null;
+    }
+
+    /** What a pin is called: its own name, or the setting or node it feeds */
+    public String pinName(Node p) {
+        if (p.name.length() > 0) {
+            return p.name;
+        }
+        for (Wire w : wires) {
+            Node to = w.from.equals(p.id) ? node(w.to) : null;
+            AlcNodes.Type t = to == null ? null : AlcNodes.get(to.type);
+            if (t != null) {
+                AlcNodes.Setting s = t.setting(w.in);
+                AlcNodes.Socket k = t.socket(w.in, false);
+                return AlcNodes.isPin(to.type) ? pinName(to) : t.name + (s != null ? " " + s.label.toLowerCase(Locale.ROOT)
+                        : k != null && t.in.size() > 1 ? " " + k.label.toLowerCase(Locale.ROOT) : "");
+            }
+        }
+        return "Pin " + p.pin;
+    }
+
+    /** An id no node has yet */
+    public String freshId(String type) {
+        String base = type.replaceAll("[^A-Za-z0-9]", "");
+        for (int k = 1;; k++) {
+            if (node(base + k) == null) {
+                return base + k;
+            }
+        }
+    }
+
+    public AlcGraph copy() {
+        AlcGraph g = new AlcGraph();
+        g.order = order;
+        for (Node n : nodes) {
+            g.nodes.add(n.copy(n.id));
+        }
+        for (Wire w : wires) {
+            Wire c = new Wire(w.from, w.out, w.to, w.in);
+            c.broken = w.broken;
+            g.wires.add(c);
+        }
+        g.kept.addAll(kept);
+        return g;
+    }
+
+    /** What is wrong with it, a line each: broken wires, nodes this version doesn't have, lines it couldn't read */
+    public List<String> problems() {
+        List<String> l = new ArrayList<String>();
+        for (Node n : nodes) {
+            if (n.unknown) {
+                l.add(n.id + ": there is no node called " + n.type + " in this Kinseam. It is kept, and draws nothing.");
+            }
+        }
+        for (Wire w : wires) {
+            if (w.broken != null) {
+                l.add(w.from + "." + w.out + " -> " + w.to + "." + w.in + ": " + w.broken);
+            }
+        }
+        for (String k : kept) {
+            String[] w = k.trim().split("\\s+|\\.");   // wire a.o -> b.i
+            if (w.length == 6 && "wire".equals(w[0]) && node(w[1]) != null && node(w[4]) != null) {
+                AlcNodes.Type a = AlcNodes.get(node(w[1]).type), b = AlcNodes.get(node(w[4]).type);
+                boolean there = (a == null || a.socket(w[2], true) != null) && (b == null || b.takes(w[5]) != null);
+                l.add(w[1] + "." + w[2] + " -> " + w[4] + "." + w[5] + ": " + (there ? why(new Wire(w[1], w[2], w[4], w[5]))
+                        : "there is no socket " + (a != null && a.socket(w[2], true) == null ? w[1] + "." + w[2] : w[4] + "." + w[5]) + "."));
+                continue;
+            }
+            l.add("Couldn't read (kept as it is): " + k.trim());
+        }
+        return l;
+    }
+
+    // ---------------------------------------------------------------- text
+
+    /** Is this text a node brush (not a list brush)? */
+    public static boolean isGraph(String text) {
+        return text != null && text.replaceFirst("^[\\s\\uFEFF]+", "").matches("(?s)nodebrush\\s*=.*");
+    }
+
+    /** The name in a node brush's text */
+    static String nameIn(String text) {
+        for (String line : text.split("\r?\n")) {
+            if (line.matches("name\\s*=.*")) {
+                return line.substring(line.indexOf('=') + 1).trim();
+            }
+        }
+        return "";
+    }
+
+    public String write(String name) {
+        StringBuilder b = new StringBuilder("nodebrush = 1\n");
+        b.append("name = ").append(name).append('\n');
+        if (!"back".equals(order)) {
+            b.append("order = ").append(order).append('\n');
+        }
+        for (Node n : nodes) {
+            b.append("node ").append(n.id).append(' ').append(n.type).append(' ').append(AlcRecipe.num(n.x)).append(' ').append(AlcRecipe.num(n.y)).append('\n');
+            if (n.name.length() > 0) {
+                b.append("set ").append(n.id).append(".name = ").append(n.name).append('\n');
+            }
+            if (n.pin > 0) {
+                b.append("set ").append(n.id).append(".pin = ").append(n.pin).append('\n');
+            }
+            for (Map.Entry<String, String> e : n.set.entrySet()) {
+                b.append("set ").append(n.id).append('.').append(e.getKey()).append(" = ").append(e.getValue()).append('\n');
+            }
+        }
+        Node end = brush();
+        int k = 0;
+        for (Wire w : wires) {
+            boolean layer = end != null && w.to.equals(end.id);
+            b.append("wire ").append(w.from).append('.').append(w.out).append(" -> ").append(w.to).append('.').append(layer ? Integer.toString(++k) : w.in).append('\n');
+        }
+        for (String l : kept) {
+            b.append(l).append('\n');
+        }
+        return b.toString();
+    }
+
+    private static final String ID = "[A-Za-z0-9_-]{1,40}";
+
+    public static AlcGraph read(String text) {
+        AlcGraph g = new AlcGraph();
+        List<String[]> wired = new ArrayList<String[]>();
+        List<String> sets = new ArrayList<String>();   // after the nodes, whichever came first in the text
+        for (String line : (text == null ? "" : text.replace("\uFEFF", "")).split("\r?\n")) {
+            String l = line.trim();
+            if (l.length() == 0 || l.matches("(nodebrush|name)\\s*=.*")) {
+                continue;
+            }
+            if (l.matches("order\\s*=.*") && AlcRecipe.indexOf(ORDERS, l.substring(l.indexOf('=') + 1).trim()) >= 0) {
+                g.order = l.substring(l.indexOf('=') + 1).trim();
+            } else if (l.startsWith("set ")) {
+                sets.add(line);
+            } else if (!(l.startsWith("node ") && g.readNode(l.split("\\s+")))) {
+                String[] w = l.startsWith("wire ") ? l.substring(5).split("->") : new String[0];
+                if (w.length == 2 && w[0].trim().matches(ID + "\\." + ID) && w[1].trim().matches(ID + "\\." + ID)) {
+                    wired.add(new String[]{w[0].trim(), w[1].trim(), line});
+                } else {
+                    g.kept.add(line);
+                }
+            }
+        }
+        for (String line : sets) {
+            if (!g.readSet(line.trim().substring(4))) {
+                g.kept.add(line);
+            }
+        }
+        if (!g.has(AlcNodes.PEN)) {
+            g.nodes.add(0, new Node(g.freshId(AlcNodes.PEN), AlcNodes.PEN, 0, 0));
+        }
+        if (g.brush() == null) {
+            g.nodes.add(new Node(g.freshId(AlcNodes.BRUSH), AlcNodes.BRUSH, 600, 0));
+        }
+        for (Node n : g.nodes) {
+            if (AlcNodes.isPin(n.type) && (n.pin < 1 || n.pin > AlcRecipe.MAX_PINS || g.pin(n.pin) != n)) {
+                n.pin = 0;
+                n.pin = g.freePin();
+            }
+        }
+        for (String[] w : wired) {
+            if (!g.readWire(w[0].split("\\."), w[1].split("\\."))) {
+                g.kept.add(w[2]);
+            }
+        }
+        AlcGraphRules.check(g);
+        return g;
+    }
+
+    private boolean readNode(String[] w) {
+        if (w.length != 5 || !w[1].matches(ID) || !w[2].matches(ID) || node(w[1]) != null || nodes.size() >= MAX_NODES
+                || w[2].equals(AlcNodes.BRUSH) && brush() != null) {
+            return false;
+        }
+        float x = number(w[3]), y = number(w[4]);
+        nodes.add(new Node(w[1], w[2], place(x), place(y)));
+        return true;
+    }
+
+    static float place(float v) {
+        return Float.isNaN(v) ? 0 : Math.round(Math.max(-20000, Math.min(20000, v)));
+    }
+
+    private boolean readSet(String l) {
+        int eq = l.indexOf('='), dot = l.indexOf('.');
+        if (dot < 1 || eq < dot) {
+            return false;
+        }
+        Node n = node(l.substring(0, dot).trim());
+        String key = l.substring(dot + 1, eq).trim(), v = l.substring(eq + 1).trim();
+        if (n == null) {
+            return false;
+        } else if (n.unknown) {
+            n.set.put(key, v);
+            return true;
+        } else if (key.equals("name")) {
+            n.name = clean(v);
+            return true;
+        } else if (key.equals("pin")) {
+            float p = number(v);
+            n.pin = AlcNodes.isPin(n.type) && p >= 1 && p <= AlcRecipe.MAX_PINS ? (int) p : 0;
+            return true;
+        }
+        return put(n, key, v);
+    }
+
+    /** Why this wire by itself can't be used (null: it can) */
+    private String why(Wire w) {
+        AlcGraph g = new AlcGraph();
+        g.nodes.addAll(nodes);
+        Wire one = new Wire(w.from, w.out, w.to, w.in);
+        g.wires.add(one);
+        AlcGraphRules.check(g);
+        return one.broken;
+    }
+
+    private boolean readWire(String[] a, String[] b) {
+        Node from = node(a[0]), to = node(b[0]);
+        if (from == null || to == null || !from.unknown && AlcNodes.get(from.type).socket(a[1], true) == null
+                || !to.unknown && AlcNodes.get(to.type).takes(b[1]) == null) {
+            return false;
+        }
+        if (to != brush()) {
+            Wire has = into(b[0], b[1]);
+            if (has != null && why(has) == null && why(new Wire(a[0], a[1], b[0], b[1])) != null) {
+                return false;   // one that can't be used doesn't push out one that can
+            }
+            wires.remove(has);   // a socket has one wire: the last
+        }
+        wires.add(new Wire(a[0], a[1], b[0], b[1]));
+        return true;
+    }
+}

@@ -1,0 +1,415 @@
+/*
+ *  This file is part of the Alchemy project - http://al.chemy.org
+ *
+ *  Alchemy is free software: you can redistribute it and/or modify
+ *  it under the terms of the GNU General Public License as published by
+ *  the Free Software Foundation, either version 3 of the License, or
+ *  (at your option) any later version.
+ */
+package org.alchemy.core;
+
+import java.awt.AlphaComposite;
+import java.awt.BasicStroke;
+import java.awt.Color;
+import java.awt.Composite;
+import java.awt.Font;
+import java.awt.Graphics2D;
+import java.awt.font.FontRenderContext;
+import java.awt.geom.Point2D;
+import java.awt.geom.Rectangle2D;
+import java.awt.geom.RoundRectangle2D;
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Kinseam: one node as it stands on the node canvas: its rows, where each control and socket is, and
+ * how it is drawn. Made again whenever the brush changes.
+ */
+final class AlcNodeBox {
+
+    static final int TITLE = 24, ROW = 23, WIDTH = 184, PAD = 12, TRACK = 54, VALUE = 34, CHOICE = 92, SWATCH = 32;
+    private static final int WIDEST = 300;
+
+    enum Part {
+        OUT, IN, SETTING, ORDER, LAYER, NEXT, METER, STRIP
+    }
+
+    static final class Row {
+
+        final Part part;
+        /** the socket's name, or null */
+        final String port;
+        final String label;
+        final AlcNodes.Kind kind;
+        AlcNodes.Setting setting;
+        /** a Layer's Colour row holds both its swatches */
+        AlcNodes.Setting second;
+        /** of a layer in the Brush: 0 the first */
+        int layer = -1;
+        String end = "";
+        int y, h = ROW;
+
+        Row(Part part, String port, String label, AlcNodes.Kind kind) {
+            this.part = part;
+            this.port = port;
+            this.label = label;
+            this.kind = kind;
+        }
+    }
+
+    final AlcGraph g;
+    final AlcGraph.Node n;
+    final AlcNodes.Type t;
+    final List<Row> rows = new ArrayList<Row>();
+    final int w, h;
+    final String title, tag;
+
+    AlcNodeBox(AlcGraph g, AlcGraph.Node n) {
+        this.g = g;
+        this.n = n;
+        t = AlcNodes.get(n.type);
+        String source = AlcNodes.source(n.type);
+        title = t == null ? n.type : AlcNodes.isPin(n.type) ? g.pinName(n) : t.name;
+        tag = t == null ? "newer" : AlcNodes.isPin(n.type) ? "pinned" : AlcNodes.BRUSH.equals(n.type) ? "the end"
+                : AlcNodes.PEN.equals(n.type) || source != null && AlcLab.isPen(source) ? "as you draw" : source != null ? g.choice(n, "when") : "";
+        if (t == null) {
+            unknown();
+        } else if (AlcNodes.BRUSH.equals(n.type)) {
+            brush();
+        } else {
+            plain();
+        }
+        int y = TITLE + 4;
+        for (Row r : rows) {
+            r.y = y;
+            y += r.h;
+        }
+        h = y + 6;
+        FontRenderContext f = new FontRenderContext(null, true, true);
+        double need = width(title, AlcNodeSkin.BOLD, f) + (tag.length() > 0 ? 14 + width(tag, AlcNodeSkin.SMALL, f) : 0) + 20;
+        for (Row r : rows) {
+            need = Math.max(need, PAD + width(r.label, AlcNodeSkin.TEXT, f) + 8 + control(r) + PAD);
+        }
+        w = (int) Math.min(WIDEST, Math.max(WIDTH, Math.ceil(need)));
+    }
+
+    static double width(String s, Font f, FontRenderContext c) {
+        return s.length() == 0 ? 0 : f.getStringBounds(s, c).getWidth();
+    }
+
+    private void unknown() {
+        for (AlcGraph.Wire q : g.wires) {
+            if (q.from.equals(n.id) && row(q.out, true) == null) {
+                rows.add(new Row(Part.OUT, q.out, q.out, AlcNodes.Kind.SIGNAL));
+            }
+            if (q.to.equals(n.id) && row(q.in, false) == null) {
+                rows.add(new Row(Part.IN, q.in, q.in, AlcNodes.Kind.SIGNAL));
+            }
+        }
+    }
+
+    private void plain() {
+        boolean layer = AlcNodes.LAYER.equals(n.type);
+        for (AlcNodes.Socket s : t.out) {
+            rows.add(new Row(Part.OUT, s.id, s.label, s.kind));
+        }
+        for (AlcNodes.Socket s : t.in) {
+            Row r = new Row(Part.IN, s.id, s.label, s.kind);
+            if (layer && "c".equals(s.id)) {
+                r.setting = t.setting("c1");
+                r.second = t.setting("c2");
+            }
+            rows.add(r);
+        }
+        for (AlcNodes.Setting s : t.settings) {
+            if (!layer || s.colour == null || g.into(n.id, s.key) != null) {
+                Row r = new Row(Part.SETTING, s.key, s.label, s.takes());
+                r.setting = s;
+                rows.add(r);
+            }
+        }
+        if ("Signals".equals(t.group) && !AlcNodes.CPIN.equals(t.id)) {
+            Row r = new Row(Part.METER, null, "", null);
+            r.h = 9;
+            rows.add(r);
+        } else if ("Colours".equals(t.group) || AlcNodes.CPIN.equals(t.id)) {
+            Row r = new Row(Part.STRIP, null, "", null);
+            r.h = 17;
+            rows.add(r);
+        }
+    }
+
+    private void brush() {
+        rows.add(new Row(Part.ORDER, null, "Order", null));
+        List<AlcGraph.Wire> l = g.connected();
+        for (int k = 0; k < l.size(); k++) {
+            AlcGraph.Wire in = g.into(l.get(k).from, "a");
+            AlcNodes.Type d = in == null ? null : AlcNodes.get(g.node(in.from).type);
+            Row r = new Row(Part.LAYER, String.valueOf(k + 1), (k + 1) + " " + (d == null ? "Empty" : d.name), AlcNodes.Kind.LAYER);
+            r.layer = k;
+            int back = "front".equals(g.order) ? l.size() - 1 : 0;
+            r.end = l.size() < 2 ? "" : k == back ? "back" : k == l.size() - 1 - back ? "front" : "";
+            rows.add(r);
+        }
+        if (l.size() < AlcGraph.MAX_LAYERS) {
+            rows.add(new Row(Part.NEXT, String.valueOf(l.size() + 1), "Next layer", AlcNodes.Kind.LAYER));
+        }
+    }
+
+    boolean hand() {
+        return "hand".equals(g.order);
+    }
+
+    /** how much room a row's control takes at its right */
+    private int control(Row r) {
+        switch (r.part) {
+            case ORDER:
+                return CHOICE + 18;
+            case LAYER:
+                return 18 + 34 + (hand() ? 48 : 0);
+            case IN:
+            case SETTING:
+                return r.setting == null ? 0 : r.second != null ? SWATCH * 2 + 5 : r.setting.colour != null ? SWATCH : r.setting.choices != null ? CHOICE : TRACK + 6 + VALUE;
+            default:
+                return 0;
+        }
+    }
+
+    Row row(String port, boolean out) {
+        for (Row r : rows) {
+            if (port.equals(r.port) && out == (r.part == Part.OUT)) {
+                return r;
+            }
+        }
+        return null;
+    }
+
+    /** the middle of a socket, on the canvas's own scale */
+    Point2D.Double socket(Row r) {
+        return new Point2D.Double(n.x + (r.part == Part.OUT ? w : 0), n.y + r.y + r.h / 2.0);
+    }
+
+    /** where a row's control is, within the node (null: it has none) */
+    Rectangle2D.Double control(Row r, boolean second) {
+        double y = r.y + 3, high = r.h - 6;
+        if (r.part == Part.ORDER) {
+            return new Rectangle2D.Double(w - PAD - CHOICE - 18, y, CHOICE + 18, high);
+        } else if (r.setting == null) {
+            return null;
+        } else if (r.setting.colour != null) {
+            return new Rectangle2D.Double(w - PAD - SWATCH - (r.second != null && !second ? SWATCH + 5 : 0), y, SWATCH, high);
+        } else if (r.setting.choices != null) {
+            return new Rectangle2D.Double(w - PAD - CHOICE, y, CHOICE, high);
+        }
+        return new Rectangle2D.Double(w - PAD - VALUE - 6 - TRACK, y, TRACK, high);
+    }
+
+    /** the arrows of a layer arranged by hand */
+    Rectangle2D.Double arrow(Row r, boolean down) {
+        return new Rectangle2D.Double(w - PAD - (down ? 21 : 44), r.y + 2, 21, r.h - 4);
+    }
+
+    // ---------------------------------------------------------------- drawing
+
+    private static void text(Graphics2D g, String s, double x, double y, Font f, Color c) {
+        g.setFont(f);
+        g.setColor(c);
+        g.drawString(s, (float) x, (float) y);
+    }
+
+    static String fit(String s, double room, Font f, FontRenderContext c) {
+        if (width(s, f, c) <= room) {
+            return s;
+        }
+        while (s.length() > 1 && width(s + "...", f, c) > room) {
+            s = s.substring(0, s.length() - 1);
+        }
+        return s.trim() + "...";
+    }
+
+    /** its words, with their places in the node: so a check can see that none meet */
+    List<Rectangle2D> words(FontRenderContext f) {
+        List<Rectangle2D> l = new ArrayList<Rectangle2D>();
+        for (Row r : rows) {
+            double wide = width(r.label, AlcNodeSkin.TEXT, f);
+            l.add(new Rectangle2D.Double(r.part == Part.OUT ? w - PAD - wide : PAD + (r.layer >= 0 ? 18 : 0), r.y, wide, r.h));
+        }
+        return l;
+    }
+
+    void paint(Graphics2D g2, AlcNodeCanvas c, boolean chosen) {
+        g2.translate(n.x, n.y);
+        FontRenderContext f = g2.getFontRenderContext();
+        AlcGraphRun run = c.run();
+        String failed = t == null || run == null ? null : run.failed(n.id);
+        RoundRectangle2D.Double all = new RoundRectangle2D.Double(0, 0, w, h, 12, 12);
+        g2.setColor(new Color(0, 0, 0, 60));
+        g2.fill(new RoundRectangle2D.Double(1, 3, w, h, 12, 12));
+        g2.setColor(AlcNodeSkin.BOX);
+        g2.fill(all);
+        java.awt.Shape clip = g2.getClip();
+        g2.clip(new Rectangle2D.Double(0, 0, w, TITLE));
+        g2.setColor(AlcNodeSkin.of(t));
+        g2.fill(new RoundRectangle2D.Double(0, 0, w, TITLE + 12, 12, 12));
+        g2.setClip(clip);
+        g2.setStroke(new BasicStroke(chosen || failed != null ? 2f : 1f));
+        g2.setColor(failed != null ? AlcTheme.bad() : chosen ? AlcTheme.accent() : AlcTheme.line());
+        g2.draw(all);
+        double tw = width(tag, AlcNodeSkin.SMALL, f);
+        text(g2, fit(title, w - 20 - (tw > 0 ? tw + 10 : 0), AlcNodeSkin.BOLD, f), 10, 16.5, AlcNodeSkin.BOLD, AlcNodeSkin.ON_TITLE);
+        text(g2, tag, w - 10 - tw, 16, AlcNodeSkin.SMALL, AlcNodeSkin.ON_TITLE);
+        for (Row r : rows) {
+            paint(g2, c, r, f);
+        }
+        String below = t == null ? "From a newer Kinseam" : failed != null ? failed : c.note(n.id);
+        if (below != null) {
+            text(g2, fit(below, w + 40, AlcNodeSkin.SMALL, f), 4, h + 14, AlcNodeSkin.SMALL, failed != null ? AlcTheme.bad() : t == null ? AlcTheme.textDim() : AlcTheme.warn());
+        }
+        g2.translate(-n.x, -n.y);
+    }
+
+    private void paint(Graphics2D g2, AlcNodeCanvas c, Row r, FontRenderContext f) {
+        double base = r.y + r.h / 2.0 + 4;
+        Color words = AlcTheme.text(), dim = AlcTheme.textDim();
+        AlcGraph.Wire in = r.port == null || r.part == Part.OUT ? null : r.part == Part.LAYER ? g.connected().get(r.layer) : g.into(n.id, r.port);
+        switch (r.part) {
+            case OUT:
+                text(g2, r.label, w - PAD - width(r.label, AlcNodeSkin.TEXT, f), base, AlcNodeSkin.TEXT, words);
+                break;
+            case ORDER:
+                text(g2, r.label, PAD, base, AlcNodeSkin.TEXT, words);
+                choice(g2, control(r, false), order(g.order), false, f);
+                break;
+            case LAYER:
+                Rectangle2D.Double sw = new Rectangle2D.Double(PAD, r.y + r.h / 2.0 - 5.5, 11, 11);
+                g2.setColor(c.layerColour(in));
+                g2.fill(sw);
+                g2.setStroke(new BasicStroke(1f));
+                g2.setColor(AlcTheme.line());
+                g2.draw(sw);
+                text(g2, r.label, PAD + 18, base, AlcNodeSkin.TEXT, words);
+                double right = w - PAD - (hand() ? 50 : 0);
+                text(g2, r.end, right - width(r.end, AlcNodeSkin.SMALL, f), base, AlcNodeSkin.SMALL, dim);
+                if (hand()) {
+                    arrow(g2, arrow(r, false), false, r.layer > 0);
+                    arrow(g2, arrow(r, true), true, r.layer < g.connected().size() - 1);
+                }
+                break;
+            case METER:
+                g2.setColor(AlcNodeSkin.CONTROL);
+                g2.fill(new RoundRectangle2D.Double(PAD, r.y + 2, w - 2 * PAD, 4, 4, 4));
+                float v = c.level(n.id);
+                if (v > 0) {
+                    g2.setColor(AlcNodeSkin.of(t));
+                    g2.fill(new RoundRectangle2D.Double(PAD, r.y + 2, (w - 2 * PAD) * Math.min(1, v), 4, 4, 4));
+                }
+                break;
+            case STRIP:
+                Color[] l = c.strip(n.id);
+                for (int i = 0; i < l.length; i++) {
+                    g2.setColor(l[i]);
+                    g2.fill(new Rectangle2D.Double(PAD + (w - 2.0 * PAD) * i / l.length, r.y + 3, (w - 2.0 * PAD) / l.length + 0.5, 10));
+                }
+                g2.setStroke(new BasicStroke(1f));
+                g2.setColor(AlcTheme.line());
+                g2.draw(new Rectangle2D.Double(PAD, r.y + 3, w - 2 * PAD, 10));
+                break;
+            default:
+                text(g2, r.label, PAD, base, AlcNodeSkin.TEXT, r.part == Part.NEXT ? dim : words);
+                if (r.setting != null) {
+                    setting(g2, c, r, in, base, f);
+                }
+        }
+        if (r.port != null) {
+            Point2D.Double p = socket(r);
+            int state = c.state(this, r);
+            Composite was = g2.getComposite();
+            if (state == AlcNodeCanvas.FADED) {
+                g2.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, 0.22f));
+            }
+            AlcNodeSkin.socket(g2, r.kind, p.x - n.x, p.y - n.y, AlcNodeSkin.SOCKET * (state == AlcNodeCanvas.FITS || state == AlcNodeCanvas.REFUSED ? 1.5 : 1),
+                    state == AlcNodeCanvas.REFUSED ? AlcTheme.bad() : t == null ? AlcTheme.textDim() : AlcNodeSkin.of(r.kind));
+            g2.setComposite(was);
+        }
+    }
+
+    static String order(String o) {
+        return "hand".equals(o) ? "By hand" : "front".equals(o) ? "First in front" : "First at back";
+    }
+
+    private void setting(Graphics2D g2, AlcNodeCanvas c, Row r, AlcGraph.Wire in, double base, FontRenderContext f) {
+        AlcNodes.Setting s = r.setting;
+        Rectangle2D.Double b = control(r, false);
+        if (s.colour != null) {
+            boolean wire = in != null && in.broken == null && (r.second == null || c.kindOf(in) == AlcNodes.Kind.COLOUR);
+            if (wire) {
+                String from = "from the wire";
+                text(g2, from, w - PAD - width(from, AlcNodeSkin.SMALL, f), base, AlcNodeSkin.SMALL, AlcTheme.textDim());
+                return;
+            }
+            swatch(g2, b, c.colour(n, s));
+            if (r.second != null) {
+                swatch(g2, control(r, true), c.colour(n, r.second));
+            }
+        } else if (s.choices != null) {
+            choice(g2, b, in == null ? cap(g.choice(n, s.key)) : "by the wire", in != null, f);
+        } else {
+            float v = c.value(n, s), at = s.max > s.min ? (v - s.min) / (s.max - s.min) : 0;
+            double mid = r.y + r.h / 2.0;
+            Color on = AlcNodes.isPin(n.type) ? AlcNodeSkin.PIN : AlcTheme.accent();
+            g2.setColor(AlcNodeSkin.CONTROL);
+            g2.fill(new RoundRectangle2D.Double(b.x, mid - 2.5, b.width, 5, 5, 5));
+            g2.setColor(on);
+            g2.fill(new RoundRectangle2D.Double(b.x, mid - 2.5, b.width * at, 5, 5, 5));
+            g2.fill(new java.awt.geom.Ellipse2D.Double(b.x + b.width * at - 5, mid - 5, 10, 10));
+            String shown = c.text(n, s);
+            text(g2, shown, w - PAD - width(shown, AlcNodeSkin.SMALL, f), base, AlcNodeSkin.SMALL, AlcTheme.text());
+        }
+    }
+
+    static String cap(String s) {
+        if ("all".equals(s) || "new".equals(s)) {
+            return "all".equals(s) ? "All strokes" : "New strokes";   // what a pin affects
+        }
+        if ("drawn".equals(s)) {
+            return "As drawn";
+        }
+        return s.length() == 0 ? s : Character.toUpperCase(s.charAt(0)) + s.substring(1);
+    }
+
+    private static void swatch(Graphics2D g2, Rectangle2D.Double b, Color c) {
+        g2.setColor(c);
+        g2.fill(b);
+        g2.setStroke(new BasicStroke(1f));
+        g2.setColor(AlcTheme.line());
+        g2.draw(b);
+    }
+
+    private static void choice(Graphics2D g2, Rectangle2D.Double b, String s, boolean dim, FontRenderContext f) {
+        g2.setColor(AlcNodeSkin.CONTROL);
+        g2.fill(new RoundRectangle2D.Double(b.x, b.y, b.width, b.height, 5, 5));
+        g2.setStroke(new BasicStroke(1f));
+        g2.setColor(AlcTheme.line());
+        g2.draw(new RoundRectangle2D.Double(b.x, b.y, b.width, b.height, 5, 5));
+        text(g2, fit(s, b.width - 20, AlcNodeSkin.SMALL, f), b.x + 6, b.y + b.height / 2 + 4, AlcNodeSkin.SMALL, dim ? AlcTheme.textDim() : AlcTheme.text());
+        triangle(g2, b.x + b.width - 9, b.y + b.height / 2, true, AlcTheme.textDim());
+    }
+
+    private static void arrow(Graphics2D g2, Rectangle2D.Double b, boolean down, boolean can) {
+        g2.setStroke(new BasicStroke(1f));
+        g2.setColor(AlcTheme.lineAlpha());
+        g2.draw(new RoundRectangle2D.Double(b.x, b.y, b.width, b.height, 5, 5));
+        triangle(g2, b.x + b.width / 2, b.y + b.height / 2, down, can ? AlcTheme.text() : AlcTheme.lineAlpha());
+    }
+
+    private static void triangle(Graphics2D g2, double x, double y, boolean down, Color c) {
+        java.awt.geom.Path2D p = new java.awt.geom.Path2D.Double();
+        double s = down ? 1 : -1;
+        p.moveTo(x - 4, y - 2 * s);
+        p.lineTo(x + 4, y - 2 * s);
+        p.lineTo(x, y + 3 * s);
+        p.closePath();
+        g2.setColor(c);
+        g2.fill(p);
+    }
+}

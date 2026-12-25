@@ -81,7 +81,10 @@ check() {   # $1: the check's .java file
         m=$(ls modules-2.0/*/src/org/alchemy/create/"$cls".java 2>/dev/null | head -1)
         [ -n "$m" ] && src=($(dirname "$m")/*.java)
     fi
-    if ! javac -nowarn -cp dist/Kinseam.jar -d "$d" "${src[@]}" "$f" > "$d.log" 2>&1; then
+    # a core check that draws with a real brush says so on its first line: // needs module: brushLab
+    local needs=$(sed -n '1s/^\/\/ needs module: *//p' "$f")
+    [ -n "$needs" ] && src=($(find "modules-2.0/$needs/src" -name '*.java'))
+    if ! javac -nowarn -sourcepath tools/tests -cp dist/Kinseam.jar -d "$d" "${src[@]}" "$f" > "$d.log" 2>&1; then
         echo "FAIL compile $c"; tail -5 "$d.log"; return 1
     fi
     run="$d.run"; mkdir -p "$run"
@@ -106,7 +109,7 @@ fi
 
 # In this order (some leave a canvas or settings the next expects to replace, not to share).
 ORDER="erode still react_late motion motion_controls update_posix update_feed output ndi mac_fallback selftest
-mac_launcher launch_flags render outline vine shapes brushlab labedit lab_speed keep hush_lab breathe_lab
+mac_launcher launch_flags render outline vine shapes brushlab labedit nodes lab_speed keep hush_lab breathe_lab
 age_lab ghost_lab wear_lab grow_lab cells_lab contours_lab emit_lab path_lab copies_lab fillwide areafill
 shapetex tessellation topography clips brushlist sidebay dockrestart pressurestart dashboard strokelength
 layerbulb brushpictures nibdots replay layerorder labcolours pinsvariations palette_right puck blend shade

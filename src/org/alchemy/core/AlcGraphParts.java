@@ -1,0 +1,184 @@
+/*
+ *  This file is part of the Alchemy project - http://al.chemy.org
+ *
+ *  Alchemy is free software: you can redistribute it and/or modify
+ *  it under the terms of the GNU General Public License as published by
+ *  the Free Software Foundation, either version 3 of the License, or
+ *  (at your option) any later version.
+ */
+package org.alchemy.core;
+
+import java.awt.Color;
+import java.awt.geom.GeneralPath;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+/** Kinseam: what flows along the wires of a node brush. A result, once made, is never changed: the next node may keep it */
+public final class AlcGraphParts {
+
+    private AlcGraphParts() {
+    }
+
+    /** What was drawn, and the settings of the moment it was */
+    public static final class Ink {
+
+        public int n;
+        /** each point's place, pressure, speed, tilt (0..1) and time (ms after born) */
+        public float[] xs, ys, ps, sp, tilt, ts;
+        public long seed, born;
+        /** Primary and Secondary, and the palette strip */
+        public Color c1 = Color.BLACK, c2 = Color.WHITE;
+        public List<Color> strip = new ArrayList<Color>();
+        /** the toolbar's Steps, and Size (1 = 100%) */
+        public int steps = 8;
+        public float scale = 1;
+        /** the canvas's middle, for copies */
+        public float cx, cy;
+        /** source name > its value (or hit count) as each point was drawn */
+        public final Map<String, float[]> drawn = new HashMap<String, float[]>();
+    }
+
+    /** The music, as the brush hears it */
+    public interface Music {
+
+        /** a source now, 0..1 */
+        float now(String source);
+
+        /** how many of a hit random's hits there have been */
+        long hits(String source);
+
+        /** the waveform, -1..1, a new array each frame (null: silence) */
+        float[] wave();
+
+        /** the spectrum, 0..1, low notes first (null: silence) */
+        float[] bands();
+    }
+
+    /** One place on what is drawn: a point of a path, a mark, or a stroke's middle */
+    static final class At {
+
+        float x, y, angle, u;
+        /** which point of the ink it came from */
+        int ink;
+        /** its place in the row of marks: 0, 1, 2... */
+        int k;
+        /** its own number, the same every time it is worked out */
+        long id;
+    }
+
+    static final class Path {
+
+        final int n;
+        final float[] xs, ys;
+        /** how far along each point is, 0..1 */
+        final float[] u;
+        /** thins what is drawn, 0..1 (null: nowhere) */
+        final float[] thin;
+        final int[] ink;
+        final long id;
+
+        Path(int n, float[] xs, float[] ys, float[] thin, int[] ink, long id) {
+            this.n = n;
+            this.xs = xs;
+            this.ys = ys;
+            this.thin = thin;
+            this.ink = ink;
+            this.id = id;
+            u = AlcLab.arc(xs, ys, n);
+            len = n < 1 ? 0 : u[n - 1];
+            for (int i = 0; i < n; i++) {
+                u[i] = len > 0 ? u[i] / len : n < 2 ? 0.5f : i / (n - 1f);
+            }
+        }
+
+        final float len;
+
+        void at(int i, At p) {
+            p.x = xs[i];
+            p.y = ys[i];
+            p.u = u[i];
+            p.ink = ink[i];
+            p.k = i;
+            p.id = mix(id, i);
+        }
+
+        /** the whole line, as one place */
+        void middle(At p) {
+            at(n / 2, p);
+            p.u = 0.5f;
+            p.id = id;
+        }
+    }
+
+    static final class Points {
+
+        final int n;
+        final float[] xs, ys, angle, u, thin;
+        final int[] ink;
+        final long[] id;
+
+        Points(int n, float[] xs, float[] ys, float[] angle, float[] u, float[] thin, int[] ink, long[] id) {
+            this.n = n;
+            this.xs = xs;
+            this.ys = ys;
+            this.angle = angle;
+            this.u = u;
+            this.thin = thin;
+            this.ink = ink;
+            this.id = id;
+        }
+
+        void at(int i, At p) {
+            p.x = xs[i];
+            p.y = ys[i];
+            p.angle = angle[i];
+            p.u = u[i];
+            p.ink = ink[i];
+            p.k = i;
+            p.id = id[i];
+        }
+    }
+
+    interface Signal {
+
+        float at(At p);
+    }
+
+    interface Colour {
+
+        Color at(At p);
+    }
+
+    /** Finished shapes, made as their layer asks for them */
+    abstract static class Marks {
+
+        abstract int count();
+
+        /** the place that decides mark i's colour */
+        abstract void at(int i, At into);
+
+        /** add mark i to a shape; the points added */
+        abstract int draw(int i, GeneralPath out);
+
+        /** the same marks cut up along their length, for a colour that changes along them */
+        Marks cut(int steps) {
+            return this;
+        }
+    }
+
+    static final Path[] NO_PATHS = new Path[0];
+    static final Points NO_POINTS = new Points(0, new float[0], new float[0], new float[0], new float[0], new float[0], new int[0], new long[0]);
+
+    /** A new number from two: a child's id from its parent's and its place */
+    static long mix(long a, long b) {
+        long h = (a ^ (b + 0x9E3779B97F4A7C15L + (a << 6) + (a >>> 2))) * 0xBF58476D1CE4E5B9L;
+        return h ^ (h >>> 29);
+    }
+
+    /** 0..1, by chance, the same for the same numbers */
+    static float chance(long seed, long id) {
+        return 0.5f + 0.5f * (float) AlcLab.hash(seed, id);
+    }
+}

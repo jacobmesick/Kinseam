@@ -863,6 +863,50 @@ never adds, removes or changes layers; do that in Base and every variation follo
 - The brush file keeps its variations as extra lines (`[Up tempo] L1.width = 20`); a Kinseam
   without variations opens the file as its base.
 
+#### Brushes made of nodes
+
+![The node view, with Night Vine](manual/node-view.png)
+
+A Brush Lab brush can also be made of **nodes**: boxes joined by wires, where almost anything can
+drive anything. In the Brush Lab press **New...** and choose **Nodes**. To see how one works, pick
+one of the four that come with Kinseam (they have a small icon of three joined dots in the list):
+
+- **Night Vine**: a stem whose branches carry stars at their tips; the kick opens the stars.
+- **Kick Mirror**: your line repeated round the canvas, with dots that the kick throws out.
+- **Colour Play**: a ribbon that changes colour as you press and brightens on the kick, under stamps in
+  palette colours. The ribbon's colour is pinned.
+- **Pressure Drives Everything**: one signal, the pen's pressure, in many settings at once.
+
+How a brush is put together, from left to right:
+
+- **Signals** (yellow) are numbers from the pen or the music. Plug one into any setting and it
+  turns that setting up and down: Pressure into Taper, Kick into Size.
+- **Paths** (teal) start at **Pen path**, the line you draw, and bend, copy or branch it.
+  **Points** are places along a path, and **Marks** (orange) are what is drawn: ribbons, lines, dots,
+  stamps and shapes.
+- **Colours** (purple) go into a Layer. A signal works there too: it blends between the two swatches.
+- A **Layer** gives marks their colour, and plugs only into the **Brush**, the last node. Layers
+  number themselves in the order you connect them; **Order** on the Brush says whether the first is
+  at the back or in front, or lets you arrange them by hand.
+
+Working with them:
+
+- **Drag** a node in from the browser on the left, or **double-click** the canvas and type its name.
+- **Drag from socket to socket** to connect. While you drag, the sockets it can go to stay bright.
+  If two can't be joined, Kinseam says why and nothing changes. Let go on empty canvas to choose
+  from the nodes that would fit.
+- **Right-click** a node to delete, duplicate or disconnect it, a wire to pin or disconnect it, a
+  setting to put it back. The Pen path and the Brush always stay.
+- **Pin to properties** (on a wire, a setting or a colour) puts a pink node in the wire. The signal goes
+  straight through it, and its slider or swatch shows in Properties and on the toolbar, where MIDI,
+  Modulation and Scenes can move it. Pins move every stroke of this brush, the ones already drawn
+  too; set the pin's **Affects** to *New strokes* to leave those alone.
+- Drag the empty canvas to move around, zoom with the wheel; **F** shows the whole brush.
+- The **test stroke** on the right shows the brush with the music that is playing. Draw on it to try
+  your own line. The nodes that cost the most say so underneath.
+
+**Save** keeps it like any other brush of yours (as a *.nodebrush* file in the **Brushes** folder).
+
 **Swath** (built in) draws the music as you draw: a band of bars that is small and in your first
 colour where the music is quiet, and big and in your second colour where it is loud, with a
 little breathing after it is drawn. Try it with **Blend > Add** on black.

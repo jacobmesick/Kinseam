@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Brush Lab node layout</title>
+<meta name="claude:search" content="A working mockup of a node-based brush editor. Drag wires between nodes such as Pen path, Wave, Grow, Stamps and Layer; every setting takes a signal, and a connection that can't work is refused with the reason beside the pointer. Watch a vector stroke move with a simulated beat. Dark green and gold, a grouped, searchable node browser on the left for drag and drop, and a node canvas, a live preview and a Properties panel of pinned sliders. Colour nodes pick, blend and adjust colours. Your own SVG file can be a node, and any node can show a small preview. Similar in idea to a node patcher or geometry node editor.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;600;700&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#17221d;--well:#111a16;--deep:#0f1613;--line:#3b564a;--box:#24342c;--ink:#e6ece8;--dim:#a7c2b4;--gold:#ddb65c;
+--signal:#ddb65c;--path:#8fc3c9;--points:#6fb894;--shape:#e0986a;--layer:#e6ece8;--pin:#f08bb4;--colour:#b9a2f2}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.45 "Noto Sans",system-ui,sans-serif;display:grid;grid-template-rows:auto minmax(0,1fr) auto;overflow:hidden}
+header{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 16px;border-bottom:1px solid var(--line)}
+h1{font-size:19px;margin:0 auto 0 0}
+button,select,input{font:inherit;color:inherit}
+button,header select{background:var(--box);border:1px solid var(--line);border-radius:6px;min-height:38px;padding:0 12px;cursor:pointer}
+button:hover{border-color:var(--gold)}button:disabled{opacity:.4;cursor:default}
+:focus-visible{outline:2px solid var(--gold);outline-offset:1px}
+main{display:grid;grid-template-columns:236px minmax(0,1fr) clamp(270px,28vw,460px);min-height:0;position:relative}
+main.nolib{grid-template-columns:minmax(0,1fr) clamp(270px,28vw,460px)}.nolib #lib{display:none}
+.node h2{align-items:center;gap:6px}.node h2 small{margin-left:auto}
+#ctx{position:absolute;display:none;flex-direction:column;min-width:190px;background:var(--bg);border:1px solid var(--gold);border-radius:8px;padding:5px;z-index:7;box-shadow:0 8px 26px #000a;cursor:default}
+#ctx button{border:0;background:none;text-align:left;display:flex;justify-content:space-between;gap:20px;align-items:center}#ctx button:hover,#ctx button:focus-visible{background:var(--box)}#ctx small{color:var(--dim)}#ctx p{margin:0;padding:3px 12px 7px;max-width:230px;font-size:13px;color:var(--dim)}
+.row b{width:12px;height:12px;border-radius:3px;border:1px solid var(--line);flex:none}.row em{font-style:normal;color:var(--dim)}
+.row button{all:unset;cursor:pointer;width:24px;height:23px;display:grid;place-items:center;border:1px solid var(--line);border-radius:4px;font-size:12px}.row button:hover,.row button:focus-visible{border-color:var(--gold)}.row button:disabled{opacity:.3;cursor:default}
+.node.end{width:216px}.node.end select{width:132px}
+.pv{position:absolute;left:-1px;bottom:calc(100% + 5px);width:calc(100% + 2px);aspect-ratio:16/10;background:#000;border:1px solid var(--line);border-radius:7px;pointer-events:none;display:block}
+.node.has{z-index:2}.row button.file{width:118px;height:27px;font-size:13px;padding:0 7px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block;line-height:25px}
+#graph.drop{outline:3px dashed var(--shape);outline-offset:-8px}
+.strip{height:12px;margin:5px 12px 3px;border-radius:3px;background:var(--well)}
+#props{border-bottom:1px solid var(--line)}#props label{display:grid;grid-template-columns:minmax(0,1fr) 46px;column-gap:8px;font-size:14px;margin-top:6px}#props label span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#props output{text-align:right;color:var(--dim)}#props .cp{display:grid;grid-template-columns:minmax(0,1fr) 54px 46px;column-gap:8px;align-items:center;font-size:14px;margin-top:6px}#props .cp span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#props .cp input[type=color]{grid-column:2;height:28px;padding:0;border:1px solid var(--line);background:none}
+#props input{grid-column:1/-1;width:100%;accent-color:var(--pin);height:22px;cursor:pointer}#props button{margin-top:8px}#props p{margin:0}
+#wires path[stroke="var(--pin)"]{opacity:1!important}
+.node.pin .row input{accent-color:var(--pin)}#help input{width:100%;height:38px;font-size:16px;background:var(--well);border:1px solid var(--line);border-radius:6px;padding:0 10px;margin:2px 0 10px}
+#lib{border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0;background:var(--bg)}
+#lib>input{margin:10px;height:38px;font-size:16px;background:var(--well);border:1px solid var(--line);border-radius:6px;padding:0 10px;flex:none}
+#cat{overflow:auto;padding:0 10px 14px}
+#cat summary{cursor:pointer;padding:8px 2px;font-weight:700;display:flex;align-items:center;gap:8px;list-style:none}#cat summary::-webkit-details-marker{display:none}
+#cat summary::after{content:"";margin-left:auto;margin-right:5px;width:7px;height:7px;border:solid var(--dim);border-width:0 2px 2px 0;transform:rotate(-45deg)}#cat details[open]>summary::after{transform:rotate(45deg)}
+#cat summary svg{width:15px;height:15px;flex:none}
+#cat h4{margin:7px 0 3px;font-size:13px;font-weight:400;color:var(--dim)}
+#cat button{display:flex;width:100%;min-height:32px;align-items:center;gap:8px;margin:0 0 4px;padding:0 9px;font-size:14px;text-align:left;cursor:grab;touch-action:pan-y;user-select:none;-webkit-user-select:none}
+#cat button i{width:4px;height:16px;border-radius:2px;background:var(--c);flex:none}#cat button.later{border-style:dashed;background:none;color:var(--dim);cursor:default}
+#cat button small{margin-left:auto;font-size:13px}
+#ghost{position:fixed;left:0;top:0;pointer-events:none;z-index:20;display:none;padding:6px 14px;border-radius:7px;color:#0f1613;font-weight:700;font-size:14px;box-shadow:0 6px 20px #000a}
+#wires path.into{stroke:#fff;stroke-width:7!important;opacity:1!important}
+#graph{position:relative;overflow:hidden;background:var(--well);touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
+#world{position:absolute;left:0;top:0;transform-origin:0 0}
+#wires{position:absolute;overflow:visible;left:0;top:0;width:1px;height:1px;pointer-events:none}
+#wires path{fill:none;stroke-width:3}
+.node{position:absolute;width:196px;background:var(--box);border:1px solid var(--line);border-radius:8px;box-shadow:0 4px 12px #0007;cursor:move;font-size:14px;padding-bottom:7px}
+.node.sel{border-color:var(--gold);box-shadow:0 0 0 1px var(--gold)}
+.node h2{font-size:14px;margin:0 0 5px;padding:5px 10px;border-radius:7px 7px 0 0;display:flex;justify-content:space-between;color:#0f1613}
+.node h2 small{font-weight:400;font-size:12.5px}
+.row{position:relative;padding:3px 13px;display:flex;align-items:center;justify-content:space-between;gap:7px;min-height:27px}
+.row.out{justify-content:flex-end}.row span{white-space:nowrap;margin-right:auto}.row.out span{margin:0}
+.row input[type=range]{width:78px;accent-color:var(--gold);cursor:pointer;height:18px}
+.row select{width:104px;background:var(--well);border:1px solid var(--line);border-radius:4px;font-size:13px;height:25px}
+.row input[type=color]{width:40px;height:24px;padding:0;border:1px solid var(--line);background:none}
+.meter{height:5px;background:var(--well);margin:4px 12px 2px;border-radius:3px;overflow:hidden}.meter i{display:block;height:100%;background:var(--gold);transform-origin:0 0}
+.sock{position:absolute;width:30px;height:30px;top:-1px;display:grid;place-items:center;cursor:crosshair}
+.in{left:-15px}.out .sock{right:-15px}
+.sock svg{width:15px;height:15px;overflow:visible}
+.sock path{stroke:#0f1613;stroke-width:1.5}
+.dimmed .sock.no{opacity:.18}.dimmed .sock.fit svg{transform:scale(1.5)}
+aside{border-left:1px solid var(--line);display:flex;flex-direction:column;overflow:auto}
+#pic{display:block;width:100%;aspect-ratio:16/10;background:#000;touch-action:none;cursor:crosshair;flex:none}
+aside div{padding:10px 16px}aside h3{margin:0 0 4px;font-size:16px;color:var(--gold)}aside p{margin:0 0 8px;color:var(--dim)}
+footer{padding:6px 16px;border-top:1px solid var(--line);min-height:35px;color:var(--dim);font-size:14px}
+footer.bad{color:#ff9d86}
+#zoom{position:absolute;right:10px;bottom:10px;display:flex;gap:6px}
+#zoom button{min-width:42px}
+#no{position:absolute;display:none;max-width:270px;background:#4a2019;border:1px solid #d0583f;border-radius:8px;padding:8px 12px;color:#ffe3da;font-size:15px;pointer-events:none;z-index:6;box-shadow:0 6px 20px #000a}#no b{display:block;color:#fff}
+.sock.deny svg{transform:scale(1.5)}.sock.deny path{fill:#d0583f}.dimmed .sock.deny{opacity:1}
+#menu{position:absolute;width:250px;max-height:340px;background:var(--bg);border:1px solid var(--gold);border-radius:8px;padding:8px;display:none;flex-direction:column;z-index:5;cursor:default;box-shadow:0 8px 26px #000a}
+#menu input{width:100%;height:38px;font-size:16px;background:var(--well);border:1px solid var(--line);border-radius:5px;padding:0 9px}
+#list{overflow:auto;margin-top:6px}#list button{width:100%;text-align:left;border:0;background:none;display:flex;justify-content:space-between;align-items:center}
+#list button:hover,#list button:focus{background:var(--box)}#list small{color:var(--dim)}
+@media(max-width:860px){#lib{position:absolute;inset:0 auto 0 0;width:min(250px,80vw);z-index:8;box-shadow:8px 0 24px #000a}#cat button{min-height:44px}main,main.nolib{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}aside{grid-row:1;border:0;border-bottom:1px solid var(--line)}#pic{aspect-ratio:auto;height:27vh}#help{display:none}#props{display:grid;grid-template-columns:1fr 1fr;column-gap:16px;padding:4px 16px 8px}#props h3{display:none}#props p{grid-column:1/-1}#props label{margin-top:2px}h1{flex:1 0 100%}header{padding:6px 16px}}
+</style></head><body>
+<header><h1>Brush Lab: nodes</h1>
+<select id="example" aria-label="Example brush"><option value="vine">Night Vine</option><option value="mirror">Kick Mirror</option><option value="colour">Colour play</option><option value="svg">My SVG along a line</option><option value="ribbon">Pressure drives everything</option></select>
+<button id="add" aria-expanded="true" aria-controls="lib">Node browser</button><button id="undo">Undo</button><button id="redo">Redo</button></header>
+<main id="main"><nav id="lib" aria-label="Node browser"><input id="seek" placeholder="Search nodes" aria-label="Search the node browser" autocomplete="off"><div id="cat"></div></nav><section id="graph" aria-label="Node canvas"><div id="world"><svg id="wires"></svg><div id="nodes"></div></div>
+<div id="zoom"><button id="zo" aria-label="Zoom out">−</button><button id="zi" aria-label="Zoom in">+</button><button id="fit">Fit</button></div>
+<div id="no" role="alert"></div><div id="ctx" role="menu"></div><div id="menu"><input id="find" placeholder="Search nodes" aria-label="Search nodes" autocomplete="off"><div id="list"></div></div></section>
+<aside><svg id="pic" viewBox="0 0 640 400" preserveAspectRatio="xMidYMid slice" aria-label="Live stroke preview. Draw here to try your own stroke"></svg>
+<div id="props" aria-label="Properties"></div><div id="help"></div></aside></main>
+<div id="ghost"></div><input type="file" id="svgfile" accept=".svg,image/svg+xml" hidden aria-label="Choose an SVG file"><footer id="say" role="status"></footer>
+<script>{
+const $=i=>document.getElementById(i),TAU=Math.PI*2,clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const hash=n=>{const s=Math.sin(n*127.1+311.7)*43758.5453;return s-Math.floor(s)};
+const ICON={colour:'M7.5 0C10 4 13 6.500 13 9.700a5.500 5.300 0 0 1-11 0C2 6.500 5 4 7.500 0z',signal:'M7.5 1.5a6 6 0 1 0 .01 0z',path:'M2 2h11v11H2z',points:'M7.5 0L15 7.5 7.5 15 0 7.5z',shape:'M1 1L14 7.5 1 14z',layer:'M7.5 0L14 4v7l-6.500 4L1 11V4z'};
+const icon=t=>`<svg viewBox="0 0 15 15"><path d="${ICON[t]}" fill="var(--${t})"/></svg>`;
+const nz=x=>{const k=Math.floor(x),f=x-k,u=f*f*(3-2*f);return hash(k)*(1-u)+hash(k+1)*u};
+// ---- your own SVG: only its geometry and colours are read (no scripts, links, pictures or text), scaled so its longer side is 1
+const SV={};
+function pathCmds(d){const t=d.match(/[a-zA-Z]|[-+]?(?:\d*\.\d+|\d+\.?)(?:[eE][-+]?\d+)?/g)||[],o=[];let i=0,c='',x=0,y=0,sx=0,sy=0,px=0,py=0,last='';
+ const num=()=>{const v=+t[i++];if(!isFinite(v))throw 0;return v};
+ // arc flags may be written with no space after them, so arcs are read from the text itself
+ d=d.replace(/([aA])([^a-zA-Z]*)/g,(m,a,b)=>{const q=[];const re=/\s*,?\s*([-+]?(?:\d*\.\d+|\d+\.?)(?:[eE][-+]?\d+)?)/y,fl=/\s*,?\s*([01])/y;let at=0;for(;;){const g=[];for(let k=0;k<7;k++){const R=k==3||k==4?fl:re;R.lastIndex=at;const w=R.exec(b);if(!w)return a+' '+q.join(' ')+' ';g.push(w[1]);at=R.lastIndex}q.push(...g)}});
+ t.splice(0,t.length,...(d.match(/[a-zA-Z]|[-+]?(?:\d*\.\d+|\d+\.?)(?:[eE][-+]?\d+)?/g)||[]));
+ try{while(i<t.length){if(/[a-zA-Z]/.test(t[i]))c=t[i++];else if(!c||/z/i.test(c))break;const C=c.toUpperCase(),r=c!=C,X=()=>num()+(r?x:0),Y=()=>num()+(r?y:0);
+  if(C=='M'){x=X();y=Y();sx=x;sy=y;o.push(['M',x,y]);c=r?'l':'L'}
+  else if(C=='L'||C=='H'||C=='V'){const a=C=='V'?x:X(),b=C=='H'?y:Y();x=a;y=b;o.push(['L',x,y])}
+  else if(C=='C'||C=='S'){let a,b;if(C=='C'){a=X();b=Y()}else{a=/[CS]/.test(last)?2*x-px:x;b=/[CS]/.test(last)?2*y-py:y}const e=X(),f=Y(),g=X(),h=Y();o.push(['C',a,b,e,f,g,h]);px=e;py=f;x=g;y=h}
+  else if(C=='Q'||C=='T'){let a,b;if(C=='Q'){a=X();b=Y()}else{a=/[QT]/.test(last)?2*x-px:x;b=/[QT]/.test(last)?2*y-py:y}const g=X(),h=Y();o.push(['C',x+(a-x)*2/3,y+(b-y)*2/3,g+(a-g)*2/3,h+(b-h)*2/3,g,h]);px=a;py=b;x=g;y=h}
+  else if(C=='A'){const R=Math.abs(num()),S=Math.abs(num()),f=num()/57.29578,L=num(),W=num(),g=X(),h=Y();arc(o,x,y,R,S,f,L,W,g,h);x=g;y=h}
+  else if(C=='Z'){o.push(['Z']);x=sx;y=sy}else break;last=C}}catch(e){}return o}
+function arc(o,x1,y1,rx,ry,f,L,W,x2,y2){if(!rx||!ry||x1==x2&&y1==y2){o.push(['L',x2,y2]);return}const c=Math.cos(f),s=Math.sin(f),dx=(x1-x2)/2,dy=(y1-y2)/2,a=c*dx+s*dy,b=-s*dx+c*dy,k=a*a/(rx*rx)+b*b/(ry*ry);if(k>1){rx*=Math.sqrt(k);ry*=Math.sqrt(k)}
+ const q=(L==W?-1:1)*Math.sqrt(Math.max(0,(rx*rx*ry*ry-rx*rx*b*b-ry*ry*a*a)/(rx*rx*b*b+ry*ry*a*a))),u=q*rx*b/ry,v=-q*ry*a/rx,X=c*u-s*v+(x1+x2)/2,Y=s*u+c*v+(y1+y2)/2;let t=Math.atan2((b-v)/ry,(a-u)/rx),D=Math.atan2((-b-v)/ry,(-a-u)/rx)-t;if(W&&D<0)D+=TAU;if(!W&&D>0)D-=TAU;
+ const n=Math.ceil(Math.abs(D)/(Math.PI/2)-1e-6)||1,h=D/n,z=4/3*Math.tan(h/4),P=(e,g)=>[X+rx*e*c-ry*g*s,Y+rx*e*s+ry*g*c];for(let j=0;j<n;j++,t+=h){const C=Math.cos(t),S=Math.sin(t),E=Math.cos(t+h),F=Math.sin(t+h);o.push(['C',...P(C-z*S,S+z*C),...P(E+z*F,F-z*E),...P(E,F)])}}
+function readSvg(text,name){const doc=new DOMParser().parseFromString(text,'image/svg+xml'),root=doc.documentElement;if(doc.querySelector('parsererror')||root.localName!='svg')throw'That file isn\u2019t an SVG I can read. Export it again as plain SVG.';
+ const rules=[];for(const e of doc.querySelectorAll('style'))for(const m of e.textContent.replace(/\/\*[^]*?\*\//g,'').matchAll(/([^{}]+)\{([^}]*)\}/g))rules.push([m[1].trim(),m[2]]);
+ const css=t=>Object.fromEntries(t.split(';').map(x=>x.split(':').map(y=>y.trim())).filter(x=>x[1])),KEYS=['fill','stroke','stroke-width','fill-rule','display','visibility'],svgNS='http://www.w3.org/2000/svg',mat=document.createElementNS(svgNS,'g'),parts=[];let count=0,skipped=0;
+ const walk=(e,st,m)=>{if(/^(defs|clipPath|mask|symbol|pattern|marker|style|title|desc|metadata|linearGradient|radialGradient|filter)$/.test(e.localName))return;if(/^(text|image|use|foreignObject)$/.test(e.localName)){skipped++;return}
+  st={...st};for(const k of KEYS)if(e.hasAttribute(k))st[k]=e.getAttribute(k);for(const[q,b]of rules){let hit=false;try{hit=e.matches(q)}catch(x){}if(hit)Object.assign(st,css(b))}Object.assign(st,css(e.getAttribute('style')||''));if(st.display=='none'||st.visibility=='hidden')return;
+  if(e.hasAttribute('transform')&&e!=root){mat.setAttribute('transform',e.getAttribute('transform'));const q=mat.transform.baseVal.consolidate();if(q)m=m.multiply(DOMMatrix.fromMatrix(q.matrix))}
+  const g=(k,d=0)=>{const v=parseFloat(e.getAttribute(k));return isFinite(v)?v:d},oval=(x,y,a,b)=>`M${x-a} ${y}A${a} ${b} 0 1 0 ${x+a} ${y}A${a} ${b} 0 1 0 ${x-a} ${y}Z`;let d='';
+  if(e.localName=='path')d=e.getAttribute('d')||'';else if(e.localName=='rect'){const x=g('x'),y=g('y'),w=g('width'),h=g('height');let a=Math.min(g('rx',g('ry')),w/2),b=Math.min(g('ry',g('rx')),h/2);d=w&&h?a&&b?`M${x+a} ${y}H${x+w-a}A${a} ${b} 0 0 1 ${x+w} ${y+b}V${y+h-b}A${a} ${b} 0 0 1 ${x+w-a} ${y+h}H${x+a}A${a} ${b} 0 0 1 ${x} ${y+h-b}V${y+b}A${a} ${b} 0 0 1 ${x+a} ${y}Z`:`M${x} ${y}H${x+w}V${y+h}H${x}Z`:''}
+  else if(e.localName=='circle'&&g('r'))d=oval(g('cx'),g('cy'),g('r'),g('r'));else if(e.localName=='ellipse'&&g('rx')&&g('ry'))d=oval(g('cx'),g('cy'),g('rx'),g('ry'));else if(e.localName=='line')d=`M${g('x1')} ${g('y1')}L${g('x2')} ${g('y2')}`;else if(/^poly/.test(e.localName))d='M'+(e.getAttribute('points')||'')+(e.localName=='polygon'?'Z':'');
+  if(d){const C=pathCmds(d).map(k=>{const o=[k[0]];for(let j=1;j<k.length;j+=2)o.push(m.a*k[j]+m.c*k[j+1]+m.e,m.b*k[j]+m.d*k[j+1]+m.f);return o}),col=v=>!v||v=='currentColor'||/^url/.test(v)||!CSS.supports('color',v)?null:v;
+   if(C.length>1){count+=C.length;if(st.fill!='none'&&e.localName!='line')parts.push({C,fill:col(st.fill??'#000'),eo:st['fill-rule']=='evenodd'});if(st.stroke&&st.stroke!='none')parts.push({C,fill:col(st.stroke),sw:(parseFloat(st['stroke-width']??1)||0)*Math.sqrt(Math.abs(m.a*m.d-m.b*m.c))})}}
+  for(const k of e.children)walk(k,st,m)};walk(root,{},new DOMMatrix());
+ if(!parts.length)throw skipped?'That SVG holds only text, pictures or linked shapes. Convert them to paths first, then export again.':'There are no shapes in that SVG.';if(count>20000||parts.length>600)throw'That SVG is too detailed for a brush. Simplify it to under 600 shapes.';
+ const X=[],Y=[];for(const q of parts)for(const k of q.C)for(let j=1;j<k.length;j+=2){X.push(k[j]);Y.push(k[j+1])}const lo=a=>a.reduce((p,v)=>Math.min(p,v),1/0),hi=a=>a.reduce((p,v)=>Math.max(p,v),-1/0),x0=lo(X),y0=lo(Y),W=hi(X)-x0,H=hi(Y)-y0,z=1/(Math.max(W,H)||1);
+ for(const q of parts){q.C=q.C.map(k=>k.map((v,j)=>j?+(((j%2?v-x0-W/2:v-y0-H/2)*z).toFixed(4)):v));if(q.sw)q.sw*=z}return{name:String(name).slice(0,60),parts,skipped,count}}
+const leaf='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 60"><path fill="#3f8f74" d="M4 30C22 2 66 0 96 30C66 60 22 58 4 30Z"/><path fill="#8fd0a8" d="M4 30C24 10 64 8 96 30Z"/><path fill="none" stroke="#e6f5ea" stroke-width="2.500" d="M8 30H90M34 30L48 17M34 30L48 43M56 30L68 20M56 30L68 40"/></svg>';
+SV.leaf=readSvg(leaf,'Sample leaf');
+function svgAt(C,q,s,a){const c=Math.cos(a)*s,n=Math.sin(a)*s;let o='';for(const k of C){o+=k[0];for(let j=1;j<k.length;j+=2)o+=(j>1?' ':'')+f(q.x+k[j]*c-k[j+1]*n)+' '+f(q.y+k[j]*n+k[j+1]*c)}return o}
+let clock=0;const playing=!matchMedia('(prefers-reduced-motion:reduce)').matches;
+const beat=()=>clock*124/60,kick=()=>Math.exp(-(beat()%1)*4.2),bass=()=>.5+.38*Math.sin(beat()*TAU/4)+.12*kick();
+const CURVES={'Straight':x=>x,'Ease in':x=>x*x,'Ease out':x=>1-(1-x)**2,'Smooth':x=>x*x*(3-2*x),'Step':x=>x>.5?1:0,'Invert':x=>1-x};
+const OPS={Multiply:(a,b)=>a*b,Add:(a,b)=>a+b,Subtract:(a,b)=>a-b,Biggest:Math.max,Smallest:Math.min};
+// Every setting is also a socket that takes a signal: a number is slider x signal, a choice steps through its list, a colour blends to the second one.
+const whole=l=>({u:.5,id:l?.id??1,p:l?l.pts.reduce((a,q)=>a+q.p,0)/l.pts.length:.7});
+const val=(n,i,k,c)=>{const d=T[n.t].set[k],g=i(k);if(!g)return n.v[k];if(d[1]=='colour')return g(c);return Array.isArray(d[1])?d[1][Math.min(d[1].length-1,Math.floor(clamp(g(c),0,1)*d[1].length))]:n.v[k]*g(c)};
+const hsl=x=>{const[r,g,b]=[1,3,5].map(k=>parseInt(x.substr(k,2),16)/255),M=Math.max(r,g,b),m=Math.min(r,g,b),d=M-m,l=(M+m)/2;return[d?60*(M==r?((g-b)/d+6)%6:M==g?(b-r)/d+2:(r-g)/d+4):0,d?d/(1-Math.abs(2*l-1)):0,l]};
+const hex=(h,s,l)=>{h=((h%360)+360)%360;s=clamp(s,0,1);l=clamp(l,0,1);const a=s*Math.min(l,1-l);return'#'+[0,8,4].map(n=>{const k=(n+h/30)%12;return Math.round(255*(l-a*Math.max(-1,Math.min(k-3,9-k,1)))).toString(16).padStart(2,'0')}).join('')};
+const MINE={Primary:'#8fc3c9',Secondary:'#f7c65c'};
+const src=(n,when,tip,f)=>({n,k:'signal',when,tip,out:[['o','Value','signal']],ev:()=>f});
+const T={
+pressure:src('Pressure','as you draw','How hard the pen presses, point by point along the stroke. Plug it into any setting.',c=>c.p??.7),
+kick:src('Kick','live','Jumps up on each kick and falls away.',kick),
+bass:src('Bass','live','How strong the low notes are right now.',bass),
+random:src('Random','per mark','A different amount for every mark, kept for as long as the stroke lives.',c=>hash(c.id+5)),
+snare:src('Snare','live','Jumps up on each snare and falls away.',()=>{const b=beat()%2;return b>=1?Math.exp(-(b-1)*5):0}),
+hat:src('Hats','live','Flicks up on each hi-hat.',()=>Math.exp(-(beat()*2%1)*6)),
+beat:src('Beat','live','Rises from 0 to 1 through each beat, then starts again.',()=>beat()%1),
+noise:src('Noise','live','Drifts smoothly along the stroke and over time.',c=>nz(c.u*7+clock*.7+c.id%50)),
+kickr:src('Kick random','live','A new random amount for every mark on each kick.',c=>hash(c.id+Math.floor(beat())*13.7)),
+number:{n:'Number',k:'signal',when:'fixed',tip:'One number you set by hand. Plug it into several settings to move them together.',set:{v:['Amount',0,2,1]},out:[['o','Value','signal']],ev:(n,i)=>c=>val(n,i,'v',c)},
+pin:{n:'Pin to properties',k:'signal',c:'pin',when:'pinned',tip:'Puts a slider in Properties. The signal goes straight through at 100%, and the slider turns it down or up. With nothing plugged in, it is a plain slider for the setting it feeds.',in:[['a','In','signal']],set:{v:['Slider',0,2,1]},out:[['o','Out','signal']],ev:(n,i)=>{const a=i('a')||(()=>1);return c=>a(c)*val(n,i,'v',c)}},
+along:src('Along','as you draw','0 at the start of the line, 1 at its end.',c=>c.u),
+curve:{n:'Curve',k:'signal',when:'',tip:'Reshapes a signal and sets the range it covers. One Curve can feed as many settings as you like.',in:[['a','Signal','signal']],set:{c:['Shape',Object.keys(CURVES),'Straight'],lo:['Lowest',0,3,0],hi:['Highest',0,3,1]},out:[['o','Value','signal']],ev:(n,i)=>{const a=i('a')||(()=>0);return c=>{const lo=val(n,i,'lo',c);return lo+(val(n,i,'hi',c)-lo)*CURVES[val(n,i,'c',c)](clamp(a(c),0,1))}}},
+math:{n:'Math',k:'signal',when:'',tip:'Combines two signals: a kick that only counts when you press hard, for example.',in:[['a','A','signal'],['b','B','signal']],set:{op:['Does',Object.keys(OPS),'Multiply']},out:[['o','Value','signal']],ev:(n,i)=>{const a=i('a')||(()=>0),b=i('b')||(()=>1);return c=>OPS[val(n,i,'op',c)](a(c),b(c))}},
+pen:{n:'Pen path',k:'path',when:'as you draw',tip:'The line you draw. Every branch of the brush starts here.',out:[['o','Path','path']],ev:()=>[{id:1,pts:stroke}]},
+wave:{n:'Wave',k:'path',when:'',tip:'Swings the path from side to side.',in:[['a','Path','path']],set:{px:['Swing',0,60,16],len:['Length',20,300,110]},out:[['o','Path','path']],ev:(n,i)=>(i('a')||[]).map(l=>{let s=0;return{id:l.id,pts:l.pts.map((q,k)=>{const b=l.pts[k-1]||q,a=dir(l.pts,k),c={...q,id:l.id};s+=Math.hypot(q.x-b.x,q.y-b.y)/Math.max(8,val(n,i,'len',c));const w=Math.sin(s*TAU)*val(n,i,'px',c);return{...q,x:q.x-Math.sin(a)*w,y:q.y+Math.cos(a)*w}})}})},
+jitter:{n:'Jitter',k:'path',when:'',tip:'Shakes the path so it looks hand drawn.',in:[['a','Path','path']],set:{px:['Shake',0,40,10],len:['Length',6,80,18]},out:[['o','Path','path']],ev:(n,i)=>(i('a')||[]).map(l=>{let s=0;return{id:l.id,pts:l.pts.map((q,k)=>{const b=l.pts[k-1]||q,c={...q,id:l.id},m=val(n,i,'px',c);s+=Math.hypot(q.x-b.x,q.y-b.y)/Math.max(4,val(n,i,'len',c));return{...q,x:q.x+(nz(s+l.id)-.5)*2*m,y:q.y+(nz(s+l.id+70)-.5)*2*m}})}})},
+smooth:{n:'Smooth',k:'path',when:'',tip:'Irons out bumps in the path.',in:[['a','Path','path']],set:{m:['Amount',0,20,8]},out:[['o','Path','path']],ev:(n,i)=>(i('a')||[]).map(l=>({id:l.id,pts:l.pts.map((q,k)=>{const w=Math.min(k,l.pts.length-1-k,40,Math.round(Math.abs(val(n,i,'m',{...q,id:l.id})))),a=l.pts.slice(k-w,k+w+1);return{...q,x:a.reduce((t,v)=>t+v.x,0)/a.length,y:a.reduce((t,v)=>t+v.y,0)/a.length}})}))},
+mirror:{n:'Mirror copies',k:'path',when:'',tip:'Repeats the path around the middle. Copies takes one value for the whole stroke.',in:[['a','Path','path']],set:{c:['Copies',1,8,4]},out:[['o','Path','path']],ev:(n,i)=>{const o=[],L=i('a')||[],N=clamp(Math.round(val(n,i,'c',whole(L[0]))),1,16);for(const l of L)for(let k=0;k<N&&o.length<400;k++){const a=k*TAU/N,c=Math.cos(a),s=Math.sin(a);o.push({id:l.id*9+k,pts:l.pts.map(q=>({...q,x:320+(q.x-320)*c-(q.y-200)*s,y:200+(q.x-320)*s+(q.y-200)*c}))})}return o}},
+grow:{n:'Grow',k:'path',when:'',tip:'Grows branches out of a path. The branches are paths themselves, and every tip is a point you can put a mark on.',in:[['a','Path','path']],set:{len:['Length',10,140,68],gap:['Apart',12,90,30],turn:['Angle',10,90,48]},out:[['o','Branches','path'],['t','Tips','points']],ev:(n,i,p)=>{const o=[],tips=[];for(const l of i('a')||[]){const step=q=>Math.max(10,val(n,i,'gap',{...q,id:l.id}));let s=0,next=step(l.pts[0])/2,k=0;for(let j=1;j<l.pts.length&&o.length<400;j++){const q=l.pts[j],b=l.pts[j-1];s+=Math.hypot(q.x-b.x,q.y-b.y);if(s<next)continue;next=s+step(q);const id=l.id*100+k++,c={...q,id};branch(o,tips,q,dir(l.pts,j)+(k%2?1:-1)*val(n,i,'turn',c)/57.3,(.55+.6*hash(id))*val(n,i,'len',c),id,k%2?1:-1,1)}}return p=='t'?tips:o}},
+space:{n:'Points along',k:'points',when:'',tip:'Places points along a path.',in:[['a','Path','path']],set:{gap:['Apart',4,80,20]},out:[['o','Points','points']],ev:(n,i)=>{const o=[];for(const l of i('a')||[]){let s=0,next=0;l.pts.forEach((q,j)=>{const b=l.pts[j-1]||q;s+=Math.hypot(q.x-b.x,q.y-b.y);if(s>=next&&o.length<1200){const id=l.id*77+j;next=s+Math.max(4,val(n,i,'gap',{...q,id}));o.push({...q,a:dir(l.pts,j),id})}})}return o}},
+scatter:{n:'Scatter',k:'points',when:'',tip:'Throws points off their places.',in:[['a','Points','points']],set:{d:['Distance',0,120,24]},out:[['o','Points','points']],ev:(n,i)=>(i('a')||[]).map(q=>{const r=hash(q.id)*val(n,i,'d',q),a=hash(q.id+9)*TAU;return{...q,x:q.x+Math.cos(a)*r,y:q.y+Math.sin(a)*r}})},
+ribbon:{n:'Ribbon',k:'shape',when:'',tip:'A filled band along a path.',in:[['a','Path','path']],set:{w:['Width',1,50,12],t:['Taper',0,100,70]},out:[['o','Marks','shape']],ev:(n,i)=>{const h=l=>q=>{const c={...q,id:l.id};return val(n,i,'w',c)/2*(1-clamp(val(n,i,'t',c)/100,0,1)*Math.abs(2*q.u-1)**2)};return(i('a')||[]).flatMap(l=>{const H=h(l),o=[];for(let k=0;k<l.pts.length-1;k+=1)o.push({d:band(l,H,k,k+3),c:{...l.pts[k],id:l.id}});return[{all:band(l,H),parts:o}]})}},
+lines:{n:'Lines',k:'shape',when:'',tip:'Several thin lines running side by side along a path.',in:[['a','Path','path']],set:{n:['How many',1,8,4],g:['Apart',2,30,9],w:['Thickness',.5,12,2]},out:[['o','Marks','shape']],ev:(n,i)=>(i('a')||[]).flatMap(l=>{const N=clamp(Math.round(val(n,i,'n',whole(l))),1,16);return Array.from({length:N},(_,j)=>{const L={pts:l.pts.map((q,k)=>{const a=dir(l.pts,k),d=(j-(N-1)/2)*val(n,i,'g',{...q,id:l.id});return{...q,x:q.x-Math.sin(a)*d,y:q.y+Math.cos(a)*d}})},H=q=>val(n,i,'w',{...q,id:l.id*20+j})/2;return{all:band(L,H),parts:L.pts.slice(1).map((q,k)=>({d:band(L,H,k,k+3),c:{...q,id:l.id*20+j}}))}})})},
+stamp:{n:'Stamps',k:'shape',when:'',tip:'Puts a shape on every point. Plug Random into Shape for a mix.',in:[['a','Points','points']],set:{s:['Size',1,60,16],r:['Turn',0,360,0],f:['Shape',['Star','Circle','Diamond','Triangle'],'Star']},out:[['o','Marks','shape']],ev:(n,i)=>[{parts:(i('a')||[]).map(q=>({d:mark(val(n,i,'f',q),q,val(n,i,'s',q)/2,(q.a||0)+val(n,i,'r',q)/57.3),c:q}))}]},
+svg:{n:'My SVG',k:'shape',when:'',tip:'Puts your own SVG drawing on every point. Choose a file, or drop one on this node. File colours keeps the drawing\u2019s own colours; Layer colour lets the Layer paint it.',in:[['a','Points','points']],set:{s:['Size',4,200,40],r:['Turn',0,360,0],f:['Angle',['Follow the line','Stay upright'],'Follow the line'],c:['Colours',['File colours','Layer colour'],'File colours']},out:[['o','Marks','shape']],ev:(n,i)=>{const S=SV[n.v.file]||SV.leaf,P=(i('a')||[]).slice(0,Math.floor(3000/S.parts.length));return[{solo:1,parts:P.flatMap(q=>{const s=Math.max(.1,val(n,i,'s',q)),a=(val(n,i,'f',q)=='Stay upright'?0:q.a||0)+val(n,i,'r',q)/57.3,own=val(n,i,'c',q)=='File colours';return S.parts.map(m=>({d:svgAt(m.C,q,s,a),c:q,fill:own?m.fill:null,eo:m.eo,sw:m.sw?m.sw*s:0}))})}]}},
+layer:{n:'Layer',k:'layer',when:'',tip:'Gives marks their colour and turns them into a layer. Colour takes a colour node, or a signal that blends from the first swatch to the second. A layer plugs only into the Brush, so layers can never loop.',in:[['a','Marks','shape']],set:{op:['Opacity',0,100,100],col:['Colour','colour','#8fc3c9'],col2:['Blends to','colour','#ddb65c']},out:[['o','Layer','layer']],ev:(n,i)=>{const all=i('a')||[],gc=i('col'),tone=c=>{const v=gc(c);return typeof v=='string'?'#'+[1,3,5].map(k=>Math.min(255,Math.round(parseInt(v.substr(k,2),16)/5)*5).toString(16).padStart(2,'0')).join(''):blend(n.v.col,n.v.col2,Math.round(clamp(v,0,1)*40)/40)},go=i('op'),M=all.filter(m=>!m.solo),solo=all.filter(m=>m.solo).flatMap(m=>m.parts.map(q=>({...q,c:q.fill||(gc?tone(q.c):n.v.col),o:clamp((go?val(n,i,'op',q.c):n.v.op)/100,0,1)})));if(solo.length)return solo;if(!gc&&!go)return[{d:M.map(m=>m.all??m.parts.map(q=>q.d).join('')).join(''),c:n.v.col,o:n.v.op/100}];
+ const b={};for(const m of M)for(const q of m.parts){const t=gc?tone(q.c):n.v.col,o=go?Math.round(clamp(val(n,i,'op',q.c)/100,0,1)*12):12*n.v.op/100;(b[t+'_'+o]??={d:[],c:t,o:o/12}).d.push(q.d)}return Object.values(b).map(x=>({...x,d:x.d.join('')}))}},
+colour:{n:'Colour',k:'colour',when:'',tip:'One colour you choose. Feed it to several layers and change them all in one place.',set:{c:['Colour','colour','#8fc3c9']},out:[['o','Colour','colour']],ev:(n,i)=>c=>val(n,i,'c',c)},
+mine:{n:'My colour',k:'colour',when:'toolbar',tip:'The Primary or Secondary colour picked in Kinseam when the stroke starts, so the brush follows you.',set:{w:['Which',['Primary','Secondary'],'Primary']},out:[['o','Colour','colour']],ev:(n,i)=>c=>MINE[val(n,i,'w',c)]},
+cpin:{n:'Pin a colour',k:'colour',c:'pin',when:'pinned',tip:'Puts a swatch in Properties. The incoming colour goes straight through until you pick a swatch; the slider sets how much of the swatch takes over. With nothing plugged in, the swatch is the colour.',in:[['a','In','colour']],set:{c:['Swatch','colour','#ffffff'],v:['Take over',0,1,0]},out:[['o','Out','colour']],ev:(n,i)=>{const a=i('a');return c=>a?blend(a(c),val(n,i,'c',c),clamp(val(n,i,'v',c),0,1)):val(n,i,'c',c)}},
+palette:{n:'Palette',k:'colour',when:'',tip:'Five colours. With nothing in Pick, each mark takes one by chance. Plug in Along, Beat or Kick random to choose another way.',in:[['a','Pick','signal']],set:{c1:['First','colour','#e0563f'],c2:['Second','colour','#f7c65c'],c3:['Third','colour','#6fb894'],c4:['Fourth','colour','#4f8fd0'],c5:['Fifth','colour','#c07ad6']},out:[['o','Colour','colour']],ev:(n,i)=>{const a=i('a')||(c=>hash((c.id||0)*1.7+3));return c=>val(n,i,'c'+(1+Math.min(4,Math.floor(clamp(a(c),0,1)*5))),c)}},
+gradient:{n:'Gradient',k:'colour',when:'',tip:'Runs through three colours. Position says where: Pressure, Kick or any signal. With nothing plugged in, it runs along the line.',in:[['a','Position','signal']],set:{c1:['Start','colour','#2f5fa8'],c2:['Middle','colour','#c0508f'],c3:['End','colour','#ffd257']},out:[['o','Colour','colour']],ev:(n,i)=>{const a=i('a')||(c=>c.u||0);return c=>{const t=clamp(a(c),0,1)*2;return t<1?blend(val(n,i,'c1',c),val(n,i,'c2',c),t):blend(val(n,i,'c2',c),val(n,i,'c3',c),t-1)}}},
+spectrum:{n:'Spectrum',k:'colour',when:'',tip:'The rainbow. Position moves through it; Start and Spread pick which part.',in:[['a','Position','signal']],set:{h:['Start',0,360,0],w:['Spread',0,360,300],s:['Strength',0,100,75],l:['Lightness',0,100,62]},out:[['o','Colour','colour']],ev:(n,i)=>{const a=i('a')||(c=>c.u||0);return c=>hex(val(n,i,'h',c)+val(n,i,'w',c)*clamp(a(c),0,1),val(n,i,'s',c)/100,val(n,i,'l',c)/100)}},
+mix:{n:'Mix colours',k:'colour',when:'',tip:'Blends two colours. Plug Kick into Amount to flash from one to the other.',set:{c1:['A','colour','#3f8f74'],c2:['B','colour','#fff0c0'],m:['Amount',0,100,50]},out:[['o','Colour','colour']],ev:(n,i)=>c=>blend(val(n,i,'c1',c),val(n,i,'c2',c),clamp(val(n,i,'m',c)/100,0,1))},
+adjust:{n:'Adjust colour',k:'colour',when:'',tip:'Shifts the hue, strength or brightness of any colour on its way through. In the middle, nothing changes.',in:[['a','Colour','colour']],set:{h:['Hue shift',-180,180,0],s:['Strength',0,200,100],l:['Brightness',0,200,100]},out:[['o','Colour','colour']],ev:(n,i)=>{const a=i('a')||(()=>'#8fc3c9');return c=>{const x=a(c),h=val(n,i,'h',c),s=val(n,i,'s',c),l=val(n,i,'l',c);if(!h&&s==100&&l==100)return x;const q=hsl(x);return hex(q[0]+h,q[1]*s/100,q[2]*l/100)}}},
+read:{n:'Read colour',k:'signal',when:'',tip:'Turns a colour back into a number: how bright it is, how strong, or its place in the rainbow.',in:[['a','Colour','colour']],set:{w:['Read',['Brightness','Strength','Hue'],'Brightness']},out:[['o','Value','signal']],ev:(n,i)=>{const a=i('a')||(()=>'#000000');return c=>{const q=hsl(a(c));return{Brightness:q[2],Strength:q[1],Hue:q[0]/360}[val(n,i,'w',c)]}}},
+brush:{n:'Brush',k:'layer',when:'the end',tip:'The finished brush, where every layer ends. Layers number themselves in the order you connect them. Order says whether the first sits at the back or in front, or lets you arrange them by hand. A brush always has this node, so it can\u2019t be deleted.',in:[],set:{order:['Order',['First at back','First in front','By hand'],'First at back']},ev:()=>0}};
+const blend=(a,b,t)=>'#'+[1,3,5].map(k=>Math.round(parseInt(a.substr(k,2),16)*(1-t)+parseInt(b.substr(k,2),16)*t).toString(16).padStart(2,'0')).join('');
+function dir(p,k){const a=p[Math.max(0,k-1)],b=p[Math.min(p.length-1,k+1)];return Math.atan2(b.y-a.y,b.x-a.x)}
+function branch(o,tips,q,a,L,id,side,sub){const pts=[];let x=q.x,y=q.y;for(let k=0;k<=12;k++){pts.push({x,y,p:q.p,u:.5+k/24});a+=side*-.085+(hash(id*3+k)-.5)*.16;x+=Math.cos(a)*L/12;y+=Math.sin(a)*L/12;if(sub&&k==6)branch(o,tips,{x,y,p:q.p},a+side*.8,L*.48,id+5000,side,0)}o.push({id,pts});const e=pts[12];tips.push({...e,a,id,u:q.u??.5})}
+const f=v=>v.toFixed(1);
+function band(l,h,from=0,to=1e9){const L=[],R=[];l.pts.forEach((q,k)=>{if(k<from||k>=to)return;const a=dir(l.pts,k),w=Math.max(.2,h(q)),s=Math.sin(a)*w,c=Math.cos(a)*w;L.push(f(q.x-s)+' '+f(q.y+c));R.push(f(q.x+s)+' '+f(q.y-c))});return L.length?'M'+L.concat(R.reverse()).join('L')+'Z':''}
+function mark(t,q,r,a){if(r<.1)return'';if(t=='Circle')return`M${f(q.x-r)} ${f(q.y)}a${f(r)} ${f(r)} 0 1 0 ${f(2*r)} 0a${f(r)} ${f(r)} 0 1 0 ${f(-2*r)} 0z`;const N=t=='Star'?10:t=='Diamond'?4:3,o=[];for(let k=0;k<N;k++){const b=a+k*TAU/N,s=t=='Star'&&k%2?r*.42:r;o.push(f(q.x+Math.cos(b)*s)+' '+f(q.y+Math.sin(b)*s))}return'M'+o.join('L')+'Z'}
+const start=[];for(let k=0;k<=90;k++){const u=k/90;start.push({x:50+540*u,y:200+Math.sin(u*TAU*.95+.4)*88,p:.35+.65*Math.sin(u*Math.PI),u})}
+let stroke=start;
+// examples: nodes [id,type,x,y,settings], links "from.port>to.port"
+const EX={
+vine:[[['pr','pressure',0,0],['pen','pen',0,120],['ba','bass',0,235],['ki','kick',0,400],['wa','wave',245,130],['cu','curve',245,370,{c:'Ease out',lo:.35,hi:1.5}],['r1','ribbon',735,0,{w:13}],['p1','pin',490,20,{name:'Stem width'}],['p2','pin',490,420,{name:'Star size'}],['gr','grow',490,170],['r2','ribbon',735,165,{w:4,t:100}],['st','stamp',735,335,{s:17}],['l1','layer',980,0,{col:'#3f8f74'}],['l2','layer',980,165,{col:'#8fc3c9'}],['l3','layer',980,335,{col:'#f7c65c'}],['out','brush',1225,165]],'pen.o>wa.a ba.o>wa.px wa.o>r1.a pr.o>p1.a p1.o>r1.w wa.o>gr.a gr.o>r2.a gr.t>st.a ki.o>cu.a cu.o>p2.a p2.o>st.s cu.o>r2.w r1.o>l1.a r2.o>l2.a st.o>l3.a l1.o>out.1 l2.o>out.2 l3.o>out.3'],
+mirror:[[['pen','pen',0,60],['ki','kick',0,240],['ra','random',0,350],['mi','mirror',245,60,{c:6}],['ma','math',245,270,{op:'Add'}],['sp','space',490,130,{gap:16}],['r1','ribbon',980,30,{w:3}],['sc','scatter',735,190,{d:46}],['st','stamp',980,220,{f:'Circle',s:11}],['l2','layer',1225,230,{col:'#e0986a'}],['l1','layer',1225,30,{col:'#6fb894',op:70}],['out','brush',1470,110]],'pen.o>mi.a mi.o>sp.a mi.o>r1.a sp.o>sc.a ki.o>sc.d ki.o>ma.a ra.o>ma.b sc.o>st.a ma.o>st.s st.o>l2.a r1.o>l1.a l1.o>out.1 l2.o>out.2'],
+colour:[[['pen','pen',0,60],['pr','pressure',0,175],['ki','kick',0,300],['gr','gradient',245,190,{c1:'#2b4fa0',c2:'#d0508a',c3:'#ffd257'}],['ad','adjust',490,215,{l:130}],['cu','curve',245,390,{c:'Ease out',lo:.7,hi:1.15}],['r1','ribbon',490,40,{w:46,t:60}],['sp','space',245,-60,{gap:26}],['sc','scatter',490,-90,{d:70}],['st','stamp',735,-150,{f:'Diamond',s:15}],['pa','palette',735,30],['cp','cpin',735,265,{name:'Ribbon colour'}],['l2','layer',980,-90],['l1','layer',980,130],['out','brush',1225,20]],'pen.o>r1.a pr.o>r1.w pr.o>gr.a gr.o>ad.a ki.o>cu.a cu.o>ad.l pen.o>sp.a sp.o>sc.a sc.o>st.a cu.o>st.s r1.o>l1.a ad.o>cp.a cp.o>l1.col st.o>l2.a pa.o>l2.col l1.o>out.1 l2.o>out.2'],
+svg:[[['pen','pen',0,60],['sp','space',245,60,{gap:38}],['ki','kick',0,320],['cu','curve',245,230,{c:'Ease out',lo:.7,hi:1.3}],['sv','svg',490,60,{s:54,file:'leaf'}],['r1','ribbon',490,-90,{w:5,t:90}],['l1','layer',735,-90,{col:'#3f8f74'}],['l2','layer',735,90,{col:'#6fb894'}],['out','brush',980,0]],'pen.o>sp.a pen.o>r1.a sp.o>sv.a ki.o>cu.a cu.o>sv.s r1.o>l1.a sv.o>l2.a l1.o>out.1 l2.o>out.2'],
+ribbon:[[['pen','pen',0,0],['pr','pressure',0,170],['r1','ribbon',300,0,{w:44,t:60}],['l1','layer',600,0,{col:'#2f7fa8',col2:'#ffd257'}],['out','brush',860,0]],'pen.o>r1.a pr.o>r1.w pr.o>r1.t r1.o>l1.a pr.o>l1.col l1.o>out.1']};
+// one node can stand between two kinds that don't match
+// the browser: connection type > what it does > nodes. An entry in capitals-first text is planned, not working here
+const CAT=[['signal','Signals','A number that moves. Goes into any setting.',[['Pen',['pressure','along','Speed','Tilt']],['Music',['kick','bass','snare','hat','beat','Mids','Highs','Loudness']],['Song sections',['Build','Drop','Breakdown']],['Time and chance',['random','noise','kickr','Age','Beat random','Bar random']],['Change a signal',['curve','math','number']],['Properties',['pin','cpin']]]],
+['path','Paths','Lines to follow.',[['Start here',['pen']],['Bend',['wave','jitter','smooth','Scope','Scrawl','Snap to grid','Comb']],['Copy and grow',['mirror','grow','Rows','Glitch','Slice']],['Flow',['Turbulence','Whirlpool','Rise','Canvas fluid','Driftwood','Flag']]]],
+['points','Points','Places to put marks.',[['Place',['space','Points in an area']],['Move',['scatter']]]],
+['shape','Marks','Finished vector shapes.',[['Along a path',['ribbon','lines']],['On points',['stamp','svg','Dots','Particles']],['Fill an area',['Fill shape','Cells','Contours']]]],
+['colour','Colours','What marks are painted with. Goes into a Layer or another colour node.',[['Pick',['colour','mine','palette','Alternate']],['Blend',['gradient','spectrum','mix','Across the mark','Inward']],['Change',['adjust','read']]]],
+['layer','Layers','Goes only into the Brush.',[['Finish',['layer']],['Shading',['Metal','Glass','Oil']],['Over time',['Dissolve','Fade to grey','Swell','Wobble','Flicker','Trail','Crumble']]]]];
+const BR={signal:{colour:'gradient'},colour:{signal:'read'},path:{shape:'ribbon',points:'space'},points:{shape:'stamp'},shape:{layer:'layer'}};
+function bridge(x,y){let q=[[x,[]]],seen=new Set([x]);while(q.length){const[t,w]=q.shift();if(t==y)return w;for(const[k,n]of Object.entries(BR[t]||{}))if(!seen.has(k)){seen.add(k);q.push([k,[...w,n]])}}return null}
+const between=(a,b)=>{const x=typeOf(a,1),y=typeOf(b,0);return x=='signal'&&y=='colour'&&node(cut(b)[0]).t=='layer'?[]:bridge(x,y)};
+const OLD={wave:{amt:'px'},grow:{l:'len'},scatter:{g:'d'},layer:{f:'op'}};
+function tidy(g){g.nodes=g.nodes.filter(n=>T[n.t]).map(n=>({...make(n.id,n.t,n.x,n.y,n.v),pv:!!n.pv}));for(const l of g.links){const[i,p]=l[1].split('.'),n=g.nodes.find(m=>m.id==i),q=OLD[n?.t]?.[p];if(q)l[1]=i+'.'+q}return g}
+let G,sel=null,view={x:0,y:0,z:1},undo=[],redo=[],num=1;
+function make(id,t,x,y,v={}){const s={};for(const[k,d]of Object.entries(T[t].set||{}))s[k]=d[d.length-1];return{id,t,x,y,v:{...s,...v}}}
+const load=k=>{const[n,l]=EX[k];return{nodes:n.map(a=>make(...a)),links:l.split(' ').map(s=>s.split('>'))}};
+const node=id=>G.nodes.find(n=>n.id==id),copy=()=>JSON.stringify(G),cut=s=>s.split('.');
+function say(m,bad){$('say').textContent=m;$('say').className=bad?'bad':''}
+function did(before){undo.push(before);if(undo.length>80)undo.shift();redo=[];keep();draw()}
+function keep(){try{localStorage.nodeLab=JSON.stringify({G,ex:$('example').value})}catch(e){}}
+// layers in the Brush: links stay in the order they were made; the socket number is the place in the stack
+const slots=()=>{const o=G.nodes.find(n=>n.t=='brush');return G.links.filter(l=>cut(l[1])[0]==o.id)};
+const byPlace=()=>slots().sort((a,b)=>cut(a[1])[1]-cut(b[1])[1]);
+const hand=()=>G.nodes.find(n=>n.t=='brush').v.order=='By hand';
+function stack(){const o=G.nodes.find(n=>n.t=='brush');(hand()?byPlace():slots()).forEach((l,k)=>l[1]=o.id+'.'+(k+1))}
+function place1(a,b){const[o,p]=cut(b),old=G.links.find(l=>l[0]==a&&cut(l[1])[0]==o);
+ if(!hand()){if(old){say('That layer is already in the Brush. Set Order to By hand to move it.',1);return false}G.links.push([a,o+'.'+(slots().length+1)]);return true}
+ if(old){const q=byPlace();q.splice(q.indexOf(old),1);q.splice(p-1,0,old);q.forEach((l,k)=>l[1]=o+'.'+(k+1));return true}
+ for(const l of slots()){const k=+cut(l[1])[1];if(k>=p)l[1]=o+'.'+(k+1)}G.links.push([a,b]);return true}
+const only=n=>n.t=='brush'||n.t=='pen'&&G.nodes.filter(m=>m.t=='pen').length<2;
+const ins=n=>n.t!='brush'?[...(T[n.t].in||[]),...Object.entries(T[n.t].set||{}).filter(([k])=>k!='col2').map(([k,d])=>[k,d[0],d[1]=='colour'?'colour':'signal',k])]:Array.from({length:slots().length+1},(_,k)=>[String(k+1),'Layer '+(k+1),'layer']);
+const typeOf=(s,out)=>{const[i,p]=cut(s),n=node(i);return(out?T[n.t].out||[]:ins(n)).find(a=>a[0]==p)?.[2]};
+const reaches=(a,b)=>a==b||G.links.some(l=>cut(l[0])[0]==a&&reaches(cut(l[1])[0],b));
+const WORD={signal:'a signal',path:'a path',points:'points',shape:'marks',layer:'a layer',colour:'a colour'};
+function why(a,b){const x=typeOf(a,1),y=typeOf(b,0);if(x=='layer'&&y!=x)return'A layer plugs only into the Brush.';if(reaches(cut(b)[0],cut(a)[0]))return'That would make a loop: this node already feeds the other one.';if(between(a,b))return'';return x=='signal'?`A signal is a number, and that socket needs ${WORD[y]}. Plug it into any setting instead.`:y=='signal'?`A setting needs a number, and this is ${WORD[x]}.`:`That socket takes ${WORD[y]}, and this is ${WORD[x]}.`}
+function room(x,y){while(G.nodes.some(n=>Math.abs(n.x-x)<206&&Math.abs(n.y-y)<160))y+=20;return[x,y]}
+function join(a,b){const w=why(a,b);if(w){say(w,1);return false}const via=between(a,b),A=node(cut(a)[0]),B=node(cut(b)[0]);if(B.t=='brush'&&!via.length){if(!place1(a,b))return false;say(hand()?'Connected.':`Connected as layer ${slots().length}.`);return true}if(B.t!='brush')G.links=G.links.filter(l=>l[1]!=b);via.forEach((t,k)=>{const f=(k+1)/(via.length+1),m=make(fresh(),t,...room(Math.round(A.x+(B.x-A.x)*f),Math.round(A.y+(B.y-A.y)*f)));G.nodes.push(m);G.links.push([a,m.id+'.a']);a=m.id+'.o';sel=m.id});B.t=='brush'?place1(a,b):G.links.push([a,b]);say(via.length?`Connected, with ${via.map(t=>T[t].n).join(' and ')} added in between.`:'Connected.');return true}
+// pins: Properties shows the first four, the rest under More pins, eight at most
+const MAXPIN=8;let more=false;
+const esc=x=>String(x).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const isPin=t=>t=='pin'||t=='cpin',pinned=l=>l.some(e=>isPin(node(cut(e)[0])?.t)),pins=()=>G.nodes.filter(n=>isPin(n.t)),fed=n=>G.links.some(l=>l[1]==n.id+'.a');
+function pinName(n){if(n.v.name)return n.v.name;const l=G.links.find(l=>cut(l[0])[0]==n.id);if(!l)return'New pin';const[i,q]=cut(l[1]),m=node(i),a=ins(m).find(a=>a[0]==q);return isPin(m.t)?'Pin':T[m.t].n+' '+(a?a[1].toLowerCase():'')}
+const full=k=>isPin(k)&&pins().length>=MAXPIN&&(say('Properties holds eight pins. Delete one to add another.',1),true);
+const pct=v=>Math.round(v*100)+'%';
+function props(){const P=pins(),show=more?P:P.slice(0,4);$('props').innerHTML='<h3>Properties</h3>'+(show.map(n=>n.t=='cpin'?`<div class="cp"><span>${esc(pinName(n))}</span><input type="color" id="pc-${n.id}" data-pin="${n.id}" data-k="c" value="${n.v.c}" aria-label="${esc(pinName(n))} swatch">${fed(n)?`<output id="po-${n.id}">${pct(n.v.v)}</output><input type="range" id="pv-${n.id}" data-pin="${n.id}" min="0" max="1" step=".05" value="${n.v.v}" aria-label="${esc(pinName(n))}: how much of the swatch takes over">`:''}</div>`:`<label><span>${esc(pinName(n))}</span><output id="po-${n.id}">${pct(n.v.v)}</output><input type="range" id="pv-${n.id}" data-pin="${n.id}" min="0" max="2" step=".05" value="${n.v.v}"></label>`).join('')||'<p>No pins yet. Drag Pin to properties onto a wire to put its slider or swatch here.</p>')+(P.length>4?`<button id="morepins">${more?'Fewer pins':`More pins (${P.length-4})`}</button>`:'');if($('morepins'))$('morepins').onclick=()=>{more=!more;props()}}
+// open previews push the nodes below them down on screen only: the places you chose are kept, and come back when previews close
+let OFF={};
+function settle(){OFF={};if(!G.nodes.some(n=>n.pv))return;const done=[];for(const n of[...G.nodes].sort((a,b)=>a.y-b.y)){const e=document.querySelector(`.node[data-n="${n.id}"]`),w=e.offsetWidth,h=e.offsetHeight,up=n.pv?e.querySelector('.pv').getBoundingClientRect().height/view.z+8:0;let y=n.y;for(const q of done)if(n.x<q.x+q.w&&q.x<n.x+w&&(up||q.moved)&&y-up<q.b+8&&n.y>=q.y)y=Math.max(y,q.b+8+up);OFF[n.id]=y-n.y;e.style.top=y+'px';done.push({x:n.x,y:n.y,w,b:y+h,moved:y>n.y||n.pv})}}
+function brushRows(n,ctl){const L=byPlace(),f=n.v.order=='First in front',h=hand();return`<div class="row"><span>Order</span>${ctl('order')}</div>`+L.map((l,k)=>{const y=node(cut(l[0])[0]),m=G.links.find(q=>q[1]==y.id+'.a'),last=L.length-1,end=L.length<2?'':k==(f?0:last)?'front':k==(f?last:0)?'back':'';return`<div class="row"><div class="sock in" data-s="${n.id}.${k+1}" data-t="layer">${icon('layer')}</div><b data-sw="${y.id}" style="background:${esc(y.v.col)}"></b><span>${k+1} ${m?T[node(cut(m[0])[0]).t].n:'Empty'}</span><em>${end}</em>${h?`<button data-up="${k}" aria-label="Move layer ${k+1} up" ${k?'':'disabled'}>\u25b2</button><button data-down="${k}" aria-label="Move layer ${k+1} down" ${k<last?'':'disabled'}>\u25bc</button>`:''}</div>`}).join('')+`<div class="row"><div class="sock in" data-s="${n.id}.${L.length+1}" data-t="layer">${icon('layer')}</div><span><em>Next layer</em></span></div>`}
+function draw(){
+ stack();
+ $('nodes').innerHTML=G.nodes.map(n=>{const t=T[n.t],I=ins(n);
+ const ctl=k=>{const d=t.set[k],id=`${n.id}-${k}`;return d[1]=='colour'?n.t!='layer'?`<input type="color" id="${id}" value="${n.v[k]}" aria-label="${t.n} ${d[0]}"${G.links.some(l=>l[1]==n.id+'.'+k)?' disabled title="The wire sets this" style="opacity:.3"':''}>`:G.links.some(l=>l[1]==n.id+'.col'&&typeOf(l[0],1)=='colour')?'<em>from the wire</em>':['col','col2'].map(q=>`<input type="color" id="${n.id}-${q}" value="${n.v[q]}" title="${q=='col'?'Colour':'Blends to this when a signal is plugged in'}" aria-label="${t.n} ${t.set[q][0]}">`).join(''):Array.isArray(d[1])?`<select id="${id}" aria-label="${t.n} ${d[0]}">${d[1].map(o=>`<option${o==n.v[k]?' selected':''}>${o}</option>`).join('')}</select>`:`<input type="range" id="${id}" min="${d[1]}" max="${d[2]}" step="${d[2]<=3?.05:1}" value="${n.v[k]}" title="${n.v[k]}" aria-label="${t.n} ${d[0]}">`};
+ return`<div class="node${n.id==sel?' sel':''}${isPin(n.t)?' pin':''}${n.t=='brush'?' end':''}${n.pv?' has':''}" data-n="${n.id}" style="left:${n.x}px;top:${n.y}px">${n.pv?`<svg class="pv" data-pv="${n.id}" viewBox="0 0 640 400" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Preview of this node"></svg>`:''}<h2 style="background:var(--${t.c||t.k})">${isPin(n.t)?esc(pinName(n)):t.n}<small>${t.when}</small></h2>${(t.out||[]).map(o=>`<div class="row out"><span>${o[1]}</span><div class="sock" data-s="${n.id}.${o[0]}" data-o="1" data-t="${o[2]}">${icon(o[2])}</div></div>`).join('')}${n.t=='svg'?`<div class="row"><span>File</span><button class="file" data-file="${n.id}" title="Choose an SVG file">${esc((SV[n.v.file]||SV.leaf).name)}</button></div>`:''}${n.t=='brush'?brushRows(n,ctl):I.map(a=>`<div class="row"><div class="sock in" data-s="${n.id}.${a[0]}" data-t="${a[2]}">${icon(a[2])}</div><span>${a[1]}</span>${a[3]?ctl(a[3]):''}</div>`).join('')}${t.k=='signal'?'<div class="meter"><i></i></div>':t.k=='colour'?`<div class="strip" data-strip="${n.id}"></div>`:''}</div>`}).join('');
+ place();settle();wires();help();props();$('undo').disabled=!undo.length;$('redo').disabled=!redo.length}
+function place(){$('world').style.transform=`translate(${view.x}px,${view.y}px) scale(${view.z})`}
+function at(e){const r=$('graph').getBoundingClientRect();return{x:(e.clientX-r.left-view.x)/view.z,y:(e.clientY-r.top-view.y)/view.z}}
+function spot(s,out){const e=document.querySelector(`.sock[data-s="${s}"]${out?'[data-o]':':not([data-o])'}`);if(!e)return{x:0,y:0};const r=e.getBoundingClientRect();return at({clientX:r.left+r.width/2,clientY:r.top+r.height/2})}
+const bez=(a,b)=>{const h=Math.max(36,Math.abs(b.x-a.x)*.5);return`M${a.x} ${a.y}C${a.x+h} ${a.y} ${b.x-h} ${b.y} ${b.x} ${b.y}`};
+let pull=null,hide=0;
+const hush=()=>{clearTimeout(hide);$('no').style.display='none';document.querySelectorAll('.deny').forEach(x=>x.classList.remove('deny'))};
+function deny(m,x,y,stay){hush();const g=$('graph').getBoundingClientRect(),n=$('no');n.innerHTML='<b>Can\u2019t connect</b>';n.append(m);n.style.display='block';n.style.left=clamp(x-g.left+18,6,Math.max(6,g.width-n.offsetWidth-6))+'px';n.style.top=clamp(y-g.top+18,6,Math.max(6,g.height-n.offsetHeight-6))+'px';if(stay)hide=setTimeout(hush,5000)}
+const refuse=(p,s)=>s.dataset.s==p.s&&!!s.dataset.o==p.out?'':!!s.dataset.o==p.out?(p.out?'Both of these are outputs. Plug into an input, on the left of a node.':'Both of these are inputs. Take the wire from an output, on the right of a node.'):p.out?why(p.s,s.dataset.s):why(s.dataset.s,p.s);
+function wires(){$('wires').innerHTML=G.links.map(l=>`<path data-w="${l[0]}" d="${bez(spot(l[0],1),spot(l[1],0))}" stroke="var(--${pinned(l)?'pin':typeOf(l[0],1)})"/>`).join('')+(pull?`<path d="${pull.out?bez(spot(pull.s,1),pull.to):bez(pull.to,spot(pull.s,0))}" stroke="var(--${pull.t})" stroke-dasharray="6 5"/>`:'')}
+function help(){const n=sel&&node(sel);$('help').innerHTML=n?`<h3>${T[n.t].n}</h3><p>${T[n.t].tip}</p>${isPin(n.t)?`<label for="pname">Name in Properties</label><input id="pname" maxlength="28" autocomplete="off" placeholder="${esc(pinName({...n,v:{}}))}" value="${esc(n.v.name||'')}">`:''}${n.t=='brush'?'':'<button id="dup">Duplicate</button> '+(only(n)?'':'<button id="del">Delete</button>')}`:'<h3>Try it</h3><p>Drag a node from the browser onto the canvas, or drop it on a wire to slot it in. Draw your own stroke in the black picture above. Drag from one socket to another to connect; let go in empty space to pick a node that fits. Right-click a node for its preview or Delete. Every setting has a socket, so Pressure or Kick can drive any of them.</p>';if($('pname'))$('pname').onchange=e=>{const b=copy();n.v.name=e.target.value.trim();did(b)};if($('del'))$('del').onclick=remove;if($('dup'))$('dup').onclick=twin}
+function remove(){const n=node(sel);if(!n)return;if(only(n)){say(n.t=='brush'?'The Brush stays: it is where every layer ends.':'A brush needs a Pen path to start from. Add another before deleting this one.',1);return}
+ const b=copy(),t=T[n.t],I=t.in?.[0],O=t.out?.[0],from=I&&O&&I[2]==O[2]&&G.links.find(l=>l[1]==n.id+'.'+I[0])?.[0];let healed=0;
+ G.links=G.links.flatMap(l=>cut(l[1])[0]==n.id?[]:cut(l[0])[0]!=n.id?[l]:from&&l[0]==n.id+'.'+O[0]?(healed=1,[[from,l[1]]]):[]);G.nodes=G.nodes.filter(m=>m!=n);sel=null;did(b);say((isPin(n.t)?'Pin':t.n)+(healed?' deleted, and its wire joined back up.':' deleted.')+' Undo brings it back.')}
+const fresh=()=>{let i;do i='n'+num++;while(node(i));return i};
+function twin(){const n=node(sel);if(!n||n.t=='brush'||full(n.t))return;const b=copy(),m=make(fresh(),n.t,n.x+30,n.y+40,n.v);G.nodes.push(m);sel=m.id;did(b)}
+function step(a,b){if(!a.length)return;b.push(copy());G=JSON.parse(a.pop());if(!node(sel))sel=null;keep();draw()}
+function fit(){const g=$('graph').getBoundingClientRect(),e=[...document.querySelectorAll('.node')],X=Math.min(...G.nodes.map(n=>n.x)),top=(n,k)=>n.y+(OFF[n.id]||0)-(n.pv?131:0),Y=Math.min(...G.nodes.map(top)),W=Math.max(...G.nodes.map(n=>n.x+196))-X,H=Math.max(...e.map((d,k)=>G.nodes[k].y+(OFF[G.nodes[k].id]||0)+d.offsetHeight))-Y;view.z=clamp(Math.min((g.width-44)/W,(g.height-70)/H),.18,1.1);view.x=(g.width-W*view.z)/2-X*view.z;view.y=Math.max(14,(g.height-50-H*view.z)/2)-Y*view.z;place();wires()}
+function zoom(k,cx,cy){const g=$('graph').getBoundingClientRect();cx??=g.width/2;cy??=g.height/2;const z=clamp(view.z*k,.18,2);view.x=cx-(cx-view.x)*z/view.z;view.y=cy-(cy-view.y)*z/view.z;view.z=z;place()}
+// right-click menu: on a node, a wire or the empty canvas (the menu key and Shift+F10 open it for the selected node)
+let ctxDo=[];
+const unctx=()=>{$('ctx').style.display='none'};
+function ctx(x,y,items,note){ctxDo=items.map(i=>i[1]);const m=$('ctx'),g=$('graph').getBoundingClientRect();m.innerHTML=items.map((i,k)=>`<button role="menuitem" data-i="${k}"${i[1]?'':' disabled'}>${i[0]}<small>${i[2]||''}</small></button>`).join('')+(note?`<p>${note}</p>`:'');m.style.display='flex';m.style.left=clamp(x-g.left,6,Math.max(6,g.width-m.offsetWidth-6))+'px';m.style.top=clamp(y-g.top,6,Math.max(6,g.height-m.offsetHeight-6))+'px';m.querySelector('button:not(:disabled)')?.focus()}
+$('ctx').onclick=e=>{const b=e.target.closest('button');if(!b)return;unctx();ctxDo[b.dataset.i]()};
+$('ctx').onkeydown=e=>{const B=[...$('ctx').querySelectorAll('button:not(:disabled)')],k=B.indexOf(document.activeElement);if(e.key=='ArrowDown'||e.key=='ArrowUp'){e.preventDefault();B[(k+(e.key=='ArrowDown'?1:B.length-1))%B.length]?.focus()}};
+function wireAt(e){const P=at(e);let best=-1,bd=10/view.z;document.querySelectorAll('#wires path').forEach((w,j)=>{const L=w.getTotalLength();for(let t=0;t<=60;t++){const a=w.getPointAtLength(L*t/60),d=Math.hypot(a.x-P.x,a.y-P.y);if(d<bd){bd=d;best=j}}});return best}
+function nodeMenu(id,x,y){sel=id;document.querySelectorAll('.node').forEach(d=>d.classList.toggle('sel',d.dataset.n==id));help();const n=node(id);
+ const look=[n.pv?'Hide preview':'Show preview',()=>{const b=copy();n.pv=!n.pv;did(b);if(n.pv&&document.querySelector(`[data-pv="${n.id}"]`).getBoundingClientRect().top<$('graph').getBoundingClientRect().top)fit()}];
+ ctx(x,y,n.t=='brush'?[look,['Delete',null]]:[look,...(n.t=='svg'?[['Choose SVG file',()=>pickSvg(n.id)]]:[]),...(isPin(n.t)?[['Rename',()=>{$('pname').focus()}]]:[]),['Duplicate',twin],['Delete',only(n)?null:remove,'Del']],n.t=='brush'?'The Brush stays: it is where every layer ends.':only(n)?'A brush needs at least one Pen path.':'')}
+$('graph').addEventListener('contextmenu',e=>{if(e.target.closest('#menu,#ctx,#zoom'))return;e.preventDefault();shut();hush();drag=pull=null;pts.clear();const x=e.clientX,y=e.clientY,d=e.target.closest('.node');if(d){nodeMenu(d.dataset.n,x,y);return}
+ const j=wireAt(e);if(j>=0){const l=G.links[j],P=at(e);ctx(x,y,[...(/signal|colour/.test(typeOf(l[0],1))&&!pinned(l)?[['Pin to properties',()=>{if(full('pin'))return;const b=copy(),n=make(fresh(),pinFor('pin',G.links.indexOf(l)),...room(Math.round(P.x-98),Math.round(P.y-40)));G.nodes.push(n);G.links.splice(G.links.indexOf(l),1,[l[0],n.id+'.a'],[n.id+'.o',l[1]]);sel=n.id;did(b);say(`Pinned. Its ${n.t=='pin'?'slider':'swatch'} is in Properties.`)}]]:[]),['Disconnect',()=>{const b=copy();G.links=G.links.filter(q=>q!=l);did(b);say('Unplugged.')}]]);return}
+ ctx(x,y,[['Add node',()=>{menuPull=null;menu(x,y)}],['Fit to window',fit],[G.nodes.some(n=>n.pv)?'Hide all previews':'Show all previews',()=>{const b=copy(),on=!G.nodes.some(n=>n.pv);G.nodes.forEach(n=>n.pv=on);did(b);fit()}]])});
+let menuAt=null,menuPull=null;
+function menu(x,y,p){menuAt=p||at({clientX:x,clientY:y});const g=$('graph').getBoundingClientRect(),m=$('menu');m.style.display='flex';m.style.left=clamp(x-g.left,6,Math.max(6,g.width-256))+'px';m.style.top=clamp(y-g.top,6,Math.max(6,g.height-300))+'px';$('find').value='';fill();$('find').focus()}
+const shut=()=>{$('menu').style.display='none';menuPull=null};
+function fill(){const q=$('find').value.toLowerCase();$('list').innerHTML=Object.entries(T).filter(([k,t])=>k!='brush'&&(t.n+t.tip).toLowerCase().includes(q)&&(!menuPull||(menuPull.out?ins({t:k}):t.out).some(a=>a[2]==menuPull.t))).map(([k,t])=>`<button data-k="${k}">${t.n}<small>${t.k=='shape'?'marks':t.k}</small></button>`).join('')||'<small>No node fits. Try fewer letters.</small>'}
+function put(k){if(full(k)){shut();return}const b=copy(),n=make(fresh(),k,Math.round(menuAt.x),Math.round(menuAt.y-14));G.nodes.push(n);sel=n.id;const p=menuPull;if(p){const s=(p.out?ins(n):T[k].out).find(a=>a[2]==p.t);p.out?join(p.s,n.id+'.'+s[0]):join(n.id+'.'+s[0],p.s)}else say(T[k].n+' added.');shut();did(b)}
+$('find').oninput=fill;$('find').onkeydown=e=>{if(e.key=='Enter')$('list').querySelector('button')?.click()};
+$('list').onclick=e=>{const b=e.target.closest('button');if(b)put(b.dataset.k)};
+const pts=new Map();let drag=null,pinch=0;
+const gr=$('graph');
+gr.addEventListener('pointerdown',e=>{if(e.target.closest('#menu,#zoom,#ctx'))return;shut();hush();unctx();if(e.button==2)return;if(e.target.closest('input,select,.node button'))return;
+ pts.set(e.pointerId,e);const s=e.target.closest('.sock'),d=e.target.closest('.node');gr.setPointerCapture(e.pointerId);
+ if(pts.size==2){drag=pull=null;const[a,b]=[...pts.values()];pinch=Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY);gr.classList.remove('dimmed');return}
+ if(s){let out=!!s.dataset.o,id=s.dataset.s;drag={k:'wire',b:copy()};const had=!out&&G.links.find(l=>l[1]==id);if(had){G.links=G.links.filter(l=>l!=had);id=had[0];out=true;drag.off=1}pull={s:id,out,t:s.dataset.t,to:at(e)};gr.classList.add('dimmed');document.querySelectorAll('.sock').forEach(k=>{const o=!!k.dataset.o,ok=o!=out&&!(out?why(id,k.dataset.s):why(k.dataset.s,id));k.classList.toggle('fit',ok);k.classList.toggle('no',!ok)});wires()}
+ else if(d){sel=d.dataset.n;document.querySelectorAll('.node').forEach(x=>x.classList.toggle('sel',x==d));help();const n=node(sel),p=at(e);drag={k:'node',n,d,dx:n.x-p.x,dy:n.y-p.y,b:copy()}}
+ else{sel=null;document.querySelectorAll('.sel').forEach(x=>x.classList.remove('sel'));help();drag={k:'pan',x:view.x-e.clientX,y:view.y-e.clientY}}});
+gr.addEventListener('pointermove',e=>{if(!pts.has(e.pointerId))return;pts.set(e.pointerId,e);
+ if(pts.size==2){const[a,b]=[...pts.values()],n=Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY),r=gr.getBoundingClientRect();zoom(n/(pinch||n),(a.clientX+b.clientX)/2-r.left,(a.clientY+b.clientY)/2-r.top);pinch=n;return}
+ if(!drag)return;if(drag.k=='pan'){view.x=drag.x+e.clientX;view.y=drag.y+e.clientY;place()}
+ else if(drag.k=='node'){const p=at(e);drag.n.x=Math.round(p.x+drag.dx);drag.n.y=Math.round(p.y+drag.dy);drag.d.style.left=drag.n.x+'px';drag.d.style.top=drag.n.y+(OFF[drag.n.id]||0)+'px';drag.moved=1;wires()}
+ else if(pull){pull.to=at(e);wires();const s=document.elementFromPoint(e.clientX,e.clientY)?.closest('.sock'),m=s&&refuse(pull,s);if(m){deny(m,e.clientX,e.clientY);s.classList.add('deny')}else hush()}});
+function up(e){if(!pts.delete(e.pointerId)||!drag)return;const g=drag;drag=null;
+ if(g.k=='node'&&g.moved)did(g.b);
+ if(g.k=='wire'&&pull){const p=pull;pull=null;gr.classList.remove('dimmed');const el=document.elementFromPoint(e.clientX,e.clientY),s=el?.closest('.sock');
+  hush();const m=s&&refuse(p,s);
+  if(m){G=JSON.parse(g.b);draw();deny(m,e.clientX,e.clientY,1);say(m,1);return}
+  if(s&&s.dataset.s!=p.s)p.out?join(p.s,s.dataset.s):join(s.dataset.s,p.s);
+  else if(!s&&!el?.closest('.node')&&!g.off){menuPull=p;menu(e.clientX,e.clientY)}else if(g.off)say('Unplugged.');
+  if(copy()!=g.b)did(g.b);else draw()}}
+gr.addEventListener('pointerup',up);gr.addEventListener('pointercancel',up);
+gr.addEventListener('dblclick',e=>{if(!e.target.closest('.node,#menu,#zoom,#ctx')){menuPull=null;menu(e.clientX,e.clientY)}});
+gr.addEventListener('wheel',e=>{if(e.target.closest('#menu'))return;e.preventDefault();const r=gr.getBoundingClientRect();zoom(Math.exp(-e.deltaY*.0014),e.clientX-r.left,e.clientY-r.top)},{passive:false});
+let was=null;
+$('nodes').addEventListener('input',e=>{was??=copy();const[i,k]=e.target.id.split('-'),n=node(i);if(n.t=='cpin'&&k=='c'){n.v.c=e.target.value;$('pc-'+i).value=n.v.c;takeOver(n);return}if(isPin(n.t)&&$('pv-'+i)){$('pv-'+i).value=e.target.value;$('po-'+i).textContent=pct(+e.target.value)}n.v[k]=e.target.type=='range'?+e.target.value:e.target.value;if(e.target.type=='range')say(`${T[n.t].n}, ${T[n.t].set[k][0]}: ${e.target.value}`)});
+$('nodes').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.file){pickSvg(b.dataset.file);return}const up=b.dataset.up!=null,k=+(up?b.dataset.up:b.dataset.down),L=byPlace(),j=up?k-1:k+1,B=copy();[L[k][1],L[j][1]]=[L[j][1],L[k][1]];did(B);document.querySelector(`[data-${up?'up':'down'}="${j}"]:not(:disabled)`)?.focus()});
+$('nodes').addEventListener('change',e=>{if(e.target.id.endsWith('-order')){setTimeout(draw);say(e.target.value=='By hand'?'Use the arrows to arrange the layers, or drop a wire on the place you want.':'Layers are numbered in the order you connect them.')}});
+$('props').addEventListener('input',e=>{was??=copy();const n=node(e.target.dataset.pin);if(e.target.dataset.k=='c'){n.v.c=e.target.value;$(n.id+'-c').value=n.v.c;takeOver(n);return}n.v.v=+e.target.value;$('po-'+n.id).textContent=pct(n.v.v);$(n.id+'-v').value=n.v.v});
+function takeOver(n){if(fed(n)&&!n.v.v){n.v.v=1;for(const q of['pv-'+n.id,n.id+'-v'])if($(q))$(q).value=1;if($('po-'+n.id))$('po-'+n.id).textContent='100%'}}
+for(const box of['nodes','props'])$(box).addEventListener('change',()=>{if(was){undo.push(was);redo=[];was=null;keep();$('undo').disabled=false;$('redo').disabled=true}});
+addEventListener('keydown',e=>{if(e.key=='Escape'){shut();unctx()}if((e.key=='ContextMenu'||e.key=='F10'&&e.shiftKey)&&sel&&!e.target.matches('input,select')){e.preventDefault();const q=document.querySelector(`[data-n="${sel}"]`).getBoundingClientRect();nodeMenu(sel,q.left+40,q.top+30);return}if(e.target.matches('input,select'))return;if(e.key=='Delete'||e.key=='Backspace'){if(sel){e.preventDefault();remove()}}else if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()=='z'){e.preventDefault();e.shiftKey?step(redo,undo):step(undo,redo)}});
+$('undo').onclick=()=>step(undo,redo);$('redo').onclick=()=>step(redo,undo);$('fit').onclick=fit;$('zi').onclick=()=>zoom(1.25);$('zo').onclick=()=>zoom(.8);
+$('example').onchange=e=>{const b=copy();G=load(e.target.value);sel=null;did(b);fit();say('Undo brings your last layout back.')};
+// node browser: drag onto the canvas, or click to add in the middle
+let q0='';
+function shelf(){q0=$('seek').value.trim().toLowerCase();const shutOnes=new Set([...document.querySelectorAll('#cat details:not([open])')].map(d=>d.dataset.g));
+ $('cat').innerHTML=CAT.map(([k,name,tip,subs])=>{const body=subs.map(([sub,items])=>{const show=items.filter(x=>!q0||[T[x]?.n??x,sub,name,T[x]?.tip??''].join(' ').toLowerCase().includes(q0));return show.length?`<h4>${sub}</h4>`+show.map(x=>T[x]?`<button data-k="${x}" style="--c:var(--${T[x].c||k})" title="${T[x].tip}"><i></i>${T[x].n}</button>`:`<button class="later" data-later="${x}" style="--c:var(--line)"><i></i>${x}<small>planned</small></button>`).join(''):''}).join('');return body?`<details data-g="${k}"${q0||!shutOnes.has(k)?' open':''}><summary title="${tip}">${icon(k)}${name}</summary>${body}</details>`:''}).join('')||'<h4>No node matches. Try fewer letters.</h4>'}
+$('seek').oninput=shelf;shelf();
+const narrow=matchMedia('(max-width:860px)');
+function lib(on){$('main').classList.toggle('nolib',!on);$('add').setAttribute('aria-expanded',on)}
+lib(!narrow.matches);narrow.onchange=()=>lib(!narrow.matches);
+$('add').onclick=()=>lib($('main').classList.contains('nolib'));
+let carry=null,skipClick=false;
+const pinFor=(k,j)=>k=='pin'&&j!=null&&typeOf(G.links[j][0],1)=='colour'?'cpin':k;
+function overWire(e,k){return k=='pin'?overKind(e,'pin')??overKind(e,'cpin'):overKind(e,k)}
+function overKind(e,k){const I=T[k].in?.[0],O=T[k].out?.[0];if(!I||!O||I[2]!=O[2])return null;const P=at(e);let best=null,bd=18/view.z;document.querySelectorAll('#wires path').forEach((w,j)=>{if(typeOf(G.links[j][0],1)!=I[2])return;const L=w.getTotalLength();for(let t=0;t<=40;t++){const a=w.getPointAtLength(L*t/40),d=Math.hypot(a.x-P.x,a.y-P.y);if(d<bd){bd=d;best=j}}});return best}
+const inside=(e,r)=>e.clientX>r.left&&e.clientX<r.right&&e.clientY>r.top&&e.clientY<r.bottom;
+const canDrop=e=>inside(e,gr.getBoundingClientRect())&&!($('main').classList.contains('nolib')==false&&inside(e,$('lib').getBoundingClientRect()));
+const endCarry=()=>{carry=null;$('ghost').style.display='none';document.querySelectorAll('.into').forEach(w=>w.classList.remove('into'))};
+$('cat').addEventListener('pointerdown',e=>{const b=e.target.closest('button[data-k]');skipClick=false;if(b&&e.button==0)carry={k:b.dataset.k,x:e.clientX,y:e.clientY,b,id:e.pointerId}});
+addEventListener('pointermove',e=>{if(!carry||e.pointerId!=carry.id)return;if(!carry.on){if(Math.hypot(e.clientX-carry.x,e.clientY-carry.y)<7)return;carry.on=1;carry.b.setPointerCapture?.(e.pointerId);const g=$('ghost');g.textContent=T[carry.k].n;g.style.background=`var(--${T[carry.k].c||T[carry.k].k})`;g.style.display='block'}
+ $('ghost').style.transform=`translate(${e.clientX+8}px,${e.clientY-16}px)`;const j=canDrop(e)?overWire(e,carry.k):null;carry.j=j;document.querySelectorAll('#wires path').forEach((w,i)=>w.classList.toggle('into',i===j))});
+addEventListener('pointerup',e=>{if(!carry||e.pointerId!=carry.id)return;const c=carry;endCarry();if(!c.on)return;skipClick=true;setTimeout(()=>skipClick=false,50);if(!canDrop(e)){say('Let go over the canvas to add it.');return}
+ menuPull=null;menuAt=at(e);c.k=pinFor(c.k,c.j);const t=T[c.k];if(full(c.k))return;if(c.j!=null){const b=copy(),l=G.links[c.j],n=make(fresh(),c.k,Math.round(menuAt.x-98),Math.round(menuAt.y-40));G.nodes.push(n);G.links.splice(c.j,1,[l[0],n.id+'.'+t.in[0][0]],[n.id+'.'+t.out[0][0],l[1]]);sel=n.id;say(t.n+' added into that wire.');did(b)}else{menuAt.y+=14;put(c.k)}if(narrow.matches)lib(false)});
+addEventListener('pointercancel',endCarry);
+$('cat').addEventListener('click',e=>{const x=e.target.closest('button');if(!x||skipClick)return;if(x.dataset.later){say(x.dataset.later+' is in the plan, but this mockup can\u2019t draw it yet.');return}menuPull=null;const g=gr.getBoundingClientRect(),m=at({clientX:g.left+g.width/2,clientY:g.top+g.height/2}),[a,b]=room(Math.round(m.x-98),Math.round(m.y));menuAt={x:a,y:b+14};put(x.dataset.k);if(narrow.matches)lib(false)});
+// drawing in the picture
+const pic=$('pic');let ink=null;
+const where=e=>{const m=pic.getScreenCTM().inverse(),p=new DOMPoint(e.clientX,e.clientY).matrixTransform(m);return{x:p.x,y:p.y,p:e.pointerType=='pen'?e.pressure:.75}};
+pic.onpointerdown=e=>{pic.setPointerCapture(e.pointerId);ink=[where(e)]};
+pic.onpointermove=e=>{if(!ink)return;const p=where(e),l=ink[ink.length-1];if(Math.hypot(p.x-l.x,p.y-l.y)<2||ink.length>1500)return;ink.push(p);if(ink.length>3)stroke=even(ink)};
+pic.onpointerup=pic.onpointercancel=()=>{if(ink&&ink.length>3)say('Your stroke, through the same nodes.');ink=null};
+function even(a){a=a.map((q,k)=>{const w=a.slice(Math.max(0,k-3),k+4);return{x:w.reduce((s,v)=>s+v.x,0)/w.length,y:w.reduce((s,v)=>s+v.y,0)/w.length,p:q.p}});let L=0;const S=a.map((q,k)=>L+=k?Math.hypot(q.x-a[k-1].x,q.y-a[k-1].y):0),N=clamp(Math.round(L/6),4,260),o=[];let j=1;for(let k=0;k<=N;k++){const s=L*k/N;while(j<a.length-1&&S[j]<s)j++;const t=clamp((s-S[j-1])/(S[j]-S[j-1]||1),0,1),b=a[j-1],c=a[j],u=k/N;o.push({x:b.x+(c.x-b.x)*t,y:b.y+(c.y-b.y)*t,p:c.p<.751&&c.p>.749?.35+.65*Math.sin(u*Math.PI):c.p,u})}return o}
+let last=0,tick=0;
+const paint=ls=>ls.map(l=>`<path d="${l.d}" ${l.sw?`fill="none" stroke="${esc(l.c)}" stroke-width="${l.sw.toFixed(2)}" stroke-linecap="round" stroke-linejoin="round"`:`fill="${esc(l.c)}"${l.eo?' fill-rule="evenodd"':''}`} opacity="${l.o.toFixed(2)}"/>`).join('');
+const past={};
+// what a node makes, up to that point in the graph
+function preview(n,ev,whole){const t=T[n.t],col=`var(--${t.c||t.k})`;if(n.t=='brush')return whole;if(t.k=='layer')return paint(ev(n.id+'.o'));
+ if(t.k=='colour'){const g=ev(n.id+'.o');return Array.from({length:32},(_,k)=>`<path d="M${k*20} 0h21v400h-21z" fill="${esc(g({...stroke[Math.round(k*(stroke.length-1)/31)],id:k+1}))}"/>`).join('')}
+ if(t.k=='signal'){const g=ev(n.id+'.o'),V=stroke.filter((_,k)=>k%2==0).map((q,k)=>g({...q,id:k+1})),H=past[n.id]??=[];H.push(g({u:.5,id:3,p:.7}));if(H.length>60)H.shift();const lo=Math.min(...V),hi=Math.max(...V),L=hi-lo>1e-3?V:H,top=Math.max(1,...L),y=v=>370-340*clamp(v/top,0,1);return`<path d="M20 370H620" stroke="var(--line)" stroke-width="4"/><path d="M${L.map((v,k)=>f(20+600*k/Math.max(1,L===H?59:L.length-1))+' '+f(y(v))).join('L')}" fill="none" stroke="${col}" stroke-width="9" stroke-linejoin="round"/>`}
+ return t.out.map(o=>{const v=ev(n.id+'.'+o[0]);return o[2]=='path'?`<path d="${v.map(l=>'M'+l.pts.map(q=>f(q.x)+' '+f(q.y)).join('L')).join('')}" fill="none" stroke="var(--path)" stroke-width="6"/>`:o[2]=='points'?`<path d="${v.map(q=>mark('Circle',q,7,0)).join('')}" fill="var(--points)"/>`:v.some(m=>m.solo)?paint(v.flatMap(m=>m.parts.map(q=>({...q,c:q.fill||'var(--shape)',o:1})))):`<path d="${v.map(m=>m.all??m.parts.map(q=>q.d).join('')).join('')}" fill="var(--shape)"/>`}).join('')}
+// choosing or dropping an SVG file
+let svgFor=null;
+function pickSvg(id){svgFor=id;$('svgfile').value='';$('svgfile').click()}
+async function takeSvg(file,id,pos){if(!file)return;if(!/\.svg$/i.test(file.name)&&file.type!='image/svg+xml'){say('That isn\u2019t an SVG file. Choose one that ends in .svg.',1);return}if(file.size>2e6){say('That file is over 2 MB. Simplify it and export again.',1);return}
+ let a;try{a=readSvg(await file.text(),file.name.replace(/\.svg$/i,''))}catch(e){say(typeof e=='string'?e:'That SVG couldn\u2019t be read. Export it again as plain SVG.',1);return}
+ const key='u'+Date.now().toString(36);SV[key]=a;const b=copy();let n=id&&node(id);if(!n){if(!pos){const g=gr.getBoundingClientRect();pos=at({clientX:g.left+g.width/2,clientY:g.top+g.height/2})}n=make(fresh(),'svg',Math.round(pos.x-98),Math.round(pos.y-14));G.nodes.push(n)}n.v.file=key;sel=n.id;keepSvg();did(b);say(`${a.name}: ${a.parts.length} shape${a.parts.length>1?'s':''}.`+(a.skipped?' Text, pictures and linked shapes were left out.':'')+(a.parts.length>40?' It is detailed, so use it on fewer points.':''))}
+const keepSvg=()=>{try{const U=Object.fromEntries(Object.entries(SV).filter(([k])=>k!='leaf'&&JSON.stringify([G,undo]).includes(k)));localStorage.nodeLabSvg=JSON.stringify(U)}catch(e){say('This drawing is too big to remember after a reload.',1)}};
+$('svgfile').onchange=e=>takeSvg(e.target.files[0],svgFor);
+gr.addEventListener('dragover',e=>{e.preventDefault();gr.classList.add('drop')});gr.addEventListener('dragleave',()=>gr.classList.remove('drop'));
+gr.addEventListener('drop',e=>{e.preventDefault();gr.classList.remove('drop');const d=e.target.closest('.node'),n=d&&node(d.dataset.n);takeSvg(e.dataTransfer.files[0],n?.t=='svg'?n.id:null,at(e))});
+function frame(t){requestAnimationFrame(frame);if(t-last<30)return;if(playing)clock+=Math.min(.1,(t-last)/1000);last=t;
+ const memo={},ev=s=>{if(s in memo)return memo[s];const[i,p]=cut(s),n=node(i);return memo[s]=T[n.t].ev(n,q=>{const l=G.links.find(l=>l[1]==i+'.'+q);return l&&ev(l[0])},p)};
+ const o=G.nodes.find(n=>n.t=='brush'),ls=(o.v.order=='First in front'?byPlace().reverse():byPlace()).flatMap(l=>ev(l[0]));
+ const drawn=paint(ls);pic.innerHTML=drawn||'<text x="320" y="205" text-anchor="middle" fill="#a7c2b4" font-size="19">Plug a Layer into the Brush to see a stroke</text>';
+ if(tick++%2==0)document.querySelectorAll('.pv').forEach(w=>{const n=node(w.dataset.pv);if(n)w.innerHTML=preview(n,ev,drawn)});
+ const bars=id=>{const g=ev(id+'.o');return Array.from({length:24},(_,k)=>g({...stroke[Math.min(stroke.length-1,Math.round(k*(stroke.length-1)/23))],id:k+1}))};
+ if(tick%3==0){document.querySelectorAll('[data-strip]').forEach(e=>{const B=bars(e.dataset.strip);e.style.background=`linear-gradient(90deg,${B.map((v,k)=>`${v} ${k/.24}% ${(k+1)/.24}%`).join()})`});document.querySelectorAll('[data-sw]').forEach(e=>{const L=ev(e.dataset.sw+'.o');if(L.length)e.style.background=L[L.length>>1].c})}
+ const c={u:.5,id:3,p:.7};for(const n of G.nodes)if(T[n.t].k=='signal'){const v=clamp(ev(n.id+'.o')(c)/(n.t=='curve'?Math.max(1,n.v.hi,n.v.lo):1),0,1),m=document.querySelector(`[data-n="${n.id}"] .meter i`);if(m)m.style.transform=`scaleX(${v})`;document.querySelectorAll(`#wires [data-w="${n.id}.o"]`).forEach(w=>{w.style.strokeWidth=2+v*4;w.style.opacity=.45+v*.55})}}
+function boot(d){try{Object.assign(SV,JSON.parse(localStorage.nodeLabSvg||'{}'))}catch(e){}Object.assign(SV,d?.SV||{});let s=d?.G?d:null;if(!s)try{s=JSON.parse(localStorage.nodeLab||'null')}catch(e){}
+ G=s?.G?.nodes?tidy(s.G):load('vine');if(s?.ex)$('example').value=s.ex;draw();fit();say('Drag nodes in from the left, or double-click the canvas. The beat here is pretend; in Kinseam the nodes hear your music input.');requestAnimationFrame(frame);document.fonts?.ready.then(()=>wires())}
+const hot=window.claude?.hot;hot?.snapshot?.(()=>({SV:Object.fromEntries(Object.entries(SV).filter(([k])=>k!='leaf')),G,ex:$('example').value}));hot?.ready?hot.ready(boot):boot(hot?.data);
+const ro=new ResizeObserver(()=>G&&fit());ro.observe(gr);
+}</script></body></html>

@@ -1107,9 +1107,23 @@ public final class AlcRecipe {
         return false;
     }
 
+    /** Kinseam: a brush made of nodes (null: a list brush). Its list part is one layer, switched off */
+    public AlcGraph graph;
+
+    static AlcRecipe ofGraph(String name, AlcGraph g) {
+        AlcRecipe r = new AlcRecipe();
+        if (name.length() > 0) {
+            r.name = name;
+        }
+        r.layers[0].on = false;
+        r.graph = g;
+        return r;
+    }
+
     public AlcRecipe copy() {
         AlcRecipe r = new AlcRecipe();
         r.name = name;
+        r.graph = graph == null ? null : graph.copy();
         r.fill = fill;
         r.flowSource = flowSource;
         r.walls = walls;
@@ -1364,6 +1378,9 @@ public final class AlcRecipe {
     // ---------------------------------------------------------------- text
 
     public String write() {
+        if (graph != null) {
+            return graph.write(name);
+        }
         StringBuilder b = new StringBuilder();
         b.append("# Kinseam Brush Lab recipe\n");
         b.append("name = ").append(name).append('\n');
@@ -1554,6 +1571,9 @@ public final class AlcRecipe {
     }
 
     public static AlcRecipe parse(String text) {
+        if (AlcGraph.isGraph(text)) {
+            return ofGraph(AlcGraph.nameIn(text), AlcGraph.read(text));
+        }
         AlcRecipe r = new AlcRecipe();
         List<Layer> layers = new ArrayList<Layer>();
         List<String> wireLines = new ArrayList<String>();
@@ -1703,7 +1723,7 @@ public final class AlcRecipe {
         while (s.endsWith("0")) {
             s = s.substring(0, s.length() - 1);
         }
-        return s;
+        return s.endsWith(".") ? s.substring(0, s.length() - 1) : s;   // 249.9999 is 250
     }
 
     /** A colour rule that takes a palette's colours: "palette" (the palette strip) or "palette:<name>" */

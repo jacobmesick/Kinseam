@@ -72,6 +72,12 @@ public final class AlcBrushLabWindow extends JDialog {
     private final JComboBox variationBox = new JComboBox();
     private final JPanel pinsRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 0));
     private final java.util.Set<String> dots = new java.util.HashSet<String>();
+    private final JLabel variationLabel = new JLabel("Variation");
+    /** the middle of the window: a slider brush's layers and settings, or a node brush's nodes */
+    private final java.awt.CardLayout kinds = new java.awt.CardLayout();
+    private final JPanel kind = new JPanel(kinds);
+    private AlcNodeView nodeView;
+    private JLabel hint;
     private final Map<String, JLabel> dotLabels = new HashMap<String, JLabel>();
     private String layerPrefix = "";
     static final String NEW_VARIATION = "New variation...", RENAME_VARIATION = "Rename variation...", DELETE_VARIATION = "Delete variation";
@@ -141,9 +147,47 @@ public final class AlcBrushLabWindow extends JDialog {
     /** Start a new recipe of the artist's (the recipe view's New...) */
     void newRecipe() {
         showRecipeView();
-        String n = ask("Name for the new brush", "My Brush");
+        final JTextField name = new JTextField("My Brush", 24);
+        javax.swing.JRadioButton plain = new javax.swing.JRadioButton(SLIDERS), nodes = new javax.swing.JRadioButton(NODES);
+        javax.swing.ButtonGroup g = new javax.swing.ButtonGroup();
+        g.add(plain);
+        g.add(nodes);
+        (w != null && w.graph != null ? nodes : plain).setSelected(true);
+        JLabel l1 = new JLabel("Up to four layers and a list of settings"), l2 = new JLabel("Nodes and wires: anything can drive anything");
+        JPanel p = new JPanel();
+        p.setLayout(new javax.swing.BoxLayout(p, javax.swing.BoxLayout.Y_AXIS));
+        JLabel ask = new JLabel("Name for the new brush");
+        ask.setLabelFor(name);
+        l1.setBorder(BorderFactory.createEmptyBorder(0, 24, 4, 0));
+        l2.setBorder(BorderFactory.createEmptyBorder(0, 24, 4, 0));
+        for (javax.swing.JComponent c : new javax.swing.JComponent[]{ask, name, new JLabel(" "), plain, l1, nodes, l2}) {
+            c.setAlignmentX(0);
+            p.add(c);
+        }
+        name.selectAll();
+        String[] say = {"Create brush", "Cancel"};
+        JOptionPane box = new JOptionPane(p, JOptionPane.PLAIN_MESSAGE, JOptionPane.DEFAULT_OPTION, null, say, say[0]);
+        javax.swing.JDialog d = box.createDialog(this, "New brush");
+        d.addWindowListener(new java.awt.event.WindowAdapter() {
+
+            @Override
+            public void windowOpened(java.awt.event.WindowEvent e) {
+                name.requestFocusInWindow();
+            }
+        });
+        d.setVisible(true);
+        d.dispose();
+        if (say[0].equals(box.getValue()) && name.getText().trim().length() > 0) {
+            create(AlcRecipes.safe(name.getText().trim()), nodes.isSelected());
+        }
+    }
+
+    static final String SLIDERS = "Sliders", NODES = "Nodes";
+
+    /** Make a new brush of either kind, save it and draw with it */
+    void create(String n, boolean nodes) {
         if (n != null) {
-            AlcRecipe r = new AlcRecipe();
+            AlcRecipe r = nodes ? AlcRecipe.ofGraph(n, AlcGraph.read(AlcGraphBrushes.START)) : new AlcRecipe();
             r.name = n;
             if (saveAs(r) && Alchemy.plugins != null) {
                 AlcBrushEntries.Entry e = AlcBrushEntries.find(n);
@@ -223,6 +267,9 @@ public final class AlcBrushLabWindow extends JDialog {
         java.awt.Color c = AlcBrushCosts.colour(r.level());
         weightHead.setForeground(c == null ? java.awt.Color.GRAY : c.darker());
         weightHead.setText(r.summary());
+        if (nodes() != null) {
+            nodes().canvas.notes(AlcGraphCost.notes(r.nodes));
+        }
         StringBuilder b = new StringBuilder();
         StringBuilder plain = new StringBuilder();
         int n = 0;
@@ -277,7 +324,7 @@ public final class AlcBrushLabWindow extends JDialog {
             }
         });
         top.add(recipeBox);
-        top.add(new JLabel("Variation"));
+        top.add(variationLabel);
         variationBox.setToolTipText("Change the base brush, or one of its variations: a variation keeps only what it changes "
                 + "(gold dots), so changes to the base reach every variation. Switch them on the toolbar, a MIDI pad, a Scene or a Song");
         variationBox.addActionListener(new ActionListener() {
@@ -333,9 +380,7 @@ public final class AlcBrushLabWindow extends JDialog {
             public void run() {
                 String n = ask("Name for the copy", w.name + " copy");
                 if (n != null) {
-                    AlcRecipe r = w.copy();
-                    r.name = n;
-                    saveAs(r);
+                    saveAs(named(n));
                 }
             }
         }));
@@ -345,9 +390,7 @@ public final class AlcBrushLabWindow extends JDialog {
                 String old = w.name;
                 String n = ask("New name", old);
                 if (n != null && !n.equals(old)) {
-                    AlcRecipe r = w.copy();
-                    r.name = n;
-                    if (saveAs(r)) {
+                    if (saveAs(named(n))) {
                         AlcRecipes.delete(old);
                     }
                 }
@@ -482,7 +525,7 @@ public final class AlcBrushLabWindow extends JDialog {
         right.setPreferredSize(new Dimension(640, 420));
         right.getVerticalScrollBar().setUnitIncrement(16);
 
-        JLabel hint = new JLabel("Changes are used by your next stroke: draw on the canvas with this window open. Wires: Ink is decided as you draw; Live keeps moving with the music.");
+        hint = new JLabel("Changes are used by your next stroke: draw on the canvas with this window open. Wires: Ink is decided as you draw; Live keeps moving with the music.");
         hint.setFont(hint.getFont().deriveFont(11f));
 
         JPanel root = new JPanel(new BorderLayout(6, 6));
@@ -491,8 +534,11 @@ public final class AlcBrushLabWindow extends JDialog {
         north.add(top, BorderLayout.NORTH);
         north.add(pinsRow, BorderLayout.SOUTH);
         root.add(north, BorderLayout.NORTH);
-        root.add(left, BorderLayout.WEST);
-        root.add(right, BorderLayout.CENTER);
+        JPanel sliderSide = new JPanel(new BorderLayout(6, 6));
+        sliderSide.add(left, BorderLayout.WEST);
+        sliderSide.add(right, BorderLayout.CENTER);
+        kind.add(sliderSide, SLIDERS);
+        root.add(kind, BorderLayout.CENTER);
         JPanel south = new JPanel(new BorderLayout(2, 2));
         south.add(weightStrip(), BorderLayout.CENTER);
         south.add(hint, BorderLayout.SOUTH);
@@ -507,6 +553,10 @@ public final class AlcBrushLabWindow extends JDialog {
 
             public void run() {
                 if (javax.swing.SwingUtilities.isEventDispatchThread() && !quiet) {
+                    AlcRecipe saved = w == null || dirty ? null : AlcRecipes.get(w.name);
+                    if (saved != null && (saved.graph != null || w.graph != null) && !saved.write().equals(w.write())) {
+                        load(w.name);   // Claude saved over it
+                    }
                     if (w != null && !dirty && !w.name.equals(AlcRecipes.current())) {
                         load(AlcRecipes.current());   // the brush's Recipe list moved: follow it
                     } else if (w != null && !dirty && !variation.equals(AlcRecipes.variation())) {
@@ -542,9 +592,28 @@ public final class AlcBrushLabWindow extends JDialog {
         AlcNote.show(this, m.startsWith("Couldn't") ? AlcNote.Kind.PROBLEM : AlcNote.Kind.WARNING, m);
     }
 
+    /** The brush as it is now, under another name: its pins where they stand */
+    private AlcRecipe named(String n) {
+        AlcRecipe r = w.copy();
+        r.name = n;
+        if (r.graph != null) {
+            AlcGraphPins.of(w.name).keepIn(r.graph);
+        }
+        return r;
+    }
+
+    /** What to ask before a brush takes the place of the one of its name */
+    static String replaceQuestion(AlcRecipe r) {
+        AlcRecipe was = AlcRecipes.get(r.name);
+        if (was == null || (was.graph != null) == (r.graph != null)) {
+            return "There is already a brush called " + r.name + ". Replace it?";
+        }
+        return "There is a " + (was.graph != null ? "node" : "slider") + " brush called " + r.name + ". Replace it?";
+    }
+
     private boolean saveAs(AlcRecipe r) {
         if (AlcRecipes.names().contains(r.name) && isShowing() && JOptionPane.showConfirmDialog(this,
-                "There is already a brush called " + r.name + ". Replace it?", "Brush Lab", JOptionPane.OK_CANCEL_OPTION) != JOptionPane.OK_OPTION) {
+                replaceQuestion(r), "Brush Lab", JOptionPane.OK_CANCEL_OPTION) != JOptionPane.OK_OPTION) {
             return false;
         }
         try {
@@ -580,11 +649,122 @@ public final class AlcBrushLabWindow extends JDialog {
         } finally {
             quiet = false;
         }
+        showKind();
         fillRecipes();
         fillVariations();
         fillItems(FIRST_LAYER_ROW);
         title();
         weighSoon();
+    }
+
+    // ---------------------------------------------------------------- brushes made of nodes
+
+    /** The nodes, or null for a slider brush */
+    AlcNodeView nodes() {
+        return w != null && w.graph != null ? nodeView : null;
+    }
+
+    /** Where things are on the screen, for the live tests: buttons by their words, and the node view's parts */
+    Map<String, Object> where() {
+        Map<String, Object> m = new java.util.LinkedHashMap<String, Object>(), b = new java.util.LinkedHashMap<String, Object>();
+        for (java.awt.Window o : getOwnedWindows()) {
+            if (o.isShowing()) {
+                buttons(o, b);
+            }
+        }
+        buttons(this, b);
+        m.put("buttons", b);
+        if (nodes() != null && nodeView.isShowing()) {
+            nodeView.where(m);
+        }
+        return m;
+    }
+
+    static List<Object> onScreen(Component c, java.awt.Point p) {
+        java.awt.Point q = new java.awt.Point(p);
+        javax.swing.SwingUtilities.convertPointToScreen(q, c);
+        return new ArrayList<Object>(java.util.Arrays.<Object>asList(q.x, q.y));
+    }
+
+    private static void buttons(java.awt.Container c, Map<String, Object> to) {
+        for (Component k : c.getComponents()) {
+            if (k instanceof javax.swing.AbstractButton && k.isShowing() && ((javax.swing.AbstractButton) k).getText() != null
+                    && !to.containsKey(((javax.swing.AbstractButton) k).getText())) {
+                to.put(((javax.swing.AbstractButton) k).getText(), onScreen(k, new java.awt.Point(Math.min(20, k.getWidth() / 2), k.getHeight() / 2)));
+            } else if (k instanceof java.awt.Container) {
+                buttons((java.awt.Container) k, to);
+            }
+        }
+    }
+
+    /** Sliders or nodes, whichever this brush is made with */
+    private void showKind() {
+        boolean nodes = w.graph != null;
+        if (nodes) {
+            if (nodeView == null) {
+                nodeView = new AlcNodeView();
+                kind.add(nodeView, NODES);
+            }
+            final AlcRecipe r = w;
+            nodeView.open(r.name, r.graph, new Runnable() {
+
+                public void run() {
+                    if (w == r) {
+                        nodesChanged();
+                    }
+                }
+            });
+            weighed = nodeView.canvas.edit().looks();
+        } else if (nodeView != null) {
+            nodeView.shut();
+        }
+        variationLabel.setVisible(!nodes);
+        variationBox.setVisible(!nodes);
+        pinsRow.setVisible(!nodes);
+        hint.setVisible(!nodes);
+        kinds.show(kind, nodes ? NODES : SLIDERS);
+        if (nodes && isShowing()) {
+            roomForNodes();
+        }
+    }
+
+    private int weighed;
+
+    private void nodesChanged() {
+        dirty = true;
+        quiet = true;
+        try {
+            AlcRecipes.setWorking(w);
+        } finally {
+            quiet = false;
+        }
+        title();
+        int looks = nodeView.canvas.edit().looks();
+        if (looks != weighed) {
+            weighed = looks;
+            weighSoon();
+        }
+    }
+
+    /** nodes want more room than sliders: grow a small window once, inside its screen */
+    private void roomForNodes() {
+        if (getWidth() >= 1000 && getHeight() >= 600 || getGraphicsConfiguration() == null) {
+            return;
+        }
+        java.awt.Rectangle s = getGraphicsConfiguration().getBounds();
+        java.awt.Insets in = java.awt.Toolkit.getDefaultToolkit().getScreenInsets(getGraphicsConfiguration());
+        int sx = s.x + in.left, sy = s.y + in.top, sw = s.width - in.left - in.right, sh = s.height - in.top - in.bottom;
+        int nw = Math.min(sw, Math.max(getWidth(), 1240)), nh = Math.min(sh, Math.max(getHeight(), 760));
+        setBounds(Math.max(sx, Math.min(getX(), sx + sw - nw)), Math.max(sy, Math.min(getY(), sy + sh - nh)), nw, nh);
+        validate();
+    }
+
+    @Override
+    public void setVisible(boolean on) {
+        super.setVisible(on);
+        if (on && RECIPE.equals(view) && nodes() != null) {
+            roomForNodes();
+        }
     }
 
     // ---------------------------------------------------------------- variations and pins
@@ -1025,7 +1205,14 @@ public final class AlcBrushLabWindow extends JDialog {
         try {
             quiet = true;
             AlcRecipe b = base();
-            if (variation.length() > 0) {
+            if (b != null && (b.graph != null) != (w.graph != null) && isShowing() && JOptionPane.showConfirmDialog(this,
+                    replaceQuestion(w), "Brush Lab", JOptionPane.OK_CANCEL_OPTION) != JOptionPane.OK_OPTION) {
+                return;   // a brush of the other kind was saved under this name since
+            }
+            if (w.graph != null) {
+                AlcGraphPins.of(w.name).keepIn(w.graph);
+                AlcRecipes.save(w);
+            } else if (variation.length() > 0) {
                 // a variation keeps only what it changes from the base
                 if (b == null || !AlcRecipe.sameLayers(b, w)) {
                     message("Every variation has the base's layers: change layers in Base.");
@@ -1034,7 +1221,7 @@ public final class AlcBrushLabWindow extends JDialog {
                 b.putVariation(variation, AlcRecipe.diff(b, w));
                 AlcRecipes.save(b);
             } else {
-                if (b != null && b != w) {
+                if (b != null && b != w && b.graph == null) {
                     // variations saved since (the brush list) stay, following any layer moved here
                     b.relayerLike(w);
                     w.variations.clear();

@@ -422,9 +422,24 @@ public final class AlcControl {
 
     // ------------------------------------------------------------ argument helpers
 
+    /** what a node brush's save says: what it holds, and what is wrong with it */
+    static String savedNodes(AlcRecipe r) {
+        StringBuilder b = new StringBuilder("Saved " + r.name + " (" + r.graph.nodes.size() + " nodes, " + r.graph.layers().size()
+                + (r.graph.layers().size() == 1 ? " layer) to " : " layers) to ")
+                + new java.io.File(AlcRecipes.folder(), r.name + ".nodebrush").getPath() + ".");
+        for (String p : r.graph.problems()) {
+            b.append('\n').append(p);
+        }
+        return b.toString();
+    }
+
     /** brush_lab: the Brush Lab brush's recipes */
     private static Object brushLab(Map<String, Object> a) throws Exception {
         String action = str(a, "action", null), name = opt(a, "name");
+        if (action.equals("where")) {   // for the live tests: where things are on the screen
+            AlcBrushLabWindow lw = AlcBrushLabWindow.shown();
+            return lw == null ? new LinkedHashMap<String, Object>() : lw.where();
+        }
         if (action.equals("edit")) {
             AlcPlugins p = Alchemy.plugins;
             AlcModule m = p.currentCreate >= 0 && p.currentCreate < p.creates.length ? p.creates[p.currentCreate] : null;
@@ -468,9 +483,12 @@ public final class AlcControl {
         if (action.equals("list")) {
             StringBuilder b = new StringBuilder("Brush Lab recipes (current: " + AlcRecipes.current() + "):");
             for (String n : AlcRecipes.names()) {
-                b.append("\n- ").append(n).append(AlcRecipes.isBuiltIn(n) ? " (built in)" : AlcRecipes.hasBuiltIn(n) ? " (your version of a built-in)" : "");
+                AlcRecipe r = AlcRecipes.get(n);
+                b.append("\n- ").append(n).append(r != null && r.graph != null ? " (nodes)" : "").append(AlcRecipes.isBuiltIn(n) ? " (built in)" : AlcRecipes.hasBuiltIn(n) ? " (your version of a built-in)" : "");
             }
             return b.toString();
+        } else if (action.equals("nodes")) {
+            return AlcNodes.describe();
         } else if (action.equals("open")) {
             AlcBrushLabWindow.open();
             return "Opened the Brush Lab window on " + AlcRecipes.current() + ".";
@@ -480,6 +498,9 @@ public final class AlcControl {
                 r.name = name;
             }
             AlcRecipes.save(r);
+            if (r.graph != null) {
+                return savedNodes(r);
+            }
             return "Saved " + r.name + " (" + r.layers.length + (r.layers.length == 1 ? " layer, " : " layers, ") + r.wires.size()
                     + (r.wires.size() == 1 ? " wire)" : " wires)") + " to " + new java.io.File(AlcRecipes.folder(), r.name + ".brush").getPath() + ".";
         }
@@ -507,7 +528,7 @@ public final class AlcControl {
             AlcRecipes.setCurrent(name);
             return "Brush: Brush Lab, recipe " + name + ".";
         }
-        throw new Oops("Unknown action " + action + ": use list, get, save, delete, use, open, edit, wire, unwire or save_preset.");
+        throw new Oops("Unknown action " + action + ": use list, get, save, nodes, delete, use, open, edit, wire, unwire or save_preset.");
     }
 
     static String str(Map<String, Object> a, String k, String def) {

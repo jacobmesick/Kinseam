@@ -270,8 +270,13 @@ public final class McpTools {
                 + "variation = <Name> then [<Name>] <key> = <value> lines (a named variation: only what it changes from the base; switch with select_brush variation or the toolbar's Variation list); "
                 + "Ln.width|count|gap|spacing|size|scatter|spin|opacity = n; wire = <setting> <- <source>, <straight|ease in|ease out|smooth|step|invert>, <from> .. <to>, <ink|live>[, decay <ms>] "
                 + "(four wires per setting; the wire multiplies the setting by from..to as the source goes 0..1). Sources: Pressure, Speed, Tilt, Along, "
-                + "Beat, Level, Bass, Kick, Snare, Hat, Highs, Bright, Change, Wave 1 beat, Wave 1 bar, Wave 4 bars, Wave 16 bars, Build, Drop, Breakdown, Age, Random, Noise, Kick random, Beat random, Snare random, Hat random, Bar random (a new random amount per mark on each hit).",
-                "{\"action\":{\"type\":\"string\",\"enum\":[\"list\",\"get\",\"save\",\"delete\",\"picture\",\"use\",\"open\",\"edit\",\"wire\",\"unwire\",\"save_preset\"]},\"name\":{\"type\":\"string\"},"
+                + "Beat, Level, Bass, Kick, Snare, Hat, Highs, Bright, Change, Wave 1 beat, Wave 1 bar, Wave 4 bars, Wave 16 bars, Build, Drop, Breakdown, Age, Random, Noise, Kick random, Beat random, Snare random, Hat random, Bar random (a new random amount per mark on each hit). "
+                + "Node brushes (marked (nodes) in list) are a graph instead of layers; get, save, use, picture and delete work the same. nodes: every node with its sockets, settings, limits and [default]. "
+                + "Their text: nodebrush = 1; name = X; order = back|front|hand (left out: back, the first layer connected is at the back); node <id> <type> <x> <y>; set <id>.<setting> = <value>; "
+                + "set <pin id>.name = X (what its slider is called) and .pin = 1..8 (its place); wire <id>.<out> -> <id>.<in or setting>; layers go to <brush id>.1, .2 and so on. "
+                + "One pen and one brush node are always there. A signal goes into any number setting (its 0..1 multiplies the slider), a layer only into the brush, nothing may loop. "
+                + "Nodes are about 185 wide: place them about 235 apart, left to right. save answers with a line for each wire that can't be used and why; the rest still draws.",
+                "{\"action\":{\"type\":\"string\",\"enum\":[\"list\",\"get\",\"save\",\"nodes\",\"delete\",\"picture\",\"use\",\"open\",\"edit\",\"wire\",\"unwire\",\"save_preset\"]},\"name\":{\"type\":\"string\"},"
                 + "\"text\":{\"type\":\"string\",\"description\":\"Recipe text (save)\"},\"key\":{\"type\":\"string\",\"description\":\"A slider of the edited brush (wire, unwire)\"},"
                 + "\"source\":{\"type\":\"string\"},\"depth\":{\"type\":\"integer\",\"minimum\":-100,\"maximum\":100},"
                 + "\"smooth\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":100}}", "action");
