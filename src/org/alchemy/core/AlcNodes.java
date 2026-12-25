@@ -381,6 +381,9 @@ public final class AlcNodes {
                     b.append(AlcRecipe.num(s.min)).append("..").append(AlcRecipe.num(s.max)).append(" [").append(AlcRecipe.num(s.def)).append(']');
                 }
             }
+            if (SVG.equals(t.id)) {
+                b.append("; its drawing, a line a shape, back to front: svg <id> #rrggbb|layer <opacity 1..255> <SVG path data>, with svg <id> name = X (layer: the Layer's colour; any size, right is ahead; e.g. svg s1 #d03020 255 M0 0L20 10L0 20Z)");
+            }
             b.append(". ").append(words(t.tip)).append('\n');
         }
         return b.toString();

@@ -410,6 +410,9 @@ final class AlcNodeBox {
         if ("all".equals(s) || "new".equals(s)) {
             return "all".equals(s) ? "All strokes" : "New strokes";   // what a pin affects
         }
+        if ("follow the line".equals(s)) {
+            return "Follow line";
+        }
         if ("drawn".equals(s)) {
             return "As drawn";
         }

@@ -84,7 +84,7 @@ public class SvgNodeCheck {
         List<AlcGraphRun.Piece> l = frame(run(text(BUG, ""), line(60)));
         need(colours(l).equals(three + " " + three + " " + three), "three sets of three colours, each whole: " + colours(l));
 
-        // the ladybird on top hides the one below
+        // the ladybug on top hides the one below
         BufferedImage im = new BufferedImage(400, 400, BufferedImage.TYPE_INT_RGB);
         Graphics2D g2 = im.createGraphics();
         g2.setColor(Color.WHITE);
@@ -186,6 +186,14 @@ public class SvgNodeCheck {
         frame(r);
         r.ink.n = 60;
         need(GraphRunCheck.print(frame(r)).equals(before), "a stroke keeps the drawing it was made with");
+
+        // Ladybugs
+        AlcGraph lady = AlcGraph.read(AlcGraphBrushes.BUILT_IN.get("Ladybugs"));
+        AlcDrawing bug = lady.node("s").drawing;
+        need(lady.problems().isEmpty() && lady.kept.isEmpty() && bug.parts.size() == 4 && bug.shapes == 5, "Ladybugs reads: " + bug.size());
+        need(bug.parts.get(1).path.contains(-0.1, 0) && bug.parts.get(2).path.contains(0.09, 0.15) && !bug.parts.get(2).path.contains(0.2, 0.05), "its body and its spots are where they belong");
+        r = new AlcGraphRun(lady, line(100), new AlcGraphPins());
+        need(frame(r).size() == 13 && r.lives(), "and draws: a stem, and three sets of four colours");
 
         // the brushes there were
         String[] names = {"Night Vine", "Kick Mirror", "Colour Play", "Pressure Drives Everything"};

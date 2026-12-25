@@ -343,6 +343,13 @@ final class AlcNodeView extends JPanel {
                 l.put(browser.model.get(i).type.name, AlcBrushLabWindow.onScreen(browser.list, new Point(b.x + 40, b.y + b.height / 2)));
             }
         }
+        java.util.Map<String, Object> files = new java.util.LinkedHashMap<String, Object>();
+        for (AlcGraph.Node n : canvas.edit().graph().nodes) {
+            if (AlcNodes.SVG.equals(n.type)) {
+                files.put(n.id, AlcBrushLabWindow.onScreen(canvas, canvas.fileAt(n.id)));
+            }
+        }
+        m.put("files", files);
         m.put("sockets", s);
         m.put("browser", l);
         m.put("search", AlcBrushLabWindow.onScreen(browser.seek, new Point(20, 8)));

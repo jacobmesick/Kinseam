@@ -1065,10 +1065,19 @@ The files, all in core:
   and the words that say why not.
 - `AlcGraphRun`: works a stroke out, only the nodes whose input changed. `AlcGraphNodes` holds what each
   node does, `AlcGraphParts` the pen's points and the music it is given. `AlcGraphHeard` is the real music.
-- `AlcGraphPins`: the pins' values by brush name, shared by every stroke. `AlcGraphBrushes`: the four built in.
+- `AlcGraphPins`: the pins' values by brush name, shared by every stroke. `AlcGraphBrushes`: the five built in.
 - `AlcGraphEdit`: every change with undo. `AlcNodeCanvas` (with `AlcNodeBox`, `AlcNodeFinder`, `AlcNodeSkin`),
   `AlcNodeBrowser` and `AlcNodeStroke` (the test stroke) make up `AlcNodeView`, which the Lab window shows.
 - `AlcGraphCost`: what each node costs.
+
+The My SVG node (2026-12-25, plan `docs/superpowers/plans/2026-12-25-node-svg.md`): `AlcSvg.doc` reads a file
+(colours by `AlcSvgStyle`, outlines turned into shapes, limits, nothing outside the file is fetched) and
+`AlcDrawing` holds it, never changed: neighbours of one colour are one part, all paths non-zero with their
+outsides one way round, the longer side 1. It is saved in the brush as `svg <node> <colour|layer> <opacity>
+<path>` lines in thousandths; what is saved is what draws. `AlcGraphNodes.Drawn` makes the marks; with File
+colours the Layer makes a piece for each part (`Marks.parts`, `drawPart`), in three sets (every third mark) when
+there are at most 21 parts, so a drawing covers its neighbours whole. `AlcNodeCanvas` reads a file on a
+thread of its own; only the latest counts. Tests: SvgCheck, DrawingCheck, SvgNodeCheck, SvgEditCheck.
 
 The module draws a node brush's strokes as one shape a layer (extra shapes join the stroke's undo
 step). Tests: Graph*Check, Node*Check, `tools/tests/nodes.sh`.
