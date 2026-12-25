@@ -22,12 +22,14 @@ import java.awt.geom.Rectangle2D;
 final class AlcNodeSkin {
 
     static final Color SIGNAL = new Color(0xE3B341), COLOUR = new Color(0xA98BE0), PATH = new Color(0x7FC9C2), POINTS = new Color(0x58B98A),
-            MARKS = new Color(0xD98A5B), PIN = new Color(0xF08CB4);
+            MARKS = new Color(0xD98A5B), PIN = new Color(0xF08CB4), GROUP = new Color(0xB9C7D6);
     static final Color LAYER = AlcTheme.CELADON ? new Color(0xE6ECE8) : new Color(0xFFFFFF);
     /** words on a node's coloured title */
     static final Color ON_TITLE = new Color(0x0F1613);
     static final Color WELL = AlcTheme.CELADON ? new Color(0x111A16) : new Color(0xC4C8C6);
     static final Color BOX = AlcTheme.CELADON ? new Color(0x24342C) : new Color(0xF2F2F2);
+    /** what an open group's nodes lie on */
+    static final Color TRAY = AlcTheme.CELADON ? new Color(0x1A2622) : new Color(0xD9DEE2);
     static final Color CONTROL = AlcTheme.CELADON ? new Color(0x0F1613) : new Color(0xD5D8D6);
     static final Font TEXT = AlcTheme.font(Font.PLAIN, 12), BOLD = AlcTheme.font(Font.BOLD, 12), SMALL = AlcTheme.font(Font.PLAIN, 11);
     /** a socket's size */
@@ -60,7 +62,7 @@ final class AlcNodeSkin {
 
     /** A node's title colour */
     static Color of(AlcNodes.Type t) {
-        return t == null ? AlcTheme.textDim() : AlcNodes.isPin(t.id) ? PIN : of(kind(t.group));
+        return t == null ? AlcTheme.textDim() : t == AlcNodeBox.GROUP ? GROUP : AlcNodes.isPin(t.id) ? PIN : of(kind(t.group));
     }
 
     /** The shape of a socket round 0, 0 */

@@ -929,6 +929,23 @@ Working with them:
 - **Right-click** the group for the same things, or to show and hide its previews (**P**). **Delete** removes
   them, **Ctrl+A** selects everything and **Esc** nothing.
 
+**Groups.** Fold a part of a brush into one box, and keep it for other brushes.
+
+![A group folded into one box, and the same group open on its tray](manual/node-group.png)
+
+- Select some nodes and press **Ctrl+G**, then type a name. The wires that crossed the edge plug into the
+  box. The brush draws exactly the same.
+- **Double-click** the box (or press **Enter**) to open it on a tray, right where it is. Everything works as
+  usual in there, and a node you drop on the tray joins the group. Double-click the tray's title, or press
+  **Esc**, to fold it.
+- **Right-click > Show on the front** picks which settings show on the folded box. With the group open you
+  can also right-click a setting and tick it.
+- **Right-click > Save group** puts it in the browser under **My groups**. Drag it from there into any
+  brush. Each one is a **copy**: change one and no other brush changes. **Save group again** replaces the
+  one in My groups.
+- **Ctrl+Shift+G** takes a group apart; its nodes stay where they are. A group can't hold another group,
+  the Pen path or the Brush.
+
 **Previews.** A preview is a tiny picture above a node: what the brush has made up to there, drawn on
 the test stroke. They are off until you want one.
 

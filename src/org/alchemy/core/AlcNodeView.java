@@ -85,24 +85,42 @@ final class AlcNodeView extends JPanel {
                 return SwingUtilities.convertPoint(from, p, canvas);
             }
 
-            public void over(AlcNodes.Type t, Component from, Point p) {
-                canvas.over(t == null ? null : t.id, there(from, p));
+            public void over(AlcNodeBrowser.Line l, Component from, Point p) {
+                if (l != null && l.saved != null) {
+                    canvas.overGroup(l.saved, there(from, p));
+                } else {
+                    canvas.over(l == null ? null : l.type.id, there(from, p));
+                }
             }
 
-            public void drop(AlcNodes.Type t, Component from, Point p) {
+            public void drop(AlcNodeBrowser.Line l, Component from, Point p) {
                 Point c = there(from, p);
                 if (canvas.contains(c)) {
-                    canvas.dropped(t.id, c);
+                    if (l.saved != null) {
+                        canvas.putGroup(l.saved, c);
+                    } else {
+                        canvas.dropped(l.type.id, c);
+                    }
                     canvas.requestFocusInWindow();
                 } else {
                     canvas.over(null, c);
                 }
             }
 
-            public void add(AlcNodes.Type t) {
-                canvas.addMiddle(t.id);
+            public void add(AlcNodeBrowser.Line l) {
+                if (l.saved != null) {
+                    canvas.putGroup(l.saved, null);
+                } else {
+                    canvas.addMiddle(l.type.id);
+                }
             }
         });
+        canvas.onGroups = new Runnable() {
+
+            public void run() {
+                browser.saved();
+            }
+        };
         canvas.onSay = new Runnable() {
 
             public void run() {
@@ -342,7 +360,7 @@ final class AlcNodeView extends JPanel {
         java.util.Map<String, Object> s = new java.util.LinkedHashMap<String, Object>(), l = new java.util.LinkedHashMap<String, Object>();
         for (AlcGraph.Node n : canvas.edit().graph().nodes) {
             for (AlcNodeBox.Row r : canvas.box(n.id).rows) {
-                Point p = r.port == null ? null : canvas.socketAt(n.id, r.port);
+                Point p = r.port == null || !r.of.id.equals(n.id) ? null : canvas.socketAt(n.id, r.port);
                 if (p != null) {
                     s.put(n.id + "." + r.port, AlcBrushLabWindow.onScreen(canvas, p));
                 }
@@ -350,13 +368,13 @@ final class AlcNodeView extends JPanel {
         }
         for (int i = 0; i < browser.model.size(); i++) {
             java.awt.Rectangle b = browser.list.getCellBounds(i, i);
-            if (browser.model.get(i).type != null && browser.list.getVisibleRect().contains(b)) {
-                l.put(browser.model.get(i).type.name, AlcBrushLabWindow.onScreen(browser.list, new Point(b.x + 40, b.y + b.height / 2)));
+            if (browser.model.get(i).name() != null && browser.list.getVisibleRect().contains(b)) {
+                l.put(browser.model.get(i).name(), AlcBrushLabWindow.onScreen(browser.list, new Point(b.x + 40, b.y + b.height / 2)));
             }
         }
         java.util.Map<String, Object> files = new java.util.LinkedHashMap<String, Object>();
         for (AlcGraph.Node n : canvas.edit().graph().nodes) {
-            if (AlcNodes.SVG.equals(n.type)) {
+            if (AlcNodes.SVG.equals(n.type) && canvas.fileAt(n.id) != null) {
                 files.put(n.id, AlcBrushLabWindow.onScreen(canvas, canvas.fileAt(n.id)));
             }
         }
@@ -370,6 +388,11 @@ final class AlcNodeView extends JPanel {
             pictures.put(id, at);
         }
         m.put("previews", pictures);
+        java.util.Map<String, Object> groups = new java.util.LinkedHashMap<String, Object>();
+        for (AlcGraph.Group q : canvas.edit().graph().groups) {
+            groups.put(q.name, AlcBrushLabWindow.onScreen(canvas, q.open ? canvas.frameAt() : canvas.titleAt(q.id)));
+        }
+        m.put("groups", groups);
         m.put("selected", new ArrayList<Object>(canvas.chosen()));
         List<Object> t = AlcBrushLabWindow.onScreen(stroke, new Point());
         t.add(stroke.getWidth());
