@@ -61,6 +61,30 @@ public final class AlcGraphPins {
         }
     }
 
+    /** Write where the pins stand into a brush (it is about to be saved) */
+    public void keepIn(AlcGraph g) {
+        for (AlcGraph.Node n : g.nodes) {
+            if (AlcNodes.isPin(n.type)) {
+                g.put(n, "v", AlcRecipe.num(value(n.id, g.num(n, "v"))));
+                if (AlcNodes.CPIN.equals(n.type)) {
+                    g.put(n, "c", AlcGraph.hex(colour(n.id, g.colour(n, "c"))));
+                }
+            }
+        }
+    }
+
+    /** Stand where a brush has them: it was just saved. Its strokes follow */
+    public void takeFrom(AlcGraph g) {
+        for (AlcGraph.Node n : g.nodes) {
+            if (AlcNodes.isPin(n.type)) {
+                set(n.id, g.num(n, "v"));
+                if (AlcNodes.CPIN.equals(n.type)) {
+                    setColour(n.id, g.colour(n, "c"));
+                }
+            }
+        }
+    }
+
     public int version() {
         return version;
     }

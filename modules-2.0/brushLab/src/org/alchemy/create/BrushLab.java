@@ -75,6 +75,11 @@ public class BrushLab extends AlcModule implements AlcConstants {
     /** the toolbar's Variation list and pins (Pin 1..8: the title MIDI, presets and Songs use; the label shows the setting) */
     private AlcSubComboBox variationBox;
     private final AlcSubSlider[] pinSliders = new AlcSubSlider[AlcRecipe.MAX_PINS];
+    /** a node brush's colour pins, one for each place */
+    private final AlcSubSwatch[] pinSwatches = new AlcSubSwatch[AlcRecipe.MAX_PINS];
+    /** the node brush whose pins show now (null: a list brush) */
+    private AlcGraph pinGraph;
+    private AlcGraphPins nodePins;
     private AlcSubToggleButton morePins;
     /** the Dashboard's hint for a brush with no pins */
     private javax.swing.JLabel noPins;
@@ -1276,12 +1281,31 @@ public class BrushLab extends AlcModule implements AlcConstants {
                 subToolBarSection.add(morePins);
             }
             final int n = i;
+            final AlcSubSwatch sw = new AlcSubSwatch("Pin " + (i + 1) + " colour", Color.WHITE);
+            sw.onPick(new Runnable() {
+
+                public void run() {
+                    pickPin(n);
+                }
+            });
+            pinSwatches[i] = sw;
+            sw.putClientProperty(AlcToolBarSubSection.DASHBOARD, Boolean.TRUE);
+            sw.setVisible(false);
+            subToolBarSection.add(sw);
             final AlcSubSlider ps = new AlcSubSlider("Pin " + (i + 1), 0, 100, 0);
             ps.setToolTipText("A setting this brush pinned to the toolbar (pin settings in the Brush Lab: right-click > Pin to the toolbar). "
                     + "It changes the strokes you draw next");
             ps.addChangeListener(new ChangeListener() {
 
                 public void stateChanged(ChangeEvent e) {
+                    if (!syncing && pinGraph != null) {
+                        AlcGraph.Node p = pinGraph.pin(n + 1);
+                        if (p != null) {
+                            nodePins.set(p.id, ps.getValue() / (AlcNodes.PIN.equals(p.type) ? 50f : 100f));
+                            nodePinTip(n);
+                        }
+                        return;
+                    }
                     if (syncing || n >= pinKeys.size()) {
                         return;
                     }
@@ -1299,8 +1323,7 @@ public class BrushLab extends AlcModule implements AlcConstants {
         }
         // the Dashboard of a brush with no pins (shown only in the Properties panel)
         // (a set width so it wraps onto as many lines as it needs, never cut off)
-        noPins = new javax.swing.JLabel("<html><body style='width:140px'>No pins yet. In the Brush Lab, right-click a setting's name "
-                + "&gt; Pin to the toolbar</body></html>");
+        noPins = new javax.swing.JLabel(NO_PINS);
         noPins.setFont(FONT_SMALL);
         noPins.setForeground(AlcTheme.textDim());
         noPins.putClientProperty(AlcToolBarSubSection.DASHBOARD, Boolean.TRUE);
@@ -1381,8 +1404,62 @@ public class BrushLab extends AlcModule implements AlcConstants {
         syncToolbar();
     }
 
+    private static final String NO_PINS = "<html><body style='width:140px'>No pins yet. In the Brush Lab, right-click a setting's name &gt; Pin to the toolbar</body></html>";
+    private static final String NO_NODE_PINS = "<html><body style='width:140px'>No pins yet. In the Brush Lab, put a Pin node on a wire</body></html>";
+
+    /** a colour pin with something plugged in: its slider says how much the swatch takes over */
+    private boolean takesOver(AlcGraph.Node p) {
+        return AlcNodes.CPIN.equals(p.type) && pinGraph.into(p.id, "a") != null;
+    }
+
+    /** the swatch in place n (0 the first) was picked */
+    private void pickPin(int n) {
+        AlcGraph.Node p = syncing || pinGraph == null ? null : pinGraph.pin(n + 1);
+        if (p != null) {
+            nodePins.setColour(p.id, pinSwatches[n].getColour());
+            if (takesOver(p) && pinSliders[n].getValue() == 0) {
+                pinSliders[n].setValue(100);   // a colour was picked: show it
+            }
+        }
+    }
+
+    private void nodePinTip(int i) {
+        AlcGraph.Node p = pinGraph.pin(i + 1);
+        String who = "all".equals(pinGraph.choice(p, "affects")) ? "It moves every stroke of this brush" : "It changes the strokes you draw next";
+        String name = pinGraph.pinName(p);
+        pinSwatches[i].setToolTipText(name + ". " + who);
+        pinSliders[i].setToolTipText(AlcNodes.PIN.equals(p.type) ? name + ": " + pinSliders[i].getValue() * 2 + "% (the middle, 100%, is straight through). " + who
+                : "How much of the " + name + " swatch takes over from the brush's own colour: " + pinSliders[i].getValue() + "%. " + who);
+    }
+
+    /** the toolbar's pins for a node brush: each in its own place, 1 to 8 */
+    private void syncNodePins(AlcRecipe r) {
+        pinGraph = r.graph;
+        pinKeys = new ArrayList<String>();
+        pinLive.clear();
+        AlcGraphPins pins = nodePins = AlcGraphPins.of(r.name);
+        for (int i = 0; i < pinSliders.length; i++) {
+            AlcGraph.Node p = pinGraph.pin(i + 1);
+            if (p == null) {
+                pinSliders[i].setLabel("Pin " + (i + 1));
+                continue;
+            }
+            boolean signal = AlcNodes.PIN.equals(p.type);
+            pinSliders[i].setLabel(signal ? pinGraph.pinName(p) : "Take over");
+            pinSliders[i].setValue(Math.max(0, Math.min(100, Math.round(pins.value(p.id, pinGraph.num(p, "v")) * (signal ? 50 : 100)))));
+            if (!signal) {
+                pinSwatches[i].setLabel(pinGraph.pinName(p));
+                pinSwatches[i].show(pins.colour(p.id, pinGraph.colour(p, "c")));
+            }
+            nodePinTip(i);
+        }
+    }
+
     /** A new stroke's recipe with the pins moved by hand */
     private AlcRecipe withPins(AlcRecipe r) {
+        if (r == null || r.graph != null) {
+            return r;   // a node brush's strokes read its pins themselves
+        }
         for (Map.Entry<String, Float> e : pinLive.entrySet()) {
             if (r.isSetting(e.getKey())) {
                 r.set(e.getKey(), e.getValue());
@@ -1440,9 +1517,21 @@ public class BrushLab extends AlcModule implements AlcConstants {
     private void showPins() {
         int n = pinKeys.size();
         boolean panel = subToolBarSection.isInPanel();
-        for (int i = 0; i < pinSliders.length; i++) {
-            pinSliders[i].setVisible(i < n && (i < 4 || panel || morePins.isSelected()));
+        if (pinGraph != null) {
+            n = 0;
+            for (int i = 0; i < pinSliders.length; i++) {
+                AlcGraph.Node p = pinGraph.pin(i + 1);
+                boolean on = p != null && (n++ < 4 || panel || morePins.isSelected()), colour = p != null && AlcNodes.CPIN.equals(p.type);
+                pinSwatches[i].setVisible(on && colour);
+                pinSliders[i].setVisible(on && (!colour || takesOver(p)));
+            }
+        } else {
+            for (int i = 0; i < pinSliders.length; i++) {
+                pinSwatches[i].setVisible(false);
+                pinSliders[i].setVisible(i < n && (i < 4 || panel || morePins.isSelected()));
+            }
         }
+        noPins.setText(pinGraph != null ? NO_NODE_PINS : NO_PINS);
         morePins.setVisible(n > 4 && !panel);
         noPins.setVisible(n == 0 && panel);
         subToolBarSection.refit();
@@ -1478,6 +1567,12 @@ public class BrushLab extends AlcModule implements AlcConstants {
             }
             box.setSelectedItem(v.length() == 0 ? "Base" : v);
             variationBox.setVisible(!names.isEmpty());
+            if (r.graph == null && pinGraph != null) {
+                pinGraph = null;
+                for (AlcSubSlider p : pinSliders) {
+                    p.setToolTipText("A setting this brush pinned to the toolbar (pin settings in the Brush Lab: right-click > Pin to the toolbar)");
+                }
+            }
             if (fresh || !pinKeys.equals(r.pins)) {
                 pinLive.keySet().retainAll(fresh ? java.util.Collections.<String>emptySet() : r.pins);
             }
@@ -1492,6 +1587,9 @@ public class BrushLab extends AlcModule implements AlcConstants {
                 } else {
                     pinSliders[i].setLabel("Pin " + (i + 1));
                 }
+            }
+            if (r.graph != null) {
+                syncNodePins(r);
             }
             if (fresh) {
                 // the brush's toolbar values go on; a value the last brush or variation set and this one

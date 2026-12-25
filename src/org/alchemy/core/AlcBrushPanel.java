@@ -572,6 +572,9 @@ final class AlcBrushPanel extends JDialog implements AlcConstants {
             label = ((AlcSubSlider) c).getLabel();
             kind = "slider";
             w = ((AlcSubSlider) c).getTrackWidth();
+        } else if (c instanceof AlcSubSwatch) {
+            label = ((AlcSubSwatch) c).getLabel();
+            kind = "colour";
         } else if (c instanceof AlcSubComboBox) {
             label = ((AlcSubComboBox) c).getLabel();
             kind = "list";
