@@ -49,6 +49,22 @@ public class GraphFileCheck {
                 && g.colour(g.node("l3"), "c1").getRGB() == 0xfff7c65c, "numbers, choices and colours read");
         need(g.num(g.node("gr"), "length") == 120, "a setting not in the file is at its default");
 
+        // previews
+        String seen1 = VINE.replaceFirst("(node cu [^\n]*\n)", "$1set cu.preview = on\n").replaceFirst("(set p2.pin = 2\n)", "$1set p2.preview = on\n");
+        g = AlcGraph.read(seen1);
+        need(!seen1.equals(VINE) && g.node("cu").preview && g.node("p2").preview && !g.node("l3").preview && g.kept.isEmpty() && g.problems().isEmpty(), "open previews are read");
+        need(g.write("Night Vine").equals(seen1) && g.copy().write("Night Vine").equals(seen1), "and written back the same");
+        for (String v : new String[]{"off", "maybe", ""}) {
+            g = AlcGraph.read(VINE + "set cu.preview = " + v + "\n");
+            need(!g.node("cu").preview && g.write("Night Vine").equals(VINE), "preview = '" + v + "' is closed");
+        }
+        String newer = "node zz sparkle 0 0\nset zz.preview = on\n";
+        need(AlcGraph.read("nodebrush = 1\n" + newer).write("x").contains(newer), "a node from a newer Kinseam keeps its own");
+        // what .46 made of the line: a setting the node doesn't have
+        g = AlcGraph.read(VINE + "set cu.preview9 = on\n");
+        need(g.kept.size() == 1 && g.write("Night Vine").equals(VINE + "set cu.preview9 = on\n"), "a setting it doesn't know is kept whole");
+        g = AlcGraph.read(VINE);
+
         // every node, every setting
         Set<String> seen = new HashSet<String>();
         int sources = 0;

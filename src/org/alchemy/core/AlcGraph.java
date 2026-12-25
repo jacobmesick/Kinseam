@@ -34,6 +34,8 @@ public final class AlcGraph {
         /** a pin's name ("": named after what it feeds) and its place, 1 to 8 (0: not a pin, or no place left) */
         public String name = "";
         public int pin;
+        /** is its preview open, in the Lab? */
+        boolean preview;
         /** settings that aren't at their default, as written */
         final Map<String, String> set = new LinkedHashMap<String, String>();
         /** a type this version doesn't have: kept, drawn grey, does nothing */
@@ -55,6 +57,7 @@ public final class AlcGraph {
             n.pin = pin;
             n.set.putAll(set);
             n.drawing = drawing;
+            n.preview = preview && as.equals(id);
             return n;
         }
     }
@@ -339,6 +342,9 @@ public final class AlcGraph {
             if (n.pin > 0) {
                 b.append("set ").append(n.id).append(".pin = ").append(n.pin).append('\n');
             }
+            if (n.preview) {
+                b.append("set ").append(n.id).append(".preview = on\n");
+            }
             for (Map.Entry<String, String> e : n.set.entrySet()) {
                 b.append("set ").append(n.id).append('.').append(e.getKey()).append(" = ").append(e.getValue()).append('\n');
             }
@@ -460,6 +466,9 @@ public final class AlcGraph {
             return true;
         } else if (key.equals("name")) {
             n.name = clean(v);
+            return true;
+        } else if (key.equals("preview")) {
+            n.preview = "on".equals(v);
             return true;
         } else if (key.equals("pin")) {
             float p = number(v);

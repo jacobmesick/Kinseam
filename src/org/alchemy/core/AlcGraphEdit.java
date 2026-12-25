@@ -418,6 +418,41 @@ final class AlcGraphEdit {
         }
     }
 
+    /** Open or close a node's preview. A node this version doesn't have has none */
+    void preview(String id, boolean on) {
+        previews(g.node(id) == null ? new ArrayList<AlcGraph.Node>() : Collections.singletonList(g.node(id)), on);
+    }
+
+    /** Open or close them all */
+    void previews(boolean on) {
+        previews(g.nodes, on);
+    }
+
+    private void previews(List<AlcGraph.Node> l, boolean on) {
+        begin();
+        boolean any = false;
+        for (AlcGraph.Node n : l) {
+            if (!n.unknown && n.preview != on) {
+                n.preview = on;
+                any = true;
+            }
+        }
+        end();
+        if (any) {
+            version++;
+            changed.run();   // it draws as it did
+        }
+    }
+
+    boolean anyPreview() {
+        for (AlcGraph.Node n : g.nodes) {
+            if (n.preview) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /** A setting, as text */
     void set(String id, String key, String value) {
         AlcGraph.Node n = g.node(id);
