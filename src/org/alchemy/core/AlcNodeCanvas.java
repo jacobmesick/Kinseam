@@ -110,6 +110,9 @@ final class AlcNodeCanvas extends JComponent {
     private Point noAt;
     private final Timer hush, still;
     private int hint = -1;
+    /** a node on its way in from the browser */
+    private String ghost;
+    private Point ghostAt;
 
     private AlcNodeFinder finder;
     private JTextField field;
@@ -217,6 +220,7 @@ final class AlcNodeCanvas extends JComponent {
         notes.clear();
         fitSoon = true;
         select(null);
+        doLayout();   // fits it, if there is room yet
         repaint();
     }
 
@@ -653,6 +657,20 @@ final class AlcNodeCanvas extends JComponent {
     @Override
     protected void paintChildren(Graphics g1) {
         super.paintChildren(g1);
+        if (ghost != null) {
+            Graphics2D g2 = (Graphics2D) g1.create();
+            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+            AlcNodes.Type t = AlcNodes.get(ghost);
+            FontMetrics m = g2.getFontMetrics(AlcNodeSkin.BOLD);
+            int w = m.stringWidth(t.name) + 24;
+            g2.setColor(AlcNodeSkin.of(t));
+            g2.fillRoundRect(ghostAt.x - w / 2, ghostAt.y - 13, w, 26, 10, 10);
+            g2.setColor(AlcNodeSkin.ON_TITLE);
+            g2.setFont(AlcNodeSkin.BOLD);
+            g2.drawString(t.name, ghostAt.x - w / 2 + 12, ghostAt.y + 4);
+            g2.dispose();
+        }
         if (no == null) {
             return;
         }
@@ -1118,17 +1136,17 @@ final class AlcNodeCanvas extends JComponent {
     /** A node being dragged in from the browser: light up the wire it would slot into (null: gone) */
     void over(String type, Point p) {
         int w = type == null || !contains(p) ? -1 : wireNear(p, type, 18);
-        if (w != hint) {
-            hint = w;
-            repaint();
-        }
+        ghost = type != null && contains(p) ? type : null;
+        ghostAt = p;
+        hint = w;
+        repaint();
     }
 
     /** ...and let go. Null, with said(), if it can't be */
     AlcGraph.Node dropped(String type, Point p) {
         settle();
         int w = wireNear(p, type, 18);
-        hint = -1;
+        over(null, p);
         float x = (float) wx(p.x) - AlcNodeBox.WIDTH / 2, y = (float) wy(p.y);
         return added(w >= 0 ? edit.addOnWire(type, w, x, y - 40) : edit.add(type, x, y - 12));
     }
@@ -1280,7 +1298,12 @@ final class AlcNodeCanvas extends JComponent {
         return m;
     }
 
-    private void pick(final String id, final AlcNodes.Setting s, Point p) {
+    private void pick(String id, AlcNodes.Setting s, Point p) {
+        pick(id, s, this, p);
+    }
+
+    /** The colour picker, on the canvas or on a swatch elsewhere */
+    void pick(final String id, final AlcNodes.Setting s, Component on, Point p) {
         final JPopupMenu pop = new JPopupMenu();
         pop.add(new AlcColorPicker(new java.util.function.Consumer<Color>() {
 
@@ -1301,7 +1324,7 @@ final class AlcNodeCanvas extends JComponent {
                 pop.setVisible(false);
             }
         }));
-        pop.show(this, p.x, p.y);
+        pop.show(on, p.x, p.y);
     }
 
     /** A colour from the picker (the full selector gives several while it is dragged) */

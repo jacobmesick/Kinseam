@@ -29,7 +29,7 @@ final class AlcGraphEdit {
     private final Deque<AlcGraph> undo = new ArrayDeque<AlcGraph>(), redo = new ArrayDeque<AlcGraph>();
     /** as it was when a drag began, and how many begin()s are open */
     private AlcGraph before;
-    private int open, version;
+    private int open, version, looks;
     private String said = "";
     private boolean bad;
     private AlcGraphPins pins;
@@ -41,7 +41,13 @@ final class AlcGraphEdit {
 
     private void tell() {
         version++;
+        looks++;
         changed.run();
+    }
+
+    /** Goes up with every change to what the brush draws: moving nodes about isn't one */
+    int looks() {
+        return looks;
     }
 
     /** Goes up with every change, so whoever draws the brush knows when to measure it again */
@@ -379,7 +385,8 @@ final class AlcGraphEdit {
             n.x = Math.round(x);
             n.y = Math.round(y);
             end();
-            done(false);
+            version++;
+            changed.run();   // it draws as it did
         }
     }
 

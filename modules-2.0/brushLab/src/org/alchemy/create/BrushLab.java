@@ -589,55 +589,7 @@ public class BrushLab extends AlcModule implements AlcConstants {
                 && !AlcLab.isHit(s);
     }
 
-    /** the music for node brushes: each source worked out once a moment, however many strokes ask */
-    private static final class Heard implements AlcGraphParts.Music {
-
-        private final Map<String, Float> values = new HashMap<String, Float>();
-        private long at = Long.MIN_VALUE, waveAt = Long.MIN_VALUE, bandsAt = Long.MIN_VALUE;
-        private float[] wave, bands;
-
-        public float now(String source) {
-            long now = AlcTime.ms();
-            if (now != at) {
-                at = now;
-                values.clear();
-            }
-            Float f = values.get(source);
-            if (f == null) {
-                values.put(source, f = AlcLab.music(source, now));
-            }
-            return f;
-        }
-
-        public long hits(String source) {
-            return AlcLab.hits(source);
-        }
-
-        private static boolean silent() {
-            return !(AlcAudio.get().getLevel() > 0.02f);
-        }
-
-        public float[] wave() {
-            if (AlcTime.ms() != waveAt) {
-                waveAt = AlcTime.ms();
-                wave = silent() ? null : AlcAudio.get().getWaveform(null);
-            }
-            return wave;
-        }
-
-        public float[] bands() {
-            if (AlcTime.ms() != bandsAt) {
-                bandsAt = AlcTime.ms();
-                bands = silent() ? null : new float[Math.max(1, AlcAudio.get().getBandCount())];
-                for (int i = 0; bands != null && i < AlcAudio.get().getBandCount(); i++) {
-                    bands[i] = AlcAudio.get().getBand(i);
-                }
-            }
-            return bands;
-        }
-    }
-
-    private AlcGraphParts.Music heard = new Heard();
+    private AlcGraphParts.Music heard = new AlcGraphHeard();
     private Stroke drawing;
     private final List<Stroke> live = new ArrayList<Stroke>();
     private final List<Stroke> parked = new ArrayList<Stroke>();

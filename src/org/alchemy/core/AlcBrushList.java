@@ -91,9 +91,14 @@ final class AlcBrushList extends JPanel implements AlcConstants {
 
     /** a brush's kind: Line, Shape, Particles, Growth or Music (one not known is a Line) */
     /** the icon a Brush Lab brush gets: the kind of mark its first layer that's on makes */
+    static final String NODES = "Nodes";
+
     static String look(AlcRecipe r) {
         if (r == null) {
             return "Mine";
+        }
+        if (r.graph != null) {
+            return NODES;
         }
         for (AlcRecipe.Layer l : r.layers) {
             if (l.on) {
@@ -1459,7 +1464,8 @@ final class AlcBrushList extends JPanel implements AlcConstants {
                         : "Keep this brush's settings and wires under a name";
             }
             String about = i.brush.entry != null && !i.brush.mine && i.brush.entry.module.getDescription() != null
-                    ? i.brush.entry.module.getDescription() : i.brush.mine ? "Your Brush Lab brush" : "";
+                    ? i.brush.entry.module.getDescription() : i.brush.mine ? "Your Brush Lab brush" + (NODES.equals(i.brush.look) ? ", made of nodes" : "")
+                    : NODES.equals(i.brush.look) ? "Made of nodes: Edit opens them in the Brush Lab" : "";
             String cost = costText(i.brush);
             return "<html><b>" + i.brush.name + "</b>" + (about.length() > 0 ? "<br>" + about : "")
                     + (cost.length() > 0 ? "<br><i>" + cost + "</i><br><small>The mark at the right is its weight: how much of each frame "
@@ -1797,6 +1803,14 @@ final class AlcBrushList extends JPanel implements AlcConstants {
                 int x = cx - 8 + k * 4;
                 g.fillRect(x, cy + 7 - hs[k], 2, hs[k]);
             }
+        } else if (NODES.equals(kind)) {
+            // three nodes, wired
+            g.setStroke(new BasicStroke(1.3f));
+            g.drawLine(cx - 6, cy - 4, cx + 5, cy);
+            g.drawLine(cx - 6, cy + 5, cx + 5, cy);
+            g.fill(new Ellipse2D.Float(cx - 8.5f, cy - 7, 5.5f, 5.5f));
+            g.fill(new Ellipse2D.Float(cx - 8.5f, cy + 2, 5.5f, 5.5f));
+            g.fill(new Ellipse2D.Float(cx + 2.5f, cy - 2.7f, 5.5f, 5.5f));
         } else if ("Mine".equals(kind)) {
             // a flask
             GeneralPath p = new GeneralPath();
