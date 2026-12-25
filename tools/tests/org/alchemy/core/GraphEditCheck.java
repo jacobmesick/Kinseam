@@ -59,7 +59,36 @@ public class GraphEditCheck {
         return false;
     }
 
+    static void previews() {
+        AlcGraphEdit e = edit(START + "node zz sparkle 0 0\n");
+        String start = text(e);
+        int looks = e.looks(), version = e.version();
+        e.preview("r", true);
+        need(e.graph().node("r").preview && told == 1 && e.version() > version && e.looks() == looks, "a preview opens: the brush changed, and draws the same");
+        String open = text(e);
+        need(open.equals(start.replace("node r ribbon 400 200\n", "node r ribbon 400 200\nset r.preview = on\n")), "it is saved with the brush, and nothing else is");
+        e.preview("r", true);
+        need(told == 1 && e.undo() && text(e).equals(start) && !e.canUndo(), "opening an open one is no step; undo closes it");
+        need(e.redo() && text(e).equals(open), "redo opens it");
+        AlcGraph.Node c = e.duplicate("r");
+        need(c != null && !c.preview && e.graph().node("r").preview, "a duplicate's is closed");
+        e.undo();
+        e.previews(true);
+        int n = 0;
+        for (AlcGraph.Node q : e.graph().nodes) {
+            n += q.preview ? 1 : 0;
+        }
+        need(n == 6 && !e.graph().node("zz").preview && e.anyPreview(), "all open, but for a node this version doesn't have: " + n);
+        need(e.undo() && text(e).equals(open), "as one step");
+        e.previews(false);
+        need(text(e).equals(start) && !e.anyPreview(), "all closed");
+        e.preview("nobody", true);
+        e.preview("zz", true);
+        need(text(e).equals(start), "no node, or a newer one: nothing happens");
+    }
+
     public static void main(String[] args) {
+        previews();
         AlcGraphEdit e = edit(START);
         String start = text(e);
 

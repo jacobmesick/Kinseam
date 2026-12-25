@@ -69,6 +69,7 @@ final class AlcNodeView extends JPanel {
     private AlcGraphPins pins = new AlcGraphPins();
     private int tried = -1, pinsSeen = -1;
     private long ticked;
+    private List<String> previewed = new ArrayList<String>();
     private boolean placing;
 
     AlcNodeView() {
@@ -350,6 +351,19 @@ final class AlcNodeView extends JPanel {
             }
         }
         m.put("files", files);
+        java.util.Map<String, Object> pictures = new java.util.LinkedHashMap<String, Object>();
+        for (String id : canvas.previewed()) {
+            java.awt.Rectangle r = canvas.previewAt(id);
+            List<Object> at = AlcBrushLabWindow.onScreen(canvas, r.getLocation());
+            at.add(r.width);
+            at.add(r.height);
+            pictures.put(id, at);
+        }
+        m.put("previews", pictures);
+        List<Object> t = AlcBrushLabWindow.onScreen(stroke, new Point());
+        t.add(stroke.getWidth());
+        t.add(stroke.getHeight());
+        m.put("stroke", t);
         m.put("sockets", s);
         m.put("browser", l);
         m.put("search", AlcBrushLabWindow.onScreen(browser.seek, new Point(20, 8)));
@@ -390,12 +404,15 @@ final class AlcNodeView extends JPanel {
             return;   // drawing comes first: once a second is enough while it is busy
         }
         ticked = now;
-        if (tried != canvas.edit().looks()) {
+        List<String> also = canvas.previewed();
+        if (tried != canvas.edit().looks() || !also.equals(previewed)) {
             tried = canvas.edit().looks();
-            stroke.brush(canvas.edit().graph(), pins);
+            previewed = also;
+            stroke.brush(canvas.edit().graph(), pins, also);
         }
         stroke.step(now);
         canvas.live(stroke.run());
+        canvas.previews(stroke.run(), stroke.view(), stroke.canvas(), now);
         if (pinsSeen != pins.version()) {
             pinsSeen = pins.version();
             for (PinRow r : rows) {

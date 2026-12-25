@@ -1079,6 +1079,14 @@ colours the Layer makes a piece for each part (`Marks.parts`, `drawPart`), in th
 there are at most 21 parts, so a drawing covers its neighbours whole. `AlcNodeCanvas` reads a file on a
 thread of its own; only the latest counts. Tests: SvgCheck, DrawingCheck, SvgNodeCheck, SvgEditCheck.
 
+Previews (2026-12-25, plan `docs/superpowers/plans/2026-12-25-node-previews.md`): `AlcNodePreview` draws what
+the test stroke's run already holds for a node (`Op.paths`, `points`, `marks`, `pieces`), and keeps the picture until
+that node's stamp moves. `AlcNodePreview.All` paces them: at most about 4 ms a tick (one picture at least), then a
+rest of ten times what was spent. `AlcGraphRun`'s `also` works out nodes that don't reach the Brush; the module never
+passes any. Open is `set <node>.preview = on` in the brush. `AlcNodeBox.y` is where a node is shown, `Node.y` where it
+was put: `AlcNodeCanvas.place()` pushes, `put()` goes back from a shown place to a saved one. Tests: PreviewCheck,
+PreviewCanvasCheck.
+
 The module draws a node brush's strokes as one shape a layer (extra shapes join the stroke's undo
 step). Tests: Graph*Check, Node*Check, `tools/tests/nodes.sh`.
 

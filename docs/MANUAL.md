@@ -902,9 +902,28 @@ Working with them:
   straight through it, and its slider or swatch shows in Properties and on the toolbar, where MIDI,
   Modulation and Scenes can move it. Pins move every stroke of this brush, the ones already drawn
   too; set the pin's **Affects** to *New strokes* to leave those alone.
-- Drag the empty canvas to move around, zoom with the wheel; **F** shows the whole brush.
+- Drag the empty canvas to move around, zoom with the wheel; **F** shows the whole brush, **P** opens
+  the selected node's preview.
 - The **test stroke** on the right shows the brush with the music that is playing. Draw on it to try
   your own line. The nodes that cost the most say so underneath.
+
+**Previews.** A preview is a tiny picture above a node: what the brush has made up to there, drawn on
+the test stroke. They are off until you want one.
+
+![Ladybugs with every preview open: the kick, the wave, the points, each layer and the whole brush](manual/node-previews.png)
+
+- **Right-click a node > Show preview**, or select it and press **P**. **Hide preview**, or **P** again,
+  closes it. Right-click the empty canvas to **show or hide all previews**.
+- Paths are lines, points are dots, a **Layer** is shown on its own and the **Brush** shows everything.
+  Pressure and other signals of the pen are a line along the stroke; Kick and other live ones are their last
+  4 seconds. Colours are a strip along the stroke.
+- **Draw on the test stroke** and every preview follows. A node that isn't connected to the Brush yet has
+  one too, so you can see what it does before you wire it in.
+- A preview needs room, so the nodes below it move down. That is only on the screen: close it and they
+  are back where you put them.
+- Which ones are open is saved with the brush. They are never on the canvas or in what you send out.
+- Previews wait for your drawing: on a heavy brush they move more slowly, and with the Lab closed they
+  do nothing at all.
 
 **Your own SVG.** The **My SVG** node (under Marks) puts your own drawing on every point, so plug
 **Points along**, **Scatter** or **Grow**'s Tips into it, and its Marks into a Layer.

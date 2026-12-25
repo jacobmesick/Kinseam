@@ -14,7 +14,9 @@ import java.awt.Graphics2D;
 import java.awt.RenderingHints;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
+import java.awt.geom.Rectangle2D;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
 import java.util.Set;
 import javax.swing.JPanel;
@@ -31,6 +33,7 @@ final class AlcNodeStroke extends JPanel {
     private AlcGraph graph;
     private AlcGraphPins pins = new AlcGraphPins();
     private AlcGraphRun run;
+    private List<String> also = new ArrayList<String>();
     private Set<String> heardAsDrawn;
     private AlcGraphParts.Music music = new AlcGraphHeard();
     private List<AlcGraphRun.Piece> shown = new ArrayList<AlcGraphRun.Piece>();
@@ -95,10 +98,11 @@ final class AlcNodeStroke extends JPanel {
         return shown;
     }
 
-    /** Try this brush */
-    void brush(AlcGraph g, AlcGraphPins p) {
+    /** Try this brush. also: nodes whose previews are open, worked out even if they don't reach the Brush */
+    void brush(AlcGraph g, AlcGraphPins p, Collection<String> also) {
         graph = g.copy();
         pins = p;
+        this.also = new ArrayList<String>(also);
         restart();
     }
 
@@ -114,7 +118,7 @@ final class AlcNodeStroke extends JPanel {
                 }
             }
         }
-        run = new AlcGraphRun(graph, ink, pins);
+        run = new AlcGraphRun(graph, ink, pins, also);
         shown = new ArrayList<AlcGraphRun.Piece>();
     }
 
@@ -152,6 +156,16 @@ final class AlcNodeStroke extends JPanel {
 
     private float high() {
         return getWidth() < 1 ? 400 : WIDE * (float) getHeight() / getWidth();
+    }
+
+    /** The colour behind it: the canvas's own */
+    Color canvas() {
+        return Alchemy.canvas != null ? Alchemy.canvas.getBackgroundColor() : Color.BLACK;
+    }
+
+    /** The part of the stroke's space it shows */
+    Rectangle2D view() {
+        return new Rectangle2D.Double(0, own ? 0 : (400 - high()) / 2, WIDE, high());
     }
 
     private void point(MouseEvent e) {
@@ -221,7 +235,7 @@ final class AlcNodeStroke extends JPanel {
     @Override
     protected void paintComponent(Graphics g) {
         Graphics2D g2 = (Graphics2D) g.create();
-        g2.setColor(Alchemy.canvas != null ? Alchemy.canvas.getBackgroundColor() : Color.BLACK);
+        g2.setColor(canvas());
         g2.fillRect(0, 0, getWidth(), getHeight());
         g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
         double k = getWidth() / (double) WIDE;
