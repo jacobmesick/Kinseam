@@ -1,7 +1,7 @@
 #!/bin/bash
 # Node brushes in the running program, with the real mouse: New... > Nodes, nodes dragged in from
 # the browser, wires drawn, a wire that isn't allowed refused with its reason, Save, drawing with it,
-# a pin moving a finished stroke (again with Stage Lock on), Undo and Redo, SVG as paths, and
+# an SVG chosen for a node, a pin moving a finished stroke (again with Stage Lock on), Undo and Redo, SVG as paths, and
 # the saved brush still there after a restart.
 #   KINSEAM_DIR=<run folder> JAVA=<java 22+> PY=<python> DISPLAY=:99 tools/tests/nodes.sh
 set -u
@@ -64,9 +64,9 @@ def key(end):
 
 kmcp.text('set_colors', color='#FFFFFF', second_color='#808080', alpha=255, blend='normal')
 if os.environ['PART'] == 'make':
-    # ---- the four brushes, drawn without the Lab
+    # ---- the built-in brushes, drawn without the Lab
     kmcp.text('set_pen', canvas_fluid='off')
-    for n, low in (('Night Vine', 1500), ('Kick Mirror', 300), ('Colour Play', 300), ('Pressure Drives Everything', 300)):
+    for n, low in (('Night Vine', 1500), ('Kick Mirror', 300), ('Colour Play', 300), ('Pressure Drives Everything', 300), ('Ladybugs', 2000)):
         need(kmcp.text('brush_lab', action='list').count('- ' + n + ' (nodes)') == 1, n + ' comes with Kinseam')
         kmcp.text('brush_lab', action='use', name=n); clear()
         draw(0.5)
@@ -145,6 +145,23 @@ if os.environ['PART'] == 'make':
     for a in ('pen.o -> %s.a' % grow, '%s.t -> %s.a' % (grow, stamps), '%s.o -> %s.a' % (stamps, layer), '%s.o -> %s.size' % (kick, stamps), '%s.o -> brush.2' % layer):
         need('wire ' + a in t, 'saved: wire ' + a)
     need('-> ribbon1.a' in t and 'wire %s.o -> ribbon1' % layer not in t, 'the refused wire is not there')
+    # ---- an SVG of the artist's own, through the real chooser
+    F = '/tmp/kinseam-svg-test'; os.makedirs(F, exist_ok=True)
+    open(F + '/flag.svg', 'w').write('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 20"><style>.a{fill:#ff20c0}</style><rect class="a" width="20" height="20"/><path fill="#20c0ff" d="M20 0h20v20h-20z"/></svg>')
+    kmcp.text('brush_lab', action='save', name='My Flags', text='nodebrush = 1\nnode pen pen 0 0\nnode al along 235 0\nset al.spacing = 70\nnode s mysvg 470 0\nset s.size = 60\nnode l layer 705 0\nnode out brush 940 0\n'
+        'wire pen.o -> al.a\nwire al.o -> s.a\nwire s.o -> l.a\nwire l.o -> out.1\n')
+    kmcp.text('brush_lab', action='use', name='My Flags'); time.sleep(1.5)
+    robot('click', *where()['files']['s']); time.sleep(1.5)
+    if os.environ.get('SHOT'): screen().save(os.environ['SHOT'] + '.chooser.png')
+    robot('keys', F + '/flag.svg\n', 'N'); time.sleep(1.5)
+    said = where()['status']
+    need(said == 'flag.svg: 2 shapes, 2 colours.', 'the chosen file is read: ' + said)
+    click('Undo'); time.sleep(0.5); a = where()['status']; click('Redo'); time.sleep(0.5)
+    need(a == 'Undone.' and where()['status'] == 'Done again.', 'undo and redo take it: %s' % a)
+    click('Save'); time.sleep(1.5)
+    t = kmcp.text('brush_lab', action='get', name='My Flags')
+    need('svg s name = flag.svg' in t and t.count('\nsvg s #') == 2, 'the brush carries its drawing')
+    os.remove(F + '/flag.svg'); os.rmdir(F)
     need(any(x.startswith('My Brush') for x in json.loads(kmcp.text('list_brushes'))['brushes']), 'it is in the brush list')
 else:
     # ---- after a restart
@@ -159,6 +176,18 @@ else:
     kmcp.text('select_brush', name='Two Inks'); clear()
     draw(0.5); im = canvas(); a, b = ink(im, (255, 32, 80)), ink(im, (32, 255, 96))
     need(a > 1500 and b > 800, 'both layers are drawn in their colours, the second in front: %d and %d px' % (a, b))
+    kmcp.text('select_brush', name='My Flags'); clear()
+    draw(0.5); im = canvas(); a, b = ink(im, (255, 32, 192)), ink(im, (32, 192, 255))
+    need(a > 2000 and b > 2000, "the SVG's colours are on the canvas, its file long gone: %d and %d px" % (a, b))
+    svg = os.path.join(D, 'nodes-test.svg')
+    if os.path.exists(svg): os.remove(svg)
+    kmcp.text('canvas_file', action='export_vector', format='svg', path=svg)
+    for i in range(20):
+        if os.path.exists(svg): break
+        time.sleep(0.5)
+    s = open(svg, errors='replace').read() if os.path.exists(svg) else ''
+    need('<path' in s and '<image' not in s and re.search('#ff20c0|255, ?32, ?192', s, re.I) and re.search('#20c0ff|32, ?192, ?255', s, re.I), 'and in the SVG Kinseam saves, as paths')
+    if s: os.remove(svg)
     need(kmcp.text('brush_lab', action='nodes').count('\n') > 60, 'Claude can read what the nodes are')
     kmcp.text('clear_canvas')
 sys.exit(1 if fails else 0)

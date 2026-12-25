@@ -118,6 +118,8 @@ public final class AlcGraphParts {
         final float[] xs, ys, angle, u, thin;
         final int[] ink;
         final long[] id;
+        /** placed one after another along lines, each line from its start */
+        boolean rows;
 
         Points(int n, float[] xs, float[] ys, float[] angle, float[] u, float[] thin, int[] ink, long[] id) {
             this.n = n;
@@ -165,6 +167,25 @@ public final class AlcGraphParts {
         /** the same marks cut up along their length, for a colour that changes along them */
         Marks cut(int steps) {
             return this;
+        }
+
+        /** marks in several colours of their own: how many parts each has (0: a mark is one shape, in its layer's colour) */
+        int parts() {
+            return 0;
+        }
+
+        AlcDrawing.Part part(int j) {
+            return null;
+        }
+
+        /** which of the sets 0, 1 and 2 mark i is drawn with: a set is drawn whole, over the one before */
+        int set(int i) {
+            return 0;
+        }
+
+        /** add part j of mark i to a shape; the points added */
+        int drawPart(int i, int j, GeneralPath out) {
+            return 0;
         }
     }
 

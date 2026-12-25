@@ -869,13 +869,14 @@ never adds, removes or changes layers; do that in Base and every variation follo
 
 A Brush Lab brush can also be made of **nodes**: boxes joined by wires, where almost anything can
 drive anything. In the Brush Lab press **New...** and choose **Nodes**. To see how one works, pick
-one of the four that come with Kinseam (they have a small icon of three joined dots in the list):
+one of the five that come with Kinseam (they have a small icon of three joined dots in the list):
 
 - **Night Vine**: a stem whose branches carry stars at their tips; the kick opens the stars.
 - **Kick Mirror**: your line repeated round the canvas, with dots that the kick throws out.
 - **Colour Play**: a ribbon that changes colour as you press and brightens on the kick, under stamps in
   palette colours. The ribbon's colour is pinned.
 - **Pressure Drives Everything**: one signal, the pen's pressure, in many settings at once.
+- **Ladybugs**: an SVG drawing walking along a stem, growing a little on the kick.
 
 How a brush is put together, from left to right:
 
@@ -904,6 +905,25 @@ Working with them:
 - Drag the empty canvas to move around, zoom with the wheel; **F** shows the whole brush.
 - The **test stroke** on the right shows the brush with the music that is playing. Draw on it to try
   your own line. The nodes that cost the most say so underneath.
+
+**Your own SVG.** The **My SVG** node (under Marks) puts your own drawing on every point, so plug
+**Points along**, **Scatter** or **Grow**'s Tips into it, and its Marks into a Layer.
+
+![Ladybugs in the node view, and a stroke drawn with it](manual/node-svg.png)
+
+- Click its **Choose SVG file...** row, or **drop an SVG** on the node. Dropped on the empty canvas,
+  a file becomes a new My SVG node. Files from Illustrator, Inkscape, Figma and Affinity all work.
+- **Colours: File** draws it in the colours it was made in. Shapes with no colour in the file, and
+  gradients, take the Layer's colour. **Layer** draws all of it as one shape in the Layer's colour, so
+  a Palette or a Gradient can give each drawing its own.
+- **Angle** turns it with your line (its right side leads) or keeps it **Upright**. **Size** and
+  **Turn** take signals like any other setting: try Kick into Size, or Random into Turn.
+- Outlines are drawn as shapes. Text, pictures, dashes, filters and masks are left out, and Kinseam says so:
+  turn text into outlines before you save the file (*Convert to curves* or *Object to Path*).
+- A drawing can have up to 600 shapes and 20,000 points, in a file up to 2 MB. More than 64 colours
+  are joined to the nearest. The simpler the drawing, the more of them a stroke can hold.
+- The brush **keeps its drawing**: you can move or delete the file, and the brush still works on
+  another computer.
 
 **Save** keeps it like any other brush of yours (as a *.nodebrush* file in the **Brushes** folder).
 

@@ -69,6 +69,7 @@ public class GraphCostCheck {
             c = AlcGraphCost.measure(g, new AlcGraphPins(), 1);
             need(Math.abs(sum(c) - 1) < 0.01f && c.ms > 0, e.getKey() + ": the shares add up to all of it (" + sum(c) + ", " + c.ms + " ms)");
         }
+        c = AlcGraphCost.measure(AlcGraph.read(AlcGraphBrushes.BUILT_IN.get("Pressure Drives Everything")), new AlcGraphPins(), 1);
         need(!c.lives, "Pressure Drives Everything doesn't move by itself");
 
         g = AlcGraph.read("node pen pen 0 0\nnode ki src-kick 0 100\nnode al along 200 0\nset al.spacing = 4\nnode st stamps 400 0\nnode la layer 600 0\nnode out brush 800 0\n"
@@ -111,6 +112,12 @@ public class GraphCostCheck {
         String back = lab("action", "get", "name", "Bad Vine");
         need(AlcGraph.isGraph(back) && back.contains("zither") && back.contains("wire cu.o -> gr.a") && back.contains("hello"), "get gives its text, all of it");
         need(!lab("action", "save", "text", AlcGraphBrushes.BUILT_IN.get("Night Vine"), "name", "Good Vine").contains("\n"), "a good one has nothing to add");
+        String own = AlcGraph.read(AlcGraphBrushes.BUILT_IN.get("Ladybugs")).write("My Bugs");
+        need(own.split("\nsvg ").length == 7 && !lab("action", "save", "text", own).contains("\n") && lab("action", "get", "name", "My Bugs").equals(own), "a brush with a drawing is saved and given back whole");
+        said = lab("action", "save", "text", own + "svg s #zz0000 255 M0 0L5 5L0 9Z\nnode s2 mysvg 0 900\n");
+        need(said.contains("svg s #zz0000 255 M0 0L5 5L0 9Z") && said.contains("\ns2: this My SVG has no drawing"), "an svg line it can't use is named, and a node without a drawing: " + said);
+        lab("action", "delete", "name", "My Bugs");
+        need(nodes.contains("svg <id> #rrggbb|layer") && nodes.contains("e.g. svg "), "nodes explains svg lines");
         lab("action", "delete", "name", "Bad Vine");
         need(AlcRecipes.get("Bad Vine") == null, "delete");
     }

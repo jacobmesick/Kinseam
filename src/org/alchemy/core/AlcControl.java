@@ -430,6 +430,11 @@ public final class AlcControl {
         for (String p : r.graph.problems()) {
             b.append('\n').append(p);
         }
+        for (AlcGraph.Node n : r.graph.nodes) {
+            if (AlcNodes.SVG.equals(n.type) && n.drawing == null) {
+                b.append('\n').append(n.id).append(": this My SVG has no drawing, so it draws nothing. Give it svg lines, or choose a file in the Brush Lab.");
+            }
+        }
         return b.toString();
     }
 

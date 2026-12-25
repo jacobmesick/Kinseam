@@ -28,6 +28,10 @@ public class GraphChanceCheck {
                 continue;
             }
             b.append("node f").append(i).append(' ').append(t.id).append(" 0 0\n");
+            for (int k = AlcNodes.SVG.equals(t.id) ? r.nextInt(5) : 0; k > 0; k--) {
+                b.append("svg f").append(i).append(r.nextInt(3) == 0 ? " layer " : String.format(" #%06x ", r.nextInt(1 << 24))).append(1 + r.nextInt(255))
+                        .append(" M").append(r.nextInt(90)).append(' ').append(r.nextInt(90)).append("Q5 ").append(r.nextInt(90)).append(" 9 9L").append(r.nextInt(90)).append(" 0Z\n");
+            }
             for (AlcNodes.Setting s : t.settings) {
                 if (r.nextInt(3) == 0) {
                     b.append("set f").append(i).append('.').append(s.key).append(" = ").append(s.choices != null ? s.choices[r.nextInt(s.choices.length)]

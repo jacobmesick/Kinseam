@@ -168,7 +168,7 @@ public final class AlcNodes {
         }
     }
 
-    public static final String BRUSH = "brush", PEN = "pen", PIN = "pin", CPIN = "cpin", LAYER = "layer";
+    public static final String BRUSH = "brush", PEN = "pen", PIN = "pin", CPIN = "cpin", LAYER = "layer", SVG = "mysvg";
     public static final String[] GROUPS = {"Signals", "Paths", "Points", "Marks", "Colours", "Layers"};
     private static final Map<String, Type> ALL = new LinkedHashMap<String, Type>();
     /** a source node's id > its source's name */
@@ -308,6 +308,10 @@ public final class AlcNodes {
         add(new Type("stamps", "Stamps", ma, "On points", "Puts a shape on every point. Plug Random into Shape for a mix")).in("a", "Points", Kind.POINTS).out("o", "Marks", Kind.MARKS)
                 .set(list("shape", "Shape", "What is stamped", "star", AlcRecipe.STAMPS), r("size", 16).px(), n("turn", "Turn", 0, 360, 0, "Turns every mark, in degrees"),
                         r("spin"), r("stretch"), r("rough"));
+        add(new Type(SVG, "My SVG", ma, "On points", "Puts your own drawing on every point. Choose an SVG file, or drop one on it")).in("a", "Points", Kind.POINTS).out("o", "Marks", Kind.MARKS)
+                .set(r("size", 40).px(), n("turn", "Turn", 0, 360, 0, "Turns every drawing, in degrees"),
+                        list("angle", "Angle", "Follow the line: turned the way you draw. Upright: as it is in the file", "follow the line", "follow the line", "upright"),
+                        list("colours", "Colours", "File: the colours it was made in. Layer: one shape, in the Layer's colour", "file", "file", "layer"));
         add(new Type("shape", "Shape", ma, "Fill an area", "The shape a path goes round, closed straight and filled or outlined")).in("a", "Path", Kind.PATH).out("o", "Marks", Kind.MARKS)
                 .set(list("style", "Style", "Filled, outlined, or both", "fill", "fill", "outline", "both"), r("width", 3).px());
 
@@ -376,6 +380,9 @@ public final class AlcNodes {
                 } else {
                     b.append(AlcRecipe.num(s.min)).append("..").append(AlcRecipe.num(s.max)).append(" [").append(AlcRecipe.num(s.def)).append(']');
                 }
+            }
+            if (SVG.equals(t.id)) {
+                b.append("; its drawing, a line a shape, back to front: svg <id> #rrggbb|layer <opacity 1..255> <SVG path data>, with svg <id> name = X (layer: the Layer's colour; any size, right is ahead; e.g. svg s1 #d03020 255 M0 0L20 10L0 20Z)");
             }
             b.append(". ").append(words(t.tip)).append('\n');
         }

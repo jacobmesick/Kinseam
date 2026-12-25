@@ -195,6 +195,8 @@ final class AlcGraphCost {
             return "fewer Seeds or Branches";
         } else if ("mirror".equals(n.type) || "rows".equals(n.type) || "turn".equals(n.type)) {
             return "fewer copies";
+        } else if (AlcNodes.SVG.equals(n.type)) {
+            return "fewer points into it, or a simpler drawing";
         } else if ("Marks".equals(group)) {
             return AlcNodes.get(n.type).takes("a") == AlcNodes.Kind.POINTS ? "fewer points into it, or a smaller Size" : "a smoother or shorter path into it";
         } else if ("Points".equals(group)) {

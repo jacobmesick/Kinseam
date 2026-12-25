@@ -18,6 +18,25 @@ public final class RobotDrag {
             r.delay(200);
             return;
         }
+        if ("keys".equals(a[0])) {
+            // "keys <text> [letter]": type to whatever has the keys (after Alt and that letter), a line end is Enter
+            Robot r = new Robot();
+            r.setAutoDelay(30);
+            if (a.length > 2) {
+                r.keyPress(java.awt.event.KeyEvent.VK_ALT);
+                r.keyPress(a[2].charAt(0));
+                r.keyRelease(a[2].charAt(0));
+                r.keyRelease(java.awt.event.KeyEvent.VK_ALT);
+                r.delay(300);
+            }
+            for (char ch : a[1].toUpperCase().toCharArray()) {
+                int k = ch == '\n' ? java.awt.event.KeyEvent.VK_ENTER : java.awt.event.KeyEvent.getExtendedKeyCodeForChar(ch);
+                r.keyPress(k);
+                r.keyRelease(k);
+            }
+            r.delay(300);
+            return;
+        }
         if ("type".equals(a[0]) || "fill".equals(a[0])) {
             // "type <x> <y> <text>": click at (x, y), then type the letters (a-z, space); "fill": in place of what is there
             Robot r = new Robot();

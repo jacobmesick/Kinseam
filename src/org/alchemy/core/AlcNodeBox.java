@@ -31,7 +31,7 @@ final class AlcNodeBox {
     private static final int WIDEST = 300;
 
     enum Part {
-        OUT, IN, SETTING, ORDER, LAYER, NEXT, METER, STRIP
+        OUT, IN, SETTING, ORDER, LAYER, NEXT, METER, STRIP, FILE
     }
 
     static final class Row {
@@ -121,6 +121,11 @@ final class AlcNodeBox {
             }
             rows.add(r);
         }
+        if (AlcNodes.SVG.equals(n.type)) {
+            Row r = new Row(Part.FILE, null, "", null);
+            r.h = 36;
+            rows.add(r);
+        }
         for (AlcNodes.Setting s : t.settings) {
             if (!layer || s.colour == null || g.into(n.id, s.key) != null) {
                 Row r = new Row(Part.SETTING, s.key, s.label, s.takes());
@@ -194,6 +199,8 @@ final class AlcNodeBox {
         double y = r.y + 3, high = r.h - 6;
         if (r.part == Part.ORDER) {
             return new Rectangle2D.Double(w - PAD - CHOICE - 18, y, CHOICE + 18, high);
+        } else if (r.part == Part.FILE) {
+            return new Rectangle2D.Double(PAD, y, w - 2 * PAD, high);
         } else if (r.setting == null) {
             return null;
         } else if (r.setting.colour != null) {
@@ -231,6 +238,10 @@ final class AlcNodeBox {
     List<Rectangle2D> words(FontRenderContext f) {
         List<Rectangle2D> l = new ArrayList<Rectangle2D>();
         for (Row r : rows) {
+            if (r.part == Part.FILE) {   // its words are inside its control, cut to fit
+                l.add(new Rectangle2D.Double(PAD - 2, r.y, 0, r.h));
+                continue;
+            }
             double wide = width(r.label, AlcNodeSkin.TEXT, f);
             l.add(new Rectangle2D.Double(r.part == Part.OUT ? w - PAD - wide : PAD + (r.layer >= 0 ? 18 : 0), r.y, wide, r.h));
         }
@@ -255,6 +266,11 @@ final class AlcNodeBox {
         g2.setStroke(new BasicStroke(chosen || failed != null ? 2f : 1f));
         g2.setColor(failed != null ? AlcTheme.bad() : chosen ? AlcTheme.accent() : AlcTheme.line());
         g2.draw(all);
+        if (n.id.equals(c.lit())) {
+            g2.setStroke(new BasicStroke(3f));
+            g2.setColor(Color.WHITE);
+            g2.draw(all);
+        }
         double tw = width(tag, AlcNodeSkin.SMALL, f);
         text(g2, fit(title, w - 20 - (tw > 0 ? tw + 10 : 0), AlcNodeSkin.BOLD, f), 10, 16.5, AlcNodeSkin.BOLD, AlcNodeSkin.ON_TITLE);
         text(g2, tag, w - 10 - tw, 16, AlcNodeSkin.SMALL, AlcNodeSkin.ON_TITLE);
@@ -304,6 +320,9 @@ final class AlcNodeBox {
                     g2.fill(new RoundRectangle2D.Double(PAD, r.y + 2, (w - 2 * PAD) * Math.min(1, v), 4, 4, 4));
                 }
                 break;
+            case FILE:
+                file(g2, control(r, false), f);
+                break;
             case STRIP:
                 Color[] l = c.strip(n.id);
                 for (int i = 0; i < l.length; i++) {
@@ -331,6 +350,26 @@ final class AlcNodeBox {
                     state == AlcNodeCanvas.REFUSED ? AlcTheme.bad() : t == null ? AlcTheme.textDim() : AlcNodeSkin.of(r.kind));
             g2.setComposite(was);
         }
+    }
+
+    /** the drawing, small, and its file; or where to choose one */
+    private void file(Graphics2D g2, Rectangle2D.Double b, FontRenderContext f) {
+        RoundRectangle2D.Double all = new RoundRectangle2D.Double(b.x, b.y, b.width, b.height, 5, 5);
+        g2.setColor(AlcNodeSkin.CONTROL);
+        g2.fill(all);
+        g2.setStroke(new BasicStroke(1f));
+        g2.setColor(AlcTheme.line());
+        g2.draw(all);
+        String s = "Choose SVG file...";
+        double left = b.x + 10;
+        if (n.drawing != null) {
+            double side = b.height - 4;
+            int px = (int) Math.max(8, Math.min(256, Math.ceil(side * g2.getTransform().getScaleX())));
+            g2.drawImage(n.drawing.picture(px, AlcTheme.text()), new java.awt.geom.AffineTransform(side / px, 0, 0, side / px, b.x + 3, b.y + 2), null);
+            left = b.x + side + 12;
+            s = n.drawing.name.length() == 0 ? "A drawing" : n.drawing.name;
+        }
+        text(g2, fit(s, b.x + b.width - 6 - left, AlcNodeSkin.TEXT, f), left, b.getCenterY() + 4, AlcNodeSkin.TEXT, AlcTheme.text());
     }
 
     static String order(String o) {
@@ -370,6 +409,9 @@ final class AlcNodeBox {
     static String cap(String s) {
         if ("all".equals(s) || "new".equals(s)) {
             return "all".equals(s) ? "All strokes" : "New strokes";   // what a pin affects
+        }
+        if ("follow the line".equals(s)) {
+            return "Follow line";
         }
         if ("drawn".equals(s)) {
             return "As drawn";

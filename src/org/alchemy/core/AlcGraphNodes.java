@@ -1219,6 +1219,7 @@ final class AlcGraphNodes {
                     if (g.n >= max) {
                         trimmed = max;
                         points = g.done();
+                        points.rows = true;
                         return;
                     }
                     float f = a.len > 0 ? Math.min(1, s / a.len) : 0;
@@ -1238,6 +1239,7 @@ final class AlcGraphNodes {
                 }
             }
             points = g.done();
+            points.rows = true;
         }
     }
 
@@ -1312,6 +1314,7 @@ final class AlcGraphNodes {
                 y[i] = p.y;
             }
             points = new Points(a.n, x, y, a.angle, a.u, a.thin, a.ink, a.id);
+            points.rows = a.rows;
         }
     }
 
@@ -1605,6 +1608,90 @@ final class AlcGraphNodes {
         }
     }
 
+    /** An artist's drawing on every point */
+    static final class Drawn extends Op {
+
+        /** shapes and points a stroke may have of it, times Longest stroke */
+        static final int MAX_SHAPES = 3000, MAX_POINTS = 200000;
+        private AlcDrawing d;
+
+        @Override
+        void begin(AlcGraph g, AlcGraph.Node n) {
+            d = n.drawing;
+        }
+
+        @Override
+        void make() {
+            final Points q = pointsIn();
+            if (d == null) {
+                marks = null;
+                return;
+            }
+            final long most = Math.max(1, Math.min(MAX_SHAPES * run.longest / d.shapes, MAX_POINTS * run.longest / Math.max(1, d.points)));
+            final int n = (int) Math.min(q.n, most);
+            if (n < q.n) {
+                trimmed = n;
+            }
+            final Val size = set("size"), turn = set("turn"), angle = set("angle");
+            final AlcDrawing d = this.d;
+            final boolean own = set("colours").index(run.mid) == 0;
+            final byte[] sets = new byte[n];
+            if (own && d.parts.size() * 3 <= AlcGraphRun.SLOTS) {
+                for (int i = 0, k = 0; i < n; i++) {
+                    k = i == 0 || q.u[i] <= q.u[i - 1] ? 0 : k + 1;   // each line starts again, so a growing copy doesn't move the next one's
+                    sets[i] = (byte) (q.rows ? k % 3 : Math.floorMod(q.id[i], 3L));
+                }
+            }
+            marks = new Marks() {
+
+                private final At p = new At();
+
+                @Override
+                int count() {
+                    return n;
+                }
+
+                @Override
+                void at(int i, At into) {
+                    q.at(i, into);
+                }
+
+                private void draw(int i, GeneralPath shape, GeneralPath out) {
+                    q.at(i, p);
+                    float a = (angle.index(p) == 0 ? p.angle : 0) + (float) Math.toRadians(turn.at(p));
+                    AlcLab.mark(out, shape, p.x, p.y, size.at(p) * (q.thin == null ? 1 : q.thin[i]), 1, a, 0, 0);
+                }
+
+                @Override
+                int draw(int i, GeneralPath out) {
+                    draw(i, d.whole, out);
+                    return d.points;
+                }
+
+                @Override
+                int parts() {
+                    return own ? d.parts.size() : 0;
+                }
+
+                @Override
+                AlcDrawing.Part part(int j) {
+                    return d.parts.get(j);
+                }
+
+                @Override
+                int set(int i) {
+                    return sets[i];
+                }
+
+                @Override
+                int drawPart(int i, int j, GeneralPath out) {
+                    draw(i, d.parts.get(j).path, out);
+                    return d.parts.get(j).points;
+                }
+            };
+        }
+    }
+
     // ---------------------------------------------------------------- the layer
 
     static final class Layer extends Op {
@@ -1617,6 +1704,7 @@ final class AlcGraphNodes {
             Plug a = in.get("a"), c = in.get("c");
             Marks m = a == null ? null : a.op.marks;
             Marks was = shown;
+            List<AlcGraphRun.Piece> had = pieces;
             GeneralPath kept = pieces.size() == 1 ? pieces.get(0).path : null;
             shown = null;
             pieces = new ArrayList<AlcGraphRun.Piece>();
@@ -1627,6 +1715,12 @@ final class AlcGraphNodes {
             Sig sig = c != null && c.op instanceof Sig ? (Sig) c.op : null;
             Val c1 = set("c1"), c2 = set("c2"), opacity = set("opacity");
             int steps = Math.max(2, run.ink.steps);
+            if (m.parts() > 0) {
+                At p = run.mid;
+                parts(a.op, m, m == was ? had : null, col != null ? col.at(p) : sig != null ? AlcLab.mix(c1.colour(p), c2.colour(p), unit(sig.at(p))) : c1.colour(p), opacity.at(p));
+                shown = m;
+                return;
+            }
             boolean plain = opacity.uniform && (col != null ? col.plain : sig != null ? sig.uniform && c1.uniform && c2.uniform : c1.uniform);
             if (!plain) {
                 m = m.cut(steps);
@@ -1661,6 +1755,39 @@ final class AlcGraphNodes {
                 last = slot;
             }
             cost = n;
+        }
+
+        /** Marks in their own colours: a piece for each part of each set. had: the same marks' pieces, to colour again. The layer's own colour and opacity are the stroke's middle's */
+        private void parts(Op from, Marks m, List<AlcGraphRun.Piece> had, Color layer, float opacity) {
+            int n = m.count(), k = m.parts();
+            for (int s = 0; s < 3; s++) {
+                for (int j = 0; j < k; j++) {
+                    AlcDrawing.Part part = m.part(j);
+                    AlcGraphRun.Piece q = new AlcGraphRun.Piece();
+                    q.colour = part.colour == null ? layer : part.colour;
+                    q.alpha = Math.round(part.alpha * opacity / 255);
+                    if (had != null) {
+                        if (pieces.size() == had.size()) {
+                            return;
+                        }
+                        q.path = had.get(pieces.size()).path;
+                        pieces.add(q);
+                        continue;
+                    }
+                    for (int i = 0; i < n; i++) {
+                        if (m.set(i) == s) {
+                            if (q.path == null) {
+                                q.path = new GeneralPath(GeneralPath.WIND_NON_ZERO);
+                                pieces.add(q);
+                            }
+                            int more = m.drawPart(i, j, q.path);
+                            drawn += more;
+                            from.drawn += more;
+                            cost++;
+                        }
+                    }
+                }
+            }
         }
 
         /** the piece for a colour and opacity: there already, new, or (all taken) the nearest */
@@ -1741,6 +1868,7 @@ final class AlcGraphNodes {
         put("lines", Lines.class);
         put("dots", Dots.class);
         put("shape", Closed.class);
+        put(AlcNodes.SVG, Drawn.class);
         for (final String[] k : new String[][]{{"mirror", "mirror"}, {"rows", "row"}, {"turn", "spin"}}) {
             MAKERS.put(k[0], new Maker() {
 

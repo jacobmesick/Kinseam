@@ -38,6 +38,8 @@ public final class AlcGraph {
         final Map<String, String> set = new LinkedHashMap<String, String>();
         /** a type this version doesn't have: kept, drawn grey, does nothing */
         final boolean unknown;
+        /** a My SVG node's drawing (null: none chosen yet, or another kind of node) */
+        AlcDrawing drawing;
 
         Node(String id, String type, float x, float y) {
             this.id = id;
@@ -52,6 +54,7 @@ public final class AlcGraph {
             n.name = name;
             n.pin = pin;
             n.set.putAll(set);
+            n.drawing = drawing;
             return n;
         }
     }
@@ -299,7 +302,8 @@ public final class AlcGraph {
                         : "there is no socket " + (a != null && a.socket(w[2], true) == null ? w[1] + "." + w[2] : w[4] + "." + w[5]) + "."));
                 continue;
             }
-            l.add("Couldn't read (kept as it is): " + k.trim());
+            k = k.trim();
+            l.add("Couldn't read (kept as it is): " + (k.length() > 100 ? k.substring(0, 100) + "..." : k));
         }
         return l;
     }
@@ -338,6 +342,11 @@ public final class AlcGraph {
             for (Map.Entry<String, String> e : n.set.entrySet()) {
                 b.append("set ").append(n.id).append('.').append(e.getKey()).append(" = ").append(e.getValue()).append('\n');
             }
+            if (n.drawing != null) {
+                for (String l : n.drawing.lines(n.id)) {
+                    b.append(l).append('\n');
+                }
+            }
         }
         Node end = brush();
         int k = 0;
@@ -357,6 +366,7 @@ public final class AlcGraph {
         AlcGraph g = new AlcGraph();
         List<String[]> wired = new ArrayList<String[]>();
         List<String> sets = new ArrayList<String>();   // after the nodes, whichever came first in the text
+        Map<String, List<String>> svg = new LinkedHashMap<String, List<String>>();   // a node's drawing, a shape a line
         for (String line : (text == null ? "" : text.replace("\uFEFF", "")).split("\r?\n")) {
             String l = line.trim();
             if (l.length() == 0 || l.matches("(nodebrush|name)\\s*=.*")) {
@@ -366,6 +376,12 @@ public final class AlcGraph {
                 g.order = l.substring(l.indexOf('=') + 1).trim();
             } else if (l.startsWith("set ")) {
                 sets.add(line);
+            } else if (l.startsWith("svg ") && l.split("\\s+", 3).length == 3) {
+                String id = l.split("\\s+", 3)[1];
+                if (!svg.containsKey(id)) {
+                    svg.put(id, new ArrayList<String>());
+                }
+                svg.get(id).add(line);
             } else if (!(l.startsWith("node ") && g.readNode(l.split("\\s+")))) {
                 String[] w = l.startsWith("wire ") ? l.substring(5).split("->") : new String[0];
                 if (w.length == 2 && w[0].trim().matches(ID + "\\." + ID) && w[1].trim().matches(ID + "\\." + ID)) {
@@ -378,6 +394,21 @@ public final class AlcGraph {
         for (String line : sets) {
             if (!g.readSet(line.trim().substring(4))) {
                 g.kept.add(line);
+            }
+        }
+        for (Map.Entry<String, List<String>> e : svg.entrySet()) {
+            Node n = g.node(e.getKey());
+            if (n == null || !AlcNodes.SVG.equals(n.type)) {
+                g.kept.addAll(e.getValue());
+                continue;
+            }
+            List<String> bare = new ArrayList<String>(), bad = new ArrayList<String>();
+            for (String line : e.getValue()) {
+                bare.add(line.trim().split("\\s+", 3)[2]);
+            }
+            n.drawing = AlcDrawing.read(bare, bad);
+            for (String b : bad) {
+                g.kept.add("svg " + n.id + " " + b);
             }
         }
         if (!g.has(AlcNodes.PEN)) {

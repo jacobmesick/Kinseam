@@ -158,6 +158,50 @@ public class GraphSpeedCheck {
         }
     }
 
+    /** My SVG, a drawing of 3 colours and 60 points, against Stamps: nanoseconds a point, each */
+    static double[] drawings() {
+        StringBuilder svg = new StringBuilder();
+        for (int k = 0; k < 3; k++) {
+            svg.append("svg s #").append(k).append("04080 255 M").append(k * 200 - 500).append(" -500");
+            for (int i = 1; i < 19; i++) {
+                svg.append('L').append(k * 200 - 500 + i * 30).append(' ').append(i % 2 * 500);
+            }
+            svg.append("Z\n");
+        }
+        AlcGraphRun[][] r = new AlcGraphRun[2][40];
+        for (int k = 0; k < 40; k++) {
+            r[0][k] = GraphRunCheck.run("node ki src-kick 0 0\nnode al along 0 0\nset al.spacing = 6\nnode s stamps 0 0\nnode l layer 0 0\nwire pen.o -> al.a\nwire al.o -> s.a\nwire ki.o -> s.size\n"
+                    + "wire s.o -> l.a\nwire l.o -> out.1\n", GraphRunCheck.ink(90, k), new AlcGraphPins());
+            r[1][k] = GraphRunCheck.run("node ki src-kick 0 0\nnode al along 0 0\nset al.spacing = 33\nnode s mysvg 0 0\nnode l layer 0 0\n" + svg + "wire pen.o -> al.a\nwire al.o -> s.a\nwire ki.o -> s.size\n"
+                    + "wire s.o -> l.a\nwire l.o -> out.1\n", GraphRunCheck.ink(90, k), new AlcGraphPins());
+        }
+        GraphRunCheck.Fake m = new GraphRunCheck.Fake();
+        List<Double> a = new ArrayList<Double>(), b = new ArrayList<Double>();
+        long[] n = new long[2];
+        for (int f = 0; f < 700; f++) {
+            m.set("Kick", 0.5f + 0.5f * (float) Math.sin(f * 0.7));
+            for (int turn = 0; turn < 2; turn++) {
+                int w = (turn + f) % 2;
+                long t = System.nanoTime();
+                for (AlcGraphRun x : r[w]) {
+                    GraphRunCheck.frame(x, m, 100);
+                }
+                t = System.nanoTime() - t;
+                if (n[w] == 0) {
+                    for (AlcGraphRun x : r[w]) {
+                        for (AlcGraphRun.Piece p : x.layout(GraphRunCheck.now)) {
+                            n[w] += points(p.path);
+                        }
+                    }
+                }
+                if (f > 300) {
+                    (w == 0 ? a : b).add(t / (double) n[w]);
+                }
+            }
+        }
+        return new double[]{mid(a), mid(b), n[0] / 40, n[1] / 40};
+    }
+
     static double mid(List<Double> l) {
         Double[] d = l.toArray(new Double[0]);
         Arrays.sort(d);
@@ -182,6 +226,8 @@ public class GraphSpeedCheck {
                 }
             }
         });
+        double[] d = drawings();
+        need(d[1] <= d[0] * LIMIT, String.format(java.util.Locale.ROOT, "My SVG: %.1f ns a point, Stamps %.1f (%.0f and %.0f points a stroke; limit %.1f times)", d[1], d[0], d[3], d[2], LIMIT));
         System.out.println(fails == 0 ? "ALL OK" : fails + " FAILED");
         System.exit(fails == 0 ? 0 : 1);
     }

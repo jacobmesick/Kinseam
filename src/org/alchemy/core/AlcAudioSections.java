@@ -146,7 +146,11 @@ public final class AlcAudioSections {
         barHigh += high;
         barBlocks++;
         if (barPos >= 0 && lastBarPos >= 0 && barPos < lastBarPos && barBlocks > 4) {
-            endOfBar(now);
+            if (barBlocks * blockMs < 3 * beatMs) {   // cut short (just started, or the clock moved): mostly a kick, it would pass for a very full bar
+                barBass = barLevel = barHigh = barPeak = barBlocks = 0;
+            } else {
+                endOfBar(now);
+            }
         }
         lastBarPos = barPos;
         checkDrop(now);
