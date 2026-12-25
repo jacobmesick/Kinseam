@@ -119,6 +119,8 @@ public final class AlcGraphRun {
     // this frame's
     long now, inkStamp, reactionStamp, flowStamp;
     private long moved;
+    private java.awt.geom.Area region;
+    private AlcGraphParts.Path[] line;
     double dt;
     int reaction = -1;
     boolean kicked, pinned;
@@ -276,8 +278,10 @@ public final class AlcGraphRun {
             this.reaction = reaction;
             reactionStamp = change();
         }
-        if (ink.n != inkN) {
+        if (ink.n != inkN || ink.region != region) {
             inkN = ink.n;
+            region = ink.region;
+            line = null;
             inkStamp = change();
             if (inkN > 0) {
                 int i = inkN / 2;
@@ -307,6 +311,18 @@ public final class AlcGraphRun {
         if (end != null) {
             end.advance();
         }
+    }
+
+    /** The line as it was drawn, before any node */
+    AlcGraphParts.Path[] line() {
+        if (line == null) {
+            int[] from = new int[ink.n];
+            for (int i = 0; i < ink.n; i++) {
+                from[i] = i;
+            }
+            line = new AlcGraphParts.Path[]{new AlcGraphParts.Path(ink.n, java.util.Arrays.copyOf(ink.xs, ink.n), java.util.Arrays.copyOf(ink.ys, ink.n), null, from, 0)};
+        }
+        return line;
     }
 
     /** the newest change that reaches the Brush */

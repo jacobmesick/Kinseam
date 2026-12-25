@@ -72,6 +72,9 @@ public final class AlcContours {
      */
     public static Grid plan(Area region, float[] xs, float[] ys, int n, float bandW, Params p) {
         Grid g = new Grid();
+        if (n == 1 && region != null) {   // a tap: an area and one point
+            return plan(region, new float[]{xs[0], xs[0]}, new float[]{ys[0], ys[0]}, 2, bandW, p);
+        }
         if (n < 2) {
             g.base = new float[0];
             g.cells = new int[0];

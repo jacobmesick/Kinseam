@@ -1989,6 +1989,20 @@ public final class AlcBrushLabWindow extends JDialog {
                 }
             });
             labelled("Gradient", gradBox);
+            if (usesGradient(l.colour)) {
+                final JComboBox pong = new JComboBox(AlcRecipe.PONGS);
+                pong.setSelectedItem(l.pingpong);
+                pong.setToolTipText("The gradient runs there and back: first colour, last colour, first again, as many times as you say. "
+                        + "More of the toolbar's Steps make it smoother. (Marks that take the colours in turn don't change)");
+                pong.addActionListener(new ActionListener() {
+
+                    public void actionPerformed(ActionEvent e) {
+                        l.pingpong = (String) pong.getSelectedItem();
+                        changed();
+                    }
+                });
+                labelled("Ping pong", pong);
+            }
             if (isOwn || isAlt(l.colour)) {
                 JPanel sq = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.LEFT, 4, 0));
                 swatches.clear();
@@ -2663,7 +2677,7 @@ public final class AlcBrushLabWindow extends JDialog {
                 : "Field".equals(label) ? layerPrefix + "field"
                 : "Emit on".equals(label) ? layerPrefix + "emiton" : "Particles".equals(label) ? layerPrefix + "particle"
                 : "Aim".equals(label) ? layerPrefix + "aim" : "Texture".equals(label) ? layerPrefix + "texture"
-                : "Nib".equals(label) ? layerPrefix + "nib" : "Pick".equals(label) ? layerPrefix + "pick"
+                : "Nib".equals(label) ? layerPrefix + "nib" : "Pick".equals(label) ? layerPrefix + "pick" : "Ping pong".equals(label) ? layerPrefix + "pingpong"
                 : "Shading".equals(label) ? layerPrefix + "shading" : null;
         if (key != null) {
             nameMenu(name, key);

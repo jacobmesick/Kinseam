@@ -79,6 +79,11 @@ final class AlcGraphCost {
         }
     }
 
+    /** a stroke made up to try a brush with: closed if its pen fills (a tap has nothing to tap in here) */
+    static void fills(AlcGraph g, AlcGraphParts.Ink k) {
+        k.region = g.fill() == null ? null : AlcAreaFill.loop(k.xs, k.ys, k.n, AlcGraphNodes.LEAST);
+    }
+
     /** the stroke the cost probe draws */
     private static AlcGraphParts.Ink ink(AlcGraph g) {
         AlcGraphParts.Ink k = new AlcGraphParts.Ink();
@@ -102,6 +107,7 @@ final class AlcGraphCost {
             k.tilt[i] = 0.5f;
             k.ts[i] = i * 11;
         }
+        fills(g, k);
         for (String s : AlcGraphRun.drawnSources(g)) {
             float[] v = new float[k.n];
             for (int i = 0; i < v.length; i++) {

@@ -110,11 +110,11 @@ public class BrushLab extends AlcModule implements AlcConstants {
         int shadeKind;
         float shadeDepth = 0.5f, shadeTravel;
         /** colour steps for gradients, and shapes per layer (taken at pen-down) */
-        final int steps = BrushLab.this.steps, slots = Math.max(LINE_SLOTS, steps) + 1;
+        final int steps, slots;
         /** fill settings at pen-down (a recipe's own Fill wins over the toolbar's) */
         final int fill;
-        final float angle = fillAngle, rows = rowGap;
-        final boolean edge = outline;
+        final float angle, rows;
+        final boolean edge;
         /** the region a fill paints; null for a stroke */
         Area region;
         /** the region ready for laying marks (remade if memory runs short) */
@@ -214,6 +214,11 @@ public class BrushLab extends AlcModule implements AlcConstants {
         Stroke(AlcRecipe r, int fill) {
             recipe = r;
             this.fill = fill;
+            steps = Math.round(tool(r, "steps", BrushLab.this.steps));
+            slots = Math.max(LINE_SLOTS, steps) + 1;
+            angle = tool(r, "angle", fillAngle);
+            rows = tool(r, "rows", rowGap);
+            edge = tool(r, "outline", outline ? 1 : 0) != 0;
             c1 = canvas.getColor();
             c2 = canvas.getSecondColor();
             hue = new java.util.Random(seed).nextFloat();
@@ -227,7 +232,7 @@ public class BrushLab extends AlcModule implements AlcConstants {
             }
             palette = pal;
             for (AlcRecipe.Layer l : r.layers) {
-                stops.add(AlcLab.stops(l.gradient, c1, c2));
+                stops.add(AlcLab.pingPong(AlcLab.stops(l.gradient, c1, c2), l.pongs()));
             }
             // a fill keeps two sets: the outline's and the fill's
             shapes = new AlcShape[r.graph != null ? Math.max(1, r.graph.layers().size()) * AlcGraphRun.SLOTS
@@ -1646,7 +1651,7 @@ public class BrushLab extends AlcModule implements AlcConstants {
         }
     }
 
-    private static final String NODES_FILL = "Node brushes fill with the Shape and Points in an area nodes";
+    private static final String NODES_FILL = "Node brushes have their own: choose Close the loop or Tap to fill on the Pen path node, and fill it with Shape, Fill lines, Points in an area, Cells or Contours";
     /** the fill settings' own tips, while a node brush has them switched off */
     private final Map<javax.swing.JComponent, String> fillTips = new HashMap<javax.swing.JComponent, String>();
 
@@ -1696,12 +1701,17 @@ public class BrushLab extends AlcModule implements AlcConstants {
             return;
         }
         r = r.withBrush();
-        int fill = r.graph != null ? OFF : r.fill.length() > 0 ? Math.max(0, AlcRecipe.indexOf(AlcRecipe.FILLS, r.fill)) : fillMode;
+        String pen = r.graph == null ? null : r.graph.fill();
+        int fill = r.graph != null ? pen == null ? OFF : AlcNodes.TAP.equals(pen) ? TAP : LOOP : r.fill.length() > 0 ? Math.max(0, AlcRecipe.indexOf(AlcRecipe.FILLS, r.fill)) : fillMode;
         Area tapped = null;
         if (fill == TAP) {
-            tapped = tapRegion(e.getX(), e.getY());
-            if (tapped == null) {
-                return;     // on a line, or nothing encloses the tap
+            if (inPreview() && canvas.shapes.isEmpty()) {
+                fill = LOOP;    // a picture of the brush has nothing to tap in: what it draws shows how it fills
+            } else {
+                tapped = tapRegion(e.getX(), e.getY(), r.graph != null ? r.graph.gap() : gapPx);
+                if (tapped == null) {
+                    return;     // on a line, or nothing encloses the tap
+                }
             }
         }
         if (keeps(r)) {
@@ -1712,6 +1722,10 @@ public class BrushLab extends AlcModule implements AlcConstants {
         }
         Stroke s = new Stroke(r, fill);
         s.region = tapped;
+        if (s.ink != null) {
+            s.ink.region = tapped;
+            s.ink.tapped = tapped != null;
+        }
         drawing = s;
         live.add(s);
         if (s.ghostA != null) {
@@ -1775,10 +1789,13 @@ public class BrushLab extends AlcModule implements AlcConstants {
         }
         if (s.fill == LOOP) {
             s.region = AlcAreaFill.loop(s.xs, s.ys, s.n, MIN_LOOP);
+            if (s.ink != null) {
+                s.ink.region = s.region;
+            }
         }
         startFlow(s);
         layout(s, AlcTime.ms());
-        if (s.fill == LOOP && s.region != null) {
+        if (s.fill == LOOP && s.region != null && s.run == null) {
             // the line drawn so far was the outline: gone (Outline off) or on top of the fill
             int base = s.recipe.layers.length * s.slots;
             for (int i = 0; i < base; i++) {
@@ -2139,7 +2156,7 @@ public class BrushLab extends AlcModule implements AlcConstants {
                 long sig = 1469598103934665603L;
                 int base = layers * slots;
                 for (int k = 0; k < slots; k++) {
-                    for (int idx : new int[]{li * slots + k, s.fill == OFF ? -1 : base + li * slots + k}) {
+                    for (int idx : new int[]{li * slots + k, s.fill == OFF || s.run != null ? -1 : base + li * slots + k}) {
                         AlcShape a = idx < 0 || idx >= s.shapes.length ? null : s.shapes[idx];
                         if (a == null) {
                             continue;
@@ -3125,7 +3142,24 @@ public class BrushLab extends AlcModule implements AlcConstants {
                         AlcLab.lines(paths, px, py, n, used, gap, half);
                     }
                 }
-                if ("along".equals(l.colour) && n > 1 && !bands) {
+                if ("lines".equals(l.type) && "along".equals(l.colour) && n > 1 && l.pongs() > 0) {
+                    // Ping pong: Steps stretches of all the lines (a smooth blend only goes one way)
+                    float gap = s.value(pre, "gap", n / 2, 0, 0.5f, now), fray = s.value(pre, "fray", n / 2, 0, 0.5f, now) * s.scale;
+                    float[][][] all = new float[used][][];
+                    for (int i = 0; i < used; i++) {
+                        float c = i - (used - 1) / 2f;
+                        all[i] = fray > 0 && used > 1 ? AlcCopies.strand(px, py, n, c * gap, fray, Math.abs(c) / ((used - 1) / 2f), s.seed, i, s.frayT) : AlcLab.offset(px, py, n, c * gap);
+                    }
+                    used = nsteps;
+                    for (int k = 0; k < nsteps; k++) {
+                        int a = Math.round(k * (n - 1) / (float) nsteps), b = Math.min(n - 1, Math.round((k + 1) * (n - 1) / (float) nsteps) + (tex ? 0 : 1)) + 1;
+                        paths[k] = new GeneralPath(GeneralPath.WIND_NON_ZERO);
+                        for (float[][] q : all) {
+                            AlcLab.ribbon(paths[k], java.util.Arrays.copyOfRange(q[0], a, b), java.util.Arrays.copyOfRange(q[1], a, b), b - a, java.util.Arrays.copyOfRange(half, a, b));
+                        }
+                        cols[k] = AlcLab.gradient(gs, AlcLab.hold(k / (float) (nsteps - 1), gst));
+                    }
+                } else if ("along".equals(l.colour) && n > 1 && !bands) {
                     // Gradient start: the first colour holds up to the start, then blends to the end
                     grad = new GradientPaint(px[0] + (px[n - 1] - px[0]) * gst, py[0] + (py[n - 1] - py[0]) * gst, gs.get(0),
                             px[n - 1], py[n - 1], gs.get(gs.size() - 1));
@@ -4145,7 +4179,14 @@ public class BrushLab extends AlcModule implements AlcConstants {
                 }
                 // each band is cut against the region: weigh it like a few marks, so the frame budget sees big fills
                 int rowCount = (int) ((side[1] - side[0]) / Math.max(1, rowSp)) + 1;
-                if (along) {
+                if (along && l.pongs() > 0) {
+                    int lines = used;
+                    used = nsteps;
+                    for (int k = 0; k < nsteps; k++) {
+                        paths[k] = AlcAreaFill.stretch(region, s.angle, rowSp, lines, gap, hw, k, nsteps, tex);
+                        cols[k] = AlcLab.gradient(gs, AlcLab.hold(k / (float) (nsteps - 1), gst));
+                    }
+                } else if (along) {
                     grad = paint(region, s.angle, gs, gst);
                 }
                 cost += rowCount * used * 4;
@@ -4275,8 +4316,14 @@ public class BrushLab extends AlcModule implements AlcConstants {
                 (float) (cx + c * (e[1] - cp)), (float) (cy + sn * (e[1] - cp)), gs.get(gs.size() - 1));
     }
 
+    /** A fill setting of the toolbar's. A picture of a brush has no toolbar for the brush's own to go on: it takes them from the brush */
+    private float tool(AlcRecipe r, String key, float now) {
+        Float own = inPreview() ? r.toolbar.get(key) : null;
+        return own == null ? now : own;
+    }
+
     /** The area enclosed by the canvas's lines around a tap, or null */
-    private Area tapRegion(float x, float y) {
+    private Area tapRegion(float x, float y, float gap) {
         List<Shape> walls = new ArrayList<Shape>();
         List<Float> widths = new ArrayList<Float>();
         try {
@@ -4285,7 +4332,7 @@ public class BrushLab extends AlcModule implements AlcConstants {
         } catch (RuntimeException e) {
             // the canvas changed while we looked: use what we have
         }
-        return AlcAreaFill.tap(walls, widths, canvas.getWidth(), canvas.getHeight(), x, y, gapPx);
+        return AlcAreaFill.tap(walls, widths, canvas.getWidth(), canvas.getHeight(), x, y, gap);
     }
 
     /** the shapes, less the Ghosts' copies (they aren't walls) */

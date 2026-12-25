@@ -966,6 +966,27 @@ the test stroke. They are off until you want one.
 - The brush **keeps its drawing**: you can move or delete the file, and the brush still works on
   another computer.
 
+**Fill.** The **Pen path** node says what your pen does:
+
+- **Draw** is a line, as always. **Close the loop** joins its ends when the pen lifts. **Tap to fill** takes
+  the area enclosed by lines already on the canvas: tap inside it. **Gap** is how wide an opening still counts
+  as closed.
+- Then choose what goes inside: **Shape** paints it, **Fill lines** hatches it, **Points in an area** puts dots,
+  stamps or your own SVG in rows, and **Cells** and **Contours** (with **Fills** on *Inside*) fill it with tiles
+  or map lines.
+- **Fill lines** has **Rows**, **Angle** and **Wave**, and all three take wires. Plug **Bass** into Wave and the
+  hatching bends with it.
+- **Shape** can lay a Ramp across itself: turn **Blend** to *Across it*, and set its **Angle** and **Steps**.
+  **While drawing** on *A line* shows a line until you let go, then fills it.
+- **Points in an area** has its own **Rows**, and **At the edge** cuts marks off cleanly where the area ends.
+- Two Pen paths in one brush, one that closes and one that draws, give you a fill with its outline on top.
+  Fills don't flow, so Flow does nothing to them.
+
+**Ping pong.** The **Ramp** node, and **Gradient** in a slider brush, can run there and back: first colour, last
+colour, first again, up to four times. It works along, across and inward. It is made of flat steps, so it
+exports cleanly to SVG and PDF; turn **Steps** up to make it smoother. Marks that take the colours in turn, and a
+Shape's outline, don't change.
+
 **Living parts.** Four nodes keep moving with the music after you let go. They are under **Paths** and
 **Marks**, and plug into a Layer like anything else:
 
@@ -992,9 +1013,10 @@ in **Base** and every variation follows.
 You get a copy called *Name nodes*, which draws the same, with its pins and music wires in place, ready to
 take apart. The first brush stays as it was. There is no way back from nodes to sliders, so keep both.
 
-- A few parts have no node: a brush's own **Fill**, a **nib** you drew, stamps from your own file, a **Shape** that
+- A few parts have no node: a **nib** you drew, a Fill that keeps its **Outline**, stamps from your own file, a **Shape** that
   is not simply filled, and a palette on particles. The button is grey then, and says which it is. Of the 69
-  slider brushes that come with Kinseam, 65 convert.
+  slider brushes that come with Kinseam, 67 convert. A brush's own **Fill** comes along with
+  its angle and rows. If it left those to the toolbar, the copy starts at the toolbar's usual 0 and 12.
 - Variations come along when they only turn settings. One that switches a layer or changes its colour rule stays
   with the first brush, and Kinseam tells you its name.
 

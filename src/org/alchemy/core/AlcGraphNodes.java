@@ -163,6 +163,9 @@ final class AlcGraphNodes {
 
         final Path[] pathsIn() {
             Plug p = in.get("a");
+            if (like && p != null && run.ink.region != null) {
+                return run.line();   // a slider brush fills from the line as it was drawn
+            }
             Path[] l = p == null ? AlcGraphParts.NO_PATHS : p.op.paths;
             for (int i = 0; !like && i < l.length; i++) {
                 if (l[i].plain() != l[i]) {   // a node added to a converted brush
@@ -836,15 +839,39 @@ final class AlcGraphNodes {
             stamp = run.inkStamp;
         }
 
+        /** does it fill: close its loop, or tap? */
+        private boolean fills;
+
+        @Override
+        void begin(AlcGraph g, AlcGraph.Node n) {
+            fills = !"draw".equals(g.choice(n, "fill"));
+        }
+
         @Override
         void make() {
             AlcGraphParts.Ink k = run.ink;
-            int[] from = new int[k.n];
-            for (int i = 0; i < k.n; i++) {
-                from[i] = i;
+            Path a = run.line()[0];
+            if (fills && !like && k.region != null) {
+                if (k.tapped) {
+                    float[][] o = AlcAreaFill.outline(k.region, 5);
+                    a = new Path(o[0].length, o[0], o[1], null, new int[o[0].length], 0);
+                    a.area = k.region;
+                } else {
+                    int n = a.n;
+                    float[] x = Arrays.copyOf(a.xs, n + 1), y = Arrays.copyOf(a.ys, n + 1);
+                    int[] from = Arrays.copyOf(a.ink, n + 1);
+                    x[n] = x[0];
+                    y[n] = y[0];
+                    a = new Path(n + 1, x, y, null, from, 0);
+                }
             }
-            paths = new Path[]{new Path(k.n, Arrays.copyOf(k.xs, k.n), Arrays.copyOf(k.ys, k.n), null, from, 0)};
+            paths = new Path[]{a};
         }
+    }
+
+    /** what a line goes round (null: hardly anything) */
+    static java.awt.geom.Area area(Path a) {
+        return a.area != null ? a.area : AlcAreaFill.loop(a.xs, a.ys, a.n, LEAST);
     }
 
     /** A node that turns each line into another */
@@ -1227,7 +1254,7 @@ final class AlcGraphNodes {
         }
     }
 
-    static final class Along extends Op {
+    static class Along extends Op {
 
         @Override
         void make() {
@@ -1299,36 +1326,50 @@ final class AlcGraphNodes {
     }
 
     /** Points in an area: rows across it, on a grid fixed to the canvas so areas side by side line up */
-    static final class InArea extends Op {
-
-        /** less inside than this is a line, not an area (px^2) */
+    static final class InArea extends Along {
 
         @Override
         void make() {
+            if (like) {
+                if (run.ink.region == null) {
+                    super.make();   // still a line: a slider brush fills when the pen lifts
+                } else {
+                    likeSliders(run.ink.region);
+                }
+                return;
+            }
+            boolean trim = "trimmed".equals(set("trim").choice(run.mid));
+            java.awt.geom.Area all = trim ? new java.awt.geom.Area() : null;
             int max = (int) (AlcGraphRun.MAX_MARKS * run.longest);
             Gather g = new Gather();
             At p = new At();
             points = AlcGraphParts.NO_POINTS;
             for (Path a : flowed()) {
-                java.awt.geom.Area region = AlcAreaFill.loop(a.xs, a.ys, a.n, LEAST);
+                java.awt.geom.Area region = area(a);
                 if (region == null) {
                     continue;
                 }
+                if (trim) {
+                    all.add(region);
+                }
                 a.middle(p);
+                float apart = set("rows").at(p);
                 double th = Math.toRadians(set("angle").at(p));
                 float spacing = Math.max(1, set("spacing").at(p)), cos = (float) Math.cos(th), sin = (float) Math.sin(th);
+                apart = apart > 0 ? Math.max(1, apart) : spacing;
                 float[] ext = AlcAreaFill.extent(region, Math.toDegrees(th));
                 float across = Math.max(1e-3f, ext[1] - ext[0]);
                 long seed = seed(a.id);
-                for (float[][] row : AlcAreaFill.rows(region, Math.toDegrees(th), spacing, 1e6f)) {
+                for (float[][] row : AlcAreaFill.rows(region, Math.toDegrees(th), apart, 1e6f)) {
                     int e = row[0].length - 1;
                     float x0 = row[0][0], y0 = row[1][0], u0 = x0 * cos + y0 * sin, u1 = row[0][e] * cos + row[1][e] * sin, v = -x0 * sin + y0 * cos;
-                    long line = Math.round((v / spacing) - 0.5);
+                    long line = Math.round((v / apart) - 0.5);
                     float shift = Math.floorMod(line, 2L) * spacing / 2;
                     for (long k = (long) Math.ceil((u0 - shift) / spacing); k * spacing + shift <= u1; k++) {
                         if (g.n >= max) {
                             trimmed = max;
                             points = g.done();
+                            points.clip = trim ? new AlcAreaFill.Region(all) : null;
                             return;
                         }
                         float u = k * spacing + shift;
@@ -1343,6 +1384,44 @@ final class AlcGraphNodes {
                 }
             }
             points = g.done();
+            points.clip = trim && !all.isEmpty() ? new AlcAreaFill.Region(all) : null;
+        }
+
+        /** as a slider brush lays its marks over a loop or a tap */
+        private void likeSliders(java.awt.geom.Area region) {
+            int max = 6000;
+            Gather g = new Gather();
+            At p = new At();
+            pathsIn()[0].middle(p);
+            p.u = 0.5f;
+            float angle = set("angle").at(p), spacing = Math.max(0.5f, set("spacing").at(p)), apart = Math.max(4, set("rows").at(p) / run.ink.scale);
+            double th = Math.toRadians(angle), estimate = AlcAreaFill.size(region) / (spacing * apart);
+            if (estimate > max) {   // spread out evenly, not only part of it filled
+                float k = (float) Math.sqrt(estimate / max);
+                spacing *= k;
+                apart *= k;
+            }
+            float cos = (float) Math.cos(th), sin = (float) Math.sin(th);
+            float[] ext = AlcAreaFill.extent(region, angle);
+            float len = Math.max(1e-3f, ext[1] - ext[0]);
+            p.angle = (float) th;
+            for (float[][] row : AlcAreaFill.rows(region, angle, apart, 1e6f)) {
+                int e = row[0].length - 1;
+                float x0 = row[0][0], y0 = row[1][0], x1 = row[0][e], y1 = row[1][e];
+                float u0 = x0 * cos + y0 * sin, u1 = x1 * cos + y1 * sin, v = -x0 * sin + y0 * cos;
+                float shift = Math.floorMod(Math.round(v / apart), 2) * spacing / 2;
+                for (float u = (float) Math.ceil((u0 - shift) / spacing) * spacing + shift; u <= u1 && g.n < max; u += spacing) {
+                    float t = u1 > u0 ? (u - u0) / (u1 - u0) : 0;
+                    p.x = x0 + (x1 - x0) * t;
+                    p.y = y0 + (y1 - y0) * t;
+                    p.u = Math.max(0, Math.min(1, (u - ext[0]) / len));
+                    p.id = AlcGraphParts.mix(salt, g.n);
+                    g.add(p, 1);
+                }
+            }
+            trimmed = g.n >= max ? max : 0;
+            points = g.done();
+            points.clip = new AlcAreaFill.Region(region);
         }
     }
 
@@ -1374,6 +1453,7 @@ final class AlcGraphNodes {
                 y[i] = p.y;
             }
             points = new Points(a.n, x, y, a.angle, a.u, a.thin, a.ink, a.id);
+            points.clip = a.clip;
             points.taper = a.taper;
             points.rows = a.rows;
         }
@@ -1381,7 +1461,7 @@ final class AlcGraphNodes {
 
     // ---------------------------------------------------------------- marks
 
-    static final class Lines extends Op {
+    static class Lines extends Op {
 
         /** Fray: how far the swaying has got, seconds of music */
         private float sway;
@@ -1414,7 +1494,7 @@ final class AlcGraphNodes {
                 int c = Math.round(set("count").at(p));
                 c = like ? Math.max(1, Math.min(8, c)) : c;
                 side = Math.max(side, c);
-                float fray = set("fray").at(p), apart = gap.at(p);
+                float fray = set("fray") == null ? 0 : set("fray").at(p), apart = gap.at(p);
                 float[] h = new float[a.n], g = new float[a.n];
                 for (int i = 0; i < a.n; i++) {
                     a.at(i, p);
@@ -1454,16 +1534,231 @@ final class AlcGraphNodes {
         }
     }
 
-    /** Shape: what each line goes round, filled, outlined or both */
-    static final class Closed extends Op {
+    /** Lines across what each path goes round */
+    static final class FillLines extends Lines {
+
+        @Override
+        void begin(AlcGraph g, AlcGraph.Node n) {
+            // (nothing in it sways by itself)
+        }
 
         @Override
         void make() {
-            List<Path> fill = new ArrayList<Path>(), edge = new ArrayList<Path>();
+            At p = new At();
+            if (like) {
+                if (run.ink.region == null) {
+                    super.make();   // still a line: a slider brush fills when the pen lifts
+                    return;
+                }
+                pathsIn()[0].middle(p);
+                p.u = 0.5f;
+                int count = Math.max(1, Math.min(8, Math.round(set("count").at(p))));
+                float gap = set("gap").at(p), half = Math.max(0.25f, set("width").at(p) / 2), angle = set("angle").at(p);
+                float apart = Math.max(Math.max(4, set("rows").at(p) / run.ink.scale), count * Math.abs(gap) + 1);
+                GeneralPath[] l = new GeneralPath[count];
+                for (int k = 0; k < count; k++) {
+                    l[k] = AlcAreaFill.lines(run.ink.region, angle, apart, (k - (count - 1) / 2f) * gap, half);
+                }
+                Hatch h = new Hatch(l);
+                h.region = run.ink.region;
+                h.angle = angle;
+                h.apart = apart;
+                h.gap = gap;
+                h.half = half;
+                marks = h;
+                return;
+            }
+            List<AlcAreaFill.Line> l = new ArrayList<AlcAreaFill.Line>();
+            List<Path> of = new ArrayList<Path>();
+            for (Path a : flowed()) {
+                java.awt.geom.Area region = area(a);
+                if (region == null) {
+                    continue;
+                }
+                a.middle(p);
+                int count = Math.max(1, Math.round(set("count").at(p)));
+                float half = Math.max(0.1f, set("width").at(p) / 2), gap = set("gap").at(p);
+                List<AlcAreaFill.Line> more = AlcAreaFill.wavy(region, set("angle").at(p), Math.max(1, set("rows").at(p)), half, count, gap, set("wave").at(p), Math.max(4, set("wavelength").at(p)));
+                for (AlcAreaFill.Line q : more) {
+                    if (l.size() >= AlcGraphRun.MAX_PATHS) {
+                        trimmed = l.size();
+                        break;
+                    }
+                    l.add(q);
+                    of.add(a);
+                }
+            }
+            marks = new Rows(l, of, salt);
+        }
+    }
+
+    /** Lines across an area as a slider brush has them: a mark is one line of each row */
+    static final class Hatch extends Marks {
+
+        private final GeneralPath[] lines;
+        java.awt.geom.Area region;
+        float angle, apart, gap, half;
+
+        /** stretch k of so many of all its lines */
+        GeneralPath stretch(int k, int steps, boolean grain) {
+            return AlcAreaFill.stretch(region, angle, apart, lines.length, gap, half, k, steps, grain);
+        }
+
+        Hatch(GeneralPath[] lines) {
+            this.lines = lines;
+        }
+
+        @Override
+        int count() {
+            return lines.length;
+        }
+
+        @Override
+        void at(int i, At p) {
+            p.u = 0.5f;
+            p.line = i;
+            p.of = lines.length;
+        }
+
+        @Override
+        int draw(int i, GeneralPath out) {
+            out.append(lines[i], false);
+            return points(lines[i]);
+        }
+    }
+
+    /** Lines across an area: a mark is a row */
+    static final class Rows extends Marks {
+
+        private final List<AlcAreaFill.Line> l;
+        private final List<Path> of;
+        private final long salt;
+
+        Rows(List<AlcAreaFill.Line> l, List<Path> of, long salt) {
+            this.l = l;
+            this.of = of;
+            this.salt = salt;
+        }
+
+        @Override
+        int count() {
+            return l.size();
+        }
+
+        @Override
+        void at(int i, At p) {
+            of.get(i).middle(p);
+            AlcAreaFill.Line q = l.get(i);
+            p.x = q.x;
+            p.y = q.y;
+            p.u = q.at;
+            p.k = p.m = i;
+            p.id = AlcGraphParts.mix(of.get(i).id + salt, q.row);
+        }
+
+        @Override
+        int draw(int i, GeneralPath out) {
+            out.append(l.get(i).path, false);
+            return points(l.get(i).path);
+        }
+    }
+
+    /** Areas filled whole, their colours laid across them; then their outlines */
+    static final class Areas extends Marks {
+
+        final List<java.awt.geom.Area> areas = new ArrayList<java.awt.geom.Area>();
+        final List<Path> of = new ArrayList<Path>();
+        Marks edge;
+        float angle;
+        /** how many steps the colours take (0: the toolbar's) */
+        int steps;
+
+        @Override
+        int count() {
+            return areas.size() + (edge == null ? 0 : edge.count());
+        }
+
+        @Override
+        void at(int i, At p) {
+            if (i < areas.size()) {
+                of.get(i).middle(p);
+                p.of = areas.size();
+                p.line = i;
+            } else {
+                edge.at(i - areas.size(), p);
+            }
+        }
+
+        @Override
+        int draw(int i, GeneralPath out) {
+            if (i >= areas.size()) {
+                return edge.draw(i - areas.size(), out);
+            }
+            GeneralPath g = new GeneralPath(areas.get(i));
+            out.append(g, false);
+            return points(g);
+        }
+    }
+
+    /** Shape: what each line goes round, filled, outlined or both */
+    static final class Closed extends Op {
+
+        private boolean line, down;
+
+        @Override
+        void begin(AlcGraph g, AlcGraph.Node n) {
+            line = "a line".equals(g.choice(n, "under"));
+        }
+
+        @Override
+        void advance() {
+            super.advance();
+            if (line && down != run.ink.down) {
+                own = stamp = run.change();   // the line fills when the pen lifts
+            }
+            down = run.ink.down;
+        }
+
+        @Override
+        void make() {
+            boolean blend = "across it".equals(set("blend").choice(run.mid));
+            if (like && run.ink.region != null || line && run.ink.down || line && like || blend) {
+                Areas l = new Areas();
+                l.angle = set("angle").at(run.mid);
+                l.steps = like ? 0 : Math.round(set("steps").at(run.mid));
+                Path[] from = flowed();
+                if (like && run.ink.region != null) {
+                    l.areas.add(run.ink.region);
+                    l.of.add(from[0]);
+                    marks = l;
+                    return;
+                }
+                if (line && (run.ink.down || like)) {
+                    marks = ribbons(from, set("width"));
+                    return;
+                }
+                int style = set("style").index(run.mid);
+                for (int i = 0; style != 1 && i < from.length; i++) {
+                    java.awt.geom.Area a = area(from[i]);
+                    if (a != null) {
+                        l.areas.add(a);
+                        l.of.add(from[i]);
+                    }
+                }
+                closed(from, new ArrayList<Path>(), style == 0);
+                l.edge = ((Filled) marks).edge;
+                marks = l;
+                return;
+            }
+            closed(flowed(), new ArrayList<Path>(), false);
+        }
+
+        private void closed(Path[] from, List<Path> fill, boolean bare) {
+            List<Path> edge = new ArrayList<Path>();
             List<float[]> half = new ArrayList<float[]>();
             At p = new At();
-            for (Path a : flowed()) {
-                if (a.n < 3) {
+            for (Path a : from) {
+                if (a.n < 3 || bare) {
                     continue;
                 }
                 a.middle(p);
@@ -1523,6 +1818,11 @@ final class AlcGraphNodes {
                 return edge.draw(i - fill.size(), out);
             }
             Path a = fill.get(i);
+            if (a.area != null) {
+                GeneralPath g = new GeneralPath(a.area);   // it may have holes
+                out.append(g, false);
+                return points(g);
+            }
             out.moveTo(a.xs[0], a.ys[0]);
             for (int k = 1; k < a.n; k++) {
                 out.lineTo(a.xs[k], a.ys[k]);
@@ -1558,8 +1858,18 @@ final class AlcGraphNodes {
                     q.at(i, into);
                 }
 
+                private final GeneralPath one = new GeneralPath();
+
                 @Override
                 int draw(int i, GeneralPath out) {
+                    if (q.clip == null) {
+                        return whole(i, out);
+                    }
+                    one.reset();
+                    return q.cut(one, out, whole(i, one));
+                }
+
+                private int whole(int i, GeneralPath out) {
                     q.at(i, p);
                     float s = size.at(p) * q.thin(i), l = stretch.at(p), r = rough.at(p);
                     if (l == 1 && !(r > 0)) {
@@ -1577,25 +1887,27 @@ final class AlcGraphNodes {
 
         @Override
         void make() {
-            Path[] from = flowed();
-            float[][] half = new float[from.length][];
-            Val width = set("width");
-            At p = new At();
-            for (int k = 0; k < from.length; k++) {
-                Path a = from[k];
-                float[] h = half[k] = new float[a.n];
-                for (int i = 0; i < a.n; i++) {
-                    if (!width.uniform) {
-                        a.at(i, p);
-                    }
-                    h[i] = width.at(p) / 2 * a.thin(i);
-                }
-            }
-            Bands b = new Bands(from, half, null, null, null);
-            b.ribbon = true;
-            b.spine = from.length == 1 ? from[0] : null;
-            marks = b;
+            marks = ribbons(flowed(), set("width"));
         }
+    }
+
+    static Bands ribbons(Path[] from, Val width) {
+        float[][] half = new float[from.length][];
+        At p = new At();
+        for (int k = 0; k < from.length; k++) {
+            Path a = from[k];
+            float[] h = half[k] = new float[a.n];
+            for (int i = 0; i < a.n; i++) {
+                if (!width.uniform) {
+                    a.at(i, p);
+                }
+                h[i] = width.at(p) / 2 * a.thin(i);
+            }
+        }
+        Bands b = new Bands(from, half, null, null, null);
+        b.ribbon = true;
+        b.spine = from.length == 1 ? from[0] : null;
+        return b;
     }
 
     /** Filled bands along lines, whole or cut into stretches that overlap by a point */
@@ -1706,8 +2018,18 @@ final class AlcGraphNodes {
                     q.at(i, into);
                 }
 
+                private final GeneralPath one = new GeneralPath();
+
                 @Override
                 int draw(int i, GeneralPath out) {
+                    if (q.clip == null) {
+                        return whole(i, out);
+                    }
+                    one.reset();
+                    return q.cut(one, out, whole(i, one));
+                }
+
+                private int whole(int i, GeneralPath out) {
                     q.at(i, p);
                     float sp = spin.at(p);
                     float a = p.angle + (float) Math.toRadians(turn.at(p) + (sp == 0 ? 0 : sp * AlcLab.hash(seed, like ? p.m * 3 + 3 : p.id)));
@@ -1773,6 +2095,18 @@ final class AlcGraphNodes {
                 }
 
                 private void draw(int i, GeneralPath shape, GeneralPath out) {
+                    if (q.clip != null) {
+                        one.reset();
+                        whole(i, shape, one);
+                        q.cut(one, out, 0);
+                    } else {
+                        whole(i, shape, out);
+                    }
+                }
+
+                private final GeneralPath one = new GeneralPath();
+
+                private void whole(int i, GeneralPath shape, GeneralPath out) {
                     q.at(i, p);
                     float a = (angle.index(p) == 0 ? p.angle : 0) + (float) Math.toRadians(turn.at(p));
                     AlcLab.mark(out, shape, p.x, p.y, size.at(p) * q.thin(i), 1, a, 0, 0);
@@ -1901,7 +2235,7 @@ final class AlcGraphNodes {
             } else {
                 plain = false;
             }
-            plain &= !like || !(m instanceof Bands) || m.count() < 2;   // (lines that overlap show it, each being a shape)
+            plain &= !like || !(m instanceof Bands || m instanceof Hatch) || m.count() < 2;   // (lines that overlap show it, each being a shape)
             float width = m.width();
             int n = m.count(), last = -1;
             At p = new At();
@@ -2084,6 +2418,7 @@ final class AlcGraphNodes {
         put("lines", Lines.class);
         put("dots", Dots.class);
         put("shape", Closed.class);
+        put("hatch", FillLines.class);
         put(AlcNodes.SVG, Drawn.class);
         for (final String[] k : new String[][]{{"mirror", "mirror"}, {"rows", "row"}, {"turn", "spin"}}) {
             MAKERS.put(k[0], new Maker() {

@@ -223,10 +223,17 @@ public final class AlcGraphConvert {
     private AlcGraph graph() {
         for (AlcRecipe q : all) {
             if (q.fill.length() > 0 && !"off".equals(q.fill)) {
-                throw new Cannot("It fills " + ("tap".equals(q.fill) ? "what you tap in" : "the loops you draw") + " (its own Fill), and node brushes don't.");
+                fills = true;
+                if (tool(q, "outline") != 0) {
+                    throw new Cannot("It keeps the line you drew on top of its Fill (Outline), and node brushes don't. (Two Pen paths, one that closes the loop, do much the same.)");
+                }
             }
         }
-        AlcGraph.Node pen = add(AlcNodes.PEN, ""), path = pen;
+        AlcGraph.Node pen = add(AlcNodes.PEN, fills ? "1" : ""), path = pen;
+        if (fills) {
+            put(pen, "fill", "tap".equals(r.fill) ? AlcNodes.TAP : "loop".equals(r.fill) ? AlcNodes.LOOP : "draw");
+            put(pen, "gap", AlcRecipe.num(tool(r, "gap")));
+        }
         for (String k : new String[]{"smooth", "jitter", "wave"}) {
             if (used("path." + k)) {
                 path = after(path, k, "1");
@@ -310,6 +317,21 @@ public final class AlcGraphConvert {
         return g;
     }
 
+    /** does it, or a variation of it, have its own Fill? */
+    private boolean fills;
+
+    /** a fill setting of a brush: its own, or what the toolbar starts with */
+    private static float tool(AlcRecipe q, String key) {
+        Float f = q.toolbar.get(key);
+        return f == null ? AlcRecipe.toolbarRange(key)[2] : f;
+    }
+
+    /** the rows of a node that fills */
+    private void rows(AlcGraph.Node n) {
+        put(n, "angle", AlcRecipe.num(tool(r, "angle")));
+        put(n, "rows", AlcRecipe.num(tool(r, "rows")));
+    }
+
     /** a layer's marks, on the path they are made from */
     private AlcGraph.Node marks(AlcRecipe.Layer l, String pre, String like, AlcGraph.Node pen, AlcGraph.Node path, AlcGraph.Node thin) {
         String t = l.type, c = l.colour;
@@ -320,8 +342,15 @@ public final class AlcGraphConvert {
             } else if ("stamps".equals(t) && AlcRecipe.indexOf(AlcRecipe.STAMPS, l.shape) < 0) {
                 throw new Cannot("Layer " + like + " stamps a file of yours. (The My SVG node can hold it, but colours it another way.)");
             }
-            n = after(thin, "along", like);
-            shared(n, t, pre);
+            n = after(thin, fills ? "area" : "along", like);
+            if (fills) {
+                set(n, "spacing", pre + "spacing");
+                set(n, "follow", pre + "follow");
+                rows(n);
+                put(n, "trim", "trimmed");
+            } else {
+                shared(n, t, pre);
+            }
             if (used(pre + "scatter")) {
                 n = after(n, "scatter", like);
                 shared(n, t, pre);
@@ -330,6 +359,16 @@ public final class AlcGraphConvert {
             if ("stamps".equals(t)) {
                 put(n, "shape", l.shape);
             }
+        } else if (fills && "lines".equals(t)) {
+            if (used(pre + "fray")) {
+                throw new Cannot("Layer " + like + "'s Lines have Fray, and Fill lines don't.");
+            }
+            n = after(thin, "hatch", like);
+            rows(n);
+        } else if (fills && "ribbon".equals(t)) {
+            n = after(thin, "shape", like);
+            put(n, "under", "a line");
+            put(n, "angle", AlcRecipe.num(tool(r, "angle")));
         } else if ("ribbon".equals(t) || "lines".equals(t)) {
             n = after(thin, t, like);
         } else if ("shape".equals(t)) {
@@ -337,6 +376,9 @@ public final class AlcGraphConvert {
                 throw new Cannot("Layer " + like + "'s Shape is not simply filled (" + l.style + "), and a Shape node draws its outline another way.");
             }
             n = after(path, t, like);
+            if (fills) {
+                put(n, "angle", AlcRecipe.num(tool(r, "angle")));
+            }
         } else if ("emit".equals(t)) {
             n = after(pen, "particles", like);
             put(n, "on", l.emitOn);
@@ -355,6 +397,11 @@ public final class AlcGraphConvert {
                 put(n, "form", l.form);
                 put(n, "toward", l.toward);
                 put(n, "by", "along".equals(c) || "inward".equals(c) || "spectrum".equals(c) ? "along" : "branch");
+            } else if (fills) {
+                put(n, "fills", "inside");
+            }
+            if ("grow".equals(t)) {
+                // (above)
             } else if ("cells".equals(t)) {
                 put(n, "pattern", l.pattern);
                 put(n, "style", l.cellStyle);
@@ -451,6 +498,9 @@ public final class AlcGraphConvert {
             for (int i = 0; i < Math.max(2, own.size()); i++) {
                 put(n, "c" + (i + 1), AlcGraph.hex(own.get(Math.min(i, own.size() - 1))));
             }
+        }
+        if (AlcRecipe.indexOf(new String[]{"along", "across", "inward"}, by) >= 0 && !"spectrum".equals(l.colour)) {
+            put(n, "pingpong", l.pingpong);
         }
         if (hold) {
             set(n, "hold", pre + "gradstart");

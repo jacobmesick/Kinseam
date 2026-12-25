@@ -64,7 +64,16 @@ final class AlcGraphRamp extends AlcGraphNodes.Col {
         return set("from").index(run.mid) == 2;
     }
 
+    /** how many times the colours run there and back */
+    private int pongs() {
+        return by() <= INWARD ? set("pingpong").index(run.mid) : 0;
+    }
+
     private List<Color> colours() {
+        return AlcLab.pingPong(few(), pongs());
+    }
+
+    private List<Color> few() {
         int from = set("from").index(run.mid);
         if (from == 1) {
             Color[] c = new Color[Math.max(2, Math.min(8, Math.round(set("colours").at(run.mid))))];
@@ -86,6 +95,11 @@ final class AlcGraphRamp extends AlcGraphNodes.Col {
     }
 
     private Color blend(List<Color> gs, float t) {
+        int back = rainbow() ? pongs() : 0;
+        if (back > 0) {
+            t = (t * back) % 1;
+            t = 1 - Math.abs(2 * t - 1);
+        }
         return rainbow() ? Color.getHSBColor(hue + t * 0.6f, 0.7f, 1f) : AlcLab.gradient(gs, t);
     }
 
@@ -98,7 +112,7 @@ final class AlcGraphRamp extends AlcGraphNodes.Col {
     @Override
     Color calc(At p) {
         List<Color> gs = colours();
-        int k = gs.size(), many = p.slot >= 0 ? p.slots : Float.isNaN(p.shade) || !like ? steps() : Math.max(1, Math.min(steps(), Math.max(8, steps()) - 1));
+        int k = gs.size(), many = p.slot >= 0 ? p.slots : like && run.ink.region != null && Float.isNaN(p.shade) ? steps() : Float.isNaN(p.shade) || !like ? steps() : Math.max(1, Math.min(steps(), Math.max(8, steps()) - 1));
         float at;
         last = 0;
         switch (by()) {
@@ -157,6 +171,30 @@ final class AlcGraphRamp extends AlcGraphNodes.Col {
     boolean whole(Marks m, boolean like, boolean grain, int alpha, List<AlcGraphRun.Piece> out) {
         int by = by();
         boolean ring = by == INWARD;
+        if (m instanceof AlcGraphNodes.Areas) {
+            return by <= INWARD && areas((AlcGraphNodes.Areas) m, like, by, grain, alpha, out);
+        }
+        if (m instanceof AlcGraphNodes.Hatch) {
+            AlcGraphNodes.Hatch h = (AlcGraphNodes.Hatch) m;
+            if (by != ALONG || rainbow() || strip()) {
+                return false;
+            }
+            List<Color> gs = colours();
+            if (pongs() > 0) {   // there and back, in steps: a smooth blend only goes one way
+                int steps = steps();
+                for (int k = 0; k < steps; k++) {
+                    add(out, h.stretch(k, steps, grain), AlcLab.gradient(gs, AlcLab.hold(k / (steps - 1f), start(run.mid))), alpha, null);
+                }
+                return true;
+            }
+            GradientPaint p = paint(h.region, h.angle, gs, start(run.mid));
+            for (int i = 0; i < h.count(); i++) {
+                GeneralPath g = new GeneralPath(GeneralPath.WIND_NON_ZERO);
+                h.draw(i, g);
+                add(out, g, gs.get(0), alpha, p);
+            }
+            return true;
+        }
         if (rainbow() || strip() || by > INWARD || !ring && !like) {
             return false;
         }
@@ -171,14 +209,16 @@ final class AlcGraphRamp extends AlcGraphNodes.Col {
             if (ring) {
                 GeneralPath g = new GeneralPath(GeneralPath.WIND_NON_ZERO);
                 b.draw(0, g);
-                return rings(g, grain, gs, start, alpha, out);
+                return rings(g, steps(), grain, gs, start, alpha, out);
             }
             int n = a.n, steps = steps();
-            if (b.ribbon && (gs.size() > 2 || grain)) {
+            if (b.ribbon && (gs.size() > 2 || grain) || pongs() > 0) {
                 for (int k = 0; k < steps; k++) {
                     int f = Math.round(k * (n - 1) / (float) steps), t = Math.min(n - 1, Math.round((k + 1) * (n - 1) / (float) steps) + (grain ? 0 : 1)) + 1;
                     GeneralPath g = new GeneralPath(GeneralPath.WIND_NON_ZERO);
-                    AlcLab.ribbon(g, Arrays.copyOfRange(a.xs, f, t), Arrays.copyOfRange(a.ys, f, t), t - f, Arrays.copyOfRange(b.half[0], f, t));
+                    for (int i = 0; i < b.lines.length; i++) {
+                        AlcLab.ribbon(g, Arrays.copyOfRange(b.lines[i].xs, f, t), Arrays.copyOfRange(b.lines[i].ys, f, t), t - f, Arrays.copyOfRange(b.half[i], f, t));
+                    }
                     add(out, g, AlcLab.gradient(gs, AlcLab.hold(k / (steps - 1f), start)), alpha, null);
                 }
                 return true;
@@ -198,7 +238,7 @@ final class AlcGraphRamp extends AlcGraphNodes.Col {
         GeneralPath g = new GeneralPath(GeneralPath.WIND_NON_ZERO);
         m.draw(0, g);
         if (ring) {
-            return !run.ink.down && rings(g, grain, gs, start, alpha, out);
+            return !run.ink.down && rings(g, steps(), grain, gs, start, alpha, out);
         }
         float angle = angle(a) + (by == ACROSS ? 90 : 0);
         float[] e = AlcAreaFill.extent(a.xs, a.ys, a.n, angle);
@@ -218,6 +258,67 @@ final class AlcGraphRamp extends AlcGraphNodes.Col {
             add(out, g, gs.get(0), alpha, new GradientPaint((float) (c * f - s * mid), (float) (s * f + c * mid), gs.get(0), (float) (c * e[1] - s * mid), (float) (s * e[1] + c * mid), gs.get(gs.size() - 1)));
         }
         return true;
+    }
+
+    /** whole areas: rings, steps across them at their angle, or a smooth blend; then their outlines, in the first colour */
+    private boolean areas(AlcGraphNodes.Areas m, boolean like, int by, boolean grain, int alpha, List<AlcGraphRun.Piece> out) {
+        if (like && (rainbow() || strip()) || m.areas.isEmpty()) {
+            return false;
+        }
+        List<Color> gs = colours();
+        float start = start(run.mid), angle = m.angle + (by == ACROSS ? 90 : 0);
+        int steps = Math.min(m.steps > 0 ? Math.max(2, m.steps) : steps(), AlcGraphRun.SLOTS - 1);
+        if (by == INWARD) {
+            if (run.ink.down) {
+                return false;   // the rings come when the pen is up
+            }
+            Area all = m.areas.get(0);
+            for (int i = 1; i < m.areas.size(); i++) {
+                all = i == 1 ? new Area(all) : all;
+                all.add(m.areas.get(i));
+            }
+            if (!rings(all, steps, grain, gs, start, alpha, out)) {
+                return false;
+            }
+        } else if (m.areas.size() == 1 && m.steps == 0 && gs.size() == 2 && !grain && !rainbow()) {
+            add(out, new GeneralPath(m.areas.get(0)), gs.get(0), alpha, paint(m.areas.get(0), angle, gs, start));
+        } else {
+            for (int k = 0; k < steps; k++) {
+                GeneralPath g = null;
+                for (Area a : m.areas) {
+                    float[] e = AlcAreaFill.extent(a, angle);
+                    float f = e[0] + (e[1] - e[0]) * k / steps - (k == 0 ? 1 : grain ? 0 : 0.5f), t = e[0] + (e[1] - e[0]) * (k + 1) / steps + (k == steps - 1 ? 1 : grain ? 0 : 1);
+                    Area band = AlcAreaFill.band(a, angle, f, t);
+                    if (g == null) {
+                        g = new GeneralPath(band);
+                    } else {
+                        g.append(band, false);
+                    }
+                }
+                add(out, g, blend(gs, AlcLab.hold(k / (steps - 1f), start)), alpha, null);
+            }
+        }
+        if (m.edge != null && m.edge.count() > 0) {
+            GeneralPath g = new GeneralPath(GeneralPath.WIND_NON_ZERO);
+            for (int i = 0; i < m.edge.count(); i++) {
+                m.edge.draw(i, g);
+            }
+            add(out, g, blend(gs, 0), alpha, null);
+        }
+        return true;
+    }
+
+    /** a smooth blend across an area at an angle, degrees (null: there is no room for one) */
+    private static GradientPaint paint(Area region, float angle, List<Color> gs, float start) {
+        float[] e = AlcAreaFill.extent(region, angle);
+        if (e[1] - e[0] < 1) {
+            return null;
+        }
+        float from = e[0] + (e[1] - e[0]) * start;
+        double th = Math.toRadians(angle), c = Math.cos(th), s = Math.sin(th);
+        java.awt.geom.Rectangle2D b = region.getBounds2D();
+        double cx = b.getCenterX(), cy = b.getCenterY(), at = cx * c + cy * s;
+        return new GradientPaint((float) (cx + c * (from - at)), (float) (cy + s * (from - at)), gs.get(0), (float) (cx + c * (e[1] - at)), (float) (cy + s * (e[1] - at)), gs.get(gs.size() - 1));
     }
 
     private static void add(List<AlcGraphRun.Piece> out, GeneralPath g, Color c, int alpha, GradientPaint paint) {
@@ -256,8 +357,8 @@ final class AlcGraphRamp extends AlcGraphNodes.Col {
     /** has the outline changed since they were cut? */
     private boolean late, down;
 
-    private boolean rings(GeneralPath outline, boolean grain, List<Color> gs, float start, int alpha, List<AlcGraphRun.Piece> out) {
-        long key = 7;
+    private boolean rings(java.awt.Shape outline, int steps, boolean grain, List<Color> gs, float start, int alpha, List<AlcGraphRun.Piece> out) {
+        long key = 7 + steps;
         double[] c = new double[6];
         for (PathIterator it = outline.getPathIterator(null); !it.isDone(); it.next()) {
             key = key * 31 + it.currentSegment(c);
@@ -266,13 +367,13 @@ final class AlcGraphRamp extends AlcGraphNodes.Col {
             }
         }
         if (rings == null || key != ringKey && run.now - ringAt >= RINGS_MS) {
-            rings = AlcAreaFill.rings(new Area(outline), steps(), grain ? 0 : 0.5f);
+            rings = AlcAreaFill.rings(outline instanceof Area ? (Area) outline : new Area(outline), steps, grain ? 0 : 0.5f);
             ringKey = key;
             ringAt = run.now;
         }
         late = key != ringKey;
         for (int k = 0; k < rings.length; k++) {
-            add(out, new GeneralPath(rings[k]), AlcLab.gradient(gs, rings.length < 2 ? 0 : AlcLab.hold(k / (rings.length - 1f), start)), alpha, null);
+            add(out, new GeneralPath(rings[k]), blend(gs, rings.length < 2 ? 0 : AlcLab.hold(k / (rings.length - 1f), start)), alpha, null);
         }
         return rings.length > 0;
     }

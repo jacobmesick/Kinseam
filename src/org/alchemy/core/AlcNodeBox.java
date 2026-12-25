@@ -90,7 +90,7 @@ final class AlcNodeBox {
         for (Row r : rows) {
             r.y = y;
             y += r.h;
-            more += r.section != null || r.setting != null && (r.setting.section != null || "follow".equals(r.setting.key)) ? r.h : 0;
+            more += r.section != null || r.setting != null && (r.setting.section != null || r.setting.late || "follow".equals(r.setting.key)) ? r.h : 0;
         }
         h = y + 6;
         bare = h - more;

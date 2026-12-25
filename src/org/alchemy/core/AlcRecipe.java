@@ -40,6 +40,8 @@ public final class AlcRecipe {
     /** A layer's shading on the graphics card (flat: as drawn; the processor and SVG are always flat) */
     public static final String[] SHADINGS = {"flat", "metal", "glass", "oil"};
     /** a recipe's own Fill (overrides the toolbar); "" leaves it to the toolbar */
+    /** Ping pong: how many times a gradient runs there and back */
+    public static final String[] PONGS = {"off", "once", "twice", "three times", "four times"};
     public static final String[] FILLS = {"off", "loop", "tap"};
     public static final String[] COLOURS = {"mine", "second", "alt1", "alt2", "across", "along", "inward", "spectrum", "tint", "random", "palette"};
     public static final String[] STAMPS = {"star", "circle", "triangle", "diamond", "spark", "bar", "square"};
@@ -404,6 +406,14 @@ public final class AlcRecipe {
         public String shading = "flat";
         /** dots: the drawn nib (AlcNib text, up to five shapes; "" = round dots) and how the dots pick its shapes */
         public String nib = "", pick = "order";
+        /** the gradient runs there and back: how many times, one of PONGS */
+        public String pingpong = "off";
+
+        /** ...as a number, 0 when its colour rule has no run to turn round (marks that take the colours in turn) */
+        public int pongs() {
+            boolean points = "dots".equals(type) || "stamps".equals(type), line = "ribbon".equals(type) || "lines".equals(type) || "shape".equals(type);
+            return "along".equals(colour) || "inward".equals(colour) && !points || "across".equals(colour) && line ? Math.max(0, indexOf(PONGS, pingpong)) : 0;
+        }
         /** grow layers: the planning rule (AlcGrow.FORMS) and which way the branches head (AlcGrow.TOWARDS) */
         public String form = "roots", toward = "out";
         /** cells layers: the pattern (AlcCells.PATTERNS) and how the cells are drawn (AlcCells.STYLES) */
@@ -447,6 +457,7 @@ public final class AlcRecipe {
             l.shading = shading;
             l.nib = nib;
             l.pick = pick;
+            l.pingpong = pingpong;
             l.form = form;
             l.toward = toward;
             l.pattern = pattern;
@@ -803,6 +814,7 @@ public final class AlcRecipe {
             m.put(p + "on", l.on ? "on" : "off");
             m.put(p + "nib", l.nib);
             m.put(p + "pick", l.pick);
+            m.put(p + "pingpong", l.pingpong);
             if ("grow".equals(l.type)) {
                 m.put(p + "form", l.form);
                 m.put(p + "toward", l.toward);
@@ -1423,6 +1435,7 @@ public final class AlcRecipe {
         l.shading = old.shading;
         l.nib = old.nib;
         l.pick = old.pick;
+        l.pingpong = old.pingpong;
         l.form = old.form;
         l.toward = old.toward;
         l.pattern = old.pattern;
@@ -1523,6 +1536,9 @@ public final class AlcRecipe {
             }
             if (l.gradient.length() > 0) {
                 b.append(p).append("gradient = ").append(l.gradient).append('\n');
+            }
+            if (!"off".equals(l.pingpong)) {
+                b.append(p).append("pingpong = ").append(l.pingpong).append('\n');
             }
             if (l.alts.length() > 0) {
                 b.append(p).append("alts = ").append(l.alts).append('\n');
@@ -1668,6 +1684,9 @@ public final class AlcRecipe {
         } else if (l >= 0 && l < r.layers.length && key.endsWith(".toward")) {
             String t = value.trim().toLowerCase(Locale.ROOT);
             r.layers[l].toward = indexOf(AlcGrow.TOWARDS, t) >= 0 ? t : "out";
+        } else if (l >= 0 && l < r.layers.length && key.endsWith(".pingpong")) {
+            String pp = value.trim().toLowerCase(Locale.ROOT);
+            r.layers[l].pingpong = indexOf(PONGS, pp) >= 0 ? pp : "off";
         } else if (l >= 0 && l < r.layers.length && key.endsWith(".pick")) {
             String pk = value.trim().toLowerCase(Locale.ROOT);
             r.layers[l].pick = indexOf(AlcNib.PICKS, pk) >= 0 ? pk : "order";

@@ -470,6 +470,167 @@ public final class AlcAreaFill {
         return out;
     }
 
+    /** The part of a region between a and b along an angle (degrees) */
+    public static Area band(Area region, float angle, float a, float b) {
+        float[] across = extent(region, angle + 90);
+        Area band = new Area(AffineTransform.getRotateInstance(Math.toRadians(angle)).createTransformedShape(new Rectangle2D.Float(a, across[0] - 2, b - a, across[1] - across[0] + 4)));
+        band.intersect(region);
+        return band;
+    }
+
+    /** Stretch k of so many of the lines across a region (as lines(), count of them side by side) */
+    public static GeneralPath stretch(Area region, float angle, float spacing, int count, float gap, float halfWidth, int k, int steps, boolean grain) {
+        float[] e = extent(region, angle);
+        float a = e[0] + (e[1] - e[0]) * k / steps - (k == 0 ? 1 : grain ? 0 : 0.5f), b = e[0] + (e[1] - e[0]) * (k + 1) / steps + (k == steps - 1 ? 1 : grain ? 0 : 1);
+        Area part = band(region, angle, a, b);
+        GeneralPath p = new GeneralPath();
+        for (int i = 0; i < count; i++) {
+            p.append(lines(part, angle, spacing, (i - (count - 1) / 2f) * gap, halfWidth), false);
+        }
+        return p;
+    }
+
+    /** The longest outline of a region, a point about every step px: {xs, ys}, closed */
+    public static float[][] outline(Area region, float step) {
+        List<float[]> best = new ArrayList<>(), now = new ArrayList<>();
+        double most = -1;
+        float[] c = new float[6];
+        for (PathIterator it = region.getPathIterator(null, 0.25); !it.isDone(); it.next()) {
+            if (it.currentSegment(c) != PathIterator.SEG_CLOSE) {
+                if (it.currentSegment(c) == PathIterator.SEG_MOVETO) {
+                    now = new ArrayList<>();
+                }
+                now.add(new float[]{c[0], c[1]});
+                continue;
+            }
+            now.add(now.get(0));
+            double len = 0;
+            for (int i = 1; i < now.size(); i++) {
+                len += Math.hypot(now.get(i)[0] - now.get(i - 1)[0], now.get(i)[1] - now.get(i - 1)[1]);
+            }
+            if (len > most) {
+                most = len;
+                best = now;
+            }
+        }
+        int n = best.size();
+        float[] xs = new float[n], ys = new float[n];
+        for (int i = 0; i < n; i++) {
+            xs[i] = best.get(i)[0];
+            ys[i] = best.get(i)[1];
+        }
+        if (n < 2) {
+            return new float[][] {xs, ys};
+        }
+        float[] arc = AlcLab.arc(xs, ys, n);
+        int m = Math.max(4, Math.min(3000, Math.round(arc[n - 1] / step) + 1));
+        float[][] to = new float[2][m];
+        for (int i = 0; i < m; i++) {
+            float[] q = AlcLab.at(xs, ys, arc, n, arc[n - 1] * i / (m - 1));
+            to[0][i] = q[0];
+            to[1][i] = q[1];
+        }
+        return to;
+    }
+
+    /** A line across a region: which row it is in, how far down the region that is (0..1), a place on it, and its shape */
+    public static final class Line {
+
+        public long row;
+        public float at, x, y;
+        public final GeneralPath path = new GeneralPath();
+    }
+
+    /**
+     * Lines across a region like lines(), row by row and swinging wave px from side to side every
+     * wavelength. The region is bent the other way, cut into straight lines, and those bent back, so
+     * they still end exactly at its edge.
+     */
+    public static List<Line> wavy(Area region, double angleDeg, float spacing, float halfWidth, int count, float gap, float wave, float wavelength) {
+        List<Line> out = new ArrayList<>();
+        if (region == null || region.isEmpty()) {
+            return out;
+        }
+        AffineTransform turn = AffineTransform.getRotateInstance(-Math.toRadians(angleDeg)), back = AffineTransform.getRotateInstance(Math.toRadians(angleDeg));
+        boolean bent = wave > 0 && wavelength > 0;
+        Area flat = region.createTransformedArea(turn);
+        double k = bent ? 2 * Math.PI / wavelength : 0, step = bent ? Math.max(1.5, wavelength / 14) : 1e6;
+        if (bent) {
+            GeneralPath p = new GeneralPath(GeneralPath.WIND_EVEN_ODD);
+            bend(flat.getPathIterator(null, 0.25), p, -wave, k, step, null);
+            flat = new Area(p);
+        }
+        Rectangle2D b = flat.getBounds2D();
+        spacing = (float) Math.max(Math.max(0.5, spacing), b.getHeight() / MAX_ROWS);
+        double side = (count - 1) / 2.0 * Math.abs(gap) + halfWidth;
+        // the region in slabs of a few rows, then the lines out of those: each cut goes through far fewer points
+        int most = Math.max(1, (int) Math.round(Math.sqrt(b.getHeight() / spacing))), left = 0;
+        Area slab = flat;
+        for (long r = (long) Math.floor((b.getMinY() - side) / spacing - 0.5); (r + 0.5) * spacing - side < b.getMaxY(); r++) {
+            double v = (r + 0.5) * spacing;
+            if (left-- == 0) {
+                left = most - 1;
+                slab = new Area(new Rectangle2D.Double(b.getMinX() - 2, v - side - 1, b.getWidth() + 4, (most - 1) * spacing + 2 * side + 2));
+                slab.intersect(flat);
+            }
+            Line l = null;
+            for (int c = 0; c < count; c++) {
+                Area a = new Area(new Rectangle2D.Double(b.getMinX() - 1, v + (c - (count - 1) / 2.0) * gap - halfWidth, b.getWidth() + 2, 2 * halfWidth));
+                a.intersect(slab);
+                if (a.isEmpty()) {
+                    continue;
+                }
+                if (l == null) {
+                    l = new Line();
+                    l.row = r;
+                    l.at = (float) Math.max(0, Math.min(1, (v - b.getMinY()) / Math.max(1e-3, b.getHeight())));
+                    double u = a.getBounds2D().getCenterX();
+                    java.awt.geom.Point2D p = back.transform(new java.awt.geom.Point2D.Double(u, v + (bent ? wave * Math.sin(k * u) : 0)), null);
+                    l.x = (float) p.getX();
+                    l.y = (float) p.getY();
+                    out.add(l);
+                }
+                bend(a.getPathIterator(null, 0.25), l.path, bent ? wave : 0, k, step, back);
+            }
+        }
+        return out;
+    }
+
+    /** Add an outline of straight pieces to another, each point moved down by wave sin(k x), then by a transform */
+    private static void bend(PathIterator it, GeneralPath out, double wave, double k, double step, AffineTransform then) {
+        double[] c = new double[6];
+        double x = 0, y = 0, sx = 0, sy = 0;
+        for (; !it.isDone(); it.next()) {
+            int kind = it.currentSegment(c);
+            double tx = kind == PathIterator.SEG_CLOSE ? sx : c[0], ty = kind == PathIterator.SEG_CLOSE ? sy : c[1];
+            int n = kind == PathIterator.SEG_MOVETO || wave == 0 ? 1 : Math.max(1, (int) Math.ceil(Math.abs(tx - x) / step));
+            for (int i = 1; i <= n; i++) {
+                double u = x + (tx - x) * i / n, v = y + (ty - y) * i / n;
+                if (kind == PathIterator.SEG_MOVETO) {
+                    u = tx;
+                    v = ty;
+                }
+                double[] q = {u, wave == 0 ? v : v + wave * Math.sin(k * u)};
+                if (then != null) {
+                    then.transform(q, 0, q, 0, 1);
+                }
+                if (kind == PathIterator.SEG_MOVETO) {
+                    out.moveTo(q[0], q[1]);
+                } else if (kind != PathIterator.SEG_CLOSE || i < n) {
+                    out.lineTo(q[0], q[1]);
+                }
+            }
+            if (kind == PathIterator.SEG_CLOSE) {
+                out.closePath();
+            } else if (kind == PathIterator.SEG_MOVETO) {
+                sx = tx;
+                sy = ty;
+            }
+            x = tx;
+            y = ty;
+        }
+    }
+
     /**
      * Straight lines across the region along the angle, a spacing apart (moved sideways by
      * offset), each halfWidth either side of its row, cut exactly at the region's edge.

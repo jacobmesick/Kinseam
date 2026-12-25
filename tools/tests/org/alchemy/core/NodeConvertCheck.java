@@ -128,8 +128,8 @@ public class NodeConvertCheck {
         w.convertToNodes();
         need(w.working().name.equals("V nodes 2") && AlcRecipes.names().contains("V nodes"), "twice makes two: " + w.working().name);
         need(AlcRecipes.get("V").write().equals(before), "the slider brush is as it was");
-        w.load("Shatter Pane");
-        need(String.valueOf(w.convertWhy()).contains("Fill"), "off, with the reason: " + w.convertWhy());
+        w.load("Glitter Fall");
+        need(String.valueOf(w.convertWhy()).contains("palette"), "off, with the reason: " + w.convertWhy());
         w.dispose();
         for (String x : new String[]{"V", "V nodes", "V nodes 2"}) {
             AlcRecipes.delete(x);
@@ -166,6 +166,6 @@ public class NodeConvertCheck {
             }
         }
         System.out.println("refused: " + refused);
-        need(args.length > 0 || refused.size() == 4, "four of the " + names.size() + " are refused, by the part no node has: " + refused.size());
+        need(args.length > 0 || refused.size() == 2, "two of the " + names.size() + " are refused, by the part no node has: " + refused.size());
     }
 }

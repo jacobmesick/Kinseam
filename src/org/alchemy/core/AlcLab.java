@@ -311,7 +311,7 @@ public final class AlcLab {
     }
 
     /** The path moved sideways by d (positive = to the right of travel, down for left-to-right) */
-    static float[][] offset(float[] xs, float[] ys, int n, float d) {
+    public static float[][] offset(float[] xs, float[] ys, int n, float d) {
         float[] ox = new float[n], oy = new float[n];
         for (int i = 0; i < n; i++) {
             int j = Math.min(i + 1, n - 1), k = Math.max(0, i - 1);
@@ -424,6 +424,20 @@ public final class AlcLab {
             return 0;
         }
         return Math.min(1, (t - st) / (1 - st));
+    }
+
+    /** Ping pong: the stops there and back again, so many times (0: as they are). Two colours twice: 1 2 1 2 1 */
+    public static java.util.List<java.awt.Color> pingPong(java.util.List<java.awt.Color> stops, int times) {
+        int n = stops.size();
+        if (times < 1 || n < 2) {
+            return stops;
+        }
+        java.util.List<java.awt.Color> l = new java.util.ArrayList<java.awt.Color>();
+        for (int i = 0; i <= times * 2 * (n - 1); i++) {
+            int k = i % (2 * (n - 1));
+            l.add(stops.get(k < n ? k : 2 * (n - 1) - k));
+        }
+        return l;
     }
 
     /** A place t (0..1, clamped) on a gradient of evenly spaced stops (one stop: that colour) */

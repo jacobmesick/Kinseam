@@ -45,6 +45,9 @@ public final class AlcGraphParts {
         public Others others;
         /** source name > its value (or hit count) as each point was drawn */
         public final Map<String, float[]> drawn = new HashMap<String, float[]>();
+        /** a pen that fills: the area it closed when it lifted, or tapped in (null: none) */
+        public java.awt.geom.Area region;
+        public boolean tapped;
     }
 
     /** A Flow: where it has taken a place that came from point i of the ink */
@@ -134,6 +137,8 @@ public final class AlcGraphParts {
         /** converted brushes: how much it tapers (0..100) and whether it is a comet, worked out where it is drawn, as the sliders do */
         float taper;
         boolean comet;
+        /** the outline of a tapped area: the area itself, which may have holes */
+        java.awt.geom.Area area;
         /** ...and the line before this node, with how far this one pushed it: the next one adds its own to that */
         Path base;
         float[] off;
@@ -192,6 +197,19 @@ public final class AlcGraphParts {
         boolean rows;
         /** converted brushes: the line's taper (Path.taper) */
         float taper;
+        /** what marks on them are cut off at (null: nothing) */
+        AlcAreaFill.Region clip;
+
+        /** add a mark to a shape, as much of it as is inside; the points added */
+        int cut(GeneralPath one, GeneralPath out, int points) {
+            int in = clip.classify(one.getBounds2D());
+            if (in == 1) {
+                out.append(one, false);
+            } else if (in == -1) {
+                clip.clipInto(out, one);
+            }
+            return in == 0 ? 0 : points;
+        }
 
         float thin(int i) {
             float f = thin == null ? 1 : thin[i];

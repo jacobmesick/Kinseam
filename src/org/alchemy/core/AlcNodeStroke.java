@@ -69,7 +69,10 @@ final class AlcNodeStroke extends JPanel {
 
             @Override
             public void mouseReleased(MouseEvent e) {
-                drawing = false;
+                drawing = ink.down = false;
+                if (graph != null) {
+                    AlcGraphCost.fills(graph, ink);
+                }
             }
         };
         addMouseListener(m);
@@ -117,6 +120,10 @@ final class AlcNodeStroke extends JPanel {
                     ink.drawn.put(s, pretend());   // this stroke was drawn before the brush listened to it
                 }
             }
+        }
+        ink.down = drawing;
+        if (!drawing) {
+            AlcGraphCost.fills(graph, ink);
         }
         run = new AlcGraphRun(graph, ink, pins, also);
         shown = new ArrayList<AlcGraphRun.Piece>();

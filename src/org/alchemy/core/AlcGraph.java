@@ -24,6 +24,28 @@ import java.util.Map;
  */
 public final class AlcGraph {
 
+    /** What its pen fills: AlcNodes.TAP, LOOP, or null for a line. One pen that taps makes the whole brush a tap */
+    public String fill() {
+        String f = null;
+        for (Node n : nodes) {
+            if (AlcNodes.PEN.equals(n.type) && !AlcNodes.TAP.equals(f)) {
+                String c = choice(n, "fill");
+                f = AlcNodes.TAP.equals(c) || AlcNodes.LOOP.equals(c) ? c : f;
+            }
+        }
+        return f;
+    }
+
+    /** ...and the gaps a tap may jump */
+    public float gap() {
+        for (Node n : nodes) {
+            if (AlcNodes.PEN.equals(n.type) && AlcNodes.TAP.equals(choice(n, "fill"))) {
+                return num(n, "gap");
+            }
+        }
+        return 0;
+    }
+
     public static final int MAX_NODES = 200, MAX_LAYERS = 16;
     static final String NEWER = "This node comes from a newer Kinseam.";
 
