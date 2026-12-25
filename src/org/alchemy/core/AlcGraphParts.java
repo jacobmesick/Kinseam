@@ -49,8 +49,10 @@ public final class AlcGraphParts {
         /** how many of a hit random's hits there have been */
         long hits(String source);
 
+        /** the waveform, -1..1, a new array each frame (null: silence) */
         float[] wave();
 
+        /** the spectrum, 0..1, low notes first (null: silence) */
         float[] bands();
     }
 
@@ -60,6 +62,8 @@ public final class AlcGraphParts {
         float x, y, angle, u;
         /** which point of the ink it came from */
         int ink;
+        /** its place in the row of marks: 0, 1, 2... */
+        int k;
         /** its own number, the same every time it is worked out */
         long id;
     }
@@ -96,6 +100,7 @@ public final class AlcGraphParts {
             p.y = ys[i];
             p.u = u[i];
             p.ink = ink[i];
+            p.k = i;
             p.id = mix(id, i);
         }
 
@@ -131,6 +136,7 @@ public final class AlcGraphParts {
             p.angle = angle[i];
             p.u = u[i];
             p.ink = ink[i];
+            p.k = i;
             p.id = id[i];
         }
     }

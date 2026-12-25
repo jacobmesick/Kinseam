@@ -283,7 +283,7 @@ public final class AlcNodes {
                 .set(list("kind", "Kind", "Mirror: left to right, then up and down (3 at most). Kaleido: turned round the middle", "kaleido", "mirror", "kaleido"), copies);
         path("rows", "Rows", "Copy and grow", "Repeats the path in a row").set(copies, r("rowstep").px().whole(), r("rowangle").whole(), r("rowscale").whole());
         path("turn", "Turn", "Copy and grow", "Turns the path round its own middle, with copies spread evenly. Plug Beat into By and it spins")
-                .set(copies, n("turn", "Turn", 0, 360, 0, "How far it turns, in degrees").whole(), n("by", "By", 0, 1, 1, "How much of the turn: 0 none, 1 all of it").whole());
+                .set(copies, n("turn", "Turn", 0, 360, 360, "How far it turns, in degrees").whole(), n("by", "By", 0, 1, 1, "How much of the turn: 0 none, 1 all of it").whole());
         path("grow", "Grow", "Copy and grow", "Grows branches out of a path. The branches are paths themselves, and every tip is a point you can put a mark on")
                 .out("t", "Tips", Kind.POINTS)
                 .set(list("form", "Form", "What it grows like", "roots", AlcGrow.FORMS), list("toward", "Towards", "Which way it grows", "out", AlcGrow.TOWARDS),

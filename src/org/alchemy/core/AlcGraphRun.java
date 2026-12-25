@@ -83,7 +83,7 @@ public final class AlcGraphRun {
             }
         }
         for (AlcGraphNodes.Op o : ops) {
-            lives |= o.live;
+            lives |= o.moves;
         }
     }
 
@@ -235,6 +235,11 @@ public final class AlcGraphRun {
             m.put(o.id, new long[]{o.ns, o.drawn, o.times});
         }
         return m;
+    }
+
+    /** A node at work, for the checks and the Lab's little pictures (null: it doesn't reach the Brush) */
+    AlcGraphNodes.Op op(String node) {
+        return byId.get(node);
     }
 
     /** Why a node gave nothing, or null */

@@ -61,6 +61,8 @@ final class AlcGraphNodes {
         private Val[] vals;
         /** does it move by itself after the pen lifts; does it hear live music, which Reaction scales? */
         boolean live, music;
+        /** does anything that reaches it move by itself? */
+        boolean moves;
         /** when it last changed by itself; the newest change that reaches it; the one it was last worked out for */
         long own, stamp, done = -1;
         // what it made
@@ -86,6 +88,13 @@ final class AlcGraphNodes {
                 music |= v.op != null && v.op.music;
             }
             begin(g, n);
+            moves = live;
+            for (Plug p : plugs) {
+                moves |= p.op.moves;
+            }
+            for (Val v : vals) {
+                moves |= v.op != null && v.op.moves;
+            }
         }
 
         /** once, when the stroke starts */
@@ -154,6 +163,18 @@ final class AlcGraphNodes {
             return p != null && p.op instanceof Sig ? (Sig) p.op : null;
         }
 
+        /** are the signals and colours it uses all the same over the stroke? */
+        final boolean plain() {
+            boolean u = true;
+            for (Val v : vals) {
+                u &= v.uniform;
+            }
+            for (Plug p : plugs) {
+                u &= p.op instanceof Sig ? ((Sig) p.op).uniform : !(p.op instanceof Col) || ((Col) p.op).plain;
+            }
+            return u;
+        }
+
         /** a seed for chance in one line of this node */
         final long seed(long pathId) {
             return run.ink.seed * 31 + salt + pathId;
@@ -195,8 +216,8 @@ final class AlcGraphNodes {
             } else {
                 base = g.num(n, s.key);
             }
-            uniform = sig == null || sig.uniform || s.counts;
-            held = sig == null ? of(1) : Float.NaN;
+            uniform = sig != null ? sig.uniform || s.counts : col == null || col.plain;
+            held = op == null && s.colour == null && s.choices == null ? of(1) : Float.NaN;
         }
 
         void advance() {
@@ -216,7 +237,7 @@ final class AlcGraphNodes {
             // a count steps on a kick, or once it has stayed a whole step away for a moment
             float v = of(sig.at(run.mid)), whole = s.clamp(Math.round(v));
             away = Math.abs(v - held) >= 1 ? away + run.dt : 0;
-            if (whole != held && (Float.isNaN(held) || !sig.live() || run.kicked || away >= AlcGraphRun.SETTLE_MS)) {
+            if (whole != held && (Float.isNaN(held) || !sig.moves || run.kicked || away >= AlcGraphRun.SETTLE_MS)) {
                 held = whole;
                 away = 0;
                 stamp = run.change();
@@ -256,11 +277,6 @@ final class AlcGraphNodes {
             return col == null ? own : col.at(p);
         }
 
-        /** is its colour the same all over the stroke? */
-        boolean plain() {
-            return col == null || col.plain;
-        }
-
         /** a new slider place (a pin was moved) */
         void slide(float v) {
             base = v;
@@ -278,30 +294,6 @@ final class AlcGraphNodes {
 
         /** its value at a place */
         abstract float calc(At p);
-
-        /** the settings and sockets it needs are all the same over the stroke */
-        final boolean plain() {
-            boolean u = true;
-            for (Val v : settings.values()) {
-                u &= v.uniform;
-            }
-            for (Plug p : in.values()) {
-                u &= !(p.op instanceof Sig) || ((Sig) p.op).uniform;
-            }
-            return u;
-        }
-
-        /** does anything that reaches it move by itself? */
-        final boolean live() {
-            boolean l = live;
-            for (Plug p : in.values()) {
-                l |= p.op instanceof Sig && ((Sig) p.op).live();
-            }
-            for (Val v : settings.values()) {
-                l |= v.op instanceof Sig && ((Sig) v.op).live();
-            }
-            return l;
-        }
 
         @Override
         void advance() {
@@ -425,7 +417,7 @@ final class AlcGraphNodes {
             saved = g.num(n, "v");
             all = "all".equals(g.choice(n, "affects"));
             uniform = plain();
-            v.slide(run.pins.value(id, saved));
+            v.slide(v.s.clamp(run.pins.value(id, saved)));
         }
 
         @Override
@@ -446,12 +438,310 @@ final class AlcGraphNodes {
         }
     }
 
+    static final class Number extends Sig {
+
+        @Override
+        void begin(AlcGraph g, AlcGraph.Node n) {
+            uniform = plain();
+        }
+
+        @Override
+        float calc(At p) {
+            return set("v").at(p);
+        }
+    }
+
+    static final class Maths extends Sig {
+
+        private Sig a, b;
+
+        @Override
+        void begin(AlcGraph g, AlcGraph.Node n) {
+            a = signalIn("a");
+            b = signalIn("b");
+            uniform = plain();
+        }
+
+        @Override
+        float calc(At p) {
+            if (a == null || b == null) {
+                return a != null ? a.at(p) : b != null ? b.at(p) : 1;   // one alone goes straight through
+            }
+            float x = a.at(p), y = b.at(p);
+            switch (set("op").index(p)) {
+                case 1:
+                    return x + y;
+                case 2:
+                    return x - y;
+                case 3:
+                    return Math.max(x, y);
+                case 4:
+                    return Math.min(x, y);
+                default:
+                    return x * y;
+            }
+        }
+    }
+
+    /** Up at once, down slowly: one value for the stroke */
+    static final class Fall extends Sig {
+
+        private Sig a;
+        private float level;
+
+        @Override
+        void begin(AlcGraph g, AlcGraph.Node n) {
+            a = signalIn("a");
+            uniform = true;
+        }
+
+        @Override
+        void advance() {
+            level = AlcLab.envelope(level, a == null ? 1 : a.at(run.mid), run.dt, Math.round(set("ms").at(run.mid)));
+            super.advance();
+        }
+
+        @Override
+        float calc(At p) {
+            return level;
+        }
+    }
+
+    static final class ReadColour extends Sig {
+
+        private Col a;
+
+        @Override
+        void begin(AlcGraph g, AlcGraph.Node n) {
+            Plug p = in.get("a");
+            a = p != null && p.op instanceof Col ? (Col) p.op : null;
+            uniform = plain();
+        }
+
+        @Override
+        float calc(At p) {
+            if (a == null) {
+                return 1;
+            }
+            Color c = a.at(p);
+            int what = set("read").index(p);
+            return what == 0 ? (0.2126f * c.getRed() + 0.7152f * c.getGreen() + 0.0722f * c.getBlue()) / 255 : hsl(c)[what == 1 ? 1 : 0];
+        }
+    }
+
     // ---------------------------------------------------------------- colours
 
     abstract static class Col extends Op implements AlcGraphParts.Colour {
 
-        /** the same all over the stroke */
+        /** the same all over the stroke, and what it is now */
         boolean plain;
+        private Color held;
+        private long seen = -1;
+
+        /** its colour at a place */
+        abstract Color calc(At p);
+
+        @Override
+        void begin(AlcGraph g, AlcGraph.Node n) {
+            plain = plain();
+        }
+
+        @Override
+        void advance() {
+            super.advance();
+            if (plain) {
+                if (stamp > seen) {
+                    seen = stamp;
+                    Color c = calc(run.mid);
+                    if (!c.equals(held)) {
+                        held = c;
+                        own = seen = run.change();
+                    }
+                }
+                stamp = own;   // only a colour that turned out different is a change
+            }
+        }
+
+        public final Color at(At p) {
+            return plain ? held : calc(p);
+        }
+
+        /** a signal 0..1, rounded so a layer needs few pieces */
+        final float round(float f) {
+            int k = Math.max(2, run.ink.steps) - 1;
+            return Math.round(unit(f) * k) / (float) k;
+        }
+
+        final Color colourIn(At p) {
+            Plug a = in.get("a");
+            return a != null && a.op instanceof Col ? ((Col) a.op).at(p) : null;
+        }
+    }
+
+    /** hue 0..1 (round and round), strength and lightness 0..1 */
+    static Color hsl(float h, float s, float l) {
+        h = (h - (float) Math.floor(h)) * 6;
+        s = unit(s);
+        l = unit(l);
+        float c = (1 - Math.abs(2 * l - 1)) * s, x = c * (1 - Math.abs(h % 2 - 1)), m = l - c / 2;
+        float r = h < 1 || h >= 5 ? c : h < 2 || h >= 4 ? x : 0, g = h < 1 ? x : h < 3 ? c : h < 4 ? x : 0, b = h < 2 ? 0 : h < 3 ? x : h < 5 ? c : x;
+        return new Color(unit(r + m), unit(g + m), unit(b + m));
+    }
+
+    /** {hue, strength, lightness}, each 0..1 */
+    static float[] hsl(Color k) {
+        float r = k.getRed() / 255f, g = k.getGreen() / 255f, b = k.getBlue() / 255f;
+        float hi = Math.max(r, Math.max(g, b)), lo = Math.min(r, Math.min(g, b)), d = hi - lo, l = (hi + lo) / 2;
+        float h = d <= 0 ? 0 : hi == r ? (g - b) / d : hi == g ? 2 + (b - r) / d : 4 + (r - g) / d;
+        return new float[]{(h < 0 ? h + 6 : h) / 6, d <= 0 ? 0 : d / (1 - Math.abs(2 * l - 1)), l};
+    }
+
+    static final class Swatch extends Col {
+
+        @Override
+        Color calc(At p) {
+            return set("c").colour(p);
+        }
+    }
+
+    static final class Mine extends Col {
+
+        @Override
+        Color calc(At p) {
+            return set("which").index(p) == 0 ? run.ink.c1 : run.ink.c2;
+        }
+    }
+
+    static final class Palette extends Col {
+
+        private Sig a;
+
+        @Override
+        void begin(AlcGraph g, AlcGraph.Node n) {
+            a = signalIn("a");
+            plain = a != null && plain();
+        }
+
+        @Override
+        Color calc(At p) {
+            boolean strip = set("from").index(p) == 1 && !run.ink.strip.isEmpty();
+            int k = strip ? run.ink.strip.size() : 5;
+            float f = a == null ? AlcGraphParts.chance(seed(0), p.id) : unit(a.at(p));
+            int i = Math.min(k - 1, (int) (f * k));
+            return strip ? run.ink.strip.get(i) : set("c" + (i + 1)).colour(p);
+        }
+    }
+
+    static final class Alternate extends Col {
+
+        @Override
+        void begin(AlcGraph g, AlcGraph.Node n) {
+        }
+
+        @Override
+        Color calc(At p) {
+            return set(p.k / Math.max(1, Math.round(set("every").at(p))) % 2 == 0 ? "c1" : "c2").colour(p);
+        }
+    }
+
+    /** Colours by a Position: where along the line, if nothing says */
+    abstract static class Placed extends Col {
+
+        private Sig a;
+
+        @Override
+        void begin(AlcGraph g, AlcGraph.Node n) {
+            a = signalIn("a");
+            plain = a != null && plain();
+        }
+
+        final float place(At p) {
+            return round(a == null ? p.u : a.at(p));
+        }
+    }
+
+    static final class Gradient extends Placed {
+
+        @Override
+        Color calc(At p) {
+            float f = place(p) * 2;
+            return f <= 1 ? AlcLab.mix(set("c1").colour(p), set("c2").colour(p), f) : AlcLab.mix(set("c2").colour(p), set("c3").colour(p), f - 1);
+        }
+    }
+
+    static final class Spectrum extends Placed {
+
+        @Override
+        Color calc(At p) {
+            return hsl((set("start").at(p) + set("spread").at(p) * place(p)) / 360, set("strength").at(p) / 100, set("light").at(p) / 100);
+        }
+    }
+
+    static final class Mix extends Col {
+
+        @Override
+        Color calc(At p) {
+            return AlcLab.mix(set("c1").colour(p), set("c2").colour(p), set("m").at(p) / 100);
+        }
+    }
+
+    static final class Adjust extends Col {
+
+        @Override
+        Color calc(At p) {
+            Color c = colourIn(p);
+            if (c == null) {
+                c = Color.WHITE;
+            }
+            float h = set("hue").at(p), s = set("strength").at(p), l = set("light").at(p);
+            if (h == 0 && s == 100 && l == 100) {
+                return c;
+            }
+            float[] k = hsl(c);
+            return hsl(k[0] + h / 360, k[1] * s / 100, k[2] * l / 100);
+        }
+    }
+
+    /** Pin a colour: the swatch in Properties takes over from the colour coming in */
+    static final class ColourPin extends Col {
+
+        private Val c, v;
+        private float saved;
+        private Color swatch;
+        private boolean all;
+
+        @Override
+        void begin(AlcGraph g, AlcGraph.Node n) {
+            c = set("c");
+            v = set("v");
+            saved = g.num(n, "v");
+            swatch = g.colour(n, "c");
+            all = "all".equals(g.choice(n, "affects"));
+            plain = plain();
+            v.slide(v.s.clamp(run.pins.value(id, saved)));
+            c.own = run.pins.colour(id, swatch);
+        }
+
+        @Override
+        void advance() {
+            if (all && run.pinned) {
+                float to = v.s.clamp(run.pins.value(id, saved));
+                Color k = run.pins.colour(id, swatch);
+                if (to != v.base || !k.equals(c.own)) {
+                    v.slide(to);
+                    c.own = k;
+                    own = run.change();
+                }
+            }
+            super.advance();
+        }
+
+        @Override
+        Color calc(At p) {
+            Color a = colourIn(p), b = c.colour(p);
+            float f = a == null ? 1 : v.at(p);
+            return f <= 0 ? a : f >= 1 ? b : AlcLab.mix(a, b, f);
+        }
     }
 
     // ---------------------------------------------------------------- paths
@@ -516,6 +806,279 @@ final class AlcGraphNodes {
         @Override
         Path bend(Path a) {
             return moved(a, AlcLab.modifyPath(a.xs, a.ys, a.n, 0, new float[a.n], along(set("wave"), a), set("wavelength").at(mid), seed(a.id)));
+        }
+    }
+
+    static final class Smooth extends Bend {
+
+        @Override
+        Path bend(Path a) {
+            return moved(a, AlcLab.modifyPath(a.xs, a.ys, a.n, set("smooth").at(mid), new float[a.n], new float[a.n], 80, 0));
+        }
+    }
+
+    static final class Jitter extends Bend {
+
+        @Override
+        Path bend(Path a) {
+            return moved(a, AlcLab.modifyPath(a.xs, a.ys, a.n, 0, along(set("jitter"), a), new float[a.n], 80, seed(a.id)));
+        }
+    }
+
+    static final class Taper extends Bend {
+
+        @Override
+        Path bend(Path a) {
+            float[] thin = new float[a.n];
+            float t = set("taper").at(mid);
+            for (int i = 0; i < a.n; i++) {
+                thin[i] = AlcLab.taper(a.u[i], t) * (a.thin == null ? 1 : a.thin[i]);
+            }
+            return new Path(a.n, a.xs, a.ys, thin, a.ink, a.id);
+        }
+    }
+
+    static final class Grid extends Bend {
+
+        @Override
+        Path bend(Path a) {
+            float[] x = a.xs.clone(), y = a.ys.clone();
+            float grid = set("grid").at(mid);
+            AlcPathShape.snap(x, y, a.n, grid);
+            return moved(a, AlcPathShape.route(x, y, a.n, set("route").choice(mid), grid > 0 ? grid : 16 * run.ink.scale));
+        }
+    }
+
+    static final class Scrawl extends Bend {
+
+        @Override
+        Path bend(Path a) {
+            float[] x = a.xs.clone(), y = a.ys.clone();
+            AlcPathShape.scrawl(x, y, a.n, set("scrawl").at(mid), seed(a.id));
+            return moved(a, new float[][]{x, y});
+        }
+    }
+
+    /** Pushes the line sideways with the music */
+    abstract static class Push extends Bend {
+
+        abstract float[] off(Path a);
+
+        @Override
+        void begin(AlcGraph g, AlcGraph.Node n) {
+            live = music = true;
+        }
+
+        @Override
+        Path bend(Path a) {
+            float[] x = a.xs.clone(), y = a.ys.clone();
+            AlcPathShape.across(x, y, a.n, off(a));
+            return moved(a, new float[][]{x, y});
+        }
+    }
+
+    /** Scope (the waveform) and Comb (the spectrum): they move while there is sound */
+    static final class Sound extends Push {
+
+        private final boolean comb;
+        private float[] heard;
+
+        Sound(boolean comb) {
+            this.comb = comb;
+        }
+
+        @Override
+        void advance() {
+            float[] h = comb ? run.music.bands() : run.music.wave();
+            if (h != null || heard != null) {
+                own = run.change();
+            }
+            heard = h;
+            super.advance();
+        }
+
+        @Override
+        float[] off(Path a) {
+            float amp = set(comb ? "comb" : "scope").at(mid) * run.reaction / 100f;
+            return comb ? AlcPathShape.comb(a.xs, a.ys, a.n, heard, amp) : AlcPathShape.scope(a.n, heard, amp);
+        }
+    }
+
+    static final class Glitch extends Push {
+
+        private long kicks;
+
+        @Override
+        void advance() {
+            long k = run.music.hits("Kick random");
+            if (k != kicks) {
+                kicks = k;
+                own = run.change();
+            }
+            super.advance();
+        }
+
+        @Override
+        float[] off(Path a) {
+            return AlcPathShape.glitch(a.xs, a.ys, a.n, set("glitch").at(mid), set("slice").at(mid), seed(a.id), (int) kicks);
+        }
+    }
+
+    /** Gathers lines, up to the limits */
+    abstract static class Many extends Op {
+
+        final At mid = new At();
+        private final List<Path> out = new ArrayList<Path>();
+        private long total;
+
+        /** false: no room */
+        final boolean add(Path p) {
+            if (out.size() >= AlcGraphRun.MAX_PATHS || total + p.n > AlcGraphRun.MAX_POINTS * run.longest) {
+                trimmed = Math.max(1, out.size());
+                return false;
+            }
+            total += p.n;
+            out.add(p);
+            return true;
+        }
+
+        @Override
+        void make() {
+            out.clear();
+            total = 0;
+            fill(pathsIn());
+            paths = out.toArray(new Path[0]);
+        }
+
+        abstract void fill(Path[] from);
+    }
+
+    /** Mirror copies, Rows and Turn */
+    static final class Copies extends Many {
+
+        private final String kind;
+
+        Copies(String kind) {
+            this.kind = kind;
+        }
+
+        @Override
+        void fill(Path[] from) {
+            if (from.length == 0) {
+                return;
+            }
+            // the middle of everything that came in
+            float x0 = Float.MAX_VALUE, y0 = x0, x1 = -x0, y1 = -x0;
+            for (Path a : from) {
+                for (int i = 0; i < a.n; i++) {
+                    x0 = Math.min(x0, a.xs[i]);
+                    x1 = Math.max(x1, a.xs[i]);
+                    y0 = Math.min(y0, a.ys[i]);
+                    y1 = Math.max(y1, a.ys[i]);
+                }
+            }
+            from[from.length / 2].middle(mid);
+            String k = kind.equals("mirror") ? set("kind").choice(mid) : kind;
+            boolean row = kind.equals("row"), spin = kind.equals("spin");
+            float turn = spin ? set("turn").at(mid) * set("by").at(mid) : 0;
+            java.awt.geom.AffineTransform[] ts = new AlcCopies.Set(k, Math.round(set("copies").at(mid)), run.ink.cx, run.ink.cy, (x0 + x1) / 2.0, (y0 + y1) / 2.0, turn,
+                    row ? set("rowstep").at(mid) : 0, row ? set("rowangle").at(mid) : 0, row ? set("rowscale").at(mid) : 0).transforms();
+            float[] q = new float[2];
+            for (int c = 0; c < ts.length; c++) {
+                float big = (float) Math.sqrt(Math.abs(ts[c].getDeterminant()));
+                for (Path a : from) {
+                    if (ts[c].isIdentity()) {
+                        if (!add(a)) {
+                            return;
+                        }
+                        continue;
+                    }
+                    float[] x = new float[a.n], y = new float[a.n], thin = a.thin;
+                    for (int i = 0; i < a.n; i++) {
+                        q[0] = a.xs[i];
+                        q[1] = a.ys[i];
+                        ts[c].transform(q, 0, q, 0, 1);
+                        x[i] = q[0];
+                        y[i] = q[1];
+                    }
+                    if (Math.abs(big - 1) > 1e-4) {
+                        thin = new float[a.n];
+                        for (int i = 0; i < a.n; i++) {
+                            thin[i] = big * (a.thin == null ? 1 : a.thin[i]);
+                        }
+                    }
+                    if (!add(new Path(a.n, x, y, thin, a.ink, c == 0 ? a.id : AlcGraphParts.mix(a.id + salt, c)))) {
+                        return;
+                    }
+                }
+            }
+        }
+    }
+
+    static final class Slice extends Many {
+
+        @Override
+        void fill(Path[] from) {
+            for (Path a : from) {
+                if (a.n < 1) {
+                    continue;
+                }
+                a.middle(mid);
+                float len = Math.max(1, set("slice").at(mid)), gap = Math.max(0, set("gap").at(mid));
+                if (a.len <= len) {
+                    if (!add(a)) {
+                        return;
+                    }
+                    continue;
+                }
+                int k = 0;
+                for (float s = 0; s < a.len; s += len + gap) {
+                    if (!add(part(a, s, Math.min(a.len, s + len), AlcGraphParts.mix(a.id + salt, k++)))) {
+                        return;
+                    }
+                }
+            }
+        }
+
+        /** the stretch of a line from s0 to s1 px along it */
+        private static Path part(Path a, float s0, float s1, long id) {
+            float u0 = s0 / a.len, u1 = s1 / a.len;
+            int i = 0;
+            while (i < a.n - 1 && a.u[i] <= u0) {
+                i++;
+            }
+            int j = i;
+            while (j < a.n && a.u[j] < u1) {
+                j++;
+            }
+            int n = j - i + 2;
+            float[] x = new float[n], y = new float[n], thin = a.thin == null ? null : new float[n];
+            int[] ink = new int[n];
+            cut(a, u0, x, y, thin, ink, 0);
+            for (int k = i; k < j; k++) {
+                x[k - i + 1] = a.xs[k];
+                y[k - i + 1] = a.ys[k];
+                ink[k - i + 1] = a.ink[k];
+                if (thin != null) {
+                    thin[k - i + 1] = a.thin[k];
+                }
+            }
+            cut(a, u1, x, y, thin, ink, n - 1);
+            return new Path(n, x, y, thin, ink, id);
+        }
+
+        private static void cut(Path a, float u, float[] x, float[] y, float[] thin, int[] ink, int o) {
+            int i = 0;
+            while (i < a.n - 2 && a.u[i + 1] < u) {
+                i++;
+            }
+            float d = a.u[i + 1] - a.u[i], t = d > 0 ? Math.max(0, Math.min(1, (u - a.u[i]) / d)) : 0;
+            x[o] = a.xs[i] + (a.xs[i + 1] - a.xs[i]) * t;
+            y[o] = a.ys[i] + (a.ys[i + 1] - a.ys[i]) * t;
+            ink[o] = a.ink[t < 0.5f ? i : i + 1];
+            if (thin != null) {
+                thin[o] = a.thin[i] + (a.thin[i + 1] - a.thin[i]) * t;
+            }
         }
     }
 
@@ -672,7 +1235,235 @@ final class AlcGraphNodes {
         }
     }
 
+    /** Points in an area: rows across it, on a grid fixed to the canvas so areas side by side line up */
+    static final class InArea extends Op {
+
+        /** less inside than this is a line, not an area (px^2) */
+        private static final double LEAST = 400;
+
+        @Override
+        void make() {
+            int max = (int) (AlcGraphRun.MAX_MARKS * run.longest);
+            Gather g = new Gather();
+            At p = new At();
+            points = AlcGraphParts.NO_POINTS;
+            for (Path a : pathsIn()) {
+                java.awt.geom.Area region = AlcAreaFill.loop(a.xs, a.ys, a.n, LEAST);
+                if (region == null) {
+                    continue;
+                }
+                a.middle(p);
+                double th = Math.toRadians(set("angle").at(p));
+                float spacing = Math.max(1, set("spacing").at(p)), cos = (float) Math.cos(th), sin = (float) Math.sin(th);
+                float[] ext = AlcAreaFill.extent(region, Math.toDegrees(th));
+                float across = Math.max(1e-3f, ext[1] - ext[0]);
+                long seed = seed(a.id);
+                for (float[][] row : AlcAreaFill.rows(region, Math.toDegrees(th), spacing, 1e6f)) {
+                    int e = row[0].length - 1;
+                    float x0 = row[0][0], y0 = row[1][0], u0 = x0 * cos + y0 * sin, u1 = row[0][e] * cos + row[1][e] * sin, v = -x0 * sin + y0 * cos;
+                    long line = Math.round((v / spacing) - 0.5);
+                    float shift = Math.floorMod(line, 2L) * spacing / 2;
+                    for (long k = (long) Math.ceil((u0 - shift) / spacing); k * spacing + shift <= u1; k++) {
+                        if (g.n >= max) {
+                            trimmed = max;
+                            points = g.done();
+                            return;
+                        }
+                        float u = k * spacing + shift;
+                        p.x = u * cos - v * sin;
+                        p.y = u * sin + v * cos;
+                        p.angle = (float) th;
+                        p.u = (u - ext[0]) / across;
+                        p.id = AlcGraphParts.mix(AlcGraphParts.mix(seed, line), k);
+                        thrown(p, set("scatter").at(p), seed);
+                        g.add(p, 1);
+                    }
+                }
+            }
+            points = g.done();
+        }
+    }
+
+    /** move a place by up to r px, by chance */
+    private static void thrown(At p, float r, long seed) {
+        if (r != 0) {
+            p.x += AlcLab.hash(seed + 1, p.id) * r;
+            p.y += AlcLab.hash(seed + 2, p.id) * r;
+        }
+    }
+
+    static final class Scatter extends Op {
+
+        @Override
+        void make() {
+            Points a = pointsIn();
+            float[] x = new float[a.n], y = new float[a.n];
+            At p = new At();
+            for (int i = 0; i < a.n; i++) {
+                a.at(i, p);
+                thrown(p, set("scatter").at(p), seed(0));
+                x[i] = p.x;
+                y[i] = p.y;
+            }
+            points = new Points(a.n, x, y, a.angle, a.u, a.thin, a.ink, a.id);
+        }
+    }
+
     // ---------------------------------------------------------------- marks
+
+    static final class Lines extends Op {
+
+        @Override
+        void make() {
+            Path[] from = pathsIn();
+            List<Path> out = new ArrayList<Path>();
+            List<float[]> half = new ArrayList<float[]>();
+            Val width = set("width"), gap = set("gap");
+            At p = new At();
+            for (Path a : from) {
+                a.middle(p);
+                int c = Math.round(set("count").at(p));
+                float[] h = new float[a.n], g = new float[a.n];
+                for (int i = 0; i < a.n; i++) {
+                    a.at(i, p);
+                    float thin = a.thin == null ? 1 : a.thin[i];
+                    h[i] = width.at(p) / 2 * thin;
+                    g[i] = gap.at(p) * thin;
+                }
+                for (int k = 0; k < c; k++) {
+                    if (out.size() >= AlcGraphRun.MAX_PATHS) {
+                        trimmed = out.size();
+                        break;
+                    }
+                    float[] x = a.xs.clone(), y = a.ys.clone(), off = new float[a.n];
+                    for (int i = 0; i < a.n; i++) {
+                        off[i] = g[i] * (k - (c - 1) / 2f);
+                    }
+                    AlcPathShape.across(x, y, a.n, off);
+                    out.add(new Path(a.n, x, y, null, a.ink, AlcGraphParts.mix(a.id + salt, k)));
+                    half.add(h);
+                }
+            }
+            marks = new Bands(out.toArray(new Path[0]), half.toArray(new float[0][]), null, null, null);
+        }
+    }
+
+    /** Shape: what each line goes round, filled, outlined or both */
+    static final class Closed extends Op {
+
+        @Override
+        void make() {
+            List<Path> fill = new ArrayList<Path>(), edge = new ArrayList<Path>();
+            List<float[]> half = new ArrayList<float[]>();
+            At p = new At();
+            for (Path a : pathsIn()) {
+                if (a.n < 3) {
+                    continue;
+                }
+                a.middle(p);
+                int style = set("style").index(p);
+                if (style != 1) {
+                    fill.add(a);
+                }
+                if (style != 0) {
+                    float[] x = Arrays.copyOf(a.xs, a.n + 1), y = Arrays.copyOf(a.ys, a.n + 1), h = new float[a.n + 1];
+                    int[] ink = Arrays.copyOf(a.ink, a.n + 1);
+                    x[a.n] = a.xs[0];
+                    y[a.n] = a.ys[0];
+                    ink[a.n] = a.ink[0];
+                    for (int i = 0; i < a.n; i++) {
+                        a.at(i, p);
+                        h[i] = set("width").at(p) / 2 * (a.thin == null ? 1 : a.thin[i]);
+                    }
+                    h[a.n] = h[0];
+                    edge.add(new Path(a.n + 1, x, y, null, ink, a.id));
+                    half.add(h);
+                }
+            }
+            marks = new Filled(fill, new Bands(edge.toArray(new Path[0]), half.toArray(new float[0][]), null, null, null));
+        }
+    }
+
+    /** Lines closed and filled, then their outlines */
+    static final class Filled extends Marks {
+
+        private final List<Path> fill;
+        private final Marks edge;
+
+        Filled(List<Path> fill, Marks edge) {
+            this.fill = fill;
+            this.edge = edge;
+        }
+
+        @Override
+        int count() {
+            return fill.size() + edge.count();
+        }
+
+        @Override
+        void at(int i, At p) {
+            if (i < fill.size()) {
+                fill.get(i).middle(p);
+            } else {
+                edge.at(i - fill.size(), p);
+            }
+        }
+
+        @Override
+        int draw(int i, GeneralPath out) {
+            if (i >= fill.size()) {
+                return edge.draw(i - fill.size(), out);
+            }
+            Path a = fill.get(i);
+            out.moveTo(a.xs[0], a.ys[0]);
+            for (int k = 1; k < a.n; k++) {
+                out.lineTo(a.xs[k], a.ys[k]);
+            }
+            out.closePath();
+            return a.n + 1;
+        }
+
+        @Override
+        Marks cut(int steps) {
+            return new Filled(fill, edge.cut(steps));
+        }
+    }
+
+    static final class Dots extends Op {
+
+        @Override
+        void make() {
+            final Points q = pointsIn();
+            final Val size = set("size"), stretch = set("stretch"), rough = set("rough");
+            final long seed = seed(0);
+            marks = new Marks() {
+
+                private final At p = new At();
+
+                @Override
+                int count() {
+                    return q.n;
+                }
+
+                @Override
+                void at(int i, At into) {
+                    q.at(i, into);
+                }
+
+                @Override
+                int draw(int i, GeneralPath out) {
+                    q.at(i, p);
+                    float s = size.at(p) * (q.thin == null ? 1 : q.thin[i]), l = stretch.at(p), r = rough.at(p);
+                    if (l == 1 && !(r > 0)) {
+                        AlcLab.dot(out, p.x, p.y, s / 2);
+                    } else {
+                        AlcLab.mark(out, AlcLab.circleUnit(), p.x, p.y, s, l, p.angle, r, seed + p.id);
+                    }
+                    return 6;
+                }
+            };
+        }
+    }
 
     static final class Ribbon extends Op {
 
@@ -812,10 +1603,16 @@ final class AlcGraphNodes {
 
     static final class Layer extends Op {
 
+        /** the marks its one shape was made of (null: more than one shape) */
+        private Marks shown;
+
         @Override
         void make() {
             Plug a = in.get("a"), c = in.get("c");
             Marks m = a == null ? null : a.op.marks;
+            Marks was = shown;
+            GeneralPath kept = pieces.size() == 1 ? pieces.get(0).path : null;
+            shown = null;
             pieces = new ArrayList<AlcGraphRun.Piece>();
             if (m == null) {
                 return;
@@ -824,9 +1621,11 @@ final class AlcGraphNodes {
             Sig sig = c != null && c.op instanceof Sig ? (Sig) c.op : null;
             Val c1 = set("c1"), c2 = set("c2"), opacity = set("opacity");
             int steps = Math.max(2, run.ink.steps);
-            boolean plain = opacity.uniform && (col != null ? col.plain : sig != null ? sig.uniform && c1.plain() && c2.plain() : c1.plain());
+            boolean plain = opacity.uniform && (col != null ? col.plain : sig != null ? sig.uniform && c1.uniform && c2.uniform : c1.uniform);
             if (!plain) {
                 m = m.cut(steps);
+            } else {
+                shown = m;
             }
             int n = m.count(), last = -1;
             At p = new At();
@@ -835,6 +1634,7 @@ final class AlcGraphNodes {
                 int slot = last;
                 if (slot < 0 || !plain) {
                     m.at(i, p);
+                    p.k = i;
                     Color k;
                     if (col != null) {
                         k = col.at(p);
@@ -844,6 +1644,10 @@ final class AlcGraphNodes {
                         k = c1.colour(p);
                     }
                     slot = slot(keys, k, Math.round(opacity.at(p)), last);
+                    if (plain && was == m && kept != null) {
+                        pieces.get(slot).path = kept;   // the same shape in another colour
+                        break;
+                    }
                 }
                 long more = m.draw(i, pieces.get(slot).path);
                 drawn += more;
@@ -906,6 +1710,47 @@ final class AlcGraphNodes {
         put("curve", Curve.class);
         put(AlcNodes.PIN, Pin.class);
         put(AlcNodes.PEN, Pen.class);
+        put("number", Number.class);
+        put("math", Maths.class);
+        put("fall", Fall.class);
+        put("readcolour", ReadColour.class);
+        put("colour", Swatch.class);
+        put("mine", Mine.class);
+        put("palette", Palette.class);
+        put("alternate", Alternate.class);
+        put("gradient", Gradient.class);
+        put("spectrum", Spectrum.class);
+        put("mix", Mix.class);
+        put("adjust", Adjust.class);
+        put(AlcNodes.CPIN, ColourPin.class);
+        put("smooth", Smooth.class);
+        put("jitter", Jitter.class);
+        put("taper", Taper.class);
+        put("grid", Grid.class);
+        put("scrawl", Scrawl.class);
+        put("glitch", Glitch.class);
+        put("slice", Slice.class);
+        put("area", InArea.class);
+        put("scatter", Scatter.class);
+        put("lines", Lines.class);
+        put("dots", Dots.class);
+        put("shape", Closed.class);
+        for (final String[] k : new String[][]{{"mirror", "mirror"}, {"rows", "row"}, {"turn", "spin"}}) {
+            MAKERS.put(k[0], new Maker() {
+
+                public Op make() {
+                    return new Copies(k[1]);
+                }
+            });
+        }
+        for (final String k : new String[]{"scope", "comb"}) {
+            MAKERS.put(k, new Maker() {
+
+                public Op make() {
+                    return new Sound(k.equals("comb"));
+                }
+            });
+        }
         put("wave", Wave.class);
         put("grow", Grow.class);
         put("along", Along.class);
