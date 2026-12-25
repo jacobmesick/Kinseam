@@ -203,6 +203,7 @@ class AlcNodePreview {
                 if (o.paths.length == 0) {   // (Grow makes both: its branches show it best)
                     marks(g, o.marks, o instanceof AlcGraphLife.Repeat ? ((AlcGraphLife.Repeat) o).copies() : null);
                 }
+                extra(g, o.marks, o instanceof AlcGraphLife.Repeat ? ((AlcGraphLife.Repeat) o).copies() : null);
             }
         } finally {
             g.dispose();
@@ -272,6 +273,23 @@ class AlcNodePreview {
                 g.setColor(new Color(c.getRed(), c.getGreen(), c.getBlue(), Math.max(0, Math.min(255, m.part(j).alpha))));
                 g.fill(d);
             }
+        }
+    }
+
+    /** a sparkle, a glow, the heavier lines of a map */
+    private static void extra(Graphics2D g, AlcGraphParts.Marks m, AlcCopies.Set copies) {
+        AlcGraphParts.Extra x = m == null ? null : m.extra();
+        if (x == null) {
+            return;
+        }
+        Color c = AlcLab.mix(AlcNodeSkin.MARKS, Color.WHITE, x.white);
+        g.setColor(new Color(c.getRed(), c.getGreen(), c.getBlue(), Math.max(0, Math.min(255, Math.round(255 * x.alpha)))));
+        java.awt.Shape d = copies == null ? x.path : AlcCopies.apply(x.path, copies);
+        if (Float.isNaN(x.width)) {
+            g.fill(d);
+        } else {
+            g.setStroke(new BasicStroke(x.width));
+            g.draw(d);
         }
     }
 

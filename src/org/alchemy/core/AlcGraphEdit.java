@@ -266,6 +266,11 @@ final class AlcGraphEdit {
 
     /** Slot a node into a wire */
     AlcGraph.Node addOnWire(String type, int wire, float x, float y) {
+        return addOnWire(type, wire, x, y, 0, 0);
+    }
+
+    /** ...and make room for it: every node from this x on moves right by so much */
+    AlcGraph.Node addOnWire(String type, int wire, float x, float y, float from, float by) {
         AlcGraph.Wire w = g.wires.get(wire);
         String t = onWire(type, w);
         if (t == null) {
@@ -277,6 +282,9 @@ final class AlcGraphEdit {
         }
         AlcNodes.Type k = AlcNodes.get(t);
         begin();
+        for (AlcGraph.Node o : g.nodes) {
+            o.x += by > 0 && o.x >= from ? by : 0;
+        }
         AlcGraph.Node n = make(t, x, y);
         g.wires.set(wire, new AlcGraph.Wire(w.from, w.out, n.id, k.in.get(0).id));
         g.wires.add(wire + 1, new AlcGraph.Wire(n.id, k.out.get(0).id, w.to, w.in));

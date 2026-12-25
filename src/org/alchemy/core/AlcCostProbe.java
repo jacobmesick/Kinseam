@@ -627,7 +627,15 @@ final class AlcCostProbe {
 
                 public void done(Result res) {
                     got.put(key, res);
-                    if (got.size() == wanted.size()) {
+                    if (got.size() == wanted.size() && r.graph != null && got.get("all").measured) {
+                        final Result all = got.get("all");
+                        AlcGraphCost.weigh(r.graph, r.pinsNow(), all.units * AlcCost.msPerUnit(), 4, new AlcGraphCost.Weighed() {
+
+                            public void done(AlcGraphCost.Cost c) {
+                                done.done(combineNodes(r, all, c));
+                            }
+                        });
+                    } else if (got.size() == wanted.size()) {
                         done.done(combine(r, got, layers));
                     }
                 }
@@ -636,14 +644,13 @@ final class AlcCostProbe {
     }
 
     /** A brush made of nodes: the dearest nodes, and what keeps it moving */
-    private static Result combineNodes(AlcRecipe r, Result all) {
+    private static Result combineNodes(AlcRecipe r, Result all, AlcGraphCost.Cost c) {
         List<Part> blend = new ArrayList<Part>();
         for (Part p : all.causes) {
             if (p.share >= 1 && all.leavesCard) {
                 blend.add(p);
             }
         }
-        AlcGraphCost.Cost c = AlcGraphCost.measure(r.graph, r.pinsNow(), all.units * AlcCost.msPerUnit());
         all.causes.clear();
         if (!blend.isEmpty()) {
             all.causes.add(blend.get(0));
@@ -664,7 +671,7 @@ final class AlcCostProbe {
             return all;
         }
         if (r.graph != null) {
-            return combineNodes(r, all);
+            return combineNodes(r, all, AlcGraphCost.measure(r.graph, r.pinsNow(), all.units * AlcCost.msPerUnit()));
         }
         List<Part> moving = new ArrayList<Part>();
         for (Part p : all.causes) {

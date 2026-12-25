@@ -1574,8 +1574,54 @@ final class AlcNodeCanvas extends JComponent {
         int w = wireNear(p, type, 18);
         over(null, p);
         float x = (float) wx(p.x) - AlcNodeBox.WIDTH / 2, y = (float) wy(p.y);
-        y = put(null, x, AlcNodeBox.WIDTH, w >= 0 ? y - 40 : y - 12);
-        return added(w >= 0 ? edit.addOnWire(type, w, x, y) : edit.add(type, x, y));
+        if (w >= 0) {
+            return added(onWire(type, w, x, y - 40));
+        }
+        return added(edit.add(type, x, put(null, x, AlcNodeBox.WIDTH, y - 12)));
+    }
+
+    /** the space left on both sides of a node that made room for itself */
+    private static final int GAP = 34;
+
+    /** Slot a node into a wire near here. Where it would cover others, it goes just after the one the wire comes from, and those that come after move along */
+    private AlcGraph.Node onWire(String type, int wire, float x, float y) {
+        AlcGraph.Wire w = g().wires.get(wire);
+        String t = edit.onWire(type, w);
+        AlcNodeBox a = box(w.from), b = box(w.to), n = t == null ? null : new AlcNodeBox(g(), new AlcGraph.Node("new", t, 0, 0));
+        if (n == null || a == null || b == null || covered(x, y, n, a).isEmpty() && !meets(a, x, y, n, 0)) {
+            return edit.addOnWire(type, wire, x, put(null, x, AlcNodeBox.WIDTH, y));
+        } else if (b.n.x <= a.n.x) {   // it goes back: no place in between
+            float[] at = free(t, x, y);
+            return edit.addOnWire(type, wire, at[0], at[1]);
+        }
+        double least = a.n.x + a.w + GAP, to = b.n.x - GAP - n.w >= least ? Math.max(least, Math.min(b.n.x - GAP - n.w, x)) : least, from = Double.MAX_VALUE;
+        List<AlcNodeBox> l = covered(to, y, n, a);
+        for (int i = 0; i < l.size(); i++) {
+            if (l.get(i).n.x <= a.n.x) {   // one above or below where the wire comes from, but wider
+                to = l.get(i).n.x + l.get(i).w + GAP;
+                l = covered(to, y, n, a);
+                i = -1;
+            }
+        }
+        for (AlcNodeBox c : l) {
+            from = Math.min(from, c.n.x);
+        }
+        return edit.addOnWire(type, wire, (float) to, y, (float) from, l.isEmpty() ? 0 : (float) Math.ceil(to + n.w + GAP - from));
+    }
+
+    private static boolean meets(AlcNodeBox b, double x, double y, AlcNodeBox n, int gap) {
+        return x < b.n.x + b.w + gap && b.n.x < x + n.w + gap && y < b.y + b.h + 10 && b.top() < y + n.h + 10;
+    }
+
+    /** those a new node would cover, but for this one */
+    private List<AlcNodeBox> covered(double x, double y, AlcNodeBox n, AlcNodeBox but) {
+        List<AlcNodeBox> l = new ArrayList<AlcNodeBox>();
+        for (AlcNodeBox b : boxes()) {
+            if (b != but && meets(b, x, y, n, 10)) {
+                l.add(b);
+            }
+        }
+        return l;
     }
 
     /** In the middle, clear of the others */
