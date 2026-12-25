@@ -338,7 +338,8 @@ public class PreviewCanvasCheck {
     static void pictures(String to) throws Exception {
         for (String name : AlcGraphBrushes.BUILT_IN.keySet()) {
             NodeCanvasCheck.Desk d = new NodeCanvasCheck.Desk(AlcGraphBrushes.BUILT_IN.get(name));
-            d.c.setSize(1500, 950);
+            d.c.setSize(1500, 720);
+            d.c.doLayout();
             d.e.previews(true);
             d.c.fit();
             AlcNodeStroke s = new AlcNodeStroke();

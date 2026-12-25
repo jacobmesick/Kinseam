@@ -90,14 +90,19 @@ def main():
         s = json.loads(kmcp.text('kinseam_status')); print(s['canvas'], s['music'], flush=True)
         print('saved:', kmcp.text('brush_lab', action='save', text=LIST)[:80])
         kmcp.text('clear_canvas'); print('empty                  ', perf(3), flush=True)
+        import re
+        for n in ('Night Vine', 'Ladybugs'):   # each with every preview open, under a name of its own
+            t = re.sub(r'^.*?(nodebrush = 1)', r'\1', kmcp.text('brush_lab', action='get', name=n), flags=re.S)
+            t = re.sub(r'name = .*', 'name = ' + n + ' seen', t, count=1)
+            print('saved:', kmcp.text('brush_lab', action='save', text=re.sub(r'(?m)^node (\S+) .*$', r'\g<0>\nset \1.preview = on', t))[:80])
         for n in ('Night Vine', 'Ladybugs'):
             kmcp.text('brush_lab', action='use', name=n)
             strokes(40); print('%-23s' % n, perf(6), flush=True)
-            if n == 'Ladybugs':
-                for f in (1, 2): pass
-                kmcp.text('brush_lab', action='open'); time.sleep(4)
-                print('  with the Lab open    ', perf(8), flush=True)
-                w = json.loads(kmcp.text('brush_lab', action='where')); print('  Lab parts:', len(w.get('sockets', {})), 'sockets')
+            kmcp.text('brush_lab', action='open'); time.sleep(4)
+            print('  with the Lab open    ', perf(8), flush=True)
+            kmcp.text('brush_lab', action='use', name=n + ' seen'); time.sleep(4)
+            print('  every preview open   ', perf(8), flush=True)
+            w = json.loads(kmcp.text('brush_lab', action='where')); print('  Lab parts:', len(w.get('sockets', {})), 'sockets,', len(w.get('previews', {})), 'previews')
         import random
         rnd = random.Random(1); svg = ''
         for i in range(60):

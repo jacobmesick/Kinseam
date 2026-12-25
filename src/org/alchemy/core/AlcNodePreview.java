@@ -35,12 +35,14 @@ class AlcNodePreview {
 
     /** the widest a picture is made, in pixels; how many levels of a signal it keeps: 4 seconds */
     static final int WIDEST = 640, PAST = 60;
+    private static final double STEP_MS = 4000.0 / PAST;
     private static final int SAMPLES = 120, STRIPS = 32;
 
     final String id;
     private final float[] past = new float[PAST];
     private int pasts;
     private boolean moved;
+    private long ticked;
     private BufferedImage image;
     private String words = "";
     // what the picture was drawn from
@@ -100,11 +102,16 @@ class AlcNodePreview {
             same = past[i] == v;
         }
         moved |= !same;
-        if (pasts == PAST) {
-            System.arraycopy(past, 1, past, 0, PAST - 1);
-            pasts--;
+        // ticks are fewer while drawing is slow: each stands for the time it took
+        int steps = pasts == 0 ? 1 : (int) Math.max(1, Math.min(PAST, Math.round((now - ticked) / STEP_MS)));
+        ticked = now;
+        for (int i = 0; i < steps; i++) {
+            if (pasts == PAST) {
+                System.arraycopy(past, 1, past, 0, PAST - 1);
+                pasts--;
+            }
+            past[pasts++] = v;
         }
-        past[pasts++] = v;
     }
 
     private static float number(float v) {

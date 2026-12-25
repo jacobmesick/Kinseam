@@ -1,8 +1,9 @@
 #!/bin/bash
 # Node brushes in the running program, with the real mouse: New... > Nodes, nodes dragged in from
 # the browser, wires drawn, a wire that isn't allowed refused with its reason, Save, drawing with it,
-# an SVG chosen for a node, a pin moving a finished stroke (again with Stage Lock on), Undo and Redo, SVG as paths, and
+# an SVG chosen for a node, previews opened from the menu and with P, a pin moving a finished stroke (again with Stage Lock on), Undo and Redo, SVG as paths, and
 # the saved brush still there after a restart.
+# PARTS=previews runs only that part, without the restart.
 #   KINSEAM_DIR=<run folder> JAVA=<java 22+> PY=<python> DISPLAY=:99 tools/tests/nodes.sh
 set -u
 cp dist/Kinseam.jar "$KINSEAM_DIR/"
@@ -163,6 +164,35 @@ if os.environ['PART'] == 'make':
     need('svg s name = flag.svg' in t and t.count('\nsvg s #') == 2, 'the brush carries its drawing')
     os.remove(F + '/flag.svg'); os.rmdir(F)
     need(any(x.startswith('My Brush') for x in json.loads(kmcp.text('list_brushes'))['brushes']), 'it is in the brush list')
+elif os.environ['PART'] == 'previews':
+    # ---- previews: from the menu and with P, live, on the test stroke, never on the canvas
+    text = re.sub(r'^.*?(nodebrush = 1)', r'\1', kmcp.text('brush_lab', action='get', name='Night Vine'), flags=re.S)
+    kmcp.text('brush_lab', action='save', name='Seen', text=re.sub(r'name = .*', 'name = Seen', text, count=1))
+    kmcp.text('brush_lab', action='use', name='Seen'); clear(); draw(0.5); plain = strokes(); time.sleep(1)
+    kmcp.text('brush_lab', action='open'); time.sleep(1.5)
+    def shot(r): return np.asarray(screen().crop((r[0] + 3, r[1] + 3, r[0] + r[2] - 3, r[1] + r[3] - 3))).astype(int)
+    def differ(a, b): return a.shape == b.shape and int((np.abs(a - b).sum(axis=2) > 60).sum())
+    w = where(); need(w['previews'] == {}, 'no preview is open at first')
+    x, y = w['sockets']['ki.o']; robot('rclick', x - 25, y); robot('click', x - 5, y + 14); time.sleep(0.8)   # the first in the menu
+    w = where(); need(list(w['previews']) == ['ki'], 'Show preview in the menu opens it: %s' % w['previews'])
+    if 'ki' in w['previews']:
+        r = w['previews']['ki']; a = shot(r); time.sleep(0.8); b = shot(r)
+        need(differ(a, b) > 40, 'the kick runs through it (%s px changed)' % differ(a, b))
+    x, y = w['sockets']['out.1'] if 'out.1' in w['sockets'] else w['sockets']['brush.1']; robot('click', x + 30, y)
+    robot('key', x + 30, y, 80); time.sleep(1)
+    w = where(); end = [k for k in w['previews'] if k != 'ki']
+    need(len(end) == 1, 'P opens the selected one: %s' % sorted(w['previews']))
+    if end:
+        r = w['previews'][end[0]]; a = shot(r); t = w['stroke']
+        robot(t[0] + 30, t[1] + 20, t[0] + t[2] - 30, t[1] + 24); time.sleep(1.2); b = shot(r)
+        low = lambda p: int((np.abs(p[len(p) * 3 // 4:] - p[-1][0]).sum(axis=2) > 60).sum())
+        need(low(a) > 20 and low(b) == 0 and differ(a, b) > 100, 'it follows a stroke drawn along the top of the test stroke: %d px in its lowest quarter, then %d' % (low(a), low(b)))
+    before = kmcp.text('brush_lab', action='get', name='Seen')
+    if os.environ.get('SHOT'): screen().save(os.environ['SHOT'] + '.previews.png')
+    click('Save'); time.sleep(1.5)
+    t = kmcp.text('brush_lab', action='get', name='Seen')
+    need('preview' not in before and t.count('.preview = on') == 2, 'Save keeps which are open')
+    need(strokes() == plain, 'the canvas has what it had: %d shapes' % strokes())
 else:
     # ---- after a restart
     need('- My Brush (nodes)' in kmcp.text('brush_lab', action='list'), 'the brush is still there after a restart')
@@ -189,16 +219,20 @@ else:
     need('<path' in s and '<image' not in s and re.search('#ff20c0|255, ?32, ?192', s, re.I) and re.search('#20c0ff|32, ?192, ?255', s, re.I), 'and in the SVG Kinseam saves, as paths')
     if s: os.remove(svg)
     need(kmcp.text('brush_lab', action='nodes').count('\n') > 60, 'Claude can read what the nodes are')
+    kmcp.text('brush_lab', action='use', name='Seen'); kmcp.text('brush_lab', action='open'); time.sleep(2)
+    need(len(where()['previews']) == 2, 'the same previews are open after a restart: %s' % sorted(where()['previews']))
+    clear(); draw(0.5); a = strokes(); kmcp.text('brush_lab', action='use', name='Night Vine'); clear(); draw(0.5)
+    need(a == strokes() > 0, 'and the brush draws what it draws without them: %d and %d shapes' % (a, strokes()))
     kmcp.text('clear_canvas')
 sys.exit(1 if fails else 0)
 PYEOF
 }
 rc=0
 start nodes-run.log
-part make || rc=1
-start nodes-run2.log
-part again || rc=1
+for p in ${PARTS:-make previews}; do part $p || rc=1; done
+[ -n "${PARTS:-}" ] || start nodes-run2.log
+[ -n "${PARTS:-}" ] || part again || rc=1
 pkill -f -- "-Dkinseam.nodesRun=true"
-if grep -a "Exception" "$KINSEAM_DIR/nodes-run.log" "$KINSEAM_DIR/nodes-run2.log"; then echo "FAIL errors in the log"; rc=1; fi
+if grep -a "Exception" "$KINSEAM_DIR/nodes-run.log" $([ -n "${PARTS:-}" ] || echo "$KINSEAM_DIR/nodes-run2.log"); then echo "FAIL errors in the log"; rc=1; fi
 [ $rc = 0 ] && echo "NODES TESTS OK" || echo "NODES TESTS FAILED"
 exit $rc

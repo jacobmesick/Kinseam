@@ -168,6 +168,23 @@ public class PreviewCheck {
         need(!ki.stale(r, VIEW, CANVAS, 320, 200), "a level that stays the same isn't drawn again");
     }
 
+    static void slowly() {
+        GraphRunCheck.Fake m = new GraphRunCheck.Fake();
+        AlcGraphRun r = run("node ki src-kick 0 0\n", GraphRunCheck.ink(90, 7), "ki");
+        AlcNodePreview ki = new AlcNodePreview("ki");
+        double[] peak = new double[7];
+        for (int s = 0; s < 7; s++) {   // drawing is slow: a tick a second
+            m.set("Kick", s == 1 ? 1 : 0);
+            GraphRunCheck.frame(r, m, 100);
+            ki.tick(r, 5000 + s * 1000);
+            BufferedImage p = ki.picture(r, VIEW, CANVAS, 320, 200, 0);
+            for (double x = 0.03; x < 0.98; x += 0.004) {
+                peak[s] = Math.max(peak[s], top(p, x, AlcNodeSkin.SIGNAL));
+            }
+        }
+        need(peak[1] > 0.7 && peak[3] > 0.7 && peak[6] < 0.3, "4 seconds are 4 seconds when it is drawn once a second: " + peak[1] + " " + peak[3] + " " + peak[6]);
+    }
+
     static void also() {
         AlcGraphParts.Ink k = GraphRunCheck.ink(90, 7);
         GraphRunCheck.Fake m = new GraphRunCheck.Fake();
@@ -371,6 +388,7 @@ public class PreviewCheck {
     public static void main(String[] a) {
         kinds();
         signals();
+        slowly();
         also();
         again();
         wrong();

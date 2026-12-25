@@ -360,6 +360,10 @@ final class AlcNodeView extends JPanel {
             pictures.put(id, at);
         }
         m.put("previews", pictures);
+        List<Object> t = AlcBrushLabWindow.onScreen(stroke, new Point());
+        t.add(stroke.getWidth());
+        t.add(stroke.getHeight());
+        m.put("stroke", t);
         m.put("sockets", s);
         m.put("browser", l);
         m.put("search", AlcBrushLabWindow.onScreen(browser.seek, new Point(20, 8)));
