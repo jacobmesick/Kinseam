@@ -118,6 +118,8 @@ public final class AlcGraphParts {
         final float[] xs, ys, angle, u, thin;
         final int[] ink;
         final long[] id;
+        /** placed one after another along lines, each line from its start */
+        boolean rows;
 
         Points(int n, float[] xs, float[] ys, float[] angle, float[] u, float[] thin, int[] ink, long[] id) {
             this.n = n;

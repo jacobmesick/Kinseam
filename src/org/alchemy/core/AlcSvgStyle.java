@@ -18,9 +18,9 @@ import org.w3c.dom.Element;
 final class AlcSvgStyle {
 
     /** what a shape takes from the group it is in */
-    private static final String[] INHERITED = {"fill", "stroke", "color", "stroke-width", "stroke-linecap", "stroke-linejoin", "stroke-miterlimit",
+    private static final String[] INHERITED = {"fill", "stroke", "color", "stroke-width", "stroke-linecap", "stroke-linejoin", "stroke-miterlimit", "stroke-dasharray",
         "fill-rule", "fill-opacity", "stroke-opacity", "visibility"};
-    private static final String[] OWN = {"opacity", "display", "clip-path", "mask"};
+    private static final String[] OWN = {"opacity", "display", "clip-path", "mask", "filter"};
 
     private static final Map<String, Color> NAMES = new HashMap<String, Color>();
 

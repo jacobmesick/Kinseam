@@ -918,7 +918,7 @@ Working with them:
   a Palette or a Gradient can give each drawing its own.
 - **Angle** turns it with your line (its right side leads) or keeps it **Upright**. **Size** and
   **Turn** take signals like any other setting: try Kick into Size, or Random into Turn.
-- Outlines are drawn as shapes. Text, pictures, filters and masks are left out, and Kinseam says so:
+- Outlines are drawn as shapes. Text, pictures, dashes, filters and masks are left out, and Kinseam says so:
   turn text into outlines before you save the file (*Convert to curves* or *Object to Path*).
 - A drawing can have up to 600 shapes and 20,000 points, in a file up to 2 MB. More than 64 colours
   are joined to the nearest. The simpler the drawing, the more of them a stroke can hold.

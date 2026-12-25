@@ -131,6 +131,8 @@ public class SvgCheck {
         need(in(BOX + "display='none'/><g style='display:none'>" + BOX + "/></g>" + BOX + "visibility='hidden'/>" + BOX + "fill='#fff'/>").items.size() == 1
                 && in(BOX + "visibility='hidden'/>" + BOX + "/>").left.isEmpty(), "hidden shapes are left out without a word");
         d = in("<text>hi</text><image href='a.png'/><use href='#a'/>" + BOX + "clip-path='url(#c)'/><defs>" + BOX + "/></defs>");
+        need(in(BOX + "stroke='red' stroke-dasharray='4 2'/>").left.toString().equals("[dashes]") && in(BOX + "stroke-dasharray='4 2'/>").left.isEmpty()
+                && in(BOX + "stroke='red' stroke-dasharray='none' filter='none'/>").left.isEmpty() && in(BOX + "style='filter:url(#f)'/>").left.toString().equals("[filters]"), "dashes and filters are named too");
         need(d.items.size() == 1 && d.left.toString().equals("[text, pictures, linked shapes, clipping]"), "what is left out is named " + d.left);
         d = in("<rect width='100%' height='50%' fill='#f00'/>");
         need(near(d.items.get(0).path.getBounds2D(), 0, 0, 200, 50), "sizes in percent");

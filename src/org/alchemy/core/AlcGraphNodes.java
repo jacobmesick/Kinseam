@@ -1219,6 +1219,7 @@ final class AlcGraphNodes {
                     if (g.n >= max) {
                         trimmed = max;
                         points = g.done();
+                        points.rows = true;
                         return;
                     }
                     float f = a.len > 0 ? Math.min(1, s / a.len) : 0;
@@ -1238,6 +1239,7 @@ final class AlcGraphNodes {
                 }
             }
             points = g.done();
+            points.rows = true;
         }
     }
 
@@ -1312,6 +1314,7 @@ final class AlcGraphNodes {
                 y[i] = p.y;
             }
             points = new Points(a.n, x, y, a.angle, a.u, a.thin, a.ink, a.id);
+            points.rows = a.rows;
         }
     }
 
@@ -1634,9 +1637,9 @@ final class AlcGraphNodes {
             final boolean own = set("colours").index(run.mid) == 0;
             final byte[] sets = new byte[n];
             if (own && d.parts.size() * 3 <= AlcGraphRun.SLOTS) {
-                for (int i = 1, k = 0; i < n; i++) {
-                    k = q.u[i] <= q.u[i - 1] ? 0 : k + 1;   // each line starts again, so a growing copy doesn't move the next one's
-                    sets[i] = (byte) (k % 3);
+                for (int i = 0, k = 0; i < n; i++) {
+                    k = i == 0 || q.u[i] <= q.u[i - 1] ? 0 : k + 1;   // each line starts again, so a growing copy doesn't move the next one's
+                    sets[i] = (byte) (q.rows ? k % 3 : Math.floorMod(q.id[i], 3L));
                 }
             }
             marks = new Marks() {

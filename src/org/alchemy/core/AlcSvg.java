@@ -368,6 +368,9 @@ public final class AlcSvg {
             if (clips(look.get("clip-path")) || clips(look.get("mask"))) {
                 d.left.add("clipping");
             }
+            if (clips(look.get("filter"))) {
+                d.left.add("filters");
+            }
             float opacity = q.opacity * fraction(look.get("opacity"));
             AffineTransform t = new AffineTransform(q.t);
             t.concatenate(parseTransform(q.e.getAttribute("transform")));
@@ -450,6 +453,9 @@ public final class AlcSvg {
         }
         if (line.gradient) {
             d.left.add("gradients");
+        }
+        if (clips(look.get("stroke-dasharray"))) {
+            d.left.add("dashes");
         }
         // outlined at a size where the curves come out exact, however small the drawing is
         double up = 1000 / size;

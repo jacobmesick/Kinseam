@@ -108,6 +108,34 @@ public class SvgNodeCheck {
         }
         need(same, "a mark stays in its set while the stroke grows, in every copy: " + pa + " then " + pb);
 
+        // points that aren't in rows along a line
+        for (String[] w : new String[][]{{"tips", "node g grow 0 0\nset g.seeds = 12\nset g.branches = 2\nwire pen.o -> g.a\nwire g.t -> s.a\n"},
+            {"an area", "node ar area 0 0\nset ar.spacing = 14\nset ar.scatter = 0\nwire pen.o -> ar.a\nwire ar.o -> s.a\n"}}) {
+            String t = text(BUG, w[1]).replace("wire al.o -> s.a\n", "");
+            java.util.Map<String, Integer> first = new java.util.HashMap<String, Integer>();
+            int[] of = new int[3];
+            int kept = 0, moved = 0;
+            for (int len : new int[]{60, 80}) {
+                AlcGraphParts.Ink k = line(len);
+                for (int i = 0; i < len; i++) {
+                    k.ys[i] = 200 + (float) Math.sin(Math.PI * i / (len - 1)) * 120;
+                    if (w[0].equals("tips")) {
+                        k.ys[i] = 200;
+                    }
+                }
+                AlcGraphNodes.Op o = opened(t, k, "s");
+                AlcGraphParts.At p = new AlcGraphParts.At();
+                for (int i = 0; i < o.marks.count(); i++) {
+                    o.marks.at(i, p);
+                    of[o.marks.set(i)]++;
+                    Integer had = first.put(String.valueOf(p.id), o.marks.set(i));
+                    kept += had == null ? 0 : 1;
+                    moved += had != null && had != o.marks.set(i) ? 1 : 0;
+                }
+            }
+            need(of[0] > 0 && of[1] > 0 && of[2] > 0 && kept > 5 && moved == 0, "on " + w[0] + " the marks are spread over the sets and stay in them: " + Arrays.toString(of) + " " + kept + " " + moved);
+        }
+
         StringBuilder many = new StringBuilder();
         for (int i = 0; i < 25; i++) {
             many.append(String.format("svg s #%02x4080 255 M%d 0H%dV50H%dZ\n", i * 10, i * 40 - 500, i * 40 - 470, i * 40 - 500));
