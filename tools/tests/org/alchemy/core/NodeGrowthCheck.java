@@ -299,7 +299,7 @@ public class NodeGrowthCheck {
         same(lab, "contours, moire", "contours", "contours", "field = rings; moire = 60; sway = 50; snap = 70; drift = 30", true);
         for (String on : AlcEmit.TRIGGERS) {
             both(lab, "particles on " + on, "emit", "emiton = " + on + "; twinkle = " + ("drawing".equals(on) ? 0 : 70) + "; settle = 50; swirl = 40; gravity = 30", "particles",
-                    "on = " + on + "; twinkle = " + ("drawing".equals(on) ? 0 : 70) + "; settle = 50; swirl = 40; gravity = 30; by = age", true);
+                    "rate = 20; on = " + on + "; twinkle = " + ("drawing".equals(on) ? 0 : 70) + "; settle = 50; swirl = 40; gravity = 30; by = age", true);
         }
         for (String p : AlcEmit.PARTICLES) {
             both(lab, "particles, " + p, "emit", "emiton = beat; particle = " + p + "; shape = spark; fade = 0; stretch = 3; spin = 90; growth = 100", "particles",
