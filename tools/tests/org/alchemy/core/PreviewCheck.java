@@ -346,10 +346,12 @@ public class PreviewCheck {
             want.put("n" + i, new Dimension(100, 60));
         }
         int most = 0;
-        for (long t = 0; t < 4 * 66; t += 66) {
+        boolean fair = true;
+        for (long t = 0; t < 40 * 66 && many.drawn.size() < 8; t += 66) {
             most = Math.max(most, many.tick(r, want, VIEW, CANVAS, t).size());
+            fair &= many.drawn.size() == 8 || !many.drawn.values().contains(2);
         }
-        need(many.drawn.size() == 8 && most <= 3, "eight of 2 ms take turns: " + many.drawn + ", at most " + most + " a tick");
+        need(many.drawn.size() == 8 && fair && most <= 3, "eight of 2 ms take turns: " + many.drawn + ", at most " + most + " a tick");
         want.remove("n0");
         many.tick(r, want, VIEW, CANVAS, 500);
         need(many.get("n0") == null && many.get("n1") != null, "a closed one is forgotten");
