@@ -277,6 +277,33 @@ public final class AlcGraph {
         return g;
     }
 
+    /** What is wrong with it, a line each: broken wires, nodes this version doesn't have, lines it couldn't read */
+    public List<String> problems() {
+        List<String> l = new ArrayList<String>();
+        for (Node n : nodes) {
+            if (n.unknown) {
+                l.add(n.id + ": there is no node called " + n.type + " in this Kinseam. It is kept, and draws nothing.");
+            }
+        }
+        for (Wire w : wires) {
+            if (w.broken != null) {
+                l.add(w.from + "." + w.out + " -> " + w.to + "." + w.in + ": " + w.broken);
+            }
+        }
+        for (String k : kept) {
+            String[] w = k.trim().split("\\s+|\\.");   // wire a.o -> b.i
+            if (w.length == 6 && "wire".equals(w[0]) && node(w[1]) != null && node(w[4]) != null) {
+                AlcNodes.Type a = AlcNodes.get(node(w[1]).type), b = AlcNodes.get(node(w[4]).type);
+                boolean there = (a == null || a.socket(w[2], true) != null) && (b == null || b.takes(w[5]) != null);
+                l.add(w[1] + "." + w[2] + " -> " + w[4] + "." + w[5] + ": " + (there ? why(new Wire(w[1], w[2], w[4], w[5]))
+                        : "there is no socket " + (a != null && a.socket(w[2], true) == null ? w[1] + "." + w[2] : w[4] + "." + w[5]) + "."));
+                continue;
+            }
+            l.add("Couldn't read (kept as it is): " + k.trim());
+        }
+        return l;
+    }
+
     // ---------------------------------------------------------------- text
 
     /** Is this text a node brush (not a list brush)? */
@@ -403,6 +430,16 @@ public final class AlcGraph {
         return put(n, key, v);
     }
 
+    /** Why this wire by itself can't be used (null: it can) */
+    private String why(Wire w) {
+        AlcGraph g = new AlcGraph();
+        g.nodes.addAll(nodes);
+        Wire one = new Wire(w.from, w.out, w.to, w.in);
+        g.wires.add(one);
+        AlcGraphRules.check(g);
+        return one.broken;
+    }
+
     private boolean readWire(String[] a, String[] b) {
         Node from = node(a[0]), to = node(b[0]);
         if (from == null || to == null || !from.unknown && AlcNodes.get(from.type).socket(a[1], true) == null
@@ -410,7 +447,11 @@ public final class AlcGraph {
             return false;
         }
         if (to != brush()) {
-            wires.remove(into(b[0], b[1]));   // a socket has one wire: the last
+            Wire has = into(b[0], b[1]);
+            if (has != null && why(has) == null && why(new Wire(a[0], a[1], b[0], b[1])) != null) {
+                return false;   // one that can't be used doesn't push out one that can
+            }
+            wires.remove(has);   // a socket has one wire: the last
         }
         wires.add(new Wire(a[0], a[1], b[0], b[1]));
         return true;

@@ -267,6 +267,9 @@ public final class AlcBrushLabWindow extends JDialog {
         java.awt.Color c = AlcBrushCosts.colour(r.level());
         weightHead.setForeground(c == null ? java.awt.Color.GRAY : c.darker());
         weightHead.setText(r.summary());
+        if (nodes() != null) {
+            nodes().canvas.notes(AlcGraphCost.notes(r.nodes));
+        }
         StringBuilder b = new StringBuilder();
         StringBuilder plain = new StringBuilder();
         int n = 0;
@@ -550,6 +553,10 @@ public final class AlcBrushLabWindow extends JDialog {
 
             public void run() {
                 if (javax.swing.SwingUtilities.isEventDispatchThread() && !quiet) {
+                    AlcRecipe saved = w == null || dirty ? null : AlcRecipes.get(w.name);
+                    if (saved != null && (saved.graph != null || w.graph != null) && !saved.write().equals(w.write())) {
+                        load(w.name);   // Claude saved over it
+                    }
                     if (w != null && !dirty && !w.name.equals(AlcRecipes.current())) {
                         load(AlcRecipes.current());   // the brush's Recipe list moved: follow it
                     } else if (w != null && !dirty && !variation.equals(AlcRecipes.variation())) {

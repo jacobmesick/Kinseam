@@ -349,4 +349,36 @@ public final class AlcNodes {
     private static Type path(String id, String name, String sub, String tip) {
         return add(new Type(id, name, "Paths", sub, tip)).in("a", "Path", Kind.PATH).out("o", id.equals("grow") ? "Branches" : "Path", Kind.PATH);
     }
+
+    /** The catalogue as text, a line for each node, for Claude: made from the same list the browser shows */
+    public static String describe() {
+        StringBuilder b = new StringBuilder();
+        for (Type t : all()) {
+            b.append(t.id).append(" (").append(t.name).append("; ").append(t.group).append(')');
+            for (Socket s : t.in) {
+                b.append("; in ").append(s.id).append(' ').append(s.kind.name().toLowerCase(java.util.Locale.ROOT));
+            }
+            if (BRUSH.equals(t.id)) {
+                b.append("; in 1..").append(AlcGraph.MAX_LAYERS).append(" layer");
+            }
+            for (Socket s : t.out) {
+                b.append("; out ").append(s.id).append(' ').append(s.kind.name().toLowerCase(java.util.Locale.ROOT));
+                if (t.out.size() > 1) {
+                    b.append(" (").append(s.label).append(')');
+                }
+            }
+            for (Setting s : t.settings) {
+                b.append("; ").append(s.key).append(" = ");
+                if (s.choices != null) {
+                    b.append(String.join("|", s.choices)).append(" [").append(s.choices[s.first]).append(']');
+                } else if (s.colour != null) {
+                    b.append("#rrggbb [").append(AlcGraph.hex(s.colour)).append(']');
+                } else {
+                    b.append(AlcRecipe.num(s.min)).append("..").append(AlcRecipe.num(s.max)).append(" [").append(AlcRecipe.num(s.def)).append(']');
+                }
+            }
+            b.append(". ").append(words(t.tip)).append('\n');
+        }
+        return b.toString();
+    }
 }

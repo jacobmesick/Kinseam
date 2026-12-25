@@ -371,6 +371,9 @@ final class AlcNodeBox {
         if ("all".equals(s) || "new".equals(s)) {
             return "all".equals(s) ? "All strokes" : "New strokes";   // what a pin affects
         }
+        if ("drawn".equals(s)) {
+            return "As drawn";
+        }
         return s.length() == 0 ? s : Character.toUpperCase(s.charAt(0)) + s.substring(1);
     }
 
