@@ -9,12 +9,15 @@
 package org.alchemy.core;
 
 import java.awt.Color;
+import java.awt.Graphics2D;
+import java.awt.RenderingHints;
 import java.awt.geom.AffineTransform;
 import java.awt.geom.Area;
 import java.awt.geom.FlatteningPathIterator;
 import java.awt.geom.GeneralPath;
 import java.awt.geom.PathIterator;
 import java.awt.geom.Rectangle2D;
+import java.awt.image.BufferedImage;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -84,6 +87,40 @@ public final class AlcDrawing {
             l.add(new Shape(i.path, i.colour, i.alpha));
         }
         return make(l, name, d.left.isEmpty() ? "" : "Left out: " + AlcSvg.words(d.left) + ".");
+    }
+
+    /** the last picture made of it, for the Lab's window only */
+    private BufferedImage picture;
+    private Color pictureLayer;
+
+    /** It, small: so many pixels each way. Layer: the colour for shapes without one */
+    BufferedImage picture(int px, Color layer) {
+        if (picture == null || picture.getWidth() != px || !layer.equals(pictureLayer)) {
+            BufferedImage im = new BufferedImage(px, px, BufferedImage.TYPE_INT_ARGB);
+            Graphics2D g2 = im.createGraphics();
+            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            g2.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
+            g2.translate(px / 2.0, px / 2.0);
+            g2.scale(px, px);
+            for (Part p : parts) {
+                Color k = p.colour == null ? layer : p.colour;
+                g2.setColor(new Color(k.getRed(), k.getGreen(), k.getBlue(), p.alpha));
+                g2.fill(p.path);
+            }
+            g2.dispose();
+            picture = im;
+            pictureLayer = layer;
+        }
+        return picture;
+    }
+
+    /** "7 shapes, 3 colours" */
+    String size() {
+        java.util.Set<Color> c = new java.util.HashSet<Color>();
+        for (Part p : parts) {
+            c.add(p.colour);
+        }
+        return shapes + (shapes == 1 ? " shape, " : " shapes, ") + c.size() + (c.size() == 1 ? " colour" : " colours");
     }
 
     /** The lines it is saved as */

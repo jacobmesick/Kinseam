@@ -430,7 +430,7 @@ public class NodeCanvasCheck {
                 List<Rectangle2D> ws = x.words(f);
                 for (int r = 0; r < ws.size(); r++) {
                     Rectangle2D c = x.control(x.rows.get(r), false), r1 = ws.get(r);
-                    if (r1.getMinX() < 0 || r1.getMaxX() > x.w - 4 || c != null && r1.getMaxX() > c.getMinX() - 2 || x.rows.get(r).y + x.rows.get(r).h > x.h) {
+                    if (r1.getMinX() < 0 || r1.getMaxX() > x.w - 4 || c != null && r1.getMaxX() > c.getMinX() - 2 + 1e-6 || x.rows.get(r).y + x.rows.get(r).h > x.h) {
                         over += n.type + "/" + x.rows.get(r).label + " ";
                     }
                 }

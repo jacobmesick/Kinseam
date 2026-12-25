@@ -18,6 +18,10 @@ import java.awt.Graphics2D;
 import java.awt.Point;
 import java.awt.Rectangle;
 import java.awt.RenderingHints;
+import java.awt.datatransfer.DataFlavor;
+import java.awt.dnd.DropTargetAdapter;
+import java.awt.dnd.DropTargetDropEvent;
+import java.awt.dnd.DropTargetEvent;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.awt.event.FocusAdapter;
@@ -32,22 +36,31 @@ import java.awt.event.MouseWheelEvent;
 import java.awt.geom.CubicCurve2D;
 import java.awt.geom.Point2D;
 import java.awt.geom.Rectangle2D;
+import java.io.BufferedInputStream;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.IOException;
+import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.prefs.Preferences;
 import javax.accessibility.AccessibleContext;
 import javax.accessibility.AccessibleRole;
 import javax.swing.JButton;
 import javax.swing.JCheckBoxMenuItem;
 import javax.swing.JComponent;
+import javax.swing.JFileChooser;
 import javax.swing.JMenu;
 import javax.swing.JMenuItem;
 import javax.swing.JPopupMenu;
 import javax.swing.JTextField;
 import javax.swing.SwingUtilities;
 import javax.swing.Timer;
+import javax.swing.TransferHandler;
+import javax.swing.filechooser.FileNameExtensionFilter;
 
 /**
  * Kinseam: where a node brush is put together. Draws the nodes and wires and turns the mouse and the
@@ -63,7 +76,7 @@ final class AlcNodeCanvas extends JComponent {
     /** What is under the pointer */
     static final class Hit {
 
-        /** in, out, slider, choice, swatch, second, up, down, title, node, wire or "" */
+        /** in, out, slider, choice, swatch, second, file, up, down, title, node, wire or "" */
         final String what;
         final AlcNodeBox box;
         final AlcNodeBox.Row row;
@@ -115,6 +128,9 @@ final class AlcNodeCanvas extends JComponent {
     /** a node on its way in from the browser */
     private String ghost;
     private Point ghostAt;
+    /** the My SVG node a file is being dragged over, and which reading of a file is the latest */
+    private String lit;
+    private int reading;
 
     private AlcNodeFinder finder;
     private JTextField field;
@@ -195,6 +211,7 @@ final class AlcNodeCanvas extends JComponent {
                 }
             }
         });
+        drops();
         open(e);
     }
 
@@ -216,6 +233,7 @@ final class AlcNodeCanvas extends JComponent {
         closeField(false);
         closeFinder();
         edit = e;
+        reading++;   // a file still being read was for the other brush
         measured = -1;
         run = null;
         levels.clear();
@@ -401,7 +419,7 @@ final class AlcNodeCanvas extends JComponent {
                 boolean slider = r.setting != null && r.setting.colour == null && r.setting.choices == null;
                 if (c != null && (slider ? ix > c.x - 6 : c.contains(ix, iy))) {
                     boolean colour = r.setting != null && r.setting.colour != null;
-                    return new Hit(slider ? "slider" : !colour ? "choice" : coloured(b, r) ? "node" : "swatch", b, r, -1);
+                    return new Hit(r.part == AlcNodeBox.Part.FILE ? "file" : slider ? "slider" : !colour ? "choice" : coloured(b, r) ? "node" : "swatch", b, r, -1);
                 }
                 return new Hit("node", b, r, -1);
             }
@@ -750,6 +768,9 @@ final class AlcNodeCanvas extends JComponent {
                 s = "Gives " + r.kind.one();
             } else if (r != null && r.part == AlcNodeBox.Part.ORDER) {
                 s = "Whether the first layer you connect is at the back or in front, or you arrange them by hand";
+            } else if (r != null && r.part == AlcNodeBox.Part.FILE) {
+                AlcDrawing d = h.box.n.drawing;
+                s = d == null ? "Choose an SVG file, or drop one here" : d.name + ": " + d.size() + ". " + (d.note.length() > 0 ? d.note + " " : "") + "Click, or drop a file here, for another";
             } else {
                 s = h.box.t.tip;
             }
@@ -1002,6 +1023,9 @@ final class AlcNodeCanvas extends JComponent {
             } else if (h.is("swatch", "second")) {
                 select(h.box.n.id);
                 pick(h.box.n.id, h.is("second") ? h.row.second : h.row.setting, p);
+            } else if (h.is("file")) {
+                select(h.box.n.id);
+                choose(h.box.n.id);
             } else if (h.is("up", "down")) {
                 edit.moveLayer(h.row.layer, h.is("up") ? -1 : 1);
                 said();
@@ -1076,7 +1100,7 @@ final class AlcNodeCanvas extends JComponent {
         @Override
         public void mouseMoved(MouseEvent e) {
             Hit h = under(e.getPoint());
-            setCursor(Cursor.getPredefinedCursor(h.is("in", "out") ? Cursor.CROSSHAIR_CURSOR : h.is("slider", "choice", "swatch", "second", "up", "down") ? Cursor.HAND_CURSOR
+            setCursor(Cursor.getPredefinedCursor(h.is("in", "out") ? Cursor.CROSSHAIR_CURSOR : h.is("slider", "choice", "swatch", "second", "file", "up", "down") ? Cursor.HAND_CURSOR
                     : Cursor.DEFAULT_CURSOR));
         }
 
@@ -1161,8 +1185,21 @@ final class AlcNodeCanvas extends JComponent {
     /** In the middle, clear of the others */
     AlcGraph.Node addMiddle(String type) {
         settle();
-        float[] at = edit.free((float) wx(getWidth() / 2.0) - AlcNodeBox.WIDTH / 2, (float) wy(getHeight() / 2.0) - 40);
+        float[] at = free(type, (float) wx(getWidth() / 2.0) - AlcNodeBox.WIDTH / 2, (float) wy(getHeight() / 2.0) - 40);
         return added(edit.add(type, at[0], at[1]));
+    }
+
+    /** a place near here where a node of this type covers no other */
+    private float[] free(String type, float x, float y) {
+        int high = new AlcNodeBox(g(), new AlcGraph.Node("new", type, 0, 0)).h;
+        for (int k = 0; k < boxes().size(); k++) {
+            AlcNodeBox b = boxes().get(k);
+            if (x < b.n.x + b.w + 10 && x + AlcNodeBox.WIDTH + 10 > b.n.x && y < b.n.y + b.h + 10 && y + high + 10 > b.n.y) {
+                y = b.n.y + b.h + 16;
+                k = -1;
+            }
+        }
+        return new float[]{x, y};
     }
 
     private AlcGraph.Node added(AlcGraph.Node n) {
@@ -1187,6 +1224,217 @@ final class AlcNodeCanvas extends JComponent {
         px += dx;
         py += dy;
         repaint();
+    }
+
+    // ---------------------------------------------------------------- SVG files
+
+    private static final String FOLDER = "svg folder";
+
+    private static Preferences prefs() {
+        return Preferences.userRoot().node("org/alchemy/nodes");
+    }
+
+    /** the My SVG node a file is being dragged over, or null */
+    String lit() {
+        return lit;
+    }
+
+    private void light(String id) {
+        if (id == null ? lit != null : !id.equals(lit)) {
+            lit = id;
+            repaint();
+        }
+    }
+
+    /** where a My SVG node's file row is on the screen */
+    Point fileAt(String id) {
+        AlcNodeBox b = box(id);
+        for (AlcNodeBox.Row r : b.rows) {
+            if (r.part == AlcNodeBox.Part.FILE) {
+                Rectangle2D.Double c = b.control(r, false);
+                return screen(b.n.x + c.getCenterX(), b.n.y + c.getCenterY());
+            }
+        }
+        return null;
+    }
+
+    private AlcNodeBox boxAt(Point p) {
+        List<AlcNodeBox> l = boxes();
+        double x = wx(p.x), y = wy(p.y);
+        for (int i = l.size() - 1; i >= 0; i--) {
+            AlcNodeBox b = l.get(i);
+            if (x >= b.n.x && y >= b.n.y && x <= b.n.x + b.w && y <= b.n.y + b.h) {
+                return b;
+            }
+        }
+        return null;
+    }
+
+    private void drops() {
+        setTransferHandler(new TransferHandler() {
+
+            @Override
+            public boolean canImport(TransferSupport s) {
+                if (!s.isDrop() || !s.isDataFlavorSupported(DataFlavor.javaFileListFlavor)) {
+                    return false;
+                }
+                AlcNodeBox b = boxAt(s.getDropLocation().getDropPoint());
+                light(b != null && AlcNodes.SVG.equals(b.n.type) ? b.n.id : null);
+                if ((s.getSourceDropActions() & COPY) != 0) {
+                    s.setDropAction(COPY);   // the file stays where it is
+                }
+                return true;
+            }
+
+            @Override
+            @SuppressWarnings("unchecked")
+            public boolean importData(TransferSupport s) {
+                try {
+                    return canImport(s) && dropFiles((List<File>) s.getTransferable().getTransferData(DataFlavor.javaFileListFlavor), s.getDropLocation().getDropPoint());
+                } catch (java.awt.datatransfer.UnsupportedFlavorException ex) {
+                    return false;
+                } catch (IOException ex) {
+                    return false;
+                } finally {
+                    light(null);
+                }
+            }
+        });
+        if (getDropTarget() != null) {   // null: no screen
+            try {
+                getDropTarget().addDropTargetListener(new DropTargetAdapter() {
+
+                    @Override
+                    public void dragExit(DropTargetEvent e) {
+                        light(null);
+                    }
+
+                    public void drop(DropTargetDropEvent e) {
+                        light(null);
+                    }
+                });
+            } catch (java.util.TooManyListenersException ex) {
+                // it stays lit after a drag that leaves: no harm
+            }
+        }
+    }
+
+    /** Files let go over the canvas: on a My SVG node its drawing, anywhere else a new node. False, with said(): not one it can use */
+    boolean dropFiles(List<File> l, Point p) {
+        if (l == null || l.isEmpty()) {
+            return false;
+        }
+        File f = l.get(0);
+        String name = f.getName();
+        if (f.isDirectory() || !name.toLowerCase(Locale.ROOT).endsWith(".svg")) {
+            int dot = name.lastIndexOf('.');
+            edit.no("Drop an SVG file." + (f.isDirectory() ? " This is a folder." : dot < 0 ? "" : " This is a " + name.substring(dot) + "."));
+            said();
+            return false;
+        }
+        AlcNodeBox b = boxAt(p);
+        read(f, b != null && AlcNodes.SVG.equals(b.n.type) ? b.n.id : null, p, l.size() > 1 ? " One drawing at a time: used " + name + "." : "");
+        return true;
+    }
+
+    /** Pick a file for a node */
+    private void choose(String id) {
+        String last = prefs().get(FOLDER, "");
+        JFileChooser c = last.length() > 0 && new File(last).isDirectory() ? new JFileChooser(last) : new JFileChooser();
+        c.setDialogTitle("Choose SVG file");
+        c.setFileFilter(new FileNameExtensionFilter("SVG drawing (*.svg)", "svg"));
+        if (c.showOpenDialog(this) == JFileChooser.APPROVE_OPTION && c.getSelectedFile() != null) {
+            prefs().put(FOLDER, c.getSelectedFile().getAbsoluteFile().getParent());
+            open(c.getSelectedFile(), id, null);
+        }
+    }
+
+    /** Read a file, then give it to a node (id null: a new one at a point). The window goes on meanwhile; only the latest file counts */
+    void open(File f, String id, Point at) {
+        read(f, id, at, "");
+    }
+
+    private void read(final File f, final String id, final Point at, final String more) {
+        final int mine = ++reading;
+        edit.say("Reading " + f.getName() + "...");
+        said();
+        Thread t = new Thread("Kinseam read SVG") {   // one each: a file that never arrives doesn't hold up the next
+
+            @Override
+            public void run() {
+                AlcDrawing d = null;
+                String no = "Couldn't open " + f.getName() + ".";
+                try {
+                    InputStream in = new BufferedInputStream(new FileInputStream(f));
+                    try {
+                        d = AlcDrawing.from(AlcSvg.doc(in, f.length()), f.getName());
+                    } finally {
+                        in.close();
+                    }
+                    no = f.getName() + ": There is nothing to draw in this file.";
+                } catch (AlcSvg.Refused ex) {
+                    no = f.getName() + ": " + ex.getMessage();
+                } catch (IOException ex) {
+                    // as it says already
+                } catch (RuntimeException ex) {
+                    no = f.getName() + ": Kinseam can't read this drawing.";
+                } catch (StackOverflowError ex) {
+                    no = f.getName() + ": Kinseam can't read this drawing.";
+                }
+                give(mine, d, no, id, at, more);
+            }
+        };
+        t.setDaemon(true);
+        t.start();
+    }
+
+    private void give(final int mine, final AlcDrawing d, final String no, final String id, final Point at, final String more) {
+        SwingUtilities.invokeLater(new Runnable() {
+
+            public void run() {
+                if (mine != reading) {
+                    return;
+                }
+                if (drag != NONE) {   // it isn't part of what is being dragged
+                    Timer t = new Timer(80, new ActionListener() {
+
+                        public void actionPerformed(ActionEvent e) {
+                            give(mine, d, no, id, at, more);
+                        }
+                    });
+                    t.setRepeats(false);
+                    t.start();
+                    return;
+                }
+                settle();
+                if (d == null) {
+                    edit.no(no);
+                } else if (id != null) {
+                    AlcGraph.Node n = g().node(id);
+                    if (n == null || !AlcNodes.SVG.equals(n.type)) {
+                        return;
+                    }
+                    edit.draw(id, d);
+                    select(id);
+                } else {
+                    AlcNodeBox b = boxAt(at);
+                    float[] p = {(float) wx(at.x) - AlcNodeBox.WIDTH / 2, (float) wy(at.y) - 12};
+                    if (b != null) {
+                        p = free(AlcNodes.SVG, b.n.x + b.w + 30, b.n.y);
+                    }
+                    AlcGraph.Node n = edit.addDrawing(d, p[0], p[1]);
+                    if (n != null) {
+                        select(n.id);
+                        show(n.id);
+                    }
+                }
+                if (more.length() > 0 && !edit.refused()) {
+                    edit.say(edit.said() + more);
+                }
+                repaint();
+                said();
+            }
+        });
     }
 
     // ---------------------------------------------------------------- typing and picking
@@ -1409,7 +1657,7 @@ final class AlcNodeCanvas extends JComponent {
             m.add(item("Pin to properties", null, "Put a slider or a swatch for this in Properties", new Runnable() {
 
                 public void run() {
-                    float[] at = edit.free((float) wx(p.x) - AlcNodeBox.WIDTH / 2, (float) wy(p.y) - 40);
+                    float[] at = free(AlcNodes.PIN, (float) wx(p.x) - AlcNodeBox.WIDTH / 2, (float) wy(p.y) - 40);
                     AlcGraph.Node n = edit.addOnWire(AlcNodes.PIN, g().wires.indexOf(w), at[0], at[1]);
                     if (n != null) {
                         select(n.id);
@@ -1441,6 +1689,14 @@ final class AlcNodeCanvas extends JComponent {
                 }
             }));
             m.addSeparator();
+        }
+        if (AlcNodes.SVG.equals(n.type)) {
+            m.add(item("Choose SVG file...", null, "The drawing it puts down. You can also drop a file on the node", new Runnable() {
+
+                public void run() {
+                    choose(id);
+                }
+            }));
         }
         if (t != null && !t.settings.isEmpty()) {
             JMenu set = new JMenu("Settings");
@@ -1616,6 +1872,8 @@ final class AlcNodeCanvas extends JComponent {
             } else if (k == KeyEvent.VK_CONTEXT_MENU || k == KeyEvent.VK_F10 && shift) {
                 Point p = n == null ? new Point(getWidth() / 2, getHeight() / 2) : titleAt(n.id);
                 (n == null ? emptyMenu(p) : menu(n.id, null)).show(AlcNodeCanvas.this, p.x, p.y + 10);
+            } else if (k == KeyEvent.VK_ENTER && n != null && AlcNodes.SVG.equals(n.type)) {
+                choose(n.id);
             } else if (k == KeyEvent.VK_F && !ctrl) {
                 fit();
             } else if (n != null && (k == KeyEvent.VK_DELETE || k == KeyEvent.VK_BACK_SPACE)) {
@@ -1662,6 +1920,9 @@ final class AlcNodeCanvas extends JComponent {
         }
         for (AlcNodeBox.Row r : b.rows) {
             AlcGraph.Wire w = r.port == null || r.part == AlcNodeBox.Part.OUT || r.part == AlcNodeBox.Part.NEXT ? null : g().into(n.id, r.port);
+            if (r.part == AlcNodeBox.Part.FILE) {
+                s.append(n.drawing == null ? ". No drawing yet. Enter chooses an SVG file" : ". Drawing " + n.drawing.name + ", " + n.drawing.size());
+            }
             if (r.setting == null && w == null) {
                 continue;
             }

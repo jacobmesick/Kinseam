@@ -378,6 +378,34 @@ final class AlcGraphEdit {
         return c;
     }
 
+    /** Another drawing for a My SVG node */
+    void draw(String id, AlcDrawing d) {
+        AlcGraph.Node n = g.node(id);
+        if (n != null) {
+            begin();
+            n.drawing = d;
+            end();
+            drew(d);
+            done(false);
+        }
+    }
+
+    /** A new My SVG node with its drawing. Null, and said(), when there is no room for one */
+    AlcGraph.Node addDrawing(AlcDrawing d, float x, float y) {
+        begin();
+        AlcGraph.Node n = add(AlcNodes.SVG, x, y);
+        if (n != null) {
+            n.drawing = d;
+            drew(d);
+        }
+        end();
+        return n;
+    }
+
+    private void drew(AlcDrawing d) {
+        say(d.name + ": " + d.size() + "." + (d.note.length() > 0 ? " " + d.note : ""));
+    }
+
     void move(String id, float x, float y) {
         AlcGraph.Node n = g.node(id);
         if (n != null && (n.x != Math.round(x) || n.y != Math.round(y))) {
@@ -498,11 +526,6 @@ final class AlcGraphEdit {
             }
         }
         return new float[]{x, y};
-    }
-
-    /** a free place near here, for a node added by a click */
-    float[] free(float x, float y) {
-        return room(x, y);
     }
 
     /** A wire into the Brush: the last layer, or by hand the place it was dropped on. One already in moves */
