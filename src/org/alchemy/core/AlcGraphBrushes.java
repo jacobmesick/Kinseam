@@ -82,6 +82,44 @@ final class AlcGraphBrushes {
                 + "wire s.o -> l2.a\n"
                 + "wire l1.o -> out.1\n"
                 + "wire l2.o -> out.2\n");
+        add("Stained Glass", "node pr src-pressure 0 0\nnode pen pen 0 115\nnode sm smooth 235 100\nset sm.smooth = 60\nnode p1 pin 235 -60\nset p1.name = Band\nset p1.pin = 1\n"
+                + "node ce cells 470 60\nset ce.band = 150\nset ce.size = 38\nset ce.seam = 5\nset ce.vary = 30\nset ce.burst = 25\nset ce.sparkle = 45\n"
+                + "set ce.swell = 12\nnode ra ramp 470 420\nset ra.by = by chance\nset ra.colours = 6\nset ra.c1 = #c8402f\nset ra.c2 = #f2b63c\nset ra.c3 = #2f7f8f\n"
+                + "set ra.c4 = #274b8a\nset ra.c5 = #7fae5a\nset ra.c6 = #f1e3c0\nnode ri ribbon 470 -90\nset ri.width = 3\nnode l1 layer 705 -90\nset l1.c1 = #f1e3c0\n"
+                + "set l1.opacity = 120\nnode l2 layer 705 95\nnode out brush 940 0\nwire pr.o -> p1.a\nwire p1.o -> ce.band\nwire pen.o -> sm.a\nwire sm.o -> ce.a\n"
+                + "wire sm.o -> ri.a\nwire ri.o -> l1.a\nwire ce.o -> l2.a\nwire ra.o -> l2.c\nwire l1.o -> out.1\nwire l2.o -> out.2\n");
+        add("Contour Map", "node pen pen 0 100\nset pen.fill = close the loop\nnode ba src-bass 0 280\nnode sm smooth 235 100\nset sm.smooth = 50\nnode sh shape 470 -90\n"
+                + "node co contours 470 95\nset co.field = rings\nset co.fills = inside\nset co.spacing = 11\nset co.rough = 45\nset co.width = 1.6\nset co.index = 5\n"
+                + "set co.by = inward\nset co.push = 25\nnode ra ramp 470 470\nset ra.by = inward\nset ra.colours = 4\nset ra.c1 = #3f7f6a\nset ra.c2 = #a9b765\n"
+                + "set ra.c3 = #e2b45c\nset ra.c4 = #f5ead0\nnode l1 layer 705 -90\nset l1.c1 = #1f4a48\nset l1.opacity = 110\nnode l2 layer 705 95\nnode out brush 940 0\n"
+                + "wire pen.o -> sm.a\nwire sm.o -> sh.a\nwire sm.o -> co.a\nwire ba.o -> co.push\nwire sh.o -> l1.a\nwire co.o -> l2.a\nwire ra.o -> l2.c\n"
+                + "wire l1.o -> out.1\nwire l2.o -> out.2\n");
+        add("Fireflies", "node pen pen 0 100\nnode pr src-pressure 0 0\nnode wa wave 235 60\nset wa.wave = 10\nset wa.wavelength = 190\nnode ta taper 470 -40\nset ta.taper = 90\n"
+                + "node ri ribbon 705 -40\nset ri.width = 6\nnode fl particles 470 90\nset fl.on = steady\nset fl.particle = dots\nset fl.aim = any\nset fl.rate = 26\n"
+                + "set fl.speed = 45\nset fl.gravity = -12\nset fl.swirl = 60\nset fl.lifetime = 2600\nset fl.size = 6\nset fl.sizevar = 60\nset fl.twinkle = 70\n"
+                + "set fl.by = age\nnode sp particles 470 575\nset sp.on = kick\nset sp.particle = sparks\nset sp.aim = out\nset sp.amount = 14\nset sp.speed = 260\n"
+                + "set sp.drag = 60\nset sp.lifetime = 700\nset sp.size = 4\nnode gr ramp 705 420\nset gr.colours = 3\nset gr.c1 = #f8f3b0\nset gr.c2 = #c9e265\n"
+                + "set gr.c3 = #3f8f74\nnode l1 layer 940 -40\nset l1.c1 = #2f6b5a\nnode l2 layer 940 145\nnode l3 layer 940 330\nset l3.c1 = #ffb84a\n"
+                + "node out brush 1175 60\nwire pen.o -> wa.a\nwire wa.o -> ta.a\nwire ta.o -> ri.a\nwire pr.o -> ri.width\nwire wa.o -> fl.a\nwire wa.o -> sp.a\n"
+                + "wire ri.o -> l1.a\nwire fl.o -> l2.a\nwire gr.o -> l2.c\nwire sp.o -> l3.a\nwire l1.o -> out.1\nwire l2.o -> out.2\nwire l3.o -> out.3\n");
+        add("Rose Window", "node pr src-pressure 0 0\nnode pen pen 0 115\nnode ki src-kick 0 260\nnode sm smooth 235 115\nset sm.smooth = 50\nnode ta taper 470 0\n"
+                + "set ta.taper = 80\nnode al along 470 130\nset al.spacing = 42\nnode cu curve 235 260\nset cu.shape = ease out\nset cu.lo = 0.6\nset cu.hi = 1.3\n"
+                + "node ri ribbon 705 0\nset ri.width = 16\nnode st stamps 705 130\nset st.shape = diamond\nset st.size = 16\nnode r1 repeat 940 0\nset r1.kind = kaleido\n"
+                + "set r1.copies = 7\nnode r2 repeat 940 170\nset r2.kind = kaleido\nset r2.copies = 7\nnode gr gradient 940 340\nset gr.c1 = #7a2f6b\n"
+                + "set gr.c2 = #d9565a\nset gr.c3 = #f5c469\nnode l1 layer 1175 0\nnode l2 layer 1175 185\nset l2.c1 = #f8ecd0\nnode out brush 1410 60\n"
+                + "wire pen.o -> sm.a\nwire sm.o -> ta.a\nwire sm.o -> al.a\nwire ta.o -> ri.a\nwire pr.o -> ri.width\nwire al.o -> st.a\nwire ki.o -> cu.a\n"
+                + "wire cu.o -> st.size\nwire ri.o -> r1.a\nwire st.o -> r2.a\nwire r1.o -> l1.a\nwire gr.o -> l1.c\nwire r2.o -> l2.a\nwire l1.o -> out.1\n"
+                + "wire l2.o -> out.2\n");
+        add("Meadow", "node pr src-pressure 0 0\nnode pen pen 0 115\nnode ki src-kick 0 560\nnode wa wave 260 0\nset wa.wave = 14\nset wa.wavelength = 220\n"
+                + "node ta taper 480 0\nset ta.taper = 75\nnode ri ribbon 700 0\nset ri.width = 9\nnode gr grow 260 260\nnode cu curve 260 560\nset cu.shape = ease out\n"
+                + "set cu.lo = 0.6\nset cu.hi = 1.2\nset gr.seeds = 4\nset gr.length = 90\nset gr.branches = 0\nset gr.spread = 60\nnode tb taper 480 420\n"
+                + "set tb.taper = 100\nnode rb ribbon 700 420\nset rb.width = 5\nnode s1 stamps 480 260\nset s1.shape = star\nset s1.size = 26\nnode pa palette 700 740\n"
+                + "set pa.c1 = #e8674f\nset pa.c2 = #f6c04d\nset pa.c3 = #f2e6d0\nset pa.c4 = #d873a0\nset pa.c5 = #8fb8e8\nnode l1 layer 940 0\nset l1.c1 = #4d8a5b\n"
+                + "node l2 layer 940 220\nset l2.c1 = #7fb06a\nnode l3 layer 940 600\nnode out brush 1175 120\nwire pen.o -> wa.a\nwire wa.o -> ta.a\nwire ta.o -> ri.a\n"
+                + "wire pr.o -> ri.width\nwire pen.o -> gr.a\nwire gr.o -> tb.a\nwire tb.o -> rb.a\nwire gr.t -> s1.a\nwire ki.o -> cu.a\nwire cu.o -> s1.size\n"
+                + "wire ri.o -> l1.a\nwire rb.o -> l2.a\nwire s1.o -> l3.a\nwire pa.o -> l3.c\nwire l1.o -> out.1\nwire l2.o -> out.2\nwire l3.o -> out.3\n"
+                + "group g1 = Stem\ngroup g1.nodes = wa ta ri\ngroup g1.front = >ri.o wa.a ri.width wa.wave\ngroup g2 = Flowers\ngroup g2.nodes = cu gr s1 tb rb\n"
+                + "group g2.front = >rb.o >s1.o gr.a cu.a s1.size gr.seeds gr.length s1.shape\n");
     }
 
     private AlcGraphBrushes() {

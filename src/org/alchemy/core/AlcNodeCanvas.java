@@ -321,7 +321,7 @@ final class AlcNodeCanvas extends JComponent {
 
     // ---------------------------------------------------------------- places
 
-    private List<AlcNodeBox> boxes() {
+    List<AlcNodeBox> boxes() {
         if (measured != edit.version() || counted != g().nodes.size()) {
             measured = edit.version();
             counted = g().nodes.size();

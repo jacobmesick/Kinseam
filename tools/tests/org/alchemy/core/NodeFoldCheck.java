@@ -260,6 +260,28 @@ public class NodeFoldCheck {
         javax.imageio.ImageIO.write(all, "png", new java.io.File(to));
     }
 
+    /** the brushes that come with it, as the Lab opens them */
+    static void builtIn() {
+        for (java.util.Map.Entry<String, String> e : AlcGraphBrushes.BUILT_IN.entrySet()) {
+            NodeCanvasCheck.Desk d = new NodeCanvasCheck.Desk(e.getValue());
+            need(d.e.graph().problems().isEmpty() && d.e.graph().kept.isEmpty(), e.getKey() + " is whole: " + d.e.graph().problems() + d.e.graph().kept);
+            for (AlcNodeBox b : Arrays.asList("Night Vine", "Kick Mirror", "Colour Play", "Ladybugs").contains(e.getKey()) ? new ArrayList<AlcNodeBox>() : d.c.boxes()) {
+                need(b.y - b.n.y < 1, e.getKey() + ": " + b.title + " stands where the file says, " + (b.y - b.n.y));
+            }
+        }
+    }
+
+    static void pictures(String to) throws Exception {
+        String[] l = {"Stained Glass", "Contour Map", "Fireflies", "Rose Window", "Meadow"};
+        java.awt.image.BufferedImage all = new java.awt.image.BufferedImage(2200, 2100, 1);
+        for (int i = 0; i < l.length; i++) {
+            NodeCanvasCheck.Desk d = new NodeCanvasCheck.Desk(AlcGraphBrushes.BUILT_IN.get(l[i]));
+            d.c.fit();
+            all.getGraphics().drawImage(NodeCanvasCheck.picture(d.c), i % 2 * 1100, i / 2 * 700, null);
+        }
+        javax.imageio.ImageIO.write(all, "png", new java.io.File(to));
+    }
+
     public static void main(final String[] a) throws Exception {
         SwingUtilities.invokeAndWait(new Runnable() {
 
@@ -267,8 +289,10 @@ public class NodeFoldCheck {
                 try {
                     if (a.length > 0) {
                         picture(a[0]);
+                        pictures(a[0].replace(".png", "-built.png"));
                         return;
                     }
+                    builtIn();
                     folded();
                     open();
                     mine();

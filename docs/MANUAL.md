@@ -874,7 +874,7 @@ never adds, removes or changes layers; do that in Base and every variation follo
 
 A Brush Lab brush can also be made of **nodes**: boxes joined by wires, where almost anything can
 drive anything. In the Brush Lab press **New...** and choose **Nodes**. To see how one works, pick
-one of the five that come with Kinseam (they have a small icon of three joined dots in the list):
+one of the ten that come with Kinseam (they have a small icon of three joined dots in the list):
 
 - **Night Vine**: a stem whose branches carry stars at their tips; the kick opens the stars.
 - **Kick Mirror**: your line repeated round the canvas, with dots that the kick throws out.
@@ -882,6 +882,13 @@ one of the five that come with Kinseam (they have a small icon of three joined d
   palette colours. The ribbon's colour is pinned.
 - **Pressure Drives Everything**: one signal, the pen's pressure, in many settings at once.
 - **Ladybugs**: an SVG drawing walking along a stem, growing a little on the kick.
+- **Stained Glass**: a mosaic of Cells along your line. Press harder for a wider band; the hats make it
+  sparkle and the kick shakes it apart.
+- **Contour Map**: draw a loop and it becomes an island, with Contours from the coast to the top. The bass
+  pushes the lines out.
+- **Fireflies**: Particles drifting off a thin line, and sparks that fly on each kick.
+- **Rose Window**: a ribbon and diamonds turned round the middle of the canvas by Repeat marks.
+- **Meadow**: made from two groups, Stem and Flowers. Double-click one to see what is in it.
 
 How a brush is put together, from left to right:
 
