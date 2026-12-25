@@ -1620,6 +1620,11 @@ final class AlcGraphNodes {
             d = n.drawing;
         }
 
+        /** has a file been chosen? */
+        boolean has() {
+            return d != null;
+        }
+
         @Override
         void make() {
             final Points q = pointsIn();

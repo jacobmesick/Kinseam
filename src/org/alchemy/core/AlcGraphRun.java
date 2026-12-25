@@ -11,6 +11,8 @@ package org.alchemy.core;
 import java.awt.Color;
 import java.awt.geom.GeneralPath;
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -50,6 +52,10 @@ public final class AlcGraphRun {
     private final List<AlcGraphNodes.Op> ops = new ArrayList<AlcGraphNodes.Op>();
     private final List<AlcGraphNodes.Op> layers = new ArrayList<AlcGraphNodes.Op>();
     private final Map<String, AlcGraphNodes.Op> byId = new HashMap<String, AlcGraphNodes.Op>();
+    /** the Brush node's id: it has no Op */
+    final String brush;
+    /** the first so many of ops reach the Brush */
+    private final int inBrush;
     /** counts changes; what a stamp is taken from */
     private long clock;
     private long laid = -1;
@@ -68,6 +74,11 @@ public final class AlcGraphRun {
     final AlcGraphParts.At mid = new AlcGraphParts.At();
 
     public AlcGraphRun(AlcGraph g, AlcGraphParts.Ink ink, AlcGraphPins pins) {
+        this(g, ink, pins, Collections.<String>emptyList());
+    }
+
+    /** also: nodes to work out even if they don't reach the Brush, for their previews */
+    AlcGraphRun(AlcGraph g, AlcGraphParts.Ink ink, AlcGraphPins pins, Collection<String> also) {
         this.ink = ink;
         this.pins = pins;
         // the wire into each socket, looked up once
@@ -80,6 +91,14 @@ public final class AlcGraphRun {
         for (AlcGraph.Wire w : g.layers()) {
             if (w.broken == null) {
                 layers.add(add(g, g.node(w.from), into));
+            }
+        }
+        inBrush = ops.size();
+        brush = g.brush() == null ? null : g.brush().id;
+        for (String id : also) {
+            AlcGraph.Node n = g.node(id);
+            if (n != null && AlcNodes.get(n.type) != null && !AlcNodes.BRUSH.equals(n.type)) {
+                add(g, n, into);
             }
         }
         for (AlcGraphNodes.Op o : ops) {
@@ -171,12 +190,31 @@ public final class AlcGraphRun {
         }
     }
 
-    private long newest() {
+    /** the newest change that reaches the Brush */
+    long brushStamp() {
         long s = inkStamp;
         for (AlcGraphNodes.Op o : layers) {
             s = Math.max(s, o.stamp);
         }
         return s;
+    }
+
+    private long newest() {
+        long s = brushStamp();
+        for (int i = inBrush; i < ops.size(); i++) {
+            s = Math.max(s, ops.get(i).stamp);
+        }
+        return s;
+    }
+
+    /** How many layers reach the Brush */
+    int layers() {
+        return layers.size();
+    }
+
+    /** The shapes layout() gave last */
+    List<Piece> shown() {
+        return shown;
     }
 
     /** Would layout() draw anything new? */
