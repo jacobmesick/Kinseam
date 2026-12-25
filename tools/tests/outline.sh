@@ -7,6 +7,9 @@ set -u
 cp dist/Kinseam.jar "$KINSEAM_DIR/"
 pkill -f -- "-Dkinseam.outlineRun=true"; sleep 1
 rm -f "$KINSEAM_DIR/mcp/port.txt"
+# start from the default Recent time, whatever an earlier run (one cut short, say) left saved
+P="$HOME/.java/.userPrefs/org/alchemy/kinseam/prefs.xml"
+[ -f "$P" ] && sed -i '/key="strokeOutlineRecentMs"/d' "$P"
 (cd "$KINSEAM_DIR" && nohup "$JAVA" --enable-native-access=ALL-UNNAMED -Djava.library.path=lib -Dkinseam.mcp=true \
    -Dkinseam.outlineRun=true -jar Kinseam.jar > outline-run.log 2>&1 &)
 up=0
