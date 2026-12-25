@@ -28,7 +28,7 @@ public class GraphNodesCheck {
 
     /** a brush that shows node x of a type, wired the shortest way from the pen to the Brush */
     static String shows(AlcNodes.Type t) {
-        String b = "node x " + t.id + " 0 0\n";
+        String b = "node x " + t.id + " 0 0\n" + (AlcNodes.SVG.equals(t.id) ? "svg x #ff0000 255 M0 0H9V9Z\nsvg x layer 200 M2 2H5V5Z\n" : "");
         for (AlcNodes.Socket s : t.in) {
             if (s.kind == AlcNodes.Kind.PATH) {
                 b += "wire pen.o -> x." + s.id + "\n";
