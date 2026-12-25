@@ -203,7 +203,7 @@ public final class McpTools {
         tool("brush_lab", "Brush Lab recipes", false, false,
                 "Recipes for the Brush Lab brush (vector layers: ribbon, lines, dots, stamps, shape; wires tie settings to the pen, the music, time or chance). "
                 + "list: every recipe. get: a recipe's text. save: write a recipe from text (name overrides the text's name). delete: a saved recipe "
-                + "(built-ins can't be deleted). picture: redraw the brush-list pictures of a recipe and each of its variations. use: select the Brush Lab brush with that recipe. open: show the Brush Lab window. "
+                + "(built-ins can't be deleted). convert: save a copy of a slider recipe made of nodes, that draws the same (the original stays; there is no way back). picture: redraw the brush-list pictures of a recipe and each of its variations. use: select the Brush Lab brush with that recipe. open: show the Brush Lab window. "
                 + "edit: open the window for the brush in use and return {view: recipe|brush, brush, sliders}. wire: tie a slider of the edited "
                 + "brush (key = slider name) to a music source (depth -100..100, smooth 0..100), as Modulation does. unwire: take it off. "
                 + "save_preset: save the edited brush's settings and wires as a preset (name). "
@@ -276,7 +276,7 @@ public final class McpTools {
                 + "set <pin id>.name = X (what its slider is called) and .pin = 1..8 (its place); wire <id>.<out> -> <id>.<in or setting>; layers go to <brush id>.1, .2 and so on. "
                 + "One pen and one brush node are always there. A signal goes into any number setting (its 0..1 multiplies the slider), a layer only into the brush, nothing may loop. "
                 + "A mysvg node holds a drawing in svg lines (nodes explains them): keep them when you save a brush you changed. set <id>.preview = on opens a tiny picture above that node in the Lab (it draws nothing on the canvas). Nodes are about 185 wide: place them about 235 apart, left to right. save answers with a line for each wire that can't be used and why; the rest still draws.",
-                "{\"action\":{\"type\":\"string\",\"enum\":[\"list\",\"get\",\"save\",\"nodes\",\"delete\",\"picture\",\"use\",\"open\",\"edit\",\"wire\",\"unwire\",\"save_preset\"]},\"name\":{\"type\":\"string\"},"
+                "{\"action\":{\"type\":\"string\",\"enum\":[\"list\",\"get\",\"save\",\"nodes\",\"convert\",\"delete\",\"picture\",\"use\",\"open\",\"edit\",\"wire\",\"unwire\",\"save_preset\"]},\"name\":{\"type\":\"string\"},"
                 + "\"text\":{\"type\":\"string\",\"description\":\"Recipe text (save)\"},\"key\":{\"type\":\"string\",\"description\":\"A slider of the edited brush (wire, unwire)\"},"
                 + "\"source\":{\"type\":\"string\"},\"depth\":{\"type\":\"integer\",\"minimum\":-100,\"maximum\":100},"
                 + "\"smooth\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":100}}", "action");

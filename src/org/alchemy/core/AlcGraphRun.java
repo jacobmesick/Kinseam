@@ -49,6 +49,8 @@ public final class AlcGraphRun {
         /** an outline this wide (NaN: filled) */
         public float width = Float.NaN;
         public GradientPaint gradient;
+        /** where it goes among its layer's pieces */
+        int order;
         /** its layer's shading and texture */
         public Look look = PLAIN_LOOK;
         /** the path before its layer was moved */

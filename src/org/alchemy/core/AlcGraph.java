@@ -40,8 +40,9 @@ public final class AlcGraph {
         final java.util.Set<String> open = new java.util.LinkedHashSet<String>();
         /** settings that aren't at their default, as written */
         final Map<String, String> set = new LinkedHashMap<String, String>();
-        /** made just as this layer of a slider brush makes its marks, 1..9 (0: as nodes do): from Convert to Nodes */
-        int like;
+        /** from Convert to Nodes: made just as a slider brush makes it, by the same chance. "2": its layer 2; "L2.size": what
+         *  this node decides there ("": as nodes do) */
+        String like = "";
         /** a type this version doesn't have: kept, drawn grey, does nothing */
         final boolean unknown;
         /** a My SVG node's drawing (null: none chosen yet, or another kind of node) */
@@ -356,7 +357,7 @@ public final class AlcGraph {
         for (Node n : g.nodes) {
             n.x = n.y = 0;
             n.preview = false;
-            n.like = 0;
+            n.like = "";
             n.open.clear();
             if (!n.unknown) {
                 n.set.clear();
@@ -439,7 +440,7 @@ public final class AlcGraph {
             if (n.pin > 0) {
                 b.append("set ").append(n.id).append(".pin = ").append(n.pin).append('\n');
             }
-            if (n.like > 0) {
+            if (n.like.length() > 0) {
                 b.append("set ").append(n.id).append(".like = ").append(n.like).append('\n');
             }
             if (n.preview) {
@@ -580,8 +581,7 @@ public final class AlcGraph {
             n.name = clean(v);
             return true;
         } else if (key.equals("like")) {
-            float p = number(v);
-            n.like = p >= 1 && p <= 9 ? (int) p : 0;
+            n.like = v.matches("[1-9]|(L[1-9]|path|flow|life)\\.[a-z]+") ? v : "";
             return true;
         } else if (key.equals("preview")) {
             n.preview = "on".equals(v);

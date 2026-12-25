@@ -80,6 +80,9 @@ public final class AlcGraphParts {
         float bass();
 
         float note();
+
+        /** beats a minute (0: not known) */
+        float tempo();
     }
 
     /** One place on what is drawn: a point of a path, a mark, or a stroke's middle */
@@ -94,6 +97,12 @@ public final class AlcGraphParts {
         long id;
         /** a mark's own shade, 0..1 (NaN: it has none) */
         float shade = Float.NaN;
+        /** its number in what it is part of: the point of a line, the mark of a row, the cell of a pattern (a whole line: 0) */
+        int m;
+        /** which of so many lines side by side it is (of 0: it isn't one) */
+        int line, of;
+        /** which of so many colours it was made for already (-1: none) */
+        int slot = -1, slots;
     }
 
     static final class Path {
@@ -122,13 +131,45 @@ public final class AlcGraphParts {
         }
 
         final float len;
+        /** converted brushes: how much it tapers (0..100) and whether it is a comet, worked out where it is drawn, as the sliders do */
+        float taper;
+        boolean comet;
+        /** ...and the line before this node, with how far this one pushed it: the next one adds its own to that */
+        Path base;
+        float[] off;
+
+        /** keep a converted brush's taper and comet */
+        Path as(Path a) {
+            taper = a.taper;
+            comet = a.comet;
+            return this;
+        }
+
+        /** how much of its width is drawn at a point */
+        float thin(int i) {
+            float f = thin == null ? 1 : thin[i];
+            f = taper > 0 ? f * AlcLab.taper(u[i], taper) : f;
+            return comet ? f * AlcCopies.comet(u[i]) : f;
+        }
+
+        /** the same line for nodes that only know thin */
+        Path plain() {
+            if (!(taper > 0) && !comet) {
+                return this;
+            }
+            float[] t = new float[n];
+            for (int i = 0; i < n; i++) {
+                t[i] = thin(i);
+            }
+            return new Path(n, xs, ys, t, ink, id);
+        }
 
         void at(int i, At p) {
             p.x = xs[i];
             p.y = ys[i];
             p.u = u[i];
             p.ink = ink[i];
-            p.k = i;
+            p.k = p.m = i;
             p.id = mix(id, i);
         }
 
@@ -137,6 +178,7 @@ public final class AlcGraphParts {
             at(n / 2, p);
             p.u = 0.5f;
             p.id = id;
+            p.m = 0;
         }
     }
 
@@ -148,6 +190,13 @@ public final class AlcGraphParts {
         final long[] id;
         /** placed one after another along lines, each line from its start */
         boolean rows;
+        /** converted brushes: the line's taper (Path.taper) */
+        float taper;
+
+        float thin(int i) {
+            float f = thin == null ? 1 : thin[i];
+            return taper > 0 ? f * AlcLab.taper(u[i], taper) : f;
+        }
 
         Points(int n, float[] xs, float[] ys, float[] angle, float[] u, float[] thin, int[] ink, long[] id) {
             this.n = n;
@@ -166,7 +215,7 @@ public final class AlcGraphParts {
             p.angle = angle[i];
             p.u = u[i];
             p.ink = ink[i];
-            p.k = i;
+            p.k = p.m = i;
             p.id = id[i];
         }
     }
@@ -264,6 +313,11 @@ public final class AlcGraphParts {
         to.k = a.k;
         to.id = a.id;
         to.shade = a.shade;
+        to.m = a.m;
+        to.line = a.line;
+        to.of = a.of;
+        to.slot = a.slot;
+        to.slots = a.slots;
     }
 
     static final Path[] NO_PATHS = new Path[0];

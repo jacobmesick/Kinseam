@@ -273,6 +273,13 @@ public final class AlcNodes {
         } else if ("particles".equals(n.type)) {
             boolean flow = one(g.choice(n, "on"), "drawing steady"), stamps = "stamps".equals(g.choice(n, "particle"));
             return "rate".equals(k) ? flow : "amount".equals(k) ? !flow : "stretch".equals(k) ? "sparks".equals(g.choice(n, "particle")) : !one(k, "shape spin") || stamps;
+        } else if ("ramp".equals(n.type)) {
+            boolean own = "own".equals(g.choice(n, "from"));
+            return "place".equals(k) ? "by place".equals(g.choice(n, "by")) : "hold".equals(k) ? one(g.choice(n, "by"), "along across inward") : one(k, "from by")
+                    || own && ("colours".equals(k) || k.charAt(0) == 'c' && k.charAt(1) - '0' <= g.num(n, "colours"));
+        } else if ("repeat".equals(n.type)) {
+            String kind = g.choice(n, "kind");
+            return one(k, "kind copies") || (k.startsWith("row") ? "row" : "spin").equals(kind);
         } else if ("grow".equals(n.type)) {
             boolean drawn = false;
             for (AlcGraph.Wire w : g.wires) {
@@ -420,7 +427,7 @@ public final class AlcNodes {
         add(new Type("curve", "Curve", sig, "Change a signal", "Reshapes a signal and sets the range it covers. One Curve can feed as many settings as you like"))
                 .in("a", "Signal", Kind.SIGNAL).out("o", "Value", Kind.SIGNAL)
                 .set(list("shape", "Shape", "How it gets from the lowest to the highest", "straight", AlcRecipe.SHAPES),
-                        n("lo", "Lowest", 0, 3, 0, "What it gives when the signal is at 0"), n("hi", "Highest", 0, 3, 1, "What it gives when the signal is at 1"));
+                        n("lo", "Lowest", -4, 8, 0, "What it gives when the signal is at 0"), n("hi", "Highest", -4, 8, 1, "What it gives when the signal is at 1"));
         add(new Type("math", "Math", sig, "Change a signal", "Combines two signals: a kick that only counts when you press hard, for example"))
                 .in("a", "A", Kind.SIGNAL).in("b", "B", Kind.SIGNAL).out("o", "Value", Kind.SIGNAL)
                 .set(list("op", "Does", "What it does with the two", "multiply", "multiply", "add", "subtract", "biggest", "smallest"));
@@ -456,6 +463,9 @@ public final class AlcNodes {
         path("rows", "Rows", "Copy and grow", "Repeats the path in a row").set(copies, r("rowstep").px().whole(), r("rowangle").whole(), r("rowscale").whole());
         path("turn", "Turn", "Copy and grow", "Turns the path round its own middle, with copies spread evenly. Plug Beat into By and it spins")
                 .set(copies, n("turn", "Turn", 0, 360, 360, "How far it turns, in degrees").whole(), n("by", "By", 0, 1, 1, "How much of the turn: 0 none, 1 all of it").whole());
+        path("crawl", "Crawl", "Bend", "Shows only part of the path, which travels along it after you let go")
+                .set(r("crawl", 40).whole(), list("mode", "Moves", "Inch: a step on each kick. Glide: steadily, round and round. Bounce: there and back. Comet: a glide with a thin tail", "inch", AlcCopies.CRAWL_MODES),
+                        r("inch").whole());
         path("grow", "Grow", "Copy and grow", "Grows branches out of a path. The branches are paths themselves, every tip is a point you can put a mark on, and Marks are the branches ready to colour. Give it a Speed and it grows with the music")
                 .out("t", "Tips", Kind.POINTS).out("m", "Marks", Kind.MARKS)
                 .set(list("form", "Form", "What it grows like", "roots", AlcGrow.FORMS), list("toward", "Towards", "Which way it grows", "out", AlcGrow.TOWARDS),
@@ -471,7 +481,7 @@ public final class AlcNodes {
         Setting follow = r("follow").whole();
         add(new Type("ribbon", "Ribbon", ma, "Along a path", "A filled band along a path")).in("a", "Path", Kind.PATH).out("o", "Marks", Kind.MARKS).set(r("width").px(), follow);
         add(new Type("lines", "Lines", ma, "Along a path", "Several thin lines running side by side along a path")).in("a", "Path", Kind.PATH).out("o", "Marks", Kind.MARKS)
-                .set(r("count").counts(), r("gap").px(), r("width", 2).px(), follow);
+                .set(r("count").counts(), r("gap").px(), r("width", 2).px(), r("fray").px().whole(), follow);
         add(new Type("dots", "Dots", ma, "On points", "A dot on every point")).in("a", "Points", Kind.POINTS).out("o", "Marks", Kind.MARKS)
                 .set(r("size", 16).px(), r("stretch"), r("rough"));
         add(new Type("stamps", "Stamps", ma, "On points", "Puts a shape on every point. Plug Random into Shape for a mix")).in("a", "Points", Kind.POINTS).out("o", "Marks", Kind.MARKS)
@@ -503,6 +513,12 @@ public final class AlcNodes {
                         r("size").px(), r("sizevar").whole(), r("growth").whole(), r("stretch"), r("spin").whole(), r("fade").whole(),
                         list("by", "Colours run", "Place: by where on the path each was thrown. Age: as they get older", "place", "place", "age"), r("settle").whole(), r("twinkle").whole().in(MUSIC));
 
+        add(new Type("repeat", "Repeat marks", ma, "Copy", "Draws finished marks again: mirrored, round the canvas, spinning round the stroke, or in a row. Mirror copies and Rows repeat the path instead, so each copy can look different"))
+                .in("a", "Marks", Kind.MARKS).out("o", "Marks", Kind.MARKS)
+                .set(list("kind", "Kind", "Mirror: left to right, then up and down (3 at most). Kaleido: turned round the middle of the canvas. Spin: round the stroke, turning. Row: one after another", "kaleido",
+                        "mirror", "kaleido", "spin", "row"), copies, n("speed", "Turning", -720, 720, 30, "How fast they turn, in degrees a second. Below 0 the other way").whole(), r("kickturn").whole(),
+                        r("rowstep").px().whole(), r("rowangle").whole(), r("rowscale").whole());
+
         add(new Type("colour", "Colour", co, "Pick", "One colour you choose. Feed it to several layers and change them all in one place")).out("o", "Colour", Kind.COLOUR)
                 .set(c("c", "Colour", 0x8fc3c9, BYHAND));
         add(new Type("mine", "My colour", co, "Pick", "The Primary or Secondary colour picked in Kinseam when the stroke starts, so the brush follows you")).out("o", "Colour", Kind.COLOUR)
@@ -516,6 +532,18 @@ public final class AlcNodes {
         add(new Type("gradient", "Gradient", co, "Blend", "Runs through three colours. Position says where: Pressure, Kick or any signal. With nothing plugged in, it runs along the line"))
                 .in("a", "Position", Kind.SIGNAL).out("o", "Colour", Kind.COLOUR)
                 .set(c("c1", "Start", 0x2f5fa8, BYHAND), c("c2", "Middle", 0xc0508f, BYHAND), c("c3", "End", 0xffd257, BYHAND));
+        Type ramp = add(new Type("ramp", "Ramp", co, "Blend", "Two to eight colours, or the rainbow, laid over the marks: along them, inward in rings, by chance, in turn, or wherever a signal says"))
+                .out("o", "Colour", Kind.COLOUR)
+                .set(list("from", "From", "My two: Primary and Secondary. Own: the colours here. Strip: Kinseam's palette strip. Rainbow: starting somewhere else each stroke", "own", AlcGraphRamp.FROM),
+                        list("by", "Colours run", "Along or across the marks, inward from the edge, by chance, one after another, or where Place says", "along", AlcGraphRamp.BY),
+                        n("place", "Place", 0, 100, 50, "Where in the colours each mark sits: 0 the first, 100 the last. Plug a signal in"),
+                        n("hold", "Start", 0, 100, 0, "How far along the first colour holds before the blending starts, in percent"),
+                        n("colours", "Colours", 2, 8, 3, "How many of the colours below it uses").whole());
+        int[] eight = {0x2f5fa8, 0xc0508f, 0xffd257, 0x6fb894, 0x4f8fd0, 0xc07ad6, 0xe0563f, 0xf6efe2};
+        String[] nth = {"First", "Second", "Third", "Fourth", "Fifth", "Sixth", "Seventh", "Eighth"};
+        for (int i = 0; i < 8; i++) {
+            ramp.set(c("c" + (i + 1), nth[i], eight[i], BYHAND));
+        }
         add(new Type("spectrum", "Spectrum", co, "Blend", "The rainbow. Position moves through it; Start and Spread pick which part")).in("a", "Position", Kind.SIGNAL).out("o", "Colour", Kind.COLOUR)
                 .set(n("start", "Start", 0, 360, 0, "Where in the rainbow it starts, in degrees"), n("spread", "Spread", 0, 360, 300, "How much of the rainbow it covers, in degrees"),
                         n("strength", "Strength", 0, 100, 75, "0 is grey, 100 the purest colour"), n("light", "Lightness", 0, 100, 62, "0 is black, 100 white"));

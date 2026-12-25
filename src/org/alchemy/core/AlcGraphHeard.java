@@ -44,6 +44,10 @@ public final class AlcGraphHeard implements AlcGraphParts.Music {
         return Math.min(1, AlcAudio.get().getBass());
     }
 
+    public float tempo() {
+        return AlcAudio.get().getBpm();
+    }
+
     public float note() {
         AlcAudio a = AlcAudio.get();
         return a.getPitchConfidence() > 0.5f ? a.getPitchNormalized() : a.getBrightness();

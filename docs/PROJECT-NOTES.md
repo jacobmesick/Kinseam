@@ -1305,3 +1305,17 @@ built per call), and every live stroke was laid out every frame even in silence.
 - Next: the marks themselves (`AlcLab.mark`, 26% now): a rough mark does `atan2` and three `sin`s
   per outline point; the angles depend only on the unit and Stretch, so they could be kept per unit
   (changes the shapes by rounding only). Then the 3.3 ms "copy back" on Tron.
+
+## Convert to Nodes (2026-12-25)
+
+`AlcGraphConvert` writes a slider brush as a graph. Every node it makes carries `like`: `"2"` (made as slider layer 2)
+or `"L2.size"` (decides that setting). A `like` node takes its chance from the slider brush's own numbers (stroke seed,
+list index `At.m`, target name), rounds colours to the same slots, tapers at the exact place along, and draws one shape
+per strand in slot order. Nodes without it are untouched. `AlcGraphRamp` holds the slider brush's colour rules;
+`AlcGraphLife.Crawl` and `Repeat` its inchworm and copies (a Layer applies `Repeat` to finished shapes).
+- **Proof**: `NodeConvertCheck` draws each built-in both ways at seven moments of the same tune and compares every shape
+  (0.05 px, one colour level, gradients, grain, shading). `NodeColourCheck` does it for every colour rule on every kind
+  of layer. 65 of 69 convert; the others are refused by the part's name (`why()`).
+- **One known difference**: while the pen is down a slider brush uses the last frame's music and nodes use now's.
+- Inside a `Marks` inner class, `set(...)` and `shades()` are the marks' own: say `Grow.this.shades()`. That mistake gave a
+  Grow or Contours layer one colour where it should have had a run of them.

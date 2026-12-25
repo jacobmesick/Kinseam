@@ -281,8 +281,8 @@ final class AlcGraphLife {
                     p.x = c.cx;
                     p.y = c.cy;
                     p.angle = 0;
-                    p.u = place(c.along, shades());
-                    p.ink = Math.round(c.along * (run.ink.n - 1));
+                    p.u = like ? c.along : place(c.along, shades());
+                    p.ink = like ? run.mid.ink : Math.round(c.along * (run.ink.n - 1));
                     p.id = AlcGraphParts.mix(seed, i);
                     p.shade = c.shade;
                 }
@@ -457,6 +457,8 @@ final class AlcGraphLife {
                 p.u = paths.length < 2 ? 0 : i / (paths.length - 1f);
                 p.shade = (i + 0.5f) / paths.length;
                 p.id = AlcGraphParts.mix(salt, i);
+                p.m = p.slot = i;
+                p.slots = paths.length;
             }
 
             @Override
@@ -467,7 +469,7 @@ final class AlcGraphLife {
 
             @Override
             Marks cut(int steps) {
-                return paths.length > 1 ? this : new Lines(grids, m, shades());
+                return paths.length > 1 ? this : new Lines(grids, m, Contours.this.shades());
             }
 
             @Override
@@ -611,6 +613,9 @@ final class AlcGraphLife {
                     to.ink = Math.round(q.along * (run.ink.n - 1));
                     to.id = Float.floatToIntBits(q.hash);
                     to.shade = q.hash;
+                    to.m = i < kept ? i : i - kept;
+                    to.slot = byAge ? band(i) : slot(q.along, used);
+                    to.slots = used;
                 }
 
                 @Override
@@ -647,6 +652,129 @@ final class AlcGraphLife {
                     return x;
                 }
             };
+        }
+    }
+
+    // ---------------------------------------------------------------- crawl
+
+    /** Only a part of a line shows, and travels along it once the pen is up */
+    static final class Crawl extends AlcGraphNodes.Bend {
+
+        private AlcCopies.Worm worm;
+
+        @Override
+        void begin(AlcGraph g, AlcGraph.Node n) {
+            live = music = true;
+        }
+
+        @Override
+        void advance() {
+            super.advance();
+            float crawl = set("crawl").at(run.mid);
+            if (!(crawl > 0) || run.ink.down) {
+                return;
+            }
+            float len = Math.min(1, crawl / 100), inch = set("inch").at(run.mid), dt = Math.min(LONGEST, (float) run.dt / 1000);
+            if (worm == null) {
+                worm = new AlcCopies.Worm();
+                worm.reset(len);
+                if (!like) {   // (a slider brush waits for its first step)
+                    own = stamp = run.change();
+                }
+            }
+            float h = worm.head, t = worm.tail;
+            String mode = set("mode").choice(run.mid);
+            if ("inch".equals(mode)) {
+                worm.step(dt, run.kicked, len, inch / 100);
+            } else if ("bounce".equals(mode)) {
+                worm.bounce(dt, len, AlcCopies.travel(inch, run.music.tempo()));
+            } else {
+                worm.glide(dt, len, AlcCopies.travel(inch, run.music.tempo()));
+            }
+            if (Math.abs(worm.head - h) > 1e-4f || Math.abs(worm.tail - t) > 1e-4f) {
+                own = stamp = run.change();
+                run.grew = true;
+            }
+        }
+
+        @Override
+        Path bend(Path a) {
+            if (worm == null || run.ink.down || !(set("crawl").at(mid) > 0) || a.n < 2) {
+                return a;
+            }
+            float[][] q = AlcCopies.window(a.xs, a.ys, a.n, worm.tail, worm.head);
+            float from = Math.max(0, Math.min(1, worm.tail)), to = Math.max(0, Math.min(1, worm.head));
+            float[] thin = a.thin == null ? null : new float[a.n];
+            int[] ink = like ? a.ink : new int[a.n];
+            for (int i = 0, k = 0; i < a.n && !like; i++) {   // what was drawn there comes along
+                float u = from + (to - from) * i / (a.n - 1);
+                while (k < a.n - 1 && a.u[k] < u) {
+                    k++;
+                }
+                ink[i] = a.ink[k];
+                if (thin != null) {
+                    thin[i] = a.thin[k];
+                }
+            }
+            Path p = new Path(a.n, q[0], q[1], thin, ink, a.id).as(a);
+            p.comet = "comet".equals(set("mode").choice(mid));
+            return p;
+        }
+    }
+
+    // ---------------------------------------------------------------- repeat
+
+    /** Finished marks, drawn again somewhere else: a Layer does it, when its shapes are made */
+    static final class Repeat extends AlcGraphNodes.Op {
+
+        /** how far it has turned, and where a kick turns it to, degrees */
+        private float spin, to;
+
+        @Override
+        void begin(AlcGraph g, AlcGraph.Node n) {
+            live = "spin".equals(g.choice(n, "kind")) || set("kind").op != null;
+        }
+
+        @Override
+        void advance() {
+            super.advance();
+            if (!"spin".equals(set("kind").choice(run.mid)) || set("copies").at(run.mid) < 0.5f) {
+                return;
+            }
+            float speed = set("speed").at(run.mid), kick = set("kickturn").at(run.mid), dt = Math.min(LONGEST, (float) run.dt / 1000);
+            if (run.kicked && kick > 0) {
+                to += kick;
+            }
+            spin += speed * dt;
+            to += speed * dt;
+            float was = spin;
+            spin += (to - spin) * (1 - (float) Math.exp(-dt * 8));
+            if (speed != 0 || Math.abs(spin - was) > 0.01f) {
+                own = stamp = run.change();
+                run.grew = true;
+            }
+        }
+
+        @Override
+        void make() {
+            marks = in.get("a") == null ? null : in.get("a").op.marks;
+        }
+
+        /** where they go now (null: nowhere) */
+        AlcCopies.Set copies() {
+            At p = run.mid;
+            int c = Math.round(set("copies").at(p));
+            if (c < 1) {
+                return null;
+            }
+            float x0 = Float.MAX_VALUE, y0 = x0, x1 = -x0, y1 = -x0;
+            for (int i = 0; i < run.ink.n; i++) {
+                x0 = Math.min(x0, run.ink.xs[i]);
+                x1 = Math.max(x1, run.ink.xs[i]);
+                y0 = Math.min(y0, run.ink.ys[i]);
+                y1 = Math.max(y1, run.ink.ys[i]);
+            }
+            return new AlcCopies.Set(set("kind").choice(p), c, run.ink.cx, run.ink.cy, (x0 + x1) / 2.0, (y0 + y1) / 2.0, spin, set("rowstep").at(p), set("rowangle").at(p), set("rowscale").at(p));
         }
     }
 
@@ -886,12 +1014,15 @@ final class AlcGraphLife {
                     p.u = i / Math.max(1f, bands - 1);
                     p.id = AlcGraphParts.mix(salt, i);
                     p.shade = Float.NaN;
+                    p.m = p.slot = i;
+                    p.slots = bands;
                     return;
                 }
                 AlcGrow.Branch b = all.get(i);
                 p.x = b.xs[0];
                 p.y = b.ys[0];
-                p.u = whole > 0 ? b.start / whole : 0;
+                p.u = like ? 0.5f : whole > 0 ? b.start / whole : 0;
+                p.m = i;
                 p.id = AlcGraphParts.mix(salt, i);
                 p.shade = b.shade;
             }
@@ -926,7 +1057,7 @@ final class AlcGraphLife {
 
             @Override
             Marks cut(int steps) {
-                return bands > 0 || !(whole > 0) || !"along".equals(Grow.this.set("by").choice(run.mid)) ? this : new Branches(all, scale, clock, shades());
+                return bands > 0 || !(whole > 0) || !"along".equals(Grow.this.set("by").choice(run.mid)) ? this : new Branches(all, scale, clock, Grow.this.shades());
             }
 
             @Override

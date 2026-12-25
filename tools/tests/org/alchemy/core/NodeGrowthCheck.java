@@ -29,6 +29,10 @@ public class NodeGrowthCheck {
         f.set(o, v);
     }
 
+    /** the palette strip */
+    static List<java.awt.Color> strip = new ArrayList<java.awt.Color>();
+    /** the toolbar's Size */
+    static int size = 100;
     static int kicks = 100, snares = 100, hats = 100;
 
     /** what every brush hears now: how loud, how much bass, how bright; and a hit of each kind, or not */
@@ -66,6 +70,8 @@ public class NodeGrowthCheck {
         float[] pts;
         /** where in it each piece of the path starts */
         int[] starts = new int[64];
+        /** the pieces, sorted */
+        List<float[]> bits;
     }
 
     static List<Shape> shapes(AlcCanvas c) {
@@ -96,6 +102,18 @@ public class NodeGrowthCheck {
                 System.arraycopy(f, 0, q.pts, n, k);
                 n += k;
             }
+            java.awt.GradientPaint paint = s.getGradientPaint();
+            if (paint != null) {   // its two ends, as one more piece
+                q.pts = java.util.Arrays.copyOf(q.pts, Math.max(q.pts.length, n + 4));
+                q.starts = java.util.Arrays.copyOf(q.starts, Math.max(q.starts.length, m + 1));
+                q.starts[m++] = n;
+                q.pts[n++] = (float) paint.getPoint1().getX();
+                q.pts[n++] = (float) paint.getPoint1().getY();
+                q.pts[n++] = (float) paint.getPoint2().getX();
+                q.pts[n++] = (float) paint.getPoint2().getY();
+            }
+            q.look += (paint == null ? "" : " to " + AlcGraph.hex(paint.getColor1()) + AlcGraph.hex(paint.getColor2()))
+                    + (s.getGrain() == null || s.getGrain().length() == 0 ? "" : " grain " + s.getGrain().replace(' ', '_')) + (s.getShading() == 0 ? "" : " shaded " + s.getShading() + "/" + Math.round(s.getShadeDepth() * 100));
             q.pts = java.util.Arrays.copyOf(q.pts, n);
             q.starts = java.util.Arrays.copyOf(q.starts, m);
             l.add(q);
@@ -131,6 +149,7 @@ public class NodeGrowthCheck {
             Shape one = new Shape();
             one.look = s.look;
             one.pts = new float[n];
+            one.bits = bits;
             n = 0;
             for (float[] b : bits) {
                 System.arraycopy(b, 0, one.pts, n, b.length);
@@ -154,13 +173,35 @@ public class NodeGrowthCheck {
             if (x.pts.length != y.pts.length) {
                 return "shape " + i + " (" + x.look + ") has " + x.pts.length + " numbers, " + y.pts.length;
             }
-            for (int k = 0; k < x.pts.length; k++) {
-                if (!(Math.abs(x.pts[k] - y.pts[k]) <= 0.05f)) {
-                    return "shape " + i + " (" + x.look + ") number " + k + " of " + x.pts.length + ": " + x.pts[k] + ", " + y.pts[k];
+            // each piece has its own on the other side: two that start in the same place may be sorted either way
+            boolean[] taken = new boolean[y.bits.size()];
+            for (int k = 0; k < x.bits.size(); k++) {
+                float[] p = x.bits.get(k);
+                boolean found = false;
+                for (int j = 0; j < taken.length && !found; j++) {
+                    int o = (k + (j % 2 == 0 ? j / 2 : taken.length - 1 - j / 2)) % taken.length;
+                    if (!taken[o] && close(p, y.bits.get(o))) {
+                        found = taken[o] = true;
+                    }
+                }
+                if (!found) {
+                    return "shape " + i + " (" + x.look + ") piece " + k + " of " + taken.length + " has no match: " + start(p) + " / " + (k < taken.length ? start(y.bits.get(k)) : "");
                 }
             }
         }
         return "";
+    }
+
+    private static String start(float[] p) {
+        return java.util.Arrays.toString(java.util.Arrays.copyOf(p, Math.min(8, p.length))) + " of " + p.length;
+    }
+
+    private static boolean close(float[] a, float[] b) {
+        boolean c = a.length == b.length;
+        for (int i = 0; c && i < a.length; i++) {
+            c = Math.abs(a[i] - b[i]) <= 0.05f;
+        }
+        return c;
     }
 
     private static boolean near(String a, String b) {
@@ -168,7 +209,7 @@ public class NodeGrowthCheck {
             return true;
         }
         String[] x = a.split(" "), y = b.split(" ");
-        if (x.length != y.length || Math.abs(Integer.parseInt(x[1]) - Integer.parseInt(y[1])) > 1 || x.length > 2 && !x[3].equals(y[3])) {
+        if (x.length != y.length || Math.abs(Integer.parseInt(x[1]) - Integer.parseInt(y[1])) > 1 || !a.substring(a.indexOf(' ', 8) < 0 ? a.length() : a.indexOf(' ', 8)).equals(b.substring(b.indexOf(' ', 8) < 0 ? b.length() : b.indexOf(' ', 8)))) {
             return false;
         }
         int p = Integer.parseInt(x[0].substring(1), 16), q = Integer.parseInt(y[0].substring(1), 16);
@@ -211,6 +252,8 @@ public class NodeGrowthCheck {
         for (String f : new String[]{"growKick", "cellKick", "cellHat", "contKick", "emitKick", "emitSnare", "emitHat", "pathKick"}) {
             put(b.box.module, f, 100);
         }
+        b.box.canvas.swatch = new java.util.ArrayList<java.awt.Color>(strip);
+        put(b.box.module, "sizePct", size);
         put(b.box.module, "emitHatAt", 0L);
         put(b.box.module, "lastFrame", 5000000L);
         List<List<Shape>> l = new ArrayList<List<Shape>>();

@@ -60,6 +60,10 @@ public class GraphRunCheck {
             return now("Bass");
         }
 
+        public float tempo() {
+            return 120;
+        }
+
         public float note() {
             return now("Note");
         }

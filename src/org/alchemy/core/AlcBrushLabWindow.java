@@ -384,6 +384,13 @@ public final class AlcBrushLabWindow extends JDialog {
                 }
             }
         }));
+        convert = button("Convert to Nodes", CONVERT, new Runnable() {
+
+            public void run() {
+                convertToNodes();
+            }
+        });
+        top.add(convert);
         top.add(button("Rename...", "Give this brush a new name", new Runnable() {
 
             public void run() {
@@ -606,6 +613,14 @@ public final class AlcBrushLabWindow extends JDialog {
         return r;
     }
 
+    private JButton convert;
+    private static final String CONVERT = "Make a copy of this brush out of nodes, that draws the same and that you can take apart and wire up. This brush stays; nodes can't be turned back into sliders";
+
+    /** Convert to Nodes, for the checks: null if it can be clicked, or why it can't */
+    String convertWhy() {
+        return !convert.isVisible() ? "hidden" : AlcWhy.reason(convert);
+    }
+
     /** What to ask before a brush takes the place of the one of its name */
     static String replaceQuestion(AlcRecipe r) {
         AlcRecipe was = AlcRecipes.get(r.name);
@@ -702,6 +717,33 @@ public final class AlcBrushLabWindow extends JDialog {
     }
 
     /** Sliders or nodes, whichever this brush is made with */
+    /** Convert to Nodes is for slider brushes, whole ones, that nodes can draw: or it says why not */
+    private void refreshConvert() {
+        convert.setVisible(w.graph == null);
+        if (w.graph == null) {
+            String why = variation.length() > 0 ? "Choose Base first: it converts the brush, and its variations with it" : AlcGraphConvert.why(w);
+            AlcWhy.set(convert, why.length() == 0, why);
+        }
+    }
+
+    /** a node brush that draws the same, beside this one, which stays as it is saved */
+    void convertToNodes() {
+        if (w.graph != null || variation.length() > 0) {
+            return;
+        }
+        String why = AlcGraphConvert.why(w);
+        if (why.length() > 0) {
+            message("Couldn't convert " + w.name + ". " + why);
+            return;
+        }
+        String old = w.name;
+        AlcGraphConvert.Result r = AlcGraphConvert.convert(w, AlcGraphConvert.nameFor(old, AlcRecipes.names()));
+        if (saveAs(r.recipe)) {
+            AlcNote.show(this, r.left.isEmpty() ? AlcNote.Kind.INFO : AlcNote.Kind.WARNING, "Made " + r.recipe.name + ". " + old + " is still there, as it was saved."
+                    + (r.left.isEmpty() ? "" : " Left behind, because they change which parts or wires there are: " + r.left.toString().replaceAll("[\\[\\]]", "") + "."));
+        }
+    }
+
     private void showKind() {
         boolean nodes = w.graph != null;
         if (nodes) {
@@ -1277,6 +1319,7 @@ public final class AlcBrushLabWindow extends JDialog {
     }
 
     private void title() {
+        refreshConvert();
         if (BRUSH.equals(view) && brushView != null && brushView.module() != null) {
             setTitle("Brush Lab: edit " + brushView.module().getName());
             return;

@@ -62,6 +62,10 @@ final class AlcGraphCost {
             return now("Bass");
         }
 
+        public float tempo() {
+            return 120;
+        }
+
         public float note() {
             return now("Note");
         }
@@ -211,7 +215,7 @@ final class AlcGraphCost {
             return "a wider Spacing, or a narrower Band";
         } else if ("particles".equals(n.type)) {
             return "fewer particles, or a shorter Life";
-        } else if ("mirror".equals(n.type) || "rows".equals(n.type) || "turn".equals(n.type)) {
+        } else if ("mirror".equals(n.type) || "rows".equals(n.type) || "repeat".equals(n.type) || "turn".equals(n.type)) {
             return "fewer copies";
         } else if (AlcNodes.SVG.equals(n.type)) {
             return "fewer points into it, or a simpler drawing";

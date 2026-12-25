@@ -961,6 +961,38 @@ the test stroke. They are off until you want one.
 - The brush **keeps its drawing**: you can move or delete the file, and the brush still works on
   another computer.
 
+**Living parts.** Four nodes keep moving with the music after you let go. They are under **Paths** and
+**Marks**, and plug into a Layer like anything else:
+
+- **Grow** branches out of your line: needles, roots, threads, lightning bolts, circuit traces or cracks. Turn its **Speed** up and it
+  grows while you watch, faster on the beat. Its **Marks** output is the finished branches, with a glow on
+  the kick; its **Path** and **Tips** outputs still take other nodes, as in Night Vine.
+- **Cells** cuts the stroke into a mosaic: triangles, hexagons, bricks and more. They breathe, turn and sparkle.
+- **Contours** traces lines over it, like a map. They roll outward and step on the kick.
+- **Particles** are thrown from your line, on the beat or steadily, and fade, fly on or settle.
+
+Click a heading on one of these nodes (**Music**, say) to open the settings under it.
+
+**Look.** A **Layer** has the shading and textures of the slider brushes (**Metal**, **Glass**, **Oil slick**),
+moves, and **Pulse**. The **Brush** node has **Flow** and **Over time** for the whole stroke: water, wind, a flag,
+fading and wear. **Ramp** (under Colours) runs two to eight colours along the marks, across them, inward in
+rings, by chance, in turn or wherever a signal says. **Repeat marks** mirrors or spins finished marks, and
+**Crawl** shows a piece of the line that travels along it.
+
+**Variations** work here too. Choose **New variation...** in the list at the top, turn some settings and press
+**Save**. A variation can change every setting, but not which nodes there are or how they are wired; do that
+in **Base** and every variation follows.
+
+**Convert to Nodes.** Open a brush made with sliders and press **Convert to Nodes** at the top of the Brush Lab.
+You get a copy called *Name nodes*, which draws the same, with its pins and music wires in place, ready to
+take apart. The first brush stays as it was. There is no way back from nodes to sliders, so keep both.
+
+- A few parts have no node: a brush's own **Fill**, a **nib** you drew, stamps from your own file, a **Shape** that
+  is not simply filled, and a palette on particles. The button is grey then, and says which it is. Of the 69
+  slider brushes that come with Kinseam, 65 convert.
+- Variations come along when they only turn settings. One that switches a layer or changes its colour rule stays
+  with the first brush, and Kinseam tells you its name.
+
 **Save** keeps it like any other brush of yours (as a *.nodebrush* file in the **Brushes** folder).
 
 **Swath** (built in) draws the music as you draw: a band of bars that is small and in your first

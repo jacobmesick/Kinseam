@@ -201,7 +201,7 @@ class AlcNodePreview {
                 paths(g, o.paths);
                 points(g, o.points);
                 if (o.paths.length == 0) {   // (Grow makes both: its branches show it best)
-                    marks(g, o.marks);
+                    marks(g, o.marks, o instanceof AlcGraphLife.Repeat ? ((AlcGraphLife.Repeat) o).copies() : null);
                 }
             }
         } finally {
@@ -240,7 +240,7 @@ class AlcNodePreview {
         }
     }
 
-    private static void marks(Graphics2D g, AlcGraphParts.Marks m) {
+    private static void marks(Graphics2D g, AlcGraphParts.Marks m, AlcCopies.Set copies) {
         if (m == null) {
             return;
         }
@@ -251,6 +251,7 @@ class AlcNodePreview {
             for (int i = 0; i < n; i++) {
                 m.draw(i, d);
             }
+            d = copies == null ? d : AlcCopies.apply(d, copies);
             if (Float.isNaN(m.width())) {
                 g.fill(d);
             } else {
