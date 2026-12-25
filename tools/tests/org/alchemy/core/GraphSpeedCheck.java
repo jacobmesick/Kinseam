@@ -1,0 +1,188 @@
+// needs module: brushLab
+package org.alchemy.core;
+
+import java.awt.event.MouseEvent;
+import java.awt.geom.GeneralPath;
+import java.awt.geom.PathIterator;
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * Node brushes keep up: the same picture (branches and two ribbons) as a list brush and as nodes, 40
+ * strokes, one thread, a kick that never holds still. Each pair of batches is timed back to back and
+ * the middle ratio counts, so another program running beside it doesn't decide.
+ */
+public class GraphSpeedCheck {
+
+    static final int STROKES = 40;
+    static final double LIMIT = 1.3;
+    static final long WARM_MS = Long.getLong("warm", 2000), RUN_MS = Long.getLong("run", 3500);
+    static int fails;
+
+    static void need(boolean ok, String what) {
+        System.out.println((ok ? "ok   " : "FAIL ") + what);
+        if (!ok) {
+            fails++;
+        }
+    }
+
+    static Field field(Class<?> c, String name) throws Exception {
+        Field f = c.getDeclaredField(name);
+        f.setAccessible(true);
+        return f;
+    }
+
+    static int points(GeneralPath p) {
+        int k = 0;
+        for (PathIterator it = p.getPathIterator(null); !it.isDone(); it.next()) {
+            k++;
+        }
+        return k;
+    }
+
+    static final String LIST = "name = Race\nlayer = grow\nL1.form = roots\nL1.speed = 0\nL1.colour = mine\nlayer = ribbon\nL2.width = 30\nL2.colour = mine\nlayer = ribbon\nL3.width = 12\nL3.colour = mine\n";
+    static final String NODES = "nodebrush = 1\nnode k src-kick 0 0\nnode c curve 0 0\nset c.lo = 0.5\nset c.hi = 1.5\nwire k.o -> c.a\nnode pen pen 0 0\nnode g grow 0 0\nnode r1 ribbon 0 0\nset r1.width = 3\n"
+            + "node r2 ribbon 0 0\nset r2.width = 30\nnode r3 ribbon 0 0\nset r3.width = 12\nnode l1 layer 0 0\nnode l2 layer 0 0\nnode l3 layer 0 0\nnode out brush 0 0\n"
+            + "wire pen.o -> g.a\nwire g.o -> r1.a\nwire pen.o -> r2.a\nwire pen.o -> r3.a\nwire r1.o -> l1.a\nwire r2.o -> l2.a\nwire r3.o -> l3.a\nwire l1.o -> out.1\nwire l2.o -> out.2\nwire l3.o -> out.3\n";
+
+    /** list and node nanoseconds a stroke (middle of the batches), the middle ratio, and points a stroke of each */
+    static double[] race(AlcModule lab, String[] listWires, String nodeWires) throws Exception {
+        AlcRecipe r = AlcRecipe.parse(LIST);
+        for (String t : listWires) {
+            AlcRecipe.Wire w = new AlcRecipe.Wire(t, "Kick");
+            w.from = 0.5f;
+            w.to = 1.5f;
+            w.live = true;
+            w.decay = 0;
+            r.wires.add(w);
+        }
+        AlcGraph g = AlcGraph.read(NODES + nodeWires);
+        AlcPreviewSandbox box = AlcPreviewSandbox.create(lab, 1280, 800);
+        try {
+            AlcRecipes.sandboxRecipe = r;
+            long now = 1000000;
+            for (int k = 0; k < STROKES; k++) {
+                for (int i = 0; i <= 90; i++) {
+                    float t = i / 90f;
+                    AlcTime.setVirtual(now += 16);
+                    box.pen(i == 0 ? MouseEvent.MOUSE_PRESSED : MouseEvent.MOUSE_DRAGGED, 1280 * (0.1f + 0.8f * t), 100 + 600f * k / STROKES
+                            - 80 * (float) Math.sin(t * Math.PI * 2), 0.3f + 0.7f * t);
+                }
+                box.pen(MouseEvent.MOUSE_RELEASED, 1280 * 0.9f, 100 + 600f * k / STROKES, 1);
+            }
+            AlcTime.setVirtual(-1);
+            Class<?> c = box.module.getClass();
+            List<?> all = new ArrayList<Object>((List<?>) field(c, "live").get(box.module));
+            need(all.size() == STROKES, "every stroke is live in the list brush (" + all.size() + ")");
+            Class<?> sc = all.get(0).getClass();
+            Method layout = c.getDeclaredMethod("layoutStroke", sc, long.class);
+            layout.setAccessible(true);
+            Field pending = field(sc, "pending"), env = field(sc, "env");
+            GraphRunCheck.Fake music = new GraphRunCheck.Fake();
+            AlcGraphRun[] runs = new AlcGraphRun[all.size()];
+            long back = 1;   // 1 / 31 in 64 bits, to give both the same branches
+            for (int i = 0; i < 6; i++) {
+                back *= 2 - 31 * back;
+            }
+            for (int k = 0; k < runs.length; k++) {
+                Object s = all.get(k);
+                AlcGraphParts.Ink ink = new AlcGraphParts.Ink();
+                ink.n = field(sc, "n").getInt(s);
+                ink.xs = (float[]) field(sc, "xs").get(s);
+                ink.ys = (float[]) field(sc, "ys").get(s);
+                ink.ps = (float[]) field(sc, "ps").get(s);
+                ink.sp = (float[]) field(sc, "sp").get(s);
+                ink.tilt = (float[]) field(sc, "tilt").get(s);
+                ink.ts = (float[]) field(sc, "ts").get(s);
+                ink.seed = (field(sc, "seed").getLong(s) * 31 - "g".hashCode() * 1000003L) * back;
+                runs[k] = new AlcGraphRun(g, ink, new AlcGraphPins());
+            }
+            List<Double> a = new ArrayList<Double>(), b = new ArrayList<Double>(), ratio = new ArrayList<Double>();
+            long pa = 0, pb = 0;
+            long t0 = System.nanoTime();
+            box.enter();
+            try {
+                for (int f = 0; System.nanoTime() - t0 < (WARM_MS + RUN_MS * 2) * 1000000L; f++) {
+                    float kick = 0.5f + 0.5f * (float) Math.sin(f * 0.7);
+                    music.set("Kick", kick);
+                    now += 16;
+                    long[] ns = new long[2];
+                    for (int turn = 0; turn < 2; turn++) {
+                        long t = System.nanoTime();
+                        if ((turn + f) % 2 == 0) {
+                            for (Object s : all) {
+                                @SuppressWarnings("unchecked")
+                                Map<AlcRecipe.Wire, Float> e = (Map<AlcRecipe.Wire, Float>) env.get(s);
+                                for (AlcRecipe.Wire w : ((AlcRecipe) field(sc, "recipe").get(s)).wires) {
+                                    e.put(w, kick);
+                                }
+                                pending.set(s, new ArrayList<Object>());
+                                layout.invoke(box.module, s, now);
+                            }
+                            ns[0] = System.nanoTime() - t;
+                        } else {
+                            for (AlcGraphRun x : runs) {
+                                x.advance(16, music, now, 100);
+                                x.layout(now);
+                            }
+                            ns[1] = System.nanoTime() - t;
+                        }
+                    }
+                    if (System.nanoTime() - t0 > WARM_MS * 1000000L) {
+                        a.add(ns[0] / (double) STROKES);
+                        b.add(ns[1] / (double) STROKES);
+                        ratio.add(ns[1] / (double) ns[0]);
+                    }
+                }
+                for (int k = 0; k < runs.length; k++) {
+                    for (Object p : (List<?>) pending.get(all.get(k))) {
+                        GeneralPath q = (GeneralPath) field(p.getClass(), "g").get(p);
+                        pa += q == null ? 0 : points(q);
+                    }
+                    for (AlcGraphRun.Piece p : runs[k].layout(now)) {
+                        pb += points(p.path);
+                    }
+                }
+            } finally {
+                box.exit();
+            }
+            return new double[]{mid(a), mid(b), mid(ratio), pa / (double) STROKES, pb / (double) STROKES};
+        } finally {
+            AlcRecipes.sandboxRecipe = null;
+            box.dispose();
+            AlcTime.setVirtual(-1);
+        }
+    }
+
+    static double mid(List<Double> l) {
+        Double[] d = l.toArray(new Double[0]);
+        Arrays.sort(d);
+        return d[d.length / 2];
+    }
+
+    static void say(String what, double[] t) {
+        need(Math.abs(t[3] - t[4]) <= t[3] * 0.05, what + ": the same picture (" + Math.round(t[3]) + " and " + Math.round(t[4]) + " points a stroke)");
+        need(t[2] <= LIMIT, String.format(java.util.Locale.ROOT, "%s: list %.3f ms a stroke, nodes %.3f ms, %.2f times (limit %.1f)", what, t[0] / 1e6, t[1] / 1e6, t[2], LIMIT));
+    }
+
+    public static void main(String[] args) throws Exception {
+        final AlcModule lab = ListShapesCheck.lab();
+        javax.swing.SwingUtilities.invokeAndWait(new Runnable() {
+
+            public void run() {
+                try {
+                    say("everything moves", race(lab, new String[]{"L1.length", "L2.width", "L3.width"}, "wire c.o -> g.length\nwire c.o -> r2.width\nwire c.o -> r3.width\n"));
+                    say("the ribbons move, the branches rest", race(lab, new String[]{"L2.width", "L3.width"}, "wire c.o -> r2.width\nwire c.o -> r3.width\n"));
+                } catch (Exception ex) {
+                    throw new RuntimeException(ex);
+                }
+            }
+        });
+        System.out.println(fails == 0 ? "ALL OK" : fails + " FAILED");
+        System.exit(fails == 0 ? 0 : 1);
+    }
+}

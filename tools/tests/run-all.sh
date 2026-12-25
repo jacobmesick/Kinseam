@@ -84,7 +84,7 @@ check() {   # $1: the check's .java file
     # a core check that draws with a real brush says so on its first line: // needs module: brushLab
     local needs=$(sed -n '1s/^\/\/ needs module: *//p' "$f")
     [ -n "$needs" ] && src=($(find "modules-2.0/$needs/src" -name '*.java'))
-    if ! javac -nowarn -cp dist/Kinseam.jar -d "$d" "${src[@]}" "$f" > "$d.log" 2>&1; then
+    if ! javac -nowarn -sourcepath tools/tests -cp dist/Kinseam.jar -d "$d" "${src[@]}" "$f" > "$d.log" 2>&1; then
         echo "FAIL compile $c"; tail -5 "$d.log"; return 1
     fi
     run="$d.run"; mkdir -p "$run"

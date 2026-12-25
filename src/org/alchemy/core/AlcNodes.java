@@ -240,7 +240,8 @@ public final class AlcNodes {
             Type t = add(new Type(sourceId(s), s, sig, sub, tip.length() > 0 ? tip : s + ", from the music")).out("o", "Value", Kind.SIGNAL);
             if (!pen) {
                 t.set(list("when", "When", "Live: it goes on moving with the music after the pen lifts. Drawn: each part keeps the value from the moment you drew it",
-                        "live", "live", "drawn"));
+                        // live chance gives every mark a new amount every frame: a choice, not where it starts
+                        AlcRecipe.indexOf(AlcLab.CHANCE, s) >= 0 ? "drawn" : "live", "live", "drawn"));
             }
             SOURCES.put(t.id, s);
         }
