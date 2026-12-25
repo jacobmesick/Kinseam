@@ -310,7 +310,7 @@ SVG's lines as a path to follow. Groups are the likeliest next request; the file
 
 ## Calls made while writing, for Jacob to check
 
-1. Pins affect all strokes by default, with a New strokes option.
+1. Pins affect all strokes by default, with a New strokes option. (Jacob, 2026-12-24: yes.)
 2. Convert makes a copy and never changes the original.
 3. Flow and Over time sit on the Brush node, for the whole brush.
 4. Settings that change how many things there are step on hits instead of moving every frame.
