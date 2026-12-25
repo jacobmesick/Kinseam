@@ -337,6 +337,9 @@ final class AlcNodeBox {
             case ORDER:
                 text(g2, r.label, PAD, base, AlcNodeSkin.TEXT, words);
                 choice(g2, control(r, false), order(g.order), false, f);
+                if (c.orderDiffers()) {
+                    dot(g2, r);
+                }
                 break;
             case LAYER:
                 Rectangle2D.Double sw = new Rectangle2D.Double(PAD, r.y + r.h / 2.0 - 5.5, 11, 11);
@@ -377,6 +380,9 @@ final class AlcNodeBox {
                 break;
             default:
                 text(g2, r.label, PAD, base, AlcNodeSkin.TEXT, r.part == Part.NEXT ? dim : words);
+                if (r.setting != null && c.differs(n.id, r.setting.key)) {
+                    dot(g2, r);
+                }
                 if (r.setting != null) {
                     setting(g2, c, r, in, base, f);
                 }
@@ -392,6 +398,12 @@ final class AlcNodeBox {
                     state == AlcNodeCanvas.REFUSED ? AlcTheme.bad() : t == null ? AlcTheme.textDim() : AlcNodeSkin.of(r.kind));
             g2.setComposite(was);
         }
+    }
+
+    /** the gold dot: this variation changes it */
+    private void dot(Graphics2D g2, Row r) {
+        g2.setColor(new Color(214, 170, 60));
+        g2.fill(new java.awt.geom.Ellipse2D.Double(PAD - 6.5, r.y + r.h / 2.0 - 9, 5, 5));
     }
 
     /** the drawing, small, and its file; or where to choose one */

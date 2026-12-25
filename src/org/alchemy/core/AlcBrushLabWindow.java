@@ -554,7 +554,11 @@ public final class AlcBrushLabWindow extends JDialog {
             public void run() {
                 if (javax.swing.SwingUtilities.isEventDispatchThread() && !quiet) {
                     AlcRecipe saved = w == null || dirty ? null : AlcRecipes.get(w.name);
-                    if (saved != null && (saved.graph != null || w.graph != null) && !saved.write().equals(w.write())) {
+                    if (saved != null && variation.length() > 0) {
+                        saved = saved.resolve(variation);
+                    }
+                    if (saved != null && (saved.graph != null || w.graph != null) && (variation.length() == 0 ? !saved.write().equals(w.write())
+                            : !AlcRecipe.sameLayers(saved, w) || !AlcRecipe.diff(saved, w).isEmpty())) {
                         load(w.name);   // Claude saved over it
                     }
                     if (w != null && !dirty && !w.name.equals(AlcRecipes.current())) {
@@ -597,7 +601,7 @@ public final class AlcBrushLabWindow extends JDialog {
         AlcRecipe r = w.copy();
         r.name = n;
         if (r.graph != null) {
-            AlcGraphPins.of(w.name).keepIn(r.graph);
+            w.pinsNow().keepIn(r.graph);
         }
         return r;
     }
@@ -706,7 +710,7 @@ public final class AlcBrushLabWindow extends JDialog {
                 kind.add(nodeView, NODES);
             }
             final AlcRecipe r = w;
-            nodeView.open(r.name, r.graph, new Runnable() {
+            nodeView.open(r.name, variation, r.graph, variation.length() == 0 ? null : base().graph, new Runnable() {
 
                 public void run() {
                     if (w == r) {
@@ -718,8 +722,6 @@ public final class AlcBrushLabWindow extends JDialog {
         } else if (nodeView != null) {
             nodeView.shut();
         }
-        variationLabel.setVisible(!nodes);
-        variationBox.setVisible(!nodes);
         pinsRow.setVisible(!nodes);
         hint.setVisible(!nodes);
         kinds.show(kind, nodes ? NODES : SLIDERS);
@@ -829,6 +831,9 @@ public final class AlcBrushLabWindow extends JDialog {
         } finally {
             quiet = false;
         }
+        if (w.graph != null) {
+            showKind();
+        }
         fillVariations();
         fillItems(Math.max(FIRST_LAYER_ROW, itemList.getSelectedIndex()));
         title();
@@ -848,8 +853,13 @@ public final class AlcBrushLabWindow extends JDialog {
             return;
         }
         if (!AlcRecipe.sameLayers(b, w)) {
-            message("Save your layer changes in Base first: every variation has the same layers.");
+            message(w.graph != null ? "Save your changes to the nodes in Base first: every variation has the same nodes and wires."
+                    : "Save your layer changes in Base first: every variation has the same layers.");
             return;
+        }
+        if (w.graph != null) {
+            w.pinsNow().keepIn(w.graph);
+            b.graph.placeLike(w.graph);
         }
         b.putVariation(n, AlcRecipe.diff(b, w));
         if (keep(b)) {
@@ -1210,18 +1220,24 @@ public final class AlcBrushLabWindow extends JDialog {
                 return;   // a brush of the other kind was saved under this name since
             }
             if (w.graph != null) {
-                AlcGraphPins.of(w.name).keepIn(w.graph);
-                AlcRecipes.save(w);
-            } else if (variation.length() > 0) {
+                w.pinsNow().keepIn(w.graph);
+            }
+            if (variation.length() > 0) {
                 // a variation keeps only what it changes from the base
                 if (b == null || !AlcRecipe.sameLayers(b, w)) {
-                    message("Every variation has the base's layers: change layers in Base.");
+                    message(w.graph != null ? "Every variation has Base's nodes and wires: change them in Base." : "Every variation has the base's layers: change layers in Base.");
                     return;
+                }
+                if (w.graph != null) {
+                    b.graph.placeLike(w.graph);   // where the nodes stand is the same for all
                 }
                 b.putVariation(variation, AlcRecipe.diff(b, w));
                 AlcRecipes.save(b);
             } else {
-                if (b != null && b != w && b.graph == null) {
+                if (b != null && b != w && b.graph != null && w.graph != null) {
+                    w.variations.clear();
+                    w.variations.addAll(b.variations);
+                } else if (b != null && b != w && b.graph == null && w.graph == null) {
                     // variations saved since (the brush list) stay, following any layer moved here
                     b.relayerLike(w);
                     w.variations.clear();

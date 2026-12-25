@@ -21,7 +21,15 @@ public final class AlcGraphPins {
     private volatile int version;
 
     /** A brush's pins, by its name, until Kinseam closes */
-    public static synchronized AlcGraphPins of(String brush) {
+    public static AlcGraphPins of(String brush) {
+        return of(brush, "");
+    }
+
+    /** ...and those of one of its variations ("": its base) */
+    public static synchronized AlcGraphPins of(String brush, String variation) {
+        if (variation.length() > 0) {
+            brush += "\n" + variation;
+        }
         AlcGraphPins p = ALL.get(brush);
         if (p == null) {
             ALL.put(brush, p = new AlcGraphPins());

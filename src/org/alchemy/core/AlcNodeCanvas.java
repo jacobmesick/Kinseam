@@ -254,6 +254,38 @@ final class AlcNodeCanvas extends JComponent {
 
     /** Show another brush */
     void open(AlcGraphEdit e) {
+        open(e, null, false);
+    }
+
+    /** what the variation on show is a variation of (null: Base is on show) */
+    private AlcGraph base;
+
+    /** Does the variation on show change this setting? */
+    boolean differs(String id, String key) {
+        AlcGraph.Node n = g().node(id), b = base == null ? null : base.node(id);
+        if (n == null || b == null || n.unknown || !b.type.equals(n.type)) {
+            return false;
+        }
+        AlcNodes.Setting s = AlcNodes.get(n.type).setting(key);
+        String now = !AlcNodes.isPin(n.type) || s.choices != null ? g().text(n, s) : s.colour != null ? AlcGraph.hex(colour(n, s)) : AlcRecipe.num(value(n, s));
+        return !now.equals(base.text(b, s));
+    }
+
+    /** ...and the layers' order? */
+    boolean orderDiffers() {
+        return base != null && !base.order.equals(g().order);
+    }
+
+    /** Put Base's value back */
+    void useBase(String id, String key) {
+        AlcGraph.Node b = base == null ? null : base.node(id);
+        if (b != null && !b.unknown && AlcNodes.get(b.type).setting(key) != null) {
+            edit.set(id, key, base.text(b, AlcNodes.get(b.type).setting(key)));
+        }
+    }
+
+    /** stay: the same nodes with other settings, so the view is left where it is */
+    void open(AlcGraphEdit e, AlcGraph base, boolean stay) {
         if (edit != null) {
             cancel();
             settle();
@@ -261,12 +293,13 @@ final class AlcNodeCanvas extends JComponent {
         closeField(false);
         closeFinder();
         edit = e;
+        this.base = base;
         reading++;   // a file still being read was for the other brush
         measured = -1;
         run = null;
         levels.clear();
         notes.clear();
-        fitSoon = true;
+        fitSoon |= !stay;
         select(null);
         doLayout();   // fits it, if there is room yet
         repaint();
@@ -1978,7 +2011,7 @@ final class AlcNodeCanvas extends JComponent {
                 return groupMenu();
             }
             select(h.box.n.id);
-            return menu(h.box.n.id, h.is("slider") ? h.row.setting : null);
+            return menu(h.box.n.id, h.is("slider") ? h.row.setting : null, h.row == null ? null : h.row.setting);
         }
         return h.wire >= 0 ? wireMenu(h.wire, p) : emptyMenu(p);
     }
@@ -2085,11 +2118,27 @@ final class AlcNodeCanvas extends JComponent {
     }
 
     /** A node's menu; on a slider it begins with that slider's default */
-    JPopupMenu menu(final String id, final AlcNodes.Setting s) {
+    JPopupMenu menu(String id, AlcNodes.Setting s) {
+        return menu(id, s, s);
+    }
+
+    /** at: the setting under the pointer, whatever its kind; s: the same if it is a number */
+    private JPopupMenu menu(final String id, final AlcNodes.Setting s, final AlcNodes.Setting at) {
         JPopupMenu m = new JPopupMenu();
         final AlcGraph.Node n = g().node(id);
         AlcNodes.Type t = AlcNodes.get(n.type);
         final boolean pin = AlcNodes.isPin(n.type);
+        if (at != null && base != null) {
+            m.add(item(at.label + ": use the base value", null, differs(id, at.key) ? null : "This variation doesn't change it", !differs(id, at.key) ? null : new Runnable() {
+
+                public void run() {
+                    useBase(id, at.key);
+                }
+            }));
+            if (s == null) {
+                m.addSeparator();
+            }
+        }
         if (s != null) {
             String def = pin && "v".equals(s.key) ? Math.round(s.def * 100) + "%" : AlcRecipe.num(s.def);
             m.add(item(s.label + ": back to " + def, null, null, value(n, s) == s.def ? null : new Runnable() {

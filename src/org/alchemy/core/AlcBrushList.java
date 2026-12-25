@@ -969,6 +969,13 @@ final class AlcBrushList extends JPanel implements AlcConstants {
                 out.put("toolbar." + t[1], AlcRecipe.num(AlcRecipe.toolbarClamp(t[1], v)));
             }
         }
+        for (int i = 1; drawn.graph != null && i <= AlcRecipe.MAX_PINS; i++) {
+            AlcGraph.Node p = drawn.graph.pin(i);
+            float v = number(controls.get("Pin " + i)), whole = p != null && AlcNodes.PIN.equals(p.type) ? 50 : 100;
+            if (p != null && !Float.isNaN(v) && Math.round(v) != Math.round(drawn.graph.num(p, "v") * whole)) {
+                out.put(p.id + ".v", AlcRecipe.num(Math.round(v) / whole));
+            }
+        }
         for (int i = 0; i < drawn.pins.size(); i++) {
             String k = drawn.pins.get(i);
             AlcRecipe.Range g = AlcRecipe.range(k);
@@ -1019,7 +1026,14 @@ final class AlcBrushList extends JPanel implements AlcConstants {
         if (fv != null) {
             over.putAll(fv.over);
         }
-        over.putAll(liveOver(r.resolve(from), controls));
+        AlcRecipe now = r.resolve(from);
+        if (now.graph != null && inUse) {
+            now.pinsNow().keepIn(now.graph);   // pins moved by hand, and their colours
+            for (Map.Entry<String, String> e : AlcRecipe.diff(r, now).entrySet()) {
+                over.put(e.getKey(), e.getValue());
+            }
+        }
+        over.putAll(liveOver(now, controls));
         if (!r.putVariation(n, over)) {
             return null;
         }

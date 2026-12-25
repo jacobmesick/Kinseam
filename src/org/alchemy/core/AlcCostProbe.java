@@ -643,7 +643,7 @@ final class AlcCostProbe {
                 blend.add(p);
             }
         }
-        AlcGraphCost.Cost c = AlcGraphCost.measure(r.graph, AlcGraphPins.of(r.name), all.units * AlcCost.msPerUnit());
+        AlcGraphCost.Cost c = AlcGraphCost.measure(r.graph, r.pinsNow(), all.units * AlcCost.msPerUnit());
         all.causes.clear();
         if (!blend.isEmpty()) {
             all.causes.add(blend.get(0));

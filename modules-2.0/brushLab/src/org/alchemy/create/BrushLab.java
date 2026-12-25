@@ -247,7 +247,7 @@ public class BrushLab extends AlcModule implements AlcConstants {
                     ink.drawn.put(src, new float[64]);
                 }
                 shareInk();
-                run = new AlcGraphRun(r.graph, ink, AlcGraphPins.of(r.name));
+                run = new AlcGraphRun(r.graph, ink, r.pinsNow());
             } else {
                 ink = null;
                 run = null;
@@ -1389,7 +1389,7 @@ public class BrushLab extends AlcModule implements AlcConstants {
         pinGraph = r.graph;
         pinKeys = new ArrayList<String>();
         pinLive.clear();
-        AlcGraphPins pins = nodePins = AlcGraphPins.of(r.name);
+        AlcGraphPins pins = nodePins = r.pinsNow();
         for (int i = 0; i < pinSliders.length; i++) {
             AlcGraph.Node p = pinGraph.pin(i + 1);
             if (p == null) {

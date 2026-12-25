@@ -288,6 +288,88 @@ public final class AlcGraph {
         return g;
     }
 
+    // ---------------------------------------------------------------- variations
+
+    /** Every setting as text, by id.setting, and the layers' order: what a variation can change */
+    Map<String, String> settings() {
+        Map<String, String> m = new LinkedHashMap<String, String>();
+        m.put("order", order);
+        for (Node n : nodes) {
+            if (!n.unknown) {
+                for (AlcNodes.Setting s : AlcNodes.get(n.type).settings) {
+                    m.put(n.id + "." + s.key, text(n, s));
+                }
+            }
+        }
+        return m;
+    }
+
+    /** A setting's value as it is written, its default too */
+    String text(Node n, AlcNodes.Setting s) {
+        String v = n.set.get(s.key);
+        return v != null ? v : s.colour != null ? hex(s.colour) : s.choices != null ? s.choices[s.first] : AlcRecipe.num(s.def);
+    }
+
+    /** One change of a variation; what makes no sense is passed over */
+    void over(String key, String value) {
+        int dot = key.indexOf('.');
+        Node n = dot < 1 ? null : node(key.substring(0, dot));
+        if ("order".equals(key)) {
+            if (!"hand".equals(order) && !"hand".equals(value.trim()) && AlcRecipe.indexOf(ORDERS, value.trim()) >= 0) {
+                order = value.trim();   // by hand is wires in another order: Base's
+            }
+        } else if (n != null && !n.unknown) {
+            String k = key.substring(dot + 1);
+            AlcNodes.Setting s = AlcNodes.get(n.type).setting(k);
+            if (s != null && (s.colour != null || s.choices != null || !Float.isNaN(number(value)))) {
+                put(n, k, value);
+            }
+        }
+    }
+
+    /** Is this a key over() could use? */
+    boolean takes(String key) {
+        int dot = key.indexOf('.');
+        Node n = dot < 1 ? null : node(key.substring(0, dot));
+        return "order".equals(key) || n != null && !n.unknown && AlcNodes.get(n.type).setting(key.substring(dot + 1)) != null;
+    }
+
+    /** Is it about a node that is here, even one, or a setting, only a newer Kinseam knows? */
+    boolean about(String key) {
+        int dot = key.indexOf('.');
+        return "order".equals(key) || dot > 0 && node(key.substring(0, dot)) != null;
+    }
+
+    /** The same nodes, joined the same way? Where they stand, their previews and settings don't count */
+    boolean sameNodes(AlcGraph o) {
+        return bare().equals(o.bare());
+    }
+
+    private String bare() {
+        AlcGraph g = copy();
+        for (Node n : g.nodes) {
+            n.x = n.y = 0;
+            n.preview = false;
+            if (!n.unknown) {
+                n.set.clear();
+            }
+        }
+        g.order = "hand".equals(order) ? order : "back";
+        return g.write("");
+    }
+
+    /** Stand the nodes, and open the previews, as they are there */
+    void placeLike(AlcGraph o) {
+        for (Node n : nodes) {
+            Node q = o.node(n.id);
+            if (q != null) {
+                n.x = q.x;
+                n.y = q.y;
+                n.preview = q.preview;
+            }
+        }
+    }
+
     /** What is wrong with it, a line each: broken wires, nodes this version doesn't have, lines it couldn't read */
     public List<String> problems() {
         List<String> l = new ArrayList<String>();

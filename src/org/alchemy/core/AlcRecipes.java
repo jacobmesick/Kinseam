@@ -508,8 +508,32 @@ public final class AlcRecipes {
         return t == null ? null : AlcRecipe.parse(t);
     }
 
+    /** Base ("") and the variations */
+    private static List<String> versions(AlcRecipe r) {
+        List<String> l = new ArrayList<String>();
+        l.add("");
+        for (AlcRecipe.Variation v : r.variations) {
+            l.add(v.name);
+        }
+        return l;
+    }
+
+    /** what the pins of one version are saved at */
+    private static String pinValues(AlcRecipe r, String version) {
+        AlcGraph g = r.resolve(version).graph;
+        StringBuilder b = new StringBuilder();
+        for (AlcGraph.Node n : g.nodes) {
+            if (AlcNodes.isPin(n.type)) {
+                b.append(n.id).append(n.set).append('\n');
+            }
+        }
+        return b.toString();
+    }
+
     public static void save(AlcRecipe r) throws java.io.IOException {
         r.name = safe(r.name);
+        AlcRecipe was = r.graph == null ? null : get(r.name);
+        r.dropGone();
         File dir = folder();
         if (!dir.isDirectory() && !dir.mkdirs()) {
             throw new java.io.IOException("Couldn't make the folder " + dir);
@@ -521,7 +545,13 @@ public final class AlcRecipes {
         Files.move(tmp.toPath(), to.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
         other.delete();   // a brush has one file: this one replaces a brush of the other kind
         if (r.graph != null) {
-            AlcGraphPins.of(r.name).takeFrom(r.graph);
+            // a version whose saved pins changed stands as saved, and its strokes follow; the rest are left as they stand
+            for (String v : versions(r)) {
+                if (was == null || was.graph == null || v.length() > 0 && was.variation(v) == null || !pinValues(r, v).equals(pinValues(was, v))) {
+                    AlcRecipe now = r.resolve(v);
+                    now.pinsNow().takeFrom(now.graph);
+                }
+            }
         }
         AlcBrushPictures.firstSave(r.name);   // a picture the first time only; later ones when asked
         if (working != null && working != r && working.name.equals(r.name)) {
