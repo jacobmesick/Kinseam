@@ -30,8 +30,8 @@ import javax.swing.SwingWorker;
 import javax.swing.Timer;
 
 /**
- * Kinseam: Check My Setup - the five things a show needs, each passed, warned or failed in plain
- * words with what to do next: the music (clap and watch the meter), a MIDI controller, the picture
+ * Kinseam: Check My Setup - the things a show needs, each passed, warned or failed in plain
+ * words with what to do next: the music (clap and watch the meter), a MIDI controller, a tablet pen, the picture
  * going out (Spout, Syphon or NDI), the graphics card and room for the replay buffer. It uses the
  * self-test's probes. Help > Check My Setup..., and once by itself the first time Kinseam opens.
  */
@@ -86,6 +86,15 @@ final class AlcSetupCheck {
                     "Plug one in and press Run Again, or carry on without one: everything works from the pen and keys");
         }
         return new Result("MIDI", State.PASS, "Found " + names, "");
+    }
+
+    /** hardest: how hard a tablet pen has pressed so far, 0..1 */
+    static Result pen(float hardest) {
+        if (hardest > 0) {
+            return new Result("Pen", State.PASS, "Pen pressure works: the hardest press so far is " + Math.max(1, Math.round(hardest * 100)) + "%", "");
+        }
+        return new Result("Pen", State.PASS, "The mouse draws. No tablet pen pressure felt yet",
+                "With a tablet, draw a line on the canvas, light then hard: this row shows how hard it pressed");
     }
 
     static Result output(String share, String ndi, boolean mac) {
@@ -182,9 +191,15 @@ final class AlcSetupCheck {
         final AlcAudio audio = AlcAudio.get();
         audio.use();   // the meter needs the input running
         final Runnable[] show = new Runnable[1];
+        final int[] felt = {0};
         final Timer listen = new Timer(50, new ActionListener() {
 
             public void actionPerformed(ActionEvent e) {
+                int press = Math.round(Alchemy.canvas.hardestPress() * 100);
+                if (press != felt[0] && last[0] != null) {
+                    felt[0] = press;
+                    show[0].run();   // the pen pressed harder than before
+                }
                 float lv = audio.getLevel();
                 meter.level = lv;
                 meter.repaint();
@@ -202,7 +217,7 @@ final class AlcSetupCheck {
 
             public void run() {
                 boolean mac = Alchemy.OS == AlcConstants.OS_MAC;
-                Result[] r = {music(probes[0], peak[0]), midi(probes[1]), output(probes[2], probes[3], mac), graphics(probes[4]),
+                Result[] r = {music(probes[0], peak[0]), midi(probes[1]), pen(Alchemy.canvas.hardestPress()), output(probes[2], probes[3], mac), graphics(probes[4]),
                     disk(Long.parseLong(probes[5]), ffmpeg())};
                 last[0] = r;
                 State[] st = new State[r.length];
@@ -309,7 +324,7 @@ final class AlcSetupCheck {
 
             @Override
             public void windowDeactivated(java.awt.event.WindowEvent e) {
-                if (!d.isVisible()) {
+                if (!d.isVisible()) {   // (still open: it goes on listening while you draw)
                     listen.stop();
                 }
             }

@@ -514,6 +514,7 @@ public final class AlcGraphConvert {
             if (l.slides()) {
                 put(n, "slide", l.slide);
                 put(n, "slideway", l.slideWay);
+                put(n, "slidesync", l.slideSync);
                 set(n, "slidespeed", pre + "slidespeed");
             }
         }

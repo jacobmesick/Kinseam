@@ -124,6 +124,8 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
     private int penType = PEN_CURSOR;
     /** Pen Pressure if available */
     private float penPressure = 0F;
+    /** Kinseam: tells the tablet pen from the mouse */
+    private final AlcPenSense penSense = new AlcPenSense();
     /** Pen Tilt if available */
     private Point2D.Float penTilt = new Point2D.Float();
     /** Pen Location - if a pen is available this will be a float otherwise int */
@@ -635,6 +637,11 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
         return penDown;
     }
 
+    /** Kinseam: the hardest a tablet pen has pressed since Kinseam opened, 0..1 (0: none has drawn yet) */
+    float hardestPress() {
+        return penSense.hardest();
+    }
+
     /** Get the pen pressure (if available)
      * @return
      */
@@ -675,11 +682,18 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
         }
         // Kinseam: after the tablet pen was used, the mouse still moves the pen location
         // (otherwise brushes that follow the pen, like Mic Shapes, stop at the last pen point)
-        if (penType != PEN_CURSOR && (Math.abs(penLocation.x - event.getX()) > 12 || Math.abs(penLocation.y - event.getY()) > 12)) {
-            // the tablet pen isn't where the mouse is: it's the mouse drawing now
-            // (the tablet switches back the moment the pen comes near it again)
-            penType = PEN_CURSOR;
-            penPressure = 0;
+        if (penType != PEN_CURSOR) {
+            float dx = event.getX() - penLocation.x, dy = event.getY() - penLocation.y;
+            if (penSense.mouse(dx, dy, System.nanoTime() / 1000000)) {
+                // the tablet pen isn't where the mouse is: it's the mouse drawing now
+                // (the tablet switches back the moment the pen comes near it again)
+                penType = PEN_CURSOR;
+                penPressure = 0;
+            } else if (Math.abs(dx) > AlcPenSense.NEAR || Math.abs(dy) > AlcPenSense.NEAR) {
+                // a fast stroke: the pointer is ahead of the tablet's report. It is still the pen, and keeps its pressure
+                penLocation.x = event.getX();
+                penLocation.y = event.getY();
+            }
         }
         if (penType == PEN_CURSOR) {
             penLocation.x = event.getX();
@@ -2915,6 +2929,7 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
             return;
         }
         AlcAutoDraw.get().observe(event);
+        penSense.press(System.nanoTime() / 1000000);
         setPenLocation(event);
         penDown = true;
         // Kinseam: Steady Hand starts each stroke exactly where the pen touches down
@@ -3108,6 +3123,7 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
         AlcSongs.get().pen(event, 'R');
         AlcClips.get().pen(event, 'R');
         penDown = false;
+        penSense.release();
         shiftHeld = false;
         if (events) {
             // Pass to the current create module
@@ -3195,6 +3211,7 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
         // Do this only if this is an actual pen
         // Otherwise register pen location using the mouse
         if (penType != PEN_CURSOR) {
+            penSense.report(pm.pen.getLevelValue(PLevel.Type.PRESSURE), penDown, System.nanoTime() / 1000000);
             // Pressure and tilt is only good when the pen is down
             if (penDown) {
                 penPressure = pm.pen.getLevelValue(PLevel.Type.PRESSURE);

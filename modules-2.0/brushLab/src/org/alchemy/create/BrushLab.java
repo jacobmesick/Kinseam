@@ -243,7 +243,8 @@ public class BrushLab extends AlcModule implements AlcConstants {
             swapShown = new float[r.layers.length];
             slide = new AlcLab.Slide[r.layers.length];
             for (AlcRecipe.Layer l : r.layers) {
-                slide[few.size()] = l.slides() ? new AlcLab.Slide(l.slide, l.slideWay) : null;
+                slide[few.size()] = l.slides() ? new AlcLab.Slide(l.slide, l.slideWay, l.slideSync, r.get("L" + (few.size() + 1) + ".slidespeed"),
+                        r.wiresFor("L" + (few.size() + 1) + ".slidespeed").isEmpty() ? "" : r.name + few.size()) : null;
                 few.add(AlcLab.stops(l.gradient, c1, c2));
                 stops.add(AlcLab.pingPong(few.get(few.size() - 1), l.pongs()));
             }
@@ -2641,7 +2642,7 @@ public class BrushLab extends AlcModule implements AlcConstants {
                 s.swapAt[i] = AlcLab.swap(s.swapAt[i], heard.hits(on), dt, fade);
             }
             if (s.slide[i] != null && s.recipe.layers[i].on) {
-                s.slide[i].step(heard, dt, s.value("L" + (i + 1) + ".", "slidespeed", Math.max(0, s.n / 2), 0, 0.5f, now));
+                s.slide[i].step(heard, now, dt, s.value("L" + (i + 1) + ".", "slidespeed", Math.max(0, s.n / 2), 0, 0.5f, now));
             }
         }
         if (frame || s.swapMs == 0) {

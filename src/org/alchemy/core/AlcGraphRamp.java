@@ -44,9 +44,13 @@ final class AlcGraphRamp extends AlcGraphNodes.Col {
     void begin(AlcGraph g, AlcGraph.Node n) {
         plain = false;   // never one colour all over, as far as a layer knows
         swap = new AlcGraphNodes.Swap("rainbow".equals(g.choice(n, "from")) ? "off" : g.choice(n, "swap"));
-        slide = new AlcLab.Slide(g.choice(n, "slide"), g.choice(n, "slideway"));
+        slide = new AlcLab.Slide(g.choice(n, "slide"), g.choice(n, "slideway"), g.choice(n, "slidesync"), g.num(n, "slidespeed"),
+                g.into(n.id, "slidespeed") == null ? "" : n.id + g.write("").hashCode());
         live = swap.on() || slide.on() && !"off".equals(g.choice(n, "pingpong"));
         hue = new java.util.Random(run.ink.seed).nextFloat();   // each stroke starts the rainbow somewhere else
+        if (slide.on() && slide.inStep() && !"off".equals(g.choice(n, "pingpong"))) {
+            hue = 0;   // but not those that slide in step
+        }
     }
 
     private int by() {
@@ -59,7 +63,7 @@ final class AlcGraphRamp extends AlcGraphNodes.Col {
             own = run.change();
         }
         if (slide.on() && pongs() > 0) {
-            slide.step(run.music, run.dt, set("slidespeed").at(run.mid));
+            slide.step(run.music, run.now, run.dt, set("slidespeed").at(run.mid));
             if (slide.moved()) {
                 slid = slide.shift(true);
                 own = run.change();

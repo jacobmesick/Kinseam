@@ -42,11 +42,12 @@ in order; after that, jump to whatever you need.
 
 Step-by-step pictures, updating and uninstalling are in [INSTALL.md](../INSTALL.md).
 
-The first time Kinseam opens, **Check My Setup** looks at the five things a show needs and marks
+The first time Kinseam opens, **Check My Setup** looks at the six things a show needs and marks
 each one passed (a tick), worth a look (a triangle) or needing a fix (a cross), with what to do:
 
 - **Music**: clap or play something and watch its meter; the row turns to a tick once it hears you.
 - **MIDI**: names your controller (you can draw without one).
+- **Pen**: with a tablet, draw a line on the canvas, light then hard: it shows how hard the pen pressed.
 - **Picture out**: Spout (Windows), Syphon (Mac) or NDI, ready to send to OBS or Resolume.
 - **Graphics card**: drawing on the card, or on the processor (which works, but slower).
 - **Replay buffer**: room on the disk, and ffmpeg to save the clips.
@@ -158,7 +159,8 @@ A few things to try straight away:
   - *Ellipse*: drag a box from corner to corner. Hold **Shift** for a circle.
   - *Arc*: drag from one end to the other, then move the pen to bend it and click.
 - With a pen tablet, press harder for thicker lines (Windows; pen tablets aren't supported on
-  the Mac yet).
+  the Mac yet). If every line comes out at full width, look at the **Pen** row of **Help > Check My
+  Setup...** while you draw: it says whether Kinseam feels the pressure.
 - **Draw > Steady Hand** steadies the pen before any brush sees it: *Off*, *Light* (the
   start: takes out tablet jitter, you won't feel it otherwise), *Medium* (steadies a shaky hand)
   or *Strong* (smooth, calm lines). It adapts to speed: moving slowly it smooths a lot, moving
@@ -1032,6 +1034,9 @@ is on.
 - *Time* moves it steadily, *Beat* a step on every beat, and *Bass* or *Kick* push it: the louder, the faster.
 - **Slide way** is *one way*, like light running along the line, or *back and forth*. A ping pong ends where it
   began, so there is never a seam.
+- **Slide sync** is *each its own*, where a stroke starts to slide when you draw it, or *in step*, where all
+  strokes with the same Slide, way and speed show the same place at the same time. They can be from different
+  brushes. With a wire on Slide speed, only strokes of that same brush keep step.
 - **Slide speed** is how much of one there-and-back it travels each second, or on each beat, in percent. 25 on
   *Beat* comes round once a bar in 4/4. Below 0 it runs towards the start. It has wires like any slider.
 - It never does more than two there-and-backs a second, which keeps it under the three flashes a second that

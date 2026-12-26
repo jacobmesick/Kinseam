@@ -30,6 +30,7 @@ public class SlideCheck {
                     music();
                     kinds();
                     rest();
+                    step();
                     lab();
                 } catch (Exception ex) {
                     ex.printStackTrace(System.out);
@@ -203,6 +204,76 @@ public class SlideCheck {
         need("%".equals(AlcRecipe.unit("L1.slidespeed")) && AlcRecipe.range("L1.slidespeed").def == 25, "the speed is in percent, 25 as it comes");
     }
 
+    /** two strokes, the second drawn half a dozen frames after the first: the colours of each, frame by frame */
+    static List<List<List<String>>> two(AlcRecipe a, AlcRecipe c, int... beats) throws Exception {
+        GraphStrokeCheck.Bench b = NodeFillCheck.bench(GraphStrokeCheck.STILL);
+        List<List<List<String>>> out = new ArrayList<List<List<String>>>();
+        try {
+            b.music.hits.put("Beat random", 7L);
+            b.music.set("Bass", 0.6f);
+            AlcRecipes.sandboxRecipe = a;
+            NodeFillCheck.box(b, true);
+            b.frames(6);
+            int first = NodeFillCheck.all(b).size();
+            AlcRecipes.sandboxRecipe = c;
+            NodeFillCheck.box(b, true);
+            long n = 7;
+            for (int i = 0; i < 9; i++) {
+                if (i > 0) {
+                    for (int h : beats) {
+                        n += h == i ? 1 : 0;
+                    }
+                    b.music.hits.put("Beat random", n);
+                    b.frames(1);
+                }
+                List<String> l = new ArrayList<String>();
+                for (AlcShape s : NodeFillCheck.all(b)) {
+                    l.add(SliderSwapCheck.hex(s.getColor()));
+                }
+                out.add(Arrays.asList(new ArrayList<String>(l.subList(0, first)), new ArrayList<String>(l.subList(first, l.size()))));
+            }
+        } finally {
+            b.close();
+        }
+        return out;
+    }
+
+    /** frames in which both strokes show the same, leaving out the first (the second stroke was only just drawn) */
+    static int same(List<List<List<String>>> l) {
+        int k = 0;
+        for (List<List<String>> f : l.subList(1, l.size())) {
+            boolean ok = f.get(0).size() == f.get(1).size();
+            for (int i = 0; ok && i < f.get(0).size(); i++) {
+                ok = Math.abs(grey(f.get(0).get(i)) - grey(f.get(1).get(i))) <= 3;
+            }
+            k += ok ? 1 : 0;
+        }
+        return k;
+    }
+
+    static void step() throws Exception {
+        String sync = "L1.slidesync = in step\n";
+        for (String how : new String[]{"L1.slide = time\nL1.slidespeed = 70\n", "L1.slide = time\nL1.slidespeed = -70\nL1.slideway = back and forth\n", "L1.slide = bass\nL1.slidespeed = 30\n"}) {
+            AlcRecipe own = AlcRecipe.parse(HEAD + how), in = AlcRecipe.parse(HEAD + how + sync);
+            String what = how.replace("L1.", "").replace("\n", " ");
+            need(same(two(own, own)) == 0, what + "on their own: two strokes show different places");
+            List<List<List<String>>> l = two(in, in);
+            need(same(l) == 8, what + "in step: the same on both, all the way: " + same(l) + " of 8 " + l.get(1));
+            need(new HashSet<Object>(l.subList(1, 9)).size() == 8, "and they still travel");
+            need(same(two(nodes(in), nodes(in))) == 8, "as nodes too");
+            need(same(two(in, nodes(in))) == 8, "a slider brush and its nodes keep step with each other");
+        }
+        AlcRecipe in = AlcRecipe.parse(HEAD + "L1.slide = beat\nL1.slidespeed = 30\n" + sync);
+        List<List<List<String>>> l = two(in, in, 2, 6);
+        need(same(l) == 8 && !l.get(1).equals(l.get(5)) && l.get(4).equals(l.get(5)), "beat: they step together and rest together");
+        AlcRecipe other = AlcRecipe.parse(HEAD + "L1.slide = time\nL1.slidespeed = 40\n" + sync), fast = AlcRecipe.parse(HEAD + "L1.slide = time\nL1.slidespeed = 90\n" + sync);
+        need(same(two(other, fast)) < 3, "another speed is another step");
+        String t = in.write();
+        need(t.contains("L1.slidesync = in step") && AlcRecipe.parse(t).write().equals(t), "saved with the brush");
+        need(!AlcRecipe.parse(HEAD + "L1.slide = time\n").write().contains("slidesync") && AlcRecipe.parse(HEAD + "L1.slidesync = what\n").write().equals(AlcRecipe.parse(HEAD).write()),
+                "each stroke on its own unless it is asked for");
+    }
+
     static boolean shown(AlcGraph g, AlcGraph.Node n, String key) {
         return AlcNodes.shown(g, n, AlcNodes.get(n.type).setting(key));
     }
@@ -218,6 +289,8 @@ public class SlideCheck {
         need(w.working().layers[0].slide.equals("beat") && w.hasSlider("L1.slidespeed"), "Slide is under Ping pong, its speed under it");
         w.choose("Slide way", "back and forth");
         need(w.working().layers[0].slideWay.equals("back and forth"), "and its way");
+        w.choose("Slide sync", "in step");
+        need(w.working().layers[0].slideSync.equals("in step"), "and whether strokes keep step");
         w.choose("Slide", "off");
         need(!w.hasSlider("L1.slidespeed"), "off: they go");
         w.dispose();
@@ -226,7 +299,7 @@ public class SlideCheck {
         AlcGraph.Node n = g.node("c");
         need(shown(g, n, "slide") && !shown(g, n, "slidespeed"), "the Ramp node shows Slide once Ping pong is on");
         n.set.put("slide", "time");
-        need(shown(g, n, "slidespeed") && shown(g, n, "slideway"), "and its speed and way once it slides");
+        need(shown(g, n, "slidespeed") && shown(g, n, "slideway") && shown(g, n, "slidesync"), "and its speed and way once it slides");
         n.set.put("pingpong", "off");
         need(!shown(g, n, "slide") && !shown(g, n, "slidespeed"), "without Ping pong, none of them");
     }

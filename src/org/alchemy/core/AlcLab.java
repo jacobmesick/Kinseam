@@ -478,6 +478,8 @@ public final class AlcLab {
     /** what moves a ping pong gradient along: the choices of Slide, sliders and nodes alike */
     public static final String[] SLIDES = {"off", "time", "beat", "bass", "kick"};
     public static final String[] SLIDE_WAYS = {"one way", "back and forth"};
+    /** strokes that slide: each from where it began, or all at the same place at the same time */
+    public static final String[] SLIDE_SYNCS = {"each its own", "in step"};
 
     /** The stops of a ping pong of so many times, moved this far along (1: once there and back). Its ends meet, so there is no seam */
     public static java.util.List<java.awt.Color> slid(java.util.List<java.awt.Color> stops, int times, float by, int steps) {
@@ -496,6 +498,21 @@ public final class AlcLab {
     /** How far one stroke's gradient has slid */
     public static final class Slide {
 
+        /** how far along it is: a stroke's own, or one that strokes sliding in step share */
+        private static final class Travel {
+
+            /** 0..2: there-and-backs, and for back and forth 1..2 is the way home */
+            double at;
+            /** what is left of the steps the beats asked for */
+            double due;
+            long beats, last = Long.MIN_VALUE;
+            boolean begun;
+        }
+        /** strokes in step, for each music they hear (a brush's little pictures hear their own) */
+        private static final java.util.Map<AlcGraphParts.Music, java.util.Map<String, Travel>> TOGETHER = new java.util.WeakHashMap<AlcGraphParts.Music, java.util.Map<String, Travel>>();
+        /** no stroke has moved it for this long, ms: it goes on from where it stopped */
+        private static final long PAUSE = 1000;
+
         /** there-and-backs a second, at most: a place changes from light to dark and back twice, under the three flashes that are safe */
         private static final double FASTEST = 2;
         /** a step on the beat takes this long, seconds */
@@ -504,16 +521,36 @@ public final class AlcLab {
         private static final double SEEN = 1 / 128.0;
         private final int by;
         private final boolean back;
-        /** 0..2: there-and-backs, and for back and forth 1..2 is the way home */
-        private double at, shown;
-        /** what is left of the steps the beats asked for */
-        private double due;
-        private long beats;
-        private boolean begun;
+        private Travel to = new Travel();
+        /** which strokes it keeps step with (null: none) */
+        private final String step;
+        private double shown;
 
-        public Slide(String by, String way) {
+        /**
+         * sync: one of SLIDE_SYNCS. speed: as it is set; strokes keep step when it, what moves them and the way are
+         * the same. wired: something moves the speed, so only this brush's own strokes do ("": nothing does)
+         */
+        public Slide(String by, String way, String sync, float speed, String wired) {
             this.by = Math.max(0, AlcRecipe.indexOf(SLIDES, by));
             back = SLIDE_WAYS[1].equals(way);
+            step = SLIDE_SYNCS[1].equals(sync) ? by + "|" + back + "|" + Math.round(speed * 100) + "|" + wired : null;
+        }
+
+        /** does it keep step with other strokes? */
+        public boolean inStep() {
+            return step != null;
+        }
+
+        private Travel shared(AlcGraphParts.Music music) {
+            java.util.Map<String, Travel> all = TOGETHER.get(music);
+            if (all == null) {
+                TOGETHER.put(music, all = new java.util.HashMap<String, Travel>());
+            }
+            Travel t = all.get(step);
+            if (t == null) {
+                all.put(step, t = new Travel());
+            }
+            return t;
         }
 
         public boolean on() {
@@ -521,44 +558,58 @@ public final class AlcLab {
         }
 
         /** A frame on. speed: percent of a there-and-back, a second or a beat; at full Bass or Kick four times that a second */
-        public void step(AlcGraphParts.Music music, double dtMs, float speed) {
+        public void step(AlcGraphParts.Music music, long now, double dtMs, float speed) {
             if (by == 0) {
                 return;
+            }
+            if (step != null) {
+                to = shared(music);
+                if (dtMs <= 0 && to.last != Long.MIN_VALUE) {
+                    return;   // drawn between frames: just where the others are
+                }
+                // the first of them in a frame moves them all; the others find no time has gone by
+                long gone = to.last == Long.MIN_VALUE ? 0 : now - to.last;
+                if (gone < 0 || gone > PAUSE) {
+                    gone = 0;
+                    to.begun = false;
+                }
+                to.last = now;
+                dtMs = gone;
             }
             double s = Float.isNaN(speed) ? 0 : speed / 100.0, dt = Math.max(0, dtMs) / 1000, most = FASTEST * dt, go;
             if (by == 1) {
                 go = s * dt;
             } else if (by == 2) {
                 long n = music.hits("Beat random");
-                if (begun && n > beats) {
-                    due = Math.max(-1, Math.min(1, due + s));   // a roll of beats doesn't queue up
+                if (to.begun && n > to.beats) {
+                    to.due = Math.max(-1, Math.min(1, to.due + s));   // a roll of beats doesn't queue up
                 }
-                beats = n;
+                to.beats = n;
                 double rate = Math.abs(s) / GLIDE * dt;
-                go = Math.max(-rate, Math.min(rate, due));
+                go = Math.max(-rate, Math.min(rate, to.due));
             } else {
                 float f = music.now(by == 3 ? "Bass" : "Kick");
                 go = Float.isNaN(f) ? 0 : s * 4 * Math.max(0, f) * dt;
             }
-            begun = true;
+            to.begun = true;
             go = Math.max(-most, Math.min(most, go));
-            due -= by == 2 ? go : 0;
-            at = (at + go) % 2;
-            at = at < 0 ? at + 2 : at;
+            to.due -= by == 2 ? go : 0;
+            to.at = (to.at + go) % 2;
+            to.at = to.at < 0 ? to.at + 2 : to.at;
         }
 
         /** has it moved since it was last drawn? */
         public boolean moved() {
-            double d = Math.abs(at - shown);
-            return Math.min(d, 2 - d) >= SEEN || d > 0 && by == 2 && Math.abs(due) < 1e-6;   // (it rests just where the beat put it)
+            double d = Math.abs(to.at - shown);
+            return Math.min(d, 2 - d) >= SEEN || d > 0 && by == 2 && Math.abs(to.due) < 1e-6;   // (it rests just where the beat put it)
         }
 
         /** how far the colours are to be moved now; drawn says they are */
         public float shift(boolean drawn) {
             if (drawn) {
-                shown = at;
+                shown = to.at;
             }
-            return (float) (back ? 1 - Math.abs(at - 1) : at % 1);
+            return (float) (back ? 1 - Math.abs(to.at - 1) : to.at % 1);
         }
     }
 

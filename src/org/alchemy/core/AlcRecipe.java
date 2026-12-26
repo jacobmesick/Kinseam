@@ -413,7 +413,7 @@ public final class AlcRecipe {
         public String pingpong = "off";
 
         /** what moves that gradient along (one of AlcLab.SLIDES) and which way (one of AlcLab.SLIDE_WAYS) */
-        public String slide = "off", slideWay = "one way";
+        public String slide = "off", slideWay = "one way", slideSync = "each its own";
 
         /** does its gradient travel? Only one that runs there and back: any other would show a seam */
         public boolean slides() {
@@ -480,6 +480,7 @@ public final class AlcRecipe {
             l.swap = swap;
             l.slide = slide;
             l.slideWay = slideWay;
+            l.slideSync = slideSync;
             l.form = form;
             l.toward = toward;
             l.pattern = pattern;
@@ -840,6 +841,7 @@ public final class AlcRecipe {
             m.put(p + "swap", l.swap);
             m.put(p + "slide", l.slide);
             m.put(p + "slideway", l.slideWay);
+            m.put(p + "slidesync", l.slideSync);
             if ("grow".equals(l.type)) {
                 m.put(p + "form", l.form);
                 m.put(p + "toward", l.toward);
@@ -1464,6 +1466,7 @@ public final class AlcRecipe {
         l.swap = old.swap;
         l.slide = old.slide;
         l.slideWay = old.slideWay;
+        l.slideSync = old.slideSync;
         l.form = old.form;
         l.toward = old.toward;
         l.pattern = old.pattern;
@@ -1573,6 +1576,9 @@ public final class AlcRecipe {
             }
             if (!"one way".equals(l.slideWay)) {
                 b.append(p).append("slideway = ").append(l.slideWay).append('\n');
+            }
+            if (!"each its own".equals(l.slideSync)) {
+                b.append(p).append("slidesync = ").append(l.slideSync).append('\n');
             }
             if (!"off".equals(l.swap)) {
                 b.append(p).append("swap = ").append(l.swap).append('\n');
@@ -1730,6 +1736,9 @@ public final class AlcRecipe {
         } else if (l >= 0 && l < r.layers.length && key.endsWith(".slideway")) {
             String way = value.trim().toLowerCase(Locale.ROOT);
             r.layers[l].slideWay = indexOf(AlcLab.SLIDE_WAYS, way) >= 0 ? way : "one way";
+        } else if (l >= 0 && l < r.layers.length && key.endsWith(".slidesync")) {
+            String sync = value.trim().toLowerCase(Locale.ROOT);
+            r.layers[l].slideSync = indexOf(AlcLab.SLIDE_SYNCS, sync) >= 0 ? sync : "each its own";
         } else if (l >= 0 && l < r.layers.length && key.endsWith(".swap")) {
             String on = value.trim().toLowerCase(Locale.ROOT);
             r.layers[l].swap = indexOf(AlcLab.SWAPS, on) >= 0 ? on : "off";

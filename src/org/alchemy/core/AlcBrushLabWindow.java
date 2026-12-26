@@ -2388,6 +2388,17 @@ public final class AlcBrushLabWindow extends JDialog {
                 }
             });
             labelled("Slide way", way);
+            final JComboBox sync = new JComboBox(AlcLab.SLIDE_SYNCS);
+            sync.setSelectedItem(l.slideSync);
+            sync.setToolTipText("In step: every stroke that slides this way at this speed shows the same place at the same time. Each its own: it starts when you draw it");
+            sync.addActionListener(new ActionListener() {
+
+                public void actionPerformed(ActionEvent e) {
+                    l.slideSync = (String) sync.getSelectedItem();
+                    changed();
+                }
+            });
+            labelled("Slide sync", sync);
             setting(pre + "slidespeed");
         }
     }
@@ -2751,7 +2762,7 @@ public final class AlcBrushLabWindow extends JDialog {
                 : "Field".equals(label) ? layerPrefix + "field"
                 : "Emit on".equals(label) ? layerPrefix + "emiton" : "Particles".equals(label) ? layerPrefix + "particle"
                 : "Aim".equals(label) ? layerPrefix + "aim" : "Texture".equals(label) ? layerPrefix + "texture"
-                : "Nib".equals(label) ? layerPrefix + "nib" : "Pick".equals(label) ? layerPrefix + "pick" : "Ping pong".equals(label) ? layerPrefix + "pingpong" : "Slide".equals(label) ? layerPrefix + "slide" : "Slide way".equals(label) ? layerPrefix + "slideway" : "Swap on".equals(label) ? layerPrefix + "swap"
+                : "Nib".equals(label) ? layerPrefix + "nib" : "Pick".equals(label) ? layerPrefix + "pick" : "Ping pong".equals(label) ? layerPrefix + "pingpong" : "Slide".equals(label) ? layerPrefix + "slide" : "Slide way".equals(label) ? layerPrefix + "slideway" : "Slide sync".equals(label) ? layerPrefix + "slidesync" : "Swap on".equals(label) ? layerPrefix + "swap"
                 : "Shading".equals(label) ? layerPrefix + "shading" : null;
         if (key != null) {
             nameMenu(name, key);
