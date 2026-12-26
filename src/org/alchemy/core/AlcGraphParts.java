@@ -156,6 +156,10 @@ public final class AlcGraphParts {
         Path as(Path a) {
             taper = a.taper;
             comet = a.comet;
+            if (n == a.n) {
+                kept = a.kept;
+                whole = a.whole;
+            }
             return this;
         }
 

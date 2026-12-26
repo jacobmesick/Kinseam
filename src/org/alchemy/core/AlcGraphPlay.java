@@ -261,16 +261,21 @@ final class AlcGraphPlay {
         void fill(Path[] from) {
             int want = Math.round(set("copies").at(run.mid));
             float part = part(set("detail"), run.mid);
+            from = from.clone();   // (they are another node's, and others may use them)
             float[][] dxs = new float[from.length][], dys = new float[from.length][];
             long points = 0;
             for (int l = 0; l < from.length; l++) {
                 if (from[l].n > 0 && want > 0) {
                     float[] dx = new float[from[l].n], dy = new float[from[l].n];
                     fling(from[l], dx, dy);
-                    int[] at = fewer(from[l], dx, dy);
-                    from[l] = pick(from[l], at);
-                    dxs[l] = pick(dx, at);
-                    dys[l] = pick(dy, at);
+                    if (!bent) {
+                        int[] at = fewer(from[l], dx, dy);
+                        from[l] = pick(from[l], at);
+                        dx = pick(dx, at);
+                        dy = pick(dy, at);
+                    }
+                    dxs[l] = dx;
+                    dys[l] = dy;
                 }
                 points += from[l].n;
             }
@@ -374,6 +379,7 @@ final class AlcGraphPlay {
             Path q = new Path(at.length, pick(a.xs, at), pick(a.ys, at), a.thin == null ? null : pick(a.thin, at), ink, a.id);
             q.kept = at;
             q.whole = a.n;
+            q.area = a.area;   // its holes
             return q;
         }
 
@@ -479,19 +485,38 @@ final class AlcGraphPlay {
             finish();
         }
 
-        /** where a place on one line is on another made from it, or beside it (-1: they have nothing to do with each other) */
+        /** are they one line, though Overshoot may have left out points of either? */
+        private static boolean same(Path a, Path b) {
+            if (a.kept == null && b.kept == null) {
+                return a.n == b.n && Arrays.equals(a.xs, b.xs) && Arrays.equals(a.ys, b.ys);
+            }
+            if ((a.kept == null ? a.n : a.whole) != (b.kept == null ? b.n : b.whole)) {
+                return false;
+            }
+            for (int i = 0; i < a.n; i++) {   // wherever both have the point (the ends, at least), it is in one place
+                int o = a.kept == null ? i : a.kept[i], j = b.kept == null ? o : Arrays.binarySearch(b.kept, o);
+                if (j >= 0 && (a.xs[i] != b.xs[j] || a.ys[i] != b.ys[j])) {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        /** where a place on one line is on another made from the same points (-1: they have nothing to do with each other) */
         private static float same(Path f, Path to, float i) {
-            if (f.kept != null && to.kept == null && to.n == f.whole) {
-                int k = Math.max(0, Math.min(f.n - 2, (int) i)), j = Math.min(f.n - 1, k + 1);
-                return f.kept[k] + (f.kept[j] - f.kept[k]) * (i - k);
+            if ((f.kept == null ? f.n : f.whole) != (to.kept == null ? to.n : to.whole)) {
+                return -1;
             }
-            if (to.kept != null && f.kept == null && f.n == to.whole) {
-                int k = Arrays.binarySearch(to.kept, (int) i);
-                k = Math.max(0, Math.min(to.n - 2, k < 0 ? -k - 2 : k));
-                int j = Math.min(to.n - 1, k + 1), d = to.kept[j] - to.kept[k];
-                return d > 0 ? k + Math.min(1, (i - to.kept[k]) / d) : k;
+            if (f.kept != null && f.n > 1) {
+                int k = Math.max(0, Math.min(f.n - 2, (int) i));
+                i = f.kept[k] + (f.kept[k + 1] - f.kept[k]) * (i - k);
             }
-            return to.n == f.n ? i : -1;
+            if (to.kept == null || to.n < 2) {
+                return i;
+            }
+            int k = Arrays.binarySearch(to.kept, (int) i);
+            k = Math.max(0, Math.min(to.n - 2, k < 0 ? -k - 2 : k));
+            return k + Math.min(1, (i - to.kept[k]) / (to.kept[k + 1] - to.kept[k]));
         }
 
         /** the lines in b that aren't in a already: Rows and Mirror copies hand on the line itself too */
@@ -500,8 +525,7 @@ final class AlcGraphPlay {
             for (Path q : b) {
                 boolean there = false;
                 for (int i = 0; i < a.length && !there; i++) {
-                    there = a[i].n == q.n ? Arrays.equals(a[i].xs, q.xs) && Arrays.equals(a[i].ys, q.ys)
-                            : a[i].id == q.id && (q.kept != null && q.whole == a[i].n || a[i].kept != null && a[i].whole == q.n);   // Overshoot hands it on with fewer points
+                    there = same(a[i], q);
                 }
                 if (!there) {
                     l.add(q);

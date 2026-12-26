@@ -116,6 +116,8 @@ final class AlcGraphNodes {
         }
 
         /** a frame: has anything that reaches it changed? */
+        /** does another path node take its lines? That one may need every point of them */
+        boolean bent;
         /** its Detail (null: it has none) */
         Val detail;
 

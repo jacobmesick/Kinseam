@@ -197,6 +197,6 @@ As built: Splatter is called Thrown Paint and Skyline is Sound Skyline (both nam
 - [x] Dots with fewer corners left out: they would change how existing brushes with Dots look, and Detail saves more.
 - [x] Test `guard()`: old strokes give up lines before new ones, the newest never, they come back without flickering, and what is saved or frozen has all of them. 12 moving Kick Sprays: 27 frames a second without it, 45 with it (no graphics card, four cores). Off when Live resolution is *Off (always full)*, and while a video is rendered.
 - [x] The NodeGrowthCheck flake: the check let the brush skip points on a busy machine (its pacing goes by measured time). The check now turns pacing off under the pen too.
-- [ ] Play it live in the app with all 21, watching frame times.
-- [ ] A review of the whole branch as a separate pass, against Review Focus.
+- [x] Play it live in the app with all 21, watching frame times: 21 moving strokes, one of each, 45 frames a second with no graphics card on four cores.
+- [x] A review of the whole branch as a separate pass, against Review Focus (by the author, not a second reader). Found and fixed, each with a test: Overshoot changed the pen's own line for every other node, lost the holes of a filled area, left too few points for a Wave after it, and Weave matched two thinned lines wrongly.
 - [ ] All brush checks, the full suite, the .52 installer and update, and a test of the finished update. Send both files.

@@ -1162,6 +1162,8 @@ public class PlayNodesCheck {
             most = Math.max(most, d);
         }
         need(most < 0.5, "...and never half a pixel off: " + most);
+        AlcGraphRun bent = run("node x overshoot 0 0\nset x.throw = 200\nset x.copies = 2\nnode w wave 0 0\nset w.wavelength = 10\nnode b ribbon 0 0\nnode l layer 0 0\nwire pen.o -> x.a\nwire x.o -> w.a\nwire w.o -> b.a\nwire b.o -> l.a\nwire l.o -> out.1\n", k);
+        need(bent.op("w").paths.length == 3 && bent.op("w").paths[2].n == 400, "a node that bends the copies gets every point to bend: " + bent.op("w").paths[2].n);
         // sewn to the line it came from, still place to place
         r = run("node o overshoot 0 0\nset o.throw = 200\nset o.copies = 1\nnode x weave 0 0\nset x.spacing = 10\nnode l layer 0 0\nwire pen.o -> o.a\nwire pen.o -> x.a\nwire o.o -> x.b\nwire x.o -> l.a\nwire l.o -> out.1\n", k);
         AlcGraphRun s = run("node o overshoot 0 0\nset o.throw = 200\nset o.copies = 1\nnode x weave 0 0\nset x.spacing = 10\nnode l layer 0 0\nwire pen.o -> o.a\nwire o.o -> x.a\nwire x.o -> l.a\nwire l.o -> out.1\n", k);
@@ -1174,7 +1176,115 @@ public class PlayNodesCheck {
         need(n > 40 && Math.abs(r.op("x").marks.count() - s.op("x").marks.count()) < 2 && off < 3, "sewn from the line or from its copies, the same threads: " + n + ", " + off);
     }
 
+    // ---------------------------------------------------------------- whatever comes in
+
+    static AlcGraphParts.Ink odd(String what) {
+        AlcGraphParts.Ink k = level("tap".equals(what) ? 1 : "still".equals(what) ? 40 : "long".equals(what) ? 8000 : 200, 400);
+        for (int i = 0; i < k.n; i++) {
+            double a = 2 * Math.PI * i / Math.max(1, k.n - 1);
+            if ("tap".equals(what) || "still".equals(what)) {
+                k.xs[i] = 200;
+                k.ys[i] = 200;
+            } else if ("long".equals(what)) {
+                k.xs[i] = 400 + 300 * (float) Math.sin(i * 0.013);
+                k.ys[i] = 300 + 250 * (float) Math.cos(i * 0.017);
+            } else {
+                k.xs[i] = 300 + 100 * (float) Math.cos(a);
+                k.ys[i] = 200 + 100 * (float) Math.sin(a);
+            }
+            if ("mouse".equals(what)) {
+                k.ps[i] = -1;
+                k.tilt[i] = 0;
+            }
+        }
+        if ("mouse".equals(what)) {
+            k.lean = null;
+        }
+        if ("closed".equals(what)) {
+            k.region = AlcAreaFill.loop(k.xs, k.ys, k.n, 5);
+        } else if ("holes".equals(what)) {
+            k.region = ring();
+            k.tapped = true;
+        }
+        return k;
+    }
+
+    static java.awt.geom.Area ring() {
+        java.awt.geom.Area a = new java.awt.geom.Area(new java.awt.geom.Ellipse2D.Float(200, 100, 200, 200));
+        a.subtract(new java.awt.geom.Area(new java.awt.geom.Ellipse2D.Float(250, 150, 100, 100)));
+        return a;
+    }
+
+    static void anything() {
+        String fill = "set pen.fill = " + AlcNodes.TAP + "\n", out = "node l layer 0 0\nwire l.o -> out.1\n", rib = "node r ribbon 0 0\nwire x.o -> r.a\nwire r.o -> l.a\n", dot = "node r dots 0 0\nwire x.o -> r.a\nwire r.o -> l.a\n";
+        String[][] all = {{"nib", "wire x.o -> l.a\n"}, {"rays", "wire x.o -> l.a\n"}, {"weave", "wire x.o -> l.a\n"}, {"weave", "wire x.o -> l.a\nset x.join = near\n"}, {"weave", "wire x.o -> l.a\nset x.join = times\n"},
+            {"spray", dot}, {"spray", dot + "set x.pattern = sunflower\n"}, {"spray", dot + "set x.pattern = rings\n"}, {"overshoot", rib}, {"orbit", rib}, {"drips", rib}};
+        String[][] in = {{"", "wire pen.o -> x.a\n"}, {", after Rows", "node w rows 0 0\nset w.copies = 5\nwire pen.o -> w.a\nwire w.o -> x.a\n"},
+            {", after Overshoot", "node w overshoot 0 0\nwire pen.o -> w.a\nwire w.o -> x.a\n"}, {", after Orbit", "node w orbit 0 0\nwire pen.o -> w.a\nwire w.o -> x.a\n"}, {", after Drips", "node w drips 0 0\nwire pen.o -> w.a\nwire w.o -> x.a\n"}};
+        for (String ink : new String[]{"tap", "still", "mouse", "long", "closed", "holes"}) {
+            String bad = "";
+            double slow = 0;
+            for (String[] c : all) {
+                for (String[] w : in) {
+                    AlcGraphParts.Ink k = odd(ink);
+                    AlcGraphRun r = GraphRunCheck.run("node x " + c[0] + " 0 0\n" + w[1] + out + c[1] + ("closed".equals(ink) || "holes".equals(ink) ? fill : ""), k, new AlcGraphPins());
+                    String name = c[0] + (c[1].contains("set x") ? " " + c[1].substring(c[1].indexOf("= ") + 2).trim() : "") + w[0];
+                    long pts = 0, t0 = System.nanoTime();
+                    double wide = 0;
+                    for (int f = 0; f < 3; f++) {
+                        GraphRunCheck.frame(r, new GraphRunCheck.Fake(), 16);
+                    }
+                    slow = Math.max(slow, (System.nanoTime() - t0) / 3e6);
+                    for (String id : new String[]{"x", "w", "r"}) {
+                        bad += r.op(id) != null && r.op(id).failed != null ? name + ": " + r.op(id).failed + "; " : "";
+                    }
+                    for (AlcGraphRun.Piece p : r.shown()) {
+                        Rectangle2D b = p.path.getBounds2D();
+                        wide = Math.max(wide, Math.abs(b.getX()) + Math.abs(b.getY()) + b.getWidth() + b.getHeight());
+                        for (java.awt.geom.PathIterator it = p.path.getPathIterator(null); !it.isDone(); it.next()) {
+                            pts++;
+                        }
+                    }
+                    bad += Double.isNaN(wide) || wide > 20000 ? name + " reaches " + wide + "; " : "";
+                    bad += pts > 1200000 ? name + " has " + pts + " points; " : "";
+                    bad += pts == 0 && w[0].isEmpty() && !"tap".equals(ink) && !"still".equals(ink) && !"drips".equals(c[0]) ? name + " draws nothing; " : "";
+                }
+            }
+            need(bad.isEmpty(), ink + ": every new node, first and after another, copes (slowest " + (int) slow + " ms) " + bad);
+        }
+        AlcGraphRun r = GraphRunCheck.run("node x overshoot 0 0\nset x.copies = 1\nnode r shape 0 0\nwire pen.o -> x.a\nwire x.o -> r.a\nwire r.o -> l.a\n" + out + fill, odd("holes"), new AlcGraphPins());
+        GraphRunCheck.frame(r, new GraphRunCheck.Fake(), 16);
+        need(r.op("x").paths[0].area != null, "Overshoot leaves the holes in a filled area");
+        // two lines, each with its own points left out
+        String s = "node a overshoot 0 0\nset a.copies = 1\nset a.throw = 60\nset a.sideways = -90\nnode b overshoot 0 0\nset b.copies = 1\nset b.throw = 200\nset b.sideways = 60\nnode x weave 0 0\nset x.spacing = 10\nwire pen.o -> a.a\nwire pen.o -> b.a\nwire a.o -> x.a\nwire b.o -> x.b\nwire x.o -> l.a\n" + out;
+        AlcGraphParts.Ink k = level(300, 400);
+        for (int i = 0; i < 300; i++) {
+            k.sp[i] = i < 150 ? 0.1f : 0.9f;
+            k.xs[i] = 50 + (i < 150 ? i * 0.5f : 75 + (i - 150) * 3);
+            k.ys[i] = 200 + 30 * (float) Math.sin(i * 0.05);
+        }
+        r = run(s, k);
+        AlcGraphParts.Path[] a = r.op("a").paths, b = r.op("b").paths;
+        AlcGraphPlay.Threads t = (AlcGraphPlay.Threads) r.op("x").marks;
+        double worst = 0;
+        AlcGraphParts.Path b0 = whole(b[0], b[0], k), b1 = whole(b[1], b[0], k);
+        for (int i = 0; i < t.count(); i++) {
+            float[] e = t.ends(i);
+            // the pen's point it starts at, if it starts on the line itself, and where that point is on the other
+            int at = -1;
+            for (int j = 0; j < 300; j++) {
+                at = Math.hypot(k.xs[j] - e[0], k.ys[j] - e[1]) < 0.6 ? j : at;
+            }
+            if (at >= 0) {
+                worst = Math.max(worst, Math.min(Math.hypot(b0.xs[at] - e[2], b0.ys[at] - e[3]), Math.hypot(b1.xs[at] - e[2], b1.ys[at] - e[3])));
+            }
+        }
+        need(r.op("pen").paths[0].n == 300, "the pen's own line keeps all its points for the other nodes: " + r.op("pen").paths[0].n);
+        need(t.count() > 20 && worst < 8, "two thinned lines are still sewn place to place: " + worst + " px off (" + a[0].n + " and " + b[0].n + " points)");
+    }
+
     public static void main(String[] args) {
+        anything();
         detail();
         fewer();
         orbits();

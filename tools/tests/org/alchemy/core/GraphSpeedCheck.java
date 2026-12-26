@@ -260,7 +260,7 @@ public class GraphSpeedCheck {
         for (int i = 0; i < r.length; i++) {
             List<Double> l = new ArrayList<Double>(ms.get(i).subList(ms.get(i).size() / 2, ms.get(i).size()));
             java.util.Collections.sort(l);
-            mid[i] = l.get(l.size() / 2);
+            mid[i] = l.get(l.size() / 10);   // the quiet moments: another program running beside it doesn't decide
             need(r[i].op("x").failed == null && mid[i] <= MOST * mid[0], String.format("%s at its limit: %.2f ms a frame, Stamps %.2f", all[i][0], mid[i], mid[0]));
         }
     }

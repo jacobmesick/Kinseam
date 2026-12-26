@@ -231,7 +231,9 @@ public final class AlcGraphRun {
         for (AlcNodes.Socket s : t.in) {
             AlcGraph.Wire w = into.get(n.id + "." + s.id);
             if (w != null) {
-                o.in.put(s.id, new AlcGraphNodes.Plug(add(g, g.node(w.from), into), w.out));
+                AlcGraphNodes.Op f = add(g, g.node(w.from), into);
+                f.bent |= "Paths".equals(t.group);
+                o.in.put(s.id, new AlcGraphNodes.Plug(f, w.out));
             }
         }
         for (AlcNodes.Setting s : t.settings) {
