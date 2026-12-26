@@ -720,13 +720,32 @@ final class AlcGraphNodes {
 
     static final class Alternate extends Col {
 
+        /** what swaps the two (null: nothing does), and how many of them there have been: one count, so all strokes swap together */
+        private String on;
+        private long count;
+
         @Override
         void begin(AlcGraph g, AlcGraph.Node n) {
+            String s = g.choice(n, "swap");
+            on = "off".equals(s) ? null : Character.toUpperCase(s.charAt(0)) + s.substring(1) + " random";
+            live = on != null;
+            plain = g.into(n.id, "every") == null && Math.round(g.num(n, "every")) < 1 && plain();
+        }
+
+        @Override
+        void advance() {
+            long c = on == null ? 0 : run.music.hits(on);
+            if (c != count) {
+                count = c;
+                own = run.change();
+            }
+            super.advance();
         }
 
         @Override
         Color calc(At p) {
-            return set(p.k / Math.max(1, Math.round(set("every").at(p))) % 2 == 0 ? "c1" : "c2").colour(p);
+            int e = Math.round(set("every").at(p));
+            return set(((e < 1 ? 0 : p.k / e) + count) % 2 == 0 ? "c1" : "c2").colour(p);
         }
     }
 

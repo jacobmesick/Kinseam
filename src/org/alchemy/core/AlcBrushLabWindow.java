@@ -719,11 +719,16 @@ public final class AlcBrushLabWindow extends JDialog {
     /** Sliders or nodes, whichever this brush is made with */
     /** Convert to Nodes is for slider brushes, whole ones, that nodes can draw: or it says why not */
     private void refreshConvert() {
-        convert.setVisible(w.graph == null);
-        if (w.graph == null) {
+        convert.setVisible(canConvert());
+        if (canConvert()) {
             String why = variation.length() > 0 ? "Choose Base first: it converts the brush, and its variations with it" : AlcGraphConvert.why(w);
             AlcWhy.set(convert, why.length() == 0, why);
         }
+    }
+
+    /** a slider brush is open (none is while one of Kinseam's other brushes is edited) */
+    boolean canConvert() {
+        return w != null && w.graph == null;
     }
 
     /** a node brush that draws the same, beside this one, which stays as it is saved */
@@ -1318,7 +1323,7 @@ public final class AlcBrushLabWindow extends JDialog {
         weighSoon();
     }
 
-    private void title() {
+    void title() {
         refreshConvert();
         if (BRUSH.equals(view) && brushView != null && brushView.module() != null) {
             setTitle("Brush Lab: edit " + brushView.module().getName());

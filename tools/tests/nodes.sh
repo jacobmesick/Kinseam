@@ -275,7 +275,7 @@ elif os.environ['PART'] == 'groups':
     need('group g1.nodes = w r' in t, 'the brush is saved with its group')
     clear(); draw(0.5); now = ink(canvas()); need(strokes() == shapes, 'and draws as many shapes as before: %d and %d' % (strokes(), shapes))
     kmcp.text('brush_lab', action='use', name='Night Vine'); kmcp.text('brush_lab', action='open'); time.sleep(1.5)
-    q = where()['search']; robot('type', q[0], q[1], 'swing'); time.sleep(0.6); w = where()
+    q = where()['search']; robot('fill', q[0], q[1], 'swing'); time.sleep(0.6); w = where()
     mine = [k for k in w['browser'] if k.lower() == 'swing']; need(len(mine) == 1, 'My groups has it, in another brush: %s' % sorted(w['browser']))
     if mine:
         c = w['canvas']; b = w['browser'][mine[0]]; robot(b[0], b[1], c[0] + c[2] // 2, c[1] + c[3] - 60); time.sleep(0.8); w = where()
@@ -298,9 +298,17 @@ elif os.environ['PART'] == 'convert':
     need(strokes() == was > 0, 'it draws as many shapes: %d and %d' % (strokes(), was))
     said = kmcp.text('brush_lab', action='convert', name='Kaleidoscope')
     need('Kaleidoscope nodes' in said and 'as it was' in said, 'Claude can convert one: ' + said)
-    try: said = kmcp.text('brush_lab', action='convert', name='Shatter Pane')
+    try: said = kmcp.text('brush_lab', action='convert', name='Glitter Fall')
     except Exception as ex: said = str(ex)
-    need('Fill' in said, 'one that nodes cannot draw is refused, with the part: ' + said)
+    need('particles' in said, 'one that nodes cannot draw is refused, with the part: ' + said)
+    # ---- Alternate swaps its two colours on the beat, on a stroke that is already drawn
+    kmcp.text('brush_lab', action='save', name='Swaps', text='nodebrush = 1\nnode pen pen 0 0\nnode r ribbon 235 0\nset r.width = 30\nnode a alternate 235 200\nset a.c1 = #ff2050\nset a.c2 = #20ff60\nset a.swap = beat\nset a.every = 0\n'
+        'node l layer 470 0\nnode out brush 705 0\nwire pen.o -> r.a\nwire r.o -> l.a\nwire a.o -> l.c\nwire l.o -> out.1\n')
+    kmcp.text('brush_lab', action='use', name='Swaps'); clear(); draw(0.5); seen = ''; t = time.time()
+    while time.time() < t + 5:
+        im = canvas(); seen += 'r' if ink(im, (255, 32, 80)) > 2000 else 'g' if ink(im, (32, 255, 96)) > 2000 else ''
+    turns = len(re.sub(r'(.)\1+', r'\1', seen)) - 1
+    need(5 <= turns <= 12 and strokes() == 1, 'Alternate swaps on the beat: %d times in 5 s at 128 BPM (%s)' % (turns, seen))
     # ---- a new living part, with a variation
     kmcp.text('brush_lab', action='save', name='Alive', text='nodebrush = 1\nnode pen pen 0 0\nnode c cells 235 0\nset c.band = 60\nnode r ramp 235 300\nset r.from = own\nset r.c1 = #ff2050\nset r.c2 = #20ff60\nset r.colours = 2\n'
         'node l layer 470 0\nnode out brush 705 0\nwire pen.o -> c.a\nwire c.o -> l.a\nwire r.o -> l.c\nwire l.o -> out.1\nvariation = Wide\n[Wide] c.band = 140\n')

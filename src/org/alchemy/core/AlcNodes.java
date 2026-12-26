@@ -555,8 +555,9 @@ public final class AlcNodes {
                 .in("a", "Pick", Kind.SIGNAL).out("o", "Colour", Kind.COLOUR)
                 .set(list("from", "From", "Own: the five here. Strip: Kinseam's palette strip as the stroke starts", "own", "own", "strip"), c("c1", "First", 0xe0563f, BYHAND),
                         c("c2", "Second", 0xf7c65c, BYHAND), c("c3", "Third", 0x6fb894, BYHAND), c("c4", "Fourth", 0x4f8fd0, BYHAND), c("c5", "Fifth", 0xc07ad6, BYHAND));
-        add(new Type("alternate", "Alternate", co, "Pick", "Two colours in turn, mark by mark")).out("o", "Colour", Kind.COLOUR)
-                .set(c("c1", "First", 0x8fc3c9, BYHAND), c("c2", "Second", 0xddb65c, BYHAND), n("every", "Every", 1, 20, 1, "How many marks before it changes"));
+        add(new Type("alternate", "Alternate", co, "Pick", "Two colours in turn, mark by mark. Swap on makes them change places with the music")).out("o", "Colour", Kind.COLOUR)
+                .set(c("c1", "First", 0x8fc3c9, BYHAND), c("c2", "Second", 0xddb65c, BYHAND), n("every", "Every", 0, 20, 1, "How many marks before it changes. 0: all of them have the same colour, for a Swap that changes the whole layer"),
+                        list("swap", "Swap on", "The two colours change places on every beat, bar, kick or snare, on finished strokes too", "off", "off", "beat", "bar", "kick", "snare").fixed().late());
         add(new Type("gradient", "Gradient", co, "Blend", "Runs through three colours. Position says where: Pressure, Kick or any signal. With nothing plugged in, it runs along the line"))
                 .in("a", "Position", Kind.SIGNAL).out("o", "Colour", Kind.COLOUR)
                 .set(c("c1", "Start", 0x2f5fa8, BYHAND), c("c2", "Middle", 0xc0508f, BYHAND), c("c3", "End", 0xffd257, BYHAND));

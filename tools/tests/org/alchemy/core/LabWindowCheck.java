@@ -39,6 +39,8 @@ public class LabWindowCheck {
         // review #2: a window opened on a built-in brush has no recipe yet; the recipe view loads one first
         AlcBrushLabWindow fresh = AlcBrushLabWindow.forTest();
         need(fresh.working() == null, "a window opened on a brush has no recipe loaded");
+        fresh.title();
+        need(!fresh.canConvert(), "and it opens without one: there is nothing to convert");
         fresh.showRecipeView();
         need(fresh.working() != null && fresh.working().name.equals(AlcRecipes.current()),
                 "switching to the recipe view loads the brush's recipe: " + (fresh.working() == null ? null : fresh.working().name));
