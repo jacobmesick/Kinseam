@@ -2516,6 +2516,9 @@ public class BrushLab extends AlcModule implements AlcConstants {
     private AlcRipple ripple;
     /** the time of its last step; -1 while it sleeps */
     private double rippleMs = -1;
+    /** the music as the water feels it, and when it last heard it */
+    private final AlcRipple.Beat rippleBeat = new AlcRipple.Beat();
+    private long rippleHeard;
     private static final double RIPPLE_STEP = 1000.0 * AlcRipple.STEP;
     /** a stroke just let go joins the ripples over this long, so it never jumps */
     private static final float RIPPLE_IN = 400;
@@ -2548,10 +2551,9 @@ public class BrushLab extends AlcModule implements AlcConstants {
         }
     }
 
-    /** how hard a stroke pushes with the music now, -1..1: the bass or the kick, whichever is the stronger */
+    /** how hard a stroke pushes with the music now: what the bass and the kick have just done */
     private float rippleDrive(Stroke s, long now) {
-        float b = hushValue(s, "life.ripbass", now) / 100f * breathe.bass(), k = hushValue(s, "life.ripkick", now) / 100f * breathe.bump();
-        return Math.abs(b) > Math.abs(k) ? b : k;
+        return hushValue(s, "life.ripbass", now) / 100f * rippleBeat.bass() + hushValue(s, "life.ripkick", now) / 100f * rippleBeat.kick();
     }
 
     /** all of a stroke's shapes, as they are drawn; what they are now, as a number */
@@ -2632,8 +2634,15 @@ public class BrushLab extends AlcModule implements AlcConstants {
             if (!by.isEmpty()) {
                 ripple(by.get(by.size() - 1), now);
                 int remake = 4;   // a stroke that moves is outlined again a few times a second, and only so many a frame
-                for (Stroke s : by) {
-                    if (s.ripMask != null && now - s.ripAt < 100 || remake <= 0) {
+                List<Stroke> turn = new ArrayList<Stroke>(by);
+                java.util.Collections.sort(turn, new java.util.Comparator<Stroke>() {   // the longest without one first: every stroke gets its turn, however many drift
+
+                    public int compare(Stroke a, Stroke b) {
+                        return Long.compare(a.ripAt, b.ripAt);
+                    }
+                });
+                for (Stroke s : turn) {
+                    if (s.ripAt > 0 && now - s.ripAt < 100 || remake <= 0) {
                         continue;
                     }
                     long sig = (outline(s, null) * 31 + ripple.nx) * 31 + ripple.ny;
@@ -2962,6 +2971,8 @@ public class BrushLab extends AlcModule implements AlcConstants {
                 }
             }
         }
+        rippleBeat.hear((now - rippleHeard) / 1000f, breathe.bass(), breathe.bump());
+        rippleHeard = now;
         stepFluid(now);
         stepRipple(now);
         // the other flows (Turbulence, Whirlpool...): every flowing stroke on the canvas moved on, side by side

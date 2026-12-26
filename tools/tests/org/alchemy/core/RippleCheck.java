@@ -112,6 +112,14 @@ public class RippleCheck {
         System.out.println("     the limiter at 25, 50, 100: " + beat(0.25f) + " " + beat(0.5f) + " " + beat(1));
         need(beat(0.25f) > 0.99f, "a gentle push isn't held back at all");
 
+        // ---- real music: a bass that never stops must not hold the water up, and every beat must show
+        float[] w = song(125, 0.5f, false);
+        need(Math.abs(w[0]) < 5 && w[1] > 25, "steady bass at 125 bpm: the ink sits at " + w[0] + " px and swings " + w[1] + " px a beat");
+        float[] full = song(125, 1, false);
+        need(full[1] > 1.3f * w[1] && Math.abs(full[0]) < 8, "at 100 it swings further (" + full[1] + " px), and still comes home (" + full[0] + ")");
+        float[] after = song(125, 0.5f, true);
+        need(after[1] > 0.7f * w[1], "a scribble far away doesn't silence the rest: " + after[1] + " px a beat");
+
         // ---- the pen
         AlcRipple pen = sheet(50, 75, 300);
         for (int i = 0; i < 40; i++) {
@@ -124,6 +132,16 @@ public class RippleCheck {
             pen.step();
         }
         need(!pen.awake(), "and it settles");
+        for (int i = 0; i < 40; i++) {
+            pen.drop(i * 30, 0, 20);
+            pen.drop(0, i * 20, 20);
+            pen.drop(1200, 800 - i * 20, 20);
+            pen.step();
+        }
+        for (int i = 0; i < 2400; i++) {
+            pen.step();
+        }
+        need(!pen.awake(), "drawing right along the canvas edge settles too");
         pen.drop(Float.NaN, 400, 1);
         pen.drop(-500, 9000, 1);
         pen.step();
@@ -167,6 +185,42 @@ public class RippleCheck {
         need(found == 7, "the Brush node has all seven under Over time (" + found + ")");
         System.out.println(fails == 0 ? "ALL OK" : fails + " FAILED");
         System.exit(fails == 0 ? 0 : 1);
+    }
+
+    /** ink beside a stone through 6 s of kicks over a bass that never stops: {where it sits, how far it swings a beat} (scribble: hard pen circles first, far away) */
+    static float[] song(int bpm, float amount, boolean scribble) {
+        AlcRipple r = sheet(50, 75, 300);
+        AlcRipple.Mask m = disc(r);
+        AlcRipple.Beat b = new AlcRipple.Beat();
+        if (scribble) {
+            for (int i = 0; i < 90; i++) {
+                r.drop(1050 + 24 * (float) Math.cos(i / 3.0), 650 + 24 * (float) Math.sin(i / 3.0), 8);
+                r.step();
+            }
+        }
+        int beat = 7200 / bpm, from = scribble ? 60 : 240, n = 0, beats = 0;
+        float bump = 0, bass = 0, lo = 999, hi = -999, sum = 0, swing = 0;
+        for (int i = 0; i < from + 480; i++) {
+            bump = i % beat == 0 ? 1 : bump * (float) Math.exp(-7 * AlcRipple.STEP);
+            bass += (0.2f + 0.4f * (float) Math.exp(-(i % beat) / 14.0) - bass) * 0.14f;
+            b.hear(AlcRipple.STEP, bass, bump);
+            r.push(m, amount * (b.bass() + b.kick()));
+            r.step();
+            if (i >= from) {
+                float at = right(r, 680, 400);
+                sum += at;
+                n++;
+                lo = Math.min(lo, at);
+                hi = Math.max(hi, at);
+                if ((i - from) % beat == beat - 1) {
+                    swing += hi - lo;
+                    beats++;
+                    lo = 999;
+                    hi = -999;
+                }
+            }
+        }
+        return new float[]{sum / n, swing / beats};
     }
 
     /** the least the limiter let through, a kick each half second */

@@ -431,6 +431,8 @@ If one has the same name as a brush that comes with Kinseam, the built-in brush 
   **Brush** node.
   - **Ripple bass** (-100 to 100): the stroke pushes with the bass line. **Ripple kick**: each kick
     knocks the ink away. Below 0 they pull it in. Nothing needs wiring; a wire works too.
+    The water feels the music *change*, so a bass that never stops doesn't hold the ink out: it
+    moves on every swell and every hit, and comes back in between.
   - **Ripple pen**: your pen ripples the ink that is already floating as you draw with this brush,
     harder when you press harder. 0, where it starts, is off.
   - **Ripple return**: low drifts home slowly, high snaps back. **Ripple rings**: 0 oozes back like
@@ -697,7 +699,10 @@ If one has the same name as a brush that comes with Kinseam, the built-in brush 
   - **Drift Ink**: Canvas fluid ink that never stops flowing (Walls: Edge and shapes), so there
     is always ink for the speakers to move. Draw a few lines of it, then a speaker in the middle.
 
-  **Two Ripple examples**:
+  **Three Ripple examples**:
+  - **Tide Lines**: how hard you press decides what a stroke is. Draw long lines lightly and they are
+    water; press hard and draw a small circle, and it is a stone that beats with the music and rocks
+    the lines round it. Your pen ripples them as you draw. With a mouse, use Ripple Speaker instead.
   - **Ripple Speaker**: a filled shape with Ripple bass and Ripple kick at 50. Draw a few lines of
     Drift Ink, then this in the middle.
   - **Water Pen**: ink that floats, with Ripple pen at 50: each line you draw rocks the ones before.

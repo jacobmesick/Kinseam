@@ -35,6 +35,33 @@ public final class AlcRipple {
     /** the tightest it squeezes ink: 1 would put neighbouring points on top of each other */
     private static final float SQUEEZE = 0.9f;
 
+    /**
+     * The music as the water feels it: what the bass and the kick have just done, not how loud they are.
+     * A bass that never stops would otherwise hold the water up, and no beat would show.
+     */
+    public static final class Beat {
+
+        private static final float FORGET = 0.6f;
+        private float bass, kick, slowBass, slowKick;
+
+        /** dt seconds on: the bass and the last kick, 0..1 */
+        public void hear(float dt, float bassNow, float kickNow) {
+            float k = 1 - (float) Math.exp(-Math.max(0, Math.min(0.1f, dt)) / FORGET);
+            slowBass += (bassNow - slowBass) * k;
+            slowKick += (kickNow - slowKick) * k;
+            bass = bassNow - slowBass;
+            kick = kickNow - slowKick;
+        }
+
+        public float bass() {
+            return bass;
+        }
+
+        public float kick() {
+            return kick;
+        }
+    }
+
     public final int nx, ny;
     public final float cell;
     private final float w, h;
@@ -153,9 +180,10 @@ public final class AlcRipple {
             return;
         }
         float r = 34, v = 5 * amount;
+        // the outermost cells stay at 0: a step never works them out, so a push there would never end
         int reach = (int) Math.ceil(3 * r / cell), ci = Math.round(x / cell), cj = Math.round(y / cell);
-        for (int j = Math.max(0, cj - reach); j <= Math.min(ny - 1, cj + reach); j++) {
-            for (int i = Math.max(0, ci - reach); i <= Math.min(nx - 1, ci + reach); i++) {
+        for (int j = Math.max(1, cj - reach); j <= Math.min(ny - 2, cj + reach); j++) {
+            for (int i = Math.max(1, ci - reach); i <= Math.min(nx - 2, ci + reach); i++) {
                 float dx = i * cell - x, dy = j * cell - y;
                 speed[i + nx * j] += v * (float) Math.exp(-(dx * dx + dy * dy) / (2 * r * r));
                 awake = true;

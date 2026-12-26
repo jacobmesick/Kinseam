@@ -96,9 +96,20 @@ home, m1 = pen(60)
 time.sleep(12)
 rest = off(home, paths('rest'))
 need(m1 > 5 and rest < 0.3, 'Ripple pen 60: drawing past knocks the ink %.1f px, and it comes home (%.2f px)' % (m1, rest))
+# a pen that has drawn along the canvas edge must not wear the water out
+kmcp.text('clear_canvas'); time.sleep(0.3)
+use('Ripple Ink', INK % ('fluid', 'edge', 60)); ring(); time.sleep(0.6)
+home = paths('home')
+use('Ripple Try', 'name = Ripple Try\nlife.rippen = 100\nlayer = ribbon\n')
+for edge in ([[0.02, 0.002], [0.98, 0.002]], [[0.001, 0.05], [0.001, 0.95]], [[0.02, 0.998], [0.98, 0.998]]):
+    kmcp.text('draw_stroke', points=edge, duration_ms=200)
+time.sleep(10)
+use('Ripple Try', SPEAK); disc()
+m3 = watch(home, 3)
+need(m3 > 8, 'after drawing along the edges the music still knocks the ink (%.1f px)' % m3)
 home, m2 = pen(60, True)
 need(m2 > 5, 'a node brush with Ripple pen too (%.1f px)' % m2)
-for name in ('Ripple Speaker', 'Water Pen'):
+for name in ('Ripple Speaker', 'Water Pen', 'Tide Lines'):
     kmcp.text('clear_canvas'); time.sleep(0.3)
     kmcp.text('brush_lab', action='use', name=name)
     disc(0.06); time.sleep(0.4)

@@ -366,6 +366,16 @@ public final class AlcRecipes {
                 + "life.ripbass = 50\nlife.ripkick = 50\n"
                 + "layer = shape\nL1.style = fill\n"
                 + "pins = life.ripkick, life.ripbass, life.ripback, life.riprings\n");
+        // drawn lightly it is water, pressed hard it is a stone the bass and the kick beat on
+        BUILT_IN.put("Tide Lines", "name = Tide Lines\npath.smooth = 60\npath.taper = 70\n"
+                + "flow.source = fluid\nflow.walls = edge\nflow.strength = 8\nflow.size = 420\nflow.curl = 8\nflow.thickness = 65\nflow.stir = 0\nflow.time = 60\n"
+                + "life.ripbass = 60\nlife.ripkick = 100\nlife.rippen = 70\nlife.riprings = 80\nlife.ripspread = 340\nlife.ripstir = 2\n"
+                + "layer = ribbon\nL1.width = 6\nL1.colour = along\n"
+                + "layer = dots\nL2.size = 9\nL2.spacing = 90\nL2.colour = second\n"
+                + "wire = life.ripkick <- Pressure, ease in, 0 .. 1, ink\n"
+                + "wire = life.ripbass <- Pressure, ease in, 0 .. 1, ink\n"
+                + "wire = L1.width <- Pressure, straight, 0.5 .. 2.2, ink\n"
+                + "pins = life.ripkick, life.rippen, life.ripback, life.riprings\n");
         // ink that floats, and whose pen ripples what already does
         BUILT_IN.put("Water Pen", "name = Water Pen\npath.smooth = 20\n"
                 + "flow.source = fluid\nflow.walls = edge\nflow.strength = 20\nflow.size = 200\nflow.stir = 15\nflow.time = 60\n"

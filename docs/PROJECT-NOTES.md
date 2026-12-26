@@ -1323,9 +1323,11 @@ per strand in slot order. Nodes without it are untouched. `AlcGraphRamp` holds t
 ## Ripple: the skin of the canvas fluid (2026-12-26)
 
 `AlcRipple` is a damped spring sheet (a height a cell, 1/120 s steps) over the canvas. Strokes push it by a soft mask
-of their outline (`life.ripbass`, `life.ripkick`, heard through `AlcBreathe`), the pen drops into it (`life.rippen`).
+of their outline (`life.ripbass`, `life.ripkick`, heard through `AlcBreathe` and `AlcRipple.Beat`: only what changed, or steady bass
+holds the water up and no beat shows), the pen drops into it (`life.rippen`).
 Ink is drawn moved down its slope: `Stroke.rx/ry`, added after the flow's `dx/dy` in the layout and in the node
 brushes' `Mover`. The flow never sees it, which is why ink returns to where the flow has it by then, not to an old
 place. `life.ripstir` puts a share of the push into the fluid through `AlcPulse.map`. A limiter (`held`) scales the
-whole sheet when a wave would fold neighbouring points over each other. Flat, it sleeps. Ink displaced now isn't a wall.
+whole sheet when a wave would fold neighbouring points over each other. Its outermost cells
+must stay 0 (a push there never ends, and the limiter then hides everything else). Flat, it sleeps. Ink displaced now isn't a wall.
 Pulse is unchanged. Tests: `RippleCheck`, `tools/tests/ripple.sh`.
