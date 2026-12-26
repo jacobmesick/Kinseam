@@ -66,6 +66,29 @@ public class PlayNodesCheck {
         }
         r = marks("rays", s, "node v src-speed 0 0\nwire v.o -> x.length\n", k);
         need(box(r, 35).getHeight() > 3 * box(r, 5).getHeight(), "Speed into Length: long where it was fast, " + box(r, 5).getHeight() + " and " + box(r, 35).getHeight());
+        // a real pen's points are on whole pixels: a slope of 1 in 5 comes as steps
+        k = level(200, 400);
+        for (int i = 0; i < k.n; i++) {
+            k.xs[i] = 50 + 2 * i;
+            k.ys[i] = Math.round(200 + 0.4f * i);
+        }
+        r = marks("rays", s, "", k);
+        double lean = 0;
+        for (int i = 0; i < r.op("x").marks.count(); i++) {
+            AlcGraphParts.At p = new AlcGraphParts.At();
+            r.op("x").marks.at(i, p);
+            lean = Math.max(lean, Math.abs(Math.toDegrees(p.angle) - Math.toDegrees(Math.atan(0.2))));
+        }
+        need(lean < 6, "rays stand evenly on a line of whole pixels: off by " + lean + " degrees");
+        for (int i = 0; i < k.n; i++) {   // a square corner
+            k.xs[i] = 50 + 2 * Math.min(i, 100);
+            k.ys[i] = 200 + 2 * Math.max(0, i - 100);
+        }
+        r = marks("rays", s, "", k);
+        AlcGraphParts.At p0 = new AlcGraphParts.At(), p1 = new AlcGraphParts.At();
+        r.op("x").marks.at(17, p0);
+        r.op("x").marks.at(23, p1);
+        need(near(p0.angle, 0, 0.01) && near(p1.angle, Math.PI / 2, 0.01), "...and still turn a corner in one go");
         r = marks("rays", "set x.spacing = 2\n", "", level(4000, 40000));
         int c = r.op("x").marks.count();
         b = box(r, c - 1);
@@ -452,7 +475,171 @@ public class PlayNodesCheck {
         need(r.op("f").failed == null && r.shown().size() == 6, "Weave into Feedback: " + r.shown().size() + " shapes");
     }
 
+    // ---------------------------------------------------------------- travel, spectrum along
+
+    static final String ALONG = "node b rays 0 0\nset b.spacing = 10\nset b.length = 100\nnode l layer 0 0\nwire pen.o -> b.a\nwire b.o -> l.a\nwire l.o -> out.1\n";
+
+    /** 41 rays along a level line, x feeding their length */
+    static AlcGraphRun along(String node, String sets, AlcGraphParts.Ink k) {
+        return GraphRunCheck.run(ALONG + node + "wire x.o -> b.length\n" + sets, k, new AlcGraphPins());
+    }
+
+    static final String BASS = "node g src-bass 0 0\nnode x travel 0 0\nwire g.o -> x.a\n";
+
+    /** how long ray i is, in hundredths: what x says there */
+    static double says(AlcGraphRun r, int i) {
+        GeneralPath p = new GeneralPath();
+        r.op("b").marks.draw(i, p);
+        return p.getBounds2D().getHeight() / 100;
+    }
+
+    static boolean say(AlcGraphRun r, double a, double b, double c) {
+        return near(says(r, 0), a, 0.03) && near(says(r, 20), b, 0.03) && near(says(r, 40), c, 0.03);
+    }
+
+    static String said(AlcGraphRun r) {
+        return " " + says(r, 0) + ", " + says(r, 20) + ", " + says(r, 40);
+    }
+
+    static void travel() {
+        GraphRunCheck.Fake m = new GraphRunCheck.Fake();
+        for (double dt : new double[]{1000 / 30.0, 1000 / 120.0}) {
+            String at = " (" + Math.round(1000 / dt) + " frames a second)";
+            for (String from : new String[]{"start", "end", "middle"}) {
+                m.set("Bass", 0.2f);
+                AlcGraphRun r = along(BASS, "set x.takes = 1\nset x.from = " + from + "\n", level(90, 400));
+                go(r, m, 1200, dt);
+                need(r.op("x").failed == null && say(r, 0.2, 0.2, 0.2), "a steady bass is the same all along" + at + said(r));
+                boolean s = "start".equals(from), mid = "middle".equals(from);
+                m.set("Bass", 1);
+                go(r, m, 100, dt);
+                m.set("Bass", 0.2f);
+                need(say(r, s ? 1 : 0.2, mid ? 1 : 0.2, s || mid ? 0.2 : 1), "a kick starts at the " + from + " at once" + at + said(r));
+                go(r, m, 450, dt);
+                need(mid ? near(says(r, 10), 1, 0.03) && near(says(r, 30), 1, 0.03) && says(r, 20) < 0.25 : say(r, 0.2, 1, 0.2), "...is half way after half the time" + at + said(r));
+                go(r, m, 500, dt);
+                need(say(r, s ? 0.2 : 1, 0.2, s || mid ? 1 : 0.2), "...and at the other end after all of it" + at + said(r));
+                go(r, m, 200, dt);
+                need(say(r, 0.2, 0.2, 0.2), "...then gone" + at);
+                long t = r.op("b").times;
+                go(r, m, 1000, dt);
+                need(r.op("b").times == t && !r.changed(), "and nothing is worked out any more" + at + " " + (r.op("b").times - t));
+            }
+        }
+        AlcGraphRun r = along(BASS, "set x.takes = 0\n", level(90, 400));
+        m.set("Bass", 0.3f);
+        go(r, m, 100, 16);
+        m.set("Bass", 0.9f);
+        go(r, m, 16, 16);
+        need(say(r, 0.9, 0.9, 0.9), "Takes 0: everywhere at once" + said(r));
+        r = along(BASS, "set x.takes = 0\nset x.fades = 100\n", level(90, 400));
+        go(r, m, 16, 16);
+        need(say(r, 0.9, 0.45, 0), "Fades 100: nothing left at the far end");
+
+        // a stroke that rested through a quiet minute: the kick after it is sharp, not a slow ramp from a minute ago
+        r = along(BASS, "set x.takes = 1\n", level(90, 400));
+        m.set("Bass", 0.2f);
+        go(r, m, 200, 16);
+        clock += 60000;
+        m.set("Bass", 1);
+        go(r, m, 100, 16);
+        need(near(says(r, 0), 1, 0.03) && says(r, 20) < 0.25, "after a rest a kick is still sharp:" + said(r));
+
+        // on the beat: 120 a minute, so 0.8 s becomes two beats, 1 s
+        m.set("Bass", 0.2f);
+        r = along(BASS, "set x.takes = 0.8\nset x.step = on the beat\n", level(90, 400));
+        go(r, m, 1200, 16);
+        m.set("Bass", 1);
+        go(r, m, 100, 16);
+        m.set("Bass", 0.2f);
+        go(r, m, 450, 16);
+        need(says(r, 20) > 0.97, "on the beat: it takes the nearest number of beats" + said(r));
+
+        // the pen's own signals are where they were drawn already
+        AlcGraphParts.Ink k = level(90, 400);
+        for (int i = 0; i < 90; i++) {
+            k.ps[i] = 0.2f + 0.6f * i / 89f;
+        }
+        r = along("node g src-pressure 0 0\nnode x travel 0 0\nwire g.o -> x.a\n", "set x.fades = 50\n", k);
+        go(r, m, 100, 16);
+        need(say(r, 0.2, 0.5, 0.8) && !r.lives(), "Pressure goes straight through" + said(r));
+        r = along("node x travel 0 0\n", "", level(90, 400));
+        go(r, m, 100, 16);
+        need(r.op("x").failed == null && say(r, 1, 1, 1), "nothing plugged in: the slider as it is" + said(r));
+
+        // Reaction
+        m.set("Bass", 0.2f);
+        r = along(BASS, "set x.takes = 1\n", level(90, 400));
+        r.advance(16, m, 100000, 0);
+        r.layout(100000);
+        need(say(r, 1, 1, 1), "Reaction 0 stills it, as it stills Bass" + said(r));
+        for (int n = 0; n < 3; n++) {
+            r = along(BASS, "", level(n, 0));
+            go(r, m, 50, 16);
+            need(r.op("x").failed == null && (n == 0 || !Double.isNaN(says(r, 0))), "a tap (" + n + ")");
+        }
+    }
+
+    /** a sound in some of the eight bands */
+    static GraphRunCheck.Fake sound(final float... b) {
+        return new GraphRunCheck.Fake() {
+            @Override
+            public float[] bands() {
+                return b.length == 0 ? null : b;
+            }
+        };
+    }
+
+    static void spectrum() {
+        String x = "node x spectrumalong 0 0\n";
+        GraphRunCheck.Fake low = sound(1, 0, 0, 0, 0, 0, 0, 0), high = sound(0, 0, 0, 0, 0, 0, 0, 1), none = sound();
+        AlcGraphRun r = along(x, "", level(90, 400));
+        go(r, low, 50, 16);
+        need(r.op("x").failed == null && r.lives() && near(says(r, 0), 1, 0.03) && r.op("b").marks.count() == 41 && says(r, 40) < 0.03, "only the lowest notes: the start moves, the end doesn't");
+        go(r, high, 50, 16);
+        need(says(r, 0) < 0.03 && near(says(r, 40), 1, 0.03), "only the highest: the end");
+        r = along(x, "set x.way = down\n", level(90, 400));
+        go(r, low, 50, 16);
+        need(says(r, 0) < 0.03 && near(says(r, 40), 1, 0.03), "down: the other way round");
+        r = along(x, "set x.way = there and back\n", level(90, 400));
+        go(r, low, 50, 16);
+        need(near(says(r, 0), 1, 0.03) && near(says(r, 40), 1, 0.03) && says(r, 20) < 0.03, "there and back: low at both ends");
+        r = along(x, "set x.low = 50\n", level(90, 400));
+        go(r, sound(1, 1, 1, 0.2f, 0.2f, 0.4f, 0.4f, 0.6f), 50, 16);
+        need(near(says(r, 0), 0.2, 0.03) && near(says(r, 40), 0.6, 0.03), "From 50: only the upper half" + said(r));
+        r = along(x, "", level(90, 400));
+        go(r, sound(0, 1, 0, 1, 0, 1, 0, 1), 50, 16);
+        double most = 0, step = 0;
+        for (int i = 0; i < 41; i++) {
+            most = Math.max(most, says(r, i));
+            step = Math.max(step, i == 0 ? 0 : Math.abs(says(r, i) - says(r, i - 1)));
+        }
+        need(most <= 1.001 && step < 0.35, "smooth from one band to the next, never over the top: " + most + ", steps of " + step);
+        go(r, none, 50, 16);
+        need(says(r, 10) < 0.01, "silence: nothing");
+        long t = r.op("b").times;
+        go(r, none, 1000, 16);
+        need(r.op("b").times == t && !r.changed(), "...and it rests");
+        r = along(x, "set x.later = 1\nset x.way = there and back\n", level(90, 400));
+        go(r, none, 1200, 16);
+        go(r, low, 100, 16);
+        need(near(says(r, 0), 1, 0.03) && says(r, 40) < 0.03, "Later: the far end hears it later" + said(r));
+        go(r, low, 1000, 16);
+        need(near(says(r, 40), 1, 0.03), "...but it does" + said(r));
+        r = along(x, "", level(90, 400));
+        r.advance(16, low, 100000, 0);
+        r.layout(100000);
+        need(say(r, 1, 1, 1), "Reaction 0 stills it" + said(r));
+        for (int n = 0; n < 3; n++) {
+            r = along(x, "set x.later = 1\n", level(n, 0));
+            go(r, low, 50, 16);
+            need(r.op("x").failed == null && (n == 0 || !Double.isNaN(says(r, 0))), "a tap (" + n + ")");
+        }
+    }
+
     public static void main(String[] args) {
+        travel();
+        spectrum();
         overshoot();
         weave();
         feedback();

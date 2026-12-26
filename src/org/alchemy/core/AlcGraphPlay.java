@@ -25,6 +25,22 @@ final class AlcGraphPlay {
 
     static final int MAX_THREADS = 1500;
 
+    /** the steps on the beat, in beats */
+    private static final double[] BEATS = {1 / 16.0, 1 / 8.0, 1 / 4.0, 1 / 2.0, 1, 2, 4, 8};
+
+    /** the nearest step on the beat to a time, ms (the time itself: no tempo known, or no time at all) */
+    static double onBeat(double ms, double bpm, double most) {
+        double best = ms, off = Double.MAX_VALUE;
+        for (double b : BEATS) {
+            double d = bpm > 0 && ms > 0 && b <= most ? Math.abs(Math.log(b * 60000 / bpm / ms)) : Double.MAX_VALUE;
+            if (d < off) {
+                off = d;
+                best = b * 60000 / bpm;
+            }
+        }
+        return best;
+    }
+
     private AlcGraphPlay() {
     }
 
@@ -66,13 +82,31 @@ final class AlcGraphPlay {
             points.rows = true;
         }
 
+        /** how much of the line either side says which way it goes there: one step of a pen on whole pixels says little */
+        private static final float WAY = 8;
+
+        /** a place s px along a line, looked for from point i on; the point before it */
+        private static int place(Path a, float s, int i, float[] q) {
+            float f = a.len > 0 ? Math.max(0, Math.min(1, s / a.len)) : 0;
+            while (i < a.n - 2 && a.u[i + 1] <= f) {
+                i++;
+            }
+            int j = Math.min(i + 1, a.n - 1);
+            float d = a.u[j] - a.u[i], t = d > 0 ? Math.max(0, Math.min(1, (f - a.u[i]) / d)) : 0;
+            q[0] = a.xs[i] + (a.xs[j] - a.xs[i]) * t;
+            q[1] = a.ys[i] + (a.ys[j] - a.ys[i]) * t;
+            return i;
+        }
+
         /** one line's places; how many there are, kept or not */
         private int walk(Path a, int l, float open) {
             if (a.n < 1) {
                 return 0;
             }
             At p = new At();
-            int i = 0, k = 0;
+            float[] q0 = new float[2], q1 = new float[2];
+            float way = WAY * op.run.ink.scale;
+            int i = 0, k = 0, i0 = 0, i1 = 0;
             for (float s = 0; s <= a.len + 0.001f; k++) {
                 float f = a.len > 0 ? Math.min(1, s / a.len) : 0;
                 while (i < a.n - 2 && a.u[i + 1] <= f) {
@@ -82,7 +116,10 @@ final class AlcGraphPlay {
                 float d = a.u[j] - a.u[i], t = a.len > 0 && d > 0 ? Math.max(0, Math.min(1, (f - a.u[i]) / d)) : 0;
                 p.x = a.xs[i] + (a.xs[j] - a.xs[i]) * t;
                 p.y = a.ys[i] + (a.ys[j] - a.ys[i]) * t;
-                p.angle = (float) Math.atan2(a.ys[j] - a.ys[i], a.xs[j] - a.xs[i]);
+                i0 = place(a, s - way, i0, q0);
+                i1 = place(a, s + way, i1, q1);
+                boolean turns = q1[0] != q0[0] || q1[1] != q0[1];
+                p.angle = (float) (turns ? Math.atan2(q1[1] - q0[1], q1[0] - q0[0]) : Math.atan2(a.ys[j] - a.ys[i], a.xs[j] - a.xs[i]));
                 p.u = a.len > 0 ? f : 0.5f;
                 p.ink = a.ink[t < 0.5f ? i : j];
                 p.k = p.m = k;
@@ -637,8 +674,6 @@ final class AlcGraphPlay {
 
         /** how many moments are kept for each step between echoes, and how many points in all of them */
         private static final int MOMENTS = 12, KEPT = 240000;
-        /** the steps on the beat, in beats */
-        private static final double[] BEATS = {1 / 16.0, 1 / 8.0, 1 / 4.0, 1 / 2.0, 1, 2, 4};
         /** the last one is now */
         private final List<Moment> moments = new ArrayList<Moment>();
         /** the moment each echo showed last (the first: now) */
@@ -651,19 +686,8 @@ final class AlcGraphPlay {
 
         /** how much later each echo is, ms */
         double every() {
-            double ms = set("every").at(run.mid) * 1000, bpm = run.music.tempo();
-            if (set("step").index(run.mid) == 0 || !(bpm > 0)) {
-                return ms;
-            }
-            double best = ms, off = Double.MAX_VALUE;
-            for (double b : BEATS) {
-                double d = Math.abs(Math.log(b * 60000 / bpm / ms));
-                if (d < off) {
-                    off = d;
-                    best = b * 60000 / bpm;
-                }
-            }
-            return best;
+            double ms = set("every").at(run.mid) * 1000;
+            return set("step").index(run.mid) == 0 ? ms : onBeat(ms, run.music.tempo(), 4);
         }
 
         @Override

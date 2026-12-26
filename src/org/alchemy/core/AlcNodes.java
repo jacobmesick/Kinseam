@@ -482,6 +482,16 @@ public final class AlcNodes {
                 .out("o", "Value", Kind.SIGNAL).set(n("v", "Amount", 0, 2, 1, "The number"));
         add(new Type("fall", "Fall", sig, "Change a signal", "Jumps up with a signal and falls away slowly: a kick that rings on. One value for the whole stroke"))
                 .in("a", "Signal", Kind.SIGNAL).out("o", "Value", Kind.SIGNAL).set(n("ms", "Fall time", 0, 4000, 300, "How long it takes to fall away, in milliseconds").whole());
+        add(new Type("travel", "Travel", sig, "Change a signal", "Sends the music along the line: a kick starts at one end and runs to the other. What the pen did is in its place already, so Pressure and the like go straight through"))
+                .in("a", "Signal", Kind.SIGNAL).out("o", "Value", Kind.SIGNAL)
+                .set(n("takes", "Takes", 0, 4, 0.8f, "How long it takes from one end to the other, in seconds. 0: everywhere at once"),
+                        list("step", "Step", "By the clock: just as long as Takes. On the beat: the nearest part of a beat to it, from a sixteenth to eight", "by the clock", "by the clock", "on the beat").fixed(),
+                        list("from", "From", "Where it sets out", "start", "start", "end", "middle"), n("fades", "Fades", 0, 100, 0, "How much weaker it is at the far end, in percent"));
+        add(new Type("spectrumalong", "Spectrum along", sig, "Music", "The whole sound laid out along the line: bass at one end, hats at the other, each place moving to its own notes"))
+                .out("o", "Value", Kind.SIGNAL)
+                .set(n("low", "From", 0, 100, 0, "The lowest notes it hears, in percent of the way up: 0 the deepest bass").whole(), n("high", "To", 0, 100, 100, "The highest notes it hears, in percent of the way up: 100 the brightest hiss").whole(),
+                        list("way", "Way", "Up: from low to high along the line. Down: from high to low. There and back: low at both ends, high in the middle", "up", "up", "down", "there and back"),
+                        n("later", "Later", 0, 4, 0, "How much later the far end hears it, in seconds"));
         Setting af = list("affects", "Affects", "All strokes: moving it changes the strokes on the canvas too. New strokes: only the ones you draw next", "all", "all", "new");
         add(new Type(PIN, "Pin to properties", sig, "Properties", "Puts a slider in Properties. The signal goes straight through at 100%, and the slider turns it down or up. "
                 + "With nothing plugged in, it is a plain slider for the setting it feeds"))

@@ -158,13 +158,15 @@ Run a check with `bash $S/bt.sh <Check>`. Each check class prints `ok`/`FAIL` li
 
 ### Task 7b: Travel and Spectrum along
 **Interfaces:** `Sig` nodes that are not `uniform`; Travel reads its input at `run.mid` once a frame into a ring of (time, value).
-- [ ] Test `travelLate()`: a kick at 0 ms with Takes 1 s is at the start at once, at the middle at 500 ms and at the end at 1,000 ms (within a frame); From end and From middle likewise.
-- [ ] Test `travelZero()`: Takes 0 gives what goes in, everywhere.
-- [ ] Test `travelFrames()`: at 30 and at 120 frames a second the pulse is in the same place at the same time.
-- [ ] Test `travelRests()`: silence, then no layout work after Takes has passed; the pen's own signals (Pressure) pass through unchanged and are never delayed.
-- [ ] Test `spectrumAlong()`: sound only in the lowest band moves the start and not the end; down is the reverse.
-- [ ] Test `reaction()`: Reaction 0 stills both, as it stills Bass.
-- [ ] Run: fails. Build. Run: passes, with GraphRunCheck and GraphPinsCheck. Commit.
+- [x] Test `travelLate()`: a kick at 0 ms with Takes 1 s is at the start at once, at the middle at 500 ms and at the end at 1,000 ms (within a frame); From end and From middle likewise.
+- [x] Test `travelZero()`: Takes 0 gives what goes in, everywhere.
+- [x] Test `travelFrames()`: at 30 and at 120 frames a second the pulse is in the same place at the same time.
+- [x] Test `travelRests()`: silence, then no layout work after Takes has passed; the pen's own signals (Pressure) pass through unchanged and are never delayed.
+- [x] Test `spectrumAlong()`: sound only in the lowest band moves the start and not the end; down is the reverse.
+- [x] Test `reaction()`: Reaction 0 stills both, as it stills Bass.
+- [x] Run: fails. Build. Run: passes, with GraphRunCheck and GraphPinsCheck. Commit.
+- [x] Seen in the real app: Rays zigzagged on a real pen's whole-pixel points. `Steps` now takes its angle over 8 px either side (off by 15 degrees before, 2 after; square corners still turn at once).
+- Note for Task 9: NodeGrowthCheck's "drawn again just the same" (Particles) fails now and then when the machine is busy, on .51 too (5 of 16 runs). Probably the brush's own pacing, which goes by measured time.
 
 ### Task 7c: Feedback
 **Interfaces:** `AlcGraphPlay.Feedback`; Marks > Marks, with `fades()` and `alpha(i)` for the fade; a mark's place in the row moves on by one each echo, and **Hue** colours them.

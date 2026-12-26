@@ -2511,6 +2511,8 @@ final class AlcGraphNodes {
         put("rays", AlcGraphPlay.Rays.class);
         put("overshoot", AlcGraphPlay.Overshoot.class);
         put("weave", AlcGraphPlay.Weave.class);
+        put("travel", AlcGraphAlong.Travel.class);
+        put("spectrumalong", AlcGraphAlong.Spectrum.class);
         put("feedback", AlcGraphPlay.Feedback.class);
         put("stamps", Stamps.class);
         put(AlcNodes.LAYER, Layer.class);
