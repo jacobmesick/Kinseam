@@ -2016,11 +2016,18 @@ public final class AlcBrushLabWindow extends JDialog {
                 swap.addActionListener(new ActionListener() {
 
                     public void actionPerformed(ActionEvent e) {
+                        boolean was = !"off".equals(l.swap);
                         l.swap = (String) swap.getSelectedItem();
                         changed();
+                        if (was == "off".equals(l.swap)) {
+                            showItem();   // Swap fade comes or goes
+                        }
                     }
                 });
                 labelled("Swap on", swap);
+                if (l.swapSource() != null) {
+                    setting("L" + (li + 1) + ".swapfade");
+                }
             }
             if (isOwn || isAlt(l.colour)) {
                 JPanel sq = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.LEFT, 4, 0));
@@ -2320,6 +2327,9 @@ public final class AlcBrushLabWindow extends JDialog {
                 }
                 if (l.texture.length() == 0 && ("grain".equals(k) || "strength".equals(k) || "grainx".equals(k) || "grainy".equals(k))) {
                     continue;   // only with a texture
+                }
+                if ("swapfade".equals(k)) {
+                    continue;   // it is under Swap on
                 }
                 if ("gradstart".equals(k) && !usesGradient(l.colour)) {
                     continue;   // only when the colour runs along or across the gradient
@@ -2819,7 +2829,7 @@ public final class AlcBrushLabWindow extends JDialog {
     private void setting(final String key) {
         final AlcRecipe.Range g = AlcRecipe.range(key);
         String family = familyOf(key);
-        if (family != null && !AlcRecipe.isKeyOption(family, AlcRecipe.base(key))) {
+        if (family != null && !key.endsWith(".swapfade") && !AlcRecipe.isKeyOption(family, AlcRecipe.base(key))) {
             boolean inUse = Math.abs(w.get(key) - g.def) > 1e-4f || !w.wiresFor(key).isEmpty() || w.pins.contains(key);
             if (!inUse) {
                 hideable++;

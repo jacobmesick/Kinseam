@@ -103,10 +103,12 @@ public class BrushLab extends AlcModule implements AlcConstants {
         final List<Color> palette;
         /** per layer: the colours its rule runs through (taken at pen-down, like your colours) */
         final List<List<Color>> stops = new ArrayList<List<Color>>();
-        /** the same from the other end, for a layer whose colours swap (null: it doesn't) */
-        final List<List<Color>> stopsBack = new ArrayList<List<Color>>();
-        /** the hits each layer's Swap on had counted when the stroke was last laid out */
-        final long[] swaps;
+        /** the same before they run there and back */
+        final List<List<Color>> few = new ArrayList<List<Color>>();
+        /** how far each layer's colours have swapped (0..1) now, and when it was last laid out */
+        final float[] swapAt, swapShown;
+        /** the frame swapAt is of (0: none yet) */
+        long swapMs;
         final float scale = sizePct / 100f;
         /** the blend mode at pen-down: the whole stroke keeps it, whatever the toolbar says later */
         final int blend = canvas.getBlend();
@@ -235,16 +237,11 @@ public class BrushLab extends AlcModule implements AlcConstants {
                 }
             }
             palette = pal;
-            swaps = new long[r.layers.length];
+            swapAt = new float[r.layers.length];
+            swapShown = new float[r.layers.length];
             for (AlcRecipe.Layer l : r.layers) {
-                List<Color> few = AlcLab.stops(l.gradient, c1, c2), back = null;
-                stops.add(AlcLab.pingPong(few, l.pongs()));
-                if (l.swapSource() != null) {
-                    back = new ArrayList<Color>(few);
-                    java.util.Collections.reverse(back);
-                    back = AlcLab.pingPong(back, l.pongs());
-                }
-                stopsBack.add(back);
+                few.add(AlcLab.stops(l.gradient, c1, c2));
+                stops.add(AlcLab.pingPong(few.get(few.size() - 1), l.pongs()));
             }
             // a fill keeps two sets: the outline's and the fill's
             shapes = new AlcShape[r.graph != null ? Math.max(1, r.graph.layers().size()) * AlcGraphRun.SLOTS
@@ -2603,10 +2600,8 @@ public class BrushLab extends AlcModule implements AlcConstants {
         if (was == null) {
             return true;
         }
-        for (int i = 0; i < s.swaps.length; i++) {
-            if (s.swaps[i] != swapsNow(s, i)) {
-                return true;
-            }
+        if (!java.util.Arrays.equals(s.swapAt, s.swapShown)) {
+            return true;
         }
         float[] k = liveKs(s, now);
         if (k.length != was.length) {
@@ -2625,10 +2620,19 @@ public class BrushLab extends AlcModule implements AlcConstants {
         return false;
     }
 
-    /** how many hits layer i's Swap on has counted by now: the same for every stroke, so they all swap together (0: off) */
-    private long swapsNow(Stroke s, int i) {
-        String on = s.recipe.layers[i].swapSource();
-        return on == null ? 0 : heard.hits(on);
+    /** Swap on: each layer's colours a frame further to the side its hits ask for (time goes by in frames, as for nodes) */
+    private void stepSwaps(Stroke s, long now, boolean frame) {
+        double dt = s.swapMs == 0 || !frame ? 0 : now - s.swapMs;
+        for (int i = 0; i < s.swapAt.length; i++) {
+            String on = s.recipe.layers[i].swapSource();
+            if (on != null) {
+                float fade = s.swapMs == 0 ? 0 : s.value("L" + (i + 1) + ".", "swapfade", Math.max(0, s.n / 2), 0, 0.5f, now);
+                s.swapAt[i] = AlcLab.swap(s.swapAt[i], heard.hits(on), dt, fade);
+            }
+        }
+        if (frame || s.swapMs == 0) {
+            s.swapMs = now;
+        }
     }
 
     private static boolean swaps(Stroke s) {
@@ -2736,7 +2740,14 @@ public class BrushLab extends AlcModule implements AlcConstants {
                 step(s, now, true);
                 moves = s.run.lives() || s.run.changed();   // (a pin or Reaction moves the ones that rest)
             }
-            moves |= s.run == null && swaps(s);
+            if (s.run == null && swaps(s)) {
+                if (held(s)) {
+                    s.swapMs = now;   // Hush: Hold - a fade waits too
+                } else {
+                    stepSwaps(s, now, true);
+                }
+                moves = true;
+            }
             for (AlcRecipe.Wire w : s.recipe.wires) {
                 if (w.live && !AlcLab.isPen(w.source)) {
                     moves |= !fluidOnly(w.target);
@@ -2899,26 +2910,19 @@ public class BrushLab extends AlcModule implements AlcConstants {
 
     /** the colours layer li runs through now: from the other end after every second hit */
     private static List<Color> stops(Stroke s, int li) {
-        return swapped(s, li) ? s.stopsBack.get(li) : s.stops.get(li);
-    }
-
-    private static boolean swapped(Stroke s, int li) {
-        return s.swaps[li] % 2 != 0;
+        float at = s.swapAt[li];
+        return at <= 0 ? s.stops.get(li) : AlcLab.pingPong(AlcLab.swapped(s.few.get(li), at), s.recipe.layers[li].pongs());
     }
 
     /** The colour of slot k (of count) for a layer's colour rule */
     private Color colour(Stroke s, AlcRecipe.Layer l, List<Color> g, int k, int count) {
         float t = count <= 1 ? 0 : k / (float) (count - 1);
         String c = l.colour;
-        if (solid(c) && swapped(s, layerIndex(s, l))) {
-            c = "mine".equals(c) ? "second" : "second".equals(c) ? "mine" : "alt1".equals(c) ? "alt2" : "alt1";
-        }
-        if ("second".equals(c)) {
-            return s.c2;
-        } else if ("alt1".equals(c)) {
-            return l.alt(0, s.c1);
-        } else if ("alt2".equals(c)) {
-            return l.alt(1, s.c2);
+        if (solid(c)) {
+            boolean alt = c.startsWith("alt"), second = "second".equals(c) || "alt2".equals(c);
+            Color one = alt ? l.alt(0, s.c1) : s.c1, two = alt ? l.alt(1, s.c2) : s.c2, from = second ? two : one, to = second ? one : two;
+            float at = s.swapAt[layerIndex(s, l)];
+            return at <= 0 ? from : at >= 1 ? to : mix(from, to, at);
         } else if ("along".equals(c) || "random".equals(c)) {
             return AlcLab.gradient(g, t);
         } else if ("across".equals(c) || "inward".equals(c)) {
@@ -3017,9 +3021,8 @@ public class BrushLab extends AlcModule implements AlcConstants {
             layoutGraph(s, now);
             return;
         }
-        for (int i = 0; i < s.swaps.length; i++) {
-            s.swaps[i] = swapsNow(s, i);
-        }
+        stepSwaps(s, now, false);
+        System.arraycopy(s.swapAt, 0, s.swapShown, 0, s.swapAt.length);
         int cost = 0;
         if (s.region == null || (s.fill == LOOP && s.edge)) {
             cost += layoutStroke(s, now);

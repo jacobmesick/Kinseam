@@ -163,6 +163,7 @@ public final class AlcRecipe {
         r("tint", 0, 100, 0, "Tint", "Where the colour sits between your first colour (0) and second colour (100)");
         r("gradstart", 0, 100, 0, "Gradient start", "Where the gradient starts along the stroke, in percent: before it the first colour "
                 + "holds, after it the colour blends to the last by the end. Wire it Live and the blend sweeps with the music");
+        r("swapfade", 0, 1000, 0, "Swap fade", "Swap on: how long the colours take to fade into each other, in milliseconds. 0: they swap at once, which a roll of kicks or snares can turn into a strobe");
         r("opacity", 0, 255, 255, "Opacity", "How solid the layer is");
         r("movex", -400, 400, 0, "Move X", "Moves the layer right (left if negative) of the stroke, in pixels. "
                 + "Wire it Live (say Wave 1 bar, -1 .. 1) and it sways with the music");
@@ -269,33 +270,33 @@ public final class AlcRecipe {
             System.arraycopy(SHAPER_KEYS, 0, k, PATH_KEYS.length, SHAPER_KEYS.length);
             return k;
         } else if ("lines".equals(type)) {
-            return new String[]{"count", "gap", "fray", "width", "tint", "gradstart", "opacity", "movex", "movey", "grain", "strength", "grainx", "grainy", "follow", "depth", "travel", "pulse", "reach"};
+            return new String[]{"count", "gap", "fray", "width", "tint", "gradstart", "swapfade", "opacity", "movex", "movey", "grain", "strength", "grainx", "grainy", "follow", "depth", "travel", "pulse", "reach"};
         } else if ("dots".equals(type)) {
-            return new String[]{"spacing", "size", "stretch", "rough", "scatter", "tint", "gradstart", "opacity", "movex", "movey", "grain", "strength", "grainx", "grainy", "follow", "depth", "travel", "pulse", "reach"};
+            return new String[]{"spacing", "size", "stretch", "rough", "scatter", "tint", "gradstart", "swapfade", "opacity", "movex", "movey", "grain", "strength", "grainx", "grainy", "follow", "depth", "travel", "pulse", "reach"};
         } else if ("grow".equals(type)) {
             return new String[]{"seeds", "length", "branches", "spread", "wander", "width", "fine", "seek", "speed", "spurts", "still", "glow",
-                "tint", "gradstart", "opacity", "movex", "movey", "grain", "strength", "grainx", "grainy", "depth", "travel"};
+                "tint", "gradstart", "swapfade", "opacity", "movex", "movey", "grain", "strength", "grainx", "grainy", "depth", "travel"};
         } else if ("cells".equals(type)) {
             return new String[]{"size", "band", "seam", "angle", "focus", "vary", "width", "burst", "back", "flip", "swell", "sparkle", "wobble",
-                "tint", "gradstart", "opacity", "movex", "movey", "grain", "strength", "grainx", "grainy", "depth", "travel"};
+                "tint", "gradstart", "swapfade", "opacity", "movex", "movey", "grain", "strength", "grainx", "grainy", "depth", "travel"};
         } else if ("contours".equals(type)) {
             return new String[]{"band", "spacing", "angle", "rough", "width", "index", "moire", "sway", "snap", "drift", "push", "roll", "swell",
-                "tint", "gradstart", "opacity", "movex", "movey", "grain", "strength", "grainx", "grainy", "depth", "travel"};
+                "tint", "gradstart", "swapfade", "opacity", "movex", "movey", "grain", "strength", "grainx", "grainy", "depth", "travel"};
         } else if ("emit".equals(type)) {
             return new String[]{"amount", "rate", "speed", "fan", "gravity", "drag", "swirl", "lifetime", "size", "sizevar", "growth", "stretch",
-                "spin", "fade", "settle", "twinkle", "tint", "gradstart", "opacity", "movex", "movey", "grain", "strength", "grainx", "grainy",
+                "spin", "fade", "settle", "twinkle", "tint", "gradstart", "swapfade", "opacity", "movex", "movey", "grain", "strength", "grainx", "grainy",
                 "depth", "travel"};
         } else if ("stamps".equals(type)) {
-            return new String[]{"spacing", "size", "stretch", "rough", "scatter", "spin", "tint", "gradstart", "opacity", "movex", "movey", "grain", "strength", "grainx", "grainy", "follow", "depth", "travel", "pulse", "reach"};
+            return new String[]{"spacing", "size", "stretch", "rough", "scatter", "spin", "tint", "gradstart", "swapfade", "opacity", "movex", "movey", "grain", "strength", "grainx", "grainy", "follow", "depth", "travel", "pulse", "reach"};
         }
         // ribbon and shape (a shape's width is its outline's)
-        return new String[]{"width", "tint", "gradstart", "opacity", "movex", "movey", "grain", "strength", "grainx", "grainy", "follow", "depth", "travel", "pulse", "reach"};
+        return new String[]{"width", "tint", "gradstart", "swapfade", "opacity", "movex", "movey", "grain", "strength", "grainx", "grainy", "follow", "depth", "travel", "pulse", "reach"};
     }
 
     // ---------------------------------------------------------------- how the Lab lays options out
 
     /** Kinseam: the options most families share, in the one order the Lab shows them in, after the family's own */
-    static final String[] COMMON_ORDER = {"width", "tint", "gradstart", "opacity", "movex", "movey", "grain", "strength", "grainx", "grainy",
+    static final String[] COMMON_ORDER = {"width", "tint", "gradstart", "swapfade", "opacity", "movex", "movey", "grain", "strength", "grainx", "grainy",
         "follow", "depth", "travel", "pulse", "reach"};
 
     /** the options to hand for each family; the rest wait under More (unless changed, wired or pinned) */
@@ -1566,7 +1567,7 @@ public final class AlcRecipe {
             for (String k : keysFor(l.type)) {
                 float v = get(p + k);
                 // newer settings at their default are left out, so older recipes read the same
-                if (("stretch".equals(k) && v == 1) || (("rough".equals(k) || "movex".equals(k) || "movey".equals(k) || "grainx".equals(k) || "grainy".equals(k) || "gradstart".equals(k)) && v == 0)
+                if (("stretch".equals(k) && v == 1) || (("rough".equals(k) || "movex".equals(k) || "movey".equals(k) || "grainx".equals(k) || "grainy".equals(k) || "gradstart".equals(k) || "swapfade".equals(k)) && v == 0)
                         || (("grain".equals(k) || "strength".equals(k) || "follow".equals(k)) && v == 100)
                         || (("travel".equals(k) || "pulse".equals(k) || "reach".equals(k) || "fray".equals(k)) && v == 0) || ("depth".equals(k) && "flat".equals(l.shading))) {
                     continue;

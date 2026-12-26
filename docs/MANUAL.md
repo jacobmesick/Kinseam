@@ -1016,6 +1016,11 @@ The **Ramp** node has **Swap on** too, and so does every layer of a slider brush
 *Secondary* change places, and so do *Colour alternate 1* and *2*; a gradient runs from its other end. Palettes and
 the rainbow have no two ends, so they don't have it. **Convert to Nodes** keeps it.
 
+**Swap fade**, just under it, is how long the colours take to fade into each other, up to 1000 ms. At 0 they swap
+at once. Safety guidance for people with photosensitive epilepsy is to stay under three flashes a second.
+Swapping on *Beat* or *Bar* stays under that at normal tempos, but a roll of kicks or snares may not, so give *Kick*
+and *Snare* a fade when an audience is watching. A new hit in the middle of a fade turns it round, so it never jumps.
+
 **Ping pong.** The **Ramp** node, and **Gradient** in a slider brush, can run there and back: first colour, last
 colour, first again, up to four times. It works along, across and inward. It is made of flat steps, so it
 exports cleanly to SVG and PDF; turn **Steps** up to make it smoother. Marks that take the colours in turn, and a

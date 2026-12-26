@@ -73,6 +73,32 @@ public final class AlcLab {
         return k <= 0 ? null : Character.toUpperCase(on.charAt(0)) + on.substring(1) + " random";
     }
 
+    /**
+     * How far a swap has got: 0 as they were, 1 swapped. It heads for the side the count of hits asks for, taking fade ms
+     * to cross, from wherever it is: a hit halfway turns it round without a jump
+     */
+    public static float swap(float at, long hits, double dtMs, float fade) {
+        float to = hits % 2 != 0 ? 1 : 0;
+        if (fade < 1) {
+            return to;
+        }
+        float step = (float) (dtMs / fade);
+        return Math.abs(to - at) <= step + 0.0001f ? to : at + (to > at ? step : -step);
+    }
+
+    /** these colours, faded into the same ones from the other end */
+    public static java.util.List<java.awt.Color> swapped(java.util.List<java.awt.Color> l, float at) {
+        if (at <= 0) {
+            return l;
+        }
+        java.util.List<java.awt.Color> out = new java.util.ArrayList<java.awt.Color>(l.size());
+        for (int i = 0; i < l.size(); i++) {
+            java.awt.Color b = l.get(l.size() - 1 - i);
+            out.add(at >= 1 ? b : mix(l.get(i), b, at));
+        }
+        return out;
+    }
+
     /** Every source, in the order the Lab lists them */
     public static String[] sources() {
         String[] m = AlcModulation.sources();

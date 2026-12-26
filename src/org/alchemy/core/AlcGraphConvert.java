@@ -439,6 +439,7 @@ public final class AlcGraphConvert {
             AlcGraph.Node n = add("alternate", like);   // the whole layer goes from one to the other
             put(n, "every", "0");
             put(n, "swap", l.swap);
+            set(n, "fade", pre + "swapfade");
             wire(n, "o", y, "c");
             for (int i = 0; i < 2; i++) {
                 boolean other = second == (i == 0);
@@ -513,6 +514,7 @@ public final class AlcGraphConvert {
         }
         if (l.swapSource() != null) {
             put(n, "swap", l.swap);
+            set(n, "fade", pre + "swapfade");
         }
         if (hold) {
             set(n, "hold", pre + "gradstart");

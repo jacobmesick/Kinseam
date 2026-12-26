@@ -718,24 +718,47 @@ final class AlcGraphNodes {
         }
     }
 
+    /** the Swap on of a colour node: how far its colours have swapped, the same for all strokes, which count the same hits */
+    static final class Swap {
+
+        private final String on;
+        private boolean begun;
+        /** 0 as they were, 1 swapped */
+        float at;
+
+        Swap(String choice) {
+            on = AlcLab.swapSource(choice);
+        }
+
+        boolean on() {
+            return on != null;
+        }
+
+        /** a frame on: has it moved? */
+        boolean moved(AlcGraphRun run, float fade) {
+            float was = at;
+            if (on != null) {
+                at = AlcLab.swap(at, run.music.hits(on), run.dt, begun ? fade : 0);
+                begun = true;
+            }
+            return at != was;
+        }
+    }
+
     static final class Alternate extends Col {
 
-        /** what swaps the two (null: nothing does), and how many of them there have been: one count, so all strokes swap together */
-        private String on;
-        private long count;
+        private Swap swap;
 
         @Override
         void begin(AlcGraph g, AlcGraph.Node n) {
-            on = AlcLab.swapSource(g.choice(n, "swap"));
-            live = on != null;
+            swap = new Swap(g.choice(n, "swap"));
+            live = swap.on();
             plain = g.into(n.id, "every") == null && Math.round(g.num(n, "every")) < 1 && plain();
         }
 
         @Override
         void advance() {
-            long c = on == null ? 0 : run.music.hits(on);
-            if (c != count) {
-                count = c;
+            if (swap.moved(run, set("fade").at(run.mid))) {
                 own = run.change();
             }
             super.advance();
@@ -744,7 +767,11 @@ final class AlcGraphNodes {
         @Override
         Color calc(At p) {
             int e = Math.round(set("every").at(p));
-            return set(((e < 1 ? 0 : p.k / e) + count) % 2 == 0 ? "c1" : "c2").colour(p);
+            boolean first = (e < 1 ? 0 : p.k / e) % 2 == 0;
+            if (swap.at <= 0 || swap.at >= 1) {
+                return set(first == swap.at <= 0 ? "c1" : "c2").colour(p);
+            }
+            return AlcLab.mix(set(first ? "c1" : "c2").colour(p), set(first ? "c2" : "c1").colour(p), swap.at);
         }
     }
 

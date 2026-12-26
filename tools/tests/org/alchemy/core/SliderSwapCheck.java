@@ -62,6 +62,62 @@ public class SliderSwapCheck {
         return out;
     }
 
+    /** the colours frame by frame (100 ms each) with a hit before the frames in hits */
+    static List<String> film(AlcRecipe r, int frames, int... hits) throws Exception {
+        GraphStrokeCheck.Bench b = NodeFillCheck.bench(GraphStrokeCheck.STILL);
+        List<String> out = new ArrayList<String>();
+        try {
+            AlcRecipes.sandboxRecipe = r;
+            NodeFillCheck.box(b, true);
+            b.frames(3);
+            long n = 0;
+            for (int i = 0; i < frames; i++) {
+                for (int h : hits) {
+                    n += h == i ? 1 : 0;
+                }
+                b.music.hits.put("Beat random", n);
+                b.frames(1);
+                StringBuilder s = new StringBuilder();
+                for (AlcShape a : NodeFillCheck.all(b)) {
+                    s.append(s.length() == 0 ? "" : ",").append(hex(a.getColor()));
+                }
+                out.add(s.toString());
+            }
+        } finally {
+            b.close();
+        }
+        return out;
+    }
+
+    static AlcRecipe nodes(AlcRecipe r) throws Exception {
+        return AlcRecipe.parse(AlcGraphConvert.convert(r, "S nodes").recipe.write());
+    }
+
+    static void fades() throws Exception {
+        String head = "name = S\nlayer = ribbon\nL1.width = 12\nL1.colour = alt1\nL1.alts = #000000,#c8c8c8\nL1.swap = beat\n";
+        AlcRecipe r = AlcRecipe.parse(head + "L1.swapfade = 400\n");
+        List<String> l = film(r, 7, 1);
+        need(l.toString().equals("[0, 323232, 646464, 969696, c8c8c8, c8c8c8, c8c8c8]"), "a fade of 400 ms takes four frames of 100 to get there: " + l);
+        need(film(nodes(r), 7, 1).equals(l), "and as nodes: " + film(nodes(r), 7, 1));
+        l = film(r, 7, 1, 3);
+        need(l.toString().equals("[0, 323232, 646464, 323232, 0, 0, 0]"), "a hit before it is there turns it round where it is, without a jump: " + l);
+        need(film(nodes(r), 7, 1, 3).equals(l), "and as nodes: " + film(nodes(r), 7, 1, 3));
+        need(film(AlcRecipe.parse(head), 3, 1).toString().equals("[0, c8c8c8, c8c8c8]"), "without a fade it swaps at once");
+        String two = "L1.gradient = two:#ff0000,#0000ff\nL1.swap = beat\nL1.swapfade = 300\n";
+        for (String type : new String[]{"ribbon", "lines", "shape", "dots", "cells", "contours"}) {
+            for (String c : new String[]{"along", "across", "inward", "tint", "random"}) {
+                r = AlcRecipe.parse("name = S\ntoolbar.steps = 6\nlayer = " + type + "\nL1.colour = " + c + "\n" + two);
+                l = film(r, 6, 1);
+                need(new java.util.HashSet<String>(l.subList(0, 4)).size() == 4 && l.get(3).equals(l.get(5)), type + " " + c + " fades over, then rests");
+                need("contours".equals(type) || film(nodes(r), 6, 1).equals(l), type + " " + c + " fades the same as nodes");
+            }
+        }
+        r = AlcRecipe.parse("name = S\nlayer = ribbon\nL1.colour = along\nL1.pingpong = twice\n" + two);
+        need(film(nodes(r), 6, 1).equals(film(r, 6, 1)), "with ping pong too");
+        r = AlcRecipe.parse(head + "L1.swapfade = 250\n");
+        need(r.write().contains("L1.swapfade = 250") && !AlcRecipe.parse(head).write().contains("swapfade") && "ms".equals(AlcRecipe.unit("L1.swapfade")), "saved with the brush, only when there is one, in ms");
+    }
+
     static String hex(Color c) {
         return Integer.toHexString(c.getRGB() & 0xffffff);
     }
@@ -105,6 +161,8 @@ public class SliderSwapCheck {
         need(looks(AlcRecipe.parse("name = S\nlayer = dots\nL1.colour = spectrum\nL1.swap = beat\n"), "Beat random", true).get(1).equals(
                 looks(AlcRecipe.parse("name = S\nlayer = dots\nL1.colour = spectrum\n"), "Beat random", true).get(1)), "the rainbow has no two ends: nothing swaps");
 
+        fades();
+
         // only what changed is drawn again
         GraphStrokeCheck.Bench b = NodeFillCheck.bench(GraphStrokeCheck.STILL);
         AlcRecipes.sandboxRecipe = AlcRecipe.parse("name = S\nlayer = ribbon\nL1.swap = beat\n");
@@ -126,6 +184,9 @@ public class SliderSwapCheck {
         w.selectItem("Layer 1");
         w.choose("Swap on", "kick");
         need(w.working().layers[0].swap.equals("kick"), "the Lab has it under Colour");
+        need(w.hasSlider("L1.swapfade"), "and Swap fade, once Swap on is on");
+        w.choose("Swap on", "off");
+        need(!w.hasSlider("L1.swapfade"), "which goes when it is off");
         w.dispose();
         AlcRecipes.delete("Swapper");
     }
