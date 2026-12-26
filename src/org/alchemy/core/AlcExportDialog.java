@@ -97,6 +97,7 @@ class AlcExportDialog extends JDialog implements AlcConstants {
 //                    System.out.println("Format: " + imageFormat);
 
                     Alchemy.canvas.setGuide(false);
+                    AlcLabPace.full();
                     BufferedImage bitmapImage = (BufferedImage) Alchemy.canvas.renderCanvas(true, transparency, scale, width, height);
                     Alchemy.canvas.setGuide(true);
 

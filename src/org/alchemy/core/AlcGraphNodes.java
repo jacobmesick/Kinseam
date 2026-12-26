@@ -93,6 +93,7 @@ final class AlcGraphNodes {
             layer = like && Character.isDigit(n.like.charAt(n.like.charAt(0) == 'L' ? 1 : 0)) ? n.like.charAt(n.like.charAt(0) == 'L' ? 1 : 0) - '1' : 0;
             plugs = in.values().toArray(new Plug[0]);
             vals = settings.values().toArray(new Val[0]);
+            detail = settings.get("detail");
             follow = settings.get("follow");
             for (Plug p : plugs) {
                 music |= p.op.music;
@@ -115,6 +116,9 @@ final class AlcGraphNodes {
         }
 
         /** a frame: has anything that reaches it changed? */
+        /** its Detail (null: it has none) */
+        Val detail;
+
         void advance() {
             long s = own;
             for (Val v : vals) {
@@ -124,6 +128,7 @@ final class AlcGraphNodes {
             for (Plug p : plugs) {
                 s = Math.max(s, p.op.stamp);
             }
+            s = detail == null ? s : Math.max(s, run.easeStamp);
             stamp = follow == null ? s : Math.max(s, run.flowStamp);
         }
 
@@ -331,6 +336,10 @@ final class AlcGraphNodes {
             }
             float v = like ? base * f : s.clamp(base * f);
             return s.length ? v * run.ink.scale : v;
+        }
+
+        float ease() {
+            return run.ease();
         }
 
         float at(At p) {

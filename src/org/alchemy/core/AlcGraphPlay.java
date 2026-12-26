@@ -152,7 +152,7 @@ final class AlcGraphPlay {
 
     /** Detail at a place, 0..1 */
     static float part(AlcGraphNodes.Val detail, At p) {
-        return Math.max(0.05f, Math.min(1, detail.at(p) / 100));
+        return Math.max(0.05f, Math.min(1, detail.at(p) / 100) * detail.ease());
     }
 
     /** does number k of a row stay at this Detail? Halves first, then quarters: evenly, and none ever moves */

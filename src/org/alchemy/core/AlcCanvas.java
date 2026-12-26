@@ -2653,6 +2653,7 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
 
     /** A freshly allocated render (for saving / copying, never reused) */
     Image renderSnapshot(boolean transparent) {
+        AlcLabPace.full();
         reuseBuffers = false;
         try {
             return renderCanvas(true, transparent, 1, -1, -1);
@@ -2841,6 +2842,7 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
         if (pageIndex > 0) {
             return Printable.NO_SUCH_PAGE;
         }
+        AlcLabPace.full();
 
         // The Java 1.2 printing API passes us a Graphics object, but we
         // can always cast it to a Graphics2D object

@@ -224,6 +224,7 @@ class AlcSession implements ActionListener, AlcConstants {
      * @return      True if save worked, otherwise false
      */
     boolean saveSinglePdf(File file) {
+        AlcLabPace.full();
         // Get the current 'real' size of the canvas without margins/borders
         java.awt.Rectangle bounds = Alchemy.canvas.getVisibleRect();
         //int singlePdfWidth = Alchemy.window.getWindowSize().width;
@@ -314,6 +315,7 @@ class AlcSession implements ActionListener, AlcConstants {
      * @return      True if save worked, otherwise false
      */
     boolean saveSVG(File file) {
+        AlcLabPace.full();
         boolean noError = true;
         System.out.println("Save SVG Called: " + file.toString());
 

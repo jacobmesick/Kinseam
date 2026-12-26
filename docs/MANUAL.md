@@ -1119,6 +1119,8 @@ The brushes, with what to try:
 - **Echo Tunnel**: a line that falls into the middle, with the kick running down it.
 
 Each of these nodes has a limit, so a very long stroke thins out evenly instead of slowing Kinseam down.
+**Rays**, **Weave**, **Spray** and **Overshoot** also have **Detail**: 50 draws half as many, each wider (or bigger), so the
+stroke looks as full and moves more lightly. Plug a signal into it and the brush fills up with the music.
 
 **Look.** A **Layer** has the shading and textures of the slider brushes (**Metal**, **Glass**, **Oil slick**),
 moves, and **Pulse**. The **Brush** node has **Flow** and **Over time** for the whole stroke: water, wind, a flag,
@@ -1546,6 +1548,9 @@ on stage:
 - If frames still get slow, **Live resolution** draws live strokes at 75% or 50% until there is
   room again, which can make soft edges look a little blocky. Set it to *Off (always full)* to
   keep them sharp and accept a lower frame rate instead.
+- With the same setting on, **node brushes with Detail** lend a hand: when frames come late, the oldest moving
+  strokes draw fewer, wider lines, and get them back when there is room. The newest stroke, and everything you
+  save, export, print or freeze, always has all of them.
 - Kinseam runs on its own Java with a low-pause memory collector, so garbage collection never
   freezes a frame (it stops for well under a millisecond).
 

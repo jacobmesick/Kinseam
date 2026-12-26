@@ -660,6 +660,9 @@ public class BrushLab extends AlcModule implements AlcConstants {
     /** the frame's time for laying out live strokes, following the frame rate */
     private final AlcLabPace.Budget timeBudget = new AlcLabPace.Budget();
     private long lastAnimate;
+    /** late frames: how many of its lines each moving stroke keeps (always: for the check, on any clock) */
+    private final AlcLabPace.Ease ease = new AlcLabPace.Ease();
+    private boolean easeAlways, eases;
     private AlcToolBarSubSection subToolBarSection;
     private AlcSubComboBox recipeBox;
     private boolean fillingList;
@@ -675,8 +678,7 @@ public class BrushLab extends AlcModule implements AlcConstants {
         AlcLive.get().addListener(new AlcLive.Listener() {
 
             public void freeze() {
-                live.clear();
-                parked.clear();
+                bake();
             }
         });
         AlcRecipes.addListener(new Runnable() {
@@ -2748,6 +2750,7 @@ public class BrushLab extends AlcModule implements AlcConstants {
             }
         }
         advanceAll(flowing, now, LIVE_STEPS);
+        easeOff(now, dt);
         Map<String, Float> music = new HashMap<String, Float>();
         // more cores, more strokes a frame (the drawing and the putting stay on one)
         int budget = BUDGET * Math.max(1, AlcParallel.getCores() / 2), count = live.size(), laidOut = 0, kept = 0;
@@ -2864,6 +2867,60 @@ public class BrushLab extends AlcModule implements AlcConstants {
             canvas.requestRedraw();
         }
     }
+
+    /** Frames come late: old strokes that move draw fewer, wider lines, a little at a time; back again when there is room */
+    private void easeOff(long now, double dt) {
+        boolean on = easeAlways || !inPreview() && !AlcTime.isVirtual() && AlcPerfGuard.get().getAuto() != 0;
+        if (!on && !eases) {
+            return;
+        }
+        List<Stroke> can = new ArrayList<Stroke>();
+        for (Stroke s : live) {
+            if (on && s.run != null && s.run.lives() && s.run.canEase()) {
+                can.add(s);
+            }
+        }
+        if (lastAnimate > 0) {
+            ease.frame(now - lastAnimate, 1000.0 / Math.max(10, inPreview() ? 60 : canvas.getMaxFps()), can.size());
+        }
+        eases = false;
+        for (Stroke s : live) {
+            if (s.run == null) {
+                continue;
+            }
+            int i = can.indexOf(s);
+            float to = i < 0 || s == drawing ? 1 : ease.part(i, can.size()), was = s.run.ease(), step = (float) dt / EASE_MS;
+            if (to != was) {
+                s.run.ease(to > was ? Math.min(to, was + step) : Math.max(to, was - step));
+            }
+            eases |= s.run.ease() < 1;
+        }
+        if (eases) {
+            AlcLabPace.onFull(whole);
+        }
+    }
+
+    private static final float EASE_MS = 600;
+    /** Freeze: they stay as they are now for good */
+    private void bake() {
+        whole.run();   // with all of their lines
+        live.clear();
+        parked.clear();
+    }
+
+    /** every stroke with all of its lines again, for what is about to be saved */
+    private final Runnable whole = new Runnable() {
+
+        public void run() {
+            long now = AlcTime.ms();
+            for (Stroke s : live) {
+                if (s.run != null && s.run.ease() < 1) {
+                    s.run.ease(1);
+                    layout(s, now);
+                }
+            }
+        }
+    };
 
     /**
      * Lay out these strokes, side by side on the cores (the CPU cores setting) when there are several:

@@ -190,12 +190,13 @@ As built: Splatter is called Thrown Paint and Skyline is Sound Skyline (both nam
 - [x] Run NodeViewCheck, GraphEditCheck, SvgNodeCheck: pass. Send the user the sheet of real brushes. Commit.
 
 ### Task 9: Speed, then the lot
-- [ ] In `GraphSpeedCheck`: each new node at its limit costs no more a point than Stamps x 1.5; else lower its limit and correct the table above and the manual.
-- [ ] Test `curves()`: the fitted line is within 0.5 px of the exact one everywhere, sharp corners and all, with at most a quarter of the points on a smooth stroke.
-- [ ] Test `detail()`: Detail 50 gives half the lines (within one), and the inked area stays within 15 %; Detail 100 is the full picture.
-- [ ] Test `smallMoves()`: a change under 0.5 px lays nothing out again; slow changes still arrive, because they add up.
-- [ ] Test `guard()`: with frames late, the oldest stroke loses detail before the newest, it comes back when frames recover without flickering, and an export has all of it.
-- [ ] Time each saving alone, on a quiet machine, three runs each; one that saves under 10 % is left out.
+- [x] In `GraphSpeedCheck`: each new node at its limit is timed. Decision: the test is time a stroke (at most 7 times Stamps), not time a point: plain Dots already cost 1.5 times Stamps a point. At the limit, on a slow machine: Weave near 5.4 ms, Spray 3.5, Overshoot 3.2, Orbit 3.1, Feedback 3.0, the rest about 1 or less. No limit had to come down.
+- [x] Test `fewer()` (was `curves()`): thrown copies keep only the points they need, within 0.3 px, about a quarter of what a pen gives. Points left out instead of curves fitted: just as few, and Weave can still sew place to place. Orbit was already drawn as coarsely as it can be (0.35 px).
+- [x] Test `detail()`: Detail 50 gives half as many, with as much ink within 15 %; what is left stands where it stood.
+- [x] `smallMoves()` left out: on the brushes that cost most, 0 to 1 % of the frames move everything by less than half a pixel. It would only spare brushes that are light already.
+- [x] Dots with fewer corners left out: they would change how existing brushes with Dots look, and Detail saves more.
+- [x] Test `guard()`: old strokes give up lines before new ones, the newest never, they come back without flickering, and what is saved or frozen has all of them. 12 moving Kick Sprays: 27 frames a second without it, 45 with it (no graphics card, four cores). Off when Live resolution is *Off (always full)*, and while a video is rendered.
+- [x] The NodeGrowthCheck flake: the check let the brush skip points on a busy machine (its pacing goes by measured time). The check now turns pacing off under the pen too.
 - [ ] Play it live in the app with all 21, watching frame times.
 - [ ] A review of the whole branch as a separate pass, against Review Focus.
 - [ ] All brush checks, the full suite, the .52 installer and update, and a test of the finished update. Send both files.
