@@ -670,6 +670,97 @@ final class AlcGraphPlay {
     }
 
     /** What was drawn a moment ago, again and again: a loop inside one node, made of shapes */
+    static final class Orbit extends AlcGraphNodes.Many {
+
+        /** never further from the true curve than this, px */
+        private static final float FINE = 0.35f;
+        private float[] x, y;
+        private int[] ink;
+        private float[] thin;
+        private int n;
+
+        @Override
+        void fill(Path[] from) {
+            long max = AlcGraphRun.MAX_POINTS * run.longest;
+            float open = 1;
+            for (int go = 0;; go++) {   // too many: rounder steps, all the same way
+                long all = 0;
+                for (Path a : from) {
+                    all += a.n < 1 ? 0 : ride(a, open, null);
+                }
+                if (all <= max || go == 6) {
+                    break;
+                }
+                trimmed = (int) max;
+                open *= 1.05f * all / max;
+            }
+            for (Path a : from) {
+                if (a.n > 0) {
+                    n = ride(a, open, null);
+                    x = new float[n];
+                    y = new float[n];
+                    ink = new int[n];
+                    thin = new float[n];
+                    ride(a, open, x);
+                    if (!add(new Path(n, x, y, thin, ink, AlcGraphParts.mix(a.id, salt)))) {
+                        return;
+                    }
+                }
+            }
+        }
+
+        /** along a line (to: null to only count the points it takes) */
+        private int ride(Path a, float open, float[] to) {
+            float[] q = new float[2];
+            At p = new At();
+            boolean tap = !(a.len > 0.5f);
+            int i = -1, c = 0;
+            float r0 = 0, r1 = 0, t0 = 1, t1 = 1, m0 = 0, m1 = 0;
+            double way = Math.toRadians(set("start").at(run.mid)), end = way + 2 * Math.PI;
+            int gear = Math.round(set("gear").at(run.mid));
+            for (float s = 0;;) {
+                int was = i;
+                i = Steps.place(a, s, Math.max(0, i), q);
+                int j = Math.min(i + 1, a.n - 1);
+                if (i != was) {
+                    a.at(i, p);
+                    r0 = set("radius").at(p);
+                    t0 = set("turn").at(p);
+                    m0 = set("arm").at(p) / 100;
+                    a.at(j, p);
+                    r1 = set("radius").at(p);
+                    t1 = set("turn").at(p);
+                    m1 = set("arm").at(p) / 100;
+                }
+                float from = a.u[i] * a.len, d = a.u[j] * a.len - from, f = d > 0 ? Math.max(0, Math.min(1, (s - from) / d)) : 0;
+                float r = r0 + (r1 - r0) * f, turn = Math.max(1, t0 + (t1 - t0) * f), m = m0 + (m1 - m0) * f;
+                if (to != null) {
+                    to[c] = q[0] + r * (float) (Math.cos(way) + m * Math.cos(way * gear));
+                    y[c] = q[1] + r * (float) (Math.sin(way) - m * Math.sin(way * gear));
+                    ink[c] = a.ink[f < 0.5f ? i : j];
+                    thin[c] = a.thin(f < 0.5f ? i : j);
+                }
+                c++;
+                if (tap ? way >= end : s >= a.len) {
+                    return c;
+                }
+                // the straight piece to the next point may miss the bend by so much
+                double step = open * Math.sqrt(8 * FINE / Math.max(0.01, r * (1 + m * gear * gear)));
+                step = Math.min(step, 0.8 * Math.max(1, open));
+                if (tap) {
+                    way = Math.min(end, way + step);
+                    continue;
+                }
+                float on = (float) (step * turn / (2 * Math.PI)), left = from + d - s;
+                on = open == 1 && left > 0.01f ? Math.min(on, left) : on;   // the line's own corners too
+                on = Math.min(Math.max(on, 0.01f), a.len - s);
+                way += 2 * Math.PI * on / turn;
+                float next = s + on;
+                s = next > s && a.len - next > 0.001f ? next : a.len;
+            }
+        }
+    }
+
     static final class Feedback extends AlcGraphNodes.Op {
 
         /** how many moments are kept for each step between echoes, and how many points in all of them */

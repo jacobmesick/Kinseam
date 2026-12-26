@@ -151,11 +151,12 @@ As built: Soft edge draws points towards the middle, none ever lands outside Rad
 - [x] Run: fails. Build: Near uses a grid of Reach-sized squares, not every pair. Run: passes. Commit.
 
 ### Task 7: Orbit and Drips
-- [ ] Test `orbit()`: every point is within Radius x (1 + Second arm) of the line; Radius 0 returns the line; a long line stays within MAX_POINTS.
-- [ ] Test `dripsSlow()`: a stroke with one slow place drips there, straight down, Length or shorter; an even stroke at full speed hardly drips.
-- [ ] Test `dripsRun()`: half way through Runs for, drips are part grown; afterwards `moves` work stops (no new layout over 60 frames).
-- [ ] Test `dripTips()`: one Tip at the end of each drip.
-- [ ] Run: fails. Build. Run: passes. Commit.
+As built: Orbit also has Start (a Wave there rolls the gear). Any wet line drips a little, so the node always shows something; most come where the pen was slow. The app's own draw_stroke moves at one even speed, so judge speed brushes with a hand-like stroke.
+- [x] Test `orbit()`: every point is within Radius x (1 + Second arm) of the line; Radius 0 returns the line; a long line stays within MAX_POINTS.
+- [x] Test `dripsSlow()`: a stroke with one slow place drips there, straight down, Length or shorter; an even stroke at full speed hardly drips.
+- [x] Test `dripsRun()`: half way through Runs for, drips are part grown; afterwards `moves` work stops (no new layout over 60 frames).
+- [x] Test `dripTips()`: one Tip at the end of each drip.
+- [x] Run: fails. Build. Run: passes. Commit.
 
 ### Task 7b: Travel and Spectrum along
 **Interfaces:** `Sig` nodes that are not `uniform`; Travel reads its input at `run.mid` once a frame into a ring of (time, value).
@@ -181,11 +182,12 @@ As built: Soft edge draws points towards the middle, none ever lands outside Rad
 - [x] Run: fails. Build. Run: passes. Commit.
 
 ### Task 8: The 21 brushes, and how it reads
+As built: Splatter is called Thrown Paint and Skyline is Sound Skyline (both names were taken). The SVG export was tried in the real app: paths only, no pictures.
 **Files:** Modify `AlcGraphBrushes.java`, `docs/MANUAL.md`; add `docs/manual/node-accidents.png`. Test `PlayBrushesCheck.java`.
-- [ ] Test: each of the 21 loads with nothing dropped, uses at most four layers, draws something with a pen, a mouse and a tap, in silence and with music, and exports as SVG paths only.
-- [ ] Draw all 21 on one stroke and compare them by eye with the sketch sheets. Fix the ones that lose the idea.
-- [ ] Every node and setting has a tip; the manual gets a "Happy accidents" section, one line a node.
-- [ ] Run NodeViewCheck, GraphEditCheck, SvgNodeCheck: pass. Send the user the sheet of real brushes. Commit.
+- [x] Test: each of the 21 loads with nothing dropped, uses at most four layers, draws something with a pen, a mouse and a tap, in silence and with music, and exports as SVG paths only.
+- [x] Draw all 21 on one stroke and compare them by eye with the sketch sheets. Fix the ones that lose the idea.
+- [x] Every node and setting has a tip; the manual gets a "Happy accidents" section, one line a node.
+- [x] Run NodeViewCheck, GraphEditCheck, SvgNodeCheck: pass. Send the user the sheet of real brushes. Commit.
 
 ### Task 9: Speed, then the lot
 - [ ] In `GraphSpeedCheck`: each new node at its limit costs no more a point than Stamps x 1.5; else lower its limit and correct the table above and the manual.

@@ -526,6 +526,15 @@ public final class AlcNodes {
         path("overshoot", "Overshoot", "Copy and grow", "Flings copies of the path off itself, the way you were going and further where you drew faster: shells, wings, folded paper. Plug Bass into Throw and it breathes")
                 .set(n("throw", "Throw", 0, 300, 60, "How far the last copy flies where you drew at full speed, in pixels").px(), n("sideways", "Sideways", -100, 100, 0, "0: straight on, the way you were going. 100: square off to one side, -100 to the other"),
                         n("copies", "Copies", 0, 24, 8, "How many copies, evenly spread from the line out to the furthest. 0: just the line").counts());
+        path("orbit", "Orbit", "Bend", "A point on a gear that rides along the path: loops, petals and lace. Plug Wave 1 bar into Start and the gear rolls")
+                .set(n("radius", "Radius", 0, 300, 24, "How far the point is from the path, in pixels").px(), n("turn", "Turn every", 4, 400, 40, "How far the gear rides for each time round, in pixels").px(),
+                        n("arm", "Second arm", 0, 100, 50, "A small arm at the end of the first, turning the other way, in percent of Radius. 0: plain loops"),
+                        n("gear", "Gear", 1, 9, 3, "How many times the second arm turns while the first goes round once: more makes more petals").whole(),
+                        n("start", "Start", 0, 360, 0, "Where on the gear the point starts, in degrees. With a signal it rolls").whole());
+        path("drips", "Drips", "Copy and grow", "Paint that runs down: a little anywhere, and most where the pen was slow or waited. It runs for a moment after you draw, then it is dry. Tips are the ends, for a drop on each")
+                .out("t", "Tips", Kind.POINTS)
+                .set(n("length", "Length", 0, 600, 90, "How far the longest run, in pixels").px(), n("amount", "Amount", 0, 100, 40, "How many there are: 0 none"),
+                        n("runs", "Runs for", 0, 10, 1.5f, "How long each takes to run down, in seconds. 0: at once").whole());
         path("crawl", "Crawl", "Bend", "Shows only part of the path, which travels along it after you let go")
                 .set(r("crawl", 40).whole(), list("mode", "Moves", "Inch: a step on each kick. Glide: steadily, round and round. Bounce: there and back. Comet: a glide with a thin tail", "inch", AlcCopies.CRAWL_MODES),
                         r("inch").whole());
@@ -702,7 +711,7 @@ public final class AlcNodes {
     }
 
     private static Type path(String id, String name, String sub, String tip) {
-        return add(new Type(id, name, "Paths", sub, tip)).in("a", "Path", Kind.PATH).out("o", id.equals("grow") ? "Branches" : "Path", Kind.PATH);
+        return add(new Type(id, name, "Paths", sub, tip)).in("a", "Path", Kind.PATH).out("o", id.equals("grow") ? "Branches" : id.equals("drips") ? "Drips" : "Path", Kind.PATH);
     }
 
     /** The catalogue as text, a line for each node, for Claude: made from the same list the browser shows */

@@ -908,7 +908,167 @@ public class PlayNodesCheck {
         need(best < 12e6, "a full stroke in " + best / 1e6 + " ms");
     }
 
+    // ---------------------------------------------------------------- orbit
+
+    static AlcGraphParts.Path orbit(String sets, AlcGraphParts.Ink k) {
+        return run("node x orbit 0 0\nnode b ribbon 0 0\nnode l layer 0 0\n" + sets + "wire pen.o -> x.a\nwire x.o -> b.a\nwire b.o -> l.a\nwire l.o -> out.1\n", k).op("x").paths[0];
+    }
+
+    static void orbits() {
+        AlcGraphParts.Ink k = level(90, 400);
+        String s = "set x.radius = 24\nset x.turn = 40\nset x.arm = 50\nset x.gear = 3\n";
+        AlcGraphParts.Path p = orbit(s, k);
+        double far = 0, bend = 0;
+        int over = 0;
+        for (int i = 0; i < p.n; i++) {
+            far = Math.max(far, off(k, p.xs[i], p.ys[i]));
+            if (i > 0) {
+                over += Math.abs(p.xs[i] - p.xs[i - 1]) > 0 && (p.ys[i] - 200) * (p.ys[i - 1] - 200) < 0 ? 1 : 0;
+            }
+        }
+        need(far <= 36.01 && far > 30, "never further than Radius and the second arm: " + far);
+        need(over >= 20 && over <= 80 && p.n < 1500, "round and round, ten times: crosses the line " + over + " times, " + p.n + " points");
+        for (double x = 0; x <= 400; x += 0.25) {   // the true curve, everywhere
+            double w = 2 * Math.PI * x / 40, cx = 50 + x + 24 * (Math.cos(w) + 0.5 * Math.cos(3 * w)), cy = 200 + 24 * (Math.sin(w) - 0.5 * Math.sin(3 * w)), d = 1e9;
+            for (int i = 1; i < p.n; i++) {
+                d = Math.min(d, java.awt.geom.Line2D.ptSegDist(p.xs[i - 1], p.ys[i - 1], p.xs[i], p.ys[i], cx, cy));
+            }
+            bend = Math.max(bend, d);
+        }
+        need(bend < 0.6, "smooth: never further than this from the true curve, px: " + bend);
+        p = orbit("set x.radius = 24\nset x.arm = 0\nset x.start = 90\n", k);
+        need(near(p.xs[0], 50, 0.01) && near(p.ys[0], 224, 0.01), "Start turns the gear: " + p.xs[0] + ", " + p.ys[0]);
+        k = GraphRunCheck.ink(90, 7);
+        p = orbit("node z number 0 0\nset z.v = 0\nwire z.o -> x.radius\n", k);
+        far = 0;
+        for (int i = 0; i < p.n; i++) {
+            far = Math.max(far, off(k, p.xs[i], p.ys[i]));
+        }
+        need(far < 1.5, "Radius down to nothing is the line itself: " + far);
+        AlcGraphParts.Path a = orbit(s, first(GraphRunCheck.ink(200, 7), 100)), all = orbit(s, GraphRunCheck.ink(200, 7));
+        int same = 0;
+        for (int i = 0; i < a.n - 2; i++) {
+            same += near(a.xs[i], all.xs[i], 0.02) && near(a.ys[i], all.ys[i], 0.02) ? 1 : 0;
+        }
+        need(same == a.n - 2, "what is drawn stays as you draw on: " + same + " of " + a.n);
+        for (int n = 1; n < 3; n++) {
+            p = orbit(s, level(n, 0));
+            need(p.n > 10 && !Float.isNaN(p.xs[0]) && p.len > 50 && near(p.xs[0], p.xs[p.n - 1], 0.5), "a tap is once round (" + n + "): " + p.n);
+        }
+        AlcGraphRun r = run("node m mirror 0 0\nset m.copies = 11\nnode x orbit 0 0\nset x.turn = 4\nset x.radius = 200\nset x.gear = 9\nnode b ribbon 0 0\nnode l layer 0 0\nwire pen.o -> m.a\nwire m.o -> x.a\nwire x.o -> b.a\nwire b.o -> l.a\nwire l.o -> out.1\n", level(4000, 9000));
+        long n = 0;
+        for (AlcGraphParts.Path q : r.op("x").paths) {
+            n += q.n;
+        }
+        need(n <= AlcGraphRun.MAX_POINTS * r.longest && r.op("x").paths.length == 12 && r.op("x").trimmed > 0 && near(r.op("x").paths[0].u[r.op("x").paths[0].n - 1], 1, 0.001), "twelve wild ones stay within the limit, all of them there: " + n);
+    }
+
+    // ---------------------------------------------------------------- drips
+
+    static final String DRIP = "node x drips 0 0\nset x.length = 90\nset x.amount = 40\nset x.runs = 1.5\nnode b ribbon 0 0\nnode l layer 0 0\nnode d dots 0 0\nnode l2 layer 0 0\n"
+            + "wire pen.o -> x.a\nwire x.o -> b.a\nwire b.o -> l.a\nwire l.o -> out.1\nwire x.t -> d.a\nwire d.o -> l2.a\nwire l2.o -> out.2\n";
+
+    /** level, 1 px a ms, but for the 40 px in the middle: a second and a half */
+    static AlcGraphParts.Ink slows(int n, boolean slow) {
+        AlcGraphParts.Ink k = level(n, 800);
+        float t = 0;
+        for (int i = 0; i < n; i++) {
+            t += i == 0 ? 0 : (k.xs[i] - k.xs[i - 1]) * (slow && k.xs[i] > 430 && k.xs[i] < 470 ? 37 : 1);
+            k.ts[i] = t;
+        }
+        k.held = t;
+        return k;
+    }
+
+    /** it was born so many ms ago */
+    static AlcGraphRun drip(String sets, AlcGraphParts.Ink k, double age) {
+        AlcGraphRun r = GraphRunCheck.run(DRIP + sets, k, new AlcGraphPins());
+        k.born = Math.round(clock) - Math.round(age);
+        go(r, new GraphRunCheck.Fake(), 16, 16);
+        need(r.op("x").failed == null, "drips work " + r.op("x").failed);
+        return r;
+    }
+
+    static float down(AlcGraphRun r) {
+        float d = 0;
+        for (AlcGraphParts.Path p : r.op("x").paths) {
+            d += p.len;
+        }
+        return d;
+    }
+
+    static void drips() {
+        AlcGraphRun r = drip("", slows(200, true), 60000);
+        AlcGraphParts.Path[] l = r.op("x").paths;
+        int there = 0;
+        boolean straight = true, fit = true;
+        for (AlcGraphParts.Path p : l) {
+            there += p.xs[0] > 415 && p.xs[0] < 485 ? 1 : 0;
+            straight &= near(p.ys[0], 200, 0.1);
+            straight &= near(p.xs[0], p.xs[p.n - 1], 0.01) && p.ys[p.n - 1] > 205;
+            fit &= p.len <= 90.01;
+        }
+        need(l.length >= 4 && l.length <= 20 && there >= 2 && there > 5 * (l.length - there) * 40 / 760 && straight && fit, "where the pen was slow it drips, straight down, no longer than Length: " + l.length);
+        int quick = drip("", slows(200, false), 60000).op("x").paths.length;
+        need(quick > 0 && quick <= 9, "a quick line only here and there: " + quick);
+        need(drip("set x.amount = 0\n", slows(200, true), 60000).op("x").paths.length == 0, "Amount 0: none");
+        need(drip("set x.amount = 100\n", slows(200, true), 60000).op("x").paths.length > l.length, "...and more of it, more");
+        AlcGraphParts.Points t = r.op("x").points;
+        boolean tips = t.n == l.length;
+        for (int i = 0; i < t.n && tips; i++) {
+            tips = near(t.xs[i], l[i].xs[l[i].n - 1], 0.01) && near(t.ys[i], l[i].ys[l[i].n - 1], 0.01) && near(t.angle[i], Math.PI / 2, 0.01);
+        }
+        need(tips, "a tip at the end of each");
+
+        // it runs, then rests
+        AlcGraphParts.Ink k = slows(200, true);
+        r = drip("", k, 1200);
+        float half = down(r);
+        GraphRunCheck.Fake m = new GraphRunCheck.Fake();
+        go(r, m, 300, 16);
+        float more = down(r);
+        go(r, m, 3000, 16);
+        float full = down(r);
+        need(half < more && more < full && half < 0.8f * full && near(full, down(drip("", slows(200, true), 60000)), 0.5), "it runs down for a while: " + half + ", " + more + ", " + full);
+        long made = r.op("x").times;
+        go(r, m, 1000, 16);
+        need(r.op("x").times == made && !r.changed(), "...and then costs nothing");
+
+        // drawing on leaves the old ones be; waiting makes more
+        AlcGraphParts.Ink part = first(slows(200, true), 140);
+        part.held = part.ts[139];
+        AlcGraphParts.Path[] was = drip("", part, 60000).op("x").paths;
+        boolean kept = was.length >= 2 && was.length <= l.length;
+        for (int i = 0; i < was.length && kept; i++) {
+            kept = near(was[i].xs[0], l[i].xs[0], 0.01) && near(was[i].len, l[i].len, 0.01) && was[i].id == l[i].id;
+        }
+        need(kept, "they stay as you draw on: " + was.length);
+        k = slows(200, false);
+        k.held = k.ts[199] + 3000;
+        need(drip("set x.amount = 100\n", k, 60000).op("x").paths.length > 1, "holding the pen still drips too");
+        for (int n = 1; n < 3; n++) {
+            k = level(n, 0);
+            k.held = 3000;
+            l = drip("set x.amount = 100\n", k, 60000).op("x").paths;
+            need(l.length > 0 && !Float.isNaN(l[0].xs[0]), "a long press runs (" + n + "): " + l.length);
+        }
+        k = level(4000, 40000);
+        for (int i = 0; i < 4000; i++) {
+            k.ts[i] = i * 400;
+        }
+        k.held = k.ts[3999];
+        r = drip("set x.amount = 100\n", k, 9e6);
+        l = r.op("x").paths;
+        int late = 0;
+        for (AlcGraphParts.Path p : l) {
+            late += p.xs[0] > 20050 ? 1 : 0;
+        }
+        need(l.length <= AlcGraphPaint.MAX_DRIPS * r.longest && l.length > 0.6 * AlcGraphPaint.MAX_DRIPS * r.longest && near(late, l.length / 2.0, l.length * 0.12) && r.op("x").trimmed > 0, "a wall of drips stops at the limit, evenly: " + l.length + ", " + late);
+    }
+
     public static void main(String[] args) {
+        orbits();
+        drips();
         nib();
         sprays();
         travel();

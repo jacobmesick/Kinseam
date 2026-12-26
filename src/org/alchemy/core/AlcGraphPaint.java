@@ -9,7 +9,9 @@
 package org.alchemy.core;
 
 import java.awt.geom.GeneralPath;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.List;
 import org.alchemy.core.AlcGraphParts.At;
 import org.alchemy.core.AlcGraphParts.Ink;
 import org.alchemy.core.AlcGraphParts.Marks;
@@ -20,6 +22,8 @@ final class AlcGraphPaint {
 
     /** points a Spray throws at most, for each length of a long stroke */
     static final int MAX_DROPS = 2500;
+    /** ...and paint that runs */
+    static final int MAX_DRIPS = 200;
 
     private AlcGraphPaint() {
     }
@@ -466,6 +470,157 @@ final class AlcGraphPaint {
             g.add(p, 1);
             p.x = x;
             p.y = y;
+        }
+    }
+
+    // ---------------------------------------------------------------- drips
+
+    /** Paint that runs down where the pen was slow: each drip has its own number and its own time, so it needs to remember nothing */
+    static final class Drips extends AlcGraphNodes.Op {
+
+        /** the line is looked at in pieces of this many px; quicker than this over one is dry, ms; this much longer is as wet as it gets */
+        private static final float CELL = 8, DRY = 50, WET = 4000;
+        /** any wet line drips a little: this much for each piece, ms */
+        private static final float STRAY = 14;
+        /** paint enough for one drip at Amount 100, ms */
+        private static final float ONE = 120;
+        private static final int BENDS = 10;
+
+        private float until, held = -1;
+        private boolean busy;
+
+        @Override
+        void begin(AlcGraph g, AlcGraph.Node n) {
+            live = true;
+        }
+
+        private float age() {
+            return run.now - run.ink.born;
+        }
+
+        @Override
+        void advance() {
+            super.advance();
+            Ink k = run.ink;
+            boolean waits = k.down && k.n > 0 && k.held - held > 30 && k.held - k.ts[k.n - 1] > DRY && k.held - k.ts[k.n - 1] < WET + 100;
+            if (waits || busy) {   // once more after the last has run down
+                own = stamp = run.change();
+                run.grew = true;
+            }
+        }
+
+        @Override
+        void make() {
+            Path[] from = pathsIn();
+            held = run.ink.held;
+            until = 0;
+            List<Path> out = new ArrayList<Path>();
+            AlcGraphNodes.Gather tips = new AlcGraphNodes.Gather();
+            int max = (int) (MAX_DRIPS * run.longest);
+            float[][] wet = new float[from.length][], at = new float[from.length][];
+            float all = 0;
+            for (int l = 0; l < from.length; l++) {
+                if (from[l].n > 0) {
+                    wet[l] = new float[1 + (int) (from[l].len / (CELL * run.ink.scale))];
+                    at[l] = new float[wet[l].length];
+                    all += soak(from[l], wet[l], at[l]);
+                }
+            }
+            float keep = Math.min(1, 0.85f * max / Math.max(1, all));
+            trimmed = keep < 1 ? max : 0;
+            for (int l = 0; l < from.length; l++) {
+                if (from[l].n > 0) {
+                    run(from[l], wet[l], at[l], keep, max, out, tips);
+                }
+            }
+            paths = out.toArray(new Path[0]);
+            points = tips.done();
+            busy = age() < until;
+        }
+
+        /** how much paint each piece of a line got, ms, and when the pen was there; how many drips that makes */
+        private float soak(Path a, float[] wet, float[] at) {
+            Ink k = run.ink;
+            float cell = CELL * run.ink.scale;
+            Arrays.fill(at, -1);
+            for (int i = 0; i < a.n; i++) {
+                float t = k.ts[a.ink[i]], s1 = a.u[i] * a.len, s0 = i == 0 ? s1 : a.u[i - 1] * a.len;
+                float ms = i == 0 ? 0 : Math.abs(t - k.ts[a.ink[i - 1]]);
+                if (a.ink[i] == k.n - 1 && (i == a.n - 1 || a.ink[i + 1] != k.n - 1)) {
+                    wet[Math.min(wet.length - 1, (int) (s1 / cell))] += Math.max(0, k.held - t);   // it stays on the last
+                }
+                int c0 = Math.min(wet.length - 1, (int) (s0 / cell)), c1 = Math.min(wet.length - 1, (int) (s1 / cell));
+                for (int c = c0; c <= c1; c++) {
+                    float part = c0 == c1 ? 1 : (Math.min(s1, (c + 1) * cell) - Math.max(s0, c * cell)) / (s1 - s0);
+                    wet[c] += ms * Math.max(0, part);
+                    at[c] = at[c] < 0 ? i == 0 ? t : Math.min(t, k.ts[a.ink[i - 1]]) : at[c];
+                }
+            }
+            float all = 0;
+            for (int c = 0; c < wet.length; c++) {
+                wet[c] = STRAY + Math.max(0, Math.min(WET, wet[c] - DRY));
+                all += wet[c] / ONE * set("amount").base / 100;
+            }
+            return all;
+        }
+
+        private void run(Path a, float[] wet, float[] at, float keep, int max, List<Path> out, AlcGraphNodes.Gather tips) {
+            At p = new At();
+            long seed = seed(0);
+            float cell = CELL * run.ink.scale, age = age();
+            int i = 0;
+            for (int c = 0; c < wet.length; c++) {
+                if (!(wet[c] > 0)) {
+                    continue;
+                }
+                long id = AlcGraphParts.mix(a.id + salt, c);
+                while (i < a.n - 1 && a.u[i + 1] * a.len <= c * cell) {
+                    i++;
+                }
+                a.at(i, p);
+                float many = wet[c] / ONE * set("amount").at(p) / 100 * keep, luck = AlcGraphParts.chance(seed, id);
+                for (int q = 0; q + luck < many; q++) {
+                    if (out.size() >= max) {
+                        return;
+                    }
+                    long one = AlcGraphParts.mix(id, q);
+                    // somewhere in this piece; as far along as the line goes
+                    float s = Math.min(a.len, (c + AlcGraphParts.chance(seed + 1, one)) * cell);
+                    int j = i;
+                    while (j < a.n - 2 && a.u[j + 1] * a.len <= s) {
+                        j++;
+                    }
+                    int e = Math.min(j + 1, a.n - 1);
+                    float d = (a.u[e] - a.u[j]) * a.len, f = d > 0 ? Math.max(0, Math.min(1, (s - a.u[j] * a.len) / d)) : 0;
+                    float x = a.xs[j] + (a.xs[e] - a.xs[j]) * f, y = a.ys[j] + (a.ys[e] - a.ys[j]) * f;
+                    a.at(j, p);
+                    float secs = set("runs").at(p) * 1000;
+                    // it starts once there was paint enough for it
+                    float start = at[c] + (wet[c] > STRAY ? DRY : 0) + (q + luck) * ONE / Math.max(0.01f, keep * set("amount").at(p) / 100), end = start + secs;
+                    until = Math.max(until, end);
+                    float gone = secs > 0 ? Math.max(0, Math.min(1, (age - start) / secs)) : 1;
+                    gone = 1 - (1 - gone) * (1 - gone);   // quick at first, then it dries
+                    float far = AlcGraphParts.chance(seed + 2, one), len = set("length").at(p) * (0.3f + 0.7f * far) * gone;
+                    if (!(len > 0.5f)) {
+                        continue;
+                    }
+                    float[] xs = new float[BENDS], ys = new float[BENDS], thin = new float[BENDS];
+                    int[] ink = new int[BENDS];
+                    for (int b = 0; b < BENDS; b++) {
+                        float g = b / (BENDS - 1f);
+                        xs[b] = x;
+                        ys[b] = y + len * g;
+                        thin[b] = a.thin(j) * (0.55f + 0.45f * (1 - g) * (1 - g) + 0.25f * g * g * g);   // wide where it leaves the line, a little fuller at its end
+                        ink[b] = a.ink[j];
+                    }
+                    out.add(new Path(BENDS, xs, ys, thin, ink, one));
+                    p.x = x;
+                    p.y = y + len;
+                    p.angle = (float) (Math.PI / 2);
+                    p.id = one;
+                    tips.add(p, a.thin(j) * (0.6f + 0.4f * far));
+                }
+            }
         }
     }
 }
