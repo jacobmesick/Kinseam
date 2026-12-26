@@ -281,9 +281,9 @@ final class AlcGraphPaint {
         private float held = -1;
         private AlcGraphNodes.Gather g;
         private final At p = new At();
-        private float scale, keep, radius, soft, density;
+        private float scale, keep, radius, soft, density, part;
         private int kind;
-        private long wanted, seed;
+        private long wanted, seed, room;
 
         @Override
         void advance() {
@@ -315,11 +315,13 @@ final class AlcGraphPaint {
             scale = run.ink.scale;
             seed = seed(0);
             kind = set("pattern").index(run.mid);
+            part = AlcGraphPlay.part(set("detail"), run.mid);
             float[] waits = waits();
             long max = MAX_DROPS * run.longest;
             keep = 1;
-            for (int go = 0; go < 2; go++) {   // count, then throw as many as there is room for
-                g = go == 0 ? null : new AlcGraphNodes.Gather();
+            for (int go = 0; go < 2 && (go == 0 || keep < 1); go++) {   // too many: again, with as many as there is room for
+                g = new AlcGraphNodes.Gather();
+                room = max;
                 wanted = 0;
                 for (Path a : from) {
                     if (a.n > 0) {
@@ -424,10 +426,11 @@ final class AlcGraphPaint {
         /** a point anywhere round p */
         private void loose(long id) {
             wanted++;
-            if (g == null || keep < 1 && AlcGraphParts.chance(seed + 3, id) >= keep) {
+            if (keep < 1 && AlcGraphParts.chance(seed + 3, id) >= keep || part < 1 && AlcGraphParts.chance(seed + 5, id) >= part) {
                 return;
             }
-            put(id, 2 * Math.PI * AlcGraphParts.chance(seed + 1, id), radius * (float) Math.pow(AlcGraphParts.chance(seed + 2, id), 0.5 + soft));
+            float c = AlcGraphParts.chance(seed + 2, id);
+            put(id, 2 * Math.PI * AlcGraphParts.chance(seed + 1, id), radius * (float) Math.sqrt(c) * (1 - soft + soft * c));
         }
 
         /** so many seeds round p, from the middle out: all of them reach the edge */
@@ -455,19 +458,22 @@ final class AlcGraphPaint {
                     continue;
                 }
                 wanted++;
-                if (g != null && (keep >= 1 || AlcGraphParts.chance(seed + 3, c) < keep)) {
+                if (AlcGraphPlay.keeps(i, part) && (keep >= 1 || AlcGraphParts.chance(seed + 3, c) < keep)) {
                     put(c, way, r * radius);
                 }
             }
         }
 
         private void put(long id, double way, float r) {
-            float x = p.x, y = p.y, dx = (float) Math.cos(way), dy = (float) Math.sin(way);
+            if (g.n >= room) {
+                return;   // only counting from here on
+            }
+            float x = p.x, y = p.y, dx = AlcGraphPlay.cos(way), dy = AlcGraphPlay.sin(way);
             p.x = x + dx * r;
             p.y = y + dy * r;
             p.angle = (float) way;
             p.id = id;
-            g.add(p, 1);
+            g.add(p, part < 1 ? 1 / (float) Math.sqrt(part) : 1);
             p.x = x;
             p.y = y;
         }

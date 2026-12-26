@@ -281,7 +281,30 @@ public class PlayNodesCheck {
     // ---------------------------------------------------------------- overshoot
 
     static AlcGraphParts.Path[] thrownLines(String sets, String more, AlcGraphParts.Ink k) {
-        return run("node x overshoot 0 0\nnode r ribbon 0 0\nnode l layer 0 0\nwire pen.o -> x.a\nwire x.o -> r.a\nwire r.o -> l.a\nwire l.o -> out.1\n" + sets + more, k).op("x").paths;
+        AlcGraphParts.Path[] p = run("node x overshoot 0 0\nnode r ribbon 0 0\nnode l layer 0 0\nwire pen.o -> x.a\nwire x.o -> r.a\nwire r.o -> l.a\nwire l.o -> out.1\n" + sets + more, k).op("x").paths;
+        AlcGraphParts.Path[] all = new AlcGraphParts.Path[p.length];
+        for (int i = 0; i < p.length; i++) {
+            all[i] = whole(p[i], p[0], k);
+        }
+        return all;
+    }
+
+    /** a line with fewer points than the pen gave, at every one of the pen's points again (where they lie beside line 0) */
+    static AlcGraphParts.Path whole(AlcGraphParts.Path p, AlcGraphParts.Path line, AlcGraphParts.Ink k) {
+        if (p.kept == null) {
+            return p;
+        }
+        float[] x = new float[k.n], y = new float[k.n];
+        for (int j = 0; j < p.n; j++) {
+            int a = p.kept[Math.max(0, j - 1)], b = p.kept[j], h = Math.max(0, j - 1);
+            float wx = line.xs[j] - line.xs[h], wy = line.ys[j] - line.ys[h], l = wx * wx + wy * wy;
+            for (int i = a; i <= b; i++) {
+                float t = i == a || l <= 0 ? 0 : i == b ? 1 : Math.max(0, Math.min(1, ((k.xs[i] - line.xs[h]) * wx + (k.ys[i] - line.ys[h]) * wy) / l));
+                x[i] = p.xs[h] + (p.xs[j] - p.xs[h]) * t;
+                y[i] = p.ys[h] + (p.ys[j] - p.ys[h]) * t;
+            }
+        }
+        return new AlcGraphParts.Path(k.n, x, y, null, new int[k.n], p.id);
     }
 
     /** a round stroke, its points about 5 px apart, with a hand that shakes by so much */
@@ -303,7 +326,7 @@ public class PlayNodesCheck {
         p = thrownLines(s + "set x.copies = 8\n", "", level(90, 400));
         boolean on = p.length == 9, same = p.length == 9;
         for (int i = 0; on && i < 90; i++) {
-            same &= p[0].xs[i] == 50 + 400 * i / 89f && p[0].ys[i] == 200;
+            same &= near(p[0].xs[i], 50 + 400 * i / 89f, 0.01) && near(p[0].ys[i], 200, 0.01);
             on &= near(p[8].ys[i], 200, 0.01) && near(p[8].xs[i] - p[0].xs[i], 30, 0.5) && near(p[4].xs[i] - p[0].xs[i], 15, 0.5);
         }
         need(same, "eight copies are nine lines, the one you drew first: " + p.length);
@@ -1066,7 +1089,94 @@ public class PlayNodesCheck {
         need(l.length <= AlcGraphPaint.MAX_DRIPS * r.longest && l.length > 0.6 * AlcGraphPaint.MAX_DRIPS * r.longest && near(late, l.length / 2.0, l.length * 0.12) && r.op("x").trimmed > 0, "a wall of drips stops at the limit, evenly: " + l.length + ", " + late);
     }
 
+    // ---------------------------------------------------------------- more with less
+
+    static double inked(AlcGraphRun r) {
+        double sum = 0;
+        java.awt.geom.Area a = new java.awt.geom.Area();
+        for (int i = 0; i < r.op("m").marks.count(); i++) {
+            GeneralPath p = new GeneralPath(GeneralPath.WIND_NON_ZERO);
+            r.op("m").marks.draw(i, p);
+            Rectangle2D b = p.getBounds2D();
+            java.awt.geom.PathIterator it = p.getPathIterator(null, 0.05);
+            double x = 0, y = 0, sx = 0, sy = 0, s = 0;
+            for (double[] c = new double[6]; !it.isDone(); it.next()) {
+                if (it.currentSegment(c) == java.awt.geom.PathIterator.SEG_MOVETO) {
+                    sx = c[0];
+                    sy = c[1];
+                } else {
+                    c = it.currentSegment(c) == java.awt.geom.PathIterator.SEG_CLOSE ? new double[]{sx, sy, 0, 0, 0, 0} : c;
+                    s += x * c[1] - y * c[0];
+                }
+                x = c[0];
+                y = c[1];
+            }
+            sum += Math.abs(s) / 2;
+        }
+        return sum;
+    }
+
+    static void detail() {
+        String[][] all = {{"rays", "node m rays 0 0\nset m.spacing = 6\nwire pen.o -> m.a\n"},
+            {"weave", "node o overshoot 0 0\nset o.copies = 1\nset o.throw = 200\nset o.sideways = 60\nnode m weave 0 0\nset m.spacing = 6\nwire pen.o -> o.a\nwire o.o -> m.a\n"},
+            {"weave, near", "node m weave 0 0\nset m.join = near\nset m.spacing = 6\nwire pen.o -> m.a\n"},
+            {"overshoot", "node x overshoot 0 0\nset x.copies = 16\nset x.throw = 200\nnode m ribbon 0 0\nset m.width = 2\nwire pen.o -> x.a\nwire x.o -> m.a\n"},
+            {"spray", "node x spray 0 0\nset x.density = 200\nnode m dots 0 0\nset m.size = 5\nwire pen.o -> x.a\nwire x.o -> m.a\n"},
+            {"sunflower", "node x spray 0 0\nset x.density = 200\nset x.pattern = sunflower\nnode m dots 0 0\nset m.size = 5\nwire pen.o -> x.a\nwire x.o -> m.a\n"}};
+        for (String[] c : all) {
+            String at = c[1].contains("node x") ? "x" : "m", rest = c[1] + "node l layer 0 0\nwire m.o -> l.a\nwire l.o -> out.1\n";
+            AlcGraphRun[] r = new AlcGraphRun[3];
+            for (int i = 0; i < 3; i++) {
+                r[i] = GraphRunCheck.run(rest + (i == 0 ? "" : "set " + at + ".detail = " + (i == 1 ? 100 : 50) + "\n"), GraphRunCheck.ink(200, 7), new AlcGraphPins());
+                GraphRunCheck.frame(r[i], new GraphRunCheck.Fake(), 100);
+                need(r[i].op(at).failed == null && r[i].op("m").failed == null, c[0] + " works " + r[i].op(at).failed);
+            }
+            int full = r[1].op("m").marks.count(), half = r[2].op("m").marks.count();
+            need(r[0].op("m").marks.count() == full && near(inked(r[0]), inked(r[1]), 0.01), c[0] + ": Detail 100 is all of it: " + full);
+            need(near(half, full / 2.0, Math.max(1.6, full * 0.06)), c[0] + ": Detail 50 is half as many: " + half + " of " + full);
+            need(near(inked(r[2]) / inked(r[1]), 1, 0.15), c[0] + ": ...with as much ink: " + inked(r[2]) / inked(r[1]));
+        }
+        // turning it never moves one
+        AlcGraphRun few = marks("rays", "set x.detail = 30\nset x.spacing = 8\n", "", level(90, 400));
+        int n = few.op("x").marks.count();
+        boolean even = n > 10;
+        for (int i = 0; i < n; i++) {
+            double x = box(few, i).getCenterX(), step = (x - 50) / 8;
+            even &= near(step, Math.round(step), 0.01) && (i == 0 || x - box(few, i - 1).getCenterX() < 8 * 5);
+        }
+        need(even, "what is left of the rays stands where it stood, evenly: " + n);
+    }
+
+    /** copies need fewer points than a pen gives, and look the same */
+    static void fewer() {
+        AlcGraphParts.Ink k = GraphRunCheck.ink(400, 7);
+        AlcGraphRun r = run("node x overshoot 0 0\nset x.throw = 200\nset x.copies = 8\nnode b ribbon 0 0\nnode l layer 0 0\nwire pen.o -> x.a\nwire x.o -> b.a\nwire b.o -> l.a\nwire l.o -> out.1\n", k);
+        AlcGraphParts.Path[] p = r.op("x").paths;
+        need(p.length == 9 && p[8].n < 160 && p[0].n == p[8].n, "a third of the points or fewer: " + p[8].n + " of 400");
+        double most = 0;
+        for (int i = 0; i < 400; i++) {
+            double d = 1e9;
+            for (int j = 1; j < p[0].n; j++) {
+                d = Math.min(d, java.awt.geom.Line2D.ptSegDist(p[0].xs[j - 1], p[0].ys[j - 1], p[0].xs[j], p[0].ys[j], k.xs[i], k.ys[i]));
+            }
+            most = Math.max(most, d);
+        }
+        need(most < 0.5, "...and never half a pixel off: " + most);
+        // sewn to the line it came from, still place to place
+        r = run("node o overshoot 0 0\nset o.throw = 200\nset o.copies = 1\nnode x weave 0 0\nset x.spacing = 10\nnode l layer 0 0\nwire pen.o -> o.a\nwire pen.o -> x.a\nwire o.o -> x.b\nwire x.o -> l.a\nwire l.o -> out.1\n", k);
+        AlcGraphRun s = run("node o overshoot 0 0\nset o.throw = 200\nset o.copies = 1\nnode x weave 0 0\nset x.spacing = 10\nnode l layer 0 0\nwire pen.o -> o.a\nwire o.o -> x.a\nwire x.o -> l.a\nwire l.o -> out.1\n", k);
+        double off = 0;
+        int n = Math.min(r.op("x").marks.count(), s.op("x").marks.count());
+        for (int i = 0; i < n; i++) {
+            Rectangle2D b1 = box(r, i), b2 = box(s, i);
+            off = Math.max(off, Math.abs(b1.getCenterX() - b2.getCenterX()) + Math.abs(b1.getCenterY() - b2.getCenterY()));
+        }
+        need(n > 40 && Math.abs(r.op("x").marks.count() - s.op("x").marks.count()) < 2 && off < 3, "sewn from the line or from its copies, the same threads: " + n + ", " + off);
+    }
+
     public static void main(String[] args) {
+        detail();
+        fewer();
         orbits();
         drips();
         nib();

@@ -60,7 +60,16 @@ public class GraphStrokeCheck {
         void pen(int k, float pressure) {
             float t = k / 40f;
             AlcTime.setVirtual(now += 16);
+            unpaced();   // a busy machine must not decide which points are drawn as they come
             box.pen(k == 0 ? MouseEvent.MOUSE_PRESSED : MouseEvent.MOUSE_DRAGGED, 96 + 448 * t, 200 - 100 * (float) Math.sin(t * Math.PI * 2), pressure);
+        }
+
+        private void unpaced() {
+            try {
+                ListShapesCheck.unpaced(box.module);
+            } catch (Exception ex) {
+                throw new IllegalStateException(ex);
+            }
         }
 
         void lift() {

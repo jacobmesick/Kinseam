@@ -59,9 +59,16 @@ final class AlcGraphPlay {
         private final AlcGraphNodes.Op op;
         private final AlcGraphNodes.Val spacing;
         private final int max;
+        /** how many of them to keep (null: all) */
+        private final AlcGraphNodes.Val detail;
         private AlcGraphNodes.Gather g;
 
         Steps(AlcGraphNodes.Op op, Path[] from, AlcGraphNodes.Val spacing, int max) {
+            this(op, from, spacing, max, null);
+        }
+
+        Steps(AlcGraphNodes.Op op, Path[] from, AlcGraphNodes.Val spacing, int max, AlcGraphNodes.Val detail) {
+            this.detail = detail;
             this.op = op;
             this.spacing = spacing;
             this.max = max;
@@ -106,7 +113,7 @@ final class AlcGraphPlay {
             At p = new At();
             float[] q0 = new float[2], q1 = new float[2];
             float way = WAY * op.run.ink.scale;
-            int i = 0, k = 0, i0 = 0, i1 = 0;
+            int i = 0, k = 0, i0 = 0, i1 = 0, c = 0;
             for (float s = 0; s <= a.len + 0.001f; k++) {
                 float f = a.len > 0 ? Math.min(1, s / a.len) : 0;
                 while (i < a.n - 2 && a.u[i + 1] <= f) {
@@ -124,7 +131,9 @@ final class AlcGraphPlay {
                 p.ink = a.ink[t < 0.5f ? i : j];
                 p.k = p.m = k;
                 p.id = AlcGraphParts.mix(a.id + op.salt, k);
-                if (g.n < max) {
+                boolean on = detail == null || keeps(k, part(detail, p));
+                c += on ? 1 : 0;
+                if (on && g.n < max) {
                     if (g.n == line.length) {
                         line = Arrays.copyOf(line, g.n * 2);
                         index = Arrays.copyOf(index, g.n * 2);
@@ -135,18 +144,48 @@ final class AlcGraphPlay {
                 }
                 s += Math.max(0.5f, spacing.at(p)) * open;
             }
-            return k;
+            return c;
         }
     }
 
     // ---------------------------------------------------------------- rays
+
+    /** Detail at a place, 0..1 */
+    static float part(AlcGraphNodes.Val detail, At p) {
+        return Math.max(0.05f, Math.min(1, detail.at(p) / 100));
+    }
+
+    /** does number k of a row stay at this Detail? Halves first, then quarters: evenly, and none ever moves */
+    static boolean keeps(int k, float part) {
+        return part >= 1 || (Integer.reverse(k) >>> 1) / (float) (1 << 30) / 2 < part;
+    }
+
+    private static final int TURN = 4096;
+    private static final float[] SIN = new float[TURN + 1];
+
+    static {
+        for (int i = 0; i <= TURN; i++) {
+            SIN[i] = (float) Math.sin(2 * Math.PI * i / TURN);
+        }
+    }
+
+    /** a quick sine, good to a millionth */
+    static float sin(double a) {
+        double t = a * (TURN / (2 * Math.PI)), f = Math.floor(t);
+        int i = (int) ((long) f & TURN - 1);
+        return SIN[i] + (SIN[i + 1] - SIN[i]) * (float) (t - f);
+    }
+
+    static float cos(double a) {
+        return sin(a + Math.PI / 2);
+    }
 
     /** A straight stroke at every step of a line */
     static final class Rays extends AlcGraphNodes.Op {
 
         @Override
         void make() {
-            Points at = new Steps(this, flowed(), set("spacing"), (int) (AlcGraphRun.MAX_MARKS * run.longest)).points;
+            Points at = new Steps(this, flowed(), set("spacing"), (int) (AlcGraphRun.MAX_MARKS * run.longest), set("detail")).points;
             float[] dx = new float[at.n], dy = new float[at.n], half = new float[at.n];
             At p = new At();
             for (int i = 0; i < at.n; i++) {
@@ -154,7 +193,7 @@ final class AlcGraphPlay {
                 float a = way(set("way").choice(p), p.angle), l = set("length").at(p) / 2 * at.thin(i);
                 dx[i] = (float) Math.cos(a) * l;
                 dy[i] = (float) Math.sin(a) * l;
-                half[i] = set("width").at(p) / 2;
+                half[i] = set("width").at(p) / 2 / part(set("detail"), p);
             }
             marks = new Bars(at, dx, dy, half);
         }
@@ -220,33 +259,55 @@ final class AlcGraphPlay {
 
         @Override
         void fill(Path[] from) {
+            int want = Math.round(set("copies").at(run.mid));
+            float part = part(set("detail"), run.mid);
+            float[][] dxs = new float[from.length][], dys = new float[from.length][];
             long points = 0;
-            for (Path a : from) {
-                points += a.n;
+            for (int l = 0; l < from.length; l++) {
+                if (from[l].n > 0 && want > 0) {
+                    float[] dx = new float[from[l].n], dy = new float[from[l].n];
+                    fling(from[l], dx, dy);
+                    int[] at = fewer(from[l], dx, dy);
+                    from[l] = pick(from[l], at);
+                    dxs[l] = pick(dx, at);
+                    dys[l] = pick(dy, at);
+                }
+                points += from[l].n;
             }
             if (points < 1) {
                 return;
             }
-            int want = Math.round(set("copies").at(run.mid));
             // every line gets as many: no line is left without
             int c = (int) Math.max(0, Math.min(want, Math.min(AlcGraphRun.MAX_PATHS / from.length, AlcGraphRun.MAX_POINTS * run.longest / points) - 1));
-            for (Path a : from) {
+            for (int l = 0; l < from.length; l++) {
+                Path a = from[l];
                 if (!add(a)) {
                     return;
                 }
                 if (a.n < 1 || c < 1) {
                     continue;
                 }
-                float[] dx = new float[a.n], dy = new float[a.n];
-                fling(a, dx, dy);
+                float[] dx = dxs[l], dy = dys[l], thin = a.thin;
+                if (part < 1) {   // fewer copies, each wider
+                    thin = new float[a.n];
+                    for (int i = 0; i < a.n; i++) {
+                        thin[i] = a.thin(i) / part;
+                    }
+                }
                 for (int k = 1; k <= c; k++) {
+                    if (!keeps(c - k, part)) {
+                        continue;
+                    }
                     float f = k / (float) c;
                     float[] x = new float[a.n], y = new float[a.n];
                     for (int i = 0; i < a.n; i++) {
                         x[i] = a.xs[i] + dx[i] * f;
                         y[i] = a.ys[i] + dy[i] * f;
                     }
-                    if (!add(new Path(a.n, x, y, a.thin, a.ink, AlcGraphParts.mix(a.id + salt, k)))) {
+                    Path q = new Path(a.n, x, y, thin, a.ink, AlcGraphParts.mix(a.id + salt, k));
+                    q.kept = a.kept;
+                    q.whole = a.whole;
+                    if (!add(q)) {
                         return;
                     }
                 }
@@ -254,6 +315,66 @@ final class AlcGraphPlay {
             if (c < want) {
                 trimmed = c + 1;
             }
+        }
+
+        /** no copy is further from what it was than this, and no two points further apart, px */
+        private static final float OFF = 0.3f, APART = 12;
+        private static final int AHEAD = 24;
+
+        /**
+         * The points worth keeping: a pen gives far more than a curve needs. The copies lie between the line and the
+         * furthest one, so what is close enough for those two is for all of them.
+         */
+        private int[] fewer(Path a, float[] dx, float[] dy) {
+            int[] at = new int[a.n];
+            int c = 1;
+            float off = OFF * run.ink.scale, apart = APART * run.ink.scale;
+            for (int i = 0; i < a.n - 1;) {
+                int j = i + 1;
+                while (j + 1 < a.n && j + 1 - i <= AHEAD && straight(a, dx, dy, i, j + 1, 0, off, apart) && straight(a, dx, dy, i, j + 1, 1, off, apart)) {
+                    j++;
+                }
+                at[c++] = i = j;
+            }
+            return Arrays.copyOf(at, Math.min(c, a.n));
+        }
+
+        /** is the line, flung out by f of the way, straight enough from point i to point j? */
+        private static boolean straight(Path a, float[] dx, float[] dy, int i, int j, float f, float off, float apart) {
+            float x = a.xs[i] + dx[i] * f, y = a.ys[i] + dy[i] * f, wx = a.xs[j] + dx[j] * f - x, wy = a.ys[j] + dy[j] * f - y, l = wx * wx + wy * wy;
+            if (l > apart * apart) {
+                return false;
+            }
+            for (int k = i + 1; k < j; k++) {
+                float vx = a.xs[k] + dx[k] * f - x, vy = a.ys[k] + dy[k] * f - y, t = l > 0 ? Math.max(0, Math.min(1, (vx * wx + vy * wy) / l)) : 0;
+                float ex = vx - wx * t, ey = vy - wy * t;
+                if (ex * ex + ey * ey > off * off) {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        private static float[] pick(float[] v, int[] at) {
+            float[] q = new float[at.length];
+            for (int i = 0; i < q.length; i++) {
+                q[i] = v[at[i]];
+            }
+            return q;
+        }
+
+        private static Path pick(Path a, int[] at) {
+            if (at.length == a.n) {
+                return a;
+            }
+            int[] ink = new int[at.length];
+            for (int i = 0; i < ink.length; i++) {
+                ink[i] = a.ink[at[i]];
+            }
+            Path q = new Path(at.length, pick(a.xs, at), pick(a.ys, at), a.thin == null ? null : pick(a.thin, at), ink, a.id);
+            q.kept = at;
+            q.whole = a.n;
+            return q;
         }
 
         /** how far each point of a line flies */
@@ -337,7 +458,7 @@ final class AlcGraphPlay {
                 boolean times = "times".equals(join);
                 float[] q = new float[2];
                 At p = new At();
-                Steps at = new Steps(this, from, set("spacing"), max);
+                Steps at = new Steps(this, from, set("spacing"), max, set("detail"));
                 for (int i = 0; i < at.points.n; i++) {
                     Path f = from[at.line[i]], to = next ? a[at.line[i] + 1] : self ? f : b[at.line[i] % b.length];
                     at.points.at(i, p);
@@ -345,7 +466,8 @@ final class AlcGraphPlay {
                         float u = p.u * set("times").at(p);
                         on(to, (u - (float) Math.floor(u)) * (to.n - 1), true, q);
                     } else if (to != f) {   // copies of one line: point to point, however they were bent
-                        on(to, to.n == f.n ? at.index[i] : p.u * (to.n - 1), to.n != f.n, q);
+                        float same = same(f, to, at.index[i]);
+                        on(to, same >= 0 ? same : p.u * (to.n - 1), same < 0, q);
                     } else if (p.u <= 0.5f) {
                         on(to, (p.u + 0.5f) * (to.n - 1), true, q);   // alone: half the line further on
                     } else {
@@ -357,13 +479,29 @@ final class AlcGraphPlay {
             finish();
         }
 
+        /** where a place on one line is on another made from it, or beside it (-1: they have nothing to do with each other) */
+        private static float same(Path f, Path to, float i) {
+            if (f.kept != null && to.kept == null && to.n == f.whole) {
+                int k = Math.max(0, Math.min(f.n - 2, (int) i)), j = Math.min(f.n - 1, k + 1);
+                return f.kept[k] + (f.kept[j] - f.kept[k]) * (i - k);
+            }
+            if (to.kept != null && f.kept == null && f.n == to.whole) {
+                int k = Arrays.binarySearch(to.kept, (int) i);
+                k = Math.max(0, Math.min(to.n - 2, k < 0 ? -k - 2 : k));
+                int j = Math.min(to.n - 1, k + 1), d = to.kept[j] - to.kept[k];
+                return d > 0 ? k + Math.min(1, (i - to.kept[k]) / d) : k;
+            }
+            return to.n == f.n ? i : -1;
+        }
+
         /** the lines in b that aren't in a already: Rows and Mirror copies hand on the line itself too */
         private static Path[] others(Path[] a, Path[] b) {
             List<Path> l = new ArrayList<Path>();
             for (Path q : b) {
                 boolean there = false;
                 for (int i = 0; i < a.length && !there; i++) {
-                    there = a[i].n == q.n && Arrays.equals(a[i].xs, q.xs) && Arrays.equals(a[i].ys, q.ys);
+                    there = a[i].n == q.n ? Arrays.equals(a[i].xs, q.xs) && Arrays.equals(a[i].ys, q.ys)
+                            : a[i].id == q.id && (q.kept != null && q.whole == a[i].n || a[i].kept != null && a[i].whole == q.n);   // Overshoot hands it on with fewer points
                 }
                 if (!there) {
                     l.add(q);
@@ -459,7 +597,7 @@ final class AlcGraphPlay {
                     head[0] = i;
                 }
             }
-            float keep = c > max ? max / (float) c : 1;   // too many: by chance, so they thin out all over
+            float keep = Math.min(part(set("detail"), run.mid), c > max ? max / (float) c : 1);   // too many: by chance, so they thin out all over
             trimmed = c > max ? max : trimmed;
             for (int i = 0; i < c && start.n < max; i++) {
                 if (keep == 1 || rank[i] < keep) {
@@ -470,7 +608,7 @@ final class AlcGraphPlay {
         }
 
         /** places looked at for near, and how many neighbours each */
-        private static final int PLACES = 6000, CROWD = 120;
+        private static final int PLACES = 6000, CROWD = 70;
 
         private static long cell(int x, int y) {
             return (long) x << 32 | y & 0xffffffffL;
@@ -482,7 +620,7 @@ final class AlcGraphPlay {
             At q = new At();
             for (int i = 0; i < p.n; i++) {
                 p.at(i, q);
-                half[i] = set("width").at(q) / 2 * p.thin(i);
+                half[i] = set("width").at(q) / 2 * p.thin(i) / part(set("detail"), "near".equals(set("join").choice(run.mid)) ? run.mid : q);
                 bow[i] = set("bow").at(q) / 100;
             }
             marks = new Threads(p, tx, ty, half, bow);
@@ -683,10 +821,12 @@ final class AlcGraphPlay {
         void fill(Path[] from) {
             long max = AlcGraphRun.MAX_POINTS * run.longest;
             float open = 1;
+            int last = 0;
             for (int go = 0;; go++) {   // too many: rounder steps, all the same way
                 long all = 0;
                 for (Path a : from) {
-                    all += a.n < 1 ? 0 : ride(a, open, null);
+                    last = a.n < 1 ? 0 : ride(a, open, null);
+                    all += last;
                 }
                 if (all <= max || go == 6) {
                     break;
@@ -696,7 +836,7 @@ final class AlcGraphPlay {
             }
             for (Path a : from) {
                 if (a.n > 0) {
-                    n = ride(a, open, null);
+                    n = from.length == 1 ? last : ride(a, open, null);
                     x = new float[n];
                     y = new float[n];
                     ink = new int[n];
@@ -735,8 +875,8 @@ final class AlcGraphPlay {
                 float from = a.u[i] * a.len, d = a.u[j] * a.len - from, f = d > 0 ? Math.max(0, Math.min(1, (s - from) / d)) : 0;
                 float r = r0 + (r1 - r0) * f, turn = Math.max(1, t0 + (t1 - t0) * f), m = m0 + (m1 - m0) * f;
                 if (to != null) {
-                    to[c] = q[0] + r * (float) (Math.cos(way) + m * Math.cos(way * gear));
-                    y[c] = q[1] + r * (float) (Math.sin(way) - m * Math.sin(way * gear));
+                    to[c] = q[0] + r * (cos(way) + m * cos(way * gear));
+                    y[c] = q[1] + r * (sin(way) - m * sin(way * gear));
                     ink[c] = a.ink[f < 0.5f ? i : j];
                     thin[c] = a.thin(f < 0.5f ? i : j);
                 }

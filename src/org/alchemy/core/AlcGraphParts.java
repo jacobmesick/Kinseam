@@ -145,6 +145,9 @@ public final class AlcGraphParts {
         boolean comet;
         /** the outline of a tapped area: the area itself, which may have holes */
         java.awt.geom.Area area;
+        /** which points of the line it was made from it kept, and how many that had (null: all) */
+        int[] kept;
+        int whole;
         /** ...and the line before this node, with how far this one pushed it: the next one adds its own to that */
         Path base;
         float[] off;
