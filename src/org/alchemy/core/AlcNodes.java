@@ -229,6 +229,12 @@ public final class AlcNodes {
         return SOURCES.get(type);
     }
 
+    /** Does a node read the pen: decided as you draw? */
+    static boolean isPenSignal(String type) {
+        Type t = get(type);
+        return t != null && "Pen".equals(t.sub);
+    }
+
     static String sourceId(String source) {
         return "src-" + source.toLowerCase(Locale.ROOT).replace(' ', '-');
     }
@@ -292,6 +298,9 @@ public final class AlcNodes {
             return !"fade".equals(k) || !"off".equals(g.choice(n, "swap"));
         } else if ("ramp".equals(n.type)) {
             boolean own = "own".equals(g.choice(n, "from"));
+            if (k.startsWith("slide")) {
+                return one(g.choice(n, "by"), "along across inward") && !"off".equals(g.choice(n, "pingpong")) && ("slide".equals(k) || !"off".equals(g.choice(n, "slide")));
+            }
             return one(k, "swap fade") ? !"rainbow".equals(g.choice(n, "from")) && ("swap".equals(k) || !"off".equals(g.choice(n, "swap"))) : "place".equals(k) ? "by place".equals(g.choice(n, "by")) : one(k, "hold pingpong") ? one(g.choice(n, "by"), "along across inward") : one(k, "from by")
                     || own && ("colours".equals(k) || k.charAt(0) == 'c' && k.charAt(1) - '0' <= g.num(n, "colours"));
         } else if ("repeat".equals(n.type)) {
@@ -441,6 +450,25 @@ public final class AlcNodes {
             }
             SOURCES.put(t.id, s);
         }
+        add(new Type("pencurve", "Pressure curve", sig, "Pen", "Pressure, fitted to your hand. It hears the whole range of the pen, light touches too. A mouse counts as full"))
+                .out("o", "Value", Kind.SIGNAL).set(list("feel", "Feel", "Soft: a light touch goes far. Normal: half a press is half. Firm: it takes a real press", "normal", "soft", "normal", "firm").fixed(),
+                        n("full", "Full at", 20, 100, 100, "How hard a press counts as all of it, in percent of what the pen can feel").whole().fixed());
+        add(new Type("penattack", "Press attack", sig, "Pen", "How suddenly you press, like hitting a drum pad: a stab is full, a soft landing hardly anything. A mouse lands hard"))
+                .out("o", "Value", Kind.SIGNAL).set(list("where", "Counts for", "Each press: around the spot where you pressed. The whole stroke: how the pen landed sets all of it", "each press", "each press", "the whole stroke").fixed(),
+                        n("full", "Full at", 10, 100, 50, "How much sudden pressure counts as all of it, in percent. Lower: it takes less").whole().fixed(),
+                        n("ms", "Fall time", 20, 4000, 300, "How long it takes to fall away along the stroke, in milliseconds").whole().fixed());
+        add(new Type("dwell", "Dwell", sig, "Pen", "How long the pen rests in one place, like ink that spreads while you wait. It grows as you hold still, and stays"))
+                .out("o", "Value", Kind.SIGNAL).set(n("full", "Full after", 100, 8000, 1000, "How long a rest counts as all of it, in milliseconds").whole().fixed(),
+                        n("spread", "Spread", 1, 300, 24, "How far it reaches along the line, either side of the place, in pixels").whole().fixed());
+        String toward = "The way that counts as full, like a compass, in degrees: 0 up, 90 right, 180 down, 270 left",
+                within = "How far off that way it still counts, in degrees. 180: it fades all the way round to the opposite. Less: only near it",
+                counts = "One way: the opposite way is the least. Both ways: the opposite counts the same, like a flat nib";
+        add(new Type("strokedirection", "Stroke direction", sig, "Pen", "Which way the line is heading: thick downstrokes and thin upstrokes. Works with a mouse too"))
+                .out("o", "Value", Kind.SIGNAL).set(n("toward", "Toward", 0, 360, 180, toward).whole(), n("within", "Within", 10, 180, 180, within).whole(),
+                        list("counts", "Counts", counts, "one way", "one way", "both ways").fixed());
+        add(new Type("leandirection", "Lean direction", sig, "Pen", "Which way the pen leans, on tablets that report tilt. A mouse, or a pen standing straight up, gives the middle"))
+                .out("o", "Value", Kind.SIGNAL).set(n("toward", "Toward", 0, 360, 90, toward).whole(), n("within", "Within", 10, 180, 180, within).whole(),
+                        list("counts", "Counts", counts, "one way", "one way", "both ways").fixed());
         add(new Type("curve", "Curve", sig, "Change a signal", "Reshapes a signal and sets the range it covers. One Curve can feed as many settings as you like"))
                 .in("a", "Signal", Kind.SIGNAL).out("o", "Value", Kind.SIGNAL)
                 .set(list("shape", "Shape", "How it gets from the lowest to the highest", "straight", AlcRecipe.SHAPES),
@@ -569,6 +597,10 @@ public final class AlcNodes {
                 .set(list("from", "From", "My two: Primary and Secondary. Own: the colours here. Strip: Kinseam's palette strip. Rainbow: starting somewhere else each stroke", "own", AlcGraphRamp.FROM),
                         list("by", "Colours run", "Along or across the marks, inward from the edge, by chance, one after another, or where Place says", "along", AlcGraphRamp.BY),
                         list("pingpong", "Ping pong", "The colours run there and back: first, last, first again, as many times as you say. More Steps make it smoother", "off", AlcRecipe.PONGS).late(),
+                        list("slide", "Slide", "The ping pong travels along the marks, on finished strokes too: steadily with time, a step on every beat, or pushed by the bass or the kick", "off", AlcLab.SLIDES).fixed().late(),
+                        list("slideway", "Slide way", "One way: like light running along the line. Back and forth: it turns round after each there-and-back", "one way", AlcLab.SLIDE_WAYS).fixed().late(),
+                        list("slidesync", "Slide sync", "In step: every stroke that slides this way at this speed shows the same place at the same time. Each its own: it starts when you draw it", "each its own", AlcLab.SLIDE_SYNCS).fixed().late(),
+                        n("slidespeed", "Slide speed", -200, 200, 25, "How much of one there-and-back it travels, in percent, each second or on each beat (a full Bass or Kick pushes it four times as far). Below 0 it runs towards the start. It never does more than two a second").late(),
                         list("swap", "Swap on", "The colours run from the other end, and back, on every beat, bar, kick or snare, on finished strokes too", "off", AlcLab.SWAPS).fixed().late(),
                         n("fade", "Swap fade", 0, 1000, 0, "How long the colours take to fade into each other when they swap, in milliseconds. 0: at once, which a roll of kicks or snares can turn into a strobe").whole().late(),
                         n("place", "Place", 0, 100, 50, "Where in the colours each mark sits: 0 the first, 100 the last. Plug a signal in"),

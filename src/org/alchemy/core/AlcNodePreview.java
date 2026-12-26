@@ -42,7 +42,7 @@ class AlcNodePreview {
     private final float[] past = new float[PAST];
     private int pasts;
     private boolean moved;
-    private long ticked;
+    private double ticked;
     private BufferedImage image;
     private String words = "";
     // what the picture was drawn from
@@ -102,9 +102,13 @@ class AlcNodePreview {
             same = past[i] == v;
         }
         moved |= !same;
-        // ticks are fewer while drawing is slow: each stands for the time it took
-        int steps = pasts == 0 ? 1 : (int) Math.max(1, Math.min(PAST, Math.round((now - ticked) / STEP_MS)));
-        ticked = now;
+        // ticks don't come evenly: each stands for the time it took, and what is over goes to the next
+        double due = pasts == 0 ? 1 : (now - ticked) / STEP_MS;
+        int steps = (int) Math.max(0, Math.min(PAST, Math.round(due)));
+        ticked = due < 0 || due > PAST ? now : ticked + (pasts == 0 ? now - ticked : steps * STEP_MS);
+        if (steps == 0) {   // too soon for another: a hit isn't lost
+            past[pasts - 1] = Math.max(past[pasts - 1], v);
+        }
         for (int i = 0; i < steps; i++) {
             if (pasts == PAST) {
                 System.arraycopy(past, 1, past, 0, PAST - 1);

@@ -42,11 +42,12 @@ in order; after that, jump to whatever you need.
 
 Step-by-step pictures, updating and uninstalling are in [INSTALL.md](../INSTALL.md).
 
-The first time Kinseam opens, **Check My Setup** looks at the five things a show needs and marks
+The first time Kinseam opens, **Check My Setup** looks at the six things a show needs and marks
 each one passed (a tick), worth a look (a triangle) or needing a fix (a cross), with what to do:
 
 - **Music**: clap or play something and watch its meter; the row turns to a tick once it hears you.
 - **MIDI**: names your controller (you can draw without one).
+- **Pen**: with a tablet, draw a line on the canvas, light then hard: it shows how hard the pen pressed.
 - **Picture out**: Spout (Windows), Syphon (Mac) or NDI, ready to send to OBS or Resolume.
 - **Graphics card**: drawing on the card, or on the processor (which works, but slower).
 - **Replay buffer**: room on the disk, and ffmpeg to save the clips.
@@ -158,7 +159,8 @@ A few things to try straight away:
   - *Ellipse*: drag a box from corner to corner. Hold **Shift** for a circle.
   - *Arc*: drag from one end to the other, then move the pen to bend it and click.
 - With a pen tablet, press harder for thicker lines (Windows; pen tablets aren't supported on
-  the Mac yet).
+  the Mac yet). If every line comes out at full width, look at the **Pen** row of **Help > Check My
+  Setup...** while you draw: it says whether Kinseam feels the pressure.
 - **Draw > Steady Hand** steadies the pen before any brush sees it: *Off*, *Light* (the
   start: takes out tablet jitter, you won't feel it otherwise), *Medium* (steadies a shaky hand)
   or *Strong* (smooth, calm lines). It adapts to speed: moving slowly it smooths a lot, moving
@@ -800,7 +802,9 @@ If one has the same name as a brush that comes with Kinseam, the built-in brush 
   Scenes. Send the file to a friend and it shows up in their brush list. Saving a built-in keeps
   your version; **Delete** brings the original back.
 - **Update picture** draws the brush's picture in the brush list again, and one for each of its
-  variations, from the brush as saved. A new brush gets its picture the first time you save it;
+  variations, from the brush as saved, in your colours and palette strip as they are now: choose the
+  colours you want it to have first. (A colour too dark to see there is drawn light, and what the
+  music does doesn't show in a still picture.) A new brush gets its picture the first time you save it;
   after that, saving leaves the picture alone, so quick tweaks in a show never stop to draw one.
   Update the pictures when you have a moment. They are kept in **Brushes/Pictures** (the
   built-in brushes' are drawn once, the first time Kinseam opens, in **Brushes/Pictures/Built-in**).
@@ -919,6 +923,24 @@ Working with them:
 - The **test stroke** on the right shows the brush with the music that is playing. Draw on it to try
   your own line. The nodes that cost the most say so underneath.
 
+**What the pen can do.** Under **Signals > Pen**, besides Pressure, Speed, Tilt and Along:
+
+- **Pressure curve** is pressure fitted to your hand. **Feel** *soft* lets a light touch go far, *firm* wants a real
+  press. **Full at** is how hard a press counts as all of it. It hears light touches that plain Pressure doesn't.
+- **Press attack** is how suddenly you press, like hitting a drum pad: a stab is full, a soft landing hardly
+  anything. It counts around the spot where you pressed, or, with **Counts for** *the whole stroke*, the way the
+  pen landed sets all of it. Lower **Full at** if you have to hit too hard.
+- **Dwell** is how long the pen rests in one place. It grows while you hold still and stays afterwards. **Full
+  after** is how long a rest it takes, **Spread** how far along the line it reaches.
+- **Stroke direction** is which way the line is heading. As it comes, down is full and up is nothing: thick
+  downstrokes, thin upstrokes. **Toward** picks another way (0 up, 90 right, 180 down, 270 left), **Within** how far
+  off it still counts, and **Counts** *both ways* makes a flat nib.
+- **Lean direction** is the same for the way the pen leans, on tablets that report tilt.
+
+With a mouse, Stroke direction and Dwell work as they do with a pen. Pressure curve counts as full, every stroke
+lands hard, and Lean direction gives the middle. A setting wired to one of these goes down to nothing when the
+signal does: put a **Curve** in between to keep some, for example from 0.3 to 1.
+
 **Several nodes at once.** Select a group of nodes and they move, copy and go together.
 
 ![Night Vine with a box drawn around part of it: the nodes it touches light up](manual/node-select.png)
@@ -948,8 +970,8 @@ Working with them:
 - **Right-click > Show on the front** picks which settings show on the folded box. With the group open you
   can also right-click a setting and tick it.
 - **Right-click > Save group** puts it in the browser under **My groups**. Drag it from there into any
-  brush. Each one is a **copy**: change one and no other brush changes. **Save group again** replaces the
-  one in My groups.
+  brush. Each one is a **copy**: change one and no other brush changes. If My groups already has
+  another one of that name, you choose: **Replace** it, or **Keep both**, and this one gets a number.
 - **Ctrl+Shift+G** takes a group apart; its nodes stay where they are. A group can't hold another group,
   the Pen path or the Brush.
 
@@ -1025,6 +1047,22 @@ and *Snare* a fade when an audience is watching. A new hit in the middle of a fa
 colour, first again, up to four times. It works along, across and inward. It is made of flat steps, so it
 exports cleanly to SVG and PDF; turn **Steps** up to make it smoother. Marks that take the colours in turn, and a
 Shape's outline, don't change.
+
+**Slide** makes a ping pong travel, on finished strokes too. It is just under **Ping pong**, and shows once that
+is on.
+
+- *Time* moves it steadily, *Beat* a step on every beat, and *Bass* or *Kick* push it: the louder, the faster.
+- **Slide way** is *one way*, like light running along the line, or *back and forth*. A ping pong ends where it
+  began, so there is never a seam.
+- **Slide sync** is *each its own*, where a stroke starts to slide when you draw it, or *in step*, where all
+  strokes with the same Slide, way and speed show the same place at the same time. They can be from different
+  brushes. With a wire on Slide speed, only strokes of that same brush keep step.
+- **Slide speed** is how much of one there-and-back it travels each second, or on each beat, in percent. 25 on
+  *Beat* comes round once a bar in 4/4. Below 0 it runs towards the start. It has wires like any slider.
+- It never does more than two there-and-backs a second, which keeps it under the three flashes a second that
+  safety guidance asks for.
+
+A stroke with Slide is redrawn as it moves. On a full canvas *Beat* is the lightest: it rests between steps.
 
 **Living parts.** Four nodes keep moving with the music after you let go. They are under **Paths** and
 **Marks**, and plug into a Layer like anything else:

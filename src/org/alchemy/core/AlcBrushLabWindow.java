@@ -424,7 +424,7 @@ public final class AlcBrushLabWindow extends JDialog {
                 save();
             }
         }));
-        top.add(button("Update picture", "Draw this brush's picture for the brush list again, and one for each of its variations "
+        top.add(button("Update picture", "Draw this brush's picture for the brush list again, in your colours and palette as they are now, and one for each of its variations "
                 + "(from the brush as saved). A brush gets one the first time it's saved; after that, only when you ask", new Runnable() {
 
             public void run() {
@@ -1254,6 +1254,8 @@ public final class AlcBrushLabWindow extends JDialog {
         } else if (dirty) {
             message("Drew " + n + (n == 1 ? " picture" : " pictures") + " from the brush as saved. Your unsaved changes aren't in "
                     + (n == 1 ? "it" : "them") + " yet: Save, then Update picture again.");
+        } else {
+            AlcNote.show(this, AlcNote.Kind.INFO, "Drew " + n + (n == 1 ? " picture" : " pictures") + " for the brush list, in your colours and palette as they are now.");
         }
         return n;
     }
@@ -2002,11 +2004,18 @@ public final class AlcBrushLabWindow extends JDialog {
                 pong.addActionListener(new ActionListener() {
 
                     public void actionPerformed(ActionEvent e) {
+                        boolean was = l.pongs() > 0;
                         l.pingpong = (String) pong.getSelectedItem();
                         changed();
+                        if (was != l.pongs() > 0) {
+                            showItem();   // Slide comes or goes
+                        }
                     }
                 });
                 labelled("Ping pong", pong);
+                if (l.pongs() > 0) {
+                    slide(l, "L" + (li + 1) + ".");
+                }
             }
             if (swapsColours(l.colour)) {
                 final JComboBox swap = new JComboBox(AlcLab.SWAPS);
@@ -2328,8 +2337,8 @@ public final class AlcBrushLabWindow extends JDialog {
                 if (l.texture.length() == 0 && ("grain".equals(k) || "strength".equals(k) || "grainx".equals(k) || "grainy".equals(k))) {
                     continue;   // only with a texture
                 }
-                if ("swapfade".equals(k)) {
-                    continue;   // it is under Swap on
+                if ("swapfade".equals(k) || "slidespeed".equals(k)) {
+                    continue;   // they are under Swap on and Slide
                 }
                 if ("gradstart".equals(k) && !usesGradient(l.colour)) {
                     continue;   // only when the colour runs along or across the gradient
@@ -2350,6 +2359,50 @@ public final class AlcBrushLabWindow extends JDialog {
     /** Colour alternate 1 or 2 */
     static boolean isAlt(String rule) {
         return "alt1".equals(rule) || "alt2".equals(rule);
+    }
+
+    /** Slide, and once it is on its way and speed: they move a gradient that runs there and back */
+    private void slide(final AlcRecipe.Layer l, String pre) {
+        final JComboBox by = new JComboBox(AlcLab.SLIDES);
+        by.setSelectedItem(l.slide);
+        by.setToolTipText("The gradient travels along the layer, on finished strokes too: steadily with time, a step on every beat, or pushed by the bass or the kick");
+        by.addActionListener(new ActionListener() {
+
+            public void actionPerformed(ActionEvent e) {
+                boolean was = l.slides();
+                l.slide = (String) by.getSelectedItem();
+                changed();
+                if (was != l.slides()) {
+                    showItem();   // its way and speed come or go
+                }
+            }
+        });
+        labelled("Slide", by);
+        if (l.slides()) {
+            final JComboBox way = new JComboBox(AlcLab.SLIDE_WAYS);
+            way.setSelectedItem(l.slideWay);
+            way.setToolTipText("One way: like light running along the line. Back and forth: it turns round after each there-and-back");
+            way.addActionListener(new ActionListener() {
+
+                public void actionPerformed(ActionEvent e) {
+                    l.slideWay = (String) way.getSelectedItem();
+                    changed();
+                }
+            });
+            labelled("Slide way", way);
+            final JComboBox sync = new JComboBox(AlcLab.SLIDE_SYNCS);
+            sync.setSelectedItem(l.slideSync);
+            sync.setToolTipText("In step: every stroke that slides this way at this speed shows the same place at the same time. Each its own: it starts when you draw it");
+            sync.addActionListener(new ActionListener() {
+
+                public void actionPerformed(ActionEvent e) {
+                    l.slideSync = (String) sync.getSelectedItem();
+                    changed();
+                }
+            });
+            labelled("Slide sync", sync);
+            setting(pre + "slidespeed");
+        }
     }
 
     /** a colour rule with two ends that Swap on can swap */
@@ -2711,7 +2764,7 @@ public final class AlcBrushLabWindow extends JDialog {
                 : "Field".equals(label) ? layerPrefix + "field"
                 : "Emit on".equals(label) ? layerPrefix + "emiton" : "Particles".equals(label) ? layerPrefix + "particle"
                 : "Aim".equals(label) ? layerPrefix + "aim" : "Texture".equals(label) ? layerPrefix + "texture"
-                : "Nib".equals(label) ? layerPrefix + "nib" : "Pick".equals(label) ? layerPrefix + "pick" : "Ping pong".equals(label) ? layerPrefix + "pingpong" : "Swap on".equals(label) ? layerPrefix + "swap"
+                : "Nib".equals(label) ? layerPrefix + "nib" : "Pick".equals(label) ? layerPrefix + "pick" : "Ping pong".equals(label) ? layerPrefix + "pingpong" : "Slide".equals(label) ? layerPrefix + "slide" : "Slide way".equals(label) ? layerPrefix + "slideway" : "Slide sync".equals(label) ? layerPrefix + "slidesync" : "Swap on".equals(label) ? layerPrefix + "swap"
                 : "Shading".equals(label) ? layerPrefix + "shading" : null;
         if (key != null) {
             nameMenu(name, key);
@@ -2829,7 +2882,7 @@ public final class AlcBrushLabWindow extends JDialog {
     private void setting(final String key) {
         final AlcRecipe.Range g = AlcRecipe.range(key);
         String family = familyOf(key);
-        if (family != null && !key.endsWith(".swapfade") && !AlcRecipe.isKeyOption(family, AlcRecipe.base(key))) {
+        if (family != null && !key.endsWith(".swapfade") && !key.endsWith(".slidespeed") && !AlcRecipe.isKeyOption(family, AlcRecipe.base(key))) {
             boolean inUse = Math.abs(w.get(key) - g.def) > 1e-4f || !w.wiresFor(key).isEmpty() || w.pins.contains(key);
             if (!inUse) {
                 hideable++;

@@ -58,6 +58,16 @@ final class AlcNodeGroups {
         return file(name).isFile();
     }
 
+    /** The name with the first number that none has: Name 2, Name 3... */
+    static String free(String name) {
+        String bare = name.replaceAll(" [0-9]{1,4}$", "");
+        int i = 2;
+        while (has(bare + " " + i)) {
+            i++;
+        }
+        return bare + " " + i;
+    }
+
     /** Its nodes, as AlcGraphEdit.copy() gives them, or null */
     static String text(String name) {
         File f = file(name);

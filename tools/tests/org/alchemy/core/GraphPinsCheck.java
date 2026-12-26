@@ -104,6 +104,31 @@ public class GraphPinsCheck {
         need(more.isVisible() && !s[0].isVisible() && s[1].isVisible() && s[4].isVisible() && !s[5].isVisible(), "the toolbar shows the first four pins");
         more.doClick();
         need(s[7].isVisible(), "More pins shows the rest");
+        // a preset keeps the pins that are put away too
+        AlcRecipes.save(brush("Many", many.toString().replace("node p5 pin", "node p5 cpin") + "set p5.c = #ff8800\n"));
+        AlcRecipes.setCurrent("Pinny");
+        AlcRecipes.setCurrent("Many");
+        more.doClick();
+        AlcToolBarSubSection its = (AlcToolBarSubSection) get(box.module, "subToolBarSection");
+        AlcToolBarSubSection.all().add(its);   // (a sandbox's isn't among them)
+        need(AlcToolBarSubSection.forModule(box.module) == its && !w[5].isVisible() && !s[7].isVisible(), "More pins put away");
+        AlcGraphPins mp = AlcGraphPins.of("Many");
+        mp.setColour("p5", Color.MAGENTA);
+        AlcRecipes.changed();
+        s[7].setValue(80);
+        String called = box.module.getName();
+        box.module.setName("Pin test many");
+        AlcPresets.save(box.module, "Far");
+        w[5].pick(Color.CYAN);
+        s[7].setValue(10);
+        AlcPresets.load(box.module, "Far");
+        need(Color.MAGENTA.equals(mp.colour("p5", null)) && s[7].getValue() == 80, "a preset brings back a colour pin while More pins is closed: " + mp.colour("p5", null) + " " + s[7].getValue());
+        AlcRecipes.setCurrent("Pinny");
+        Color glow = AlcGraphPins.of("Pinny").colour("c", null);
+        AlcPresets.load(box.module, "Far");
+        need(glow.equals(AlcGraphPins.of("Pinny").colour("c", null)), "and leaves another brush's colours alone");
+        box.module.setName(called);
+        AlcToolBarSubSection.all().remove(its);
         box.dispose();
 
         // presets keep a swatch as well as the sliders

@@ -683,6 +683,11 @@ final class AlcGraphEdit {
 
     /** These nodes as a brush's text, with the wires between them. The ends only say where wires go. Null, and said(): nothing to copy */
     String copy(Collection<String> ids) {
+        return copy(ids, true);
+    }
+
+    /** the same, without a word when it goes well */
+    String copy(Collection<String> ids, boolean aloud) {
         AlcGraph c = new AlcGraph();
         int newer = 0, n = 0;
         for (AlcGraph.Node a : these(ids)) {
@@ -718,7 +723,9 @@ final class AlcGraphEdit {
         if (pins != null) {
             pins.keepIn(c);   // as they stand now
         }
-        say(nodes(n) + " copied." + left(newer));
+        if (aloud) {
+            say(nodes(n) + " copied." + left(newer));
+        }
         return c.write("Copied nodes");
     }
 

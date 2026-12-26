@@ -19,7 +19,8 @@ import java.util.Map;
 
 /**
  * Pictures of the artist's Brush Lab brushes, for the brush list: the brush drawn along the same
- * sine-wave stroke as the built-in brushes' pictures, on the dark background. Kept in
+ * sine-wave stroke as the built-in brushes' pictures, on the dark background, in the colours and the
+ * palette strip as they are then. Kept in
  * Brushes/Pictures as "Name.png" and "Name [Variation].png". A brush gets one the first time it is
  * saved; after that only when asked (Update picture in the Brush Lab), so a quick tweak during a
  * show never stops to draw one.
@@ -211,6 +212,11 @@ public final class AlcBrushPictures {
         return n > 20;
     }
 
+    /** a colour, solid; or another when it would be lost on the dark background */
+    private static Color seen(Color c, Color other) {
+        return c == null || Math.max(c.getRed(), Math.max(c.getGreen(), c.getBlue())) < 70 ? other : new Color(c.getRed(), c.getGreen(), c.getBlue());
+    }
+
     /** The recipe drawn by a private copy of the Brush Lab along the sample stroke (r null: the brush as it is), or null */
     static BufferedImage render(AlcModule lab, AlcRecipe r) {
         AlcPreviewSandbox box = null;
@@ -220,8 +226,12 @@ public final class AlcBrushPictures {
             if (r != null) {
                 plain(box.module);
             }
-            box.canvas.setColor(INK);
-            box.canvas.setSecondColor(INK2);
+            AlcCanvas mine = r == null ? null : Alchemy.canvas;   // (the built-in brushes' pictures all have the same ink)
+            box.canvas.setColor(mine == null ? INK : seen(mine.getColor(), INK));
+            box.canvas.setSecondColor(mine == null ? INK2 : seen(mine.getSecondColor(), INK2));
+            if (mine != null && mine.swatch != null) {
+                box.canvas.swatch = new java.util.ArrayList<Color>(mine.swatch);
+            }
             box.canvas.setAlpha(255);
             AlcRecipes.sandboxRecipe = r;
             int steps = 90;

@@ -2432,6 +2432,11 @@ final class AlcGraphNodes {
                 MAKERS.put(t.id, source);
             }
         }
+        put("pencurve", AlcGraphPen.PressureCurve.class);
+        put("penattack", AlcGraphPen.Attack.class);
+        put("dwell", AlcGraphPen.Dwell.class);
+        put("strokedirection", AlcGraphPen.StrokeDirection.class);
+        put("leandirection", AlcGraphPen.LeanDirection.class);
         put("curve", Curve.class);
         put(AlcNodes.PIN, Pin.class);
         put(AlcNodes.PEN, Pen.class);

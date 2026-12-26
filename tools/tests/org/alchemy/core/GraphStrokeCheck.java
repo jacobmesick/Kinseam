@@ -248,6 +248,44 @@ public class GraphStrokeCheck {
         need(b.shapes().size() == 1 && ps[0] == 0.25f && b.shapes().get(0).getPath().getBounds2D().getMinX() > 92, "the first points take the first real pressure (" + ps[0] + ")");
         b.close();
 
+        // ---- the pen's own nodes, with frames between its reports
+        b = new Bench(lab, "Own pressure", STILL + "node pc pencurve 0 0\nwire pc.o -> r.width\n");
+        Field type = field(b.box.canvas, "penType");
+        type.setInt(b.box.canvas, AlcConstants.PEN_STYLUS);
+        for (int k = 0; k <= 20; k++) {
+            b.pen(k, 0.25f);
+            type.setInt(b.box.canvas, AlcConstants.PEN_CURSOR);   // between two reports it can say mouse
+            b.frame();
+            type.setInt(b.box.canvas, AlcConstants.PEN_STYLUS);
+        }
+        Object own = b.strokes("live").get(0);
+        float[] raw = (float[]) field(own, "raw").get(own);
+        int n = field(own, "n").getInt(own);
+        float top = 0;
+        for (int i = 0; i < n; i++) {
+            top = Math.max(top, raw[i]);
+        }
+        need(n > 20 && raw[0] == 0.5f && top == 0.5f, "the pen's own pressure, no spikes between its reports: " + raw[0] + " to " + top);
+        b.box.canvas.sandboxPressure = 0.81f;
+        b.frame();
+        need(field(own, "n").getInt(own) == n && Math.abs(raw[n - 1] - 0.9f) < 1e-3 && raw[n - 2] == 0.5f, "pressing harder without moving counts there: " + raw[n - 1]);
+        b.lift();
+        b.close();
+        b = new Bench(lab, "Rest", STILL + "node dw dwell 0 0\nset dw.spread = 40\nwire dw.o -> r.width\n");
+        for (int k = 0; k <= 20; k++) {
+            b.pen(k, 1);
+        }
+        b.frame();
+        double still = b.box.canvas.createShapes.get(0).getPath().getBounds2D().getMaxX();
+        b.frames(12);
+        double after = b.box.canvas.createShapes.get(0).getPath().getBounds2D().getMaxX();
+        b.lift();
+        String rested = ListShapesCheck.print(b.box.canvas);
+        b.frames(5);
+        need(after > still + 3, "Dwell grows on the canvas while the pen is held still: " + still + " > " + after);
+        need(rested.equals(b.print()) && b.shapes().size() == 1, "and stays as it was when the pen lifted");
+        b.close();
+
         // ---- Fill on the toolbar is for list brushes
         b = new Bench(lab, "No fill", STILL);
         field(b.box.module, "fillMode").setInt(b.box.module, 1);

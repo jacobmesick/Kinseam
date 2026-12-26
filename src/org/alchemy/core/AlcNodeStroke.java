@@ -109,6 +109,17 @@ final class AlcNodeStroke extends JPanel {
         restart();
     }
 
+    /** Which previews are open. The stroke goes on, unless one of them needs a node it doesn't work out */
+    void also(Collection<String> l) {
+        also = new ArrayList<String>(l);
+        for (String id : l) {
+            if (run != null && !id.equals(run.brush) && run.op(id) == null) {
+                restart();
+                return;
+            }
+        }
+    }
+
     private void restart() {
         if (graph == null) {
             return;
@@ -146,6 +157,7 @@ final class AlcNodeStroke extends JPanel {
         ink.sp = new float[MAX];
         ink.tilt = new float[MAX];
         ink.ts = new float[MAX];
+        ink.lean = new float[MAX];
         ink.seed = 5;
         ink.born = AlcTime.ms();
         ink.cx = WIDE / 2f;
@@ -203,6 +215,7 @@ final class AlcNodeStroke extends JPanel {
         ink.ys[n] = y;
         ink.ps[n] = p;
         ink.tilt[n] = 0.5f;
+        ink.lean[n] = n * 0.1f;   // a pen that turns as it goes: the node has something to show
         ink.ts[n] = t;
         ink.n++;
     }
@@ -214,7 +227,7 @@ final class AlcNodeStroke extends JPanel {
         ink.cy = 200;
         for (int k = 0; k <= 90; k++) {
             float u = k / 90f;
-            put(50 + 540 * u, (float) (200 + Math.sin(u * Math.PI * 1.9 + 0.4) * 88), (float) (0.35 + 0.65 * Math.sin(u * Math.PI)), k * 11);
+            put(50 + 540 * u, (float) (200 + Math.sin(u * Math.PI * 1.9 + 0.4) * 88), (float) (0.35 + 0.65 * Math.sin(u * Math.PI)), k * 11 + (k > 30 ? 900 : 0));   // it rests a moment on the way
             ink.sp[k] = 0.3f + 0.3f * (float) Math.sin(u * 9);
         }
         restart();

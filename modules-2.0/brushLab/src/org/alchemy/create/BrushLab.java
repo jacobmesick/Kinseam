@@ -107,7 +107,9 @@ public class BrushLab extends AlcModule implements AlcConstants {
         final List<List<Color>> few = new ArrayList<List<Color>>();
         /** how far each layer's colours have swapped (0..1) now, and when it was last laid out */
         final float[] swapAt, swapShown;
-        /** the frame swapAt is of (0: none yet) */
+        /** per layer: how far its gradient has slid (null: it stays) */
+        final AlcLab.Slide[] slide;
+        /** the frame swapAt and slide are of (0: none yet) */
         long swapMs;
         final float scale = sizePct / 100f;
         /** the blend mode at pen-down: the whole stroke keeps it, whatever the toolbar says later */
@@ -146,7 +148,7 @@ public class BrushLab extends AlcModule implements AlcConstants {
         AlcDrift.Body drift;
         /** Flag: the chain it waves as (made when the flow first steps) */
         AlcFlag flag;
-        float[] xs = new float[64], ys = new float[64], ps = new float[64], sp = new float[64], tilt = new float[64], ts = new float[64];
+        float[] xs = new float[64], ys = new float[64], ps = new float[64], sp = new float[64], tilt = new float[64], ts = new float[64], raw = new float[64], hit = new float[64], lean = new float[64];
         int n;
         float speed;
         /** the layer being laid out: its Gradient start, 0..1 (hold then blend) */
@@ -239,7 +241,10 @@ public class BrushLab extends AlcModule implements AlcConstants {
             palette = pal;
             swapAt = new float[r.layers.length];
             swapShown = new float[r.layers.length];
+            slide = new AlcLab.Slide[r.layers.length];
             for (AlcRecipe.Layer l : r.layers) {
+                slide[few.size()] = l.slides() ? new AlcLab.Slide(l.slide, l.slideWay, l.slideSync, r.get("L" + (few.size() + 1) + ".slidespeed"),
+                        r.wiresFor("L" + (few.size() + 1) + ".slidespeed").isEmpty() ? "" : r.name + few.size()) : null;
                 few.add(AlcLab.stops(l.gradient, c1, c2));
                 stops.add(AlcLab.pingPong(few.get(few.size() - 1), l.pongs()));
             }
@@ -341,6 +346,9 @@ public class BrushLab extends AlcModule implements AlcConstants {
             ink.sp = sp;
             ink.tilt = tilt;
             ink.ts = ts;
+            ink.raw = raw;
+            ink.hit = hit;
+            ink.lean = lean;
         }
 
         /** its shapes, laid out off the Swing thread and waiting to go on the canvas (null: put at once) */
@@ -374,6 +382,9 @@ public class BrushLab extends AlcModule implements AlcConstants {
                 sp = java.util.Arrays.copyOf(sp, m);
                 tilt = java.util.Arrays.copyOf(tilt, m);
                 ts = java.util.Arrays.copyOf(ts, m);
+                raw = java.util.Arrays.copyOf(raw, m);
+                hit = java.util.Arrays.copyOf(hit, m);
+                lean = java.util.Arrays.copyOf(lean, m);
                 for (Map.Entry<AlcRecipe.Wire, float[]> e : inked.entrySet()) {
                     e.setValue(java.util.Arrays.copyOf(e.getValue(), m));
                 }
@@ -396,6 +407,9 @@ public class BrushLab extends AlcModule implements AlcConstants {
             sp[n] = Math.min(1, speed / 3f);
             tilt[n] = tl;
             ts[n] = t;
+            raw[n] = own(p);
+            hit[n] = canvas.takePenAttack();
+            lean[n] = canvas.getPenLean();
             for (Map.Entry<AlcRecipe.Wire, float[]> e : inked.entrySet()) {
                 String src = e.getKey().source;
                 // a hit random keeps the count it was drawn at (whole numbers stay exact in a float to 16M)
@@ -409,6 +423,25 @@ public class BrushLab extends AlcModule implements AlcConstants {
             n++;
             if (ink != null) {
                 ink.n = n;
+            }
+        }
+
+        /** the pen's own pressure for one of ours (p: used when it hasn't said) */
+        private float own(float p) {
+            float q = canvas.getPenPressure();
+            return canvas.getPenType() == AlcConstants.PEN_CURSOR ? 1 : q > 0 ? (float) Math.min(1, Math.sqrt(q)) : n > 0 ? raw[n - 1] : p < 0 ? 0 : (float) Math.sqrt(p);
+        }
+
+        /** the pen stays where it is: how hard it presses there still counts */
+        void feel() {
+            if (ink == null || n < 1 || canvas.getPenType() == AlcConstants.PEN_CURSOR) {
+                return;   // a mouse feels nothing, and a pen can look like one between two reports
+            }
+            float a = canvas.takePenAttack(), p = own(-1);
+            if (a > hit[n - 1] || p > raw[n - 1] + 0.01f) {
+                hit[n - 1] = Math.max(hit[n - 1], a);
+                raw[n - 1] = Math.max(raw[n - 1], p);
+                ink.felt++;
             }
         }
 
@@ -1506,11 +1539,13 @@ public class BrushLab extends AlcModule implements AlcConstants {
             for (int i = 0; i < pinSliders.length; i++) {
                 AlcGraph.Node p = pinGraph.pin(i + 1);
                 boolean on = p != null && (n++ < 4 || panel || morePins.isSelected()), colour = p != null && AlcNodes.CPIN.equals(p.type);
+                pinSwatches[i].setUsed(colour);
                 pinSwatches[i].setVisible(on && colour);
                 pinSliders[i].setVisible(on && (!colour || takesOver(p)));
             }
         } else {
             for (int i = 0; i < pinSliders.length; i++) {
+                pinSwatches[i].setUsed(false);
                 pinSwatches[i].setVisible(false);
                 pinSliders[i].setVisible(i < n && (i < 4 || panel || morePins.isSelected()));
             }
@@ -1693,6 +1728,7 @@ public class BrushLab extends AlcModule implements AlcConstants {
         for (int i = 0; i < s.n; i++) {
             if (s.ps[i] < 0) {
                 s.ps[i] = p;
+                s.raw[i] = Math.max(s.raw[i], (float) Math.sqrt(p));
             }
         }
         s.waiting = false;
@@ -1796,6 +1832,7 @@ public class BrushLab extends AlcModule implements AlcConstants {
         if (s.waiting) {
             fillWaiting(s, penPressure.settle(-1f));   // a quick tap: the pen never reported
         }
+        s.feel();
         if (s.fill == LOOP) {
             s.region = AlcAreaFill.loop(s.xs, s.ys, s.n, MIN_LOOP);
             if (s.ink != null) {
@@ -2603,6 +2640,11 @@ public class BrushLab extends AlcModule implements AlcConstants {
         if (!java.util.Arrays.equals(s.swapAt, s.swapShown)) {
             return true;
         }
+        for (AlcLab.Slide m : s.slide) {
+            if (m != null && m.moved()) {
+                return true;
+            }
+        }
         float[] k = liveKs(s, now);
         if (k.length != was.length) {
             return true;
@@ -2620,7 +2662,7 @@ public class BrushLab extends AlcModule implements AlcConstants {
         return false;
     }
 
-    /** Swap on: each layer's colours a frame further to the side its hits ask for (time goes by in frames, as for nodes) */
+    /** Slide: each layer's gradient a frame further along. Swap on: each layer's colours a frame further to the side its hits ask for (time goes by in frames, as for nodes) */
     private void stepSwaps(Stroke s, long now, boolean frame) {
         double dt = s.swapMs == 0 || !frame ? 0 : now - s.swapMs;
         for (int i = 0; i < s.swapAt.length; i++) {
@@ -2628,6 +2670,9 @@ public class BrushLab extends AlcModule implements AlcConstants {
             if (on != null) {
                 float fade = s.swapMs == 0 ? 0 : s.value("L" + (i + 1) + ".", "swapfade", Math.max(0, s.n / 2), 0, 0.5f, now);
                 s.swapAt[i] = AlcLab.swap(s.swapAt[i], heard.hits(on), dt, fade);
+            }
+            if (s.slide[i] != null && s.recipe.layers[i].on) {
+                s.slide[i].step(heard, now, dt, s.value("L" + (i + 1) + ".", "slidespeed", Math.max(0, s.n / 2), 0, 0.5f, now));
             }
         }
         if (frame || s.swapMs == 0) {
@@ -2637,7 +2682,7 @@ public class BrushLab extends AlcModule implements AlcConstants {
 
     private static boolean swaps(Stroke s) {
         for (AlcRecipe.Layer l : s.recipe.layers) {
-            if (l.on && l.swapSource() != null) {
+            if (l.on && (l.swapSource() != null || l.slides())) {
                 return true;
             }
         }
@@ -2736,6 +2781,9 @@ public class BrushLab extends AlcModule implements AlcConstants {
             if (s.run != null) {
                 if (s.flowDirty) {
                     s.ink.moved++;   // its nodes take the flow's new places
+                }
+                if (s == drawing) {
+                    s.feel();
                 }
                 step(s, now, true);
                 moves = s.run.lives() || s.run.changed();   // (a pin or Reaction moves the ones that rest)
@@ -2908,10 +2956,12 @@ public class BrushLab extends AlcModule implements AlcConstants {
         return 0;
     }
 
-    /** the colours layer li runs through now: from the other end after every second hit */
+    /** the colours layer li runs through now: from the other end after every second hit, and slid along */
     private static List<Color> stops(Stroke s, int li) {
         float at = s.swapAt[li];
-        return at <= 0 ? s.stops.get(li) : AlcLab.pingPong(AlcLab.swapped(s.few.get(li), at), s.recipe.layers[li].pongs());
+        int times = s.recipe.layers[li].pongs();
+        List<Color> l = at <= 0 ? s.stops.get(li) : AlcLab.pingPong(AlcLab.swapped(s.few.get(li), at), times);
+        return s.slide[li] == null ? l : AlcLab.slid(l, times, s.slide[li].shift(true), s.steps);
     }
 
     /** The colour of slot k (of count) for a layer's colour rule */
