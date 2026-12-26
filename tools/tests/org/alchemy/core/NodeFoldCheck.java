@@ -241,7 +241,7 @@ public class NodeFoldCheck {
         v.canvas.edit().front(id, "w.wave", true);
         NodeCanvasCheck.find(v.canvas.menu(v.canvas.titleAt(id)).getComponents(), "Save group").doClick();
         need(line(v.browser, "Kick line") != null && v.status.getText().contains("My groups"), "Save group puts it there: " + v.status.getText());
-        need(NodeCanvasCheck.find(v.canvas.menu(v.canvas.titleAt(id)).getComponents(), "Save group again") != null, "saving it again is called that");
+        need(NodeCanvasCheck.find(v.canvas.menu(v.canvas.titleAt(id)).getComponents(), "Save group") != null, "and stays in the menu");
         g = AlcGraph.read("nodebrush = 1\nnode pen pen 0 0\nnode out brush 900 0\n");
         v.open("B", g, new Runnable() {
 

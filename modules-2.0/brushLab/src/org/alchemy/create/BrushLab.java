@@ -1506,11 +1506,13 @@ public class BrushLab extends AlcModule implements AlcConstants {
             for (int i = 0; i < pinSliders.length; i++) {
                 AlcGraph.Node p = pinGraph.pin(i + 1);
                 boolean on = p != null && (n++ < 4 || panel || morePins.isSelected()), colour = p != null && AlcNodes.CPIN.equals(p.type);
+                pinSwatches[i].setUsed(colour);
                 pinSwatches[i].setVisible(on && colour);
                 pinSliders[i].setVisible(on && (!colour || takesOver(p)));
             }
         } else {
             for (int i = 0; i < pinSliders.length; i++) {
+                pinSwatches[i].setUsed(false);
                 pinSwatches[i].setVisible(false);
                 pinSliders[i].setVisible(i < n && (i < 4 || panel || morePins.isSelected()));
             }

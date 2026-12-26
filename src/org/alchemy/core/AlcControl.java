@@ -438,6 +438,64 @@ public final class AlcControl {
         return b.toString();
     }
 
+    /** a drawing of more text than this is one line in what brush_lab get answers */
+    private static final int LONG_DRAWING = 4000;
+    private static final java.util.regex.Pattern KEPT = java.util.regex.Pattern.compile("svg (\\S+) kept [0-9]+ lines? from (.+)");
+
+    /** A brush's text with a line in place of each long drawing: svg d kept 301 lines from Lace */
+    static String brief(String text, String name) {
+        Map<String, int[]> size = new LinkedHashMap<String, int[]>();   // node: lines, characters
+        String[] lines = text.split("\n", -1);
+        for (String l : lines) {
+            if (l.startsWith("svg ")) {
+                String id = l.split(" ", 3)[1];
+                int[] n = size.containsKey(id) ? size.get(id) : new int[2];
+                n[0]++;
+                n[1] += l.length() + 1;
+                size.put(id, n);
+            }
+        }
+        StringBuilder b = new StringBuilder();
+        java.util.Set<String> done = new java.util.HashSet<String>();
+        for (int i = 0; i < lines.length; i++) {
+            String id = lines[i].startsWith("svg ") ? lines[i].split(" ", 3)[1] : null;
+            if (id == null || size.get(id)[1] <= LONG_DRAWING) {
+                b.append(lines[i]).append(i < lines.length - 1 ? "\n" : "");
+            } else if (done.add(id)) {
+                b.append("svg ").append(id).append(" kept ").append(size.get(id)[0]).append(" lines from ").append(name).append('\n');
+            }
+        }
+        return b.toString();
+    }
+
+    /** The text with the drawings that brief() left out put back, from the brush they are in */
+    static String whole(String text) {
+        if (!text.contains(" kept ")) {
+            return text;
+        }
+        StringBuilder b = new StringBuilder();
+        String[] lines = text.split("\n", -1);
+        for (int i = 0; i < lines.length; i++) {
+            java.util.regex.Matcher m = KEPT.matcher(lines[i].trim());
+            if (!m.matches()) {
+                b.append(lines[i]).append(i < lines.length - 1 ? "\n" : "");
+                continue;
+            }
+            int n = b.length();
+            AlcRecipe r = AlcRecipes.names().contains(m.group(2)) ? AlcRecipes.get(m.group(2)) : null;
+            for (String l : r == null ? new String[0] : r.write().split("\n")) {
+                if (l.startsWith("svg " + m.group(1) + " ")) {
+                    b.append(l).append('\n');
+                }
+            }
+            if (b.length() == n) {
+                throw new Oops("Nothing was saved: " + m.group(2) + " has no drawing in a node called " + m.group(1)
+                        + ". Get the brush again with full = true for all of its svg lines.");
+            }
+        }
+        return b.toString();
+    }
+
     /** brush_lab: the Brush Lab brush's recipes */
     private static Object brushLab(Map<String, Object> a) throws Exception {
         String action = str(a, "action", null), name = opt(a, "name");
@@ -498,7 +556,7 @@ public final class AlcControl {
             AlcBrushLabWindow.open();
             return "Opened the Brush Lab window on " + AlcRecipes.current() + ".";
         } else if (action.equals("save")) {
-            AlcRecipe r = AlcRecipe.parse(str(a, "text", null));
+            AlcRecipe r = AlcRecipe.parse(whole(str(a, "text", null)));
             if (name != null) {
                 r.name = name;
             }
@@ -516,7 +574,8 @@ public final class AlcControl {
             throw new Oops("There's no recipe called " + name + ". brush_lab list shows them.");
         }
         if (action.equals("get")) {
-            return AlcRecipes.get(name).write();
+            String text = AlcRecipes.get(name).write();
+            return Boolean.TRUE.equals(a.get("full")) ? text : brief(text, name);
         } else if (action.equals("convert")) {
             AlcRecipe r = AlcRecipes.get(name);
             String why = AlcGraphConvert.why(r);

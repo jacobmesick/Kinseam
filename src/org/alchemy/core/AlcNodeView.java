@@ -439,10 +439,13 @@ final class AlcNodeView extends JPanel {
         }
         ticked = now;
         List<String> also = canvas.previewed();
-        if (tried != canvas.edit().looks() || !also.equals(previewed)) {
+        if (tried != canvas.edit().looks()) {
             tried = canvas.edit().looks();
             previewed = also;
             stroke.brush(canvas.edit().graph(), pins, also);
+        } else if (!also.equals(previewed)) {
+            previewed = also;
+            stroke.also(also);
         }
         stroke.step(now);
         canvas.live(stroke.run());

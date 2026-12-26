@@ -235,6 +235,9 @@ public final class AlcPresets {
                 continue;
             }
             if (c instanceof AlcSubSwatch) {
+                if (!((AlcSubSwatch) c).isUsed()) {
+                    continue;
+                }
                 node.put("w:" + ((AlcSubSwatch) c).getTitle(), AlcGraph.hex(((AlcSubSwatch) c).getColour()));
                 continue;
             }
@@ -278,7 +281,7 @@ public final class AlcPresets {
             }
             if (c instanceof AlcSubSwatch) {
                 String v = node.get("w:" + ((AlcSubSwatch) c).getTitle(), "");
-                if (v.matches("#[0-9a-fA-F]{6}") && c.isVisible()) {
+                if (v.matches("#[0-9a-fA-F]{6}") && ((AlcSubSwatch) c).isUsed()) {
                     ((AlcSubSwatch) c).pick(java.awt.Color.decode(v));
                 }
                 continue;

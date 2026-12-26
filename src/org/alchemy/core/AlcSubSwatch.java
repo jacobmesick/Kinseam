@@ -24,6 +24,7 @@ public class AlcSubSwatch extends JPanel implements AlcConstants {
     private final AlcColourSwatch swatch;
     private final List<Runnable> listeners = new ArrayList<Runnable>();
     private Color colour;
+    private boolean used = true;
 
     public AlcSubSwatch(String title, Color start) {
         this.title = title;
@@ -56,6 +57,15 @@ public class AlcSubSwatch extends JPanel implements AlcConstants {
     /** The name presets keep it by */
     public String getTitle() {
         return title;
+    }
+
+    /** Does it stand for anything now? It may, and still be put away (More pins) */
+    public boolean isUsed() {
+        return used;
+    }
+
+    public void setUsed(boolean used) {
+        this.used = used;
     }
 
     /** The name shown beside it */

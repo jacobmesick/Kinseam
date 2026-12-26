@@ -948,8 +948,8 @@ Working with them:
 - **Right-click > Show on the front** picks which settings show on the folded box. With the group open you
   can also right-click a setting and tick it.
 - **Right-click > Save group** puts it in the browser under **My groups**. Drag it from there into any
-  brush. Each one is a **copy**: change one and no other brush changes. **Save group again** replaces the
-  one in My groups.
+  brush. Each one is a **copy**: change one and no other brush changes. If My groups already has
+  another one of that name, you choose: **Replace** it, or **Keep both**, and this one gets a number.
 - **Ctrl+Shift+G** takes a group apart; its nodes stay where they are. A group can't hold another group,
   the Pen path or the Brush.
 

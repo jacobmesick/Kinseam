@@ -1609,7 +1609,7 @@ final class AlcNodeCanvas extends JComponent {
                 startY = shown(g().node(selected));
                 carry();
             } else {
-                if (e.getClickCount() == 2) {
+                if (e.getClickCount() == 2 && !ctrl) {
                     select((String) null);
                     find(p, null, null, false);
                     return;
@@ -2526,7 +2526,9 @@ final class AlcNodeCanvas extends JComponent {
     /** Keep a copy in My groups */
     void saveGroup(AlcGraph.Group q) {
         String s = edit.copy(q.in);
-        if (s != null) {
+        if (s != null && s.equals(AlcNodeGroups.text(q.name))) {
+            edit.say(q.name + " is already in My groups, just like this.");
+        } else if (s != null) {
             try {
                 AlcNodeGroups.save(q.name, s);
                 edit.say(q.name + " is in My groups. Drag it from the node browser into any brush.");
@@ -2588,13 +2590,27 @@ final class AlcNodeCanvas extends JComponent {
             }
         }));
         m.add(frontMenu(q));
-        m.add(item(AlcNodeGroups.has(q.name) ? "Save group again" : "Save group", null, AlcNodeGroups.has(q.name)
-                ? "Replaces " + q.name + " in My groups. Brushes that use it keep theirs as it is" : "Put a copy in My groups, for any brush", new Runnable() {
+        Runnable save = new Runnable() {
 
             public void run() {
                 saveGroup(q);
             }
-        }));
+        };
+        if (AlcNodeGroups.has(q.name) && !String.valueOf(AlcNodeGroups.text(q.name)).equals(edit.copy(q.in, false))) {
+            JMenu which = new JMenu("Save group");   // My groups has another one of this name
+            final String free = AlcNodeGroups.free(q.name);
+            which.add(item("Replace " + q.name + " in My groups", null, "The one there is gone. Brushes that use it keep theirs as it is", save));
+            which.add(item("Keep both: this one is " + free, null, "The one in My groups stays; this group gets the new name", new Runnable() {
+
+                public void run() {
+                    edit.nameGroup(q.id, free);
+                    saveGroup(g().group(q.id));
+                }
+            }));
+            m.add(which);
+        } else {
+            m.add(item("Save group", null, "Put a copy in My groups, for any brush", save));
+        }
         if (!open) {
             m.add(item(allPreviewed() ? "Hide preview" : "Show preview", "P", "A tiny picture above it: what the brush has made up to there", new Runnable() {
 
@@ -3206,6 +3222,7 @@ final class AlcNodeCanvas extends JComponent {
                 said();
             } else if (n != null && (k == KeyEvent.VK_LEFT || k == KeyEvent.VK_RIGHT || k == KeyEvent.VK_UP || k == KeyEvent.VK_DOWN)) {
                 int by = shift ? 1 : 10;
+                Map<String, float[]> were = beside();
                 more();
                 double y = box(n.id).y;
                 if (chosen.size() > 1) {
@@ -3215,8 +3232,37 @@ final class AlcNodeCanvas extends JComponent {
                 } else if (k == KeyEvent.VK_DOWN || y == n.y) {   // one that was pushed down is as high as it goes
                     edit.move(n.id, n.x, put(n.id, n.x, box(n.id).w, k == KeyEvent.VK_UP ? y - by : y + by));
                 }
+                if (hidden(were.keySet())) {
+                    edit.move(were);
+                    edit.no("The open group is in the way. Fold it first (Esc), or drag the node onto it to put it in.");
+                    said();
+                }
                 show(n.id);
             }
+        }
+
+        /** Where the selected nodes are that no open group's tray covers (empty: no group is open) */
+        private Map<String, float[]> beside() {
+            Map<String, float[]> l = new HashMap<String, float[]>();
+            for (String id : AlcNodeCanvas.this.open() == null ? new ArrayList<String>() : chosen) {
+                if (!hidden(java.util.Collections.singleton(id))) {
+                    l.put(id, new float[]{g().node(id).x, g().node(id).y});
+                }
+            }
+            return l;
+        }
+
+        /** Is one of these under the open group's tray? Those on it aren't */
+        private boolean hidden(java.util.Collection<String> ids) {
+            measured = -1;
+            Rectangle2D r = frame();
+            for (String id : ids) {
+                AlcNodeBox b = box(id);
+                if (r != null && b.tier != 1 && r.intersects(b.n.x, b.y, b.w, b.h)) {
+                    return true;
+                }
+            }
+            return false;
         }
 
         /** Move the selected nodes. Up stops at a preview that pushed one of them down */

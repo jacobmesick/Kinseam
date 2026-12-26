@@ -109,6 +109,17 @@ final class AlcNodeStroke extends JPanel {
         restart();
     }
 
+    /** Which previews are open. The stroke goes on, unless one of them needs a node it doesn't work out */
+    void also(Collection<String> l) {
+        also = new ArrayList<String>(l);
+        for (String id : l) {
+            if (run != null && !id.equals(run.brush) && run.op(id) == null) {
+                restart();
+                return;
+            }
+        }
+    }
+
     private void restart() {
         if (graph == null) {
             return;
