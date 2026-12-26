@@ -3225,6 +3225,9 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
         if (AlcGeometry.replaying || AlcSongs.get().isFeeding()) {
             return;   // a shape or a song is being drawn: the real pen waits
         }
+        if (penDown && penType == PEN_CURSOR && pressure == 0) {
+            return;   // the mouse is drawing, and the pen only hovers
+        }
         int kind = eraser ? PEN_ERASER : PEN_STYLUS;
         if (kind != inkKind && (eraser || inkKind == PEN_ERASER)) {
             kindSays(eraser ? PKind.Type.ERASER : PKind.Type.STYLUS);   // turned round: its colour changes too

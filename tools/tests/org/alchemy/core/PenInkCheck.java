@@ -85,6 +85,22 @@ public class PenInkCheck {
         pointer(300, 300);
         need(c.getPenType() == AlcConstants.PEN_CURSOR, "the mouse takes over from a pen that isn't pressed");
 
+        // ---- a mouse stroke with the pen lying on the tablet
+        c.inkPen(10, 10, 0, 0, 0, false);
+        pointer(400, 400);
+        down(true);
+        boolean mouse = true;
+        for (int i = 0; i < 50; i++) {
+            c.inkPen(10, 10, 0, 0, 0, false);
+            mouse &= c.getPenType() == AlcConstants.PEN_CURSOR && c.getPenLocation().x == 400 + i;
+            pointer(401 + i, 400);
+        }
+        need(mouse, "the mouse keeps its stroke while a pen hovers");
+        down(false);
+        c.inkPen(10, 10, 0.2f, 0, 0, false);
+        need(c.getPenType() == AlcConstants.PEN_STYLUS, "and the pen has the next one");
+        ((AlcPenSense) field("penSense").get(c)).release();
+
         // ---- where a report is on the screen: finer than a pixel, unless the two don't agree
         float[] at = AlcPenInk.fine(1000, 500, 10005, 5002, new int[]{0, 0, 20000, 10000}, new int[]{0, 0, 2000, 1000});
         need(near(at[0], 1000.5) && near(at[1], 500.2), "between the pixels: " + at[0] + "," + at[1]);

@@ -47,7 +47,7 @@ each one passed (a tick), worth a look (a triangle) or needing a fix (a cross), 
 
 - **Music**: clap or play something and watch its meter; the row turns to a tick once it hears you.
 - **MIDI**: names your controller (you can draw without one).
-- **Pen**: with a tablet, draw a line on the canvas, light then hard: it shows how hard the pen pressed.
+- **Pen**: with a tablet, draw a line on the canvas, light then hard: it shows how hard the pen pressed and how far it leaned.
 - **Picture out**: Spout (Windows), Syphon (Mac) or NDI, ready to send to OBS or Resolume.
 - **Graphics card**: drawing on the card, or on the processor (which works, but slower).
 - **Replay buffer**: room on the disk, and ffmpeg to save the clips.
@@ -159,8 +159,11 @@ A few things to try straight away:
   - *Ellipse*: drag a box from corner to corner. Hold **Shift** for a circle.
   - *Arc*: drag from one end to the other, then move the pen to bend it and click.
 - With a pen tablet, press harder for thicker lines (Windows; pen tablets aren't supported on
-  the Mac yet). If every line comes out at full width, look at the **Pen** row of **Help > Check My
-  Setup...** while you draw: it says whether Kinseam feels the pressure.
+  the Mac yet). Kinseam reads the pen through **Windows Ink**, so keep that turned on in the tablet's
+  own settings, for every pen and app it lists. Without it Kinseam asks the tablet's driver instead. If
+  every line comes out at full width, look at the **Pen** row of **Help > Check My Setup...** while you
+  draw: it says how hard Kinseam feels you press, how far the pen leans, and whether the driver refused.
+  Holding the pen still doesn't right-click in Kinseam's window: use the button on the pen.
 - **Draw > Steady Hand** steadies the pen before any brush sees it: *Off*, *Light* (the
   start: takes out tablet jitter, you won't feel it otherwise), *Medium* (steadies a shaky hand)
   or *Strong* (smooth, calm lines). It adapts to speed: moving slowly it smooths a lot, moving
