@@ -73,6 +73,8 @@ public final class AlcNodes {
         public boolean names;
         /** read by the brush, not by the marks: a change needs nothing drawn again */
         boolean aside;
+        /** newer than brushes that have the node: those below it were put there without room for it */
+        boolean late;
         /** the foldaway section it is in, one of SECTIONS (null: always in sight) */
         public String section;
 
@@ -119,6 +121,11 @@ public final class AlcNodes {
 
         private Setting aside() {
             aside = true;
+            return this;
+        }
+
+        private Setting late() {
+            late = true;
             return this;
         }
 
@@ -196,6 +203,8 @@ public final class AlcNodes {
         }
     }
 
+    /** what the pen does, for a Pen path that fills */
+    public static final String LOOP = "close the loop", TAP = "tap to fill";
     public static final String BRUSH = "brush", PEN = "pen", PIN = "pin", CPIN = "cpin", LAYER = "layer", SVG = "mysvg";
     /** what a contour's colour goes by */
     static final String[] LINES_BY = {"along", "inward", "line by line", "by chance"};
@@ -265,6 +274,12 @@ public final class AlcNodes {
             return "depth".equals(k) ? !"flat".equals(g.choice(n, "shading")) : !one(k, "strength grain grainx grainy") || !"none".equals(g.choice(n, "texture"));
         } else if ("reach".equals(k)) {
             return on(g, n, "pulse");
+        } else if (PEN.equals(n.type)) {
+            return !"gap".equals(k) || TAP.equals(g.choice(n, "fill"));
+        } else if ("hatch".equals(n.type)) {
+            return "gap".equals(k) ? g.num(n, "count") > 1 || g.into(n.id, "count") != null : !"wavelength".equals(k) || on(g, n, "wave");
+        } else if ("shape".equals(n.type)) {
+            return !one(k, "angle steps") || !"one colour".equals(g.choice(n, "blend")) || "angle".equals(k) && n.like.length() > 0;
         } else if ("cells".equals(n.type)) {
             return "focus".equals(k) ? "voronoi".equals(g.choice(n, "pattern")) : "angle".equals(k) ? !"voronoi".equals(g.choice(n, "pattern"))
                     : "width".equals(k) ? !"fill".equals(g.choice(n, "style")) : "band".equals(k) ? "along the path".equals(g.choice(n, "fills")) : !"back".equals(k) || on(g, n, "burst");
@@ -273,9 +288,11 @@ public final class AlcNodes {
         } else if ("particles".equals(n.type)) {
             boolean flow = one(g.choice(n, "on"), "drawing steady"), stamps = "stamps".equals(g.choice(n, "particle"));
             return "rate".equals(k) ? flow : "amount".equals(k) ? !flow : "stretch".equals(k) ? "sparks".equals(g.choice(n, "particle")) : !one(k, "shape spin") || stamps;
+        } else if ("alternate".equals(n.type)) {
+            return !"fade".equals(k) || !"off".equals(g.choice(n, "swap"));
         } else if ("ramp".equals(n.type)) {
             boolean own = "own".equals(g.choice(n, "from"));
-            return "place".equals(k) ? "by place".equals(g.choice(n, "by")) : "hold".equals(k) ? one(g.choice(n, "by"), "along across inward") : one(k, "from by")
+            return one(k, "swap fade") ? !"rainbow".equals(g.choice(n, "from")) && ("swap".equals(k) || !"off".equals(g.choice(n, "swap"))) : "place".equals(k) ? "by place".equals(g.choice(n, "by")) : one(k, "hold pingpong") ? one(g.choice(n, "by"), "along across inward") : one(k, "from by")
                     || own && ("colours".equals(k) || k.charAt(0) == 'c' && k.charAt(1) - '0' <= g.num(n, "colours"));
         } else if ("repeat".equals(n.type)) {
             String kind = g.choice(n, "kind");
@@ -444,7 +461,10 @@ public final class AlcNodes {
                 .in("a", "In", Kind.COLOUR).out("o", "Out", Kind.COLOUR)
                 .set(c("c", "Swatch", 0xffffff, "The colour that takes over"), n("v", "Take over", 0, 1, 0, "0: the incoming colour goes straight through. 1: all swatch"), af);
 
-        add(new Type(PEN, "Pen path", pa, "Start here", "The line you draw. Every branch of the brush starts here")).out("o", "Path", Kind.PATH);
+        add(new Type(PEN, "Pen path", pa, "Start here", "The line you draw. Every branch of the brush starts here")).out("o", "Path", Kind.PATH)
+                .set(list("fill", "Pen", "Draw: the line you draw. Close the loop: it joins its ends when the pen lifts, for the nodes that fill an area. Tap to fill: tap inside lines "
+                        + "already on the canvas, and the path is the edge of the area they enclose", "draw", "draw", LOOP, TAP).fixed().late(),
+                        n("gap", "Gap", 0, 20, 4, "Tap to fill: gaps in the lines up to this many pixels wide count as closed").fixed().late());
         path("smooth", "Smooth", "Bend", "Irons out bumps in the path").set(r("smooth", 40).whole());
         path("jitter", "Jitter", "Bend", "Shakes the path so it looks hand drawn").set(r("jitter", 8).px());
         path("wave", "Wave", "Bend", "Swings the path from side to side").set(r("wave", 16).px(), r("wavelength").px().whole());
@@ -475,7 +495,9 @@ public final class AlcNodes {
 
         add(new Type("along", "Points along", po, "Place", "Places points along a path")).in("a", "Path", Kind.PATH).out("o", "Points", Kind.POINTS).set(r("spacing").px(), r("follow").whole());
         add(new Type("area", "Points in an area", po, "Place", "Fills the area a path goes round with points, in rows")).in("a", "Path", Kind.PATH).out("o", "Points", Kind.POINTS)
-                .set(r("spacing").px().whole(), r("angle").whole(), r("scatter").px(), r("follow").whole());
+                .set(r("spacing").px().whole(), r("angle").whole(), r("scatter").px(), r("follow").whole(),
+                        n("rows", "Rows", 0, 120, 0, "How far apart the rows are, in pixels. 0: as far as the points in them").px().whole().late(),
+                        list("trim", "At the edge", "Whole: marks may reach over the edge. Trimmed: they are cut off at it", "whole", "whole", "trimmed").fixed().late());
         add(new Type("scatter", "Scatter", po, "Move", "Throws points off their places")).in("a", "Points", Kind.POINTS).out("o", "Points", Kind.POINTS).set(r("scatter", 24).px());
 
         Setting follow = r("follow").whole();
@@ -492,7 +514,15 @@ public final class AlcNodes {
                         list("angle", "Angle", "Follow the line: turned the way you draw. Upright: as it is in the file", "follow the line", "follow the line", "upright"),
                         list("colours", "Colours", "File: the colours it was made in. Layer: one shape, in the Layer's colour", "file", "file", "layer"));
         add(new Type("shape", "Shape", ma, "Fill an area", "The shape a path goes round, closed straight and filled or outlined")).in("a", "Path", Kind.PATH).out("o", "Marks", Kind.MARKS)
-                .set(list("style", "Style", "Filled, outlined, or both", "fill", "fill", "outline", "both"), r("width", 3).px(), follow);
+                .set(list("style", "Style", "Filled, outlined, or both", "fill", "fill", "outline", "both"), r("width", 3).px(), follow,
+                        list("blend", "Blend", "One colour: a Ramp gives the shape one of its colours. Across it: the Ramp's colours run across the shape, in steps", "one colour", "one colour", "across it").fixed().late(),
+                        n("angle", "Angle", 0, 180, 0, "Which way the colours run, in degrees (0: left to right)").whole().late(),
+                        n("steps", "Steps", 0, 32, 0, "How many steps the colours take. 0: as many as the toolbar's Steps, or a smooth blend of two colours").whole().late(),
+                        list("under", "While drawing", "What shows until the pen lifts: the shape so far, or a line as wide as Width that fills when you let go", "the shape", "the shape", "a line").fixed().late());
+        add(new Type("hatch", "Fill lines", ma, "Fill an area", "Fills the area a path goes round with lines from edge to edge. Plug Bass into Wave and they bend with it")).in("a", "Path", Kind.PATH).out("o", "Marks", Kind.MARKS)
+                .set(n("rows", "Rows", 4, 120, 12, "How far apart the lines are, in pixels").px().whole(), n("angle", "Angle", 0, 180, 0, "Which way they run, in degrees (0: left to right)").whole(), r("width", 2).px(),
+                        n("wave", "Wave", 0, 60, 0, "How far the lines swing from side to side, in pixels").px().whole(), r("wavelength").px().whole(),
+                        n("count", "Lines", 1, 8, 1, "How many lines side by side in each row").counts(), r("gap").px().whole(), follow);
         Setting fills = list("fills", "Fills", "A band along the path, or the area the path goes round", "along the path", "along the path", "inside");
         add(new Type("cells", "Cells", ma, "Fill an area", "Cuts a band along the path, or the area it goes round, into a mosaic. The music can burst it, flip it and make it sparkle"))
                 .in("a", "Path", Kind.PATH).out("o", "Marks", Kind.MARKS)
@@ -527,8 +557,10 @@ public final class AlcNodes {
                 .in("a", "Pick", Kind.SIGNAL).out("o", "Colour", Kind.COLOUR)
                 .set(list("from", "From", "Own: the five here. Strip: Kinseam's palette strip as the stroke starts", "own", "own", "strip"), c("c1", "First", 0xe0563f, BYHAND),
                         c("c2", "Second", 0xf7c65c, BYHAND), c("c3", "Third", 0x6fb894, BYHAND), c("c4", "Fourth", 0x4f8fd0, BYHAND), c("c5", "Fifth", 0xc07ad6, BYHAND));
-        add(new Type("alternate", "Alternate", co, "Pick", "Two colours in turn, mark by mark")).out("o", "Colour", Kind.COLOUR)
-                .set(c("c1", "First", 0x8fc3c9, BYHAND), c("c2", "Second", 0xddb65c, BYHAND), n("every", "Every", 1, 20, 1, "How many marks before it changes"));
+        add(new Type("alternate", "Alternate", co, "Pick", "Two colours in turn, mark by mark. Swap on makes them change places with the music")).out("o", "Colour", Kind.COLOUR)
+                .set(c("c1", "First", 0x8fc3c9, BYHAND), c("c2", "Second", 0xddb65c, BYHAND), n("every", "Every", 0, 20, 1, "How many marks before it changes. 0: all of them have the same colour, for a Swap that changes the whole layer"),
+                        list("swap", "Swap on", "The two colours change places on every beat, bar, kick or snare, on finished strokes too", "off", AlcLab.SWAPS).fixed().late(),
+                        n("fade", "Swap fade", 0, 1000, 0, "How long the colours take to fade into each other when they swap, in milliseconds. 0: at once, which a roll of kicks or snares can turn into a strobe").whole().late());
         add(new Type("gradient", "Gradient", co, "Blend", "Runs through three colours. Position says where: Pressure, Kick or any signal. With nothing plugged in, it runs along the line"))
                 .in("a", "Position", Kind.SIGNAL).out("o", "Colour", Kind.COLOUR)
                 .set(c("c1", "Start", 0x2f5fa8, BYHAND), c("c2", "Middle", 0xc0508f, BYHAND), c("c3", "End", 0xffd257, BYHAND));
@@ -536,6 +568,9 @@ public final class AlcNodes {
                 .out("o", "Colour", Kind.COLOUR)
                 .set(list("from", "From", "My two: Primary and Secondary. Own: the colours here. Strip: Kinseam's palette strip. Rainbow: starting somewhere else each stroke", "own", AlcGraphRamp.FROM),
                         list("by", "Colours run", "Along or across the marks, inward from the edge, by chance, one after another, or where Place says", "along", AlcGraphRamp.BY),
+                        list("pingpong", "Ping pong", "The colours run there and back: first, last, first again, as many times as you say. More Steps make it smoother", "off", AlcRecipe.PONGS).late(),
+                        list("swap", "Swap on", "The colours run from the other end, and back, on every beat, bar, kick or snare, on finished strokes too", "off", AlcLab.SWAPS).fixed().late(),
+                        n("fade", "Swap fade", 0, 1000, 0, "How long the colours take to fade into each other when they swap, in milliseconds. 0: at once, which a roll of kicks or snares can turn into a strobe").whole().late(),
                         n("place", "Place", 0, 100, 50, "Where in the colours each mark sits: 0 the first, 100 the last. Plug a signal in"),
                         n("hold", "Start", 0, 100, 0, "How far along the first colour holds before the blending starts, in percent"),
                         n("colours", "Colours", 2, 8, 3, "How many of the colours below it uses").whole());

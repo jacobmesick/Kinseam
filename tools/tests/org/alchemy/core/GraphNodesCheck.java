@@ -276,6 +276,7 @@ public class GraphNodesCheck {
         l = draw("node a along 0 0\nset a.spacing = 10\nwire pen.o -> a.a\nnode d dots 0 0\nset d.size = 4\nwire a.o -> d.a\nnode l layer 0 0\nwire d.o -> l.a\nnode x alternate 0 0\nset x.every = 3\nwire x.o -> l.c\nwire l.o -> out.1\n");
         int a = GraphRunCheck.closes(l.get(0).path), b = GraphRunCheck.closes(l.get(1).path);
         need(l.size() == 2 && Math.abs(a - b) <= 3, "Alternate takes turns (" + a + " and " + b + ")");
+        swaps();
         need(draw("node a along 0 0\nset a.spacing = 5\nwire pen.o -> a.a\nnode d dots 0 0\nwire a.o -> d.a\nnode l layer 0 0\nwire d.o -> l.a\nnode x palette 0 0\nset x.from = strip\nwire x.o -> l.c\nwire l.o -> out.1\n").size() == 3,
                 "Palette from the strip: its three colours, by chance");
 
@@ -295,6 +296,48 @@ public class GraphNodesCheck {
         need(top == 1 && Math.abs(later - Math.exp(-0.96)) < 0.01, "Fall jumps up and falls away: " + later);
         System.out.println(fails == 0 ? "ALL OK" : fails + " FAILED");
         System.exit(fails == 0 ? 0 : 1);
+    }
+
+    /** Alternate's two colours change places on a hit */
+    static void swaps() {
+        String[][] on = {{"beat", "Beat random"}, {"bar", "Bar random"}, {"kick", "Kick random"}, {"snare", "Snare random"}};
+        String text = "node a along 0 0\nset a.spacing = 10\nwire pen.o -> a.a\nnode d dots 0 0\nset d.size = 4\nwire a.o -> d.a\nnode l layer 0 0\nwire d.o -> l.a\nnode x alternate 0 0\n"
+                + "set x.c1 = #ff0000\nset x.c2 = #0000ff\nset x.every = 4\nwire x.o -> l.c\nwire l.o -> out.1\n";
+        for (String[] k : on) {
+            AlcGraphRun r = GraphRunCheck.run(text + "set x.swap = " + k[0] + "\n", inked(90), new AlcGraphPins());
+            GraphRunCheck.Fake m = music();
+            m.hits.put(k[1], 6L);
+            String first = reds(GraphRunCheck.frame(r, m, 100)), same = reds(GraphRunCheck.frame(r, m, 100));
+            m.hits.put(k[1], 7L);
+            String next = reds(GraphRunCheck.frame(r, m, 100));
+            m.hits.put(k[1], 8L);
+            String back = reds(GraphRunCheck.frame(r, m, 100));
+            need(r.lives() && first.equals(same) && !first.equals(next) && first.equals(back), "Alternate swaps its colours on each " + k[0] + ", and back on the next");
+        }
+        AlcGraphRun r = GraphRunCheck.run(text, inked(90), new AlcGraphPins());
+        GraphRunCheck.Fake m = music();
+        String first = reds(GraphRunCheck.frame(r, m, 100));
+        m.hits.put("Beat random", 1L);
+        need(!r.lives() && first.equals(reds(GraphRunCheck.frame(r, m, 100))), "with Swap on off it stays, and the stroke may rest");
+        // Every 0: the whole line changes colour
+        r = GraphRunCheck.run("node r ribbon 0 0\nwire pen.o -> r.a\nnode l layer 0 0\nwire r.o -> l.a\nnode x alternate 0 0\nset x.c1 = #ff0000\nset x.c2 = #0000ff\nset x.swap = beat\nset x.every = 0\nwire x.o -> l.c\nwire l.o -> out.1\n",
+                inked(90), new AlcGraphPins());
+        m = music();
+        m.hits.put("Beat random", 0L);
+        AlcGraphRun.Piece one = GraphRunCheck.frame(r, m, 100).get(0);
+        m.hits.put("Beat random", 1L);
+        AlcGraphRun.Piece two = GraphRunCheck.frame(r, m, 100).get(0);
+        need(one.path == two.path && one.colour.equals(Color.RED) && two.colour.equals(Color.BLUE), "with Every 0 a ribbon goes from one to the other whole");
+    }
+
+    /** where the red marks are */
+    static String reds(List<AlcGraphRun.Piece> l) {
+        for (AlcGraphRun.Piece p : l) {
+            if (p.colour.equals(Color.RED)) {
+                return p.path.getBounds2D() + " " + GraphRunCheck.closes(p.path);
+            }
+        }
+        return "none";
     }
 
     static AlcGraphParts.Ink inkedSteps(int steps) {

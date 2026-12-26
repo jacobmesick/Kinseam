@@ -839,6 +839,11 @@ the strokes you draw **next**; strokes already on the canvas keep their look (Re
 every Live stroke). Pins are ordinary toolbar sliders, so MIDI learn, Modulation, presets, Scenes
 and Songs all work on them. Every brush that comes with Kinseam has two to four pins already.
 
+**Fill in the Brush Lab.** The **Path** page has the brush's own Fill (off, loop or tap) and, under
+it, **Fill angle**, **Rows**, **Gap**, **Outline** and **Steps**. Tick **own** to give this brush a
+value of its own, saved with it; without the tick it uses whatever the toolbar says. Picking the
+brush puts its values on the toolbar, and picking another one puts yours back.
+
 **Variations** are named versions of one brush: an *Up tempo* and a *Smooth jazz* of the same
 ribbon, say. A variation keeps only what it changes from the brush (its **Base**): settings,
 colours, gradients, alternates, textures, shapes, styles, wires, pins, Fill and toolbar values. It
@@ -869,7 +874,7 @@ never adds, removes or changes layers; do that in Base and every variation follo
 
 A Brush Lab brush can also be made of **nodes**: boxes joined by wires, where almost anything can
 drive anything. In the Brush Lab press **New...** and choose **Nodes**. To see how one works, pick
-one of the five that come with Kinseam (they have a small icon of three joined dots in the list):
+one of the ten that come with Kinseam (they have a small icon of three joined dots in the list):
 
 - **Night Vine**: a stem whose branches carry stars at their tips; the kick opens the stars.
 - **Kick Mirror**: your line repeated round the canvas, with dots that the kick throws out.
@@ -877,6 +882,13 @@ one of the five that come with Kinseam (they have a small icon of three joined d
   palette colours. The ribbon's colour is pinned.
 - **Pressure Drives Everything**: one signal, the pen's pressure, in many settings at once.
 - **Ladybugs**: an SVG drawing walking along a stem, growing a little on the kick.
+- **Stained Glass**: a mosaic of Cells along your line. Press harder for a wider band; the hats make it
+  sparkle and the kick shakes it apart.
+- **Contour Map**: draw a loop and it becomes an island, with Contours from the coast to the top. The bass
+  pushes the lines out.
+- **Fireflies**: Particles drifting off a thin line, and sparks that fly on each kick.
+- **Rose Window**: a ribbon and diamonds turned round the middle of the canvas by Repeat marks.
+- **Meadow**: made from two groups, Stem and Flowers. Double-click one to see what is in it.
 
 How a brush is put together, from left to right:
 
@@ -924,6 +936,23 @@ Working with them:
 - **Right-click** the group for the same things, or to show and hide its previews (**P**). **Delete** removes
   them, **Ctrl+A** selects everything and **Esc** nothing.
 
+**Groups.** Fold a part of a brush into one box, and keep it for other brushes.
+
+![A group folded into one box, and the same group open on its tray](manual/node-group.png)
+
+- Select some nodes and press **Ctrl+G**, then type a name. The wires that crossed the edge plug into the
+  box. The brush draws exactly the same.
+- **Double-click** the box (or press **Enter**) to open it on a tray, right where it is. Everything works as
+  usual in there, and a node you drop on the tray joins the group. Double-click the tray's title, or press
+  **Esc**, to fold it.
+- **Right-click > Show on the front** picks which settings show on the folded box. With the group open you
+  can also right-click a setting and tick it.
+- **Right-click > Save group** puts it in the browser under **My groups**. Drag it from there into any
+  brush. Each one is a **copy**: change one and no other brush changes. **Save group again** replaces the
+  one in My groups.
+- **Ctrl+Shift+G** takes a group apart; its nodes stay where they are. A group can't hold another group,
+  the Pen path or the Brush.
+
 **Previews.** A preview is a tiny picture above a node: what the brush has made up to there, drawn on
 the test stroke. They are off until you want one.
 
@@ -961,6 +990,42 @@ the test stroke. They are off until you want one.
 - The brush **keeps its drawing**: you can move or delete the file, and the brush still works on
   another computer.
 
+**Fill.** The **Pen path** node says what your pen does:
+
+- **Draw** is a line, as always. **Close the loop** joins its ends when the pen lifts. **Tap to fill** takes
+  the area enclosed by lines already on the canvas: tap inside it. **Gap** is how wide an opening still counts
+  as closed.
+- Then choose what goes inside: **Shape** paints it, **Fill lines** hatches it, **Points in an area** puts dots,
+  stamps or your own SVG in rows, and **Cells** and **Contours** (with **Fills** on *Inside*) fill it with tiles
+  or map lines.
+- **Fill lines** has **Rows**, **Angle** and **Wave**, and all three take wires. Plug **Bass** into Wave and the
+  hatching bends with it.
+- **Shape** can lay a Ramp across itself: turn **Blend** to *Across it*, and set its **Angle** and **Steps**.
+  **While drawing** on *A line* shows a line until you let go, then fills it.
+- **Points in an area** has its own **Rows**, and **At the edge** cuts marks off cleanly where the area ends.
+- Two Pen paths in one brush, one that closes and one that draws, give you a fill with its outline on top.
+  Fills don't flow, so Flow does nothing to them.
+
+**Colours that swap on the beat.** The **Alternate** node (under Colours) gives marks two colours in turn. Set its
+**Swap on** to *Beat*, *Bar*, *Kick* or *Snare* and the two change places every time, on the strokes you have
+already drawn too, all of them together. Turn **Every** down to 0 and the whole layer has one
+colour at a time, so a Ribbon flips from the first to the second. Plug other colour nodes
+into **First** and **Second** to swap those instead.
+
+The **Ramp** node has **Swap on** too, and so does every layer of a slider brush, under its Colour. *Primary* and
+*Secondary* change places, and so do *Colour alternate 1* and *2*; a gradient runs from its other end. Palettes and
+the rainbow have no two ends, so they don't have it. **Convert to Nodes** keeps it.
+
+**Swap fade**, just under it, is how long the colours take to fade into each other, up to 1000 ms. At 0 they swap
+at once. Safety guidance for people with photosensitive epilepsy is to stay under three flashes a second.
+Swapping on *Beat* or *Bar* stays under that at normal tempos, but a roll of kicks or snares may not, so give *Kick*
+and *Snare* a fade when an audience is watching. A new hit in the middle of a fade turns it round, so it never jumps.
+
+**Ping pong.** The **Ramp** node, and **Gradient** in a slider brush, can run there and back: first colour, last
+colour, first again, up to four times. It works along, across and inward. It is made of flat steps, so it
+exports cleanly to SVG and PDF; turn **Steps** up to make it smoother. Marks that take the colours in turn, and a
+Shape's outline, don't change.
+
 **Living parts.** Four nodes keep moving with the music after you let go. They are under **Paths** and
 **Marks**, and plug into a Layer like anything else:
 
@@ -987,9 +1052,10 @@ in **Base** and every variation follows.
 You get a copy called *Name nodes*, which draws the same, with its pins and music wires in place, ready to
 take apart. The first brush stays as it was. There is no way back from nodes to sliders, so keep both.
 
-- A few parts have no node: a brush's own **Fill**, a **nib** you drew, stamps from your own file, a **Shape** that
+- A few parts have no node: a **nib** you drew, a Fill that keeps its **Outline**, stamps from your own file, a **Shape** that
   is not simply filled, and a palette on particles. The button is grey then, and says which it is. Of the 69
-  slider brushes that come with Kinseam, 65 convert.
+  slider brushes that come with Kinseam, 67 convert. A brush's own **Fill** comes along with
+  its angle and rows. If it left those to the toolbar, the copy starts at the toolbar's usual 0 and 12.
 - Variations come along when they only turn settings. One that switches a layer or changes its colour rule stays
   with the first brush, and Kinseam tells you its name.
 

@@ -24,6 +24,28 @@ import java.util.Map;
  */
 public final class AlcGraph {
 
+    /** What its pen fills: AlcNodes.TAP, LOOP, or null for a line. One pen that taps makes the whole brush a tap */
+    public String fill() {
+        String f = null;
+        for (Node n : nodes) {
+            if (AlcNodes.PEN.equals(n.type) && !AlcNodes.TAP.equals(f)) {
+                String c = choice(n, "fill");
+                f = AlcNodes.TAP.equals(c) || AlcNodes.LOOP.equals(c) ? c : f;
+            }
+        }
+        return f;
+    }
+
+    /** ...and the gaps a tap may jump */
+    public float gap() {
+        for (Node n : nodes) {
+            if (AlcNodes.PEN.equals(n.type) && AlcNodes.TAP.equals(choice(n, "fill"))) {
+                return num(n, "gap");
+            }
+        }
+        return 0;
+    }
+
     public static final int MAX_NODES = 200, MAX_LAYERS = 16;
     static final String NEWER = "This node comes from a newer Kinseam.";
 
@@ -84,6 +106,106 @@ public final class AlcGraph {
 
         boolean goesTo(String node, String port) {
             return to.equals(node) && in.equals(port);
+        }
+    }
+
+    /** Nodes folded into one box, in the Lab. Only how it looks: it draws as if there were none */
+    static final class Group {
+
+        final String id;
+        String name = "";
+        /** is it open, its nodes in sight? One at a time */
+        boolean open;
+        final java.util.Set<String> in = new java.util.LinkedHashSet<String>();
+        /** what its box shows: "node.port" a socket or setting, ">node.port" an output */
+        final List<String> front = new ArrayList<String>();
+
+        Group(String id) {
+            this.id = id;
+        }
+
+        Group copy() {
+            Group q = new Group(id);
+            q.name = name;
+            q.open = open;
+            q.in.addAll(in);
+            q.front.addAll(front);
+            return q;
+        }
+    }
+
+    final List<Group> groups = new ArrayList<Group>();
+
+    Group group(String id) {
+        for (Group q : groups) {
+            if (q.id.equals(id)) {
+                return q;
+            }
+        }
+        return null;
+    }
+
+    /** The group a node is in, or null */
+    Group groupOf(String node) {
+        for (Group q : groups) {
+            if (q.in.contains(node)) {
+                return q;
+            }
+        }
+        return null;
+    }
+
+    /** An id no group and no node has yet */
+    String freshGroup() {
+        for (int k = 1;; k++) {
+            if (group("g" + k) == null && node("g" + k) == null) {
+                return "g" + k;
+            }
+        }
+    }
+
+    /** Can this stand on a group's front? */
+    boolean fronts(Group q, String what) {
+        boolean out = what.startsWith(">");
+        int dot = what.indexOf('.');
+        Node n = dot < 0 ? null : node(what.substring(out ? 1 : 0, dot));
+        if (n == null || !q.in.contains(n.id)) {
+            return false;
+        }
+        String port = what.substring(dot + 1);
+        AlcNodes.Type t = AlcNodes.get(n.type);
+        if (out || t == null || t.setting(port) != null) {
+            return t == null || (out ? t.socket(port, true) != null : true);
+        }
+        Wire w = into(n.id, port);
+        return t.socket(port, false) != null && (w == null || !q.in.contains(w.from));   // one that is wired inside is no way in
+    }
+
+    /** Every wire that crosses a group's edge has its socket there; what is gone is gone */
+    void fronts() {
+        for (int i = groups.size() - 1; i >= 0; i--) {
+            Group q = groups.get(i);
+            for (java.util.Iterator<String> k = q.in.iterator(); k.hasNext();) {
+                if (node(k.next()) == null) {
+                    k.remove();
+                }
+            }
+            if (q.in.isEmpty()) {
+                groups.remove(i);
+                continue;
+            }
+            for (int k = q.front.size() - 1; k >= 0; k--) {
+                if (!fronts(q, q.front.get(k)) || q.front.indexOf(q.front.get(k)) < k) {
+                    q.front.remove(k);
+                }
+            }
+            for (Wire w : wires) {
+                boolean a = q.in.contains(w.from), b = q.in.contains(w.to);
+                String s = a ? ">" + w.from + "." + w.out : w.to + "." + w.in;
+                if (a != b && !q.front.contains(s)) {
+                    q.front.add(s);
+                }
+            }
         }
     }
 
@@ -274,7 +396,7 @@ public final class AlcGraph {
     String freshId(String type, AlcGraphPins pins) {
         String base = type.replaceAll("[^A-Za-z0-9]", "");
         for (int k = 1;; k++) {
-            if (node(base + k) == null && (pins == null || !pins.knows(base + k))) {
+            if (node(base + k) == null && group(base + k) == null && (pins == null || !pins.knows(base + k))) {
                 return base + k;
             }
         }
@@ -292,6 +414,9 @@ public final class AlcGraph {
             g.wires.add(c);
         }
         g.kept.addAll(kept);
+        for (Group q : groups) {
+            g.groups.add(q.copy());
+        }
         return g;
     }
 
@@ -354,6 +479,7 @@ public final class AlcGraph {
 
     private String bare() {
         AlcGraph g = copy();
+        g.groups.clear();
         for (Node n : g.nodes) {
             n.x = n.y = 0;
             n.preview = false;
@@ -367,8 +493,12 @@ public final class AlcGraph {
         return g.write("");
     }
 
-    /** Stand the nodes, and open the previews, as they are there */
+    /** Stand the nodes, open the previews and group them as they are there */
     void placeLike(AlcGraph o) {
+        groups.clear();
+        for (Group q : o.groups) {
+            groups.add(q.copy());
+        }
         for (Node n : nodes) {
             Node q = o.node(n.id);
             if (q != null) {
@@ -464,6 +594,16 @@ public final class AlcGraph {
             boolean layer = end != null && w.to.equals(end.id) && AlcNodes.isLayer(w.in);
             b.append("wire ").append(w.from).append('.').append(w.out).append(" -> ").append(w.to).append('.').append(layer ? Integer.toString(++k) : w.in).append('\n');
         }
+        for (Group q : groups) {
+            b.append("group ").append(q.id).append(" = ").append(q.name).append('\n');
+            b.append("group ").append(q.id).append(".nodes = ").append(String.join(" ", q.in)).append('\n');
+            if (!q.front.isEmpty()) {
+                b.append("group ").append(q.id).append(".front = ").append(String.join(" ", q.front)).append('\n');
+            }
+            if (q.open) {
+                b.append("group ").append(q.id).append(".open = on\n");
+            }
+        }
         for (String l : kept) {
             b.append(l).append('\n');
         }
@@ -483,6 +623,7 @@ public final class AlcGraph {
     public static AlcGraph read(String text) {
         AlcGraph g = new AlcGraph();
         Map<String, Wire> wired = new LinkedHashMap<String, Wire>();   // by its line
+        List<String> grouped = new ArrayList<String>();
         List<String> sets = new ArrayList<String>();   // after the nodes, whichever came first in the text
         Map<String, List<String>> svg = new LinkedHashMap<String, List<String>>();   // a node's drawing, a shape a line
         for (String line : (text == null ? "" : text.replace("\uFEFF", "")).split("\r?\n")) {
@@ -494,6 +635,8 @@ public final class AlcGraph {
                 g.order = l.substring(l.indexOf('=') + 1).trim();
             } else if (l.startsWith("set ")) {
                 sets.add(line);
+            } else if (GROUP.matcher(l).matches()) {
+                grouped.add(l);
             } else if (l.startsWith("svg ") && l.split("\\s+", 3).length == 3) {
                 String id = l.split("\\s+", 3)[1];
                 if (!svg.containsKey(id)) {
@@ -548,7 +691,43 @@ public final class AlcGraph {
             }
         }
         AlcGraphRules.check(g);
+        g.readGroups(grouped);
         return g;
+    }
+
+    /** group g1 = its name; group g1.nodes = a b c; group g1.front = a.size >c.o; group g1.open = on */
+    private static final java.util.regex.Pattern GROUP = java.util.regex.Pattern.compile("group\\s+(" + ID + ")(?:\\.(nodes|front|open))?\\s*=(.*)");
+
+    private void readGroups(List<String> lines) {
+        Map<String, Group> as = new LinkedHashMap<String, Group>();
+        boolean open = false;
+        for (String l : lines) {
+            java.util.regex.Matcher m = GROUP.matcher(l);
+            m.matches();
+            String id = m.group(1), what = m.group(2), v = m.group(3).trim();
+            Group q = as.get(id);
+            if (q == null) {
+                q = new Group(node(id) == null && group(id) == null ? id : freshGroup());
+                as.put(id, q);
+                groups.add(q);
+            }
+            if (what == null) {
+                q.name = clean(v);
+            } else if ("open".equals(what)) {
+                q.open = !open && "on".equals(v);
+                open |= q.open;
+            } else {
+                for (String s : v.split("\\s+")) {
+                    Node n = "nodes".equals(what) ? node(s) : null;
+                    if ("front".equals(what) && s.length() > 0) {
+                        q.front.add(s);
+                    } else if (n != null && !AlcNodes.PEN.equals(n.type) && !AlcNodes.BRUSH.equals(n.type) && groupOf(s) == null) {
+                        q.in.add(s);
+                    }
+                }
+            }
+        }
+        fronts();
     }
 
     private boolean readNode(String[] w) {

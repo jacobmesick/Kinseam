@@ -1,7 +1,7 @@
 #!/bin/bash
 # Node brushes in the running program, with the real mouse: New... > Nodes, nodes dragged in from
 # the browser, wires drawn, a wire that isn't allowed refused with its reason, Save, drawing with it,
-# an SVG chosen for a node, previews opened from the menu and with P, several nodes boxed, moved and copied to another brush, a slider brush converted to nodes, a pin moving a finished stroke (again with Stage Lock on), Undo and Redo, SVG as paths, and
+# an SVG chosen for a node, previews opened from the menu and with P, several nodes boxed, moved and copied to another brush, groups folded, opened, saved and used elsewhere, a slider brush converted to nodes, a pin moving a finished stroke (again with Stage Lock on), Undo and Redo, SVG as paths, and
 # the saved brush still there after a restart.
 # PARTS=select runs only that part, without the restart.
 #   KINSEAM_DIR=<run folder> JAVA=<java 22+> PY=<python> DISPLAY=:99 tools/tests/nodes.sh
@@ -68,7 +68,8 @@ kmcp.text('set_colors', color='#FFFFFF', second_color='#808080', alpha=255, blen
 if os.environ['PART'] == 'make':
     # ---- the built-in brushes, drawn without the Lab
     kmcp.text('set_pen', canvas_fluid='off')
-    for n, low in (('Night Vine', 1500), ('Kick Mirror', 300), ('Colour Play', 300), ('Pressure Drives Everything', 300), ('Ladybugs', 2000)):
+    for n, low in (('Night Vine', 1500), ('Kick Mirror', 300), ('Colour Play', 300), ('Pressure Drives Everything', 300), ('Ladybugs', 2000),
+                   ('Stained Glass', 5000), ('Contour Map', 1000), ('Fireflies', 300), ('Rose Window', 1500), ('Meadow', 1500)):
         need(kmcp.text('brush_lab', action='list').count('- ' + n + ' (nodes)') == 1, n + ' comes with Kinseam')
         kmcp.text('brush_lab', action='use', name=n); clear()
         draw(0.5)
@@ -244,6 +245,43 @@ elif os.environ['PART'] == 'previews':
     t = kmcp.text('brush_lab', action='get', name='Seen')
     need('preview' not in before and t.count('.preview = on') == 2, 'Save keeps which are open')
     need(strokes() == plain, 'the canvas has what it had: %d shapes' % strokes())
+elif os.environ['PART'] == 'groups':
+    # ---- groups: Ctrl+G and a name, open and folded with a double-click, saved to My groups, put in another brush
+    def keys(k): robot('with', 17, k)
+    kmcp.text('set_pen', canvas_fluid='off')
+    kmcp.text('brush_lab', action='use', name='Meadow'); kmcp.text('brush_lab', action='open'); time.sleep(2)
+    w = where(); need(sorted(w['groups']) == ['Flowers', 'Stem'] and 'wa.wavelength' not in w['sockets'], 'Meadow opens with its two groups folded: %s' % sorted(w['groups']))
+    if os.environ.get('SHOT'): screen().save(os.environ['SHOT'] + '.folded.png')
+    robot('twice', *w['groups']['Stem']); time.sleep(0.5); w = where()
+    need('wa.wavelength' in w['sockets'], 'a double-click opens one')
+    if os.environ.get('SHOT'): screen().save(os.environ['SHOT'] + '.open.png')
+    robot('twice', *w['groups']['Stem']); time.sleep(0.5); w = where()
+    need('wa.wavelength' not in w['sockets'], 'and one on its title folds it')
+    text = 'nodebrush = 1\nname = Folds\nnode pen pen 0 0\nnode w wave 235 0\nnode r ribbon 470 0\nset r.width = 20\nnode l layer 705 0\nnode out brush 940 0\nwire pen.o -> w.a\nwire w.o -> r.a\nwire r.o -> l.a\nwire l.o -> out.1\n'
+    kmcp.text('brush_lab', action='save', name='Folds', text=text)
+    kmcp.text('brush_lab', action='use', name='Folds'); time.sleep(1.5); clear(); draw(0.5); plain, shapes = ink(canvas()), strokes()
+    kmcp.text('brush_lab', action='open'); time.sleep(1); s = where()['sockets']
+    robot(s['w.a'][0] + 6, s['w.a'][1] + 160, s['r.a'][0] + 30, s['r.a'][1]); need(sorted(where()['selected']) == ['r', 'w'], 'two are selected with a box')
+    keys(71); time.sleep(0.6); robot('keys', 'swing\n'); time.sleep(0.6); w = where()   # Ctrl+G, its name
+    need(len(w['groups']) == 1 and [k.lower() for k in w['groups']] == ['swing'] and 'w.wavelength' not in w['sockets'], 'Ctrl+G and a name: %s' % w['groups'])
+    if w['groups']:
+        x, y = list(w['groups'].values())[0]
+        robot('rclick', x, y); time.sleep(0.4)
+        if os.environ.get('SHOT'): screen().save(os.environ['SHOT'] + '.menu.png')
+        robot('click', x + 30, y + 78); time.sleep(0.8); w = where()   # the fourth in the menu
+        need('is in My groups' in w['status'], 'Save group: ' + w['status'])
+    click('Save'); time.sleep(1.5)
+    t = kmcp.text('brush_lab', action='get', name='Folds')
+    need('group g1.nodes = w r' in t, 'the brush is saved with its group')
+    clear(); draw(0.5); now = ink(canvas()); need(strokes() == shapes, 'and draws as many shapes as before: %d and %d' % (strokes(), shapes))
+    kmcp.text('brush_lab', action='use', name='Night Vine'); kmcp.text('brush_lab', action='open'); time.sleep(1.5)
+    q = where()['search']; robot('fill', q[0], q[1], 'swing'); time.sleep(0.6); w = where()
+    mine = [k for k in w['browser'] if k.lower() == 'swing']; need(len(mine) == 1, 'My groups has it, in another brush: %s' % sorted(w['browser']))
+    if mine:
+        c = w['canvas']; b = w['browser'][mine[0]]; robot(b[0], b[1], c[0] + c[2] // 2, c[1] + c[3] - 60); time.sleep(0.8); w = where()
+        need([k.lower() for k in w['groups']] == ['swing'] and len(w['selected']) == 2, 'dragged from there onto the canvas: %s' % w['status'])
+    keys(90); time.sleep(0.5); need(where()['groups'] == {}, 'one undo takes it out')
+    kmcp.text('clear_canvas')
 elif os.environ['PART'] == 'convert':
     # ---- a slider brush made into nodes, by the button and by Claude
     kmcp.text('set_pen', canvas_fluid='off')
@@ -260,9 +298,9 @@ elif os.environ['PART'] == 'convert':
     need(strokes() == was > 0, 'it draws as many shapes: %d and %d' % (strokes(), was))
     said = kmcp.text('brush_lab', action='convert', name='Kaleidoscope')
     need('Kaleidoscope nodes' in said and 'as it was' in said, 'Claude can convert one: ' + said)
-    try: said = kmcp.text('brush_lab', action='convert', name='Shatter Pane')
+    try: said = kmcp.text('brush_lab', action='convert', name='Glitter Fall')
     except Exception as ex: said = str(ex)
-    need('Fill' in said, 'one that nodes cannot draw is refused, with the part: ' + said)
+    need('particles' in said, 'one that nodes cannot draw is refused, with the part: ' + said)
     # ---- a new living part, with a variation
     kmcp.text('brush_lab', action='save', name='Alive', text='nodebrush = 1\nnode pen pen 0 0\nnode c cells 235 0\nset c.band = 60\nnode r ramp 235 300\nset r.from = own\nset r.c1 = #ff2050\nset r.c2 = #20ff60\nset r.colours = 2\n'
         'node l layer 470 0\nnode out brush 705 0\nwire pen.o -> c.a\nwire c.o -> l.a\nwire r.o -> l.c\nwire l.o -> out.1\nvariation = Wide\n[Wide] c.band = 140\n')
@@ -304,6 +342,14 @@ else:
     kmcp.text('brush_lab', action='use', name='Alive'); clear(); draw(0.5); im = canvas()
     if os.environ.get('SHOT'): im.save(os.environ['SHOT'] + '.alive.png')   # (the reddest end is behind the left panel)
     need(ink(im, (223, 64, 82)) > 300 and ink(im, (32, 255, 96)) > 300, 'Cells run from one colour of the Ramp to the other: %d and %d px' % (ink(im, (223, 64, 82)), ink(im, (32, 255, 96))))
+    # ---- Alternate swaps its two colours on the beat, on a stroke that is already drawn
+    kmcp.text('brush_lab', action='save', name='Swaps', text='nodebrush = 1\nnode pen pen 0 0\nnode r ribbon 235 0\nset r.width = 30\nnode a alternate 235 200\nset a.c1 = #ff2050\nset a.c2 = #20ff60\nset a.swap = beat\nset a.every = 0\n'
+        'node l layer 470 0\nnode out brush 705 0\nwire pen.o -> r.a\nwire r.o -> l.a\nwire a.o -> l.c\nwire l.o -> out.1\n')
+    kmcp.text('brush_lab', action='use', name='Swaps'); clear(); draw(0.5); seen = ''; t = time.time()
+    while time.time() < t + 5:
+        im = canvas(); seen += 'r' if ink(im, (255, 32, 80)) > 2000 else 'g' if ink(im, (32, 255, 96)) > 2000 else ''
+    turns = len(re.sub(r'(.)\1+', r'\1', seen)) - 1
+    need(5 <= turns <= 12 and strokes() == 1, 'Alternate swaps on the beat: %d times in 5 s at 128 BPM (%s)' % (turns, seen))
     kmcp.text('brush_lab', action='use', name='Seen'); kmcp.text('brush_lab', action='open'); time.sleep(2)
     need(len(where()['previews']) == 2, 'the same previews are open after a restart: %s' % sorted(where()['previews']))
     clear(); draw(0.5); a = strokes(); kmcp.text('brush_lab', action='use', name='Night Vine'); clear(); draw(0.5)
@@ -314,7 +360,7 @@ PYEOF
 }
 rc=0
 start nodes-run.log
-for p in ${PARTS:-make previews select convert}; do part $p || rc=1; done
+for p in ${PARTS:-make previews select groups convert}; do part $p || rc=1; done
 [ -n "${PARTS:-}" ] || start nodes-run2.log
 [ -n "${PARTS:-}" ] || part again || rc=1
 pkill -f -- "-Dkinseam.nodesRun=true"

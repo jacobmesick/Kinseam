@@ -50,25 +50,39 @@ final class AlcNodeBrowser extends JPanel {
     interface To {
 
         /** pointer over the canvas with this node (null: no more), in the browser list's place */
-        void over(AlcNodes.Type t, Component from, Point p);
+        void over(Line l, Component from, Point p);
 
-        void drop(AlcNodes.Type t, Component from, Point p);
+        void drop(Line l, Component from, Point p);
 
-        void add(AlcNodes.Type t);
+        void add(Line l);
     }
 
     static final Preferences PREFS = Preferences.userRoot().node("org/alchemy/nodes");
 
-    /** a line of the list: a group, what a few nodes do, or a node */
+    static final String MINE = "My groups";
+
+    /** a line of the list: a group, what a few nodes do, a node, or one of the artist's own groups */
     static final class Line {
 
         final String group, sub;
         final AlcNodes.Type type;
+        /** the name of one of My groups */
+        final String saved;
 
         Line(String group, String sub, AlcNodes.Type type) {
+            this(group, sub, type, null);
+        }
+
+        Line(String group, String sub, AlcNodes.Type type, String saved) {
             this.group = group;
             this.sub = sub;
             this.type = type;
+            this.saved = saved;
+        }
+
+        /** of what it puts in a brush (null: it puts nothing) */
+        String name() {
+            return type != null ? type.name : saved;
         }
     }
 
@@ -77,7 +91,7 @@ final class AlcNodeBrowser extends JPanel {
     final JList<Line> list = new JList<Line>(model);
     private final Set<String> shut = new HashSet<String>();
     private final To to;
-    private AlcNodes.Type carried;
+    private Line carried;
     private Point from;
     private boolean moved;
 
@@ -88,6 +102,9 @@ final class AlcNodeBrowser extends JPanel {
             if (PREFS.getBoolean("shut." + g, false)) {
                 shut.add(g);
             }
+        }
+        if (PREFS.getBoolean("shut." + MINE, false)) {
+            shut.add(MINE);
         }
         seek.setToolTipText("Search nodes by name, or by what they do");
         seek.getAccessibleContext().setAccessibleName("Search the node browser");
@@ -121,7 +138,7 @@ final class AlcNodeBrowser extends JPanel {
                 int k = e.getKeyCode();
                 if (k == KeyEvent.VK_ENTER) {
                     Line l = list.getSelectedValue();
-                    if (l == null || l.type == null && e.getSource() == seek) {
+                    if (l == null || l.name() == null && e.getSource() == seek) {
                         l = firstNode();
                     }
                     choose(l);
@@ -147,7 +164,11 @@ final class AlcNodeBrowser extends JPanel {
             @Override
             public void mousePressed(MouseEvent e) {
                 Line l = at(e.getPoint());
-                carried = SwingUtilities.isLeftMouseButton(e) && l != null ? l.type : null;
+                carried = SwingUtilities.isLeftMouseButton(e) && l != null && l.name() != null ? l : null;
+                if (SwingUtilities.isRightMouseButton(e) && l != null && l.saved != null) {
+                    list.setSelectedValue(l, false);
+                    menu(l).show(list, e.getX(), e.getY());
+                }
                 from = e.getPoint();
                 moved = false;
             }
@@ -162,7 +183,7 @@ final class AlcNodeBrowser extends JPanel {
 
             @Override
             public void mouseReleased(MouseEvent e) {
-                AlcNodes.Type t = carried;
+                Line t = carried;
                 carried = null;
                 if (t != null && moved) {
                     AlcNodeBrowser.this.to.drop(t, list, e.getPoint());
@@ -184,7 +205,7 @@ final class AlcNodeBrowser extends JPanel {
 
     private Line firstNode() {
         for (int i = 0; i < model.size(); i++) {
-            if (model.get(i).type != null) {
+            if (model.get(i).name() != null) {
                 return model.get(i);
             }
         }
@@ -197,11 +218,41 @@ final class AlcNodeBrowser extends JPanel {
     }
 
     private void choose(Line l) {
-        if (l != null && l.type != null) {
-            to.add(l.type);
+        if (l != null && l.name() != null) {
+            to.add(l);
         } else if (l != null && l.sub == null) {
             roll(l.group, !shut.contains(l.group));
         }
+    }
+
+    /** a group was saved or deleted */
+    void saved() {
+        fill();
+    }
+
+    /** The menu of one of My groups. Deleting can't be undone, so it takes a second click */
+    javax.swing.JPopupMenu menu(final Line l) {
+        javax.swing.JPopupMenu m = new javax.swing.JPopupMenu();
+        javax.swing.JMenuItem put = new javax.swing.JMenuItem("Add to the brush"), gone = new javax.swing.JMenuItem("Yes, delete " + l.saved);
+        put.addActionListener(new java.awt.event.ActionListener() {
+
+            public void actionPerformed(java.awt.event.ActionEvent e) {
+                to.add(l);
+            }
+        });
+        gone.setToolTipText("Brushes that use it keep theirs");
+        gone.addActionListener(new java.awt.event.ActionListener() {
+
+            public void actionPerformed(java.awt.event.ActionEvent e) {
+                AlcNodeGroups.delete(l.saved);
+                saved();
+            }
+        });
+        javax.swing.JMenu d = new javax.swing.JMenu("Delete");
+        d.add(gone);
+        m.add(put);
+        m.add(d);
+        return m;
     }
 
     void roll(String group, boolean up) {
@@ -245,11 +296,31 @@ final class AlcNodeBrowser extends JPanel {
                 }
             }
         }
+        List<String> mine = new ArrayList<String>();
+        for (String s : AlcNodeGroups.names()) {
+            if (s.toLowerCase(java.util.Locale.ROOT).contains(seek.getText().trim().toLowerCase(java.util.Locale.ROOT))) {
+                mine.add(s);
+            }
+        }
+        if (all || !mine.isEmpty()) {
+            model.addElement(new Line(MINE, null, null));
+            if (!all || !shut.contains(MINE)) {
+                if (mine.isEmpty()) {
+                    model.addElement(new Line(MINE, "Select nodes, press Ctrl+G, then Save group", null));
+                }
+                for (String s : mine) {
+                    model.addElement(new Line(MINE, "", null, s));
+                }
+            }
+        }
         if (model.isEmpty()) {
             model.addElement(new Line("", "No node matches. Try fewer letters.", null));
         } else if (!all) {
+            String want = seek.getText().trim().toLowerCase(java.util.Locale.ROOT);
+            boolean own = found.isEmpty() || !mine.isEmpty() && mine.get(0).toLowerCase(java.util.Locale.ROOT).startsWith(want)
+                    && !found.get(0).name.toLowerCase(java.util.Locale.ROOT).startsWith(want);
             for (int i = 0; i < model.size(); i++) {
-                if (model.get(i).type == found.get(0)) {
+                if (own ? !mine.isEmpty() && mine.get(0).equals(model.get(i).saved) : model.get(i).type == found.get(0)) {
                     list.setSelectedIndex(i);   // the best match is what Enter adds
                     list.ensureIndexIsVisible(i);
                 }
@@ -258,6 +329,9 @@ final class AlcNodeBrowser extends JPanel {
     }
 
     private static String about(String group) {
+        if (MINE.equals(group)) {
+            return "Groups you saved. Each use is a copy: changing one changes no other brush";
+        }
         switch (AlcNodeSkin.kind(group)) {
             case SIGNAL:
                 return "A number that moves. Goes into any setting";
@@ -281,15 +355,17 @@ final class AlcNodeBrowser extends JPanel {
             JLabel c = (JLabel) super.getListCellRendererComponent(l, v, i, sel, focus);
             Line n = (Line) v;
             boolean head = n.sub == null;
-            c.setText(head ? n.group : n.type != null ? n.type.name : n.sub);
-            c.setFont(head ? AlcNodeSkin.BOLD : n.type != null ? AlcNodeSkin.TEXT : AlcNodeSkin.SMALL);
-            c.setIcon(head ? new Head(n.group) : n.type != null ? new Bar(AlcNodeSkin.of(n.type)) : null);
+            boolean item = n.name() != null;
+            c.setText(head ? n.group : item ? n.name() : n.sub);
+            c.setFont(head ? AlcNodeSkin.BOLD : item ? AlcNodeSkin.TEXT : AlcNodeSkin.SMALL);
+            c.setIcon(head ? new Head(n.group) : item ? new Bar(n.type != null ? AlcNodeSkin.of(n.type) : AlcNodeSkin.GROUP) : null);
             c.setIconTextGap(7);
-            if (n.type == null && !head && !sel) {
+            if (!item && !head && !sel) {
                 c.setForeground(AlcTheme.textDim());
             }
-            c.setBorder(BorderFactory.createEmptyBorder(head ? 7 : n.type != null ? 4 : 5, head ? 4 : n.type != null ? 12 : 8, n.type != null ? 4 : 3, 4));
-            c.setToolTipText("<html><div style='width:220px'>" + (head ? about(n.group) : n.type != null ? n.type.tip + "<br><br>Drag it onto the canvas or a wire, or click to add it" : n.sub)
+            c.setBorder(BorderFactory.createEmptyBorder(head ? 7 : item ? 4 : 5, head ? 4 : item ? 12 : 8, item ? 4 : 3, 4));
+            c.setToolTipText("<html><div style='width:220px'>" + (head ? about(n.group) : n.type != null ? n.type.tip + "<br><br>Drag it onto the canvas or a wire, or click to add it"
+                    : n.saved != null ? "One of your groups. Drag it onto the canvas, or click to add a copy" : n.sub)
                     + "</div></html>");
             return c;
         }
@@ -317,6 +393,13 @@ final class AlcNodeBrowser extends JPanel {
             java.awt.Polygon p = up ? new java.awt.Polygon(new int[]{x + 2, x + 7, x + 2}, new int[]{y + 4, y + 8, y + 12}, 3)
                     : new java.awt.Polygon(new int[]{x, x + 9, x + 4}, new int[]{y + 5, y + 5, y + 11}, 3);
             g2.fill(p);
+            if (MINE.equals(group)) {
+                g2.setColor(AlcNodeSkin.GROUP);
+                g2.fillRoundRect(x + 15, y + 3, 10, 8, 3, 3);
+                g2.drawRoundRect(x + 17, y + 5, 10, 8, 3, 3);
+                g2.dispose();
+                return;
+            }
             AlcNodes.Kind k = AlcNodeSkin.kind(group);
             AlcNodeSkin.socket(g2, k, x + 20, y + 8, 11, AlcNodeSkin.of(k));
             g2.dispose();

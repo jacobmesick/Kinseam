@@ -124,11 +124,13 @@ final class AlcGraphLife {
         /** the line to work from: while it is drawn, made again every few points, not every one */
         private Path[] from = AlcGraphParts.NO_PATHS;
         private int fromN = -1;
+        private Area region;
 
         /** has the line changed enough to plan it again? */
         final boolean fresh() {
             Path[] now = pathsIn();
-            boolean same = now.length == from.length;
+            boolean same = now.length == from.length && run.ink.region == region;
+            region = run.ink.region;
             for (int i = 0; same && i < now.length; i++) {
                 same = now[i] == from[i];
             }
@@ -157,11 +159,12 @@ final class AlcGraphLife {
 
         /** the band along a line, or what the line goes round (null: nothing) */
         final Area region(Path a, float band) {
-            return inside() ? AlcAreaFill.loop(a.xs, a.ys, a.n, AlcGraphNodes.LEAST) : AlcCells.band(a.xs, a.ys, a.n, band);
+            return !inside() ? AlcCells.band(a.xs, a.ys, a.n, band) : like ? run.ink.region : AlcGraphNodes.area(a);
         }
 
         final boolean inside() {
-            return "inside".equals(set("fills").choice(run.mid));
+            // (a slider brush runs along its line until the pen lifts, and stays there if it closed nothing)
+            return "inside".equals(set("fills").choice(run.mid)) && !(like && run.ink.region == null);
         }
     }
 

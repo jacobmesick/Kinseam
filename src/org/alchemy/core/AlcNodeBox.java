@@ -34,8 +34,13 @@ final class AlcNodeBox {
         OUT, IN, SETTING, ORDER, LAYER, NEXT, METER, STRIP, FILE, SECTION
     }
 
+    /** what a folded group's box is */
+    static final AlcNodes.Type GROUP = new AlcNodes.Type("group", "Group", "", "", "Several nodes in one box");
+
     static final class Row {
 
+        /** the node it belongs to: in a group's box, one of those inside */
+        AlcGraph.Node of;
         final Part part;
         /** the socket's name, or null */
         final String port;
@@ -62,6 +67,10 @@ final class AlcNodeBox {
     final AlcGraph g;
     final AlcGraph.Node n;
     final AlcNodes.Type t;
+    /** the folded group it stands for (null: a node). n is then only its place */
+    final AlcGraph.Group group;
+    /** 1: in the open group, above the others */
+    int tier;
     final List<Row> rows = new ArrayList<Row>();
     final int w, h;
     /** how high it is without what can be folded away: nodes below were put with that in mind */
@@ -71,15 +80,52 @@ final class AlcNodeBox {
     double y;
 
     AlcNodeBox(AlcGraph g, AlcGraph.Node n) {
+        this(g, n, null);
+    }
+
+    /** A folded group, standing at the top left of its nodes */
+    AlcNodeBox(AlcGraph g, AlcGraph.Group q) {
+        this(g, place(g, q), q);
+    }
+
+    private static AlcGraph.Node place(AlcGraph g, AlcGraph.Group q) {
+        float x = Float.MAX_VALUE, y = x;
+        for (String id : q.in) {
+            x = Math.min(x, g.node(id).x);
+            y = Math.min(y, g.node(id).y);
+        }
+        AlcGraph.Node n = new AlcGraph.Node(q.id, GROUP.id, x, y);
+        n.preview = main(g, q).preview;
+        return n;
+    }
+
+    /** the node whose preview is a group's: what comes out of it first */
+    static AlcGraph.Node main(AlcGraph g, AlcGraph.Group q) {
+        AlcGraph.Node last = null;
+        for (String s : q.front) {
+            if (s.startsWith(">")) {
+                return g.node(s.substring(1, s.indexOf('.')));
+            }
+        }
+        for (String id : q.in) {
+            last = g.node(id);
+        }
+        return last;
+    }
+
+    private AlcNodeBox(AlcGraph g, AlcGraph.Node n, AlcGraph.Group q) {
         this.g = g;
         this.n = n;
+        group = q;
         y = n.y;
-        t = AlcNodes.get(n.type);
+        t = q != null ? GROUP : AlcNodes.get(n.type);
         String source = AlcNodes.source(n.type);
-        title = t == null ? n.type : AlcNodes.isPin(n.type) ? g.pinName(n) : t.name;
-        tag = t == null ? "newer" : AlcNodes.isPin(n.type) ? "pinned" : AlcNodes.BRUSH.equals(n.type) ? "the end"
+        title = q != null ? q.name : t == null ? n.type : AlcNodes.isPin(n.type) ? g.pinName(n) : t.name;
+        tag = q != null ? q.in.size() == 1 ? "1 node" : q.in.size() + " nodes" : t == null ? "newer" : AlcNodes.isPin(n.type) ? "pinned" : AlcNodes.BRUSH.equals(n.type) ? "the end"
                 : AlcNodes.PEN.equals(n.type) || source != null && AlcLab.isPen(source) ? "as you draw" : source != null ? g.choice(n, "when") : "";
-        if (t == null) {
+        if (q != null) {
+            front();
+        } else if (t == null) {
             unknown();
         } else if (AlcNodes.BRUSH.equals(n.type)) {
             brush();
@@ -88,9 +134,10 @@ final class AlcNodeBox {
         }
         int y = TITLE + 4, more = 0;
         for (Row r : rows) {
+            r.of = r.of == null ? n : r.of;
             r.y = y;
             y += r.h;
-            more += r.section != null || r.setting != null && (r.setting.section != null || "follow".equals(r.setting.key)) ? r.h : 0;
+            more += q != null ? 0 : r.section != null || r.setting != null && (r.setting.section != null || r.setting.late || "follow".equals(r.setting.key)) ? r.h : 0;
         }
         h = y + 6;
         bare = h - more;
@@ -138,12 +185,7 @@ final class AlcNodeBox {
             rows.add(new Row(Part.OUT, s.id, s.label, s.kind));
         }
         for (AlcNodes.Socket s : t.in) {
-            Row r = new Row(Part.IN, s.id, s.label, s.kind);
-            if (layer && "c".equals(s.id)) {
-                r.setting = t.setting("c1");
-                r.second = t.setting("c2");
-            }
-            rows.add(r);
+            rows.add(in(t, s));
         }
         if (AlcNodes.SVG.equals(n.type)) {
             Row r = new Row(Part.FILE, null, "", null);
@@ -167,10 +209,96 @@ final class AlcNodeBox {
         }
     }
 
-    private void setting(AlcNodes.Setting s) {
+    private static Row in(AlcNodes.Type t, AlcNodes.Socket s) {
+        Row r = new Row(Part.IN, s.id, s.label, s.kind);
+        if (AlcNodes.LAYER.equals(t.id) && "c".equals(s.id)) {
+            r.setting = t.setting("c1");
+            r.second = t.setting("c2");
+        }
+        return r;
+    }
+
+    private Row setting(AlcNodes.Setting s) {
         Row r = new Row(Part.SETTING, s.fixed ? null : s.key, s.label, s.fixed ? null : s.takes());
         r.setting = s;
         rows.add(r);
+        return r;
+    }
+
+    /** a group's box: what comes out, what goes in, then its settings. Two of a name say whose they are */
+    private void front() {
+        for (int pass = 0; pass < 3; pass++) {
+            for (String f : group.front) {
+                boolean out = f.startsWith(">");
+                int dot = f.indexOf('.');
+                AlcGraph.Node a = g.node(f.substring(out ? 1 : 0, dot));
+                String port = f.substring(dot + 1);
+                AlcNodes.Type k = AlcNodes.get(a.type);
+                AlcNodes.Setting s = k == null || out ? null : k.setting(port);
+                AlcNodes.Socket o = k == null ? null : k.socket(port, out);
+                if (pass != (out ? 0 : s == null ? 1 : 2)) {
+                    continue;
+                }
+                Row r;
+                if (s != null) {
+                    if (!AlcNodes.shown(g, a, s) && g.into(a.id, port) == null) {
+                        continue;   // it does nothing as that node is set now
+                    }
+                    r = setting(s);
+                } else {
+                    r = o == null ? new Row(out ? Part.OUT : Part.IN, port, port, AlcNodes.Kind.SIGNAL) : out ? new Row(Part.OUT, port, o.label, o.kind) : in(k, o);
+                    rows.add(r);
+                }
+                r.of = a;
+            }
+        }
+        java.util.Map<Integer, Row> named = new java.util.HashMap<Integer, Row>();
+        for (int i = 0; i < rows.size(); i++) {
+            Row r = rows.get(i);
+            boolean twice = false;
+            for (Row q : rows) {
+                twice |= q != r && q.label.equals(r.label) && (q.part == Part.OUT) == (r.part == Part.OUT);
+            }
+            if (twice) {
+                AlcNodes.Type k = AlcNodes.get(r.of.type);
+                Row q = new Row(r.part, r.port, (AlcNodes.isPin(r.of.type) ? g.pinName(r.of) : k == null ? r.of.type : k.name) + " " + r.label.toLowerCase(java.util.Locale.ROOT), r.kind);
+                q.of = r.of;
+                q.setting = r.setting;
+                q.second = r.second;
+                named.put(i, q);
+            }
+        }
+        for (java.util.Map.Entry<Integer, Row> e : named.entrySet()) {
+            rows.set(e.getKey(), e.getValue());
+        }
+    }
+
+    /** The nodes it stands for: itself, or all in its group */
+    java.util.Collection<String> ids() {
+        return group != null ? group.in : java.util.Collections.singleton(n.id);
+    }
+
+    /** Is one of these in it? */
+    boolean holds(java.util.Collection<String> ids) {
+        for (String id : ids()) {
+            if (ids.contains(id)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** The row of a node's socket or setting */
+    Row row(String node, String port, boolean out) {
+        if (group == null) {
+            return row(port, out);
+        }
+        for (Row r : rows) {
+            if (r.of.id.equals(node) && port.equals(r.port) && out == (r.part == Part.OUT)) {
+                return r;
+            }
+        }
+        return null;
     }
 
     /** its foldaway sections: a header, and when open the settings that matter now */
@@ -312,8 +440,15 @@ final class AlcNodeBox {
         g2.translate(n.x, y);
         FontRenderContext f = g2.getFontRenderContext();
         AlcGraphRun run = c.run();
-        String failed = t == null || run == null ? null : run.failed(n.id);
+        String failed = t == null || run == null ? null : c.failed(this);
         RoundRectangle2D.Double all = new RoundRectangle2D.Double(0, 0, w, h, 12, 12);
+        for (int k = group == null ? 0 : 2; k > 0; k--) {   // a small pile: there are more under it
+            g2.setColor(AlcNodeSkin.BOX);
+            g2.fill(new RoundRectangle2D.Double(k * 4, k * 4, w, h, 12, 12));
+            g2.setStroke(new BasicStroke(1f));
+            g2.setColor(AlcTheme.line());
+            g2.draw(new RoundRectangle2D.Double(k * 4, k * 4, w, h, 12, 12));
+        }
         g2.setColor(new Color(0, 0, 0, 60));
         g2.fill(new RoundRectangle2D.Double(1, 3, w, h, 12, 12));
         g2.setColor(AlcNodeSkin.BOX);
@@ -337,12 +472,12 @@ final class AlcNodeBox {
         for (Row r : rows) {
             paint(g2, c, r, f);
         }
-        String below = t == null ? "From a newer Kinseam" : failed != null ? failed : c.note(n.id);
+        String below = t == null ? "From a newer Kinseam" : failed != null ? failed : c.note(this);
         if (below != null) {
-            text(g2, fit(below, w + 40, AlcNodeSkin.SMALL, f), 4, h + 14, AlcNodeSkin.SMALL, failed != null ? AlcTheme.bad() : t == null ? AlcTheme.textDim() : AlcTheme.warn());
+            text(g2, fit(below, w + 40, AlcNodeSkin.SMALL, f), 4, h + (group == null ? 14 : 22), AlcNodeSkin.SMALL, failed != null ? AlcTheme.bad() : t == null ? AlcTheme.textDim() : AlcTheme.warn());
         }
         if (n.preview) {
-            picture(g2, c.preview(n.id), chosen, f);
+            picture(g2, c.preview(group != null ? main(g, group).id : n.id), chosen, f);
         }
         g2.translate(-n.x, -y);
     }
@@ -371,7 +506,7 @@ final class AlcNodeBox {
     private void paint(Graphics2D g2, AlcNodeCanvas c, Row r, FontRenderContext f) {
         double base = r.y + r.h / 2.0 + 4;
         Color words = AlcTheme.text(), dim = AlcTheme.textDim();
-        AlcGraph.Wire in = r.port == null || r.part == Part.OUT ? null : r.part == Part.LAYER ? g.connected().get(r.layer) : g.into(n.id, r.port);
+        AlcGraph.Wire in = r.port == null || r.part == Part.OUT ? null : r.part == Part.LAYER ? g.connected().get(r.layer) : g.into(r.of.id, r.port);
         switch (r.part) {
             case OUT:
                 text(g2, r.label, w - PAD - width(r.label, AlcNodeSkin.TEXT, f), base, AlcNodeSkin.TEXT, words);
@@ -442,8 +577,8 @@ final class AlcNodeBox {
                 g2.draw(new Rectangle2D.Double(PAD, r.y + 3, w - 2 * PAD, 10));
                 break;
             default:
-                text(g2, r.label, PAD, base, AlcNodeSkin.TEXT, r.part == Part.NEXT ? dim : words);
-                if (r.setting != null && c.differs(n.id, r.setting.key)) {
+                text(g2, group == null ? r.label : fit(r.label, w - 2 * PAD - 8 - control(r), AlcNodeSkin.TEXT, f), PAD, base, AlcNodeSkin.TEXT, r.part == Part.NEXT ? dim : words);
+                if (r.setting != null && c.differs(r.of.id, r.setting.key)) {
                     dot(g2, r);
                 }
                 if (r.setting != null) {
@@ -503,22 +638,22 @@ final class AlcNodeBox {
                 text(g2, from, w - PAD - width(from, AlcNodeSkin.SMALL, f), base, AlcNodeSkin.SMALL, AlcTheme.textDim());
                 return;
             }
-            swatch(g2, b, c.colour(n, s));
+            swatch(g2, b, c.colour(r.of, s));
             if (r.second != null) {
-                swatch(g2, control(r, true), c.colour(n, r.second));
+                swatch(g2, control(r, true), c.colour(r.of, r.second));
             }
         } else if (s.choices != null) {
-            choice(g2, b, in == null ? s.names ? picture(g.choice(n, s.key)) : cap(g.choice(n, s.key)) : "by the wire", in != null, f);
+            choice(g2, b, in == null ? s.names ? picture(g.choice(r.of, s.key)) : cap(g.choice(r.of, s.key)) : "by the wire", in != null, f);
         } else {
-            float v = c.value(n, s), at = s.max > s.min ? (v - s.min) / (s.max - s.min) : 0;
+            float v = c.value(r.of, s), at = s.max > s.min ? (v - s.min) / (s.max - s.min) : 0;
             double mid = r.y + r.h / 2.0;
-            Color on = AlcNodes.isPin(n.type) ? AlcNodeSkin.PIN : AlcTheme.accent();
+            Color on = AlcNodes.isPin(r.of.type) ? AlcNodeSkin.PIN : AlcTheme.accent();
             g2.setColor(AlcNodeSkin.CONTROL);
             g2.fill(new RoundRectangle2D.Double(b.x, mid - 2.5, b.width, 5, 5, 5));
             g2.setColor(on);
             g2.fill(new RoundRectangle2D.Double(b.x, mid - 2.5, b.width * at, 5, 5, 5));
             g2.fill(new java.awt.geom.Ellipse2D.Double(b.x + b.width * at - 5, mid - 5, 10, 10));
-            String shown = c.text(n, s);
+            String shown = c.text(r.of, s);
             text(g2, shown, w - PAD - width(shown, AlcNodeSkin.SMALL, f), base, AlcNodeSkin.SMALL, AlcTheme.text());
         }
     }

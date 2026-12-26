@@ -64,6 +64,41 @@ public final class AlcLab {
         return 0;
     }
 
+    /** what can make a layer's colours change places: the choices of Swap on, sliders and nodes alike */
+    public static final String[] SWAPS = {"off", "beat", "bar", "kick", "snare"};
+
+    /** the hits a Swap on counts, as hits() knows them (null: off) */
+    public static String swapSource(String on) {
+        int k = AlcRecipe.indexOf(SWAPS, on);
+        return k <= 0 ? null : Character.toUpperCase(on.charAt(0)) + on.substring(1) + " random";
+    }
+
+    /**
+     * How far a swap has got: 0 as they were, 1 swapped. It heads for the side the count of hits asks for, taking fade ms
+     * to cross, from wherever it is: a hit halfway turns it round without a jump
+     */
+    public static float swap(float at, long hits, double dtMs, float fade) {
+        float to = hits % 2 != 0 ? 1 : 0;
+        if (fade < 1) {
+            return to;
+        }
+        float step = (float) (dtMs / fade);
+        return Math.abs(to - at) <= step + 0.0001f ? to : at + (to > at ? step : -step);
+    }
+
+    /** these colours, faded into the same ones from the other end */
+    public static java.util.List<java.awt.Color> swapped(java.util.List<java.awt.Color> l, float at) {
+        if (at <= 0) {
+            return l;
+        }
+        java.util.List<java.awt.Color> out = new java.util.ArrayList<java.awt.Color>(l.size());
+        for (int i = 0; i < l.size(); i++) {
+            java.awt.Color b = l.get(l.size() - 1 - i);
+            out.add(at >= 1 ? b : mix(l.get(i), b, at));
+        }
+        return out;
+    }
+
     /** Every source, in the order the Lab lists them */
     public static String[] sources() {
         String[] m = AlcModulation.sources();
@@ -311,7 +346,7 @@ public final class AlcLab {
     }
 
     /** The path moved sideways by d (positive = to the right of travel, down for left-to-right) */
-    static float[][] offset(float[] xs, float[] ys, int n, float d) {
+    public static float[][] offset(float[] xs, float[] ys, int n, float d) {
         float[] ox = new float[n], oy = new float[n];
         for (int i = 0; i < n; i++) {
             int j = Math.min(i + 1, n - 1), k = Math.max(0, i - 1);
@@ -424,6 +459,20 @@ public final class AlcLab {
             return 0;
         }
         return Math.min(1, (t - st) / (1 - st));
+    }
+
+    /** Ping pong: the stops there and back again, so many times (0: as they are). Two colours twice: 1 2 1 2 1 */
+    public static java.util.List<java.awt.Color> pingPong(java.util.List<java.awt.Color> stops, int times) {
+        int n = stops.size();
+        if (times < 1 || n < 2) {
+            return stops;
+        }
+        java.util.List<java.awt.Color> l = new java.util.ArrayList<java.awt.Color>();
+        for (int i = 0; i <= times * 2 * (n - 1); i++) {
+            int k = i % (2 * (n - 1));
+            l.add(stops.get(k < n ? k : 2 * (n - 1) - k));
+        }
+        return l;
     }
 
     /** A place t (0..1, clamped) on a gradient of evenly spaced stops (one stop: that colour) */

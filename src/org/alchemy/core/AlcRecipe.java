@@ -40,6 +40,8 @@ public final class AlcRecipe {
     /** A layer's shading on the graphics card (flat: as drawn; the processor and SVG are always flat) */
     public static final String[] SHADINGS = {"flat", "metal", "glass", "oil"};
     /** a recipe's own Fill (overrides the toolbar); "" leaves it to the toolbar */
+    /** Ping pong: how many times a gradient runs there and back */
+    public static final String[] PONGS = {"off", "once", "twice", "three times", "four times"};
     public static final String[] FILLS = {"off", "loop", "tap"};
     public static final String[] COLOURS = {"mine", "second", "alt1", "alt2", "across", "along", "inward", "spectrum", "tint", "random", "palette"};
     public static final String[] STAMPS = {"star", "circle", "triangle", "diamond", "spark", "bar", "square"};
@@ -161,6 +163,7 @@ public final class AlcRecipe {
         r("tint", 0, 100, 0, "Tint", "Where the colour sits between your first colour (0) and second colour (100)");
         r("gradstart", 0, 100, 0, "Gradient start", "Where the gradient starts along the stroke, in percent: before it the first colour "
                 + "holds, after it the colour blends to the last by the end. Wire it Live and the blend sweeps with the music");
+        r("swapfade", 0, 1000, 0, "Swap fade", "Swap on: how long the colours take to fade into each other, in milliseconds. 0: they swap at once, which a roll of kicks or snares can turn into a strobe");
         r("opacity", 0, 255, 255, "Opacity", "How solid the layer is");
         r("movex", -400, 400, 0, "Move X", "Moves the layer right (left if negative) of the stroke, in pixels. "
                 + "Wire it Live (say Wave 1 bar, -1 .. 1) and it sways with the music");
@@ -267,33 +270,33 @@ public final class AlcRecipe {
             System.arraycopy(SHAPER_KEYS, 0, k, PATH_KEYS.length, SHAPER_KEYS.length);
             return k;
         } else if ("lines".equals(type)) {
-            return new String[]{"count", "gap", "fray", "width", "tint", "gradstart", "opacity", "movex", "movey", "grain", "strength", "grainx", "grainy", "follow", "depth", "travel", "pulse", "reach"};
+            return new String[]{"count", "gap", "fray", "width", "tint", "gradstart", "swapfade", "opacity", "movex", "movey", "grain", "strength", "grainx", "grainy", "follow", "depth", "travel", "pulse", "reach"};
         } else if ("dots".equals(type)) {
-            return new String[]{"spacing", "size", "stretch", "rough", "scatter", "tint", "gradstart", "opacity", "movex", "movey", "grain", "strength", "grainx", "grainy", "follow", "depth", "travel", "pulse", "reach"};
+            return new String[]{"spacing", "size", "stretch", "rough", "scatter", "tint", "gradstart", "swapfade", "opacity", "movex", "movey", "grain", "strength", "grainx", "grainy", "follow", "depth", "travel", "pulse", "reach"};
         } else if ("grow".equals(type)) {
             return new String[]{"seeds", "length", "branches", "spread", "wander", "width", "fine", "seek", "speed", "spurts", "still", "glow",
-                "tint", "gradstart", "opacity", "movex", "movey", "grain", "strength", "grainx", "grainy", "depth", "travel"};
+                "tint", "gradstart", "swapfade", "opacity", "movex", "movey", "grain", "strength", "grainx", "grainy", "depth", "travel"};
         } else if ("cells".equals(type)) {
             return new String[]{"size", "band", "seam", "angle", "focus", "vary", "width", "burst", "back", "flip", "swell", "sparkle", "wobble",
-                "tint", "gradstart", "opacity", "movex", "movey", "grain", "strength", "grainx", "grainy", "depth", "travel"};
+                "tint", "gradstart", "swapfade", "opacity", "movex", "movey", "grain", "strength", "grainx", "grainy", "depth", "travel"};
         } else if ("contours".equals(type)) {
             return new String[]{"band", "spacing", "angle", "rough", "width", "index", "moire", "sway", "snap", "drift", "push", "roll", "swell",
-                "tint", "gradstart", "opacity", "movex", "movey", "grain", "strength", "grainx", "grainy", "depth", "travel"};
+                "tint", "gradstart", "swapfade", "opacity", "movex", "movey", "grain", "strength", "grainx", "grainy", "depth", "travel"};
         } else if ("emit".equals(type)) {
             return new String[]{"amount", "rate", "speed", "fan", "gravity", "drag", "swirl", "lifetime", "size", "sizevar", "growth", "stretch",
-                "spin", "fade", "settle", "twinkle", "tint", "gradstart", "opacity", "movex", "movey", "grain", "strength", "grainx", "grainy",
+                "spin", "fade", "settle", "twinkle", "tint", "gradstart", "swapfade", "opacity", "movex", "movey", "grain", "strength", "grainx", "grainy",
                 "depth", "travel"};
         } else if ("stamps".equals(type)) {
-            return new String[]{"spacing", "size", "stretch", "rough", "scatter", "spin", "tint", "gradstart", "opacity", "movex", "movey", "grain", "strength", "grainx", "grainy", "follow", "depth", "travel", "pulse", "reach"};
+            return new String[]{"spacing", "size", "stretch", "rough", "scatter", "spin", "tint", "gradstart", "swapfade", "opacity", "movex", "movey", "grain", "strength", "grainx", "grainy", "follow", "depth", "travel", "pulse", "reach"};
         }
         // ribbon and shape (a shape's width is its outline's)
-        return new String[]{"width", "tint", "gradstart", "opacity", "movex", "movey", "grain", "strength", "grainx", "grainy", "follow", "depth", "travel", "pulse", "reach"};
+        return new String[]{"width", "tint", "gradstart", "swapfade", "opacity", "movex", "movey", "grain", "strength", "grainx", "grainy", "follow", "depth", "travel", "pulse", "reach"};
     }
 
     // ---------------------------------------------------------------- how the Lab lays options out
 
     /** Kinseam: the options most families share, in the one order the Lab shows them in, after the family's own */
-    static final String[] COMMON_ORDER = {"width", "tint", "gradstart", "opacity", "movex", "movey", "grain", "strength", "grainx", "grainy",
+    static final String[] COMMON_ORDER = {"width", "tint", "gradstart", "swapfade", "opacity", "movex", "movey", "grain", "strength", "grainx", "grainy",
         "follow", "depth", "travel", "pulse", "reach"};
 
     /** the options to hand for each family; the rest wait under More (unless changed, wired or pinned) */
@@ -404,6 +407,22 @@ public final class AlcRecipe {
         public String shading = "flat";
         /** dots: the drawn nib (AlcNib text, up to five shapes; "" = round dots) and how the dots pick its shapes */
         public String nib = "", pick = "order";
+        /** the gradient runs there and back: how many times, one of PONGS */
+        public String pingpong = "off";
+
+        /** its colours change places on every beat, bar, kick or snare: one of AlcLab.SWAPS */
+        public String swap = "off";
+
+        /** the hits that swap its colours (null: nothing does, or its colour rule has no two ends to swap) */
+        public String swapSource() {
+            return isPalette(colour) || "spectrum".equals(colour) ? null : AlcLab.swapSource(swap);
+        }
+
+        /** ...as a number, 0 when its colour rule has no run to turn round (marks that take the colours in turn) */
+        public int pongs() {
+            boolean points = "dots".equals(type) || "stamps".equals(type), line = "ribbon".equals(type) || "lines".equals(type) || "shape".equals(type);
+            return "along".equals(colour) || "inward".equals(colour) && !points || "across".equals(colour) && line ? Math.max(0, indexOf(PONGS, pingpong)) : 0;
+        }
         /** grow layers: the planning rule (AlcGrow.FORMS) and which way the branches head (AlcGrow.TOWARDS) */
         public String form = "roots", toward = "out";
         /** cells layers: the pattern (AlcCells.PATTERNS) and how the cells are drawn (AlcCells.STYLES) */
@@ -447,6 +466,8 @@ public final class AlcRecipe {
             l.shading = shading;
             l.nib = nib;
             l.pick = pick;
+            l.pingpong = pingpong;
+            l.swap = swap;
             l.form = form;
             l.toward = toward;
             l.pattern = pattern;
@@ -524,6 +545,16 @@ public final class AlcRecipe {
     /** Toolbar values a brush (or a variation) can keep: Size, Reaction, Steps, Fill angle, Rows, Gap, Outline */
     public static final String[] TOOLBAR_KEYS = {"size", "reaction", "steps", "angle", "rows", "gap", "outline"};
     private static final float[][] TOOLBAR_RANGES = {{10, 300}, {0, 200}, {6, 32}, {0, 180}, {4, 120}, {0, 20}, {0, 1}};
+    private static final float[] TOOLBAR_STARTS = {100, 100, 8, 0, 12, 4, 0};
+    /** those that say how it fills, as the Brush Lab's Path page has them */
+    static final String[] FILL_KEYS = {"angle", "rows", "gap", "outline", "steps"};
+
+    /** the least and the most of a toolbar value, and what the toolbar starts with */
+    static float[] toolbarRange(String key) {
+        int i = indexOf(TOOLBAR_KEYS, key);
+        return new float[]{TOOLBAR_RANGES[i][0], TOOLBAR_RANGES[i][1], TOOLBAR_STARTS[i]};
+    }
+
     /** The settings on the toolbar, in order (each one this brush has) */
     public final List<String> pins = new ArrayList<String>();
     /** Toolbar values this brush keeps (only the ones set) */
@@ -793,6 +824,8 @@ public final class AlcRecipe {
             m.put(p + "on", l.on ? "on" : "off");
             m.put(p + "nib", l.nib);
             m.put(p + "pick", l.pick);
+            m.put(p + "pingpong", l.pingpong);
+            m.put(p + "swap", l.swap);
             if ("grow".equals(l.type)) {
                 m.put(p + "form", l.form);
                 m.put(p + "toward", l.toward);
@@ -1413,6 +1446,8 @@ public final class AlcRecipe {
         l.shading = old.shading;
         l.nib = old.nib;
         l.pick = old.pick;
+        l.pingpong = old.pingpong;
+        l.swap = old.swap;
         l.form = old.form;
         l.toward = old.toward;
         l.pattern = old.pattern;
@@ -1514,6 +1549,12 @@ public final class AlcRecipe {
             if (l.gradient.length() > 0) {
                 b.append(p).append("gradient = ").append(l.gradient).append('\n');
             }
+            if (!"off".equals(l.pingpong)) {
+                b.append(p).append("pingpong = ").append(l.pingpong).append('\n');
+            }
+            if (!"off".equals(l.swap)) {
+                b.append(p).append("swap = ").append(l.swap).append('\n');
+            }
             if (l.alts.length() > 0) {
                 b.append(p).append("alts = ").append(l.alts).append('\n');
             }
@@ -1526,7 +1567,7 @@ public final class AlcRecipe {
             for (String k : keysFor(l.type)) {
                 float v = get(p + k);
                 // newer settings at their default are left out, so older recipes read the same
-                if (("stretch".equals(k) && v == 1) || (("rough".equals(k) || "movex".equals(k) || "movey".equals(k) || "grainx".equals(k) || "grainy".equals(k) || "gradstart".equals(k)) && v == 0)
+                if (("stretch".equals(k) && v == 1) || (("rough".equals(k) || "movex".equals(k) || "movey".equals(k) || "grainx".equals(k) || "grainy".equals(k) || "gradstart".equals(k) || "swapfade".equals(k)) && v == 0)
                         || (("grain".equals(k) || "strength".equals(k) || "follow".equals(k)) && v == 100)
                         || (("travel".equals(k) || "pulse".equals(k) || "reach".equals(k) || "fray".equals(k)) && v == 0) || ("depth".equals(k) && "flat".equals(l.shading))) {
                     continue;
@@ -1658,6 +1699,12 @@ public final class AlcRecipe {
         } else if (l >= 0 && l < r.layers.length && key.endsWith(".toward")) {
             String t = value.trim().toLowerCase(Locale.ROOT);
             r.layers[l].toward = indexOf(AlcGrow.TOWARDS, t) >= 0 ? t : "out";
+        } else if (l >= 0 && l < r.layers.length && key.endsWith(".pingpong")) {
+            String pp = value.trim().toLowerCase(Locale.ROOT);
+            r.layers[l].pingpong = indexOf(PONGS, pp) >= 0 ? pp : "off";
+        } else if (l >= 0 && l < r.layers.length && key.endsWith(".swap")) {
+            String on = value.trim().toLowerCase(Locale.ROOT);
+            r.layers[l].swap = indexOf(AlcLab.SWAPS, on) >= 0 ? on : "off";
         } else if (l >= 0 && l < r.layers.length && key.endsWith(".pick")) {
             String pk = value.trim().toLowerCase(Locale.ROOT);
             r.layers[l].pick = indexOf(AlcNib.PICKS, pk) >= 0 ? pk : "order";

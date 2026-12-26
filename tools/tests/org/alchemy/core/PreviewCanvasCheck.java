@@ -42,7 +42,7 @@ public class PreviewCanvasCheck {
         for (int i = 0; i < l.size(); i++) {
             for (int j = 0; j < l.size(); j++) {
                 AlcNodeBox a = c.box(l.get(i).id), b = c.box(l.get(j).id);
-                if (i != j && a.n.preview && new Rectangle2D.Double(a.n.x, a.y - high(a), a.w, high(a)).intersects(b.n.x, b.y - high(b), b.w, b.h + high(b))) {
+                if (a != b && a.n.preview && new Rectangle2D.Double(a.n.x, a.y - high(a), a.w, high(a)).intersects(b.n.x, b.y - high(b), b.w, b.h + high(b))) {
                     s += a.n.id + "/" + b.n.id + " ";
                 }
             }

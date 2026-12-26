@@ -79,6 +79,11 @@ final class AlcGraphCost {
         }
     }
 
+    /** a stroke made up to try a brush with: closed if its pen fills (a tap has nothing to tap in here) */
+    static void fills(AlcGraph g, AlcGraphParts.Ink k) {
+        k.region = g.fill() == null ? null : AlcAreaFill.loop(k.xs, k.ys, k.n, AlcGraphNodes.LEAST);
+    }
+
     /** the stroke the cost probe draws */
     private static AlcGraphParts.Ink ink(AlcGraph g) {
         AlcGraphParts.Ink k = new AlcGraphParts.Ink();
@@ -102,6 +107,7 @@ final class AlcGraphCost {
             k.tilt[i] = 0.5f;
             k.ts[i] = i * 11;
         }
+        fills(g, k);
         for (String s : AlcGraphRun.drawnSources(g)) {
             float[] v = new float[k.n];
             for (int i = 0; i < v.length; i++) {
@@ -114,13 +120,60 @@ final class AlcGraphCost {
 
     /** Work a brush out for a few frames. drawMs: what drawing one frame of its stroke takes */
     static Cost measure(AlcGraph g, AlcGraphPins pins, float drawMs) {
-        AlcGraphRun run = new AlcGraphRun(g, ink(g), pins);
-        Busy m = new Busy();
-        Map<String, long[]> before = null;
-        long from = System.nanoTime();
-        int frames = 0;
-        for (int i = 0; i < WARM + FRAMES; i++) {
-            if (i == WARM || before == null && System.nanoTime() - from > MOST_MS * 500000) {
+        Weighing w = new Weighing(g, pins);
+        while (w.step()) {
+        }
+        return w.cost(drawMs);
+    }
+
+    interface Weighed {
+
+        void done(Cost c);
+    }
+
+    /** The same, a little at a time on the event thread, so that the window goes on. most: ms at a time */
+    static void weigh(AlcGraph g, AlcGraphPins pins, final float drawMs, final int most, final Weighed done) {
+        final Weighing w = new Weighing(g, pins);
+        final javax.swing.Timer t = new javax.swing.Timer(10, null);
+        t.addActionListener(new java.awt.event.ActionListener() {
+
+            public void actionPerformed(java.awt.event.ActionEvent e) {
+                long from = System.nanoTime();
+                boolean more;
+                do {
+                    more = w.step();
+                } while (more && System.nanoTime() - from < most * 1000000L);
+                if (!more) {
+                    t.stop();
+                    done.done(w.cost(drawMs));
+                }
+            }
+        });
+        t.start();
+    }
+
+    /** One brush being weighed: a frame with each step */
+    static final class Weighing {
+
+        private final AlcGraph g;
+        private final AlcGraphRun run;
+        private final Busy m = new Busy();
+        private Map<String, long[]> before;
+        private long spent;
+        private int i, frames;
+
+        Weighing(AlcGraph g, AlcGraphPins pins) {
+            this.g = g;
+            run = new AlcGraphRun(g, ink(g), pins);
+        }
+
+        /** false: that was enough */
+        boolean step() {
+            if (i >= WARM + FRAMES) {
+                return false;
+            }
+            long from = System.nanoTime();
+            if (i == WARM || before == null && spent > MOST_MS * 500000) {
                 before = run.work();
                 frames = 0;
             }
@@ -128,14 +181,15 @@ final class AlcGraphCost {
             run.advance(16, m, i * 16, 100);
             run.layout(i * 16);
             frames++;
-            if (before != null && System.nanoTime() - from > MOST_MS * 1000000) {
-                break;
-            }
-            if (!run.lives()) {
-                break;   // it is worked out once
-            }
+            i++;
+            spent += System.nanoTime() - from;
+            // (one that doesn't live is worked out once)
+            return i < WARM + FRAMES && run.lives() && !(before != null && spent > MOST_MS * 1000000);
         }
-        return share(g, run.lives(), before, run.work(), frames, drawMs);
+
+        Cost cost(float drawMs) {
+            return share(g, run.lives(), before, run.work(), frames, drawMs);
+        }
     }
 
     /** Each node's time plus its part of the drawing, by the points its marks drew */

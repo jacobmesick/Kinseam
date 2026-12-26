@@ -120,6 +120,9 @@ final class AlcGraphEdit {
     }
 
     void end() {
+        if (open == 1) {
+            settle();
+        }
         if (open > 0 && --open == 0) {
             AlcGraph was = before;
             before = null;
@@ -133,6 +136,7 @@ final class AlcGraphEdit {
     void cancel() {
         if (open > 0) {
             open = 0;
+            made.clear();
             AlcGraph was = before;
             before = null;
             if (!same(was)) {
@@ -140,6 +144,31 @@ final class AlcGraphEdit {
                 tell();
             }
         }
+    }
+
+    /** nodes made since begin() */
+    private final List<String> made = new ArrayList<String>();
+
+    /** The groups follow: a new node between their nodes, or joined to one of the open one, is in it */
+    private void settle() {
+        for (String id : made) {
+            AlcGraph.Group in = null;
+            int ends = 0;
+            boolean other = g.node(id) == null || g.groupOf(id) != null;
+            for (AlcGraph.Wire w : g.wires) {
+                if (w.from.equals(id) || w.to.equals(id)) {
+                    AlcGraph.Group q = g.groupOf(w.from.equals(id) ? w.to : w.from);
+                    other |= q == null || in != null && in != q;
+                    in = q;
+                    ends++;
+                }
+            }
+            if (!other && in != null && (ends > 1 || in.open)) {
+                in.in.add(id);
+            }
+        }
+        made.clear();
+        g.fronts();
     }
 
     private boolean same(AlcGraph was) {
@@ -182,6 +211,8 @@ final class AlcGraphEdit {
         g.wires.clear();
         g.wires.addAll(was.wires);
         g.order = was.order;
+        g.groups.clear();
+        g.groups.addAll(was.groups);
         AlcGraphRules.check(g);
     }
 
@@ -220,6 +251,7 @@ final class AlcGraphEdit {
             n.pin = g.freePin();
         }
         g.nodes.add(n);
+        made.add(n.id);
         return n;
     }
 
@@ -266,6 +298,11 @@ final class AlcGraphEdit {
 
     /** Slot a node into a wire */
     AlcGraph.Node addOnWire(String type, int wire, float x, float y) {
+        return addOnWire(type, wire, x, y, 0, 0);
+    }
+
+    /** ...and make room for it: every node from this x on moves right by so much */
+    AlcGraph.Node addOnWire(String type, int wire, float x, float y, float from, float by) {
         AlcGraph.Wire w = g.wires.get(wire);
         String t = onWire(type, w);
         if (t == null) {
@@ -277,6 +314,16 @@ final class AlcGraphEdit {
         }
         AlcNodes.Type k = AlcNodes.get(t);
         begin();
+        AlcGraph.Group both = g.groupOf(w.from) == g.groupOf(w.to) ? g.groupOf(w.from) : null;
+        Map<AlcGraph.Group, Float> lefts = new HashMap<AlcGraph.Group, Float>();
+        for (AlcGraph.Node o : g.nodes) {
+            AlcGraph.Group q = g.groupOf(o.id);
+            lefts.put(q, Math.min(o.x, lefts.containsKey(q) ? lefts.get(q) : o.x));
+        }
+        for (AlcGraph.Node o : by > 0 ? g.nodes : new ArrayList<AlcGraph.Node>()) {
+            AlcGraph.Group q = g.groupOf(o.id);   // seen from outside, a group moves as one
+            o.x += (both == null || both == q) && (q == null || both != null ? o.x : lefts.get(q)) >= from ? by : 0;
+        }
         AlcGraph.Node n = make(t, x, y);
         g.wires.set(wire, new AlcGraph.Wire(w.from, w.out, n.id, k.in.get(0).id));
         g.wires.add(wire + 1, new AlcGraph.Wire(n.id, k.out.get(0).id, w.to, w.in));
@@ -402,6 +449,9 @@ final class AlcGraphEdit {
         c.y += 40;
         c.pin = AlcNodes.isPin(n.type) ? g.freePin() : 0;
         g.nodes.add(c);
+        if (g.groupOf(id) != null) {
+            g.groupOf(id).in.add(c.id);
+        }
         say(name(n.type) + " duplicated.");
         end();
         done(true);
@@ -654,6 +704,17 @@ final class AlcGraphEdit {
                 c.wires.add(new AlcGraph.Wire(w.from, w.out, w.to, w.in));
             }
         }
+        for (AlcGraph.Group q : g.groups) {
+            boolean all = true;
+            for (String id : q.in) {
+                all &= c.node(id) != null;
+            }
+            if (all) {
+                AlcGraph.Group k = q.copy();
+                k.open = false;
+                c.groups.add(k);
+            }
+        }
         if (pins != null) {
             pins.keepIn(c);   // as they stand now
         }
@@ -750,11 +811,157 @@ final class AlcGraphEdit {
             }
             g.wires.add(new AlcGraph.Wire(as.get(w.from), w.out, as.get(w.to), w.in));
         }
+        for (AlcGraph.Group q : c.groups) {
+            AlcGraph.Group k = new AlcGraph.Group(g.freshGroup());
+            k.name = q.name;
+            for (String id : q.in) {
+                if (as.containsKey(id)) {
+                    k.in.add(as.get(id));
+                }
+            }
+            for (String s : q.front) {
+                int out = s.startsWith(">") ? 1 : 0, dot = s.indexOf('.');
+                if (as.containsKey(s.substring(out, dot))) {
+                    k.front.add(s.substring(0, out) + as.get(s.substring(out, dot)) + s.substring(dot));
+                }
+            }
+            g.groups.add(k);
+        }
         number();
-        say(nodes(made.size()) + done + left(newer) + (over > 0 ? " " + AlcGraphRules.LAYERS + " " + (over == 1 ? "One is" : over + " are") + " left unplugged." : ""));
+        say((c.groups.size() == 1 && c.groups.get(0).in.size() == made.size() ? c.groups.get(0).name : nodes(made.size())) + done + left(newer) + (over > 0 ? " " + AlcGraphRules.LAYERS + " " + (over == 1 ? "One is" : over + " are") + " left unplugged." : ""));
         end();
         done(true);
         return made;
+    }
+
+    // ---------------------------------------------------------------- groups
+
+    /** only how it looks changed: it draws as it did */
+    private void looked(String s) {
+        say(s);
+        end();
+        version++;
+        changed.run();
+    }
+
+    private static final String NESTED = "A group can't go inside another yet. Take that group apart first (Ctrl+Shift+G).";
+
+    /** Fold nodes into a group. Its id; null, and said(), when they can't be */
+    String group(Collection<String> ids) {
+        List<AlcGraph.Node> l = these(ids);
+        boolean ends = false;
+        for (AlcGraph.Node n : these(ids)) {
+            if (g.groupOf(n.id) != null) {
+                no(NESTED);
+                return null;
+            } else if (end(n)) {
+                l.remove(n);
+                ends = true;
+            }
+        }
+        if (l.size() < 2) {
+            no("Select two nodes or more to group them." + (ends ? " " + ENDS_STAY : ""));
+            return null;
+        }
+        begin();
+        AlcGraph.Group q = new AlcGraph.Group(g.freshGroup());
+        q.name = "Group";
+        for (AlcGraph.Node n : l) {
+            q.in.add(n.id);
+        }
+        g.groups.add(q);
+        for (int out = 1; out >= 0; out--) {   // the ways out first; loose ends too
+            for (AlcGraph.Node n : l) {
+                AlcNodes.Type t = AlcNodes.get(n.type);
+                for (AlcNodes.Socket s : t == null ? new ArrayList<AlcNodes.Socket>() : out == 1 ? t.out : t.in) {
+                    boolean used = false, crosses = false;
+                    for (AlcGraph.Wire w : g.wires) {
+                        if (out == 1 ? w.from.equals(n.id) : w.goesTo(n.id, s.id)) {
+                            used = true;
+                            crosses |= (out == 0 || w.out.equals(s.id)) && !q.in.contains(out == 1 ? w.to : w.from);
+                        }
+                    }
+                    if (crosses || !used && (out == 1 ? s == t.out.get(0) : s.kind != AlcNodes.Kind.SIGNAL && s.kind != AlcNodes.Kind.COLOUR)) {
+                        q.front.add((out == 1 ? ">" : "") + n.id + "." + s.id);
+                    }
+                }
+            }
+        }
+        looked(nodes(l.size()) + " in a group. Double-click it to open it." + (ends ? " " + ENDS_STAY : ""));
+        return q.id;
+    }
+
+    /** Take a group apart: its nodes stay where they are */
+    void ungroup(String id) {
+        AlcGraph.Group q = g.group(id);
+        if (q != null) {
+            begin();
+            g.groups.remove(q);
+            looked(q.name + " taken apart.");
+        }
+    }
+
+    void nameGroup(String id, String name) {
+        AlcGraph.Group q = g.group(id);
+        String s = AlcGraph.clean(name);
+        if (q != null && s.length() > 0 && !s.equals(q.name)) {
+            begin();
+            q.name = s;
+            looked("Named " + s + ".");
+        }
+    }
+
+    /** Open a group, or fold it. One is open at a time */
+    void open(String id, boolean open) {
+        AlcGraph.Group q = g.group(id);
+        if (q != null && q.open != open) {
+            begin();
+            for (AlcGraph.Group o : g.groups) {
+                o.open = open && o == q;
+            }
+            looked(open ? q.name + " is open. Double-click its title to fold it." : q.name + " folded.");
+        }
+    }
+
+    /** Show a setting or a socket ("node.port") on the group's box, or no longer. One with a wire from outside stays */
+    void front(String id, String what, boolean on) {
+        AlcGraph.Group q = g.group(id);
+        if (q != null && q.front.contains(what) != on && g.fronts(q, what)) {
+            begin();
+            if (on) {
+                q.front.add(what);
+            } else {
+                q.front.remove(what);
+            }
+            looked(on ? "On the front of " + q.name + "." : "Off the front of " + q.name + ".");
+        }
+    }
+
+    /** Put nodes into a group */
+    void join(String id, Collection<String> ids) {
+        AlcGraph.Group q = g.group(id);
+        for (AlcGraph.Node n : these(ids)) {
+            if (end(n) || g.groupOf(n.id) != null) {
+                no(end(n) ? ENDS_STAY : NESTED);
+                return;
+            }
+        }
+        begin();
+        for (AlcGraph.Node n : these(ids)) {
+            q.in.add(n.id);
+        }
+        looked(nodes(ids.size()) + " put in " + q.name + ".");
+    }
+
+    /** Take nodes out of their group */
+    void leave(Collection<String> ids) {
+        begin();
+        for (String id : ids) {
+            if (g.groupOf(id) != null) {
+                g.groupOf(id).in.remove(id);
+            }
+        }
+        looked(nodes(ids.size()) + " taken out of the group.");
     }
 
     // ---------------------------------------------------------------- wires

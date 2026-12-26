@@ -84,14 +84,16 @@ public final class RobotDrag {
             r.delay(300);
             return;
         }
-        if ("click".equals(a[0]) || "rclick".equals(a[0])) {
-            // "click <x> <y>" or "rclick <x> <y>": one click of the left or right button
-            int b = "click".equals(a[0]) ? InputEvent.BUTTON1_DOWN_MASK : InputEvent.BUTTON3_DOWN_MASK;
+        if ("click".equals(a[0]) || "rclick".equals(a[0]) || "twice".equals(a[0])) {
+            // "click <x> <y>" or "rclick <x> <y>": one click of the left or right button; "twice": a double-click
+            int b = "rclick".equals(a[0]) ? InputEvent.BUTTON3_DOWN_MASK : InputEvent.BUTTON1_DOWN_MASK;
             Robot r = new Robot();
             r.setAutoDelay(40);
             r.mouseMove(Integer.parseInt(a[1]), Integer.parseInt(a[2]));
-            r.mousePress(b);
-            r.mouseRelease(b);
+            for (int i = "twice".equals(a[0]) ? 2 : 1; i > 0; i--) {
+                r.mousePress(b);
+                r.mouseRelease(b);
+            }
             r.delay(300);
             return;
         }
