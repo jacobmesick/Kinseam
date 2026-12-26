@@ -537,6 +537,12 @@ public final class AlcNodes {
                         r("speed", 0).whole().in(MUSIC), r("spurts").whole().in(MUSIC), r("still").whole().in(MUSIC), r("glow").whole().in(MUSIC));
 
         add(new Type("along", "Points along", po, "Place", "Places points along a path")).in("a", "Path", Kind.PATH).out("o", "Points", Kind.POINTS).set(r("spacing").px(), r("follow").whole());
+        add(new Type("spray", "Spray", po, "Place", "Paint from a can: points thrown all round the path, more of them where the pen waits. Give them Dots, Stamps or your own SVG"))
+                .in("a", "Path", Kind.PATH).out("o", "Points", Kind.POINTS)
+                .set(n("radius", "Radius", 1, 300, 24, "How far from the line they land, in pixels").px(), n("density", "Density", 0, 400, 40, "How many there are to every 100 pixels of line"),
+                        list("pattern", "Pattern", "Loose: anywhere, like paint. Sunflower: one flower of seeds after another. Rings: circles in circles", "loose", "loose", "sunflower", "rings").fixed(),
+                        n("soft", "Soft edge", 0, 100, 30, "How much they thin out towards the edge, in percent"),
+                        n("builds", "Builds up", 0, 200, 50, "How fast more comes while you hold the pen still, in percent, for up to 4 seconds"), r("follow").whole());
         add(new Type("area", "Points in an area", po, "Place", "Fills the area a path goes round with points, in rows")).in("a", "Path", Kind.PATH).out("o", "Points", Kind.POINTS)
                 .set(r("spacing").px().whole(), r("angle").whole(), r("scatter").px(), r("follow").whole(),
                         n("rows", "Rows", 0, 120, 0, "How far apart the rows are, in pixels. 0: as far as the points in them").px().whole().late(),
@@ -546,6 +552,12 @@ public final class AlcNodes {
 
         Setting follow = r("follow").whole();
         add(new Type("ribbon", "Ribbon", ma, "Along a path", "A filled band along a path")).in("a", "Path", Kind.PATH).out("o", "Marks", Kind.MARKS).set(r("width").px(), follow);
+        add(new Type("nib", "Nib", ma, "Along a path", "A flat pen tip, as in calligraphy: thick one way, thin the other. Where the line turns past the tip's own angle the ribbon turns over: give it Alternate for a back in another colour"))
+                .in("a", "Path", Kind.PATH).out("o", "Marks", Kind.MARKS)
+                .set(r("width", 24).px(), n("thickness", "Thickness", 0, 100, 10, "How thick the tip is, in percent of its width. 0: a blade. 100: round"),
+                        n("angle", "Angle", 0, 360, 45, "How the tip is held, in degrees: 0 flat, 45 the slant of a right-handed pen, 90 upright"),
+                        list("held", "Held", "Still: always at Angle. With the pen: it turns as the pen leans round, on tablets that report tilt", "still", "still", "with the pen").fixed(),
+                        list("sides", "Sides", "Two: front and back can have different colours, with Alternate. One: the same all over", "two", "two", "one").fixed(), follow);
         add(new Type("lines", "Lines", ma, "Along a path", "Several thin lines running side by side along a path")).in("a", "Path", Kind.PATH).out("o", "Marks", Kind.MARKS)
                 .set(r("count").counts(), r("gap").px(), r("width", 2).px(), r("fray").px().whole(), follow);
         add(new Type("rays", "Rays", ma, "Along a path", "A straight stroke at every step along a path: needles, hatching, bars. Plug Speed or Bass into Length")).in("a", "Path", Kind.PATH).out("o", "Marks", Kind.MARKS)

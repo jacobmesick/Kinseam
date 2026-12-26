@@ -114,22 +114,23 @@ Run a check with `bash $S/bt.sh <Check>`. Each check class prints `ok`/`FAIL` li
 - [x] Run: fails. Build as a `list("throw", ...)`, default "any way", `.fixed().late()`. Run: passes, with GraphNodesCheck, NodeConvertCheck and GraphFileCheck. Commit.
 
 ### Task 3: Nib
-**Interfaces:** Produces `AlcGraphPlay.Nib`; a mark's `At.k` is its side (0 or 1).
-- [ ] Test `nibAngle()`: Width 40, Thickness 0, Angle 0 on a level line is under 1 px tall; Angle 90 is 40 tall.
-- [ ] Test `nibSides()`: a full circle gives both sides; Alternate gives exactly two colours; Sides one gives one mark a line.
-- [ ] Test `nibWhole()`: with Thickness 0, every edge point is within Width / 2 + 0.5 of the line; the pieces meet with no gap where the side changes.
-- [ ] Test `nibTap()`: one point draws the tip itself, finite numbers only.
-- [ ] Test `nibLean()`: Lean direction into Angle with a lean that passes north doesn't spin the tip (no jump over 20 degrees between neighbours that lean under 5 apart). Unwrap the angle along the line if it fails.
-- [ ] Run: fails. Build: the swept tip, cut where the heading crosses the tip's angle; the round part by offsetting. Run: passes. Commit.
+**Interfaces:** Produces `AlcGraphPaint.Nib`; a mark's row is its side (0 or 1).
+- [x] Test `nibAngle()`: Width 40, Thickness 0, Angle 0 on a level line is under 1 px tall; Angle 90 is 40 tall.
+- [x] Test `nibSides()`: a full circle gives both sides; Alternate gives exactly two colours; Sides one gives one mark a line.
+- [x] Test `nibWhole()`: with Thickness 0, every edge point is within Width / 2 + 0.5 of the line; the pieces meet with no gap where the side changes.
+- [x] Test `nibTap()`: one point draws the tip itself, finite numbers only.
+- [x] Nib has Held: still / with the pen. (Lean direction gives how near the lean is to one way, not an angle, so a wire can't turn the tip all the way round.) Test `nibLean()`: with the pen, a lean that passes north doesn't spin the tip (no jump over 20 degrees between neighbours that lean under 5 apart). Unwrap the angle along the line if it fails.
+- [x] Run: fails. Build: the swept tip, cut where the heading crosses the tip's angle; the round part by offsetting. Run: passes. Commit.
 
 ### Task 4: Spray
-**Interfaces:** Produces `AlcGraphPlay.Spray` (Points; `angle` points outwards from the line).
-- [ ] Test `sprayInside()`: with Soft edge 0, every point is within Radius of the line.
-- [ ] Test `sprayStays()`: the points of a stroke's first 100 ink points are all still there, in the same places, when it has 200 (under the limit).
-- [ ] Test `sprayHold()`: `held` 2,000 ms on the last point gives more points than 0 ms, all round it; Builds up 0 gives the same count; more than 4 s adds nothing more.
-- [ ] Test `sprayLimit()`: wanting 20,000 keeps at most 2500 x longest, and each tenth of the stroke has 7-13 % of them.
-- [ ] Test `sprayPatterns()`: *sunflower* has no two points of one head closer than half its mean spacing; *rings* fall on whole rings.
-- [ ] Run: fails. Build: each point has a rank from its hash and is kept while rank < limit / wanted, so thinning never moves one. It is woken as Dwell is while the pen rests. Run: passes. Commit.
+As built: Soft edge draws points towards the middle, none ever lands outside Radius; a held sunflower keeps growing; Density never moves a point, it only adds or takes away.
+**Interfaces:** Produces `AlcGraphPaint.Spray` (Points; `angle` points outwards from the line).
+- [x] Test `sprayInside()`: with Soft edge 0, every point is within Radius of the line.
+- [x] Test `sprayStays()`: the points of a stroke's first 100 ink points are all still there, in the same places, when it has 200 (under the limit).
+- [x] Test `sprayHold()`: `held` 2,000 ms on the last point gives more points than 0 ms, all round it; Builds up 0 gives the same count; more than 4 s adds nothing more.
+- [x] Test `sprayLimit()`: wanting 20,000 keeps at most 2500 x longest, and each tenth of the stroke has 7-13 % of them.
+- [x] Test `sprayPatterns()`: *sunflower* has no two points of one head closer than half its mean spacing; *rings* fall on whole rings.
+- [x] Run: fails. Build: each point has a rank from its hash and is kept while rank < limit / wanted, so thinning never moves one. It is woken as Dwell is while the pen rests. Run: passes. Commit.
 
 ### Task 5: Overshoot
 - [x] Test `overStill()`: an even-speed straight line with Sideways 0 is only shifted along itself; Copies 0 gives one line, Copies 8 gives nine, the drawn one first.

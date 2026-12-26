@@ -637,7 +637,280 @@ public class PlayNodesCheck {
         }
     }
 
+    // ---------------------------------------------------------------- nib
+
+    static java.awt.geom.Area area(AlcGraphRun r) {
+        java.awt.geom.Area a = new java.awt.geom.Area();
+        for (int i = 0; i < r.op("x").marks.count(); i++) {
+            GeneralPath p = new GeneralPath(GeneralPath.WIND_NON_ZERO);
+            r.op("x").marks.draw(i, p);
+            a.add(new java.awt.geom.Area(p));
+        }
+        return a;
+    }
+
+    /** once round, on whole pixels */
+    static AlcGraphParts.Ink ring(int n, float radius, boolean whole) {
+        AlcGraphParts.Ink k = level(n, 400);
+        for (int i = 0; i < n; i++) {
+            double a = 2 * Math.PI * i / (n - 1);
+            k.xs[i] = 300 + (float) (radius * Math.cos(a));
+            k.ys[i] = 200 + (float) (radius * Math.sin(a));
+            if (whole) {
+                k.xs[i] = Math.round(k.xs[i]);
+                k.ys[i] = Math.round(k.ys[i]);
+            }
+        }
+        return k;
+    }
+
+    static void nib() {
+        String blade = "set x.width = 40\nset x.thickness = 0\n";
+        Rectangle2D b = area(marks("nib", blade + "set x.angle = 0\n", "", level(90, 400))).getBounds2D();
+        need(b.getHeight() < 1.01 && b.getHeight() > 0.2 && near(b.getWidth(), 440, 1), "a blade lying flat on a level line is a hairline " + b);
+        b = area(marks("nib", blade + "set x.angle = 90\n", "", level(90, 400))).getBounds2D();
+        need(near(b.getHeight(), 40, 0.5) && near(b.getWidth(), 400, 1.1), "...and upright as tall as Width " + b);
+        need(area(marks("nib", blade + "set x.angle = 45\n", "", level(1, 0))).contains(60, 190) && !area(marks("nib", blade + "set x.angle = 45\n", "", level(1, 0))).contains(60, 210), "45 slants like a right hand's pen: up to the right");
+
+        // the band is just what a tip swept along covers: tried against the tip itself at many places
+        for (float thick : new float[]{0, 10, 60, 100}) {
+            for (boolean whole : new boolean[]{false, true}) {
+                AlcGraphParts.Ink k = ring(120, 90, whole);
+                AlcGraphRun r = marks("nib", "set x.width = 40\nset x.thickness = " + thick + "\n", "", k);
+                java.awt.geom.Area got = area(r);
+                int out = 0, miss = 0, in = 0;
+                double c = Math.sqrt(0.5), w = 20, h = Math.max(0.25, 20 * thick / 100);
+                for (int x = 180; x < 420; x += 3) {
+                    for (int y = 80; y < 320; y += 3) {
+                        double best = 9;   // how deep in the tip the place is, at its deepest: below 1 is inside
+                        for (int i = 0; i < 119; i++) {
+                            for (double t = 0; t < 1; t += 0.2) {
+                                double dx = x + 0.4 - k.xs[i] - (k.xs[i + 1] - k.xs[i]) * t, dy = y + 0.3 - k.ys[i] - (k.ys[i + 1] - k.ys[i]) * t;
+                                best = Math.min(best, Math.hypot((dx * c - dy * c) / w, (dx * c + dy * c) / Math.max(1.5, h)));
+                            }
+                        }
+                        boolean has = got.contains(x + 0.4, y + 0.3);
+                        in += has ? 1 : 0;
+                        miss += best < 0.85 && !has && thick > 5 ? 1 : 0;
+                        out += best > 1.15 && has ? 1 : 0;
+                    }
+                }
+                need(in > 100 && miss <= 1 && out <= in / 100, "Thickness " + thick + (whole ? ", whole pixels" : "") + ": all the tip covers and no more: " + in + " in, " + miss + " missed, " + out + " too many");
+            }
+        }
+        AlcGraphRun r = marks("nib", "set x.width = 40\n", "node t alternate 0 0\nset t.every = 1\nset t.c1 = #ff0000\nset t.c2 = #0000ff\nwire t.o -> l.c\n", ring(120, 90, true));
+        java.util.Set<Integer> colours = new java.util.HashSet<Integer>();
+        for (AlcGraphRun.Piece q : r.shown()) {
+            colours.add(q.colour.getRGB());
+        }
+        need(r.shown().size() == 2 && colours.size() == 2 && r.op("x").marks.count() >= 2 && r.op("x").marks.count() < 8, "a ring turns the paper over: two sides, two colours: " + r.shown().size() + ", " + r.op("x").marks.count());
+        r = marks("nib", "set x.sides = one\n", "", ring(120, 90, true));
+        need(r.op("x").marks.count() == 1, "Sides one: one mark a line");
+        AlcGraphParts.Ink eight = level(200, 400);
+        for (int i = 0; i < 200; i++) {
+            double a = 2 * Math.PI * i / 199;
+            eight.xs[i] = 300 + (float) (120 * Math.sin(a));
+            eight.ys[i] = 200 + (float) (90 * Math.sin(2 * a));
+        }
+        r = marks("nib", "set x.width = 40\nset x.sides = one\n", "", eight);
+        GeneralPath one = new GeneralPath(GeneralPath.WIND_NON_ZERO);
+        r.op("x").marks.draw(0, one);
+        need(one.contains(300.3, 200.2) && one.contains(303, 198), "no hole where one side crosses the other");
+        r = marks("nib", "", "node m ramp 0 0\nset m.from = rainbow\nwire m.o -> l.c\n", level(200, 400));
+        need(r.op("x").failed == null && r.op("l").failed == null && r.shown().size() > 3, "colours run along it: " + r.shown().size());
+        r = marks("nib", "set x.width = 40\nset x.angle = 90\n", "node v src-pressure 0 0\nwire v.o -> x.width\n", GraphRunCheck.ink(90, 7));
+        need(r.op("x").failed == null, "Pressure into Width");
+        for (int n = 1; n < 3; n++) {
+            b = area(marks("nib", "set x.width = 40\nset x.angle = 0\n", "", level(n, 0))).getBounds2D();
+            need(near(b.getWidth(), 40, 0.5) && near(b.getHeight(), 4, 0.5), "a tap is the tip itself (" + n + ") " + b);
+        }
+
+        // turned with the pen
+        String held = "set x.width = 40\nset x.thickness = 0\nset x.held = with the pen\n";
+        AlcGraphParts.Ink k = level(90, 400);
+        AlcGraphRun s = marks("nib", held, "", k);
+        need(turns(s)[80] == turns(s)[0] && near(turns(s)[0], 45, 0.1), "a mouse doesn't lean: the tip stays at Angle");
+        k.lean = new float[90];
+        for (int i = 0; i < 90; i++) {
+            k.lean[i] = (float) Math.toRadians((300 + i * 2) % 360);   // the pen rolls past north
+            k.tilt[i] = 0.6f;
+        }
+        float[] t = turns(marks("nib", held, "", k));
+        double jump = 0;
+        for (int i = 1; i < 90; i++) {
+            jump = Math.max(jump, Math.abs(t[i] - t[i - 1]));
+        }
+        need(jump < 6 && near(Math.abs(t[89] - t[0]), 178, 12), "rolled past north it turns along, no spin: " + t[0] + " to " + t[89] + ", steps of " + jump);
+        Arrays.fill(k.lean, (float) Math.toRadians(135));
+        need(near(turns(marks("nib", held, "", k))[50], 45, 1), "held as a right hand holds it, Angle is Angle: " + turns(marks("nib", held, "", k))[50]);
+        Arrays.fill(k.lean, (float) Math.toRadians(180));
+        need(near(turns(marks("nib", held, "", k))[50], 0, 1), "rolled an eighth clockwise, so is the tip: " + turns(marks("nib", held, "", k))[50]);
+        java.util.Random rnd = new java.util.Random(1);
+        for (int i = 0; i < 90; i++) {
+            k.lean[i] = i % 7 == 0 ? Float.NaN : (float) (rnd.nextDouble() * 6.28);
+            k.tilt[i] = 0.01f;
+        }
+        t = turns(marks("nib", held, "", k));
+        jump = 0;
+        for (int i = 1; i < 90; i++) {
+            jump = Math.max(jump, Math.abs(t[i] - t[i - 1]));
+        }
+        need(jump < 6, "a pen standing straight up doesn't make it shake: " + jump);
+    }
+
+    /** the tip's angle at each point of the first line, degrees */
+    static float[] turns(AlcGraphRun r) {
+        return ((AlcGraphPaint.Nib) r.op("x")).angles(r.op("x").pathsIn()[0]);
+    }
+
+    // ---------------------------------------------------------------- spray
+
+    static AlcGraphRun spray(String sets, String more, AlcGraphParts.Ink k) {
+        return run("node x spray 0 0\nnode d dots 0 0\nset d.size = 2\nnode l layer 0 0\n" + sets + "wire pen.o -> x.a\nwire x.o -> d.a\nwire d.o -> l.a\nwire l.o -> out.1\n" + more, k);
+    }
+
+    static double off(AlcGraphParts.Ink k, float x, float y) {
+        double d = 1e9;
+        for (int i = 1; i < k.n; i++) {
+            d = Math.min(d, java.awt.geom.Line2D.ptSegDist(k.xs[i - 1], k.ys[i - 1], k.xs[i], k.ys[i], x, y));
+        }
+        return d;
+    }
+
+    static java.util.Set<String> places(AlcGraphParts.Points p) {
+        java.util.Set<String> s = new java.util.HashSet<String>();
+        for (int i = 0; i < p.n; i++) {
+            s.add(p.xs[i] + "," + p.ys[i]);
+        }
+        return s;
+    }
+
+    static AlcGraphParts.Ink first(AlcGraphParts.Ink k, int n) {
+        k.n = n;
+        return k;
+    }
+
+    static void sprays() {
+        String s = "set x.radius = 24\nset x.density = 40\nset x.soft = 0\n";
+        AlcGraphParts.Points p = spray(s, "", level(200, 400)).op("x").points;
+        double far = 0, near = 0;
+        boolean out = true;
+        for (int i = 0; i < p.n; i++) {
+            double d = off(level(200, 400), p.xs[i], p.ys[i]);
+            far = Math.max(far, d);
+            near += d < 12 ? 1 : 0;
+            out &= p.angle[i] == p.angle[i];
+        }
+        need(p.n > 120 && p.n < 210 && out, "40 to every 100 px: " + p.n + " on 400");
+        need(far <= 24.01 && far > 20, "none further out than Radius: " + far);
+        AlcGraphParts.Points q = spray("set x.radius = 24\nset x.density = 40\nset x.soft = 100\n", "", level(200, 400)).op("x").points;
+        double soft = 0;
+        for (int i = 0; i < q.n; i++) {
+            soft += off(level(200, 400), q.xs[i], q.ys[i]) < 12 ? 1 : 0;
+        }
+        need(q.n == p.n && soft / q.n > 1.2 * near / p.n, "Soft edge draws them to the middle: " + near / p.n + ", " + soft / q.n);
+
+        for (String kind : new String[]{"loose", "sunflower", "rings"}) {
+            String t = s + "set x.pattern = " + kind + "\n";
+            AlcGraphParts.Points a = spray(t, "", first(GraphRunCheck.ink(200, 7), 100)).op("x").points, all = spray(t, "", GraphRunCheck.ink(200, 7)).op("x").points;
+            int kept = 0;
+            for (int i = 0; i < a.n; i++) {
+                boolean there = false;
+                for (int j = 0; j < all.n && !there; j++) {
+                    there = a.id[i] == all.id[j] && near(a.xs[i], all.xs[j], 0.01) && near(a.ys[i], all.ys[j], 0.01);
+                }
+                kept += there ? 1 : 0;
+            }
+            need(a.n > 30 && kept == a.n && all.n > a.n * 1.5, kind + ": they stay where they are as you draw on: " + kept + " of " + a.n + ", then " + all.n);
+            for (int n = 1; n < 3; n++) {
+                p = spray(t, "", level(n, 0)).op("x").points;
+                need(p.n > 3 && !Float.isNaN(p.xs[0]) && !Float.isNaN(p.angle[0]), kind + ": a tap is a puff (" + n + "): " + p.n);
+            }
+            // paint builds up where the pen waits
+            int[] c = new int[5];
+            for (int i = 0; i < 5; i++) {
+                AlcGraphParts.Ink k = level(100, 200);
+                k.held = k.ts[99] + new int[]{0, 2000, 4200, 9000, 2000}[i];
+                c[i] = spray(t + (i == 4 ? "set x.builds = 0\n" : "set x.builds = 50\n"), "", k).op("x").points.n;
+            }
+            need(c[1] > c[0] + 25 && c[2] > c[1] && c[3] == c[2] && c[4] == c[0], kind + ": builds up while you hold still, for 4 seconds: " + Arrays.toString(c));
+        }
+        AlcGraphParts.Ink k = level(100, 200);
+        k.held = k.ts[99] + 3000;
+        p = spray(s, "", k).op("x").points;
+        int[] four = new int[4];
+        for (int i = 0; i < p.n; i++) {
+            if (Math.hypot(p.xs[i] - 250, p.ys[i] - 200) < 24.1 && p.xs[i] > 226) {
+                four[(p.xs[i] > 250 ? 1 : 0) + (p.ys[i] > 200 ? 2 : 0)]++;
+            }
+        }
+        need(four[0] > 15 && four[1] > 15 && four[2] > 15 && four[3] > 15, "...all round the pen: " + Arrays.toString(four));
+
+        // while the pen waits, it is worked out again; once lifted, it rests
+        k = level(100, 200);
+        AlcGraphRun r = GraphRunCheck.run("node x spray 0 0\nnode d dots 0 0\nnode l layer 0 0\nwire pen.o -> x.a\nwire x.o -> d.a\nwire d.o -> l.a\nwire l.o -> out.1\n", k, new AlcGraphPins());
+        k.down = true;
+        k.born = Math.round(clock) - 1600;
+        GraphRunCheck.Fake m = new GraphRunCheck.Fake();
+        go(r, m, 16, 16);
+        int c0 = r.op("x").points.n;
+        boolean grew = false;
+        for (int i = 0; i < 60; i++) {
+            go(r, m, 16, 16);
+            grew |= r.grew();
+        }
+        need(r.op("x").points.n > c0 + 15 && grew, "it goes on while the pen waits: " + c0 + ", " + r.op("x").points.n);
+        k.down = false;
+        go(r, m, 16, 16);
+        long t = r.op("x").times;
+        go(r, m, 500, 16);
+        need(r.op("x").times == t && !r.changed() && !r.lives(), "...and rests when it lifts");
+
+        r = spray("set x.density = 400\nset x.radius = 60\n", "", level(4000, 5000 * new AlcGraphRun(AlcGraph.read("nodebrush = 1\nnode out brush 0 0\n"), level(2, 9), new AlcGraphPins()).longest));
+        p = r.op("x").points;
+        int[] tenth = new int[10];
+        for (int i = 0; i < p.n; i++) {
+            tenth[Math.min(9, (int) (p.u[i] * 10))]++;
+        }
+        boolean even = true;
+        for (int i : tenth) {
+            even &= i > 0.07 * p.n && i < 0.13 * p.n;
+        }
+        need(p.n <= AlcGraphPaint.MAX_DROPS * r.longest && p.n > 0.85 * AlcGraphPaint.MAX_DROPS * r.longest && even && r.op("x").trimmed > 0, "20,000 wanted: at its limit, evenly thinned: " + p.n + " " + Arrays.toString(tenth));
+
+        // one head at a time
+        String flower = "set x.radius = 40\nset x.density = 100\nset x.soft = 0\nset x.builds = 0\n";
+        p = spray(flower + "set x.pattern = sunflower\n", "", level(1, 0)).op("x").points;
+        double least = 1e9;
+        for (int i = 0; i < p.n; i++) {
+            for (int j = 0; j < i; j++) {
+                least = Math.min(least, Math.hypot(p.xs[i] - p.xs[j], p.ys[i] - p.ys[j]));
+            }
+        }
+        need(p.n == 80 && least > 0.5 * Math.sqrt(Math.PI * 1600 / 80), "a sunflower's seeds keep their distance: " + p.n + ", " + least);
+        p = spray(flower + "set x.pattern = rings\n", "", level(1, 0)).op("x").points;
+        java.util.Set<Long> rings = new java.util.TreeSet<Long>();
+        for (int i = 0; i < p.n; i++) {
+            rings.add(Math.round(Math.hypot(p.xs[i] - 50, p.ys[i] - 200) * 10));
+        }
+        need(p.n > 50 && rings.size() > 2 && rings.size() < 8, "rings are rings: " + p.n + " on " + rings);
+        // a beat never moves them about
+        for (String kind : new String[]{"loose", "sunflower", "rings"}) {
+            java.util.Set<String> lo = places(spray("set x.pattern = " + kind + "\nset x.density = 80\n", "node g number 0 0\nset g.v = 0.4\nwire g.o -> x.density\n", level(200, 400)).op("x").points),
+                    hi = places(spray("set x.pattern = " + kind + "\nset x.density = 80\n", "node g number 0 0\nset g.v = 0.9\nwire g.o -> x.density\n", level(200, 400)).op("x").points);
+            need(lo.size() > 30 && hi.size() > lo.size() * 1.5 && hi.containsAll(lo), kind + ": more Density adds, and moves none: " + lo.size() + ", " + hi.size());
+        }
+        k = level(4000, 5000);
+        long best = Long.MAX_VALUE;
+        for (int i = 0; i < 8; i++) {
+            best = Math.min(best, spray("set x.density = 400\n", "", k).op("x").ns);
+        }
+        need(best < 12e6, "a full stroke in " + best / 1e6 + " ms");
+    }
+
     public static void main(String[] args) {
+        nib();
+        sprays();
         travel();
         spectrum();
         overshoot();
