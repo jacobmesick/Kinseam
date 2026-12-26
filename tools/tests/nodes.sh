@@ -334,8 +334,12 @@ else:
     need(kmcp.text('brush_lab', action='nodes').count('\n') > 60, 'Claude can read what the nodes are')
     kmcp.text('select_brush', name='Bare'); clear()
     draw(0.5); im = canvas(); a, b, c = ink(im), ink(im, STEM), ink(im, (242, 184, 75))
+    stars = [c]   # they swell on each kick and are tiny between two: look for as long as three kicks
+    for i in range(24):
+        time.sleep(0.04); stars.append(ink(canvas(), (242, 184, 75)))
     if os.environ.get('SHOT'): im.save(os.environ['SHOT'] + '.bare.png')
-    need(a > 4000 and b > 1000 and c > 300, 'the vine pasted into another brush is on the canvas: %d px, %d of its stem, %d of its stars' % (a, b, c))
+    need(a > 4000 and b > 1000 and max(stars) > 1000, 'the vine pasted into another brush is on the canvas: %d px, %d of its stem, up to %d of its stars' % (a, b, max(stars)))
+    need(min(stars) * 2 < max(stars), 'and its stars swell with the kicks: %d to %d px' % (min(stars), max(stars)))
     kmcp.text('brush_lab', action='use', name='Silk Strands'); clear(); draw(0.5); a = ink(canvas())
     kmcp.text('brush_lab', action='use', name='Silk Strands nodes'); clear(); draw(0.5); b = ink(canvas())
     need(a > 1000 and abs(a - b) < 0.2 * a, 'the converted brush covers what the slider brush does: %d and %d px' % (a, b))
