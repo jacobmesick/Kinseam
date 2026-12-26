@@ -581,6 +581,15 @@ public final class AlcNodes {
                         "mirror", "kaleido", "spin", "row"), copies, n("speed", "Turning", -720, 720, 30, "How fast they turn, in degrees a second. Below 0 the other way").whole(), r("kickturn").whole(),
                         r("rowstep").px().whole(), r("rowangle").whole(), r("rowscale").whole());
 
+        add(new Type("feedback", "Feedback", ma, "Copy", "Draws what was there a moment ago again, a little smaller, turned and fainter, over and over: tunnels, trails and spirals. A kick runs down the echoes one after another"))
+                .in("a", "Marks", Kind.MARKS).out("o", "Marks", Kind.MARKS)
+                .set(n("echoes", "Echoes", 0, 40, 12, "How many times it comes round again").counts(), n("every", "Every", 0.02f, 2, 0.07f, "How much later each echo is, in seconds"),
+                        list("step", "Step", "By the clock: just as long as Every. On the beat: the nearest part of a beat to it, from a sixteenth to four", "by the clock", "by the clock", "on the beat").fixed(),
+                        n("zoom", "Zoom", -50, 50, -6, "How much bigger each echo is, in percent. Below 0 smaller, into the middle"), n("turn", "Turn", -180, 180, 3, "How far each echo turns, in degrees. Below 0 the other way"),
+                        n("driftx", "Drift across", -100, 100, 0, "How far right each echo moves, in pixels. Below 0 left").px(), n("drifty", "Drift down", -100, 100, 0, "How far down each echo moves, in pixels. Below 0 up").px(),
+                        n("fade", "Fade", 0, 90, 10, "How much fainter each echo is, in percent"), n("hue", "Hue", -180, 180, 0, "Moves each echo's colour round the rainbow, in degrees"),
+                        list("middle", "Middle", "What they shrink into and turn round: the middle of the canvas, or of the stroke", "canvas", "canvas", "stroke"));
+
         add(new Type("colour", "Colour", co, "Pick", "One colour you choose. Feed it to several layers and change them all in one place")).out("o", "Colour", Kind.COLOUR)
                 .set(c("c", "Colour", 0x8fc3c9, BYHAND));
         add(new Type("mine", "My colour", co, "Pick", "The Primary or Secondary colour picked in Kinseam when the stroke starts, so the brush follows you")).out("o", "Colour", Kind.COLOUR)

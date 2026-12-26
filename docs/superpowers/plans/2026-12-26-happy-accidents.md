@@ -31,7 +31,7 @@ No brush is special. Each ready-made brush is ordinary nodes the artist can open
 
 Every number takes a signal, as on every other node. Rays, Weave, Nib and Spray read theirs place by place.
 
-| **Feedback** | Marks, Copy | Marks > Marks | Remembers what was drawn a moment ago and draws it again, moved, smaller and fainter, over and over | Echoes 12 (1-40), Every 0.07 s (or a beat), Zoom 94 %, Turn 3 deg, Drift x and y 0, Fade 10 %, Middle: canvas / stroke (canvas) |
+| **Feedback** | Marks, Copy | Marks > Marks | Remembers what was drawn a moment ago and draws it again, moved, smaller and fainter, over and over | Echoes 12 (0-40), Every 0.07 s, Step: by the clock / on the beat, Zoom -6 % (0 no change, so a wire pumps it), Turn 3 deg, Drift x and y 0, Fade 10 %, Hue 0, Middle: canvas / stroke (canvas) |
 
 **Feedback is a loop inside one node.** Wires still only run forwards, so a brush can't lock itself up. It keeps past *shapes*, not pixels: each is worked out once, and after that only moved. Because each echo is a moment of the past, the echoes hear the music later by themselves. On the trial (software drawing, busy machine) a pixel loop took 31 ms a frame at 2560x1440 and went soft and gappy; 25 echoes as shapes took 15 ms, 50 took 19 ms, and stayed sharp. The pixel loop on the graphics card already exists for the whole canvas, under Effects > Feedback, and stays as it is.
 
@@ -165,15 +165,15 @@ Run a check with `bash $S/bt.sh <Check>`. Each check class prints `ok`/`FAIL` li
 - [ ] Run: fails. Build. Run: passes, with GraphRunCheck and GraphPinsCheck. Commit.
 
 ### Task 7c: Feedback
-**Interfaces:** `AlcGraphPlay.Feedback`; Marks > Marks, with `fades()` and `alpha(i)` for the fade; each echo's `At.k` is its number, so Alternate and Ramp (in turn) can colour them.
-- [ ] Test `echoPlace()`: echo k is the shape from k x Every ago, zoomed Zoom^k, turned k x Turn and faded (1 - Fade)^k, within 0.5 px.
-- [ ] Test `echoLater()`: a kick that swells the line is seen in echo 5 five steps later.
-- [ ] Test `echoFrames()`: at 30 and at 120 frames a second the picture at 2 s is the same, and echoes glide between steps instead of jumping.
-- [ ] Test `echoOnce()`: the marks coming in are worked out once a step however many echoes there are.
-- [ ] Test `echoRests()`: with no sound and the pen up, it settles and then costs nothing more.
-- [ ] Test `echoLimit()`: 40 echoes of a 60,000 point brush stay within MAX_POINTS by dropping the oldest; Repeat into Feedback and Feedback into Repeat both work.
-- [ ] Test `echoExport()`: an SVG has every echo as a path, no picture.
-- [ ] Run: fails. Build. Run: passes. Commit.
+**Interfaces:** `AlcGraphPlay.Feedback`; Marks > Marks, with `fades()` and `alpha(i)` for the fade; a mark's place in the row moves on by one each echo, and **Hue** colours them.
+- [x] Test `echoPlace()`: echo k is the shape from k x Every ago, zoomed Zoom^k, turned k x Turn and faded (1 - Fade)^k, within 0.5 px.
+- [x] Test `echoLater()`: a kick that swells the line is seen in echo 5 five steps later.
+- [x] Test `echoFrames()`: at 30 and at 120 frames a second the picture at 2 s is the same, and echoes glide between steps instead of jumping.
+- [x] Test `echoOnce()`: the marks coming in are worked out once a step however many echoes there are.
+- [x] Test `echoRests()`: with no sound and the pen up, it settles and then costs nothing more.
+- [x] Test `echoLimit()`: 40 echoes of a 60,000 point brush stay within MAX_POINTS by dropping the oldest; Repeat into Feedback and Feedback into Repeat both work.
+- [x] Test `echoExport()`: an SVG has every echo as a path, no picture.
+- [x] Run: fails. Build. Run: passes. Commit.
 
 ### Task 8: The 21 brushes, and how it reads
 **Files:** Modify `AlcGraphBrushes.java`, `docs/MANUAL.md`; add `docs/manual/node-accidents.png`. Test `PlayBrushesCheck.java`.

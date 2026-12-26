@@ -2299,8 +2299,8 @@ final class AlcGraphNodes {
                     p.slot = -1;
                     p.m = i;
                     m.at(i, p);
-                    p.k = i;
-                    Color k = colour(col, sig, steps, p);
+                    p.k = m.row(i);
+                    Color k = m.tint(i, colour(col, sig, steps, p));
                     if (shades > 1) {
                         k = shade(k, AlcGraphLife.slot(p.shade, shades) / (shades - 1f), m.vary());
                     }
@@ -2358,12 +2358,12 @@ final class AlcGraphNodes {
         /** Marks in their own colours: a piece for each part of each set. had: the same marks' pieces, to colour again. The layer's own colour and opacity are the stroke's middle's */
         private void parts(Op from, Marks m, List<AlcGraphRun.Piece> had, Color layer, float opacity) {
             int n = m.count(), k = m.parts();
-            for (int s = 0; s < 3; s++) {
+            for (int s = 0; s < m.sets(); s++) {
                 for (int j = 0; j < k; j++) {
                     AlcDrawing.Part part = m.part(j);
                     AlcGraphRun.Piece q = new AlcGraphRun.Piece();
                     q.colour = part.colour == null ? layer : part.colour;
-                    q.alpha = Math.round(part.alpha * opacity / 255);
+                    q.alpha = Math.round(part.alpha * opacity * m.setAlpha(s) / 255);
                     if (had != null) {
                         if (pieces.size() == had.size()) {
                             return;
@@ -2501,6 +2501,7 @@ final class AlcGraphNodes {
         put("along", Along.class);
         put("ribbon", Ribbon.class);
         put("rays", AlcGraphPlay.Rays.class);
+        put("feedback", AlcGraphPlay.Feedback.class);
         put("stamps", Stamps.class);
         put(AlcNodes.LAYER, Layer.class);
     }
