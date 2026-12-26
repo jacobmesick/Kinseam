@@ -391,9 +391,17 @@ public class SvgEditCheck {
             }
             big.append("Z'/>");
         }
-        double plain = frame(im);
+        double plain = frame(im);   // small, big, small, big...: one busy moment of the computer can't decide it
         need(drop(title("s"), file(dir, "big.svg", big + "</svg>")) && says("big.svg: 500 shapes"), "a big drawing: " + said());
         double with = frame(im);
+        for (int i = 0; i < 4; i++) {
+            drop(title("s"), b);
+            says("b.svg: 1 shape");
+            plain = Math.min(plain, frame(im));
+            drop(title("s"), new File(dir, "big.svg"));
+            says("big.svg: 500 shapes");
+            with = Math.min(with, frame(im));
+        }
         need(with < plain + 2, String.format(java.util.Locale.ROOT, "doesn't slow the canvas: %.1f ms a frame, %.1f with a small one", with, plain));
 
         // a real drag from another place on the screen
