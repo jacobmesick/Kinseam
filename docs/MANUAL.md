@@ -1026,6 +1026,19 @@ colour, first again, up to four times. It works along, across and inward. It is 
 exports cleanly to SVG and PDF; turn **Steps** up to make it smoother. Marks that take the colours in turn, and a
 Shape's outline, don't change.
 
+**Slide** makes a ping pong travel, on finished strokes too. It is just under **Ping pong**, and shows once that
+is on.
+
+- *Time* moves it steadily, *Beat* a step on every beat, and *Bass* or *Kick* push it: the louder, the faster.
+- **Slide way** is *one way*, like light running along the line, or *back and forth*. A ping pong ends where it
+  began, so there is never a seam.
+- **Slide speed** is how much of one there-and-back it travels each second, or on each beat, in percent. 25 on
+  *Beat* comes round once a bar in 4/4. Below 0 it runs towards the start. It has wires like any slider.
+- It never does more than two there-and-backs a second, which keeps it under the three flashes a second that
+  safety guidance asks for.
+
+A stroke with Slide is redrawn as it moves. On a full canvas *Beat* is the lightest: it rests between steps.
+
 **Living parts.** Four nodes keep moving with the music after you let go. They are under **Paths** and
 **Marks**, and plug into a Layer like anything else:
 

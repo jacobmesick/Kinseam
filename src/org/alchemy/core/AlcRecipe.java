@@ -164,6 +164,8 @@ public final class AlcRecipe {
         r("gradstart", 0, 100, 0, "Gradient start", "Where the gradient starts along the stroke, in percent: before it the first colour "
                 + "holds, after it the colour blends to the last by the end. Wire it Live and the blend sweeps with the music");
         r("swapfade", 0, 1000, 0, "Swap fade", "Swap on: how long the colours take to fade into each other, in milliseconds. 0: they swap at once, which a roll of kicks or snares can turn into a strobe");
+        r("slidespeed", -200, 200, 25, "Slide speed", "Slide: how much of one there-and-back the gradient travels, in percent, each second or on each beat "
+                + "(a full Bass or Kick pushes it four times as far). Below 0 it runs towards the start. It never does more than two a second");
         r("opacity", 0, 255, 255, "Opacity", "How solid the layer is");
         r("movex", -400, 400, 0, "Move X", "Moves the layer right (left if negative) of the stroke, in pixels. "
                 + "Wire it Live (say Wave 1 bar, -1 .. 1) and it sways with the music");
@@ -270,33 +272,33 @@ public final class AlcRecipe {
             System.arraycopy(SHAPER_KEYS, 0, k, PATH_KEYS.length, SHAPER_KEYS.length);
             return k;
         } else if ("lines".equals(type)) {
-            return new String[]{"count", "gap", "fray", "width", "tint", "gradstart", "swapfade", "opacity", "movex", "movey", "grain", "strength", "grainx", "grainy", "follow", "depth", "travel", "pulse", "reach"};
+            return new String[]{"count", "gap", "fray", "width", "tint", "gradstart", "swapfade", "slidespeed", "opacity", "movex", "movey", "grain", "strength", "grainx", "grainy", "follow", "depth", "travel", "pulse", "reach"};
         } else if ("dots".equals(type)) {
-            return new String[]{"spacing", "size", "stretch", "rough", "scatter", "tint", "gradstart", "swapfade", "opacity", "movex", "movey", "grain", "strength", "grainx", "grainy", "follow", "depth", "travel", "pulse", "reach"};
+            return new String[]{"spacing", "size", "stretch", "rough", "scatter", "tint", "gradstart", "swapfade", "slidespeed", "opacity", "movex", "movey", "grain", "strength", "grainx", "grainy", "follow", "depth", "travel", "pulse", "reach"};
         } else if ("grow".equals(type)) {
             return new String[]{"seeds", "length", "branches", "spread", "wander", "width", "fine", "seek", "speed", "spurts", "still", "glow",
-                "tint", "gradstart", "swapfade", "opacity", "movex", "movey", "grain", "strength", "grainx", "grainy", "depth", "travel"};
+                "tint", "gradstart", "swapfade", "slidespeed", "opacity", "movex", "movey", "grain", "strength", "grainx", "grainy", "depth", "travel"};
         } else if ("cells".equals(type)) {
             return new String[]{"size", "band", "seam", "angle", "focus", "vary", "width", "burst", "back", "flip", "swell", "sparkle", "wobble",
-                "tint", "gradstart", "swapfade", "opacity", "movex", "movey", "grain", "strength", "grainx", "grainy", "depth", "travel"};
+                "tint", "gradstart", "swapfade", "slidespeed", "opacity", "movex", "movey", "grain", "strength", "grainx", "grainy", "depth", "travel"};
         } else if ("contours".equals(type)) {
             return new String[]{"band", "spacing", "angle", "rough", "width", "index", "moire", "sway", "snap", "drift", "push", "roll", "swell",
-                "tint", "gradstart", "swapfade", "opacity", "movex", "movey", "grain", "strength", "grainx", "grainy", "depth", "travel"};
+                "tint", "gradstart", "swapfade", "slidespeed", "opacity", "movex", "movey", "grain", "strength", "grainx", "grainy", "depth", "travel"};
         } else if ("emit".equals(type)) {
             return new String[]{"amount", "rate", "speed", "fan", "gravity", "drag", "swirl", "lifetime", "size", "sizevar", "growth", "stretch",
-                "spin", "fade", "settle", "twinkle", "tint", "gradstart", "swapfade", "opacity", "movex", "movey", "grain", "strength", "grainx", "grainy",
+                "spin", "fade", "settle", "twinkle", "tint", "gradstart", "swapfade", "slidespeed", "opacity", "movex", "movey", "grain", "strength", "grainx", "grainy",
                 "depth", "travel"};
         } else if ("stamps".equals(type)) {
-            return new String[]{"spacing", "size", "stretch", "rough", "scatter", "spin", "tint", "gradstart", "swapfade", "opacity", "movex", "movey", "grain", "strength", "grainx", "grainy", "follow", "depth", "travel", "pulse", "reach"};
+            return new String[]{"spacing", "size", "stretch", "rough", "scatter", "spin", "tint", "gradstart", "swapfade", "slidespeed", "opacity", "movex", "movey", "grain", "strength", "grainx", "grainy", "follow", "depth", "travel", "pulse", "reach"};
         }
         // ribbon and shape (a shape's width is its outline's)
-        return new String[]{"width", "tint", "gradstart", "swapfade", "opacity", "movex", "movey", "grain", "strength", "grainx", "grainy", "follow", "depth", "travel", "pulse", "reach"};
+        return new String[]{"width", "tint", "gradstart", "swapfade", "slidespeed", "opacity", "movex", "movey", "grain", "strength", "grainx", "grainy", "follow", "depth", "travel", "pulse", "reach"};
     }
 
     // ---------------------------------------------------------------- how the Lab lays options out
 
     /** Kinseam: the options most families share, in the one order the Lab shows them in, after the family's own */
-    static final String[] COMMON_ORDER = {"width", "tint", "gradstart", "swapfade", "opacity", "movex", "movey", "grain", "strength", "grainx", "grainy",
+    static final String[] COMMON_ORDER = {"width", "tint", "gradstart", "swapfade", "slidespeed", "opacity", "movex", "movey", "grain", "strength", "grainx", "grainy",
         "follow", "depth", "travel", "pulse", "reach"};
 
     /** the options to hand for each family; the rest wait under More (unless changed, wired or pinned) */
@@ -410,6 +412,14 @@ public final class AlcRecipe {
         /** the gradient runs there and back: how many times, one of PONGS */
         public String pingpong = "off";
 
+        /** what moves that gradient along (one of AlcLab.SLIDES) and which way (one of AlcLab.SLIDE_WAYS) */
+        public String slide = "off", slideWay = "one way";
+
+        /** does its gradient travel? Only one that runs there and back: any other would show a seam */
+        public boolean slides() {
+            return pongs() > 0 && !"off".equals(slide);
+        }
+
         /** its colours change places on every beat, bar, kick or snare: one of AlcLab.SWAPS */
         public String swap = "off";
 
@@ -468,6 +478,8 @@ public final class AlcRecipe {
             l.pick = pick;
             l.pingpong = pingpong;
             l.swap = swap;
+            l.slide = slide;
+            l.slideWay = slideWay;
             l.form = form;
             l.toward = toward;
             l.pattern = pattern;
@@ -826,6 +838,8 @@ public final class AlcRecipe {
             m.put(p + "pick", l.pick);
             m.put(p + "pingpong", l.pingpong);
             m.put(p + "swap", l.swap);
+            m.put(p + "slide", l.slide);
+            m.put(p + "slideway", l.slideWay);
             if ("grow".equals(l.type)) {
                 m.put(p + "form", l.form);
                 m.put(p + "toward", l.toward);
@@ -1448,6 +1462,8 @@ public final class AlcRecipe {
         l.pick = old.pick;
         l.pingpong = old.pingpong;
         l.swap = old.swap;
+        l.slide = old.slide;
+        l.slideWay = old.slideWay;
         l.form = old.form;
         l.toward = old.toward;
         l.pattern = old.pattern;
@@ -1552,6 +1568,12 @@ public final class AlcRecipe {
             if (!"off".equals(l.pingpong)) {
                 b.append(p).append("pingpong = ").append(l.pingpong).append('\n');
             }
+            if (!"off".equals(l.slide)) {
+                b.append(p).append("slide = ").append(l.slide).append('\n');
+            }
+            if (!"one way".equals(l.slideWay)) {
+                b.append(p).append("slideway = ").append(l.slideWay).append('\n');
+            }
             if (!"off".equals(l.swap)) {
                 b.append(p).append("swap = ").append(l.swap).append('\n');
             }
@@ -1567,7 +1589,7 @@ public final class AlcRecipe {
             for (String k : keysFor(l.type)) {
                 float v = get(p + k);
                 // newer settings at their default are left out, so older recipes read the same
-                if (("stretch".equals(k) && v == 1) || (("rough".equals(k) || "movex".equals(k) || "movey".equals(k) || "grainx".equals(k) || "grainy".equals(k) || "gradstart".equals(k) || "swapfade".equals(k)) && v == 0)
+                if (("stretch".equals(k) && v == 1) || ("slidespeed".equals(k) && v == 25) || (("rough".equals(k) || "movex".equals(k) || "movey".equals(k) || "grainx".equals(k) || "grainy".equals(k) || "gradstart".equals(k) || "swapfade".equals(k)) && v == 0)
                         || (("grain".equals(k) || "strength".equals(k) || "follow".equals(k)) && v == 100)
                         || (("travel".equals(k) || "pulse".equals(k) || "reach".equals(k) || "fray".equals(k)) && v == 0) || ("depth".equals(k) && "flat".equals(l.shading))) {
                     continue;
@@ -1702,6 +1724,12 @@ public final class AlcRecipe {
         } else if (l >= 0 && l < r.layers.length && key.endsWith(".pingpong")) {
             String pp = value.trim().toLowerCase(Locale.ROOT);
             r.layers[l].pingpong = indexOf(PONGS, pp) >= 0 ? pp : "off";
+        } else if (l >= 0 && l < r.layers.length && key.endsWith(".slide")) {
+            String by = value.trim().toLowerCase(Locale.ROOT);
+            r.layers[l].slide = indexOf(AlcLab.SLIDES, by) >= 0 ? by : "off";
+        } else if (l >= 0 && l < r.layers.length && key.endsWith(".slideway")) {
+            String way = value.trim().toLowerCase(Locale.ROOT);
+            r.layers[l].slideWay = indexOf(AlcLab.SLIDE_WAYS, way) >= 0 ? way : "one way";
         } else if (l >= 0 && l < r.layers.length && key.endsWith(".swap")) {
             String on = value.trim().toLowerCase(Locale.ROOT);
             r.layers[l].swap = indexOf(AlcLab.SWAPS, on) >= 0 ? on : "off";

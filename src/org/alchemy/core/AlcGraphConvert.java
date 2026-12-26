@@ -511,6 +511,11 @@ public final class AlcGraphConvert {
         }
         if (AlcRecipe.indexOf(new String[]{"along", "across", "inward"}, by) >= 0 && !"spectrum".equals(l.colour)) {
             put(n, "pingpong", l.pingpong);
+            if (l.slides()) {
+                put(n, "slide", l.slide);
+                put(n, "slideway", l.slideWay);
+                set(n, "slidespeed", pre + "slidespeed");
+            }
         }
         if (l.swapSource() != null) {
             put(n, "swap", l.swap);

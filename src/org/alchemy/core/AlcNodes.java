@@ -292,6 +292,9 @@ public final class AlcNodes {
             return !"fade".equals(k) || !"off".equals(g.choice(n, "swap"));
         } else if ("ramp".equals(n.type)) {
             boolean own = "own".equals(g.choice(n, "from"));
+            if (k.startsWith("slide")) {
+                return one(g.choice(n, "by"), "along across inward") && !"off".equals(g.choice(n, "pingpong")) && ("slide".equals(k) || !"off".equals(g.choice(n, "slide")));
+            }
             return one(k, "swap fade") ? !"rainbow".equals(g.choice(n, "from")) && ("swap".equals(k) || !"off".equals(g.choice(n, "swap"))) : "place".equals(k) ? "by place".equals(g.choice(n, "by")) : one(k, "hold pingpong") ? one(g.choice(n, "by"), "along across inward") : one(k, "from by")
                     || own && ("colours".equals(k) || k.charAt(0) == 'c' && k.charAt(1) - '0' <= g.num(n, "colours"));
         } else if ("repeat".equals(n.type)) {
@@ -569,6 +572,9 @@ public final class AlcNodes {
                 .set(list("from", "From", "My two: Primary and Secondary. Own: the colours here. Strip: Kinseam's palette strip. Rainbow: starting somewhere else each stroke", "own", AlcGraphRamp.FROM),
                         list("by", "Colours run", "Along or across the marks, inward from the edge, by chance, one after another, or where Place says", "along", AlcGraphRamp.BY),
                         list("pingpong", "Ping pong", "The colours run there and back: first, last, first again, as many times as you say. More Steps make it smoother", "off", AlcRecipe.PONGS).late(),
+                        list("slide", "Slide", "The ping pong travels along the marks, on finished strokes too: steadily with time, a step on every beat, or pushed by the bass or the kick", "off", AlcLab.SLIDES).fixed().late(),
+                        list("slideway", "Slide way", "One way: like light running along the line. Back and forth: it turns round after each there-and-back", "one way", AlcLab.SLIDE_WAYS).fixed().late(),
+                        n("slidespeed", "Slide speed", -200, 200, 25, "How much of one there-and-back it travels, in percent, each second or on each beat (a full Bass or Kick pushes it four times as far). Below 0 it runs towards the start. It never does more than two a second").late(),
                         list("swap", "Swap on", "The colours run from the other end, and back, on every beat, bar, kick or snare, on finished strokes too", "off", AlcLab.SWAPS).fixed().late(),
                         n("fade", "Swap fade", 0, 1000, 0, "How long the colours take to fade into each other when they swap, in milliseconds. 0: at once, which a roll of kicks or snares can turn into a strobe").whole().late(),
                         n("place", "Place", 0, 100, 50, "Where in the colours each mark sits: 0 the first, 100 the last. Plug a signal in"),

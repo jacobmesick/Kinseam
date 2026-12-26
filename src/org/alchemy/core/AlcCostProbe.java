@@ -694,6 +694,11 @@ final class AlcCostProbe {
             }
         }
         for (int i = 0; r.graph == null && i < r.layers.length; i++) {
+            if (r.layers[i].on && r.layers[i].slides()) {
+                all.settle = Float.POSITIVE_INFINITY;
+                all.causes.add(new Part("Layer " + (i + 1) + " Slide: every finished stroke's gradient keeps travelling with " + r.layers[i].slide,
+                        "turn Slide off, or on beat, where it rests between steps", 0, true));
+            }
             if (r.layers[i].on && r.layers[i].swapSource() != null) {
                 all.settle = Float.POSITIVE_INFINITY;
                 all.causes.add(new Part("Layer " + (i + 1) + " Swap on " + r.layers[i].swap + ": every finished stroke changes colour with it",

@@ -37,12 +37,15 @@ final class AlcGraphRamp extends AlcGraphNodes.Col {
     int last;
     private float hue;
     private AlcGraphNodes.Swap swap;
+    private AlcLab.Slide slide;
+    private float slid;
 
     @Override
     void begin(AlcGraph g, AlcGraph.Node n) {
         plain = false;   // never one colour all over, as far as a layer knows
         swap = new AlcGraphNodes.Swap("rainbow".equals(g.choice(n, "from")) ? "off" : g.choice(n, "swap"));
-        live = swap.on();
+        slide = new AlcLab.Slide(g.choice(n, "slide"), g.choice(n, "slideway"));
+        live = swap.on() || slide.on() && !"off".equals(g.choice(n, "pingpong"));
         hue = new java.util.Random(run.ink.seed).nextFloat();   // each stroke starts the rainbow somewhere else
     }
 
@@ -54,6 +57,13 @@ final class AlcGraphRamp extends AlcGraphNodes.Col {
     void advance() {
         if (swap.moved(run, set("fade").at(run.mid))) {
             own = run.change();
+        }
+        if (slide.on() && pongs() > 0) {
+            slide.step(run.music, run.dt, set("slidespeed").at(run.mid));
+            if (slide.moved()) {
+                slid = slide.shift(true);
+                own = run.change();
+            }
         }
         super.advance();
         if (by() == INWARD && (run.ink.down != down || late && run.now - ringAt >= RINGS_MS)) {
@@ -76,7 +86,7 @@ final class AlcGraphRamp extends AlcGraphNodes.Col {
     }
 
     private List<Color> colours() {
-        return AlcLab.pingPong(AlcLab.swapped(few(), swap.at), pongs());
+        return AlcLab.slid(AlcLab.pingPong(AlcLab.swapped(few(), swap.at), pongs()), pongs(), slid, steps());
     }
 
     private List<Color> few() {
@@ -103,7 +113,8 @@ final class AlcGraphRamp extends AlcGraphNodes.Col {
     private Color blend(List<Color> gs, float t) {
         int back = rainbow() ? pongs() : 0;
         if (back > 0) {
-            t = (t * back) % 1;
+            t = t * back - slid;
+            t -= (float) Math.floor(t);
             t = 1 - Math.abs(2 * t - 1);
         }
         return rainbow() ? Color.getHSBColor(hue + t * 0.6f, 0.7f, 1f) : AlcLab.gradient(gs, t);

@@ -107,7 +107,9 @@ public class BrushLab extends AlcModule implements AlcConstants {
         final List<List<Color>> few = new ArrayList<List<Color>>();
         /** how far each layer's colours have swapped (0..1) now, and when it was last laid out */
         final float[] swapAt, swapShown;
-        /** the frame swapAt is of (0: none yet) */
+        /** per layer: how far its gradient has slid (null: it stays) */
+        final AlcLab.Slide[] slide;
+        /** the frame swapAt and slide are of (0: none yet) */
         long swapMs;
         final float scale = sizePct / 100f;
         /** the blend mode at pen-down: the whole stroke keeps it, whatever the toolbar says later */
@@ -239,7 +241,9 @@ public class BrushLab extends AlcModule implements AlcConstants {
             palette = pal;
             swapAt = new float[r.layers.length];
             swapShown = new float[r.layers.length];
+            slide = new AlcLab.Slide[r.layers.length];
             for (AlcRecipe.Layer l : r.layers) {
+                slide[few.size()] = l.slides() ? new AlcLab.Slide(l.slide, l.slideWay) : null;
                 few.add(AlcLab.stops(l.gradient, c1, c2));
                 stops.add(AlcLab.pingPong(few.get(few.size() - 1), l.pongs()));
             }
@@ -2605,6 +2609,11 @@ public class BrushLab extends AlcModule implements AlcConstants {
         if (!java.util.Arrays.equals(s.swapAt, s.swapShown)) {
             return true;
         }
+        for (AlcLab.Slide m : s.slide) {
+            if (m != null && m.moved()) {
+                return true;
+            }
+        }
         float[] k = liveKs(s, now);
         if (k.length != was.length) {
             return true;
@@ -2622,7 +2631,7 @@ public class BrushLab extends AlcModule implements AlcConstants {
         return false;
     }
 
-    /** Swap on: each layer's colours a frame further to the side its hits ask for (time goes by in frames, as for nodes) */
+    /** Slide: each layer's gradient a frame further along. Swap on: each layer's colours a frame further to the side its hits ask for (time goes by in frames, as for nodes) */
     private void stepSwaps(Stroke s, long now, boolean frame) {
         double dt = s.swapMs == 0 || !frame ? 0 : now - s.swapMs;
         for (int i = 0; i < s.swapAt.length; i++) {
@@ -2630,6 +2639,9 @@ public class BrushLab extends AlcModule implements AlcConstants {
             if (on != null) {
                 float fade = s.swapMs == 0 ? 0 : s.value("L" + (i + 1) + ".", "swapfade", Math.max(0, s.n / 2), 0, 0.5f, now);
                 s.swapAt[i] = AlcLab.swap(s.swapAt[i], heard.hits(on), dt, fade);
+            }
+            if (s.slide[i] != null && s.recipe.layers[i].on) {
+                s.slide[i].step(heard, dt, s.value("L" + (i + 1) + ".", "slidespeed", Math.max(0, s.n / 2), 0, 0.5f, now));
             }
         }
         if (frame || s.swapMs == 0) {
@@ -2639,7 +2651,7 @@ public class BrushLab extends AlcModule implements AlcConstants {
 
     private static boolean swaps(Stroke s) {
         for (AlcRecipe.Layer l : s.recipe.layers) {
-            if (l.on && l.swapSource() != null) {
+            if (l.on && (l.swapSource() != null || l.slides())) {
                 return true;
             }
         }
@@ -2910,10 +2922,12 @@ public class BrushLab extends AlcModule implements AlcConstants {
         return 0;
     }
 
-    /** the colours layer li runs through now: from the other end after every second hit */
+    /** the colours layer li runs through now: from the other end after every second hit, and slid along */
     private static List<Color> stops(Stroke s, int li) {
         float at = s.swapAt[li];
-        return at <= 0 ? s.stops.get(li) : AlcLab.pingPong(AlcLab.swapped(s.few.get(li), at), s.recipe.layers[li].pongs());
+        int times = s.recipe.layers[li].pongs();
+        List<Color> l = at <= 0 ? s.stops.get(li) : AlcLab.pingPong(AlcLab.swapped(s.few.get(li), at), times);
+        return s.slide[li] == null ? l : AlcLab.slid(l, times, s.slide[li].shift(true), s.steps);
     }
 
     /** The colour of slot k (of count) for a layer's colour rule */

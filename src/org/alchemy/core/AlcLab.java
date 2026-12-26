@@ -475,6 +475,93 @@ public final class AlcLab {
         return l;
     }
 
+    /** what moves a ping pong gradient along: the choices of Slide, sliders and nodes alike */
+    public static final String[] SLIDES = {"off", "time", "beat", "bass", "kick"};
+    public static final String[] SLIDE_WAYS = {"one way", "back and forth"};
+
+    /** The stops of a ping pong of so many times, moved this far along (1: once there and back). Its ends meet, so there is no seam */
+    public static java.util.List<java.awt.Color> slid(java.util.List<java.awt.Color> stops, int times, float by, int steps) {
+        if (times < 1 || by == 0 || stops.size() < 3) {
+            return stops;
+        }
+        int cells = Math.max(1, steps - 1), n = cells * Math.max(1, (int) Math.ceil(96.0 / cells));   // a stop just where each step looks
+        java.util.List<java.awt.Color> l = new java.util.ArrayList<java.awt.Color>(n + 1);
+        for (int i = 0; i <= n; i++) {
+            float t = i / (float) n - by / times;
+            l.add(gradient(stops, t - (float) Math.floor(t)));
+        }
+        return l;
+    }
+
+    /** How far one stroke's gradient has slid */
+    public static final class Slide {
+
+        /** there-and-backs a second, at most: a place changes from light to dark and back twice, under the three flashes that are safe */
+        private static final double FASTEST = 2;
+        /** a step on the beat takes this long, seconds */
+        private static final double GLIDE = 0.15;
+        /** a smaller move than this isn't worth drawing again */
+        private static final double SEEN = 1 / 128.0;
+        private final int by;
+        private final boolean back;
+        /** 0..2: there-and-backs, and for back and forth 1..2 is the way home */
+        private double at, shown;
+        /** what is left of the steps the beats asked for */
+        private double due;
+        private long beats;
+        private boolean begun;
+
+        public Slide(String by, String way) {
+            this.by = Math.max(0, AlcRecipe.indexOf(SLIDES, by));
+            back = SLIDE_WAYS[1].equals(way);
+        }
+
+        public boolean on() {
+            return by > 0;
+        }
+
+        /** A frame on. speed: percent of a there-and-back, a second or a beat; at full Bass or Kick four times that a second */
+        public void step(AlcGraphParts.Music music, double dtMs, float speed) {
+            if (by == 0) {
+                return;
+            }
+            double s = Float.isNaN(speed) ? 0 : speed / 100.0, dt = Math.max(0, dtMs) / 1000, most = FASTEST * dt, go;
+            if (by == 1) {
+                go = s * dt;
+            } else if (by == 2) {
+                long n = music.hits("Beat random");
+                if (begun && n > beats) {
+                    due = Math.max(-1, Math.min(1, due + s));   // a roll of beats doesn't queue up
+                }
+                beats = n;
+                double rate = Math.abs(s) / GLIDE * dt;
+                go = Math.max(-rate, Math.min(rate, due));
+            } else {
+                float f = music.now(by == 3 ? "Bass" : "Kick");
+                go = Float.isNaN(f) ? 0 : s * 4 * Math.max(0, f) * dt;
+            }
+            begun = true;
+            go = Math.max(-most, Math.min(most, go));
+            due -= by == 2 ? go : 0;
+            at = (at + go) % 2;
+            at = at < 0 ? at + 2 : at;
+        }
+
+        /** has it moved since it was last drawn? */
+        public boolean moved() {
+            double d = Math.abs(at - shown);
+            return Math.min(d, 2 - d) >= SEEN || d > 0 && by == 2 && Math.abs(due) < 1e-6;   // (it rests just where the beat put it)
+        }
+
+        /** how far the colours are to be moved now; drawn says they are */
+        public float shift(boolean drawn) {
+            if (drawn) {
+                shown = at;
+            }
+            return (float) (back ? 1 - Math.abs(at - 1) : at % 1);
+        }
+    }
+
     /** A place t (0..1, clamped) on a gradient of evenly spaced stops (one stop: that colour) */
     public static java.awt.Color gradient(java.util.List<java.awt.Color> stops, float t) {
         int n = stops.size();
