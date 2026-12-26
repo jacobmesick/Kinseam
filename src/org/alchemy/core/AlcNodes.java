@@ -526,12 +526,16 @@ public final class AlcNodes {
                 .set(r("spacing").px().whole(), r("angle").whole(), r("scatter").px(), r("follow").whole(),
                         n("rows", "Rows", 0, 120, 0, "How far apart the rows are, in pixels. 0: as far as the points in them").px().whole().late(),
                         list("trim", "At the edge", "Whole: marks may reach over the edge. Trimmed: they are cut off at it", "whole", "whole", "trimmed").fixed().late());
-        add(new Type("scatter", "Scatter", po, "Move", "Throws points off their places")).in("a", "Points", Kind.POINTS).out("o", "Points", Kind.POINTS).set(r("scatter", 24).px());
+        add(new Type("scatter", "Scatter", po, "Move", "Throws points off their places")).in("a", "Points", Kind.POINTS).out("o", "Points", Kind.POINTS)
+                .set(r("scatter", 24).px(), list("throw", "Throw", "Any way: all round. Along: forwards, the way you draw, like flicked paint. Across: off to both sides", "any way", "any way", "along", "across").fixed().late());
 
         Setting follow = r("follow").whole();
         add(new Type("ribbon", "Ribbon", ma, "Along a path", "A filled band along a path")).in("a", "Path", Kind.PATH).out("o", "Marks", Kind.MARKS).set(r("width").px(), follow);
         add(new Type("lines", "Lines", ma, "Along a path", "Several thin lines running side by side along a path")).in("a", "Path", Kind.PATH).out("o", "Marks", Kind.MARKS)
                 .set(r("count").counts(), r("gap").px(), r("width", 2).px(), r("fray").px().whole(), follow);
+        add(new Type("rays", "Rays", ma, "Along a path", "A straight stroke at every step along a path: needles, hatching, bars. Plug Speed or Bass into Length")).in("a", "Path", Kind.PATH).out("o", "Marks", Kind.MARKS)
+                .set(n("spacing", "Spacing", 2, 200, 8, "How far apart they are, in pixels").px(), n("length", "Length", 0, 600, 60, "How long each one is, in pixels").px(), r("width", 1.5f).px(),
+                        list("way", "Way", "Along: the way the line goes. Across: square to it. Mirrored: tipped over, so they cross as the line turns", "across", "along", "across", "mirrored"), follow);
         add(new Type("dots", "Dots", ma, "On points", "A dot on every point")).in("a", "Points", Kind.POINTS).out("o", "Marks", Kind.MARKS)
                 .set(r("size", 16).px(), r("stretch"), r("rough"));
         add(new Type("stamps", "Stamps", ma, "On points", "Puts a shape on every point. Plug Random into Shape for a mix")).in("a", "Points", Kind.POINTS).out("o", "Marks", Kind.MARKS)

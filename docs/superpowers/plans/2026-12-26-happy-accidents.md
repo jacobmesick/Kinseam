@@ -101,17 +101,17 @@ Run a check with `bash $S/bt.sh <Check>`. Each check class prints `ok`/`FAIL` li
 ### Task 1: Frame, and Rays
 **Files:** Create `src/org/alchemy/core/AlcGraphPlay.java`, `tools/tests/org/alchemy/core/PlayNodesCheck.java`. Modify `AlcNodes.java` (catalogue), `AlcGraphNodes.java` (MAKERS).
 **Interfaces:** Produces `AlcGraphPlay.Rays`; helper `static float way(String way, float a)` (radians); `static final int MAX_POINTS_SPRAY = 2500, MAX_THREADS = 1500, MAX_DRIPS = 200`.
-- [ ] Test `rays()`: on a level 400 px line, Spacing 10, Length 60: 41 rays; *across* are 60 tall and *along* 60 wide (within 1 px).
-- [ ] Test `mirrored()`: `way("mirrored", a)` = PI/2 - a, for a = 0, 0.5, 2.
-- [ ] Test `raysSpeed()`: Speed wired into Length makes the fast half's rays longer than the slow half's.
-- [ ] Test `raysLimit()`: a 40,000 px line at Spacing 2 gives at most 1500 x longest, `trimmed` > 0, and the last ray is within 1 % of the line's end.
-- [ ] Run: fails, no node "rays". Build it as thin four-point shapes. Run: passes. Commit.
+- [x] Test `rays()`: on a level 400 px line, Spacing 10, Length 60: 41 rays; *across* are 60 tall and *along* 60 wide (within 1 px).
+- [x] Test `mirrored()`: `way("mirrored", a)` = PI/2 - a, for a = 0, 0.5, 2.
+- [x] Test `raysSpeed()`: Speed wired into Length makes the fast half's rays longer than the slow half's.
+- [x] Test `raysLimit()`: a 40,000 px line at Spacing 2 gives at most 1500 x longest, `trimmed` > 0, and the last ray is within 1 % of the line's end.
+- [x] Run: fails, no node "rays". Build it as thin four-point shapes. Run: passes. Commit.
 
 ### Task 2: Scatter's Throw
 **Files:** Modify `AlcNodes.java`, `AlcGraphNodes.java` (Scatter). Test in `PlayNodesCheck`.
-- [ ] Test `throwDefault()`: a brush text with no Throw gives the same points, float for float, as a copy recorded from .51.
-- [ ] Test `throwAlong()`: on a level line heading right, *along* gives y unchanged and x never less than before; *across* gives x unchanged.
-- [ ] Run: fails. Build as a `list("throw", ...)`, default "any way", `.fixed().late()`. Run: passes, with GraphNodesCheck, NodeConvertCheck and GraphFileCheck. Commit.
+- [x] Test `throwDefault()`: a brush text with no Throw gives the same points, float for float, as a copy recorded from .51.
+- [x] Test `throwAlong()`: on a level line heading right, *along* gives y unchanged and x never less than before; *across* gives x unchanged.
+- [x] Run: fails. Build as a `list("throw", ...)`, default "any way", `.fixed().late()`. Run: passes, with GraphNodesCheck, NodeConvertCheck and GraphFileCheck. Commit.
 
 ### Task 3: Nib
 **Interfaces:** Produces `AlcGraphPlay.Nib`; a mark's `At.k` is its side (0 or 1).

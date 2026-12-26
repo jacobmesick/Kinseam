@@ -1485,11 +1485,18 @@ final class AlcGraphNodes {
             Points a = pointsIn();
             float[] x = new float[a.n], y = new float[a.n];
             At p = new At();
+            int way = set("throw").index(run.mid);   // any way, along, across
             for (int i = 0; i < a.n; i++) {
                 a.at(i, p);
                 float r = set("scatter").at(p);
                 if (!like) {
-                    thrown(p, r, seed(0));
+                    if (way == 0) {
+                        thrown(p, r, seed(0));
+                    } else {
+                        float f = (float) AlcLab.hash(seed(0) + way, p.id) * r, dx = (float) Math.cos(p.angle), dy = (float) Math.sin(p.angle);
+                        p.x += way == 1 ? dx * Math.abs(f) : -dy * f;
+                        p.y += way == 1 ? dy * Math.abs(f) : dx * f;
+                    }
                 } else if (r > 0) {
                     p.x += (float) AlcLab.hash(run.ink.seed, p.m * 3 + 1) * r;
                     p.y += (float) AlcLab.hash(run.ink.seed, p.m * 3 + 2) * r;
@@ -2493,6 +2500,7 @@ final class AlcGraphNodes {
         put("particles", AlcGraphLife.Particles.class);
         put("along", Along.class);
         put("ribbon", Ribbon.class);
+        put("rays", AlcGraphPlay.Rays.class);
         put("stamps", Stamps.class);
         put(AlcNodes.LAYER, Layer.class);
     }
