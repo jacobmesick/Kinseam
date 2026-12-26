@@ -50,6 +50,11 @@ if os.path.isfile(base):
     need(os.path.getmtime(base) > t0 and os.path.isfile(up), 'Update picture remakes it and one per variation: %s' % r)
     if os.path.isfile(up):
         need(inked(up) > inked(base), 'the variation\'s picture shows its own stroke (wider: %d > %d)' % (inked(up), inked(base)))
+kmcp.text('set_colors', color='#E03020')
+if os.path.isfile(base):
+    kmcp.text('brush_lab', action='picture', name='Pic Test'); time.sleep(0.5)
+    im = Image.open(base).convert('RGB'); red = sum(1 for p in im.getdata() if abs(p[0] - 0xE0) + abs(p[1] - 0x30) + abs(p[2] - 0x20) < 12)
+    need(red > 100, 'and it is in the colour you draw with (%d red)' % red)
 need(second() == before == '#3366CC', 'drawing pictures leaves your Secondary colour alone (%s, was %s)' % (second(), before))
 kmcp.text('brush_lab', action='delete', name='Pic Test')
 time.sleep(0.5)

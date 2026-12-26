@@ -424,7 +424,7 @@ public final class AlcBrushLabWindow extends JDialog {
                 save();
             }
         }));
-        top.add(button("Update picture", "Draw this brush's picture for the brush list again, and one for each of its variations "
+        top.add(button("Update picture", "Draw this brush's picture for the brush list again, in your colours and palette as they are now, and one for each of its variations "
                 + "(from the brush as saved). A brush gets one the first time it's saved; after that, only when you ask", new Runnable() {
 
             public void run() {
@@ -1254,6 +1254,8 @@ public final class AlcBrushLabWindow extends JDialog {
         } else if (dirty) {
             message("Drew " + n + (n == 1 ? " picture" : " pictures") + " from the brush as saved. Your unsaved changes aren't in "
                     + (n == 1 ? "it" : "them") + " yet: Save, then Update picture again.");
+        } else {
+            AlcNote.show(this, AlcNote.Kind.INFO, "Drew " + n + (n == 1 ? " picture" : " pictures") + " for the brush list, in your colours and palette as they are now.");
         }
         return n;
     }
