@@ -1935,7 +1935,7 @@ public final class AlcBrushLabWindow extends JDialog {
                     }
                     changed();
                     if (isAlt(before) != isAlt(l.colour) || usesGradient(before) != usesGradient(l.colour)
-                            || AlcRecipe.isPalette(before) != AlcRecipe.isPalette(l.colour)) {
+                            || AlcRecipe.isPalette(before) != AlcRecipe.isPalette(l.colour) || swapsColours(before) != swapsColours(l.colour)) {
                         showItem();   // the colour squares, the Gradient start slider or the palette Pick come or go
                     }
                 }
@@ -2007,6 +2007,20 @@ public final class AlcBrushLabWindow extends JDialog {
                     }
                 });
                 labelled("Ping pong", pong);
+            }
+            if (swapsColours(l.colour)) {
+                final JComboBox swap = new JComboBox(AlcLab.SWAPS);
+                swap.setSelectedItem(l.swap);
+                swap.setToolTipText("The layer's colours change places on every beat, bar, kick or snare, on finished strokes too: Primary and Secondary, "
+                        + "Colour alternate 1 and 2, or a gradient's two ends");
+                swap.addActionListener(new ActionListener() {
+
+                    public void actionPerformed(ActionEvent e) {
+                        l.swap = (String) swap.getSelectedItem();
+                        changed();
+                    }
+                });
+                labelled("Swap on", swap);
             }
             if (isOwn || isAlt(l.colour)) {
                 JPanel sq = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.LEFT, 4, 0));
@@ -2326,6 +2340,11 @@ public final class AlcBrushLabWindow extends JDialog {
     /** Colour alternate 1 or 2 */
     static boolean isAlt(String rule) {
         return "alt1".equals(rule) || "alt2".equals(rule);
+    }
+
+    /** a colour rule with two ends that Swap on can swap */
+    static boolean swapsColours(String rule) {
+        return !AlcRecipe.isPalette(rule) && !"spectrum".equals(rule);
     }
 
     /** a colour rule Gradient start moves: along, across or Follow shape */
@@ -2682,7 +2701,7 @@ public final class AlcBrushLabWindow extends JDialog {
                 : "Field".equals(label) ? layerPrefix + "field"
                 : "Emit on".equals(label) ? layerPrefix + "emiton" : "Particles".equals(label) ? layerPrefix + "particle"
                 : "Aim".equals(label) ? layerPrefix + "aim" : "Texture".equals(label) ? layerPrefix + "texture"
-                : "Nib".equals(label) ? layerPrefix + "nib" : "Pick".equals(label) ? layerPrefix + "pick" : "Ping pong".equals(label) ? layerPrefix + "pingpong"
+                : "Nib".equals(label) ? layerPrefix + "nib" : "Pick".equals(label) ? layerPrefix + "pick" : "Ping pong".equals(label) ? layerPrefix + "pingpong" : "Swap on".equals(label) ? layerPrefix + "swap"
                 : "Shading".equals(label) ? layerPrefix + "shading" : null;
         if (key != null) {
             nameMenu(name, key);

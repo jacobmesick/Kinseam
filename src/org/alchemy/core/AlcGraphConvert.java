@@ -435,17 +435,26 @@ public final class AlcGraphConvert {
             }
             c = own == null || own.isEmpty() ? "mine" : "palette";
         }
+        if (l.swapSource() != null && AlcRecipe.indexOf(new String[]{"mine", "second", "alt1", "alt2"}, c) >= 0) {
+            AlcGraph.Node n = add("alternate", like);   // the whole layer goes from one to the other
+            put(n, "every", "0");
+            put(n, "swap", l.swap);
+            wire(n, "o", y, "c");
+            for (int i = 0; i < 2; i++) {
+                boolean other = second == (i == 0);
+                if (alt) {
+                    put(n, "c" + (i + 1), AlcGraph.hex(l.alt(other ? 1 : 0, null)));
+                } else {
+                    wire(yours(other), "o", n, "c" + (i + 1));
+                }
+            }
+            return;
+        }
         if (alt) {
             put(y, "c1", AlcGraph.hex(l.alt(second ? 1 : 0, null)));
             return;
         } else if (AlcRecipe.indexOf(new String[]{"mine", "second", "alt1", "alt2"}, c) >= 0) {
-            AlcGraph.Node m = sources.get("colour " + second);
-            if (m == null) {
-                m = add("mine", "");
-                put(m, "which", second ? "Secondary" : "Primary");
-                sources.put("colour " + second, m);
-            }
-            wire(m, "o", y, "c");
+            wire(yours(second), "o", y, "c");
             return;
         }
         AlcGraph.Node n = add("ramp", like);
@@ -502,12 +511,26 @@ public final class AlcGraphConvert {
         if (AlcRecipe.indexOf(new String[]{"along", "across", "inward"}, by) >= 0 && !"spectrum".equals(l.colour)) {
             put(n, "pingpong", l.pingpong);
         }
+        if (l.swapSource() != null) {
+            put(n, "swap", l.swap);
+        }
         if (hold) {
             set(n, "hold", pre + "gradstart");
         }
         if ("by place".equals(by)) {
             set(n, "place", pre + "tint");
         }
+    }
+
+    /** the node with your Primary or Secondary colour: one of each serves the whole brush */
+    private AlcGraph.Node yours(boolean second) {
+        AlcGraph.Node m = sources.get("colour " + second);
+        if (m == null) {
+            m = add("mine", "");
+            put(m, "which", second ? "Secondary" : "Primary");
+            sources.put("colour " + second, m);
+        }
+        return m;
     }
 
     // ---------------------------------------------------------------- where they stand

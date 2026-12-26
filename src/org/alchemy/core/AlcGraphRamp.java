@@ -36,10 +36,15 @@ final class AlcGraphRamp extends AlcGraphNodes.Col {
     /** which of its colours calc() gave last, so a layer can draw them in order */
     int last;
     private float hue;
+    /** what swaps the colours' two ends (null: nothing), and how many of them there have been */
+    private String on;
+    private long count;
 
     @Override
     void begin(AlcGraph g, AlcGraph.Node n) {
         plain = false;   // never one colour all over, as far as a layer knows
+        on = "rainbow".equals(g.choice(n, "from")) ? null : AlcLab.swapSource(g.choice(n, "swap"));
+        live = on != null;
         hue = new java.util.Random(run.ink.seed).nextFloat();   // each stroke starts the rainbow somewhere else
     }
 
@@ -49,6 +54,11 @@ final class AlcGraphRamp extends AlcGraphNodes.Col {
 
     @Override
     void advance() {
+        long c = on == null ? 0 : run.music.hits(on);
+        if (c != count) {
+            count = c;
+            own = run.change();
+        }
         super.advance();
         if (by() == INWARD && (run.ink.down != down || late && run.now - ringAt >= RINGS_MS)) {
             own = stamp = run.change();   // the rings come when the pen is up
@@ -70,7 +80,12 @@ final class AlcGraphRamp extends AlcGraphNodes.Col {
     }
 
     private List<Color> colours() {
-        return AlcLab.pingPong(few(), pongs());
+        List<Color> l = few();
+        if (count % 2 != 0) {
+            l = new ArrayList<Color>(l);
+            java.util.Collections.reverse(l);
+        }
+        return AlcLab.pingPong(l, pongs());
     }
 
     private List<Color> few() {

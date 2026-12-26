@@ -64,6 +64,15 @@ public final class AlcLab {
         return 0;
     }
 
+    /** what can make a layer's colours change places: the choices of Swap on, sliders and nodes alike */
+    public static final String[] SWAPS = {"off", "beat", "bar", "kick", "snare"};
+
+    /** the hits a Swap on counts, as hits() knows them (null: off) */
+    public static String swapSource(String on) {
+        int k = AlcRecipe.indexOf(SWAPS, on);
+        return k <= 0 ? null : Character.toUpperCase(on.charAt(0)) + on.substring(1) + " random";
+    }
+
     /** Every source, in the order the Lab lists them */
     public static String[] sources() {
         String[] m = AlcModulation.sources();

@@ -1012,6 +1012,10 @@ already drawn too, all of them together. Turn **Every** down to 0 and the whole 
 colour at a time, so a Ribbon flips from the first to the second. Plug other colour nodes
 into **First** and **Second** to swap those instead.
 
+The **Ramp** node has **Swap on** too, and so does every layer of a slider brush, under its Colour. *Primary* and
+*Secondary* change places, and so do *Colour alternate 1* and *2*; a gradient runs from its other end. Palettes and
+the rainbow have no two ends, so they don't have it. **Convert to Nodes** keeps it.
+
 **Ping pong.** The **Ramp** node, and **Gradient** in a slider brush, can run there and back: first colour, last
 colour, first again, up to four times. It works along, across and inward. It is made of flat steps, so it
 exports cleanly to SVG and PDF; turn **Steps** up to make it smoother. Marks that take the colours in turn, and a

@@ -726,8 +726,7 @@ final class AlcGraphNodes {
 
         @Override
         void begin(AlcGraph g, AlcGraph.Node n) {
-            String s = g.choice(n, "swap");
-            on = "off".equals(s) ? null : Character.toUpperCase(s.charAt(0)) + s.substring(1) + " random";
+            on = AlcLab.swapSource(g.choice(n, "swap"));
             live = on != null;
             plain = g.into(n.id, "every") == null && Math.round(g.num(n, "every")) < 1 && plain();
         }

@@ -290,7 +290,7 @@ public final class AlcNodes {
             return "rate".equals(k) ? flow : "amount".equals(k) ? !flow : "stretch".equals(k) ? "sparks".equals(g.choice(n, "particle")) : !one(k, "shape spin") || stamps;
         } else if ("ramp".equals(n.type)) {
             boolean own = "own".equals(g.choice(n, "from"));
-            return "place".equals(k) ? "by place".equals(g.choice(n, "by")) : one(k, "hold pingpong") ? one(g.choice(n, "by"), "along across inward") : one(k, "from by")
+            return "swap".equals(k) ? !"rainbow".equals(g.choice(n, "from")) : "place".equals(k) ? "by place".equals(g.choice(n, "by")) : one(k, "hold pingpong") ? one(g.choice(n, "by"), "along across inward") : one(k, "from by")
                     || own && ("colours".equals(k) || k.charAt(0) == 'c' && k.charAt(1) - '0' <= g.num(n, "colours"));
         } else if ("repeat".equals(n.type)) {
             String kind = g.choice(n, "kind");
@@ -557,7 +557,7 @@ public final class AlcNodes {
                         c("c2", "Second", 0xf7c65c, BYHAND), c("c3", "Third", 0x6fb894, BYHAND), c("c4", "Fourth", 0x4f8fd0, BYHAND), c("c5", "Fifth", 0xc07ad6, BYHAND));
         add(new Type("alternate", "Alternate", co, "Pick", "Two colours in turn, mark by mark. Swap on makes them change places with the music")).out("o", "Colour", Kind.COLOUR)
                 .set(c("c1", "First", 0x8fc3c9, BYHAND), c("c2", "Second", 0xddb65c, BYHAND), n("every", "Every", 0, 20, 1, "How many marks before it changes. 0: all of them have the same colour, for a Swap that changes the whole layer"),
-                        list("swap", "Swap on", "The two colours change places on every beat, bar, kick or snare, on finished strokes too", "off", "off", "beat", "bar", "kick", "snare").fixed().late());
+                        list("swap", "Swap on", "The two colours change places on every beat, bar, kick or snare, on finished strokes too", "off", AlcLab.SWAPS).fixed().late());
         add(new Type("gradient", "Gradient", co, "Blend", "Runs through three colours. Position says where: Pressure, Kick or any signal. With nothing plugged in, it runs along the line"))
                 .in("a", "Position", Kind.SIGNAL).out("o", "Colour", Kind.COLOUR)
                 .set(c("c1", "Start", 0x2f5fa8, BYHAND), c("c2", "Middle", 0xc0508f, BYHAND), c("c3", "End", 0xffd257, BYHAND));
@@ -566,6 +566,7 @@ public final class AlcNodes {
                 .set(list("from", "From", "My two: Primary and Secondary. Own: the colours here. Strip: Kinseam's palette strip. Rainbow: starting somewhere else each stroke", "own", AlcGraphRamp.FROM),
                         list("by", "Colours run", "Along or across the marks, inward from the edge, by chance, one after another, or where Place says", "along", AlcGraphRamp.BY),
                         list("pingpong", "Ping pong", "The colours run there and back: first, last, first again, as many times as you say. More Steps make it smoother", "off", AlcRecipe.PONGS).late(),
+                        list("swap", "Swap on", "The colours run from the other end, and back, on every beat, bar, kick or snare, on finished strokes too", "off", AlcLab.SWAPS).fixed().late(),
                         n("place", "Place", 0, 100, 50, "Where in the colours each mark sits: 0 the first, 100 the last. Plug a signal in"),
                         n("hold", "Start", 0, 100, 0, "How far along the first colour holds before the blending starts, in percent"),
                         n("colours", "Colours", 2, 8, 3, "How many of the colours below it uses").whole());

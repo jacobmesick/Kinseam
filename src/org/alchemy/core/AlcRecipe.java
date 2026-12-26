@@ -409,6 +409,14 @@ public final class AlcRecipe {
         /** the gradient runs there and back: how many times, one of PONGS */
         public String pingpong = "off";
 
+        /** its colours change places on every beat, bar, kick or snare: one of AlcLab.SWAPS */
+        public String swap = "off";
+
+        /** the hits that swap its colours (null: nothing does, or its colour rule has no two ends to swap) */
+        public String swapSource() {
+            return isPalette(colour) || "spectrum".equals(colour) ? null : AlcLab.swapSource(swap);
+        }
+
         /** ...as a number, 0 when its colour rule has no run to turn round (marks that take the colours in turn) */
         public int pongs() {
             boolean points = "dots".equals(type) || "stamps".equals(type), line = "ribbon".equals(type) || "lines".equals(type) || "shape".equals(type);
@@ -458,6 +466,7 @@ public final class AlcRecipe {
             l.nib = nib;
             l.pick = pick;
             l.pingpong = pingpong;
+            l.swap = swap;
             l.form = form;
             l.toward = toward;
             l.pattern = pattern;
@@ -815,6 +824,7 @@ public final class AlcRecipe {
             m.put(p + "nib", l.nib);
             m.put(p + "pick", l.pick);
             m.put(p + "pingpong", l.pingpong);
+            m.put(p + "swap", l.swap);
             if ("grow".equals(l.type)) {
                 m.put(p + "form", l.form);
                 m.put(p + "toward", l.toward);
@@ -1436,6 +1446,7 @@ public final class AlcRecipe {
         l.nib = old.nib;
         l.pick = old.pick;
         l.pingpong = old.pingpong;
+        l.swap = old.swap;
         l.form = old.form;
         l.toward = old.toward;
         l.pattern = old.pattern;
@@ -1539,6 +1550,9 @@ public final class AlcRecipe {
             }
             if (!"off".equals(l.pingpong)) {
                 b.append(p).append("pingpong = ").append(l.pingpong).append('\n');
+            }
+            if (!"off".equals(l.swap)) {
+                b.append(p).append("swap = ").append(l.swap).append('\n');
             }
             if (l.alts.length() > 0) {
                 b.append(p).append("alts = ").append(l.alts).append('\n');
@@ -1687,6 +1701,9 @@ public final class AlcRecipe {
         } else if (l >= 0 && l < r.layers.length && key.endsWith(".pingpong")) {
             String pp = value.trim().toLowerCase(Locale.ROOT);
             r.layers[l].pingpong = indexOf(PONGS, pp) >= 0 ? pp : "off";
+        } else if (l >= 0 && l < r.layers.length && key.endsWith(".swap")) {
+            String on = value.trim().toLowerCase(Locale.ROOT);
+            r.layers[l].swap = indexOf(AlcLab.SWAPS, on) >= 0 ? on : "off";
         } else if (l >= 0 && l < r.layers.length && key.endsWith(".pick")) {
             String pk = value.trim().toLowerCase(Locale.ROOT);
             r.layers[l].pick = indexOf(AlcNib.PICKS, pk) >= 0 ? pk : "order";

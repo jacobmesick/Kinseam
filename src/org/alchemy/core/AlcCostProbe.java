@@ -693,6 +693,13 @@ final class AlcCostProbe {
                         + ": the stroke never stops moving", "turn Live off on this wire if it needn't move after you let go", 0, true));
             }
         }
+        for (int i = 0; r.graph == null && i < r.layers.length; i++) {
+            if (r.layers[i].on && r.layers[i].swapSource() != null) {
+                all.settle = Float.POSITIVE_INFINITY;
+                all.causes.add(new Part("Layer " + (i + 1) + " Swap on " + r.layers[i].swap + ": every finished stroke changes colour with it",
+                        "turn Swap on off if they needn't change after you let go", 0, true));
+            }
+        }
         all.causes.addAll(AlcFlowCost.pulseCauses(r));
         Part br = breatheCause(r);
         if (br != null) {
