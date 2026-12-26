@@ -424,6 +424,24 @@ If one has the same name as a brush that comes with Kinseam, the built-in brush 
   - It moves only ink in the **Canvas fluid** that is still flowing (Flow time *Never* keeps it
     going: Drift Ink, below). Ink that has settled, or isn't in the fluid, stays put.
   - A speaker can be a wall too (Walls: Shapes): the ink is pushed off it and bounces round it.
+- **Ripple: push the ink, and it flows back.** Pulse shoves ink away for good. Ripple is a skin on the
+  water: the ink swells away, swings back past its place, rings a little and settles, and the flow
+  goes on underneath the whole time. When it is still again the ink is where the current would have
+  taken it anyway. It's under **Life > Ripple** in the Brush Lab, and under **Over time** on the
+  **Brush** node.
+  - **Ripple bass** (-100 to 100): the stroke pushes with the bass line. **Ripple kick**: each kick
+    knocks the ink away. Below 0 they pull it in. Nothing needs wiring; a wire works too.
+  - **Ripple pen**: your pen ripples the ink that is already floating as you draw with this brush,
+    harder when you press harder. 0, where it starts, is off.
+  - **Ripple return**: low drifts home slowly, high snaps back. **Ripple rings**: 0 oozes back like
+    honey, high rings on like water. **Ripple spread**: how far the rings run.
+  - **Ripple stir**: how much of the music's push stays in the fluid as real currents. At 0 the ink
+    comes back completely; a little (5, where it starts) lets the flow remember the song.
+  - It moves ink drawn with Flow Source *Fluid*, *Driftwood* or *Flag*, also once it has come to
+    rest. There is one skin for the whole canvas, so its return, rings and spread are those of the
+    newest stroke that pushes.
+  - However hard the push, a point never moves more than 70 pixels, and a wave steep enough to fold
+    lines over each other is held back.
 - **Driftwood: solid strokes that float.** Pick Flow Source *Driftwood* and the stroke floats in
   the canvas fluid as one solid piece, like driftwood on the sea: the current carries it and the
   swirls turn it, but it never bends or changes shape. It is a wall the water and the ink flow
@@ -679,6 +697,11 @@ If one has the same name as a brush that comes with Kinseam, the built-in brush 
   - **Drift Ink**: Canvas fluid ink that never stops flowing (Walls: Edge and shapes), so there
     is always ink for the speakers to move. Draw a few lines of it, then a speaker in the middle.
 
+  **Two Ripple examples**:
+  - **Ripple Speaker**: a filled shape with Ripple bass and Ripple kick at 50. Draw a few lines of
+    Drift Ink, then this in the middle.
+  - **Water Pen**: ink that floats, with Ripple pen at 50: each line you draw rocks the ones before.
+
   **Two Driftwood examples**:
   - **Log**: a heavy ribbon (Weight 70, Spin 40) that floats for ever and turns slowly.
   - **Pebble**: a light, bouncy filled shape (Weight 20, Spin 80, Bounce 70). Draw a handful
@@ -828,6 +851,9 @@ If one has the same name as a brush that comes with Kinseam, the built-in brush 
   back when they're on time. Strokes that wait keep their shape and go first next frame. So a
   canvas full of heavy live strokes moves a little more coarsely, but the pen and everything
   else stay smooth.
+- If Kinseam ever stops taking your pen, mouse or keys, **kinseam-input.txt** in the Kinseam folder
+  says where the presses stopped: whether Windows sent them, whether Kinseam took them, and what was
+  in the way. It counts presses; it never notes which keys, or where you drew.
 - If the drawing ever stops for a moment, **kinseam-stalls.txt** in the Kinseam folder notes it:
   any moment the drawing was held up for more than about a tenth of a second, what held it up,
   and the brush in use.
@@ -1124,7 +1150,7 @@ stroke looks as full and moves more lightly. Plug a signal into it and the brush
 
 **Look.** A **Layer** has the shading and textures of the slider brushes (**Metal**, **Glass**, **Oil slick**),
 moves, and **Pulse**. The **Brush** node has **Flow** and **Over time** for the whole stroke: water, wind, a flag,
-fading and wear. **Ramp** (under Colours) runs two to eight colours along the marks, across them, inward in
+ripples, fading and wear. **Ramp** (under Colours) runs two to eight colours along the marks, across them, inward in
 rings, by chance, in turn or wherever a signal says. **Repeat marks** mirrors or spins finished marks, and
 **Crawl** shows a piece of the line that travels along it.
 

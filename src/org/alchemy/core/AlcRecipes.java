@@ -361,6 +361,17 @@ public final class AlcRecipes {
                 + "layer = shape\nL1.style = fill\nL1.pulse = 70\n"
                 + "wire = L1.pulse <- Kick, straight, -0.6 .. 1, live, decay 250\n"
                 + "pins = L1.pulse, L1.reach\n");
+        // a filled shape that knocks the ink away on the bass and the kick; it swings back into the flow
+        BUILT_IN.put("Ripple Speaker", "name = Ripple Speaker\npath.smooth = 30\n"
+                + "life.ripbass = 50\nlife.ripkick = 50\n"
+                + "layer = shape\nL1.style = fill\n"
+                + "pins = life.ripkick, life.ripbass, life.ripback, life.riprings\n");
+        // ink that floats, and whose pen ripples what already does
+        BUILT_IN.put("Water Pen", "name = Water Pen\npath.smooth = 20\n"
+                + "flow.source = fluid\nflow.walls = edge\nflow.strength = 20\nflow.size = 200\nflow.stir = 15\nflow.time = 60\n"
+                + "life.rippen = 50\n"
+                + "layer = ribbon\nL1.width = 4\n"
+                + "pins = L1.width, life.rippen, life.ripback, life.riprings\n");
         // a filled shape that pulls the ink in as the bass swells
         BUILT_IN.put("Black Hole", "name = Black Hole\npath.smooth = 30\n"
                 + "layer = shape\nL1.style = fill\nL1.colour = second\nL1.pulse = -60\n"

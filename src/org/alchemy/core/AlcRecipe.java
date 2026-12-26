@@ -52,7 +52,8 @@ public final class AlcRecipe {
         "copies", "turn", "kickturn", "rowstep", "rowangle", "rowscale", "crawl", "inch"};
     /** Flow (after the pen lifts the stroke drifts, see AlcFlow): its numbers, as flow.strength and so on */
     /** Life (Over time): what happens to the brush's strokes as they age and as more are drawn */
-    public static final String[] LIFE_KEYS = {"keep", "dissolve", "grey", "dim", "ease", "when", "swell", "kick", "wobble", "flicker", "stagger", "trail", "agefade", "split", "snap", "turn", "fringe", "wear", "crumble", "thin", "chip"};
+    public static final String[] LIFE_KEYS = {"keep", "dissolve", "grey", "dim", "ease", "when", "swell", "kick", "wobble", "flicker", "stagger", "trail", "agefade", "split", "snap", "turn", "fringe", "wear", "crumble", "thin", "chip",
+        "ripbass", "ripkick", "rippen", "ripback", "riprings", "ripspread", "ripstir"};
     /** Age colour: whether strokes also age on the beat or bar, and which way round the colours they go */
     public static final String[] AGE_CLOCKS = {"off", "beat", "bar"}, AGE_PATHS = {"straight", "wheel"};
     public static final int TRAIL_MIN = 3, TRAIL_MAX = 60;
@@ -214,6 +215,14 @@ public final class AlcRecipe {
         r("life.crumble", 0, 100, 60, "Wear crumble", "Wear: how big the bites get. 0 wears a stroke smoothly, 100 breaks it into crumbs");
         r("life.thin", 0, 100, 50, "Wear thin", "Wear: how much the edges wear in and lines get thinner");
         r("life.chip", 0, 100, 30, "Wear chip", "Wear: how much each kick chips off");
+        r("life.ripbass", -100, 100, 0, "Ripple bass", "Ripple: how hard this brush's strokes push the ink floating in the canvas fluid with the bass, %. "
+                + "It swells away, swings back and rejoins the flow. Below 0 pulls it in");
+        r("life.ripkick", -100, 100, 0, "Ripple kick", "Ripple: how hard each kick knocks the floating ink away before it swings back, %. Below 0 pulls it in");
+        r("life.rippen", 0, 100, 0, "Ripple pen", "Ripple: your pen makes ripples in the ink already floating, as you draw with this brush, %. Press harder for bigger ones. 0: off");
+        r("life.ripback", 0, 100, 50, "Ripple return", "Ripple: how the ink comes home. Low drifts back slowly, high snaps back");
+        r("life.riprings", 0, 100, 75, "Ripple rings", "Ripple: 0 oozes back like honey, high rings on like water");
+        r("life.ripspread", 0, 600, 300, "Ripple spread", "Ripple: how fast, and so how far, the rings run out, in pixels a second");
+        r("life.ripstir", 0, 100, 5, "Ripple stir", "Ripple: how much of the music's push stays in the fluid and changes the flow for good, %. 0: the ink comes back completely");
         r("flow.strength", 0, 400, 60, "Strength", "How fast the flow moves the stroke, in pixels a second. Canvas fluid: how hard the fluid keeps swirling round "
                 + "the stroke while it flows. Wire it Live to the bass and it surges (gusts) with the music");
         r("flow.size", 10, 600, 120, "Swirl size", "How big the swirls are, in pixels (a whirlpool's reach). A stroke never drifts more than 1.5 swirls from where you drew it");
@@ -1098,6 +1107,16 @@ public final class AlcRecipe {
         return trail <= 1 ? 1f : Math.max(0f, Math.min(1f, age / (trail - 1)));
     }
 
+    /** Ripple answers the music: the strokes push the ink floating in the canvas fluid, which swings back */
+    public static boolean ripples(AlcRecipe r) {
+        return r.get("life.ripbass") != 0 || r.get("life.ripkick") != 0 || !r.wiresFor("life.ripbass").isEmpty() || !r.wiresFor("life.ripkick").isEmpty();
+    }
+
+    /** Ripple pen: the pen makes ripples as it draws */
+    public static boolean penRipples(AlcRecipe r) {
+        return r.get("life.rippen") > 0 || !r.wiresFor("life.rippen").isEmpty();
+    }
+
     /** Breathe is on: the strokes swell, jump, turn or flicker with the music */
     public static boolean breathes(AlcRecipe r) {
         for (String k : new String[]{"life.swell", "life.kick", "life.wobble", "life.flicker"}) {
@@ -1526,6 +1545,9 @@ public final class AlcRecipe {
             b.append("life.agepath = ").append(agePath).append('\n');
             b.append("life.ghostpitch = ").append(ghostPitch ? "on" : "off").append('\n');
             for (String k : LIFE_KEYS) {
+                if (k.startsWith("rip") && get("life." + k) == range("life." + k).def) {
+                    continue;   // newer: a brush that doesn't ripple is written as before
+                }
                 b.append("life.").append(k).append(" = ").append(num(get("life." + k))).append('\n');
             }
         }

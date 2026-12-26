@@ -1392,6 +1392,9 @@ public final class AlcBrushLabWindow extends JDialog {
         if (AlcRecipe.breathes(w)) {
             on.add("Breathe");
         }
+        if (AlcRecipe.ripples(w) || AlcRecipe.penRipples(w)) {
+            on.add("Ripple");
+        }
         if (AlcRecipe.ages(w)) {
             on.add("Age colour");
         }
@@ -2517,6 +2520,15 @@ public final class AlcBrushLabWindow extends JDialog {
         setting("life.wobble");
         setting("life.flicker");
         setting("life.stagger");
+
+        heading("Ripple: this brush's strokes push the ink floating in the canvas fluid, and it swings back");
+        setting("life.ripbass");
+        setting("life.ripkick");
+        setting("life.rippen");
+        setting("life.ripback");
+        setting("life.riprings");
+        setting("life.ripspread");
+        setting("life.ripstir");
 
         heading("Age colour: older strokes move to their end colour as newer ones arrive");
         setting("life.trail");

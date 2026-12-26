@@ -148,6 +148,12 @@ public class BrushLab extends AlcModule implements AlcConstants {
         AlcDrift.Body drift;
         /** Flag: the chain it waves as (made when the flow first steps) */
         AlcFlag flag;
+        /** Ripple: how far each point is moved by the skin of the fluid (null: not at all) */
+        float[] rx, ry;
+        /** Ripple: where it pushes, what that was made from and when; the same for its Stir */
+        AlcRipple.Mask ripMask;
+        long ripSig, ripAt;
+        float[] ripStir;
         float[] xs = new float[64], ys = new float[64], ps = new float[64], sp = new float[64], tilt = new float[64], ts = new float[64], raw = new float[64], hit = new float[64], lean = new float[64];
         int n;
         float speed;
@@ -715,6 +721,9 @@ public class BrushLab extends AlcModule implements AlcConstants {
     protected void cleared() {
         park(live);
         live.clear();
+        if (ripple != null) {
+            ripple.clear();
+        }
         keeper.clear();
         ghosted.clear();
         ghostSet.clear();
@@ -1784,6 +1793,7 @@ public class BrushLab extends AlcModule implements AlcConstants {
         s.add(e.getX(), e.getY(), p, tilt(), AlcTime.ms());
         stirT = -1;
         stir(s, e.getX(), e.getY(), AlcTime.ms());
+        penRipple(s, e.getX(), e.getY(), 40, p, AlcTime.ms());   // the pen lands: a drop in the water
         if (s.waiting) {
             return;   // a tablet pen reports its pressure a moment after it touches down: draw then
         }
@@ -1814,6 +1824,7 @@ public class BrushLab extends AlcModule implements AlcConstants {
             s.add(lx + (e.getX() - lx) * f, ly + (e.getY() - ly) * f, s.waiting ? -1f : lp + (p - lp) * f, tl, now);
         }
         stir(s, e.getX(), e.getY(), now);
+        penRipple(s, e.getX(), e.getY(), (float) d, p, now);
         if (s.waiting) {
             return;   // the pen still hasn't reported: these points are drawn once it does
         }
@@ -1963,7 +1974,7 @@ public class BrushLab extends AlcModule implements AlcConstants {
         }
         java.util.IdentityHashMap<AlcShape, Boolean> moving = new java.util.IdentityHashMap<AlcShape, Boolean>(ghostSet);   // ghosts are never walls
         for (Stroke s : live) {
-            if (s == drawing || (s.flow != null && !s.flow.done) || (wallPush <= 0 && lively(s))) {
+            if (s == drawing || (s.flow != null && (!s.flow.done || s.rx != null)) || (wallPush <= 0 && lively(s))) {
                 for (AlcShape a : s.shapes) {
                     if (a != null) {
                         moving.put(a, Boolean.TRUE);
@@ -2378,7 +2389,7 @@ public class BrushLab extends AlcModule implements AlcConstants {
             f.setWalls(wantWalls ? walls : null, wallPush);
             fluidWalls = want;
         }
-        f.setSource(pulseSource(f, wantWalls, now));
+        f.setSource(rippleStir(pulseSource(f, wantWalls, now), f, wantWalls, now));
         List<AlcDrift.Body> bodies = new ArrayList<AlcDrift.Body>();
         for (Stroke s : pieces) {
             if (s.drift == null) {
@@ -2499,6 +2510,219 @@ public class BrushLab extends AlcModule implements AlcConstants {
         return air;
     }
 
+    // ---------------------------------------------------------------- Ripple: the skin of the canvas fluid
+
+    /** made when a stroke or the pen first ripples; flat, it sleeps */
+    private AlcRipple ripple;
+    /** the time of its last step; -1 while it sleeps */
+    private double rippleMs = -1;
+    private static final double RIPPLE_STEP = 1000.0 * AlcRipple.STEP;
+    /** a stroke just let go joins the ripples over this long, so it never jumps */
+    private static final float RIPPLE_IN = 400;
+
+    /** ink the water carries (or carried until it came to rest) */
+    private boolean rides(Stroke s) {
+        return s != drawing && s.flow != null && AlcFlow.fluid(s.flowParams.source);
+    }
+
+    private AlcRipple ripple(Stroke by, long now) {
+        if (ripple == null || !ripple.fits(canvas.getWidth(), canvas.getHeight())) {
+            ripple = new AlcRipple(canvas.getWidth(), canvas.getHeight());
+        }
+        ripple.settings(hushValue(by, "life.ripback", now), hushValue(by, "life.riprings", now), hushValue(by, "life.ripspread", now));
+        return ripple;
+    }
+
+    /** Ripple pen: the pen, d px further on, pushes the ink floating round it */
+    private void penRipple(Stroke s, float x, float y, float d, float p, long now) {
+        if (!AlcRecipe.penRipples(s.recipe)) {
+            return;
+        }
+        float amount = s.value("life.rippen", Math.max(0, s.n - 1), 0, 1, now) / 100f;
+        boolean ink = false;
+        for (Stroke o : live) {
+            ink |= rides(o);
+        }
+        if (amount > 0 && ink) {
+            ripple(s, now).drop(x, y, amount * Math.min(d, 200) * (p < 0 ? 0.5f : p));
+        }
+    }
+
+    /** how hard a stroke pushes with the music now, -1..1: the bass or the kick, whichever is the stronger */
+    private float rippleDrive(Stroke s, long now) {
+        float b = hushValue(s, "life.ripbass", now) / 100f * breathe.bass(), k = hushValue(s, "life.ripkick", now) / 100f * breathe.bump();
+        return Math.abs(b) > Math.abs(k) ? b : k;
+    }
+
+    /** all of a stroke's shapes, as they are drawn; what they are now, as a number */
+    private static long outline(Stroke s, List<java.awt.Shape> parts) {
+        long sig = 1469598103934665603L;
+        for (AlcShape a : s.shapes) {
+            if (a == null) {
+                continue;
+            }
+            sig = (sig ^ System.identityHashCode(a)) * 1099511628211L;
+            sig = (sig ^ a.changeCount()) * 1099511628211L;
+            sig = (sig ^ (a.getCarry() == null ? 0 : a.getCarry().hashCode())) * 1099511628211L;
+            if (parts != null) {
+                for (java.awt.Shape p : a.wallPaths()) {
+                    parts.add(a.isFilled() ? p : new java.awt.BasicStroke(Math.max(1, a.getLineWidth())).createStrokedShape(p));
+                }
+            }
+        }
+        return sig;
+    }
+
+    /** Ripple stir: the part of the push that stays in the fluid, added to what Pulse breathes into it */
+    private float[] rippleStir(float[] sum, AlcFluid f, boolean withWalls, long now) {
+        for (Stroke s : live) {
+            if (s == drawing || !AlcRecipe.ripples(s.recipe) || s.first() == null || held(s)) {
+                continue;
+            }
+            float k = rippleDrive(s, now) * hushValue(s, "life.ripstir", now) / 100f * AlcPulse.SPEED;
+            if (Math.abs(k) < 0.01f) {
+                continue;
+            }
+            if (s.ripStir == null || s.ripStir.length != f.nx * f.ny) {
+                List<java.awt.Shape> parts = new ArrayList<java.awt.Shape>();
+                outline(s, parts);
+                boolean[] solid = withWalls && walls != null && walls.nx == f.nx && walls.ny == f.ny ? walls.cells() : null;
+                s.ripStir = AlcPulse.map(parts, solid, f.nx, f.ny, f.cell, 0);
+                if (s.ripStir == null) {
+                    s.ripStir = new float[f.nx * f.ny];
+                }
+            }
+            if (sum == null) {
+                sum = new float[s.ripStir.length];
+            }
+            for (int c = 0; c < sum.length; c++) {
+                sum[c] += k * s.ripStir[c];
+            }
+        }
+        return sum;
+    }
+
+    /**
+     * Ripple, a frame: strokes push the skin of the fluid with the music, it swings on to now, and the
+     * ink floating in it is moved by it, on top of where the flow has it. Ink that has come to rest
+     * ripples too. Nothing pushing and the sheet flat: it sleeps.
+     */
+    private void stepRipple(long now) {
+        boolean ink = false;
+        for (Stroke s : live) {
+            ink |= rides(s);
+        }
+        List<Stroke> by = new ArrayList<Stroke>();
+        List<Float> drive = new ArrayList<Float>();
+        if (ink) {
+            for (Stroke s : live) {
+                if (s != drawing && AlcRecipe.ripples(s.recipe) && s.first() != null && !held(s)) {
+                    float d = rippleDrive(s, now);
+                    if (Math.abs(d) > 0.0005f) {
+                        by.add(s);
+                        drive.add(d);
+                    }
+                }
+            }
+        } else if (ripple != null) {
+            ripple.clear();
+        }
+        boolean on = !by.isEmpty() || ripple != null && ripple.awake();
+        if (on) {
+            if (!by.isEmpty()) {
+                ripple(by.get(by.size() - 1), now);
+                int remake = 4;   // a stroke that moves is outlined again a few times a second, and only so many a frame
+                for (Stroke s : by) {
+                    if (s.ripMask != null && now - s.ripAt < 100 || remake <= 0) {
+                        continue;
+                    }
+                    long sig = (outline(s, null) * 31 + ripple.nx) * 31 + ripple.ny;
+                    if (s.ripMask == null || sig != s.ripSig) {
+                        List<java.awt.Shape> parts = new ArrayList<java.awt.Shape>();
+                        outline(s, parts);
+                        s.ripMask = ripple.mask(parts);
+                        s.ripStir = null;
+                        s.ripSig = sig;
+                        remake--;
+                    }
+                    s.ripAt = now;
+                }
+            }
+            if (rippleMs < 0 || now - rippleMs > CATCH_UP * AlcFluid.STEP_MS) {
+                rippleMs = now - (rippleMs < 0 ? RIPPLE_STEP : CATCH_UP * AlcFluid.STEP_MS);
+            }
+            while (rippleMs + RIPPLE_STEP <= now) {
+                rippleMs += RIPPLE_STEP;
+                for (int i = 0; i < by.size(); i++) {
+                    ripple.push(by.get(i).ripMask, drive.get(i));
+                }
+                ripple.step();
+            }
+        } else {
+            rippleMs = -1;
+        }
+        for (Stroke s : live) {
+            if (rides(s) && (s.rx != null || on)) {
+                rideRipple(s, on && ripple.awake(), now);
+            }
+        }
+    }
+
+    /** move a stroke's points by the ripples; laid out again only when it shows */
+    private void rideRipple(Stroke s, boolean waves, long now) {
+        if (!waves) {
+            s.rx = null;
+            s.ry = null;
+            s.flowDirty = true;   // back exactly where the flow has it
+            return;
+        }
+        float in = Math.min(1, (now - s.liftedAt) / RIPPLE_IN);
+        AffineTransform carry = s.flowParams.carry, back = null;
+        if (carry != null) {
+            try {
+                back = carry.createInverse();
+            } catch (java.awt.geom.NoninvertibleTransformException ex) {
+                carry = null;
+            }
+        }
+        boolean solid = drifts(s);
+        if (solid && s.drift == null) {
+            return;
+        }
+        float[] x = new float[s.n], y = new float[s.n], at = new float[2];
+        float most = 0;
+        for (int i = 0; i < s.n; i++) {
+            if (solid && i > 0) {
+                x[i] = x[0];   // driftwood bobs as one piece
+                y[i] = y[0];
+                continue;
+            }
+            if (solid) {
+                s.drift.place(s.flowParams.cx, s.flowParams.cy, at);
+            } else {
+                at[0] = s.xs[i] + s.flow.dx[i];
+                at[1] = s.ys[i] + s.flow.dy[i];
+            }
+            if (carry != null) {
+                carry.transform(at, 0, at, 0, 1);
+            }
+            ripple.move(at[0], at[1], at);
+            if (carry != null) {
+                double a = at[0], b = at[1];
+                at[0] = (float) (a * back.getScaleX() + b * back.getShearX());
+                at[1] = (float) (a * back.getShearY() + b * back.getScaleY());
+            }
+            x[i] = at[0] * in;
+            y[i] = at[1] * in;
+            most = Math.max(most, Math.max(Math.abs(x[i] - (s.rx == null ? 0 : s.rx[i])), Math.abs(y[i] - (s.ry == null ? 0 : s.ry[i]))));
+        }
+        if (most > 0.25f) {
+            s.rx = x;
+            s.ry = y;
+            s.flowDirty = true;
+        }
+    }
+
     private void startFlow(Stroke s) {
         AlcRecipe r = s.recipe;
         int src = AlcRecipe.indexOf(AlcFlow.SOURCES, r.flowSource);
@@ -2554,6 +2778,10 @@ public class BrushLab extends AlcModule implements AlcConstants {
                     to[1] += s.flow.dy[i];
                 } else if (s.drift != null) {
                     s.drift.place(x, y, to);
+                }
+                if (s.rx != null) {
+                    to[0] += s.rx[i];
+                    to[1] += s.ry[i];
                 }
             }
         };
@@ -2735,6 +2963,7 @@ public class BrushLab extends AlcModule implements AlcConstants {
             }
         }
         stepFluid(now);
+        stepRipple(now);
         // the other flows (Turbulence, Whirlpool...): every flowing stroke on the canvas moved on, side by side
         List<Stroke> flowing = new ArrayList<Stroke>();
         for (Stroke s : live) {
@@ -3188,8 +3417,8 @@ public class BrushLab extends AlcModule implements AlcConstants {
                 float[] q = new float[2];
                 for (int i = 0; i < n; i++) {
                     dw.place(px0[i], py0[i], q);
-                    px[i] = px0[i] + (q[0] - px0[i]) * follow;
-                    py[i] = py0[i] + (q[1] - py0[i]) * follow;
+                    px[i] = px0[i] + (q[0] - px0[i] + (s.rx == null ? 0 : s.rx[i])) * follow;
+                    py[i] = py0[i] + (q[1] - py0[i] + (s.ry == null ? 0 : s.ry[i])) * follow;
                 }
                 arc = arc0;   // moved and turned: as long as it was
             } else if (follow <= 0) {
@@ -3201,8 +3430,8 @@ public class BrushLab extends AlcModule implements AlcConstants {
                     pxf = new float[n];
                     pyf = new float[n];
                     for (int i = 0; i < n; i++) {
-                        pxf[i] = px0[i] + fl.dx[i];
-                        pyf[i] = py0[i] + fl.dy[i];
+                        pxf[i] = px0[i] + fl.dx[i] + (s.rx == null ? 0 : s.rx[i]);
+                        pyf[i] = py0[i] + fl.dy[i] + (s.ry == null ? 0 : s.ry[i]);
                     }
                     arcf = AlcLab.arc(pxf, pyf, n);
                 }
@@ -3213,8 +3442,8 @@ public class BrushLab extends AlcModule implements AlcConstants {
                 px = new float[n];
                 py = new float[n];
                 for (int i = 0; i < n; i++) {
-                    px[i] = px0[i] + fl.dx[i] * follow;
-                    py[i] = py0[i] + fl.dy[i] * follow;
+                    px[i] = px0[i] + (fl.dx[i] + (s.rx == null ? 0 : s.rx[i])) * follow;
+                    py[i] = py0[i] + (fl.dy[i] + (s.ry == null ? 0 : s.ry[i])) * follow;
                 }
                 arc = AlcLab.arc(px, py, n);
             }

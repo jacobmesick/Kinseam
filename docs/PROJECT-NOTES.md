@@ -1319,3 +1319,13 @@ per strand in slot order. Nodes without it are untouched. `AlcGraphRamp` holds t
 - **One known difference**: while the pen is down a slider brush uses the last frame's music and nodes use now's.
 - Inside a `Marks` inner class, `set(...)` and `shades()` are the marks' own: say `Grow.this.shades()`. That mistake gave a
   Grow or Contours layer one colour where it should have had a run of them.
+
+## Ripple: the skin of the canvas fluid (2026-12-26)
+
+`AlcRipple` is a damped spring sheet (a height a cell, 1/120 s steps) over the canvas. Strokes push it by a soft mask
+of their outline (`life.ripbass`, `life.ripkick`, heard through `AlcBreathe`), the pen drops into it (`life.rippen`).
+Ink is drawn moved down its slope: `Stroke.rx/ry`, added after the flow's `dx/dy` in the layout and in the node
+brushes' `Mover`. The flow never sees it, which is why ink returns to where the flow has it by then, not to an old
+place. `life.ripstir` puts a share of the push into the fluid through `AlcPulse.map`. A limiter (`held`) scales the
+whole sheet when a wave would fold neighbouring points over each other. Flat, it sleeps. Ink displaced now isn't a wall.
+Pulse is unchanged. Tests: `RippleCheck`, `tools/tests/ripple.sh`.
