@@ -199,4 +199,4 @@ As built: Splatter is called Thrown Paint and Skyline is Sound Skyline (both nam
 - [x] The NodeGrowthCheck flake: the check let the brush skip points on a busy machine (its pacing goes by measured time). The check now turns pacing off under the pen too.
 - [x] Play it live in the app with all 21, watching frame times: 21 moving strokes, one of each, 45 frames a second with no graphics card on four cores.
 - [x] A review of the whole branch as a separate pass, against Review Focus (by the author, not a second reader). Found and fixed, each with a test: Overshoot changed the pen's own line for every other node, lost the holes of a filled area, left too few points for a Wave after it, and Weave matched two thinned lines wrongly.
-- [ ] All brush checks, the full suite, the .52 installer and update, and a test of the finished update. Send both files.
+- [x] All brush checks, the full suite, the .52 installer and update, and a test of the finished update. Send both files.
