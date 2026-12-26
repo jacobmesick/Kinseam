@@ -162,7 +162,11 @@ final class AlcGraphNodes {
         }
 
         final Path[] pathsIn() {
-            Plug p = in.get("a");
+            return pathsIn("a");
+        }
+
+        final Path[] pathsIn(String socket) {
+            Plug p = in.get(socket);
             if (like && p != null && run.ink.region != null) {
                 return run.line();   // a slider brush fills from the line as it was drawn
             }
@@ -181,7 +185,11 @@ final class AlcGraphNodes {
 
         /** the lines coming in, moved by a Flow as far as Follow says */
         final Path[] flowed() {
-            Path[] from = pathsIn();
+            return flowed("a");
+        }
+
+        final Path[] flowed(String socket) {
+            Path[] from = pathsIn(socket);
             AlcGraphParts.Mover m = run.ink.mover;
             if (m == null) {
                 return from;
@@ -2501,6 +2509,8 @@ final class AlcGraphNodes {
         put("along", Along.class);
         put("ribbon", Ribbon.class);
         put("rays", AlcGraphPlay.Rays.class);
+        put("overshoot", AlcGraphPlay.Overshoot.class);
+        put("weave", AlcGraphPlay.Weave.class);
         put("feedback", AlcGraphPlay.Feedback.class);
         put("stamps", Stamps.class);
         put(AlcNodes.LAYER, Layer.class);

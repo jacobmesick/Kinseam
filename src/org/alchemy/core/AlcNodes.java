@@ -278,6 +278,8 @@ public final class AlcNodes {
             return !"off".equals(src);
         } else if (LOOK.equals(s.section)) {
             return "depth".equals(k) ? !"flat".equals(g.choice(n, "shading")) : !one(k, "strength grain grainx grainy") || !"none".equals(g.choice(n, "texture"));
+        } else if ("weave".equals(n.type)) {
+            return "reach".equals(k) ? "near".equals(g.choice(n, "join")) : !"times".equals(k) || "times".equals(g.choice(n, "join"));
         } else if ("reach".equals(k)) {
             return on(g, n, "pulse");
         } else if (PEN.equals(n.type)) {
@@ -511,6 +513,9 @@ public final class AlcNodes {
         path("rows", "Rows", "Copy and grow", "Repeats the path in a row").set(copies, r("rowstep").px().whole(), r("rowangle").whole(), r("rowscale").whole());
         path("turn", "Turn", "Copy and grow", "Turns the path round its own middle, with copies spread evenly. Plug Beat into By and it spins")
                 .set(copies, n("turn", "Turn", 0, 360, 360, "How far it turns, in degrees").whole(), n("by", "By", 0, 1, 1, "How much of the turn: 0 none, 1 all of it").whole());
+        path("overshoot", "Overshoot", "Copy and grow", "Flings copies of the path off itself, the way you were going and further where you drew faster: shells, wings, folded paper. Plug Bass into Throw and it breathes")
+                .set(n("throw", "Throw", 0, 300, 60, "How far the last copy flies where you drew at full speed, in pixels").px(), n("sideways", "Sideways", -100, 100, 0, "0: straight on, the way you were going. 100: square off to one side, -100 to the other"),
+                        n("copies", "Copies", 0, 24, 8, "How many copies, evenly spread from the line out to the furthest. 0: just the line").counts());
         path("crawl", "Crawl", "Bend", "Shows only part of the path, which travels along it after you let go")
                 .set(r("crawl", 40).whole(), list("mode", "Moves", "Inch: a step on each kick. Glide: steadily, round and round. Bounce: there and back. Comet: a glide with a thin tail", "inch", AlcCopies.CRAWL_MODES),
                         r("inch").whole());
@@ -536,6 +541,11 @@ public final class AlcNodes {
         add(new Type("rays", "Rays", ma, "Along a path", "A straight stroke at every step along a path: needles, hatching, bars. Plug Speed or Bass into Length")).in("a", "Path", Kind.PATH).out("o", "Marks", Kind.MARKS)
                 .set(n("spacing", "Spacing", 2, 200, 8, "How far apart they are, in pixels").px(), n("length", "Length", 0, 600, 60, "How long each one is, in pixels").px(), r("width", 1.5f).px(),
                         list("way", "Way", "Along: the way the line goes. Across: square to it. Mirrored: tipped over, so they cross as the line turns", "across", "along", "across", "mirrored"), follow);
+        add(new Type("weave", "Weave", ma, "Along a path", "Threads sewn from place to place: string art, spider silk, wings. With nothing in With a path is sewn to itself, or several paths each to the next"))
+                .in("a", "Path", Kind.PATH).in("b", "With", Kind.PATH).out("o", "Marks", Kind.MARKS)
+                .set(list("join", "Join", "In step: the same place on both. Times: each place to the one so many times further along. Near: places close to each other, wherever the line crosses or comes back", "in step", "in step", "times", "near"),
+                        n("spacing", "Spacing", 2, 200, 8, "How far apart the threads start, in pixels").px(), n("times", "Times", 0, 9, 2, "For times: how many times further along. Between whole numbers the pattern turns into the next one"),
+                        n("reach", "Reach", 5, 300, 48, "For near: how long a thread may be, in pixels").px(), n("bow", "Bow", -100, 100, 0, "Bends every thread, in percent of its length. Below 0 the other way"), r("width", 1).px(), follow);
         add(new Type("dots", "Dots", ma, "On points", "A dot on every point")).in("a", "Points", Kind.POINTS).out("o", "Marks", Kind.MARKS)
                 .set(r("size", 16).px(), r("stretch"), r("rough"));
         add(new Type("stamps", "Stamps", ma, "On points", "Puts a shape on every point. Plug Random into Shape for a mix")).in("a", "Points", Kind.POINTS).out("o", "Marks", Kind.MARKS)

@@ -25,7 +25,7 @@ public class PlayNodesCheck {
 
     /** a node called x, with its line in and its marks out */
     static AlcGraphRun marks(String type, String sets, String more, AlcGraphParts.Ink k) {
-        return run("node x " + type + " 0 0\nnode l layer 0 0\n" + sets + "wire pen.o -> x.a\n" + more + "wire x.o -> l.a\nwire l.o -> out.1\n", k);
+        return run("node x " + type + " 0 0\nnode l layer 0 0\n" + sets + "wire pen.o -> x.a\nwire x.o -> l.a\nwire l.o -> out.1\n" + more, k);
     }
 
     static AlcGraphRun run(String nodes, AlcGraphParts.Ink k) {
@@ -255,7 +255,206 @@ public class PlayNodesCheck {
         need(r.shown().isEmpty(), "with nothing plugged in it draws nothing");
     }
 
+    // ---------------------------------------------------------------- overshoot
+
+    static AlcGraphParts.Path[] thrownLines(String sets, String more, AlcGraphParts.Ink k) {
+        return run("node x overshoot 0 0\nnode r ribbon 0 0\nnode l layer 0 0\nwire pen.o -> x.a\nwire x.o -> r.a\nwire r.o -> l.a\nwire l.o -> out.1\n" + sets + more, k).op("x").paths;
+    }
+
+    /** a round stroke, its points about 5 px apart, with a hand that shakes by so much */
+    static AlcGraphParts.Ink round(int n, float shake) {
+        AlcGraphParts.Ink k = level(n, 400);
+        java.util.Random r = new java.util.Random(3);
+        for (int i = 0; i < n; i++) {
+            double a = 5.0 * i / 120;
+            k.xs[i] = 300 + (float) (120 * Math.cos(a) + shake * (r.nextFloat() * 2 - 1));
+            k.ys[i] = 200 + (float) (120 * Math.sin(a) + shake * (r.nextFloat() * 2 - 1));
+        }
+        return k;
+    }
+
+    static void overshoot() {
+        String s = "set x.throw = 60\n";
+        AlcGraphParts.Path[] p = thrownLines(s + "set x.copies = 0\n", "", level(90, 400));
+        need(p.length == 1, "no copies: just the line");
+        p = thrownLines(s + "set x.copies = 8\n", "", level(90, 400));
+        boolean on = p.length == 9, same = p.length == 9;
+        for (int i = 0; on && i < 90; i++) {
+            same &= p[0].xs[i] == 50 + 400 * i / 89f && p[0].ys[i] == 200;
+            on &= near(p[8].ys[i], 200, 0.01) && near(p[8].xs[i] - p[0].xs[i], 30, 0.5) && near(p[4].xs[i] - p[0].xs[i], 15, 0.5);
+        }
+        need(same, "eight copies are nine lines, the one you drew first: " + p.length);
+        need(on, "at one speed a straight line is only pushed on, each copy further");
+        p = thrownLines(s + "set x.copies = 1\nset x.sideways = 100\n", "", level(90, 400));
+        need(near(p[1].ys[45], 230, 0.5) && near(p[1].xs[45], p[0].xs[45], 0.5), "Sideways 100 throws it square off the line");
+        AlcGraphParts.Ink k = level(90, 400);
+        for (int i = 0; i < 90; i++) {
+            k.sp[i] = i < 45 ? 0.1f : 0.9f;
+        }
+        p = thrownLines(s + "set x.copies = 1\nset x.sideways = 100\n", "", k);
+        need(p[1].ys[80] - 200 > 5 * (p[1].ys[10] - 200), "the fast half is thrown further: " + (p[1].ys[10] - 200) + " and " + (p[1].ys[80] - 200));
+        AlcGraphParts.Path a = thrownLines(s + "set x.copies = 1\n", "", round(120, 0))[1], b = thrownLines(s + "set x.copies = 1\n", "", round(120, 0.4f))[1];
+        double worst = 0;
+        for (int i = 0; i < 120; i++) {
+            worst = Math.max(worst, Math.hypot(a.xs[i] - b.xs[i], a.ys[i] - b.ys[i]));
+        }
+        need(worst < 3, "a shaky hand doesn't show in what is thrown: " + worst + " px");
+        // as a real pen reports it: close together, on whole pixels, not evenly, the speed jumping about
+        AlcGraphParts.Ink k0 = level(320, 400), k1 = level(320, 400);
+        java.util.Random rnd = new java.util.Random(4);
+        double turn = 0;
+        for (int i = 0; i < 320; i++) {
+            turn += (0.3 + 1.4 * rnd.nextDouble()) * 2 / 150;
+            k0.xs[i] = 300 + (float) (150 * Math.cos(turn));
+            k0.ys[i] = 200 + (float) (150 * Math.sin(turn));
+            k1.xs[i] = Math.round(k0.xs[i]);
+            k1.ys[i] = Math.round(k0.ys[i]);
+            k1.sp[i] = 0.5f + 0.2f * (rnd.nextFloat() - 0.5f);
+        }
+        a = thrownLines("set x.throw = 190\nset x.copies = 1\n", "", k0)[1];
+        b = thrownLines("set x.throw = 190\nset x.copies = 1\n", "", k1)[1];
+        worst = 0;
+        for (int i = 6; i < 314; i++) {   // ragged: how far a throw sticks out from its neighbours' (it may drift with the speed)
+            double ex = 0, ey = 0;
+            for (int j = i - 6; j <= i + 6; j++) {
+                ex += (b.xs[j] - k1.xs[j] - a.xs[j] + k0.xs[j]) / 13;
+                ey += (b.ys[j] - k1.ys[j] - a.ys[j] + k0.ys[j]) / 13;
+            }
+            worst = Math.max(worst, Math.hypot(b.xs[i] - k1.xs[i] - a.xs[i] + k0.xs[i] - ex, b.ys[i] - k1.ys[i] - a.ys[i] + k0.ys[i] - ey));
+        }
+        need(worst < 1.5, "nor do whole pixels and a jumping speed, thrown 95 px: ragged by " + worst + " px");
+        AlcGraphRun r = run("node m rows 0 0\nset m.copies = 24\nset m.rowstep = 5\nnode m2 rows 0 0\nset m2.copies = 7\nset m2.rowstep = 9\nnode x overshoot 0 0\nset x.copies = 24\nnode r ribbon 0 0\nnode l layer 0 0\n"
+                + "wire pen.o -> m.a\nwire m.o -> m2.a\nwire m2.o -> x.a\nwire x.o -> r.a\nwire r.o -> l.a\nwire l.o -> out.1\n", level(200, 400));
+        p = r.op("x").paths;
+        int in = r.op("m2").paths.length;
+        long points = 0;
+        for (AlcGraphParts.Path q : p) {
+            points += q.n;
+        }
+        need(p.length <= AlcGraphRun.MAX_PATHS && points <= AlcGraphRun.MAX_POINTS * r.longest && p.length % in == 0 && p.length > in && r.op("x").trimmed > 0,
+                in + " lines in: every one gets the same, within the limits: " + p.length + ", " + points + " points");
+        for (int n = 1; n < 3; n++) {
+            p = thrownLines(s, "", level(n, 0));
+            need(p.length > 0 && !Float.isNaN(p[p.length - 1].xs[0]), "a tap (" + n + ")");
+        }
+    }
+
+    // ---------------------------------------------------------------- weave
+
+    static AlcGraphRun weave(String sets, String more, AlcGraphParts.Ink k) {
+        return marks("weave", "set x.width = 1\n" + sets, more, k);
+    }
+
+    /** the two ends of thread i, from its box's middle line: {x0, y0, x1, y1} */
+    static float[] ends(AlcGraphRun r, int i) {
+        return ((AlcGraphPlay.Threads) r.op("x").marks).ends(i);
+    }
+
+    static boolean shows(String join, String key) {
+        AlcGraph g = AlcGraph.read("nodebrush = 1\nnode out brush 0 0\nnode pen pen 0 0\nnode x weave 0 0\nset x.join = " + join + "\n");
+        return AlcNodes.shown(g, g.node("x"), AlcNodes.get("weave").setting(key));
+    }
+
+    static void weave() {
+        need(shows("near", "reach") && !shows("times", "reach") && shows("times", "times") && !shows("in step", "times") && shows("in step", "spacing"), "Weave shows only what its Join uses");
+        String two = "node m rows 0 0\nset m.copies = 1\nset m.rowstep = 100\nset m.rowangle = 90\nset m.rowscale = 0\nwire pen.o -> m.a\nwire m.o -> x.a\n";
+        AlcGraphRun r = weave("set x.spacing = 10\n", two, level(90, 400));
+        boolean ok = r.op("x").marks.count() == 41;
+        for (int i = 0; ok && i < 41; i++) {
+            float[] e = ends(r, i);
+            ok &= near(e[0], 50 + i * 10, 0.5) && near(e[2], e[0], 0.5) && near(Math.abs(e[3] - e[1]), 100, 0.5);
+        }
+        need(ok, "in step: two lines 100 px apart are joined by upright threads: " + r.op("x").marks.count());
+        Rectangle2D b = box(r, 5);
+        need(near(b.getWidth(), 1, 0.1) && near(b.getHeight(), 100, 0.5), "...as thin as Width " + b);
+        r = weave("set x.spacing = 10\nset x.bow = 50\n", two, level(90, 400));
+        need(near(box(r, 5).getWidth(), 26, 3), "Bow bends them: " + box(r, 5).getWidth());
+        r = weave("set x.spacing = 10\n", "node m rows 0 0\nset m.copies = 1\nset m.rowstep = 60\nset m.rowangle = 90\nwire pen.o -> m.a\nwire m.o -> x.b\n", level(90, 400));
+        need(r.op("x").marks.count() == 41 && r.op("x").failed == null, "With sews to another path: " + r.op("x").marks.count());
+
+        AlcGraphParts.Ink k = level(181, 400);
+        for (int i = 0; i <= 180; i++) {
+            k.xs[i] = 300 + 100 * (float) Math.cos(i * Math.PI / 90);
+            k.ys[i] = 200 + 100 * (float) Math.sin(i * Math.PI / 90);
+        }
+        r = weave("set x.join = times\nset x.times = 2\nset x.spacing = 6.283\n", "", k);
+        double worst = 0;
+        for (int i = 0; i < r.op("x").marks.count(); i++) {
+            float[] e = ends(r, i);
+            double a0 = Math.atan2(e[1] - 200, e[0] - 300), a1 = Math.atan2(e[3] - 200, e[2] - 300);
+            worst = Math.max(worst, Math.abs(Math.IEEEremainder(a1 - 2 * a0, 2 * Math.PI)));
+        }
+        need(r.op("x").marks.count() > 95 && worst < 0.05, "times 2: each place on a circle goes to the one twice as far round (" + worst + ")");
+
+        k = round(150, 0);   // more than once round
+        r = weave("set x.join = near\nset x.reach = 48\nset x.spacing = 8\n", "", k);
+        int c = r.op("x").marks.count();
+        ok = c > 20;
+        for (int i = 0; i < c; i++) {
+            float[] e = ends(r, i);
+            double d = Math.hypot(e[2] - e[0], e[3] - e[1]);
+            ok &= d <= 48.01 && d > 8.5;
+        }
+        need(ok, "near: no thread longer than Reach, and none to the place next door: " + c);
+        AlcGraphRun r2 = weave("set x.join = near\nset x.reach = 48\nset x.spacing = 8\n", "", round(150, 0));
+        need(GraphRunCheck.print(r.shown()).equals(GraphRunCheck.print(r2.shown())), "the same stroke is sewn the same way");
+        AlcGraphParts.Ink half = round(150, 0);
+        half.n = 100;
+        r2 = weave("set x.join = near\nset x.reach = 48\nset x.spacing = 8\n", "", half);
+        java.util.Set<String> all = new java.util.HashSet<String>();
+        for (int i = 0; i < c; i++) {
+            all.add(Math.round(ends(r, i)[0]) + "," + Math.round(ends(r, i)[1]) + "," + Math.round(ends(r, i)[2]) + "," + Math.round(ends(r, i)[3]));
+        }
+        int kept = 0, was = r2.op("x").marks.count();
+        for (int i = 0; i < was; i++) {
+            float[] e = ends(r2, i);
+            kept += all.contains(Math.round(e[0]) + "," + Math.round(e[1]) + "," + Math.round(e[2]) + "," + Math.round(e[3])) ? 1 : 0;
+        }
+        need(was > 10 && kept >= was - 6, "threads stay as you go on drawing: " + kept + " of " + was);
+
+        k = level(8000, 400);
+        java.util.Random rnd = new java.util.Random(5);
+        double at = 0;
+        for (int i = 1; i < 8000; i++) {   // 40,000 px of scribble in 600 x 400
+            at += (rnd.nextDouble() - 0.5) * 0.9;
+            k.xs[i] = Math.max(20, Math.min(620, k.xs[i - 1] + 5 * (float) Math.cos(at)));
+            k.ys[i] = Math.max(20, Math.min(420, k.ys[i - 1] + 5 * (float) Math.sin(at)));
+        }
+        long best = Long.MAX_VALUE;
+        for (int i = 0; i < 6; i++) {
+            r = weave("set x.join = near\n", "", k);
+            best = Math.min(best, r.op("x").ns);
+        }
+        c = r.op("x").marks.count();
+        need(c <= AlcGraphPlay.MAX_THREADS * r.longest && c > 0.7 * AlcGraphPlay.MAX_THREADS * r.longest && r.op("x").trimmed > 0, "a huge scribble stays within the limit: " + c);
+        need(best < 30e6, "...and is sewn in " + best / 1000000.0 + " ms");
+        int early = 0;
+        for (int i = 0; i < c; i++) {
+            AlcGraphParts.At p = new AlcGraphParts.At();
+            r.op("x").marks.at(i, p);
+            early += p.u < 0.5 ? 1 : 0;
+        }
+        need(early > 0.3 * c && early < 0.7 * c, "...evenly, not only where it started: " + early + " in the first half");
+        for (String join : new String[]{"in step", "times", "near"}) {
+            r = weave("set x.join = " + join + "\n", "", level(90, 400));
+            need(r.op("x").marks.count() > 5 && r.shown().size() == 1 && r.shown().get(0).path.getBounds2D().getWidth() > 100, "one line alone, " + join + ": sewn to itself " + r.op("x").marks.count());
+            for (int n = 1; n < 3; n++) {
+                r = weave("set x.join = " + join + "\n", "", level(n, 0));
+                for (AlcGraphRun.Piece q : r.shown()) {
+                    need(!Double.isNaN(q.path.getBounds2D().getX()), "a tap, " + join);
+                }
+            }
+        }
+        r = weave("set x.join = in step\n", "node o overshoot 0 0\nset o.copies = 6\nset o.sideways = 60\nwire pen.o -> o.a\nwire o.o -> x.a\n", round(120, 0));
+        float[] e = ends(r, 40);
+        need(r.op("x").marks.count() > 6 * 40 && Math.hypot(e[2] - e[0], e[3] - e[1]) < 15, "Overshoot's copies are sewn each to the next: " + r.op("x").marks.count());
+        r = weave("node f feedback 0 0\nset f.echoes = 5\nset x.join = times\n", "wire x.o -> f.a\nwire f.o -> l.a\n", round(120, 0));
+        need(r.op("f").failed == null && r.shown().size() == 6, "Weave into Feedback: " + r.shown().size() + " shapes");
+    }
+
     public static void main(String[] args) {
+        overshoot();
+        weave();
         feedback();
         scatterThrow();
         rays();

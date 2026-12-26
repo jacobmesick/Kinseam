@@ -132,20 +132,22 @@ Run a check with `bash $S/bt.sh <Check>`. Each check class prints `ok`/`FAIL` li
 - [ ] Run: fails. Build: each point has a rank from its hash and is kept while rank < limit / wanted, so thinning never moves one. It is woken as Dwell is while the pen rests. Run: passes. Commit.
 
 ### Task 5: Overshoot
-- [ ] Test `overStill()`: an even-speed straight line with Sideways 0 is only shifted along itself; Copies 0 gives one line, Copies 8 gives nine, the drawn one first.
-- [ ] Test `overFast()`: the fast half is thrown further than the slow half.
-- [ ] Test `overWobble()`: with 0.4 px of noise added, no thrown point is over 3 px from the clean stroke's.
-- [ ] Test `overMany()`: 200 lines in with Copies 24 stays within MAX_PATHS and MAX_POINTS.
-- [ ] Run: fails. Build on `Many`. Run: passes. Commit.
+- [x] Test `overStill()`: an even-speed straight line with Sideways 0 is only shifted along itself; Copies 0 gives one line, Copies 8 gives nine, the drawn one first.
+- [x] Test `overFast()`: the fast half is thrown further than the slow half.
+- [x] Test `overWobble()`: with 0.4 px of noise added, no thrown point is over 3 px from the clean stroke's.
+- [x] Test: points close together on whole pixels, with a jumping speed, add under 1.5 px of raggedness at a 95 px throw. (8 points weren't enough: it smooths over 22 px either side.)
+- [x] Test `overMany()`: 200 lines in with Copies 24 stays within MAX_PATHS and MAX_POINTS.
+- [x] Run: fails. Build on `Many`. Run: passes. Commit.
 
 ### Task 6: Weave
 **Interfaces:** Consumes Overshoot's order of lines (Task 5). Socket "b" (With) may be empty.
-- [ ] Test `weaveStep()`: two level lines 100 apart, Spacing 10: upright threads 100 long.
-- [ ] Test `weaveTimes()`: on a circle, Times 2, thread n runs from place n to 2n (mod count).
-- [ ] Test `weaveNear()`: every thread is no longer than Reach and none joins next-door places; the same input gives the same threads.
-- [ ] Test `weaveLimit()`: a 40,000 px scribble in Near finishes within 30 ms, with at most 1500 x longest threads.
-- [ ] Test `weaveAlone()`: nothing in With works, and so does With plugged in and then deleted.
-- [ ] Run: fails. Build: Near uses a grid of Reach-sized squares, not every pair. Run: passes. Commit.
+- [x] Test `weaveStep()`: two level lines 100 apart, Spacing 10: upright threads 100 long.
+- [x] Test `weaveTimes()`: on a circle, Times 2, thread n runs from place n to 2n (mod count).
+- [x] Test `shows()`: only the settings its Join uses are shown (Reach is also a Layer's).
+- [x] Test `weaveNear()`: every thread is no longer than Reach and none joins next-door places; the same input gives the same threads.
+- [x] Test `weaveLimit()`: a 40,000 px scribble in Near finishes within 30 ms, with at most 1500 x longest threads.
+- [x] Test `weaveAlone()`: nothing in With works, and so does With plugged in and then deleted.
+- [x] Run: fails. Build: Near uses a grid of Reach-sized squares, not every pair. Run: passes. Commit.
 
 ### Task 7: Orbit and Drips
 - [ ] Test `orbit()`: every point is within Radius x (1 + Second arm) of the line; Radius 0 returns the line; a long line stays within MAX_POINTS.

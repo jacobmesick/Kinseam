@@ -23,6 +23,8 @@ import org.alchemy.core.AlcGraphParts.Points;
 /** Kinseam: the Happy Accidents nodes: marks and lines that make something new of how you drew */
 final class AlcGraphPlay {
 
+    static final int MAX_THREADS = 1500;
+
     private AlcGraphPlay() {
     }
 
@@ -32,51 +34,72 @@ final class AlcGraphPlay {
     }
 
     /** Places along lines, spacing px apart. More than max would fit: they open up evenly, so the end isn't left bare */
-    static Points steps(AlcGraphNodes.Op op, Path[] from, AlcGraphNodes.Val spacing, int max) {
-        float open = 1;
-        for (int go = 0;; go++) {
-            AlcGraphNodes.Gather g = new AlcGraphNodes.Gather();
-            long all = 0;
-            for (Path a : from) {
-                all += walk(op, a, spacing, open, max, g);
-            }
-            if (all <= max || go == 4) {
-                Points p = g.done();
-                p.rows = true;
-                return p;
-            }
-            op.trimmed = max;
-            open *= Math.max(1.001f, (float) all / max);
-        }
-    }
+    static final class Steps {
 
-    /** one line's places; how many there are, kept or not */
-    private static int walk(AlcGraphNodes.Op op, Path a, AlcGraphNodes.Val spacing, float open, int max, AlcGraphNodes.Gather g) {
-        if (a.n < 1) {
-            return 0;
-        }
-        At p = new At();
-        int i = 0, k = 0;
-        for (float s = 0; s <= a.len + 0.001f; k++) {
-            float f = a.len > 0 ? Math.min(1, s / a.len) : 0;
-            while (i < a.n - 2 && a.u[i + 1] <= f) {
-                i++;
+        final Points points;
+        /** which line each is on, and between which of its points (2.5: half way from 2 to 3) */
+        int[] line = new int[64];
+        float[] index = new float[64];
+        private final AlcGraphNodes.Op op;
+        private final AlcGraphNodes.Val spacing;
+        private final int max;
+        private AlcGraphNodes.Gather g;
+
+        Steps(AlcGraphNodes.Op op, Path[] from, AlcGraphNodes.Val spacing, int max) {
+            this.op = op;
+            this.spacing = spacing;
+            this.max = max;
+            float open = 1;
+            for (int go = 0;; go++) {
+                g = new AlcGraphNodes.Gather();
+                long all = 0;
+                for (int l = 0; l < from.length; l++) {
+                    all += walk(from[l], l, open);
+                }
+                if (all <= max || go == 4) {
+                    break;
+                }
+                op.trimmed = max;
+                open *= Math.max(1.001f, (float) all / max);
             }
-            int j = Math.min(i + 1, a.n - 1);
-            float d = a.u[j] - a.u[i], t = a.len > 0 && d > 0 ? Math.max(0, Math.min(1, (f - a.u[i]) / d)) : 0;
-            p.x = a.xs[i] + (a.xs[j] - a.xs[i]) * t;
-            p.y = a.ys[i] + (a.ys[j] - a.ys[i]) * t;
-            p.angle = (float) Math.atan2(a.ys[j] - a.ys[i], a.xs[j] - a.xs[i]);
-            p.u = a.len > 0 ? f : 0.5f;
-            p.ink = a.ink[t < 0.5f ? i : j];
-            p.k = p.m = k;
-            p.id = AlcGraphParts.mix(a.id + op.salt, k);
-            if (g.n < max) {
-                g.add(p, a.thin == null ? 1 : a.thin[i] + (a.thin[j] - a.thin[i]) * t);
-            }
-            s += Math.max(0.5f, spacing.at(p)) * open;
+            points = g.done();
+            points.rows = true;
         }
-        return k;
+
+        /** one line's places; how many there are, kept or not */
+        private int walk(Path a, int l, float open) {
+            if (a.n < 1) {
+                return 0;
+            }
+            At p = new At();
+            int i = 0, k = 0;
+            for (float s = 0; s <= a.len + 0.001f; k++) {
+                float f = a.len > 0 ? Math.min(1, s / a.len) : 0;
+                while (i < a.n - 2 && a.u[i + 1] <= f) {
+                    i++;
+                }
+                int j = Math.min(i + 1, a.n - 1);
+                float d = a.u[j] - a.u[i], t = a.len > 0 && d > 0 ? Math.max(0, Math.min(1, (f - a.u[i]) / d)) : 0;
+                p.x = a.xs[i] + (a.xs[j] - a.xs[i]) * t;
+                p.y = a.ys[i] + (a.ys[j] - a.ys[i]) * t;
+                p.angle = (float) Math.atan2(a.ys[j] - a.ys[i], a.xs[j] - a.xs[i]);
+                p.u = a.len > 0 ? f : 0.5f;
+                p.ink = a.ink[t < 0.5f ? i : j];
+                p.k = p.m = k;
+                p.id = AlcGraphParts.mix(a.id + op.salt, k);
+                if (g.n < max) {
+                    if (g.n == line.length) {
+                        line = Arrays.copyOf(line, g.n * 2);
+                        index = Arrays.copyOf(index, g.n * 2);
+                    }
+                    line[g.n] = l;
+                    index[g.n] = i + t;
+                    g.add(p, a.thin == null ? 1 : a.thin[i] + (a.thin[j] - a.thin[i]) * t);
+                }
+                s += Math.max(0.5f, spacing.at(p)) * open;
+            }
+            return k;
+        }
     }
 
     // ---------------------------------------------------------------- rays
@@ -86,7 +109,7 @@ final class AlcGraphPlay {
 
         @Override
         void make() {
-            Points at = steps(this, flowed(), set("spacing"), (int) (AlcGraphRun.MAX_MARKS * run.longest));
+            Points at = new Steps(this, flowed(), set("spacing"), (int) (AlcGraphRun.MAX_MARKS * run.longest)).points;
             float[] dx = new float[at.n], dy = new float[at.n], half = new float[at.n];
             At p = new At();
             for (int i = 0; i < at.n; i++) {
@@ -144,6 +167,337 @@ final class AlcGraphPlay {
             out.lineTo(x + dx[i] + a, y + dy[i] + b);
             out.lineTo(x + dx[i] - a, y + dy[i] - b);
             out.lineTo(x - dx[i] - a, y - dy[i] - b);
+            out.closePath();
+            return 5;
+        }
+    }
+
+    // ---------------------------------------------------------------- overshoot
+
+    /** Copies of a line flung on the way it was going, further where it was drawn faster */
+    static final class Overshoot extends AlcGraphNodes.Many {
+
+        /** how much of the line either side decides the way and the speed: fewer, and every shake of the hand is thrown too */
+        private static final int EASE = 4;
+        private static final float EASE_PX = 22;
+
+        @Override
+        void fill(Path[] from) {
+            long points = 0;
+            for (Path a : from) {
+                points += a.n;
+            }
+            if (points < 1) {
+                return;
+            }
+            int want = Math.round(set("copies").at(run.mid));
+            // every line gets as many: no line is left without
+            int c = (int) Math.max(0, Math.min(want, Math.min(AlcGraphRun.MAX_PATHS / from.length, AlcGraphRun.MAX_POINTS * run.longest / points) - 1));
+            for (Path a : from) {
+                if (!add(a)) {
+                    return;
+                }
+                if (a.n < 1 || c < 1) {
+                    continue;
+                }
+                float[] dx = new float[a.n], dy = new float[a.n];
+                fling(a, dx, dy);
+                for (int k = 1; k <= c; k++) {
+                    float f = k / (float) c;
+                    float[] x = new float[a.n], y = new float[a.n];
+                    for (int i = 0; i < a.n; i++) {
+                        x[i] = a.xs[i] + dx[i] * f;
+                        y[i] = a.ys[i] + dy[i] * f;
+                    }
+                    if (!add(new Path(a.n, x, y, a.thin, a.ink, AlcGraphParts.mix(a.id + salt, k)))) {
+                        return;
+                    }
+                }
+            }
+            if (c < want) {
+                trimmed = c + 1;
+            }
+        }
+
+        /** how far each point of a line flies */
+        private void fling(Path a, float[] dx, float[] dy) {
+            int[] lo = new int[a.n], hi = new int[a.n];
+            float ease = EASE_PX * run.ink.scale;
+            for (int i = 0, l = 0, h = 0; i < a.n; i++) {
+                while (l < i - EASE && (a.u[i] - a.u[l + 1]) * a.len >= ease) {
+                    l++;
+                }
+                while (h < a.n - 1 && (h < i + EASE || (a.u[h] - a.u[i]) * a.len < ease)) {
+                    h++;
+                }
+                lo[i] = l;
+                hi[i] = h;
+            }
+            float[] sp = run.ink.sp;
+            float[] x = new float[a.n], y = new float[a.n], v = new float[a.n];
+            for (int i = 0; i < a.n; i++) {
+                v[i] = sp == null ? 0 : sp[a.ink[i]];
+            }
+            v = eased(v, lo, hi);
+            for (int i = 0; i < a.n; i++) {
+                float along = Math.max(1e-3f, (a.u[hi[i]] - a.u[lo[i]]) * a.len);
+                x[i] = (a.xs[hi[i]] - a.xs[lo[i]]) / along * v[i];   // (round a sharp corner it is shorter: no spikes)
+                y[i] = (a.ys[hi[i]] - a.ys[lo[i]]) / along * v[i];
+            }
+            x = eased(x, lo, hi);
+            y = eased(y, lo, hi);
+            At p = new At();
+            for (int i = 0; i < a.n; i++) {
+                a.at(i, p);
+                float t = set("throw").at(p);
+                double side = Math.PI / 2 * set("sideways").at(p) / 100;
+                float cos = (float) Math.cos(side) * t, sin = (float) Math.sin(side) * t;
+                dx[i] = x[i] * cos - y[i] * sin;
+                dy[i] = x[i] * sin + y[i] * cos;
+            }
+        }
+
+        /** each value, the average of the ones from lo to hi */
+        private static float[] eased(float[] v, int[] lo, int[] hi) {
+            double[] sum = new double[v.length + 1];
+            for (int i = 0; i < v.length; i++) {
+                sum[i + 1] = sum[i] + v[i];
+            }
+            float[] e = new float[v.length];
+            for (int i = 0; i < v.length; i++) {
+                e[i] = (float) ((sum[hi[i] + 1] - sum[lo[i]]) / (hi[i] + 1 - lo[i]));
+            }
+            return e;
+        }
+    }
+
+    // ---------------------------------------------------------------- weave
+
+    /** Threads between places on lines */
+    static final class Weave extends AlcGraphNodes.Op {
+
+        /** the threads: where each starts (Points) and ends */
+        private AlcGraphNodes.Gather start;
+        private float[] tx, ty;
+
+        @Override
+        void make() {
+            Path[] a = flowed(), b = in.get("b") == null ? AlcGraphParts.NO_PATHS : others(a, flowed("b"));
+            String join = set("join").choice(run.mid);
+            int max = (int) (MAX_THREADS * run.longest);
+            start = new AlcGraphNodes.Gather();
+            tx = new float[256];
+            ty = new float[256];
+            if (a.length == 0) {
+                marks = null;
+                return;
+            }
+            boolean self = b.length == 0, next = self && a.length > 1;
+            if ("near".equals(join)) {
+                near(a, b, max);
+            } else {
+                Path[] from = next ? Arrays.copyOf(a, a.length - 1) : a;
+                boolean times = "times".equals(join);
+                float[] q = new float[2];
+                At p = new At();
+                Steps at = new Steps(this, from, set("spacing"), max);
+                for (int i = 0; i < at.points.n; i++) {
+                    Path f = from[at.line[i]], to = next ? a[at.line[i] + 1] : self ? f : b[at.line[i] % b.length];
+                    at.points.at(i, p);
+                    if (times) {
+                        float u = p.u * set("times").at(p);
+                        on(to, (u - (float) Math.floor(u)) * (to.n - 1), true, q);
+                    } else if (to != f) {   // copies of one line: point to point, however they were bent
+                        on(to, to.n == f.n ? at.index[i] : p.u * (to.n - 1), to.n != f.n, q);
+                    } else if (p.u <= 0.5f) {
+                        on(to, (p.u + 0.5f) * (to.n - 1), true, q);   // alone: half the line further on
+                    } else {
+                        continue;
+                    }
+                    thread(p, at.points.thin(i), q[0], q[1]);
+                }
+            }
+            finish();
+        }
+
+        /** the lines in b that aren't in a already: Rows and Mirror copies hand on the line itself too */
+        private static Path[] others(Path[] a, Path[] b) {
+            List<Path> l = new ArrayList<Path>();
+            for (Path q : b) {
+                boolean there = false;
+                for (int i = 0; i < a.length && !there; i++) {
+                    there = a[i].n == q.n && Arrays.equals(a[i].xs, q.xs) && Arrays.equals(a[i].ys, q.ys);
+                }
+                if (!there) {
+                    l.add(q);
+                }
+            }
+            return l.toArray(new Path[0]);
+        }
+
+        /** a place on a line: point f, or (byLength) that part of its length, f of n - 1 */
+        private static void on(Path a, float f, boolean byLength, float[] q) {
+            int i;
+            float t;
+            if (byLength) {
+                float u = a.n < 2 ? 0 : f / (a.n - 1);
+                int k = Arrays.binarySearch(a.u, 0, a.n, u);
+                i = Math.max(0, Math.min(a.n - 2, k < 0 ? -k - 2 : k));
+                float d = a.n < 2 ? 0 : a.u[i + 1] - a.u[i];
+                t = d > 0 ? Math.max(0, Math.min(1, (u - a.u[i]) / d)) : 0;
+            } else {
+                i = Math.max(0, Math.min(a.n - 2, (int) f));
+                t = f - i;
+            }
+            int j = Math.min(i + 1, a.n - 1);
+            q[0] = a.xs[i] + (a.xs[j] - a.xs[i]) * t;
+            q[1] = a.ys[i] + (a.ys[j] - a.ys[i]) * t;
+        }
+
+        private void thread(At p, float thin, float x, float y) {
+            if (start.n == tx.length) {
+                tx = Arrays.copyOf(tx, tx.length * 2);
+                ty = Arrays.copyOf(ty, ty.length * 2);
+            }
+            tx[start.n] = x;
+            ty[start.n] = y;
+            start.add(p, thin);
+        }
+
+        /** places within reach of each other: fewer the further apart they are, and never the ones next door */
+        private void near(Path[] a, Path[] b, int max) {
+            AlcGraphNodes.Val reach = set("reach");
+            Path[] all = Arrays.copyOf(a, a.length + b.length);
+            System.arraycopy(b, 0, all, a.length, b.length);
+            Steps at = new Steps(this, all, set("spacing"), PLACES * (int) run.longest);
+            Points p = at.points;
+            float[] far = new float[p.n];
+            At q = new At();
+            float most = 1;
+            for (int i = 0; i < p.n; i++) {
+                p.at(i, q);
+                most = Math.max(most, far[i] = reach.at(q));
+            }
+            // a grid of squares as big as the longest thread: only neighbours are looked at
+            java.util.HashMap<Long, int[]> grid = new java.util.HashMap<Long, int[]>();
+            int[] next = new int[p.n];
+            int[] one = new int[p.n], two = new int[p.n];
+            float[] rank = new float[p.n];
+            int c = 0;
+            long seed = seed(0);
+            for (int i = 0; i < p.n; i++) {
+                int gx = (int) Math.floor(p.xs[i] / most), gy = (int) Math.floor(p.ys[i] / most);
+                int tried = 0;
+                for (int k = 0; k < 9; k++) {
+                    int[] head = grid.get(cell(gx + k % 3 - 1, gy + k / 3 - 1));
+                    for (int j = head == null ? -1 : head[0]; j >= 0 && tried < CROWD; j = next[j]) {
+                        if (b.length > 0 && at.line[i] < a.length == at.line[j] < a.length || at.line[i] == at.line[j] && i - j < 2) {
+                            continue;
+                        }
+                        float dx = p.xs[i] - p.xs[j], dy = p.ys[i] - p.ys[j], d = (float) Math.sqrt(dx * dx + dy * dy), r = Math.min(far[i], far[j]);
+                        tried++;
+                        if (d > r || d < 0.5f) {
+                            continue;
+                        }
+                        float luck = AlcGraphParts.chance(seed, AlcGraphParts.mix(p.id[j], p.id[i]));
+                        if (luck > 1.15f - d / r) {
+                            continue;
+                        }
+                        if (c == one.length) {
+                            one = Arrays.copyOf(one, c * 2);
+                            two = Arrays.copyOf(two, c * 2);
+                            rank = Arrays.copyOf(rank, c * 2);
+                        }
+                        one[c] = i;
+                        two[c] = j;
+                        rank[c++] = AlcGraphParts.chance(seed + 1, AlcGraphParts.mix(p.id[i], p.id[j]));
+                    }
+                }
+                long key = cell(gx, gy);
+                int[] head = grid.get(key);
+                next[i] = head == null ? -1 : head[0];
+                if (head == null) {
+                    grid.put(key, new int[]{i});
+                } else {
+                    head[0] = i;
+                }
+            }
+            float keep = c > max ? max / (float) c : 1;   // too many: by chance, so they thin out all over
+            trimmed = c > max ? max : trimmed;
+            for (int i = 0; i < c && start.n < max; i++) {
+                if (keep == 1 || rank[i] < keep) {
+                    p.at(one[i], q);
+                    thread(q, Math.min(p.thin(one[i]), p.thin(two[i])), p.xs[two[i]], p.ys[two[i]]);
+                }
+            }
+        }
+
+        /** places looked at for near, and how many neighbours each */
+        private static final int PLACES = 6000, CROWD = 120;
+
+        private static long cell(int x, int y) {
+            return (long) x << 32 | y & 0xffffffffL;
+        }
+
+        private void finish() {
+            Points p = start.done();
+            float[] half = new float[p.n], bow = new float[p.n];
+            At q = new At();
+            for (int i = 0; i < p.n; i++) {
+                p.at(i, q);
+                half[i] = set("width").at(q) / 2 * p.thin(i);
+                bow[i] = set("bow").at(q) / 100;
+            }
+            marks = new Threads(p, tx, ty, half, bow);
+        }
+    }
+
+    /** Thin threads, straight or bent */
+    static final class Threads extends Marks {
+
+        private final Points from;
+        private final float[] tx, ty, half, bow;
+
+        Threads(Points from, float[] tx, float[] ty, float[] half, float[] bow) {
+            this.from = from;
+            this.tx = tx;
+            this.ty = ty;
+            this.half = half;
+            this.bow = bow;
+        }
+
+        float[] ends(int i) {
+            return new float[]{from.xs[i], from.ys[i], tx[i], ty[i]};
+        }
+
+        @Override
+        int count() {
+            return from.n;
+        }
+
+        @Override
+        void at(int i, At p) {
+            from.at(i, p);
+        }
+
+        @Override
+        int draw(int i, GeneralPath out) {
+            float x = from.xs[i], y = from.ys[i], dx = tx[i] - x, dy = ty[i] - y, l = (float) Math.hypot(dx, dy);
+            if (l < 0.05f || half[i] <= 0) {
+                return 0;
+            }
+            float a = -dy / l * half[i], b = dx / l * half[i];
+            out.moveTo(x + a, y + b);
+            if (bow[i] == 0) {
+                out.lineTo(tx[i] + a, ty[i] + b);
+                out.lineTo(tx[i] - a, ty[i] - b);
+                out.lineTo(x - a, y - b);
+            } else {
+                float mx = x + dx / 2 - dy * bow[i], my = y + dy / 2 + dx * bow[i];
+                out.quadTo(mx + a, my + b, tx[i] + a, ty[i] + b);
+                out.lineTo(tx[i] - a, ty[i] - b);
+                out.quadTo(mx - a, my - b, x - a, y - b);
+            }
             out.closePath();
             return 5;
         }
