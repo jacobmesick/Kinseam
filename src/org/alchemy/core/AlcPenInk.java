@@ -38,7 +38,7 @@ final class AlcPenInk {
         void inkPen(float x, float y, float pressure, float tiltX, float tiltY, boolean eraser);
     }
 
-    private static final int UPDATE = 0x0245, DOWN = 0x0246, UP = 0x0247, NCDESTROY = 0x0082;
+    private static final int UPDATE = 0x0245, DOWN = 0x0246, UP = 0x0247, NCDESTROY = 0x0082, MOUSE_DOWN = 0x0201, RIGHT_DOWN = 0x0204;
     private static final int PEN = 3, IN_CONTACT = 4;
     /** no waiting to see if a touch is a right-click, no rings around the pen, no flicks: a stroke starts at once */
     private static final int AT_ONCE = 0x1 | 0x8 | 0x10 | 0x10000;
@@ -144,7 +144,17 @@ final class AlcPenInk {
     /** On the window's own thread, for every message: it must be quick, and never throw */
     private long message(long hwnd, int msg, long w, long l) {
         Long next = old.get(hwnd);
+        if (msg == MOUSE_DOWN || msg == RIGHT_DOWN) {
+            AlcInputLog.winMouseDown++;
+        }
         if (msg == UPDATE || msg == DOWN || msg == UP) {
+            if (msg == DOWN) {
+                AlcInputLog.winPenDown++;
+            } else if (msg == UP) {
+                AlcInputLog.winPenUp++;
+            } else {
+                AlcInputLog.winPenMoves++;
+            }
             try {
                 read(hwnd, (int) (w & 0xffff));
             } catch (Throwable e) {

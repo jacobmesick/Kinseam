@@ -117,6 +117,11 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
     private boolean penDown = false;
 
     /** Kinseam: is the pen (or a replayed stroke) down right now */
+    /** does a press reach the brush? (not while a bar that comes and goes is open) */
+    boolean takesPresses() {
+        return events;
+    }
+
     boolean isPenDownNow() {
         return penDown;
     }
@@ -308,6 +313,9 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
     @Override
     public void paintComponent(Graphics g) {
         long p0 = System.nanoTime();
+        if (!outputPass) {
+            shownAt = p0;
+        }
         try {
             paintCanvas(g);
         } finally {
@@ -515,9 +523,34 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
                     AlcCost.learn(took / 1e6f, movingUnits());
                 }
             }
-            this.repaint();
+            if (fullRedraw || !penDown) {
+                this.repaint();
+            } else {
+                showStroke();
+            }
             // Something has happened on the canvas and the user is still active
             canvasChanged = true;
+        }
+    }
+
+    /** Kinseam: when the canvas was last put on the screen (or asked to be), ns */
+    private long shownAt;
+    /** the stroke being drawn moved on, and the screen hasn't shown it yet: the next frame does */
+    private boolean strokeOwed;
+
+    /**
+     * Show the stroke being drawn. A pen reports 200 to 300 times a second: painting the screen for each of them
+     * took all of the event thread's time for a wide stroke, and everything else (Clear too) had to wait behind it.
+     * So: at once if the last picture is a frame old, or else with the next frame.
+     */
+    private void showStroke() {
+        long now = System.nanoTime();
+        if (AlcFrameClock.DISABLED || AlcTime.isVirtual() || now - shownAt >= 1000000000L / Math.max(10, maxFps)) {
+            shownAt = now;
+            repaint();
+        } else {
+            strokeOwed = true;
+            AlcFrameClock.get().canvasNeedsFrame();
         }
     }
 
@@ -878,6 +911,7 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
             guideShapes.clear();
             return;
         }
+        AlcInputLog.cleared();
         AlcHistory.clearing(this);
         AlcSongs.get().cleared();
         AlcLayerLimit.get().cleared();
@@ -2271,6 +2305,10 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
 
     /** Draw the frame if one was asked for (called once per frame by the frame clock) */
     void frameTick() {
+        if (strokeOwed) {
+            strokeOwed = false;
+            repaint();   // (with the frame's own below, if there is one: Swing paints once for both)
+        }
         if (!frameDirty) {
             return;
         }
@@ -2984,6 +3022,7 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
             stopZoomMousing();
         }
 
+        AlcInputLog.pressed(events, "the toolbar or the colour bar is open");
         if (events) {          
             if(zoomMousing){             
                 zoomMousing = false;

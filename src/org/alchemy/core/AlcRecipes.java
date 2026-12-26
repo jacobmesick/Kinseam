@@ -431,7 +431,11 @@ public final class AlcRecipes {
         return s.length() == 0 ? "Untitled" : s;
     }
 
+    /** how often the Brushes folder was read (for the checks) */
+    static volatile int looks;
+
     private static List<File> files() {
+        looks++;
         File[] fs = folder().listFiles();
         List<File> out = new ArrayList<File>();
         if (fs != null) {

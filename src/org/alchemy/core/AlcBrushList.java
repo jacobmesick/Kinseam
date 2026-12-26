@@ -396,15 +396,15 @@ final class AlcBrushList extends JPanel implements AlcConstants {
         search.getDocument().addDocumentListener(new DocumentListener() {
 
             public void insertUpdate(DocumentEvent e) {
-                refresh();
+                pick();
             }
 
             public void removeUpdate(DocumentEvent e) {
-                refresh();
+                pick();
             }
 
             public void changedUpdate(DocumentEvent e) {
-                refresh();
+                pick();
             }
         });
         // Escape in the box: clear it and give the keys back to the canvas
@@ -505,7 +505,8 @@ final class AlcBrushList extends JPanel implements AlcConstants {
     static List<Brush> brushes() {
         List<Brush> out = new ArrayList<Brush>();
         List<String> userRecipes = AlcRecipes.userNames();
-        for (AlcBrushEntries.Entry e : AlcBrushEntries.list()) {
+        List<AlcBrushEntries.Entry> all = AlcBrushEntries.list();
+        for (AlcBrushEntries.Entry e : all) {
             String[] presets;
             if (AlcBrushEntries.LAB.equals(e.module.getName())) {
                 List<String> keep = new ArrayList<String>();
@@ -533,7 +534,7 @@ final class AlcBrushList extends JPanel implements AlcConstants {
         AlcBrushEntries.Entry lab = AlcBrushEntries.labEntry();
         if (lab != null) {
             for (String n : AlcRecipes.exampleNames()) {
-                if (AlcBrushEntries.find(n) != null) {
+                if (AlcBrushEntries.find(all, n) != null) {
                     continue;
                 }
                 List<String> keep = new ArrayList<String>();
@@ -567,9 +568,17 @@ final class AlcBrushList extends JPanel implements AlcConstants {
 
     /** read the list again (the brush in use, presets, the artist's brushes) */
     void refresh() {
+        known = brushes();
+        pick();
+    }
+
+    /** the brushes as last read: typing in the search box only picks among them, and reads no files */
+    private List<Brush> known = new ArrayList<Brush>();
+
+    private void pick() {
         AlcBrushEntries.Entry cur = AlcBrushEntries.current();
         String current = currentName(cur);
-        items = build(brushes(), search.getText(), chip, current, opened, cur != null && cur.isRecipe() ? AlcRecipes.variation() : "", shut);
+        items = build(known, search.getText(), chip, current, opened, cur != null && cur.isRecipe() ? AlcRecipes.variation() : "", shut);
         rows.revalidate();
         rows.repaint();
         askStills();
