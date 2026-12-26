@@ -208,6 +208,7 @@ public final class AlcCanvasStore {
     //////////////////////////////////////////////////////////////
     /** Save the canvas to a file */
     public static void save(File f) throws IOException {
+        AlcLabPace.full();
         writeFile(f, gzip(encode()));
     }
 

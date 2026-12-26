@@ -60,7 +60,16 @@ public class GraphStrokeCheck {
         void pen(int k, float pressure) {
             float t = k / 40f;
             AlcTime.setVirtual(now += 16);
+            unpaced();   // a busy machine must not decide which points are drawn as they come
             box.pen(k == 0 ? MouseEvent.MOUSE_PRESSED : MouseEvent.MOUSE_DRAGGED, 96 + 448 * t, 200 - 100 * (float) Math.sin(t * Math.PI * 2), pressure);
+        }
+
+        private void unpaced() {
+            try {
+                ListShapesCheck.unpaced(box.module);
+            } catch (Exception ex) {
+                throw new IllegalStateException(ex);
+            }
         }
 
         void lift() {
@@ -308,6 +317,66 @@ public class GraphStrokeCheck {
         b.close();
     }
 
+    static int points(AlcCanvas c) {
+        int n = 0;
+        for (AlcShape s : c.shapes) {
+            for (java.awt.geom.PathIterator it = s.getPath().getPathIterator(null); !it.isDone(); it.next()) {
+                n++;
+            }
+        }
+        return n;
+    }
+
+    /** frames come late: old strokes give up lines, and what is saved has all of them */
+    static void guard(AlcModule lab) throws Exception {
+        String text = "nodebrush = 1\nnode pen pen 0 0\nnode k src-level 0 0\nnode x rays 0 0\nset x.spacing = 4\nset x.length = 40\nnode l layer 0 0\nnode out brush 0 0\nwire pen.o -> x.a\nwire k.o -> x.length\nwire x.o -> l.a\nwire l.o -> out.1\n";
+        Bench b = new Bench(lab, "guard", text);
+        try {
+            b.music.set("Level", 0.8f);
+            for (int i = 0; i < 4; i++) {
+                b.stroke();
+            }
+            b.frames(3);
+            int whole = points(b.box.canvas);
+            field(b.box.module, "easeAlways").set(b.box.module, true);
+            AlcLabPace.Ease e = (AlcLabPace.Ease) field(b.box.module, "ease").get(b.box.module);
+            for (int i = 0; i < 40; i++) {
+                b.music.set("Level", 0.7f + 0.1f * (i % 2));
+                b.frame();   // 100 ms apart: far too late
+            }
+            int less = points(b.box.canvas);
+            need(whole > 1000 && less < whole * 0.6 && less > whole * 0.2, "late frames thin the old strokes out: " + whole + " points, then " + less);
+            need(e.part(3, 4) == 1, "...the newest keeps all of its lines");
+            b.box.enter();
+            try {
+                AlcLabPace.full();
+            } finally {
+                b.box.exit();
+            }
+            need(Math.abs(points(b.box.canvas) - whole) < whole * 0.02, "what is saved has all of it: " + points(b.box.canvas));
+            field(b.box.module, "easeAlways").set(b.box.module, false);
+            b.frames(12);
+            need(Math.abs(points(b.box.canvas) - whole) < whole * 0.02, "and with nothing late it is all there: " + points(b.box.canvas));
+            field(b.box.module, "easeAlways").set(b.box.module, true);
+            for (int i = 0; i < 40; i++) {
+                b.music.set("Level", 0.7f + 0.1f * (i % 2));
+                b.frame();
+            }
+            less = points(b.box.canvas);
+            b.box.enter();
+            try {
+                java.lang.reflect.Method m = b.box.module.getClass().getDeclaredMethod("bake");
+                m.setAccessible(true);
+                m.invoke(b.box.module);
+            } finally {
+                b.box.exit();
+            }
+            need(less < whole * 0.6 && Math.abs(points(b.box.canvas) - whole) < whole * 0.02, "frozen strokes keep all of their lines for good: " + less + ", then " + points(b.box.canvas));
+        } finally {
+            b.close();
+        }
+    }
+
     public static void main(String[] args) throws Exception {
         final AlcModule lab = ListShapesCheck.lab();
         javax.swing.SwingUtilities.invokeAndWait(new Runnable() {
@@ -315,6 +384,7 @@ public class GraphStrokeCheck {
             public void run() {
                 try {
                     check(lab);
+                    guard(lab);
                 } catch (Throwable ex) {
                     ex.printStackTrace(System.out);
                     need(false, "it ran to the end");

@@ -213,6 +213,61 @@ public class GraphSpeedCheck {
         need(t[2] <= LIMIT, String.format(java.util.Locale.ROOT, "%s: list %.3f ms a stroke, nodes %.3f ms, %.2f times (limit %.1f)", what, t[0] / 1e6, t[1] / 1e6, t[2], LIMIT));
     }
 
+    /** one very long stroke (6000 px, a kick that never holds still), and how long each playful node takes for it at its limit */
+    static void limits() {
+        String head = "nodebrush = 1\nnode k src-kick 0 0\nnode c curve 0 0\nset c.lo = 0.6\nset c.hi = 1.2\nwire k.o -> c.a\nnode pen pen 0 0\nnode l layer 0 0\nnode out brush 0 0\nwire l.o -> out.1\n",
+                line = "node r ribbon 0 0\nset r.width = 1\nwire x.o -> r.a\nwire r.o -> l.a\n";
+        String[][] all = {{"Stamps", "node a along 0 0\nset a.spacing = 2\nnode x stamps 0 0\nwire pen.o -> a.a\nwire a.o -> x.a\nwire c.o -> x.size\nwire x.o -> l.a\n"},
+            {"Rays", "node x rays 0 0\nset x.spacing = 2\nwire pen.o -> x.a\nwire c.o -> x.length\nwire x.o -> l.a\n"},
+            {"Weave", "node o overshoot 0 0\nset o.copies = 1\nset o.throw = 300\nnode x weave 0 0\nset x.spacing = 2\nset x.bow = 20\nwire pen.o -> o.a\nwire o.o -> x.a\nwire c.o -> x.bow\nwire x.o -> l.a\n"},
+            {"Weave, near", "node x weave 0 0\nset x.join = near\nset x.spacing = 2\nset x.reach = 200\nwire pen.o -> x.a\nwire c.o -> x.reach\nwire x.o -> l.a\n"},
+            {"Spray", "node x spray 0 0\nset x.density = 400\nnode d dots 0 0\nset d.size = 4\nwire pen.o -> x.a\nwire c.o -> x.radius\nwire x.o -> d.a\nwire d.o -> l.a\n"},
+            {"Overshoot", "node x overshoot 0 0\nset x.copies = 24\nset x.throw = 200\nwire pen.o -> x.a\nwire c.o -> x.throw\n" + line},
+            {"Orbit", "node x orbit 0 0\nset x.radius = 40\nwire pen.o -> x.a\nwire c.o -> x.radius\n" + line},
+            {"Nib", "node x nib 0 0\nwire pen.o -> x.a\nwire c.o -> x.width\nwire x.o -> l.a\n"},
+            {"Feedback", "node r ribbon 0 0\nset r.width = 6\nnode x feedback 0 0\nset x.echoes = 40\nwire pen.o -> r.a\nwire c.o -> r.width\nwire r.o -> x.a\nwire x.o -> l.a\n"},
+            {"Drips", "node x drips 0 0\nset x.amount = 100\nwire pen.o -> x.a\nwire c.o -> x.length\n" + line}};
+        GraphRunCheck.Fake music = new GraphRunCheck.Fake();
+        AlcGraphRun[] r = new AlcGraphRun[all.length];
+        List<List<Double>> ms = new ArrayList<List<Double>>();
+        long now = 1000000;
+        for (int i = 0; i < all.length; i++) {
+            AlcGraphParts.Ink k = GraphRunCheck.ink(2000, 3);
+            for (int j = 0; j < 2000; j++) {
+                float t = j / 1999f;
+                k.xs[j] = 60 + 4800 * t + 40 * (float) Math.sin(t * 100);
+                k.ys[j] = 300 + 90 * (float) Math.cos(t * 100);
+                k.sp[j] = 0.25f + 0.15f * (float) Math.sin(t * 20);
+                k.ts[j] = t * 1500;
+            }
+            k.held = 1500;
+            k.born = now - 1500;
+            r[i] = new AlcGraphRun(AlcGraph.read(head + all[i][1]), k, new AlcGraphPins());
+            ms.add(new ArrayList<Double>());
+        }
+        long t0 = System.nanoTime();
+        for (int f = 0; f < 60 || System.nanoTime() - t0 < 2 * WARM_MS * 1000000L; f++) {   // in turn, so a busy moment hits them all
+            now += 16;
+            music.set("Kick", 0.5f + 0.5f * (float) Math.sin(f * 0.7));
+            for (int i = 0; i < r.length; i++) {
+                long t = System.nanoTime();
+                r[i].advance(16, music, now, 100);
+                r[i].layout(now);
+                ms.get(i).add((System.nanoTime() - t) / 1e6);
+            }
+        }
+        double[] mid = new double[r.length];
+        for (int i = 0; i < r.length; i++) {
+            List<Double> l = new ArrayList<Double>(ms.get(i).subList(ms.get(i).size() / 2, ms.get(i).size()));
+            java.util.Collections.sort(l);
+            mid[i] = l.get(l.size() / 10);   // the quiet moments: another program running beside it doesn't decide
+            need(r[i].op("x").failed == null && mid[i] <= MOST * mid[0], String.format("%s at its limit: %.2f ms a frame, Stamps %.2f", all[i][0], mid[i], mid[0]));
+        }
+    }
+
+    /** a playful node at its limit takes no more than so many times what Stamps does at its own */
+    static final double MOST = 7;
+
     public static void main(String[] args) throws Exception {
         final AlcModule lab = ListShapesCheck.lab();
         javax.swing.SwingUtilities.invokeAndWait(new Runnable() {
@@ -226,6 +281,7 @@ public class GraphSpeedCheck {
                 }
             }
         });
+        limits();
         double[] d = drawings();
         need(d[1] <= d[0] * LIMIT, String.format(java.util.Locale.ROOT, "My SVG: %.1f ns a point, Stamps %.1f (%.0f and %.0f points a stroke; limit %.1f times)", d[1], d[0], d[3], d[2], LIMIT));
         System.out.println(fails == 0 ? "ALL OK" : fails + " FAILED");

@@ -93,6 +93,7 @@ final class AlcGraphNodes {
             layer = like && Character.isDigit(n.like.charAt(n.like.charAt(0) == 'L' ? 1 : 0)) ? n.like.charAt(n.like.charAt(0) == 'L' ? 1 : 0) - '1' : 0;
             plugs = in.values().toArray(new Plug[0]);
             vals = settings.values().toArray(new Val[0]);
+            detail = settings.get("detail");
             follow = settings.get("follow");
             for (Plug p : plugs) {
                 music |= p.op.music;
@@ -115,6 +116,11 @@ final class AlcGraphNodes {
         }
 
         /** a frame: has anything that reaches it changed? */
+        /** does another path node take its lines? That one may need every point of them */
+        boolean bent;
+        /** its Detail (null: it has none) */
+        Val detail;
+
         void advance() {
             long s = own;
             for (Val v : vals) {
@@ -124,6 +130,7 @@ final class AlcGraphNodes {
             for (Plug p : plugs) {
                 s = Math.max(s, p.op.stamp);
             }
+            s = detail == null ? s : Math.max(s, run.easeStamp);
             stamp = follow == null ? s : Math.max(s, run.flowStamp);
         }
 
@@ -162,7 +169,11 @@ final class AlcGraphNodes {
         }
 
         final Path[] pathsIn() {
-            Plug p = in.get("a");
+            return pathsIn("a");
+        }
+
+        final Path[] pathsIn(String socket) {
+            Plug p = in.get(socket);
             if (like && p != null && run.ink.region != null) {
                 return run.line();   // a slider brush fills from the line as it was drawn
             }
@@ -181,7 +192,11 @@ final class AlcGraphNodes {
 
         /** the lines coming in, moved by a Flow as far as Follow says */
         final Path[] flowed() {
-            Path[] from = pathsIn();
+            return flowed("a");
+        }
+
+        final Path[] flowed(String socket) {
+            Path[] from = pathsIn(socket);
             AlcGraphParts.Mover m = run.ink.mover;
             if (m == null) {
                 return from;
@@ -323,6 +338,10 @@ final class AlcGraphNodes {
             }
             float v = like ? base * f : s.clamp(base * f);
             return s.length ? v * run.ink.scale : v;
+        }
+
+        float ease() {
+            return run.ease();
         }
 
         float at(At p) {
@@ -1485,11 +1504,18 @@ final class AlcGraphNodes {
             Points a = pointsIn();
             float[] x = new float[a.n], y = new float[a.n];
             At p = new At();
+            int way = set("throw").index(run.mid);   // any way, along, across
             for (int i = 0; i < a.n; i++) {
                 a.at(i, p);
                 float r = set("scatter").at(p);
                 if (!like) {
-                    thrown(p, r, seed(0));
+                    if (way == 0) {
+                        thrown(p, r, seed(0));
+                    } else {
+                        float f = (float) AlcLab.hash(seed(0) + way, p.id) * r, dx = (float) Math.cos(p.angle), dy = (float) Math.sin(p.angle);
+                        p.x += way == 1 ? dx * Math.abs(f) : -dy * f;
+                        p.y += way == 1 ? dy * Math.abs(f) : dx * f;
+                    }
                 } else if (r > 0) {
                     p.x += (float) AlcLab.hash(run.ink.seed, p.m * 3 + 1) * r;
                     p.y += (float) AlcLab.hash(run.ink.seed, p.m * 3 + 2) * r;
@@ -2292,8 +2318,8 @@ final class AlcGraphNodes {
                     p.slot = -1;
                     p.m = i;
                     m.at(i, p);
-                    p.k = i;
-                    Color k = colour(col, sig, steps, p);
+                    p.k = m.row(i);
+                    Color k = m.tint(i, colour(col, sig, steps, p));
                     if (shades > 1) {
                         k = shade(k, AlcGraphLife.slot(p.shade, shades) / (shades - 1f), m.vary());
                     }
@@ -2351,12 +2377,12 @@ final class AlcGraphNodes {
         /** Marks in their own colours: a piece for each part of each set. had: the same marks' pieces, to colour again. The layer's own colour and opacity are the stroke's middle's */
         private void parts(Op from, Marks m, List<AlcGraphRun.Piece> had, Color layer, float opacity) {
             int n = m.count(), k = m.parts();
-            for (int s = 0; s < 3; s++) {
+            for (int s = 0; s < m.sets(); s++) {
                 for (int j = 0; j < k; j++) {
                     AlcDrawing.Part part = m.part(j);
                     AlcGraphRun.Piece q = new AlcGraphRun.Piece();
                     q.colour = part.colour == null ? layer : part.colour;
-                    q.alpha = Math.round(part.alpha * opacity / 255);
+                    q.alpha = Math.round(part.alpha * opacity * m.setAlpha(s) / 255);
                     if (had != null) {
                         if (pieces.size() == had.size()) {
                             return;
@@ -2493,6 +2519,16 @@ final class AlcGraphNodes {
         put("particles", AlcGraphLife.Particles.class);
         put("along", Along.class);
         put("ribbon", Ribbon.class);
+        put("rays", AlcGraphPlay.Rays.class);
+        put("overshoot", AlcGraphPlay.Overshoot.class);
+        put("weave", AlcGraphPlay.Weave.class);
+        put("nib", AlcGraphPaint.Nib.class);
+        put("orbit", AlcGraphPlay.Orbit.class);
+        put("drips", AlcGraphPaint.Drips.class);
+        put("spray", AlcGraphPaint.Spray.class);
+        put("travel", AlcGraphAlong.Travel.class);
+        put("spectrumalong", AlcGraphAlong.Spectrum.class);
+        put("feedback", AlcGraphPlay.Feedback.class);
         put("stamps", Stamps.class);
         put(AlcNodes.LAYER, Layer.class);
     }

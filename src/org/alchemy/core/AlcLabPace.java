@@ -43,6 +43,85 @@ public final class AlcLabPace {
         return taken == 0 || usedNs + ns <= budgetMs * 1000000L;
     }
 
+    private static Runnable full;
+
+    /** what gives every stroke all of its lines back (the drawing Brush Lab) */
+    public static void onFull(Runnable r) {
+        full = r;
+    }
+
+    /** Before anything is saved, copied or printed: a stroke that gave up lines to keep frames on time gets them back */
+    public static void full() {
+        final Runnable r = full;
+        if (r == null) {
+            return;
+        }
+        if (javax.swing.SwingUtilities.isEventDispatchThread()) {
+            r.run();
+            return;
+        }
+        try {
+            javax.swing.SwingUtilities.invokeAndWait(r);
+        } catch (Exception ex) {
+            System.err.println("Brush Lab: " + ex);
+        }
+    }
+
+    /**
+     * How many lines each stroke keeps when frames come late: the oldest give some up first (half, then half again),
+     * the newest never. They get them back once frames have been on time for a while, and if that was too soon it
+     * waits longer the next time, so a stroke doesn't come and go.
+     */
+    public static final class Ease {
+
+        /** the least a stroke keeps */
+        public static final float LEAST = 0.25f;
+        private static final double LATE = 1.5, GOOD = 1.2, SETTLE_MS = 400, WAIT_MS = 2000, LONGEST_WAIT_MS = 30000, PAUSE_MS = 500;
+        private int level;
+        private double avg = -1, since, good, wait = WAIT_MS;
+        private boolean raised;
+
+        /** a frame came intervalMs after the last, with n strokes that could give up lines; periodMs: how far apart frames should be */
+        public void frame(double intervalMs, double periodMs, int n) {
+            if (n < 2) {
+                level = 0;
+                avg = -1;
+                return;
+            }
+            level = Math.min(level, 2 * (n - 1));
+            if (intervalMs > PAUSE_MS) {
+                return;   // a pause, not a slow frame
+            }
+            avg = avg < 0 ? periodMs : avg + (intervalMs - avg) * Math.min(1, intervalMs / SETTLE_MS);
+            since += intervalMs;
+            if (avg > periodMs * LATE) {
+                good = 0;
+                if (since >= SETTLE_MS && level < 2 * (n - 1)) {
+                    wait = raised ? Math.min(LONGEST_WAIT_MS, wait * 2) : wait;
+                    raised = false;
+                    level = Math.min(2 * (n - 1), level + Math.max(1, n / 8));
+                    since = 0;
+                }
+            } else if (avg < periodMs * GOOD) {
+                good += intervalMs;
+                if (good >= wait) {
+                    wait = level == 0 ? WAIT_MS : wait;
+                    raised = level > 0;
+                    level = Math.max(0, level - 1);
+                    good = 0;
+                    since = 0;
+                }
+            } else {
+                good = 0;
+            }
+        }
+
+        /** how much stroke i of n keeps (0: the oldest) */
+        public float part(int i, int n) {
+            return i >= n - 1 ? 1 : level > n - 1 + i ? LEAST : level > i ? 0.5f : 1;
+        }
+    }
+
     /** the frame's time for layouts, following the frame rate */
     public static final class Budget {
 

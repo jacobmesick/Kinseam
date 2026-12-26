@@ -278,6 +278,8 @@ public final class AlcNodes {
             return !"off".equals(src);
         } else if (LOOK.equals(s.section)) {
             return "depth".equals(k) ? !"flat".equals(g.choice(n, "shading")) : !one(k, "strength grain grainx grainy") || !"none".equals(g.choice(n, "texture"));
+        } else if ("weave".equals(n.type)) {
+            return "reach".equals(k) ? "near".equals(g.choice(n, "join")) : !"times".equals(k) || "times".equals(g.choice(n, "join"));
         } else if ("reach".equals(k)) {
             return on(g, n, "pulse");
         } else if (PEN.equals(n.type)) {
@@ -480,6 +482,16 @@ public final class AlcNodes {
                 .out("o", "Value", Kind.SIGNAL).set(n("v", "Amount", 0, 2, 1, "The number"));
         add(new Type("fall", "Fall", sig, "Change a signal", "Jumps up with a signal and falls away slowly: a kick that rings on. One value for the whole stroke"))
                 .in("a", "Signal", Kind.SIGNAL).out("o", "Value", Kind.SIGNAL).set(n("ms", "Fall time", 0, 4000, 300, "How long it takes to fall away, in milliseconds").whole());
+        add(new Type("travel", "Travel", sig, "Change a signal", "Sends the music along the line: a kick starts at one end and runs to the other. What the pen did is in its place already, so Pressure and the like go straight through"))
+                .in("a", "Signal", Kind.SIGNAL).out("o", "Value", Kind.SIGNAL)
+                .set(n("takes", "Takes", 0, 4, 0.8f, "How long it takes from one end to the other, in seconds. 0: everywhere at once"),
+                        list("step", "Step", "By the clock: just as long as Takes. On the beat: the nearest part of a beat to it, from a sixteenth to eight", "by the clock", "by the clock", "on the beat").fixed(),
+                        list("from", "From", "Where it sets out", "start", "start", "end", "middle"), n("fades", "Fades", 0, 100, 0, "How much weaker it is at the far end, in percent"));
+        add(new Type("spectrumalong", "Spectrum along", sig, "Music", "The whole sound laid out along the line: bass at one end, hats at the other, each place moving to its own notes"))
+                .out("o", "Value", Kind.SIGNAL)
+                .set(n("low", "From", 0, 100, 0, "The lowest notes it hears, in percent of the way up: 0 the deepest bass").whole(), n("high", "To", 0, 100, 100, "The highest notes it hears, in percent of the way up: 100 the brightest hiss").whole(),
+                        list("way", "Way", "Up: from low to high along the line. Down: from high to low. There and back: low at both ends, high in the middle", "up", "up", "down", "there and back"),
+                        n("later", "Later", 0, 4, 0, "How much later the far end hears it, in seconds"));
         Setting af = list("affects", "Affects", "All strokes: moving it changes the strokes on the canvas too. New strokes: only the ones you draw next", "all", "all", "new");
         add(new Type(PIN, "Pin to properties", sig, "Properties", "Puts a slider in Properties. The signal goes straight through at 100%, and the slider turns it down or up. "
                 + "With nothing plugged in, it is a plain slider for the setting it feeds"))
@@ -511,6 +523,19 @@ public final class AlcNodes {
         path("rows", "Rows", "Copy and grow", "Repeats the path in a row").set(copies, r("rowstep").px().whole(), r("rowangle").whole(), r("rowscale").whole());
         path("turn", "Turn", "Copy and grow", "Turns the path round its own middle, with copies spread evenly. Plug Beat into By and it spins")
                 .set(copies, n("turn", "Turn", 0, 360, 360, "How far it turns, in degrees").whole(), n("by", "By", 0, 1, 1, "How much of the turn: 0 none, 1 all of it").whole());
+        path("overshoot", "Overshoot", "Copy and grow", "Flings copies of the path off itself, the way you were going and further where you drew faster: shells, wings, folded paper. Plug Bass into Throw and it breathes")
+                .set(n("throw", "Throw", 0, 300, 60, "How far the last copy flies where you drew at full speed, in pixels").px(), n("sideways", "Sideways", -100, 100, 0, "0: straight on, the way you were going. 100: square off to one side, -100 to the other"),
+                        n("copies", "Copies", 0, 24, 8, "How many copies, evenly spread from the line out to the furthest. 0: just the line").counts(),
+                        n("detail", "Detail", 10, 100, 100, "Fewer of them, each wider, so it looks as full and moves more lightly: 50 is half as many. Plug a signal in and it fills up with the music"));
+        path("orbit", "Orbit", "Bend", "A point on a gear that rides along the path: loops, petals and lace. Plug Wave 1 bar into Start and the gear rolls")
+                .set(n("radius", "Radius", 0, 300, 24, "How far the point is from the path, in pixels").px(), n("turn", "Turn every", 4, 400, 40, "How far the gear rides for each time round, in pixels").px(),
+                        n("arm", "Second arm", 0, 100, 50, "A small arm at the end of the first, turning the other way, in percent of Radius. 0: plain loops"),
+                        n("gear", "Gear", 1, 9, 3, "How many times the second arm turns while the first goes round once: more makes more petals").whole(),
+                        n("start", "Start", 0, 360, 0, "Where on the gear the point starts, in degrees. With a signal it rolls").whole());
+        path("drips", "Drips", "Copy and grow", "Paint that runs down: a little anywhere, and most where the pen was slow or waited. It runs for a moment after you draw, then it is dry. Tips are the ends, for a drop on each")
+                .out("t", "Tips", Kind.POINTS)
+                .set(n("length", "Length", 0, 600, 90, "How far the longest run, in pixels").px(), n("amount", "Amount", 0, 100, 40, "How many there are: 0 none"),
+                        n("runs", "Runs for", 0, 10, 1.5f, "How long each takes to run down, in seconds. 0: at once").whole());
         path("crawl", "Crawl", "Bend", "Shows only part of the path, which travels along it after you let go")
                 .set(r("crawl", 40).whole(), list("mode", "Moves", "Inch: a step on each kick. Glide: steadily, round and round. Bounce: there and back. Comet: a glide with a thin tail", "inch", AlcCopies.CRAWL_MODES),
                         r("inch").whole());
@@ -522,16 +547,38 @@ public final class AlcNodes {
                         r("speed", 0).whole().in(MUSIC), r("spurts").whole().in(MUSIC), r("still").whole().in(MUSIC), r("glow").whole().in(MUSIC));
 
         add(new Type("along", "Points along", po, "Place", "Places points along a path")).in("a", "Path", Kind.PATH).out("o", "Points", Kind.POINTS).set(r("spacing").px(), r("follow").whole());
+        add(new Type("spray", "Spray", po, "Place", "Paint from a can: points thrown all round the path, more of them where the pen waits. Give them Dots, Stamps or your own SVG"))
+                .in("a", "Path", Kind.PATH).out("o", "Points", Kind.POINTS)
+                .set(n("radius", "Radius", 1, 300, 24, "How far from the line they land, in pixels").px(), n("density", "Density", 0, 400, 40, "How many there are to every 100 pixels of line"),
+                        list("pattern", "Pattern", "Loose: anywhere, like paint. Sunflower: one flower of seeds after another. Rings: circles in circles", "loose", "loose", "sunflower", "rings").fixed(),
+                        n("soft", "Soft edge", 0, 100, 30, "How much they thin out towards the edge, in percent"),
+                        n("builds", "Builds up", 0, 200, 50, "How fast more comes while you hold the pen still, in percent, for up to 4 seconds"),
+                        n("detail", "Detail", 10, 100, 100, "Fewer of them, each bigger, so it looks as full and moves more lightly: 50 is half as many. Plug a signal in and it fills up with the music"), r("follow").whole());
         add(new Type("area", "Points in an area", po, "Place", "Fills the area a path goes round with points, in rows")).in("a", "Path", Kind.PATH).out("o", "Points", Kind.POINTS)
                 .set(r("spacing").px().whole(), r("angle").whole(), r("scatter").px(), r("follow").whole(),
                         n("rows", "Rows", 0, 120, 0, "How far apart the rows are, in pixels. 0: as far as the points in them").px().whole().late(),
                         list("trim", "At the edge", "Whole: marks may reach over the edge. Trimmed: they are cut off at it", "whole", "whole", "trimmed").fixed().late());
-        add(new Type("scatter", "Scatter", po, "Move", "Throws points off their places")).in("a", "Points", Kind.POINTS).out("o", "Points", Kind.POINTS).set(r("scatter", 24).px());
+        add(new Type("scatter", "Scatter", po, "Move", "Throws points off their places")).in("a", "Points", Kind.POINTS).out("o", "Points", Kind.POINTS)
+                .set(r("scatter", 24).px(), list("throw", "Throw", "Any way: all round. Along: forwards, the way you draw, like flicked paint. Across: off to both sides", "any way", "any way", "along", "across").fixed().late());
 
         Setting follow = r("follow").whole();
         add(new Type("ribbon", "Ribbon", ma, "Along a path", "A filled band along a path")).in("a", "Path", Kind.PATH).out("o", "Marks", Kind.MARKS).set(r("width").px(), follow);
+        add(new Type("nib", "Nib", ma, "Along a path", "A flat pen tip, as in calligraphy: thick one way, thin the other. Where the line turns past the tip's own angle the ribbon turns over: give it Alternate for a back in another colour"))
+                .in("a", "Path", Kind.PATH).out("o", "Marks", Kind.MARKS)
+                .set(r("width", 24).px(), n("thickness", "Thickness", 0, 100, 10, "How thick the tip is, in percent of its width. 0: a blade. 100: round"),
+                        n("angle", "Angle", 0, 360, 45, "How the tip is held, in degrees: 0 flat, 45 the slant of a right-handed pen, 90 upright"),
+                        list("held", "Held", "Still: always at Angle. With the pen: it turns as the pen leans round, on tablets that report tilt", "still", "still", "with the pen").fixed(),
+                        list("sides", "Sides", "Two: front and back can have different colours, with Alternate. One: the same all over", "two", "two", "one").fixed(), follow);
         add(new Type("lines", "Lines", ma, "Along a path", "Several thin lines running side by side along a path")).in("a", "Path", Kind.PATH).out("o", "Marks", Kind.MARKS)
                 .set(r("count").counts(), r("gap").px(), r("width", 2).px(), r("fray").px().whole(), follow);
+        add(new Type("rays", "Rays", ma, "Along a path", "A straight stroke at every step along a path: needles, hatching, bars. Plug Speed or Bass into Length")).in("a", "Path", Kind.PATH).out("o", "Marks", Kind.MARKS)
+                .set(n("spacing", "Spacing", 2, 200, 8, "How far apart they are, in pixels").px(), n("length", "Length", 0, 600, 60, "How long each one is, in pixels").px(), r("width", 1.5f).px(),
+                        list("way", "Way", "Along: the way the line goes. Across: square to it. Mirrored: tipped over, so they cross as the line turns", "across", "along", "across", "mirrored"), n("detail", "Detail", 10, 100, 100, "Fewer of them, each wider, so it looks as full and moves more lightly: 50 is half as many. Plug a signal in and it fills up with the music"), follow);
+        add(new Type("weave", "Weave", ma, "Along a path", "Threads sewn from place to place: string art, spider silk, wings. With nothing in With a path is sewn to itself, or several paths each to the next"))
+                .in("a", "Path", Kind.PATH).in("b", "With", Kind.PATH).out("o", "Marks", Kind.MARKS)
+                .set(list("join", "Join", "In step: the same place on both. Times: each place to the one so many times further along. Near: places close to each other, wherever the line crosses or comes back", "in step", "in step", "times", "near"),
+                        n("spacing", "Spacing", 2, 200, 8, "How far apart the threads start, in pixels").px(), n("times", "Times", 0, 9, 2, "For times: how many times further along. Between whole numbers the pattern turns into the next one"),
+                        n("reach", "Reach", 5, 300, 48, "For near: how long a thread may be, in pixels").px(), n("bow", "Bow", -100, 100, 0, "Bends every thread, in percent of its length. Below 0 the other way"), r("width", 1).px(), n("detail", "Detail", 10, 100, 100, "Fewer of them, each wider, so it looks as full and moves more lightly: 50 is half as many. Plug a signal in and it fills up with the music"), follow);
         add(new Type("dots", "Dots", ma, "On points", "A dot on every point")).in("a", "Points", Kind.POINTS).out("o", "Marks", Kind.MARKS)
                 .set(r("size", 16).px(), r("stretch"), r("rough"));
         add(new Type("stamps", "Stamps", ma, "On points", "Puts a shape on every point. Plug Random into Shape for a mix")).in("a", "Points", Kind.POINTS).out("o", "Marks", Kind.MARKS)
@@ -576,6 +623,15 @@ public final class AlcNodes {
                 .set(list("kind", "Kind", "Mirror: left to right, then up and down (3 at most). Kaleido: turned round the middle of the canvas. Spin: round the stroke, turning. Row: one after another", "kaleido",
                         "mirror", "kaleido", "spin", "row"), copies, n("speed", "Turning", -720, 720, 30, "How fast they turn, in degrees a second. Below 0 the other way").whole(), r("kickturn").whole(),
                         r("rowstep").px().whole(), r("rowangle").whole(), r("rowscale").whole());
+
+        add(new Type("feedback", "Feedback", ma, "Copy", "Draws what was there a moment ago again, a little smaller, turned and fainter, over and over: tunnels, trails and spirals. A kick runs down the echoes one after another"))
+                .in("a", "Marks", Kind.MARKS).out("o", "Marks", Kind.MARKS)
+                .set(n("echoes", "Echoes", 0, 40, 12, "How many times it comes round again").counts(), n("every", "Every", 0.02f, 2, 0.07f, "How much later each echo is, in seconds"),
+                        list("step", "Step", "By the clock: just as long as Every. On the beat: the nearest part of a beat to it, from a sixteenth to four", "by the clock", "by the clock", "on the beat").fixed(),
+                        n("zoom", "Zoom", -50, 50, -6, "How much bigger each echo is, in percent. Below 0 smaller, into the middle"), n("turn", "Turn", -180, 180, 3, "How far each echo turns, in degrees. Below 0 the other way"),
+                        n("driftx", "Drift across", -100, 100, 0, "How far right each echo moves, in pixels. Below 0 left").px(), n("drifty", "Drift down", -100, 100, 0, "How far down each echo moves, in pixels. Below 0 up").px(),
+                        n("fade", "Fade", 0, 90, 10, "How much fainter each echo is, in percent"), n("hue", "Hue", -180, 180, 0, "Moves each echo's colour round the rainbow, in degrees"),
+                        list("middle", "Middle", "What they shrink into and turn round: the middle of the canvas, or of the stroke", "canvas", "canvas", "stroke"));
 
         add(new Type("colour", "Colour", co, "Pick", "One colour you choose. Feed it to several layers and change them all in one place")).out("o", "Colour", Kind.COLOUR)
                 .set(c("c", "Colour", 0x8fc3c9, BYHAND));
@@ -657,7 +713,7 @@ public final class AlcNodes {
     }
 
     private static Type path(String id, String name, String sub, String tip) {
-        return add(new Type(id, name, "Paths", sub, tip)).in("a", "Path", Kind.PATH).out("o", id.equals("grow") ? "Branches" : "Path", Kind.PATH);
+        return add(new Type(id, name, "Paths", sub, tip)).in("a", "Path", Kind.PATH).out("o", id.equals("grow") ? "Branches" : id.equals("drips") ? "Drips" : "Path", Kind.PATH);
     }
 
     /** The catalogue as text, a line for each node, for Claude: made from the same list the browser shows */

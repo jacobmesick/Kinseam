@@ -145,6 +145,9 @@ public final class AlcGraphParts {
         boolean comet;
         /** the outline of a tapped area: the area itself, which may have holes */
         java.awt.geom.Area area;
+        /** which points of the line it was made from it kept, and how many that had (null: all) */
+        int[] kept;
+        int whole;
         /** ...and the line before this node, with how far this one pushed it: the next one adds its own to that */
         Path base;
         float[] off;
@@ -153,6 +156,10 @@ public final class AlcGraphParts {
         Path as(Path a) {
             taper = a.taper;
             comet = a.comet;
+            if (n == a.n) {
+                kept = a.kept;
+                whole = a.whole;
+            }
             return this;
         }
 
@@ -293,6 +300,16 @@ public final class AlcGraphParts {
             return 1;
         }
 
+        /** its place in the row, for colours that take turns */
+        int row(int i) {
+            return i;
+        }
+
+        /** the colour its layer gave mark i, on its way through */
+        Color tint(int i, Color c) {
+            return c;
+        }
+
         /** one more shape on top of them all (null: none now) */
         Extra extra() {
             return null;
@@ -310,6 +327,15 @@ public final class AlcGraphParts {
         /** which of the sets 0, 1 and 2 mark i is drawn with: a set is drawn whole, over the one before */
         int set(int i) {
             return 0;
+        }
+
+        /** how many sets there are, and how strong one is, 0..1 */
+        int sets() {
+            return 3;
+        }
+
+        float setAlpha(int set) {
+            return 1;
         }
 
         /** add part j of mark i to a shape; the points added */

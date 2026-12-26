@@ -881,7 +881,7 @@ never adds, removes or changes layers; do that in Base and every variation follo
 
 A Brush Lab brush can also be made of **nodes**: boxes joined by wires, where almost anything can
 drive anything. In the Brush Lab press **New...** and choose **Nodes**. To see how one works, pick
-one of the ten that come with Kinseam (they have a small icon of three joined dots in the list):
+one of the 31 that come with Kinseam (they have a small icon of three joined dots in the list):
 
 - **Night Vine**: a stem whose branches carry stars at their tips; the kick opens the stars.
 - **Kick Mirror**: your line repeated round the canvas, with dots that the kick throws out.
@@ -896,6 +896,8 @@ one of the ten that come with Kinseam (they have a small icon of three joined do
 - **Fireflies**: Particles drifting off a thin line, and sparks that fly on each kick.
 - **Rose Window**: a ribbon and diamonds turned round the middle of the canvas by Repeat marks.
 - **Meadow**: made from two groups, Stem and Flowers. Double-click one to see what is in it.
+
+The other 21 are under **Happy accidents**, further down.
 
 How a brush is put together, from left to right:
 
@@ -1078,6 +1080,47 @@ A stroke with Slide is redrawn as it moves. On a full canvas *Beat* is the light
 - **Particles** are thrown from your line, on the beat or steadily, and fade, fly on or settle.
 
 Click a heading on one of these nodes (**Music**, say) to open the settings under it.
+
+**Happy accidents.** Ten nodes for playing around, and 21 brushes that show them:
+
+![21 brushes, one stroke each: folded ribbons, sprays, string art, shells, wings, drips, gears, tunnels and mandalas](manual/node-accidents.png)
+
+- **Nib** (Marks) is a flat pen tip, as in calligraphy. Where the line turns past the tip's angle the ribbon turns
+  over: plug in **Alternate** and its back has another colour. **Held** on *With the pen* turns the tip as you roll the pen,
+  on tablets that report tilt.
+- **Rays** (Marks) are straight strokes at every step: needles, bars, hatching. Make them very long and
+  *Along* the line, and they become string art.
+- **Weave** (Marks) sews threads: between two paths, from a path to itself (*Times*), or wherever the line comes
+  close to itself (*Near*).
+- **Feedback** (Marks) draws what was there a moment ago again, smaller, turned and fainter: tunnels and trails.
+- **Spray** (Points) is a can of paint. Hold the pen still and it builds up. **Pattern** makes flowers or rings of it.
+- **Overshoot** (Paths) flings copies of the line off itself, further where you drew faster. A slow line hardly throws.
+- **Orbit** (Paths) is a point on a gear that rides along the line. Plug a **Wave** into **Start** and the gear rolls.
+- **Drips** (Paths) is paint that runs down where the pen was slow or waited. Draw slowly, or stop for a moment,
+  for more of them. They run for a moment and are dry; a quick line has only a few. **Tips** are their ends.
+- **Travel** (Signals) sends the music along the line: a kick starts at one end and runs to the other.
+- **Spectrum along** (Signals) lays the whole sound out along the line, bass at one end and hats at the other.
+
+**Scatter** has a new **Throw** as well: any way, *along* the line or *across* it.
+
+The brushes, with what to try:
+
+- **Folded Nib**, **Paper Flower**: a two-sided paper ribbon, and the same one turned round the canvas. Start the flower
+  near the middle.
+- **Kick Spray**, **Sunflowers**, **Graffiti**: the kick bursts the spray, each flower opens to its own notes, and the paint
+  runs where you wait.
+- **Thrown Paint**, **Shell**, **Wings**: draw fast. The faster, the further they fly.
+- **Spun Hatching**, **String Art**, **Moon Loop**, **Spider Silk**: only straight threads. Draw a loop with Moon Loop, and cross
+  your own line with Spider Silk.
+- **Beat Beads**, **Bass Wiggle**, **Gear Vine**: beads that swap colours on the beat, a wiggle the bass swells, and gears that roll
+  along a stem.
+- **Shockwave**, **Breathing Shell**: a kick, or the bass, travels down the line.
+- **Sound Skyline**, **Feather Wings**, **Paper Mandala**: the whole sound along one stroke, as bars, feathers or petals.
+- **Echo Tunnel**: a line that falls into the middle, with the kick running down it.
+
+Each of these nodes has a limit, so a very long stroke thins out evenly instead of slowing Kinseam down.
+**Rays**, **Weave**, **Spray** and **Overshoot** also have **Detail**: 50 draws half as many, each wider (or bigger), so the
+stroke looks as full and moves more lightly. Plug a signal into it and the brush fills up with the music.
 
 **Look.** A **Layer** has the shading and textures of the slider brushes (**Metal**, **Glass**, **Oil slick**),
 moves, and **Pulse**. The **Brush** node has **Flow** and **Over time** for the whole stroke: water, wind, a flag,
@@ -1505,6 +1548,9 @@ on stage:
 - If frames still get slow, **Live resolution** draws live strokes at 75% or 50% until there is
   room again, which can make soft edges look a little blocky. Set it to *Off (always full)* to
   keep them sharp and accept a lower frame rate instead.
+- With the same setting on, **node brushes with Detail** lend a hand: when frames come late, the oldest moving
+  strokes draw fewer, wider lines, and get them back when there is room. The newest stroke, and everything you
+  save, export, print or freeze, always has all of them.
 - Kinseam runs on its own Java with a low-pause memory collector, so garbage collection never
   freezes a frame (it stops for well under a millisecond).
 

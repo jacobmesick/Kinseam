@@ -120,6 +120,122 @@ final class AlcGraphBrushes {
                 + "wire ri.o -> l1.a\nwire rb.o -> l2.a\nwire s1.o -> l3.a\nwire pa.o -> l3.c\nwire l1.o -> out.1\nwire l2.o -> out.2\nwire l3.o -> out.3\n"
                 + "group g1 = Stem\ngroup g1.nodes = wa ta ri\ngroup g1.front = >ri.o wa.a ri.width wa.wave\ngroup g2 = Flowers\ngroup g2.nodes = cu gr s1 tb rb\n"
                 + "group g2.front = >rb.o >s1.o gr.a cu.a s1.size gr.seeds gr.length s1.shape\n");
+        // the playful nodes: Happy Accidents, then Sound Bodies
+        add("Folded Nib", "node pr src-pressure 0 -80\nnode pen pen 0 30\nnode sm smooth 250 70\nset sm.smooth = 35\nnode cu curve 250 -140\nset cu.lo = 0.55\nset cu.hi = 1\n"
+                + "node ni nib 500 -80\nset ni.width = 44\nset ni.thickness = 6\nset ni.held = with the pen\nnode al alternate 500 160\nset al.c1 = #ffb454\n"
+                + "set al.c2 = #c2407f\nnode l1 layer 750 50\nnode out brush 1000 50\nwire pen.o -> sm.a\nwire pr.o -> cu.a\nwire sm.o -> ni.a\nwire cu.o -> ni.width\n"
+                + "wire ni.o -> l1.a\nwire al.o -> l1.c\nwire l1.o -> out.1\n");
+        add("Kick Spray", "node ki src-kick 0 -110\nnode pen pen 0 20\nnode ra src-random 500 -240\nnode tr travel 250 -90\nset tr.takes = 0.5\nnode cu curve 500 -110\n"
+                + "set cu.lo = 0.6\nset cu.hi = 1.7\nset cu.shape = ease out\nnode cs curve 750 -280\nset cs.lo = 0.25\nnode sp spray 750 -70\nset sp.radius = 32\n"
+                + "set sp.density = 170\nset sp.soft = 55\nnode do dots 1000 -260\nset do.size = 6\nnode rm ramp 1000 -60\nset rm.by = by chance\nset rm.colours = 4\n"
+                + "set rm.c1 = #4cd5f0\nset rm.c2 = #5b5bf0\nset rm.c3 = #a84af0\nset rm.c4 = #f04a9a\nnode l1 layer 1250 -140\nnode out brush 1500 -140\n"
+                + "wire ki.o -> tr.a\nwire tr.o -> cu.a\nwire cu.o -> sp.radius\nwire pen.o -> sp.a\nwire ra.o -> cs.a\nwire cs.o -> do.size\nwire sp.o -> do.a\n"
+                + "wire do.o -> l1.a\nwire rm.o -> l1.c\nwire l1.o -> out.1\n");
+        add("Thrown Paint", "node sd src-speed 250 50\nnode pen pen 0 150\nnode ra src-random 250 310\nnode al along 250 170\nset al.spacing = 6\nnode cs curve 500 380\n"
+                + "set cs.lo = 0.2\nset cs.hi = 1.1\nnode cu curve 500 10\nset cu.lo = 1\nset cu.hi = 8\nnode sc scatter 500 210\nset sc.scatter = 260\n"
+                + "set sc.throw = along\nnode d1 dots 750 310\nset d1.size = 11\nnode d2 dots 750 120\nset d2.size = 5\nset d2.stretch = 1\nnode cg curve 500 -200\n"
+                + "set cg.hi = 2\nnode g1 gradient 750 -90\nset g1.c1 = #4a8df0\nset g1.c2 = #f7c84a\nset g1.c3 = #f0524a\nnode l1 layer 1000 -50\nnode l2 layer 1000 160\n"
+                + "node out brush 1250 60\nwire pen.o -> al.a\nwire al.o -> sc.a\nwire al.o -> d1.a\nwire sc.o -> d2.a\nwire sd.o -> sc.scatter\nwire ra.o -> cs.a\n"
+                + "wire cs.o -> d1.size\nwire cs.o -> d2.size\nwire sd.o -> cu.a\nwire cu.o -> d2.stretch\nwire sd.o -> cg.a\nwire cg.o -> g1.a\nwire d2.o -> l1.a\n"
+                + "wire d1.o -> l2.a\nwire g1.o -> l1.c\nwire g1.o -> l2.c\nwire l1.o -> out.1\nwire l2.o -> out.2\n");
+        add("Spun Hatching", "node ba src-bass 0 40\nnode pen pen 0 170\nnode di strokedirection 250 -100\nnode cu curve 250 80\nset cu.lo = 0.7\nset cu.hi = 1.25\n"
+                + "node ry rays 500 120\nset ry.spacing = 5\nset ry.length = 78\nset ry.width = 1.8\nset ry.way = mirrored\nnode gr gradient 500 -90\nset gr.c1 = #4a78f0\n"
+                + "set gr.c2 = #4af07a\nset gr.c3 = #f4f04a\nnode l1 layer 750 10\nnode out brush 1000 10\nwire ba.o -> cu.a\nwire cu.o -> ry.length\nwire pen.o -> ry.a\n"
+                + "wire di.o -> gr.a\nwire ry.o -> l1.a\nwire gr.o -> l1.c\nwire l1.o -> out.1\n");
+        add("Beat Beads", "node pen pen 0 -160\nnode sd src-speed 0 100\nnode ki src-kick 0 -40\nnode al along 250 -30\nset al.spacing = 24\nnode cu curve 250 120\n"
+                + "set cu.lo = 0.45\nset cu.hi = 1.6\nnode ck curve 250 -230\nset ck.lo = 0.6\nset ck.hi = 1.3\nset ck.shape = ease out\nnode d1 dots 500 10\n"
+                + "set d1.size = 26\nnode d2 dots 500 -190\nset d2.size = 8\nnode a1 alternate 500 200\nset a1.every = 3\nset a1.c1 = #3fc79a\nset a1.c2 = #e0563f\n"
+                + "set a1.swap = beat\nset a1.fade = 120\nnode l1 layer 750 100\nnode l2 layer 750 -120\nset l2.c1 = #fff4dc\nnode out brush 1000 -10\nwire pen.o -> al.a\n"
+                + "wire al.o -> d1.a\nwire al.o -> d2.a\nwire sd.o -> cu.a\nwire cu.o -> d1.size\nwire ki.o -> ck.a\nwire ck.o -> d2.size\nwire d1.o -> l1.a\n"
+                + "wire a1.o -> l1.c\nwire d2.o -> l2.a\nwire l1.o -> out.1\nwire l2.o -> out.2\n");
+        add("Bass Wiggle", "node ba src-bass 0 20\nnode pen pen 0 150\nnode cu curve 250 80\nset cu.lo = 0.45\nset cu.hi = 1.5\nnode w1 wave 500 -60\nset w1.wave = 20\n"
+                + "set w1.wavelength = 48\nnode w2 wave 500 110\nset w2.wave = 13\nset w2.wavelength = 48\nnode w3 wave 500 280\nset w3.wave = 6\nset w3.wavelength = 48\n"
+                + "node r1 ribbon 750 -50\nset r1.width = 3\nnode r2 ribbon 750 100\nset r2.width = 2\nnode r3 ribbon 750 250\nset r3.width = 1.5\n"
+                + "node l1 layer 1000 -120\nset l1.c1 = #ff9238\nnode l2 layer 1000 100\nset l2.c1 = #ffd08a\nnode l3 layer 1000 310\nset l3.c1 = #fff6e4\n"
+                + "node out brush 1250 100\nwire ba.o -> cu.a\nwire cu.o -> w1.wave\nwire cu.o -> w2.wave\nwire cu.o -> w3.wave\nwire pen.o -> w1.a\nwire pen.o -> w2.a\n"
+                + "wire pen.o -> w3.a\nwire w1.o -> r1.a\nwire w2.o -> r2.a\nwire w3.o -> r3.a\nwire r1.o -> l1.a\nwire r2.o -> l2.a\nwire r3.o -> l3.a\n"
+                + "wire l1.o -> out.1\nwire l2.o -> out.2\nwire l3.o -> out.3\n");
+        add("String Art", "node ba src-bass 0 -140\nnode pen pen 0 -270\nnode cu curve 250 -200\nset cu.lo = 0.75\nset cu.hi = 1.1\nnode ry rays 500 -310\nset ry.spacing = 6\n"
+                + "set ry.length = 420\nset ry.width = 0.8\nset ry.way = along\nnode rm ramp 500 -90\nset rm.by = along\nset rm.colours = 4\nset rm.c1 = #46d68a\n"
+                + "set rm.c2 = #46b4e8\nset rm.c3 = #6a50f0\nset rm.c4 = #e84ad0\nnode l1 layer 750 -180\nset l1.opacity = 190\nnode out brush 1000 -180\n"
+                + "wire ba.o -> cu.a\nwire cu.o -> ry.length\nwire pen.o -> ry.a\nwire ry.o -> l1.a\nwire rm.o -> l1.c\nwire l1.o -> out.1\n");
+        add("Shell", "node pen pen 0 120\nnode sm smooth 250 190\nset sm.smooth = 40\nnode ov overshoot 500 330\nset ov.throw = 280\nset ov.sideways = 30\nset ov.copies = 4\n"
+                + "node we weave 750 340\nset we.spacing = 5\nset we.width = 0.8\nnode ri ribbon 750 580\nset ri.width = 1.2\nnode rm ramp 750 -10\nset rm.by = along\n"
+                + "set rm.colours = 4\nset rm.c1 = #46c8e8\nset rm.c2 = #7a5af0\nset rm.c3 = #e84ad0\nset rm.c4 = #ff8a4a\nnode l1 layer 1000 200\nnode l2 layer 1000 410\n"
+                + "set l2.c1 = #f2e6ff\nset l2.opacity = 130\nnode out brush 1250 310\nwire pen.o -> sm.a\nwire sm.o -> ov.a\nwire ov.o -> we.a\nwire ov.o -> ri.a\n"
+                + "wire we.o -> l1.a\nwire rm.o -> l1.c\nwire ri.o -> l2.a\nwire l1.o -> out.1\nwire l2.o -> out.2\n");
+        add("Moon Loop", "node wv src-wave-16-bars 0 -130\nnode pen pen 0 -250\nnode cu curve 250 -180\nset cu.lo = 1\nset cu.hi = 1.5\nnode we weave 500 -280\n"
+                + "set we.join = times\nset we.times = 2\nset we.spacing = 5\nset we.width = 0.8\nnode rm ramp 500 -20\nset rm.by = along\nset rm.colours = 4\n"
+                + "set rm.c1 = #e84ac0\nset rm.c2 = #f07a4a\nset rm.c3 = #f7d34a\nset rm.c4 = #b4f04a\nnode l1 layer 750 -130\nnode out brush 1000 -130\n"
+                + "wire wv.o -> cu.a\nwire cu.o -> we.times\nwire pen.o -> we.a\nwire we.o -> l1.a\nwire rm.o -> l1.c\nwire l1.o -> out.1\n");
+        add("Spider Silk", "node ba src-bass 0 -70\nnode pen pen 0 60\nnode cu curve 250 -130\nset cu.lo = 0.7\nset cu.hi = 1.25\nnode we weave 500 -200\nset we.join = near\n"
+                + "set we.spacing = 10\nset we.reach = 85\nset we.width = 0.9\nnode ri ribbon 500 420\nset ri.width = 1.4\nnode rm ramp 500 70\nset rm.by = along\n"
+                + "set rm.colours = 4\nset rm.c1 = #4af0a0\nset rm.c2 = #4ac8f0\nset rm.c3 = #5a5af0\nset rm.c4 = #d04af0\nnode l1 layer 750 30\nnode l2 layer 750 250\n"
+                + "set l2.c1 = #e4f4ff\nset l2.opacity = 170\nnode out brush 1000 140\nwire ba.o -> cu.a\nwire cu.o -> we.reach\nwire pen.o -> we.a\nwire pen.o -> ri.a\n"
+                + "wire we.o -> l1.a\nwire rm.o -> l1.c\nwire ri.o -> l2.a\nwire l1.o -> out.1\nwire l2.o -> out.2\n");
+        add("Wings", "node pen pen 0 140\nnode sm smooth 250 160\nset sm.smooth = 40\nnode ov overshoot 500 -30\nset ov.throw = 300\nset ov.sideways = 45\nset ov.copies = 1\n"
+                + "node we weave 750 -200\nset we.spacing = 7\nset we.bow = 22\nset we.width = 1.5\nnode ri ribbon 750 410\nset ri.width = 3\nnode rm ramp 750 40\n"
+                + "set rm.by = along\nset rm.colours = 5\nset rm.c1 = #36c4d8\nset rm.c2 = #4a5af0\nset rm.c3 = #f7cf4a\nset rm.c4 = #a8e84a\nset rm.c5 = #f0824a\n"
+                + "node l1 layer 1000 10\nnode l2 layer 1000 230\nset l2.c1 = #ffffff\nnode out brush 1250 120\nwire pen.o -> sm.a\nwire sm.o -> ov.a\nwire ov.o -> we.a\n"
+                + "wire sm.o -> ri.a\nwire we.o -> l1.a\nwire rm.o -> l1.c\nwire ri.o -> l2.a\nwire l1.o -> out.1\nwire l2.o -> out.2\n");
+        add("Sunflowers", "node pen pen 0 -160\nnode sa spectrumalong 0 -40\nnode cu curve 250 -80\nset cu.lo = 0.4\nset cu.hi = 1.2\nnode sp spray 500 -160\nset sp.radius = 42\n"
+                + "set sp.density = 130\nset sp.pattern = sunflower\nset sp.soft = 0\nnode do dots 750 -280\nset do.size = 6\nnode rm ramp 750 -90\nset rm.by = in turn\n"
+                + "set rm.colours = 8\nset rm.c1 = #fff0a0\nset rm.c2 = #ffd257\nset rm.c3 = #ffb03f\nset rm.c4 = #ff8a3a\nset rm.c5 = #f45f3c\nset rm.c6 = #e0406a\n"
+                + "set rm.c7 = #c23a9a\nset rm.c8 = #8e3ac0\nnode l1 layer 1000 -170\nnode out brush 1250 -170\nwire sa.o -> cu.a\nwire cu.o -> sp.density\n"
+                + "wire pen.o -> sp.a\nwire sp.o -> do.a\nwire do.o -> l1.a\nwire rm.o -> l1.c\nwire l1.o -> out.1\n");
+        add("Graffiti", "node pen pen 0 -90\nnode ra src-random 0 30\nnode cs curve 250 -30\nset cs.lo = 0.3\nnode sp spray 250 -270\nset sp.radius = 26\nset sp.density = 210\n"
+                + "set sp.soft = 70\nset sp.builds = 100\nnode dr drips 250 180\nset dr.length = 130\nset dr.amount = 55\nset dr.runs = 2\nnode d1 dots 500 -270\n"
+                + "set d1.size = 6\nnode ri ribbon 500 200\nset ri.width = 5\nnode d2 dots 500 350\nset d2.size = 8\nnode pa palette 500 -80\nset pa.c1 = #ff4f9a\n"
+                + "set pa.c2 = #ff8cc0\nset pa.c3 = #ff4f9a\nset pa.c4 = #ffb0d4\nset pa.c5 = #ff6aaa\nnode l1 layer 750 100\nset l1.c1 = #ff4f9a\nnode l2 layer 750 -120\n"
+                + "node l3 layer 750 310\nset l3.c1 = #ff4f9a\nnode out brush 1000 100\nwire pen.o -> sp.a\nwire pen.o -> dr.a\nwire ra.o -> cs.a\nwire cs.o -> d1.size\n"
+                + "wire sp.o -> d1.a\nwire dr.o -> ri.a\nwire dr.t -> d2.a\nwire ri.o -> l1.a\nwire d1.o -> l2.a\nwire pa.o -> l2.c\nwire d2.o -> l3.a\n"
+                + "wire l1.o -> out.1\nwire l2.o -> out.2\nwire l3.o -> out.3\n");
+        add("Gear Vine", "node wv src-wave-4-bars 250 -150\nnode pen pen 0 0\nnode ba src-bass 0 130\nnode cu curve 250 130\nset cu.lo = 0.7\nset cu.hi = 1.3\n"
+                + "node sm smooth 250 -10\nset sm.smooth = 40\nnode o1 orbit 500 -130\nset o1.radius = 30\nset o1.turn = 46\nset o1.arm = 50\nset o1.gear = 3\n"
+                + "set o1.start = 360\nnode o2 orbit 500 110\nset o2.radius = 17\nset o2.turn = 46\nset o2.arm = 60\nset o2.gear = 4\nset o2.start = 360\n"
+                + "node r1 ribbon 750 -150\nset r1.width = 1.6\nnode r2 ribbon 750 150\nset r2.width = 1.4\nnode r3 ribbon 750 0\nset r3.width = 2\n"
+                + "node l1 layer 1000 -210\nset l1.c1 = #46b4e8\nnode l2 layer 1000 220\nset l2.c1 = #a07af0\nnode l3 layer 1000 10\nset l3.c1 = #f7cf4a\n"
+                + "node out brush 1250 10\nwire pen.o -> sm.a\nwire sm.o -> o1.a\nwire sm.o -> o2.a\nwire sm.o -> r3.a\nwire wv.o -> o1.start\nwire wv.o -> o2.start\n"
+                + "wire ba.o -> cu.a\nwire cu.o -> o1.radius\nwire cu.o -> o2.radius\nwire o1.o -> r1.a\nwire o2.o -> r2.a\nwire r1.o -> l1.a\nwire r2.o -> l2.a\n"
+                + "wire r3.o -> l3.a\nwire l1.o -> out.1\nwire l2.o -> out.2\nwire l3.o -> out.3\n");
+        add("Paper Flower", "node pr src-pressure 0 0\nnode pen pen 0 110\nnode cu curve 250 -50\nset cu.lo = 0.6\nset cu.hi = 1\nnode sm smooth 250 150\nset sm.smooth = 45\n"
+                + "node ni nib 500 10\nset ni.width = 26\nset ni.thickness = 6\nnode re repeat 750 -80\nset re.kind = kaleido\nset re.copies = 9\n"
+                + "node al alternate 750 90\nset al.c1 = #f0a85a\nset al.c2 = #c2407f\nset al.swap = bar\nset al.fade = 300\nnode l1 layer 1000 10\n"
+                + "node out brush 1250 10\nwire pr.o -> cu.a\nwire cu.o -> ni.width\nwire pen.o -> sm.a\nwire sm.o -> ni.a\nwire ni.o -> re.a\nwire re.o -> l1.a\n"
+                + "wire al.o -> l1.c\nwire l1.o -> out.1\n");
+        add("Shockwave", "node ki src-kick 0 -30\nnode pen pen 0 100\nnode tr travel 250 -70\nset tr.takes = 0.7\nset tr.fades = 30\nnode cu curve 500 -110\nset cu.lo = 0.2\n"
+                + "set cu.hi = 1.5\nnode sm smooth 500 90\nset sm.smooth = 35\nnode ni nib 750 -70\nset ni.width = 40\nset ni.thickness = 14\nnode al alternate 750 170\n"
+                + "set al.c1 = #ff5a4a\nset al.c2 = #ffd8b0\nnode l1 layer 1000 60\nnode out brush 1250 60\nwire ki.o -> tr.a\nwire tr.o -> cu.a\nwire cu.o -> ni.width\n"
+                + "wire pen.o -> sm.a\nwire sm.o -> ni.a\nwire ni.o -> l1.a\nwire al.o -> l1.c\nwire l1.o -> out.1\n");
+        add("Sound Skyline", "node sa spectrumalong 0 320\nnode pen pen 0 530\nnode cu curve 250 370\nset cu.lo = 0.05\nset cu.hi = 1\nnode ry rays 500 480\nset ry.spacing = 9\n"
+                + "set ry.length = 190\nset ry.width = 5\nnode ri ribbon 500 700\nset ri.width = 2\nnode rm ramp 500 130\nset rm.by = along\nset rm.colours = 4\n"
+                + "set rm.c1 = #f04a7a\nset rm.c2 = #f7a04a\nset rm.c3 = #4ad8c0\nset rm.c4 = #5a7af0\nnode l1 layer 750 310\nnode l2 layer 750 530\nset l2.c1 = #f4f0ff\n"
+                + "set l2.opacity = 160\nnode out brush 1000 420\nwire sa.o -> cu.a\nwire cu.o -> ry.length\nwire pen.o -> ry.a\nwire pen.o -> ri.a\nwire ry.o -> l1.a\n"
+                + "wire rm.o -> l1.c\nwire ri.o -> l2.a\nwire l1.o -> out.1\nwire l2.o -> out.2\n");
+        add("Breathing Shell", "node ba src-bass 0 140\nnode pen pen 0 270\nnode tr travel 250 130\nset tr.takes = 1.2\nnode cu curve 500 180\nset cu.lo = 0.4\nset cu.hi = 1.2\n"
+                + "node sm smooth 500 380\nset sm.smooth = 40\nnode ov overshoot 750 300\nset ov.throw = 290\nset ov.sideways = 30\nset ov.copies = 11\n"
+                + "node ri ribbon 1000 400\nset ri.width = 1.4\nnode r2 ribbon 1000 550\nset r2.width = 3\nnode rm ramp 1000 50\nset rm.by = in turn\nset rm.colours = 6\n"
+                + "set rm.c1 = #d88af8\nset rm.c2 = #e85ac0\nset rm.c3 = #f0506a\nset rm.c4 = #f0784a\nset rm.c5 = #f0a03c\nset rm.c6 = #d8c43c\nnode l1 layer 1250 220\n"
+                + "node l2 layer 1250 440\nset l2.c1 = #e8b0ff\nnode out brush 1500 330\nwire ba.o -> tr.a\nwire tr.o -> cu.a\nwire cu.o -> ov.throw\nwire pen.o -> sm.a\n"
+                + "wire sm.o -> ov.a\nwire sm.o -> r2.a\nwire ov.o -> ri.a\nwire ri.o -> l1.a\nwire rm.o -> l1.c\nwire r2.o -> l2.a\nwire l1.o -> out.1\n"
+                + "wire l2.o -> out.2\n");
+        add("Feather Wings", "node sa spectrumalong 0 200\nset sa.way = there and back\nnode pen pen 0 400\nnode cu curve 250 210\nset cu.lo = 0.2\nset cu.hi = 1.2\n"
+                + "node sm smooth 250 420\nset sm.smooth = 40\nnode o1 overshoot 500 170\nset o1.throw = 300\nset o1.sideways = 75\nset o1.copies = 1\n"
+                + "node o2 overshoot 500 360\nset o2.throw = 300\nset o2.sideways = -75\nset o2.copies = 1\nnode w1 weave 750 -100\nset w1.spacing = 6\nset w1.bow = 20\n"
+                + "set w1.width = 1.4\nnode w2 weave 750 470\nset w2.spacing = 6\nset w2.bow = -20\nset w2.width = 1.4\nnode ri ribbon 750 710\nset ri.width = 3\n"
+                + "node g1 ramp 750 140\nset g1.by = along\nset g1.colours = 3\nset g1.c1 = #f7f0d8\nset g1.c2 = #46c8d8\nset g1.c3 = #4a5ae0\nnode l1 layer 1000 80\n"
+                + "node l2 layer 1000 300\nnode l3 layer 1000 510\nset l3.c1 = #ffffff\nnode out brush 1250 300\nwire sa.o -> cu.a\nwire cu.o -> o1.throw\n"
+                + "wire cu.o -> o2.throw\nwire pen.o -> sm.a\nwire sm.o -> o1.a\nwire sm.o -> o2.a\nwire sm.o -> ri.a\nwire o1.o -> w1.a\nwire o2.o -> w2.a\n"
+                + "wire w1.o -> l1.a\nwire w2.o -> l2.a\nwire g1.o -> l1.c\nwire g1.o -> l2.c\nwire ri.o -> l3.a\nwire l1.o -> out.1\nwire l2.o -> out.2\n"
+                + "wire l3.o -> out.3\n");
+        add("Echo Tunnel", "node ki src-kick 0 -20\nnode pen pen 0 110\nnode cu curve 250 20\nset cu.lo = 0.35\nset cu.hi = 1.6\nset cu.shape = ease out\nnode ri ribbon 500 60\n"
+                + "set ri.width = 9\nnode fe feedback 750 60\nset fe.echoes = 16\nset fe.every = 0.06\nset fe.zoom = -9\nset fe.turn = 5\nset fe.fade = 7\nset fe.hue = 9\n"
+                + "node l1 layer 1000 60\nset l1.c1 = #ff5a8a\nnode out brush 1250 60\nwire ki.o -> cu.a\nwire cu.o -> ri.width\nwire pen.o -> ri.a\nwire ri.o -> fe.a\n"
+                + "wire fe.o -> l1.a\nwire l1.o -> out.1\n");
+        add("Paper Mandala", "node sa spectrumalong 0 40\nnode pen pen 0 250\nnode cu curve 250 20\nset cu.lo = 0.25\nset cu.hi = 1.3\nnode sm smooth 250 230\nset sm.smooth = 45\n"
+                + "node ni nib 500 80\nset ni.width = 30\nset ni.thickness = 8\nnode re repeat 750 -20\nset re.kind = kaleido\nset re.copies = 11\n"
+                + "node al alternate 750 150\nset al.c1 = #46d8c8\nset al.c2 = #5a7af0\nnode l1 layer 1000 70\nnode out brush 1250 70\nwire sa.o -> cu.a\n"
+                + "wire cu.o -> ni.width\nwire pen.o -> sm.a\nwire sm.o -> ni.a\nwire ni.o -> re.a\nwire re.o -> l1.a\nwire al.o -> l1.c\nwire l1.o -> out.1\n");
     }
 
     private AlcGraphBrushes() {

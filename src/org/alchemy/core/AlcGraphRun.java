@@ -231,7 +231,9 @@ public final class AlcGraphRun {
         for (AlcNodes.Socket s : t.in) {
             AlcGraph.Wire w = into.get(n.id + "." + s.id);
             if (w != null) {
-                o.in.put(s.id, new AlcGraphNodes.Plug(add(g, g.node(w.from), into), w.out));
+                AlcGraphNodes.Op f = add(g, g.node(w.from), into);
+                f.bent |= "Paths".equals(t.group);
+                o.in.put(s.id, new AlcGraphNodes.Plug(f, w.out));
             }
         }
         for (AlcNodes.Setting s : t.settings) {
@@ -263,6 +265,31 @@ public final class AlcGraphRun {
 
     long change() {
         return ++clock;
+    }
+
+    /** how much of its lines the stroke keeps while frames come late (AlcLabPace.Ease), 1: all */
+    private float ease = 1;
+    long easeStamp;
+
+    public float ease() {
+        return ease;
+    }
+
+    public void ease(float e) {
+        if (e != ease) {
+            ease = e;
+            easeStamp = change();
+        }
+    }
+
+    /** does it have nodes that can do with fewer lines? */
+    public boolean canEase() {
+        for (int i = 0; i < inBrush; i++) {
+            if (ops.get(i).detail != null) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** A frame: take in the music, the pen and the pins. dtMs since the last; reaction 0..200 (the toolbar's) */

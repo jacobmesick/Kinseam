@@ -265,7 +265,7 @@ class AlcNodePreview {
             }
             return;
         }
-        for (int s = 0; s < 3; s++) {   // as a Layer puts them together
+        for (int s = 0; s < m.sets(); s++) {   // as a Layer puts them together
             for (int j = 0; j < m.parts(); j++) {
                 GeneralPath d = new GeneralPath(GeneralPath.WIND_NON_ZERO);
                 for (int i = 0; i < n; i++) {
