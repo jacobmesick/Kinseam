@@ -47,7 +47,7 @@ import jpen.event.PenListener;
  * Stores all shapes created and handles all graphics related stuff<br>
  * Think saving pdfs, printing, and of course displaying! 
  */
-public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, MouseMotionListener, PenListener, Printable {
+public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, MouseMotionListener, PenListener, Printable, AlcPenInk.Pen {
     //////////////////////////////////////////////////////////////
     // GLOBAL SHAPE SETTINGS
     //////////////////////////////////////////////////////////////
@@ -280,6 +280,7 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
                 pm = new PenManager(this);
                 pm.pen.addListener(this);
                 pm.pen.setFrequencyLater(200);
+                AlcPenDriver.closeAtExit(pm);
             } catch (Throwable t) {
                 pm = null;
                 System.err.println("Kinseam: no pen tablet support here (" + t + "); the mouse still draws");
@@ -652,6 +653,16 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
         return penSense.hardest();
     }
 
+    /** Kinseam: the most a tablet pen has leaned in a stroke since Kinseam opened, radians (0: none has) */
+    float hardestTilt() {
+        return mostTilt;
+    }
+
+    /** Kinseam: the tablet's driver is there but turned Kinseam away, and Windows doesn't report the pen either */
+    boolean penRefused() {
+        return inkAt == 0 && pm != null && AlcPenDriver.refused(pm);
+    }
+
     /** Get the pen pressure (if available)
      * @return
      */
@@ -784,21 +795,6 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
                 Math.round(c[0]), Math.round(c[1]), e.getClickCount(), e.isPopupTrigger(), e.getButton());
     }
 
-    /** Set the pen location - set internally by pen events */
-    private void setPenLocation(PLevelEvent ev) {
-        for (PLevel level : ev.levels) {
-            PLevel.Type levelType = level.getType();
-            switch (levelType) {
-                case X:
-                    penLocation.x = level.value;
-                    break;
-                case Y:
-                    penLocation.y = level.value;
-                    break;
-            }
-        }
-    }
-
     /** Has the pen location changed - useful for filtering out repeats
      * @return Boolean indicating if the pen location has changed or not
      */
@@ -816,14 +812,17 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
         return penType;
     }
 
-    /** Set the pen type - Default is PEN_CURSOR 
-     * @param ev PenEvent from JPen pen tablet library
-     */
+    /** Set the pen type - Default is PEN_CURSOR: what the JPen pen tablet library says it is */
     private void setPenType() {
-        if (pm == null) {
-            return;
+        if (pm != null) {
+            kindSays(pm.pen.getKind().getType());
         }
-        PKind.Type kindType = pm.pen.getKind().getType();
+    }
+
+    void kindSays(PKind.Type kindType) {
+        if (kindType == PKind.Type.CURSOR && penType != PEN_CURSOR && penSense.drawing()) {
+            return;   // Kinseam: the tablet was quiet for a moment. The stroke is the pen's to its end
+        }
         switch (kindType) {
             case CUSTOM:
                 penType = 0;
@@ -834,7 +833,9 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
                     setAlpha(currentAlphaSet[currentColorIndex]);
                 }
                 setColor(currentColorSet.get(currentColorIndex));                    
-                Alchemy.toolBar.refreshColorButton();
+                if (Alchemy.toolBar != null) {
+                    Alchemy.toolBar.refreshColorButton();
+                }
                 penType = PEN_STYLUS;
                 break;
             case ERASER:
@@ -843,7 +844,9 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
                     setAlpha(currentAlphaSet[currentColorIndex]);
                 }
                 setColor(currentColorSet.get(currentColorIndex));
-                Alchemy.toolBar.refreshColorButton();
+                if (Alchemy.toolBar != null) {
+                    Alchemy.toolBar.refreshColorButton();
+                }
                 penType = PEN_ERASER;
                 break;
             case CURSOR:
@@ -3205,60 +3208,122 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
     //////////////////////////////////////////////////////////////
     // PEN EVENTS
     //////////////////////////////////////////////////////////////
+    /** Kinseam: when Windows Ink last reported the pen, ms (0: never) */
+    private long inkAt;
+    /** while Windows Ink reports the pen, the tablet's driver isn't asked, ms */
+    private static final long INK_HOLDS = 1000;
+    private int inkKind = PEN_CURSOR;
+    private float mostTilt;
+
+    private boolean inkHolds() {
+        return inkAt != 0 && System.nanoTime() / 1000000 - inkAt < INK_HOLDS;
+    }
+
+    /** Kinseam: the pen, as Windows Ink reports it (see AlcPenInk). x, y: on the canvas; the tilt in radians */
+    public void inkPen(float x, float y, float pressure, float tiltX, float tiltY, boolean eraser) {
+        inkAt = Math.max(1, System.nanoTime() / 1000000);
+        if (AlcGeometry.replaying || AlcSongs.get().isFeeding()) {
+            return;   // a shape or a song is being drawn: the real pen waits
+        }
+        int kind = eraser ? PEN_ERASER : PEN_STYLUS;
+        if (kind != inkKind && (eraser || inkKind == PEN_ERASER)) {
+            kindSays(eraser ? PKind.Type.ERASER : PKind.Type.STYLUS);   // turned round: its colour changes too
+        }
+        inkKind = kind;
+        penType = kind;
+        penFeels(pressure, tiltX, tiltY);
+        penAt(x, y, true, true);
+    }
+
     public void penKindEvent(PKindEvent ev) {
-        setPenType();
+        if (!inkHolds()) {
+            setPenType();
+        }
     }
 
     public void penLevelEvent(PLevelEvent ev) {
         if (AlcGeometry.replaying) {
             return;   // a shape is being traced for the brush: the real pen waits
         }
+        if (inkHolds()) {
+            return;   // Kinseam: Windows Ink has the pen
+        }
+        boolean tablet = pm.pen.getKind().getType() != PKind.Type.CURSOR;
         // Kinseam: the mouse took over (see setPenLocation) and now the tablet pen is back
-        if (penType == PEN_CURSOR && pm != null && pm.pen.getKind().getType() != PKind.Type.CURSOR) {
+        if (penType == PEN_CURSOR && tablet) {
             setPenType();
         }
         // Register the pen pressure, tilt and location 
         // Do this only if this is an actual pen
         // Otherwise register pen location using the mouse
         if (penType != PEN_CURSOR) {
-            penSense.report(pm.pen.getLevelValue(PLevel.Type.PRESSURE), penDown, System.nanoTime() / 1000000);
-            // Pressure and tilt is only good when the pen is down
-            if (penDown) {
-                penPressure = pm.pen.getLevelValue(PLevel.Type.PRESSURE);
-                // parabolic sensitivity
-                penPressure *= penPressure;
-                // Kinseam: Steady Hand calms a jumpy pressure sensor too
-                if (steadyPen != null && steadyPen.on() && steadying()) {
-                    long now = System.nanoTime();
-                    penPressure = steadyPressureStarted ? steadyPen.pressure(penPressure, now) : steadyPen.startPressure(penPressure, now);
-                    steadyPressureStarted = true;
-                }
-                penTilt.x = pm.pen.getLevelValue(PLevel.Type.TILT_X);
-                penTilt.y = pm.pen.getLevelValue(PLevel.Type.TILT_Y);
+            if (tablet) {   // (in a pen's stroke the library may call it the mouse for a while: that says nothing of pressure)
+                penFeels(pm.pen.getLevelValue(PLevel.Type.PRESSURE), pm.pen.getLevelValue(PLevel.Type.TILT_X), pm.pen.getLevelValue(PLevel.Type.TILT_Y));
             }
             // If this event is a movement
             if (ev.isMovement()) {
-                // Register the pen location even when the mouse is up
-                boolean steadyThis = penDown && !shiftHeld && steadyPen != null && steadyPen.on() && steadying();
-                if (steadyThis) {
-                    // (a report can carry only x or only y: start from where the pen really is, not the steadied point)
-                    penLocation.x = steadyPen.rawX();
-                    penLocation.y = steadyPen.rawY();
+                float x = 0, y = 0;
+                boolean hasX = false, hasY = false;
+                for (PLevel level : ev.levels) {
+                    if (level.getType() == PLevel.Type.X) {
+                        x = level.value;
+                        hasX = true;
+                    } else if (level.getType() == PLevel.Type.Y) {
+                        y = level.value;
+                        hasY = true;
+                    }
                 }
-                setPenLocation(ev);
-                if (penDown && shiftHeld) {
-                    float[] c = snap(penLocation.x, penLocation.y);
-                    penLocation.x = c[0];
-                    penLocation.y = c[1];
-                } else if (steadyThis) {
-                    // Kinseam: Steady Hand - brushes that read the pen's own position get it steadied
-                    float[] c = steadyPen.move(penLocation.x, penLocation.y, System.nanoTime());
-                    penLocation.x = c[0];
-                    penLocation.y = c[1];
-                }
-                penLocationChanged = true;
+                penAt(x, y, hasX, hasY);
             }
         }
+    }
+
+    /** How hard the tablet's pen is pressed (0..1, as it comes) and how it leans */
+    private void penFeels(float pressure, float tiltX, float tiltY) {
+        penSense.report(pressure, penDown, System.nanoTime() / 1000000);
+        // Pressure and tilt is only good when the pen is down
+        if (penDown) {
+            // parabolic sensitivity
+            penPressure = pressure * pressure;
+            // Kinseam: Steady Hand calms a jumpy pressure sensor too
+            if (steadyPen != null && steadyPen.on() && steadying()) {
+                long now = System.nanoTime();
+                penPressure = steadyPressureStarted ? steadyPen.pressure(penPressure, now) : steadyPen.startPressure(penPressure, now);
+                steadyPressureStarted = true;
+            }
+            penTilt.x = tiltX;
+            penTilt.y = tiltY;
+            if (pressure > 0) {
+                mostTilt = Math.max(mostTilt, (float) Math.hypot(tiltX, tiltY));
+            }
+        }
+    }
+
+    /** Where the tablet's pen is, even when it is up. A report can carry only x or only y */
+    private void penAt(float x, float y, boolean hasX, boolean hasY) {
+        boolean steadyThis = penDown && !shiftHeld && steadyPen != null && steadyPen.on() && steadying();
+        if (steadyThis) {
+            // (start from where the pen really is, not the steadied point)
+            penLocation.x = steadyPen.rawX();
+            penLocation.y = steadyPen.rawY();
+        }
+        if (hasX) {
+            penLocation.x = x;
+        }
+        if (hasY) {
+            penLocation.y = y;
+        }
+        if (penDown && shiftHeld) {
+            float[] c = snap(penLocation.x, penLocation.y);
+            penLocation.x = c[0];
+            penLocation.y = c[1];
+        } else if (steadyThis) {
+            // Kinseam: Steady Hand - brushes that read the pen's own position get it steadied
+            float[] c = steadyPen.move(penLocation.x, penLocation.y, System.nanoTime());
+            penLocation.x = c[0];
+            penLocation.y = c[1];
+        }
+        penLocationChanged = true;
     }
 
     public void penButtonEvent(PButtonEvent arg0) {

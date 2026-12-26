@@ -49,7 +49,11 @@ public class PenOrMouseCheck {
         need(!s.mouse(60, 0, 6004), "a pen touching down fast, before its first pressure: the pen");
         s.report(0.4f, true, 6010);
         need(!s.mouse(60, 0, 6012) && !s.mouse(-900, 700, 6300), "a pressed tip is the pen, however far off the pointer is");
-        need(s.mouse(60, 0, 7100), "a pen taken away without a word is forgotten in a second");
+        need(!s.mouse(60, 0, 7100) && !s.mouse(60, 0, 60000), "a pen held still in a stroke, saying nothing, is still the pen");
+        s.release();
+        s.report(0.4f, false, 7110);
+        need(!s.mouse(60, 0, 7112) && s.mouse(60, 0, 8200), "between strokes, a pen taken away without a word is forgotten in a second");
+        s.press(7150);
         s.report(0.7f, true, 7200);
         s.report(0.2f, true, 7210);
         s.release();

@@ -88,13 +88,20 @@ final class AlcSetupCheck {
         return new Result("MIDI", State.PASS, "Found " + names, "");
     }
 
-    /** hardest: how hard a tablet pen has pressed so far, 0..1 */
-    static Result pen(float hardest) {
+    /** hardest: how hard a tablet pen has pressed so far, 0..1. tilt: the most it leaned, radians. refused: the tablet's driver wouldn't connect */
+    static Result pen(float hardest, float tilt, boolean refused) {
         if (hardest > 0) {
-            return new Result("Pen", State.PASS, "Pen pressure works: the hardest press so far is " + Math.max(1, Math.round(hardest * 100)) + "%", "");
+            long lean = Math.round(Math.toDegrees(tilt));
+            return new Result("Pen", State.PASS, "Pen pressure works: the hardest press so far is " + Math.max(1, Math.round(hardest * 100)) + "%, "
+                    + (lean > 0 ? "the most it leaned is " + lean + " degrees" : "no tilt felt yet"), "");
+        }
+        if (refused) {
+            return new Result("Pen", State.WARN, "The tablet's driver refused Kinseam: a pen draws like a mouse, without pressure",
+                    "Turn on Windows Ink in the tablet's own settings, or restart the computer. Then draw a line on the canvas");
         }
         return new Result("Pen", State.PASS, "The mouse draws. No tablet pen pressure felt yet",
-                "With a tablet, draw a line on the canvas, light then hard: this row shows how hard it pressed");
+                "With a tablet, draw a line on the canvas, light then hard: this row shows how hard it pressed. "
+                + "If it stays like this, turn on Windows Ink in the tablet's own settings");
     }
 
     static Result output(String share, String ndi, boolean mac) {
@@ -195,7 +202,7 @@ final class AlcSetupCheck {
         final Timer listen = new Timer(50, new ActionListener() {
 
             public void actionPerformed(ActionEvent e) {
-                int press = Math.round(Alchemy.canvas.hardestPress() * 100);
+                int press = Math.round(Alchemy.canvas.hardestPress() * 100) * 1000 + (int) Math.round(Math.toDegrees(Alchemy.canvas.hardestTilt()));
                 if (press != felt[0] && last[0] != null) {
                     felt[0] = press;
                     show[0].run();   // the pen pressed harder than before
@@ -217,7 +224,7 @@ final class AlcSetupCheck {
 
             public void run() {
                 boolean mac = Alchemy.OS == AlcConstants.OS_MAC;
-                Result[] r = {music(probes[0], peak[0]), midi(probes[1]), pen(Alchemy.canvas.hardestPress()), output(probes[2], probes[3], mac), graphics(probes[4]),
+                Result[] r = {music(probes[0], peak[0]), midi(probes[1]), pen(Alchemy.canvas.hardestPress(), Alchemy.canvas.hardestTilt(), Alchemy.canvas.penRefused()), output(probes[2], probes[3], mac), graphics(probes[4]),
                     disk(Long.parseLong(probes[5]), ffmpeg())};
                 last[0] = r;
                 State[] st = new State[r.length];

@@ -30,10 +30,14 @@ public class SetupCheckCheck {
         r = AlcSetupCheck.midi("none");
         need(r.state == AlcSetupCheck.State.WARN && r.next.contains("without"), "no controller: a warning, not a failure (you can draw without one): " + r.next);
 
-        r = AlcSetupCheck.pen(0.834f);
-        need(r.state == AlcSetupCheck.State.PASS && r.words.contains("83%") && r.next.isEmpty(), "a pen that pressed: " + r.words);
-        r = AlcSetupCheck.pen(0);
-        need(r.state == AlcSetupCheck.State.PASS && r.next.contains("draw a line"), "no pen yet: fine, with how to try it: " + r.next);
+        r = AlcSetupCheck.pen(0.834f, 0.7f, false);
+        need(r.state == AlcSetupCheck.State.PASS && r.words.contains("83%") && r.words.contains("40 degrees") && r.next.isEmpty(), "a pen that pressed and leaned: " + r.words);
+        r = AlcSetupCheck.pen(0.834f, 0, true);
+        need(r.state == AlcSetupCheck.State.PASS && r.words.contains("83%") && r.words.contains("no tilt"), "one that doesn't lean, or can't: " + r.words);
+        r = AlcSetupCheck.pen(0, 0, false);
+        need(r.state == AlcSetupCheck.State.PASS && r.next.contains("draw a line") && r.next.contains("Windows Ink"), "no pen yet: fine, with how to try it: " + r.next);
+        r = AlcSetupCheck.pen(0, 0, true);
+        need(r.state == AlcSetupCheck.State.WARN && r.words.contains("refused") && r.next.contains("Windows Ink"), "the tablet's driver turned Kinseam away: a warning: " + r.words);
 
         r = AlcSetupCheck.output("OK DirectX 11", "NOT INSTALLED", false);
         need(r.state == AlcSetupCheck.State.PASS && r.words.contains("Spout"), "Spout ready: " + r.words);
