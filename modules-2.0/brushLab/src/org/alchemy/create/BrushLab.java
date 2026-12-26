@@ -148,7 +148,7 @@ public class BrushLab extends AlcModule implements AlcConstants {
         AlcDrift.Body drift;
         /** Flag: the chain it waves as (made when the flow first steps) */
         AlcFlag flag;
-        float[] xs = new float[64], ys = new float[64], ps = new float[64], sp = new float[64], tilt = new float[64], ts = new float[64];
+        float[] xs = new float[64], ys = new float[64], ps = new float[64], sp = new float[64], tilt = new float[64], ts = new float[64], raw = new float[64], hit = new float[64], lean = new float[64];
         int n;
         float speed;
         /** the layer being laid out: its Gradient start, 0..1 (hold then blend) */
@@ -346,6 +346,9 @@ public class BrushLab extends AlcModule implements AlcConstants {
             ink.sp = sp;
             ink.tilt = tilt;
             ink.ts = ts;
+            ink.raw = raw;
+            ink.hit = hit;
+            ink.lean = lean;
         }
 
         /** its shapes, laid out off the Swing thread and waiting to go on the canvas (null: put at once) */
@@ -379,6 +382,9 @@ public class BrushLab extends AlcModule implements AlcConstants {
                 sp = java.util.Arrays.copyOf(sp, m);
                 tilt = java.util.Arrays.copyOf(tilt, m);
                 ts = java.util.Arrays.copyOf(ts, m);
+                raw = java.util.Arrays.copyOf(raw, m);
+                hit = java.util.Arrays.copyOf(hit, m);
+                lean = java.util.Arrays.copyOf(lean, m);
                 for (Map.Entry<AlcRecipe.Wire, float[]> e : inked.entrySet()) {
                     e.setValue(java.util.Arrays.copyOf(e.getValue(), m));
                 }
@@ -401,6 +407,9 @@ public class BrushLab extends AlcModule implements AlcConstants {
             sp[n] = Math.min(1, speed / 3f);
             tilt[n] = tl;
             ts[n] = t;
+            raw[n] = own(p);
+            hit[n] = canvas.takePenAttack();
+            lean[n] = canvas.getPenLean();
             for (Map.Entry<AlcRecipe.Wire, float[]> e : inked.entrySet()) {
                 String src = e.getKey().source;
                 // a hit random keeps the count it was drawn at (whole numbers stay exact in a float to 16M)
@@ -414,6 +423,25 @@ public class BrushLab extends AlcModule implements AlcConstants {
             n++;
             if (ink != null) {
                 ink.n = n;
+            }
+        }
+
+        /** the pen's own pressure for one of ours (p: used when it hasn't said) */
+        private float own(float p) {
+            float q = canvas.getPenPressure();
+            return canvas.getPenType() == AlcConstants.PEN_CURSOR ? 1 : q > 0 ? (float) Math.min(1, Math.sqrt(q)) : n > 0 ? raw[n - 1] : p < 0 ? 0 : (float) Math.sqrt(p);
+        }
+
+        /** the pen stays where it is: how hard it presses there still counts */
+        void feel() {
+            if (ink == null || n < 1 || canvas.getPenType() == AlcConstants.PEN_CURSOR) {
+                return;   // a mouse feels nothing, and a pen can look like one between two reports
+            }
+            float a = canvas.takePenAttack(), p = own(-1);
+            if (a > hit[n - 1] || p > raw[n - 1] + 0.01f) {
+                hit[n - 1] = Math.max(hit[n - 1], a);
+                raw[n - 1] = Math.max(raw[n - 1], p);
+                ink.felt++;
             }
         }
 
@@ -1700,6 +1728,7 @@ public class BrushLab extends AlcModule implements AlcConstants {
         for (int i = 0; i < s.n; i++) {
             if (s.ps[i] < 0) {
                 s.ps[i] = p;
+                s.raw[i] = Math.max(s.raw[i], (float) Math.sqrt(p));
             }
         }
         s.waiting = false;
@@ -1803,6 +1832,7 @@ public class BrushLab extends AlcModule implements AlcConstants {
         if (s.waiting) {
             fillWaiting(s, penPressure.settle(-1f));   // a quick tap: the pen never reported
         }
+        s.feel();
         if (s.fill == LOOP) {
             s.region = AlcAreaFill.loop(s.xs, s.ys, s.n, MIN_LOOP);
             if (s.ink != null) {
@@ -2751,6 +2781,9 @@ public class BrushLab extends AlcModule implements AlcConstants {
             if (s.run != null) {
                 if (s.flowDirty) {
                     s.ink.moved++;   // its nodes take the flow's new places
+                }
+                if (s == drawing) {
+                    s.feel();
                 }
                 step(s, now, true);
                 moves = s.run.lives() || s.run.changed();   // (a pin or Reaction moves the ones that rest)

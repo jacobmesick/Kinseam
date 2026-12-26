@@ -291,6 +291,9 @@ public final class AlcGraphRun {
                 mid.u = 0.5f;
             }
         }
+        if (ink.down) {
+            ink.held = now - ink.born;
+        }
         if (ink.moved != moved) {
             moved = ink.moved;
             flowStamp = change();

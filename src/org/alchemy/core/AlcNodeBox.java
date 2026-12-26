@@ -122,7 +122,7 @@ final class AlcNodeBox {
         String source = AlcNodes.source(n.type);
         title = q != null ? q.name : t == null ? n.type : AlcNodes.isPin(n.type) ? g.pinName(n) : t.name;
         tag = q != null ? q.in.size() == 1 ? "1 node" : q.in.size() + " nodes" : t == null ? "newer" : AlcNodes.isPin(n.type) ? "pinned" : AlcNodes.BRUSH.equals(n.type) ? "the end"
-                : AlcNodes.PEN.equals(n.type) || source != null && AlcLab.isPen(source) ? "as you draw" : source != null ? g.choice(n, "when") : "";
+                : AlcNodes.PEN.equals(n.type) || AlcNodes.isPenSignal(n.type) ? "as you draw" : source != null ? g.choice(n, "when") : "";
         if (q != null) {
             front();
         } else if (t == null) {

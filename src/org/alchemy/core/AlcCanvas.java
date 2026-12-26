@@ -637,6 +637,16 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
         return penDown;
     }
 
+    /** Kinseam: how suddenly the pen was pressed since this was last asked, 0..1 (-1: no tablet has said) */
+    public float takePenAttack() {
+        return penType == PEN_CURSOR ? -1 : penSense.attack();
+    }
+
+    /** Kinseam: which way the pen leans, radians clockwise from straight up (NaN: a mouse, or a pen standing up) */
+    public float getPenLean() {
+        return penType == PEN_CURSOR ? Float.NaN : AlcPenSense.lean(penTilt.x, penTilt.y);
+    }
+
     /** Kinseam: the hardest a tablet pen has pressed since Kinseam opened, 0..1 (0: none has drawn yet) */
     float hardestPress() {
         return penSense.hardest();

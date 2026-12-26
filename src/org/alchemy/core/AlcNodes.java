@@ -229,6 +229,12 @@ public final class AlcNodes {
         return SOURCES.get(type);
     }
 
+    /** Does a node read the pen: decided as you draw? */
+    static boolean isPenSignal(String type) {
+        Type t = get(type);
+        return t != null && "Pen".equals(t.sub);
+    }
+
     static String sourceId(String source) {
         return "src-" + source.toLowerCase(Locale.ROOT).replace(' ', '-');
     }
@@ -444,6 +450,25 @@ public final class AlcNodes {
             }
             SOURCES.put(t.id, s);
         }
+        add(new Type("pencurve", "Pressure curve", sig, "Pen", "Pressure, fitted to your hand. It hears the whole range of the pen, light touches too. A mouse counts as full"))
+                .out("o", "Value", Kind.SIGNAL).set(list("feel", "Feel", "Soft: a light touch goes far. Normal: half a press is half. Firm: it takes a real press", "normal", "soft", "normal", "firm").fixed(),
+                        n("full", "Full at", 20, 100, 100, "How hard a press counts as all of it, in percent of what the pen can feel").whole().fixed());
+        add(new Type("penattack", "Press attack", sig, "Pen", "How suddenly you press, like hitting a drum pad: a stab is full, a soft landing hardly anything. A mouse lands hard"))
+                .out("o", "Value", Kind.SIGNAL).set(list("where", "Counts for", "Each press: around the spot where you pressed. The whole stroke: how the pen landed sets all of it", "each press", "each press", "the whole stroke").fixed(),
+                        n("full", "Full at", 10, 100, 50, "How much sudden pressure counts as all of it, in percent. Lower: it takes less").whole().fixed(),
+                        n("ms", "Fall time", 20, 4000, 300, "How long it takes to fall away along the stroke, in milliseconds").whole().fixed());
+        add(new Type("dwell", "Dwell", sig, "Pen", "How long the pen rests in one place, like ink that spreads while you wait. It grows as you hold still, and stays"))
+                .out("o", "Value", Kind.SIGNAL).set(n("full", "Full after", 100, 8000, 1000, "How long a rest counts as all of it, in milliseconds").whole().fixed(),
+                        n("spread", "Spread", 1, 300, 24, "How far it reaches along the line, either side of the place, in pixels").whole().fixed());
+        String toward = "The way that counts as full, like a compass, in degrees: 0 up, 90 right, 180 down, 270 left",
+                within = "How far off that way it still counts, in degrees. 180: it fades all the way round to the opposite. Less: only near it",
+                counts = "One way: the opposite way is the least. Both ways: the opposite counts the same, like a flat nib";
+        add(new Type("strokedirection", "Stroke direction", sig, "Pen", "Which way the line is heading: thick downstrokes and thin upstrokes. Works with a mouse too"))
+                .out("o", "Value", Kind.SIGNAL).set(n("toward", "Toward", 0, 360, 180, toward).whole(), n("within", "Within", 10, 180, 180, within).whole(),
+                        list("counts", "Counts", counts, "one way", "one way", "both ways").fixed());
+        add(new Type("leandirection", "Lean direction", sig, "Pen", "Which way the pen leans, on tablets that report tilt. A mouse, or a pen standing straight up, gives the middle"))
+                .out("o", "Value", Kind.SIGNAL).set(n("toward", "Toward", 0, 360, 90, toward).whole(), n("within", "Within", 10, 180, 180, within).whole(),
+                        list("counts", "Counts", counts, "one way", "one way", "both ways").fixed());
         add(new Type("curve", "Curve", sig, "Change a signal", "Reshapes a signal and sets the range it covers. One Curve can feed as many settings as you like"))
                 .in("a", "Signal", Kind.SIGNAL).out("o", "Value", Kind.SIGNAL)
                 .set(list("shape", "Shape", "How it gets from the lowest to the highest", "straight", AlcRecipe.SHAPES),

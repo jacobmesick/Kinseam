@@ -921,6 +921,24 @@ Working with them:
 - The **test stroke** on the right shows the brush with the music that is playing. Draw on it to try
   your own line. The nodes that cost the most say so underneath.
 
+**What the pen can do.** Under **Signals > Pen**, besides Pressure, Speed, Tilt and Along:
+
+- **Pressure curve** is pressure fitted to your hand. **Feel** *soft* lets a light touch go far, *firm* wants a real
+  press. **Full at** is how hard a press counts as all of it. It hears light touches that plain Pressure doesn't.
+- **Press attack** is how suddenly you press, like hitting a drum pad: a stab is full, a soft landing hardly
+  anything. It counts around the spot where you pressed, or, with **Counts for** *the whole stroke*, the way the
+  pen landed sets all of it. Lower **Full at** if you have to hit too hard.
+- **Dwell** is how long the pen rests in one place. It grows while you hold still and stays afterwards. **Full
+  after** is how long a rest it takes, **Spread** how far along the line it reaches.
+- **Stroke direction** is which way the line is heading. As it comes, down is full and up is nothing: thick
+  downstrokes, thin upstrokes. **Toward** picks another way (0 up, 90 right, 180 down, 270 left), **Within** how far
+  off it still counts, and **Counts** *both ways* makes a flat nib.
+- **Lean direction** is the same for the way the pen leans, on tablets that report tilt.
+
+With a mouse, Stroke direction and Dwell work as they do with a pen. Pressure curve counts as full, every stroke
+lands hard, and Lean direction gives the middle. A setting wired to one of these goes down to nothing when the
+signal does: put a **Curve** in between to keep some, for example from 0.3 to 1.
+
 **Several nodes at once.** Select a group of nodes and they move, copy and go together.
 
 ![Night Vine with a box drawn around part of it: the nodes it touches light up](manual/node-select.png)

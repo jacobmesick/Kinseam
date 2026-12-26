@@ -27,6 +27,12 @@ public final class AlcGraphParts {
         public int n;
         /** each point's place, pressure, speed, tilt (0..1) and time (ms after born) */
         public float[] xs, ys, ps, sp, tilt, ts;
+        /** the pen's own pressure (0..1, not squared), how suddenly it was pressed (-1: the tablet didn't say) and which way
+         *  it leaned, radians clockwise from straight up (NaN: no way). Null: nobody knows */
+        public float[] raw, hit, lean;
+        /** counts what the pen felt while it stayed in one place; how long it has been down, ms after born */
+        public long felt;
+        public float held;
         public long seed, born;
         /** Primary and Secondary, and the palette strip */
         public Color c1 = Color.BLACK, c2 = Color.WHITE;
