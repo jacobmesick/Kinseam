@@ -17,14 +17,15 @@ final class AlcPenSense {
 
     /** the pointer this near the tablet's last report is the pen, px */
     static final int NEAR = 12;
-    /** a pressed tip counts for this long without a report, ms (a pen taken away may never say it lifted) */
+    /** between strokes a pressed tip counts for this long without a report, ms (a pen taken away may never say it lifted) */
     private static final long HELD = 1000;
     /** a pen that has just touched down hasn't reported its pressure yet, ms */
     private static final long TOUCH = 150;
+    private static final long NEVER = Long.MIN_VALUE / 2;
 
-    private volatile long reported = Long.MIN_VALUE / 2;
+    private volatile long reported = NEVER;
     private volatile boolean tip;
-    private long pressed = Long.MIN_VALUE / 2;
+    private volatile long pressed = NEVER;
     private volatile float hardest;
     private final AlcGraphPen.Meter meter = new AlcGraphPen.Meter();
     private float attack = -1;
@@ -52,7 +53,7 @@ final class AlcPenSense {
     /** It ended: the tip is up */
     void release() {
         tip = false;
-        pressed = Long.MIN_VALUE / 2;
+        pressed = NEVER;
         synchronized (meter) {
             meter.clear();
             attack = -1;
@@ -79,7 +80,12 @@ final class AlcPenSense {
             return false;
         }
         long since = ms - reported;
-        return !(tip && since < HELD) && !(ms - pressed < TOUCH && since < TOUCH);
+        return !drawing() && !(tip && since < HELD) && !(ms - pressed < TOUCH && since < TOUCH);
+    }
+
+    /** A stroke is going on and the pen's tip is pressed: it is the pen's stroke to its end, however long it says nothing */
+    boolean drawing() {
+        return tip && pressed != NEVER;
     }
 
     /** the hardest press in a stroke since Kinseam opened, 0..1 (0: no pen has drawn yet) */

@@ -212,6 +212,14 @@ public class Alchemy implements AlcConstants {
         
 
         window.setVisible(true);
+        // Kinseam: the pen from Windows itself (the tablet's own driver stays as the other way)
+        if (OS == OS_WINDOWS) {
+            try {
+                AlcPenInk.start(window, canvas, canvas);
+            } catch (Throwable t) {
+                System.err.println("Kinseam: no Windows Ink here (" + t + "); the tablet's driver is asked for the pen");
+            }
+        }
         // Kinseam: frame report (kinseam-perf.txt)
         AlcFrameLog.install();
         AlcStallMeter.start();
