@@ -20,6 +20,8 @@ public class EdgeWatchCheck {
     }
 
     public static void main(String[] a) throws Exception {
+        java.io.File log = new java.io.File("kinseam-input.txt");
+        boolean hadLog = log.exists();
         final JFrame f = new JFrame("edges");
         final JPanel p = new JPanel() {
             @Override
@@ -60,6 +62,11 @@ public class EdgeWatchCheck {
             }
         });
         need(!AlcEdgeWatch.black(r, p), "a panel that isn't showing is left alone");
+        Thread.sleep(300);
+        need(new String(java.nio.file.Files.readAllBytes(log.toPath()), "UTF-8").contains("WENT BLACK"), "kinseam-input.txt says so");
+        if (!hadLog) {
+            log.delete();
+        }
         System.out.println(fails == 0 ? "EDGE WATCH OK" : "EDGE WATCH FAILED");
         System.exit(fails == 0 ? 0 : 1);
     }
