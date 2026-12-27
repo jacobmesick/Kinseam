@@ -137,7 +137,8 @@ public final class McpTools {
                 + "The Stroke light settings light Metal, Glass and Travel strokes whether the effects are on or off: Light (0-359, the direction it comes from: "
                 + "0 right, 90 below, 315 top right), Light Moves (0-100, the music swings it), Shine (0-100), Bend (0-100, how far glass bends), "
                 + "Ripple (0-100, glass on the kick), Travel Speed (25-400, % pulses per beat), Travel Width (2-100, % of the stroke), Film (0-100, oil slick film thickness: shifts its colours), Film Swirl (0-100, how far its bands drift; the bass pushes them).",
-                "{\"on\":{\"type\":\"boolean\"},\"preset\":{\"type\":\"string\",\"description\":\"Load this preset\"},"
+                "{\"on\":{\"type\":\"boolean\"},\"only_on_my_screen\":{\"type\":\"boolean\",\"description\":\"true: the artist sees the effects, but Spout, Syphon, NDI, replays and recordings go out without them\"},"
+                + "\"preset\":{\"type\":\"string\",\"description\":\"Load this preset\"},"
                 + "\"save_preset_as\":{\"type\":\"string\"},"
                 + "\"settings\":{\"type\":\"object\",\"additionalProperties\":{\"type\":\"number\"},\"description\":\"e.g. {\\\"Trails\\\": 80, \\\"Glow\\\": 60}\"}}");
         tool("audio_status", "Music input", true, false,

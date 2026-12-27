@@ -415,6 +415,26 @@ public final class AlcGpuFx {
     private AlcGpuFx() {
     }
 
+    /** Only on my screen: Spout, Syphon, NDI, the replay buffer and recordings go out without the effects */
+    static volatile boolean onlyScreen = PREFS.getBoolean("onlyScreen", false);
+    private static AlcSubToggleButton screenButton;
+
+    static void setOnlyScreen(boolean v) {
+        onlyScreen = v;
+        PREFS.putBoolean("onlyScreen", v);
+        if (screenButton != null) {
+            screenButton.setSelected(v);
+        }
+        if (Alchemy.canvas != null) {
+            Alchemy.canvas.redraw(true);
+        }
+    }
+
+    /** the picture that goes out is a different one from the screen's now */
+    static boolean cleanFeed() {
+        return onlyScreen && active() && AlcGpu.isHoped();
+    }
+
     /** The effects are on and something would show */
     static boolean active() {
         return on && (trails > 0 || glow > 0 || blur > 0 || kaleido > 0 || split > 0 || pixel > 0 || edges > 0 || strobe > 0);
@@ -638,7 +658,15 @@ public final class AlcGpuFx {
                     }
                 });
         onButton = onB;
-        col.add(row(onB));
+        screenButton = AlcSubControls.toggle("Only on My Screen",
+                "You see the effects; Spout, Syphon, NDI, the replay buffer and recordings get the drawing without them", onlyScreen,
+                new AlcSubControls.Setter() {
+
+                    public void set(int v) {
+                        setOnlyScreen(v == 1);
+                    }
+                });
+        col.add(row(onB, screenButton));
         col.add(note);
         // presets
         col.add(title("Presets"));

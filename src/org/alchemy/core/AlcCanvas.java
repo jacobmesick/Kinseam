@@ -412,14 +412,17 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
 
         // Kinseam: in layer mode the strokes (committed + live) are composed once into
         // the shared stroke frame, which the screen shows and Spout sends as is
-        java.awt.image.BufferedImage sf = (!drawUnder && layerMode() && !Alchemy.window.isTransparent()) ? strokeFrame() : null;
+        // (effects only on my screen: the screen has a picture of its own, with them)
+        java.awt.image.BufferedImage mine = outputPass ? null : AlcGpu.screenPicture(canvasImage);
+        Image pic = mine != null ? mine : canvasImage;
+        java.awt.image.BufferedImage sf = (mine == null && !drawUnder && layerMode() && !Alchemy.window.isTransparent()) ? strokeFrame() : null;
         if (sf != null) {
             g2.drawImage(sf, 0, 0, null);
         }
         // Draw the flattened buffImage
         if (sf == null && canvasImage != null && !drawUnder) {
             long c0 = System.nanoTime();
-            drawCanvasImage(g2);
+            drawCanvasImage(g2, pic);
             if (!outputPass) {
                 AlcFrameLog.detail("screen: canvas picture onto window", System.nanoTime() - c0);
             }
@@ -436,7 +439,7 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
         if (sf == null && redraw && !gpuHasLive && !drawUnder && canvasImage != null && liveBlended()) {
             // Kinseam blend modes: a blended stroke being drawn mixes with the pixels under it,
             // which a screen surface can't give - so compose it off screen, then show that
-            g2.drawImage(liveBlendFrame(), 0, 0, null);
+            g2.drawImage(liveBlendFrame(pic), 0, 0, null);
         } else if (sf == null && redraw && !gpuHasLive) {
             long l0 = System.nanoTime();
             // Draw the create, affect, and guide lists
@@ -454,7 +457,7 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
 
         // Draw the image on top of the current shapes
         if (drawUnder && canvasImage != null) {
-            drawCanvasImage(g2);
+            drawCanvasImage(g2, pic);
         }
 
         // Draw a red circle when saving a frame
@@ -1136,6 +1139,7 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
         } finally {
             g.dispose();
         }
+        AlcGpu.screenLifted(now, next, this, createShapes, affectShapes);
         return next;
     }
 
@@ -2143,7 +2147,7 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
      * Spout input and transparent Spout output, so neither needs its own render.
      */
     boolean layerMode() {
-        return liveBackground != null || AlcSpout.get().wantsCanvasLayer()
+        return liveBackground != null || AlcSpout.get().wantsCanvasLayer() || AlcGpuFx.cleanFeed()
                 || (imagePrivate && imageDisplay && image != null);
     }
 
@@ -2318,7 +2322,7 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
     private java.awt.image.BufferedImage liveBlendImage;
 
     /** Kinseam: the finished strokes plus the strokes being drawn, composed off screen */
-    private java.awt.image.BufferedImage liveBlendFrame() {
+    private java.awt.image.BufferedImage liveBlendFrame(Image pic) {
         java.awt.Rectangle v = getVisibleRect();
         int w = Math.max(1, v.width), h = Math.max(1, v.height);
         if (liveBlendImage == null || liveBlendImage.getWidth() != w || liveBlendImage.getHeight() != h) {
@@ -2328,7 +2332,7 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
         try {
             g.setComposite(java.awt.AlphaComposite.Src);
             g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
-            g.drawImage(canvasImage, 0, 0, w, h, null);
+            g.drawImage(pic, 0, 0, w, h, null);
             g.setComposite(java.awt.AlphaComposite.SrcOver);
             g.setRenderingHint(RenderingHints.KEY_ANTIALIASING,
                     smoothing ? RenderingHints.VALUE_ANTIALIAS_ON : RenderingHints.VALUE_ANTIALIAS_OFF);
@@ -2343,15 +2347,15 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
         return liveBlendImage;
     }
 
-    private void drawCanvasImage(Graphics2D g2) {
+    private void drawCanvasImage(Graphics2D g2, Image pic) {
         java.awt.Rectangle v = getVisibleRect();
-        int iw = canvasImage.getWidth(null), ih = canvasImage.getHeight(null);
+        int iw = pic.getWidth(null), ih = pic.getHeight(null);
         if (iw == v.width && ih == v.height) {
-            g2.drawImage(canvasImage, 0, 0, null);
+            g2.drawImage(pic, 0, 0, null);
         } else {
             Object old = g2.getRenderingHint(RenderingHints.KEY_INTERPOLATION);
             g2.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
-            g2.drawImage(canvasImage, 0, 0, v.width, v.height, null);
+            g2.drawImage(pic, 0, 0, v.width, v.height, null);
             if (old != null) {
                 g2.setRenderingHint(RenderingHints.KEY_INTERPOLATION, old);
             }
@@ -2799,6 +2803,7 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
         for (int i = 0; i < 2; i++) {
             java.awt.image.BufferedImage b = pool[i];
             if (b != null && b != canvasImage && b.getWidth() == width && b.getHeight() == height) {
+                AlcGpu.reused(b);
                 if (transparent) {
                     Graphics2D g = b.createGraphics();
                     g.setComposite(java.awt.AlphaComposite.Clear);

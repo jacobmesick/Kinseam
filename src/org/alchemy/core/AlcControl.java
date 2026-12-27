@@ -1822,11 +1822,15 @@ public final class AlcControl {
         if (a.get("on") != null) {
             AlcGpuFx.songSet('T', "Effects On", bool(a, "on", false) ? "1" : "0");
         }
+        if (a.get("only_on_my_screen") != null) {
+            AlcGpuFx.setOnlyScreen(bool(a, "only_on_my_screen", false));
+        }
         if (a.get("save_preset_as") != null) {
             AlcGpuFx.savePreset(str(a, "save_preset_as", null));
         }
         Map<String, Object> m = new LinkedHashMap<String, Object>();
         m.put("on", AlcGpuFx.on);
+        m.put("only_on_my_screen", AlcGpuFx.onlyScreen);
         m.put("preset", AlcGpuFx.currentPreset());
         m.put("presets", AlcGpuFx.presetNames());
         Map<String, Object> st = new LinkedHashMap<String, Object>();

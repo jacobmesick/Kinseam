@@ -1275,6 +1275,11 @@ which is shown as a gold tick.
   pushes it all with the music. **Look 1-8** are quick presets; **Morph** glides between them.
   Effects need *Draw with: Graphics card* in the Performance window.
 
+  **Only on My Screen** keeps the effects for you: your canvas has them, while Spout, Syphon, NDI, the
+  replay buffer and recordings get the drawing without them (a clean feed, for a VJ who adds their own). The
+  Spout window's status then says *without the Effects*. The stroke you are drawing gets its effects when
+  you lift the pen, as it does with Spout's *Transparent*, and *Brush Skips Effects* waits while this is on.
+
   **Stroke light** (in the same window) lights Metal, Glass, Oil slick and Travel strokes, and works whether
   the effects are on or off: **Light** (where the light comes from: 0 from the right, 90 from
   below, 180 from the left, 270 from above; 315, top right, to start), **Light Moves** (how far

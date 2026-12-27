@@ -489,7 +489,7 @@ public final class AlcSpout {
             String why = mac() && !DRY_RUN ? SyphonBridge.lastError() : null;
             status = why == null || why.length() == 0 ? "Send failed" : "Send failed: " + why;
         } else {
-            status = "Sending \"" + SENDER_NAME + "\" " + ow + "x" + oh;
+            status = "Sending \"" + SENDER_NAME + "\" " + ow + "x" + oh + (AlcGpuFx.cleanFeed() ? ", without the Effects" : "");
         }
         AlcPerf.spout(System.nanoTime() - t0);
     }
