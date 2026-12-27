@@ -43,6 +43,7 @@ public class PenLiftLive {
         }
         Thread.sleep(5000);
         final AlcCanvas c = Alchemy.canvas;
+        final boolean was = AlcSpout.get().isTransparent();   // the setting is kept between runs: put back at the end
         final long[] all = new long[1], lift = new long[LIFTS];
         drawingThread(() -> {
             for (int i = 0; i < 60; i++) {
@@ -96,6 +97,7 @@ public class PenLiftLive {
         System.out.println((quick ? "ok   " : "FAIL ") + on + ": lifting the pen takes " + mid + " ms, drawing every stroke " + all[0] + " ms");
         System.out.println((gone == 0 ? "ok   " : "FAIL ") + on + ": the finished stroke was missing in " + gone + " of " + looks + " looks");
         System.out.println(layer && quick && gone == 0 ? "PEN LIFT LIVE OK" : "PEN LIFT LIVE FAILED");
+        AlcSpout.get().setTransparent(was);
         System.out.flush();
         Runtime.getRuntime().halt(0);
     }

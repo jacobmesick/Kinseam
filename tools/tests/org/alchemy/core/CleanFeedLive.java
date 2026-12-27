@@ -72,6 +72,7 @@ public class CleanFeedLive {
         }
         Thread.sleep(5000);
         c = Alchemy.canvas;
+        final boolean was = AlcSpout.get().isTransparent();   // the setting is kept between runs: put back at the end
         for (final boolean seeThrough : new boolean[]{true, false}) {
             final String on = seeThrough ? "see-through output: " : "solid output: ";
             onSwing(() -> {
@@ -147,6 +148,7 @@ public class CleanFeedLive {
         }
         onSwing(() -> AlcGpuFx.setOnlyScreen(false));
         System.out.println(fails == 0 ? "CLEAN FEED LIVE OK" : "CLEAN FEED LIVE FAILED");
+        AlcSpout.get().setTransparent(was);
         System.out.flush();
         Runtime.getRuntime().halt(0);
     }

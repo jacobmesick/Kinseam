@@ -46,6 +46,8 @@ PYTHONPATH="$KINSEAM_DIR" KINSEAM_DIR="$KINSEAM_DIR" JAVA="$JAVA" timeout 150 "$
 from showlist_lib import *
 import showlist_lib
 need(sl()['brushes'] == [], 'it starts empty')
+was = rows()['place']['inside']
+kmcp.text('show_panel', panel='brush_list', inside=False); time.sleep(1)   # its own window: there a click used to put the keys in the search box
 B = 'ShowTest'
 kmcp.call('brush_lab', action='delete', name=B)
 t = kmcp.text('brush_lab', action='get', name='Ribbon')
@@ -85,6 +87,7 @@ sl(action='add', brush='Lightning', preset='ShowTest'); sl(action='move', number
 kmcp.text('brush_presets', action='delete', brush='Lightning', name='ShowTest')
 pen('key PAGE_DOWN'); need(used() == ['Fireflies'], 'a preset deleted since is passed over in one press: %s' % sl()['brushes'])
 sl(action='remove', number=3)
+kmcp.text('show_panel', panel='brush_list', inside=was); time.sleep(1)
 sys.exit(1 if showlist_lib.fails else 0)
 PYEOF
 stop; run; sleep 1

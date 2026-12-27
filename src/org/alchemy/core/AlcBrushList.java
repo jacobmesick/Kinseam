@@ -442,7 +442,19 @@ final class AlcBrushList extends JPanel implements AlcConstants {
 
             @Override
             public void focusLost(java.awt.event.FocusEvent e) {
+                search.setFocusable(false);
                 search.repaint();
+            }
+        });
+        // Only a click in the box starts typing there. It used to get the keys with any click on this window (a
+        // chip, a dragged row), and Page Down, Freeze and every other shortcut went into it.
+        search.setFocusable(false);
+        search.addMouseListener(new java.awt.event.MouseAdapter() {
+
+            @Override
+            public void mousePressed(java.awt.event.MouseEvent e) {
+                search.setFocusable(true);
+                search.requestFocus();
             }
         });
         search.getDocument().addDocumentListener(new DocumentListener() {
