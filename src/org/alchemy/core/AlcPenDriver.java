@@ -78,6 +78,7 @@ final class AlcPenDriver {
                 on.removeMouseMotionListener(l);
             }
         }
+        rest(pm);
         Thread t = new Thread("Kinseam pen driver") {   // (it waits for JPen's own thread to rest)
 
             @Override
@@ -87,6 +88,21 @@ final class AlcPenDriver {
         };
         t.setDaemon(true);
         t.start();
+    }
+
+    /** Paused, and not to wake: JPen also listens for the window in front, and then for the next move of the pen */
+    private static void rest(PenManager pm) {
+        try {
+            Method pause = pm.penOwner.getClass().getDeclaredMethod("pause");
+            pause.setAccessible(true);
+            Object waker = field(pm.penOwner, "unpauser").get(pm.penOwner);
+            Method disable = waker.getClass().getDeclaredMethod("disable");
+            disable.setAccessible(true);
+            pause.invoke(pm.penOwner);
+            disable.invoke(waker);
+        } catch (Throwable t) {
+            // its listeners are gone all the same
+        }
     }
 
     private static synchronized void giveBack(PenManager pm) {

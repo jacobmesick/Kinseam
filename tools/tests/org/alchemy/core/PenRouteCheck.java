@@ -27,6 +27,40 @@ public class PenRouteCheck {
         return n;
     }
 
+    static void point(java.awt.Component c, int id) {
+        java.awt.event.MouseEvent e = new java.awt.event.MouseEvent(c, id, System.currentTimeMillis(), 0, 5, 5, 0, false);
+        if (id == java.awt.event.MouseEvent.MOUSE_MOVED) {
+            for (java.awt.event.MouseMotionListener l : c.getMouseMotionListeners()) {
+                l.mouseMoved(e);
+            }
+        } else {
+            for (java.awt.event.MouseListener l : c.getMouseListeners()) {
+                l.mouseEntered(e);
+            }
+        }
+    }
+
+    /** what JPen hears when another app comes in front */
+    static void otherWindow(jpen.PenManager pm) throws Exception {
+        java.lang.reflect.Field f = pm.penOwner.getClass().getDeclaredField("activeWindowPL");
+        f.setAccessible(true);
+        Object l = f.get(pm.penOwner);
+        java.lang.reflect.Method m = l.getClass().getMethod("activeWindowChanged", java.awt.Window.class);
+        m.setAccessible(true);
+        m.invoke(l, (Object) null);
+    }
+
+    static int jpens(java.awt.Component c) {
+        int n = 0;
+        for (Object l : c.getMouseListeners()) {
+            n += l.getClass().getName().startsWith("jpen.") ? 1 : 0;
+        }
+        for (Object l : c.getMouseMotionListeners()) {
+            n += l.getClass().getName().startsWith("jpen.") ? 1 : 0;
+        }
+        return n;
+    }
+
     public static void main(String[] a) throws Exception {
         AlcPenRoute r = new AlcPenRoute(true, AlcPenRoute.AUTO, false);
         need(!r.wantsDriver(), "Windows: Kinseam opens without the tablet's driver");
@@ -63,6 +97,24 @@ public class PenRouteCheck {
         need(!r.wantsDriver(), "chosen: Windows Ink, never the driver");
         r = new AlcPenRoute(false, AlcPenRoute.AUTO, false);
         need(r.wantsDriver(), "not Windows: the library is asked, as before");
+
+        // ---- the driver let go stays let go, also when Kinseam comes back from behind another app
+        java.awt.Component c = new java.awt.Canvas();
+        jpen.PenManager pm = new jpen.PenManager(c);
+        point(c, java.awt.event.MouseEvent.MOUSE_ENTERED);
+        point(c, java.awt.event.MouseEvent.MOUSE_MOVED);
+        need(!pm.getPaused(), "the library listens once the pointer is over the canvas");
+        AlcPenDriver.letGo(pm, c);
+        otherWindow(pm);
+        point(c, java.awt.event.MouseEvent.MOUSE_MOVED);
+        need(pm.getPaused() && jpens(c) == 0, "let go, another app in front and back: it doesn't wake (listeners left: " + jpens(c) + ")");
+        jpen.PenManager p2 = new jpen.PenManager(c);
+        point(c, java.awt.event.MouseEvent.MOUSE_ENTERED);
+        point(c, java.awt.event.MouseEvent.MOUSE_MOVED);
+        otherWindow(p2);   // behind another app at the moment it is let go
+        AlcPenDriver.letGo(p2, c);
+        point(c, java.awt.event.MouseEvent.MOUSE_MOVED);
+        need(p2.getPaused() && jpens(c) == 0, "let go while another app is in front: the same");
 
         // ---- the memory tidied after Clear
         long n = collections();
