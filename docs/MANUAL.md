@@ -1436,7 +1436,9 @@ never deletes a show, so throw away the folders you don't want.
 
 - **File > Save Canvas (editable strokes)...** / **Open Canvas...** keep the strokes so you can
   carry on later. **Keep Canvas Between Restarts** reopens your last picture by itself.
-- **File > Export...** (**Ctrl+E**) saves the picture as an image, PDF or SVG.
+- **File > Export...** (**Ctrl+E**) saves the picture as an image, PDF or SVG. If a sleeping or network
+  drive keeps Windows waiting, a small window says so while the drawing and your outputs keep running; if the
+  drive stays slow, the file window opens without the list of drives.
 - **File > Save Page** (**Ctrl+S**) adds the canvas to the session PDF; **Save Page & Clear**
   (**Ctrl+D**) does that and starts fresh. **Auto Record** saves a page every 30 seconds (or the
   interval you pick); **Auto Clear Canvas** clears after each one.

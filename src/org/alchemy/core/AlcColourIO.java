@@ -997,6 +997,9 @@ public class AlcColourIO implements AlcConstants{
    
    private void exportDialog() {
 
+        if (!AlcFileChooser.ready()) {
+            return;
+        }
         final AlcFileChooser fc = new AlcFileChooser(Alchemy.preferences.exportDirectory);
         fc.setDialogTitle(Alchemy.bundle.getString("exportFileTitle"));
         fc.setAcceptAllFileFilterUsed(false);

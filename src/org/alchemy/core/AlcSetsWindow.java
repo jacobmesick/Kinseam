@@ -31,6 +31,9 @@ final class AlcSetsWindow {
     };
 
     static void save() {
+        if (!AlcFileChooser.ready()) {
+            return;
+        }
         AlcFileChooser fc = new AlcFileChooser(AlcSets.folder().getAbsoluteFile());
         fc.setDialogTitle("Save Set - your songs, scenes, MIDI map, modulation, presets and Reactions in one file");
         fc.setAcceptAllFileFilterUsed(false);
@@ -59,6 +62,9 @@ final class AlcSetsWindow {
 
     static void open() {
         if (AlcStageLock.blocks("Open Set")) {
+            return;
+        }
+        if (!AlcFileChooser.ready()) {
             return;
         }
         AlcFileChooser fc = new AlcFileChooser(AlcSets.folder().getAbsoluteFile());

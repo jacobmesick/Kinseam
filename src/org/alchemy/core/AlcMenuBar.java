@@ -1506,6 +1506,9 @@ class AlcMenuBar extends JMenuBar implements AlcConstants {
     /** Ask for a path and filename to export a PDF to */
     private void export() {
 
+        if (!AlcFileChooser.ready()) {
+            return;
+        }
         final AlcFileChooser fc = new AlcFileChooser(Alchemy.preferences.exportDirectory);
         fc.setDialogTitle(Alchemy.bundle.getString("exportFileTitle"));
         fc.setAcceptAllFileFilterUsed(false);
