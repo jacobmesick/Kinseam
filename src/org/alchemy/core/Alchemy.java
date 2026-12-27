@@ -224,6 +224,7 @@ public class Alchemy implements AlcConstants {
         AlcFrameLog.install();
         AlcStallMeter.start();
         AlcEdgeWatch.start();
+        AlcShowLog.start();
         // Kinseam: put back the canvas from last time
         javax.swing.SwingUtilities.invokeLater(new Runnable() {
 

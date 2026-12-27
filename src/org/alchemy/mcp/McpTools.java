@@ -389,8 +389,9 @@ public final class McpTools {
                 + "\"render_scale\":{\"type\":\"number\",\"minimum\":0.4,\"maximum\":1}}");
         tool("read_log", "Read Kinseam's logs", true, false,
                 "The end of a Kinseam log file: log (kinseam-log.txt), errors (kinseam-err.txt), perf (kinseam-perf.txt, the frame report) or input (kinseam-input.txt: whether pen, mouse and key presses got through, when Kinseam stopped answering). "
+                + "show is the newest show's Show Log: what happened when, the artist's marks, and the names of its pictures (in the same folder). "
                 + "selftest runs the Kinseam Self-Test now and returns its report (graphics card, Spout/Syphon, NDI, music input, MIDI, recent errors).",
-                "{\"which\":{\"type\":\"string\",\"enum\":[\"log\",\"errors\",\"perf\",\"input\",\"selftest\"]},\"lines\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":2000}}");
+                "{\"which\":{\"type\":\"string\",\"enum\":[\"log\",\"errors\",\"perf\",\"input\",\"show\",\"selftest\"]},\"lines\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":2000}}");
         tool("show_panel", "Show or hide a panel", false, false,
                 "Open or close a Kinseam panel or puck: brushes (Preview, Stroke, Properties on the right), brush_list (the brush list on the left, with presets; returns its rows), audio, effects, songs, player, clips, spout, layers (Visual Performance), midi, preferences, shortcuts, brush_puck, color_puck.",
                 "{\"panel\":{\"type\":\"string\",\"enum\":[\"brushes\",\"brush_list\",\"audio\",\"effects\",\"songs\",\"player\",\"clips\",\"spout\",\"layers\",\"midi\",\"preferences\",\"shortcuts\",\"brush_puck\",\"color_puck\"]},"

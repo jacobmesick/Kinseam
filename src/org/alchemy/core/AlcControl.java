@@ -2622,6 +2622,13 @@ public final class AlcControl {
     static String readLog(String which, int lines) throws Exception {
         String name = which.equals("errors") ? "kinseam-err.txt" : which.equals("perf") ? "kinseam-perf.txt" : which.equals("input") ? "kinseam-input.txt" : "kinseam-log.txt";
         File f = new File(System.getProperty("user.dir"), name);
+        if (which.equals("show")) {
+            f = AlcShowLog.newest();
+            if (f == null) {
+                return "No show yet in " + AlcShowLog.root() + " (one starts when the picture first goes out, or at the first Mark This).";
+            }
+            name = f.getPath();
+        }
         if (!f.exists()) {
             return "No " + name + " in " + f.getParent() + " (it is written when Kinseam is started from Start Kinseam.bat or the installer's shortcut).";
         }

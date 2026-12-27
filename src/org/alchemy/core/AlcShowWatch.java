@@ -38,12 +38,32 @@ final class AlcShowWatch {
         String picture = "";
         long pictureAge;
         String brush;
+        /** "1920x1080"; the modifiers that are on ("Mirror, Blend"); the Effects window ("off", "Glow 40, Trails 70") */
+        String canvas, modifiers = "", effects = "off";
+    }
+
+    /** something that is dragged about before it rests: noted when it has been the same for two looks */
+    private static final class Resting {
+
+        private String noted, last;
+
+        Resting(String start) {
+            noted = last = start;
+        }
+
+        /** Has it come to rest on something that isn't noted yet? */
+        boolean moved(String now) {
+            boolean rests = now != null && now.equals(last) && !now.equals(noted);
+            last = now;
+            return rests;
+        }
     }
 
     private boolean started, listening, silent, stuck;
     private long quietSince = -1;
     private float bpm;
     private String source = "", picture = "", brush;
+    private final Resting canvas = new Resting(null), modifiers = new Resting(""), effects = new Resting("off");
 
     /** What to note now; ms only ever grows */
     List<String> look(Now n, long ms) {
@@ -54,6 +74,18 @@ final class AlcShowWatch {
         if (n.brush != null && !n.brush.equals(brush)) {
             brush = n.brush;
             say.add("Brush: " + brush);
+        }
+        if (canvas.moved(n.canvas)) {
+            say.add("Canvas " + (canvas.noted == null ? "" : canvas.noted + " to ") + n.canvas);
+            canvas.noted = n.canvas;
+        }
+        if (modifiers.moved(n.modifiers)) {
+            say.add("Modifiers on: " + (n.modifiers.isEmpty() ? "none" : n.modifiers) + (modifiers.noted.isEmpty() ? "" : " (was " + modifiers.noted + ")"));
+            modifiers.noted = n.modifiers;
+        }
+        if (effects.moved(n.effects)) {
+            say.add("Effects: " + n.effects);
+            effects.noted = n.effects;
         }
         started = true;
         return say;

@@ -40,7 +40,7 @@ final class AlcMenuTasks {
         {"Output", "View/Fullscreen", "View/Transparent Fullscreen", "Settings/Spout Options...", "Settings/Syphon Options...", "-",
             "Session/Replay Buffer", "Session/Save Replay", "Session/Save Replay As...", "Session/Render Video...", "-",
             "Session/Auto Record", "Session/Record Interval", "Session/Auto Clear Canvas"},
-        {"Show", "Session/Scenes...", "Session/Restart Session", "-", "Session/Load Session PDF...", "Session/Next Page", "Session/Previous Page",
+        {"Show", "Session/Scenes...", "Session/Restart Session", "-", "Session/Show Log", "Session/Mark This", "Session/Open the Show's Folder", "-", "Session/Load Session PDF...", "Session/Next Page", "Session/Previous Page",
             "Session/Unload Session PDF", "Session/Link to Current Session"},
         {"View", "View/Keep Toolbars Open", "View/Brush List and Audio Inside the Window", "View/Brushes Panel Inside the Window", "-",
             "View/Panels", "View/Layouts", "View/Bring Windows Back", "-", "Settings/Interface Size", "Settings/Theme"},

@@ -1378,6 +1378,28 @@ and more. Learn them the same way, from a right-click.
 A good routine before a gig: make a scene for each part of the night, learn a pad for each, then
 **Save Set**.
 
+### The Show Log: what happened, and when
+
+Kinseam keeps a diary of each show by itself. It starts when your picture first goes out (Spout, Syphon
+or NDI) and ends when you close Kinseam. Each show gets its own folder in **Videos/Kinseam/Shows**,
+named after the day and time:
+
+- **show.txt** says what happened and when: the sound going silent and coming back, the tempo and
+  where it comes from (OSC, your lock or the music), pictures that stop going out, brushes and
+  variations, modifiers, effects, **Clear**, scenes, MIDI pads, the canvas's size, and any moment the
+  drawing was held up. While all is well it only adds a line a minute.
+- **A small picture of the canvas every minute**, so you can look back through the night.
+
+**Mark This** is for the moments you want to find again, good or bad. Press **M**, choose
+**Show > Mark This**, or press a MIDI pad (in **Audio > MIDI Controls...** add the mapping
+**Mark this**). The log gets a numbered line with how everything stood, and a bigger picture. With
+the **Replay Buffer** on, it saves the last seconds as a video too. Marks within five seconds of a
+replay share that replay.
+
+**Show > Open the Show's Folder** opens the newest one. Untick **Show > Show Log** to stop keeping it;
+ticking it starts a new show. Mark This still works then, and only your marks are kept. The log stays on your computer. Kinseam
+never deletes a show, so throw away the folders you don't want.
+
 ## 11. Saving, exporting and the session tools
 
 - **File > Save Canvas (editable strokes)...** / **Open Canvas...** keep the strokes so you can

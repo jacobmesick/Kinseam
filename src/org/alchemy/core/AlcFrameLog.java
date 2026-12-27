@@ -197,6 +197,9 @@ public final class AlcFrameLog {
     private static void stall(AWTEvent e, long nanos) {
         String what = e instanceof java.awt.event.InvocationEvent ? "task " + taskName((java.awt.event.InvocationEvent) e)
                 : e.getClass().getSimpleName() + " on " + e.getSource().getClass().getSimpleName();
+        if (nanos >= 300 * 1000000L) {
+            AlcShowLog.note("The drawing was held up for " + nanos / 1000000L + " ms: " + what);
+        }
         String brush = "";
         try {
             brush = "  brush: " + AlcRecipes.current();

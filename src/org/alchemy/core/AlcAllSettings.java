@@ -57,7 +57,7 @@ final class AlcAllSettings extends JDialog {
     private static final String[][] PLACES = {
         {"Drawing", "Draw/Steady Hand", "Draw/Pen Input", "Draw/Smoothing", "Draw/Line Smoothing", "Draw/Stroke Outline", "Draw/Canvas Fluid"},
         {"Canvas", "File/Keep Canvas Between Restarts", "Draw/Background Image: Only on My Screen", "Output/Auto Clear Canvas"},
-        {"Output", "Output/Replay Buffer", "Output/Auto Record", "Output/Record Interval"},
+        {"Output", "Show/Show Log", "Output/Replay Buffer", "Output/Auto Record", "Output/Record Interval"},
         {"Interface", "View/Interface Size", "View/Theme", "View/Keep Toolbars Open", "View/Brush List and Audio Inside the Window",
             "View/Brushes Panel Inside the Window"},
         {"Updates and Control", "Help/Check for updates at start-up", "Help/Let Claude Control Kinseam (MCP)"},

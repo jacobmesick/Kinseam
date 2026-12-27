@@ -678,6 +678,38 @@ class AlcMenuBar extends JMenuBar implements AlcConstants {
         });
         saveReplayAsItem.setup("Save Replay As...");
         sessionMenu.add(saveReplayAsItem);
+        // Kinseam: the Show Log - what happened in the show, and a mark for the moments that matter
+        final AlcCheckBoxMenuItem showLogItem = new AlcCheckBoxMenuItem();
+        showLogItem.setAction(new AbstractAction() {
+
+            public void actionPerformed(ActionEvent e) {
+                AlcShowLog.setOn(showLogItem.getState());
+            }
+        });
+        showLogItem.setup("Show Log");
+        showLogItem.setState(AlcShowLog.isOn());
+        showLogItem.setToolTipText("While your picture goes out, note what happens: sound, tempo, brushes, Clear, scenes, and a small picture a minute");
+        sessionMenu.add(showLogItem);
+        AbstractAction markAction = new AbstractAction() {
+
+            public void actionPerformed(ActionEvent e) {
+                AlcShowLog.mark();
+            }
+        };
+        AlcMenuItem markItem = new AlcMenuItem(markAction);
+        int markKey = Alchemy.shortcuts.setShortcut(markItem, KeyEvent.VK_M, "Mark This", markAction);
+        markItem.setup("Mark This");
+        markItem.setAccelerator(KeyStroke.getKeyStroke(markKey, 0));
+        markItem.setToolTipText("Mark this moment in the Show Log with a picture, and save a replay if the Replay Buffer is on");
+        sessionMenu.add(markItem);
+        AlcMenuItem showFolderItem = new AlcMenuItem(new AbstractAction() {
+
+            public void actionPerformed(ActionEvent e) {
+                AlcShowLog.openFolder();
+            }
+        });
+        showFolderItem.setup("Open the Show's Folder");
+        sessionMenu.add(showFolderItem);
         // Kinseam: Scenes - save the whole look, recall it (morphing over bars) live
         AlcMenuItem scenesItem = new AlcMenuItem(new AbstractAction() {
 

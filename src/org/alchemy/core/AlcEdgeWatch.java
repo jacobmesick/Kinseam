@@ -88,6 +88,7 @@ final class AlcEdgeWatch {
             b.append(' ').append(c.getClass().getSimpleName()).append(' ').append(c.getWidth()).append('x').append(c.getHeight()).append(',');
         }
         AlcInputLog.note(b.append(' ').append(where).toString());
+        AlcShowLog.note(b.toString());
         SwingUtilities.invokeLater(new Runnable() {
 
             public void run() {
