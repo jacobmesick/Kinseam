@@ -377,6 +377,10 @@ public final class AlcFluid {
             fu[c] = 0;
             fv[c] = 0;
         }
+        if (settle() && src == null && faceR == null) {
+            steps++;   // nothing moves and nothing pushes: calm water stays as it is
+            return;
+        }
         confine(dt);
         float th = Math.max(0, Math.min(100, thickness)) / 100f;
         // calming: thin fluid coasts, thick fluid stops quickly
@@ -409,6 +413,37 @@ public final class AlcFluid {
         project();
         zeroSolid();
         steps++;
+    }
+
+    /** px/s: slower than this is still */
+    private static final float SETTLED = 1e-5f;
+
+    /**
+     * What has all but stopped, stops. A fading speed halves for ever, and once such numbers are small enough
+     * the processor is many times slower with them, in every step of water that looks perfectly calm.
+     * @return true if none of it moves
+     */
+    private boolean settle() {
+        boolean calm = true;
+        for (int c = 0; c < u.length; c++) {
+            if (Math.abs(u[c]) < SETTLED) {
+                u[c] = 0;
+            } else {
+                calm = false;
+            }
+            if (Math.abs(v[c]) < SETTLED) {
+                v[c] = 0;
+            } else {
+                calm = false;
+            }
+            if (Math.abs(p[c]) < SETTLED) {
+                p[c] = 0;
+            }
+        }
+        if (calm) {
+            java.util.Arrays.fill(p, 0);
+        }
+        return calm;
     }
 
     /** vorticity confinement (Bridson 11.2): f = Curl * cell * (N x w), N towards stronger swirl */

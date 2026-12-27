@@ -220,6 +220,9 @@ public class NodeViewCheck {
         w.validate();
         AlcNodeView v = w.nodes();
         v.stroke.hear(MUSIC);
+        for (int i = 0; i < 40 && w.getWidth() < 1000; i++) {
+            Thread.sleep(50);   // (the screen may still be telling us the size it opened at)
+        }
         need(w.getWidth() >= 1000 && w.getHeight() >= 600, "a small window grows for the nodes: " + w.getSize());
         need(v.browser.isShowing() && Math.abs(v.browser.getWidth() - 200) < 8 && v.stroke.getWidth() > 250, "browser " + v.browser.getWidth()
                 + ", canvas " + v.canvas.getWidth() + ", test stroke " + v.stroke.getWidth() + " wide");

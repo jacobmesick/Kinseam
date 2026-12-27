@@ -32,6 +32,8 @@ public final class AlcRipple {
     /** how far past a stroke's edge its push reaches, px */
     private static final float SOFT = 46;
     private static final float PUSH = 2000, GAIN = 80;
+    /** ahead of the rings the sheet moves by next to nothing: the processor is slow with numbers that small, so 0 */
+    private static final float NOTHING = 1e-12f;
     /** the tightest it squeezes ink: 1 would put neighbouring points on top of each other */
     private static final float SQUEEZE = 0.9f;
 
@@ -218,7 +220,8 @@ public final class AlcRipple {
                 float round = up[c - 1] + up[c + 1] + up[c - nx] + up[c + nx] - 4 * up[c];
                 float v = (speed[c] + STEP * (run * round - pull * up[c] + force[c])) * calm;
                 int e = Math.min(rim, Math.min(i, nx - 1 - i));
-                next[c] = e < 6 ? v * (0.8f + 0.03f * e) : v;   // the rim lets rings out instead of throwing them back
+                v = e < 6 ? v * (0.8f + 0.03f * e) : v;   // the rim lets rings out instead of throwing them back
+                next[c] = Math.abs(v) < NOTHING ? 0 : v;
             }
         }
         float[] t = speed;

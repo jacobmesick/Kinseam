@@ -21,6 +21,23 @@ public class FluidCheck {
         return (float) Math.hypot(o[0], o[1]);
     }
 
+    /** how many of the fluid's numbers are so small that the processor is slow with them */
+    static int tiny(AlcFluid f) {
+        int n = 0;
+        try {
+            for (String field : new String[]{"u", "v", "p", "div", "w"}) {
+                java.lang.reflect.Field x = AlcFluid.class.getDeclaredField(field);
+                x.setAccessible(true);
+                for (float g : (float[]) x.get(f)) {
+                    n += g != 0 && Math.abs(g) < Float.MIN_NORMAL ? 1 : 0;
+                }
+            }
+        } catch (Exception e) {
+            throw new RuntimeException(e);
+        }
+        return n;
+    }
+
     static AlcFluid swirled(float curl) {
         AlcFluid f = new AlcFluid(960, 600, 96);
         f.curl = curl;
@@ -175,6 +192,19 @@ public class FluidCheck {
         AlcFlow.gust(gs, gp, g0, 100);
         g0.step();
         need(g0.still() && g0.maxSpeed() == 0, "Strength 0 pushes nothing");
+
+        // settled water is truly still: speeds fading for ever towards nothing become numbers so small that the
+        // processor works on them many times slower, and every frame with fluid ink in it pays for that
+        AlcFluid honey = new AlcFluid(960, 600, 96);
+        honey.thickness = 100;
+        honey.stir(480, 300, 300, 50, 60, 1f);
+        for (int k = 0; k < 2400; k++) {
+            honey.step();
+        }
+        need(tiny(honey) == 0 && honey.maxSpeed() == 0, "forty seconds on, thick water has settled: " + honey.maxSpeed() + " px/s, " + tiny(honey) + " numbers too small to be quick");
+        honey.stir(480, 300, 300, 50, 60, 1f);
+        honey.step();
+        need(honey.maxSpeed() > 50, "and a stir sets it moving again: " + honey.maxSpeed() + " px/s");
 
         // Settings > Canvas Fluid
         int was = AlcFluid.quality();

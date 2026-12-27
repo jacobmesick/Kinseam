@@ -87,7 +87,7 @@ kmcp.text('draw_stroke', points=[[0.1 + 0.8 * i / 30, 0.5] for i in range(31)], 
 time.sleep(3)
 moving = perf('lab_layouts_per_second')
 need(moving is not None and moving >= 15, 'a stroke wired Live to Noise keeps moving: %s layouts a second' % moving)
-need(moving is not None and moving < 120, 'and only it: %s a second (not the 30 quiet ones too)' % moving)
+need(moving is not None and moving < 120, 'and only it: %s a second (not the 30 quiet ones too), at %s pictures a second' % (moving, perf('fps')))
 c = svg('lab-speed-c.svg'); time.sleep(1); d = svg('lab-speed-d.svg')
 need(c != d, 'the Noise stroke changes between two exports')
 
