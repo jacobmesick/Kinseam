@@ -1064,10 +1064,12 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
             if (Alchemy.window.isTransparent()) {
                 canvasImage = renderCanvas(true, true);
             } else {
-                canvasImage = renderCanvas(false);
+                canvasImage = liftedPicture();
             }
             shapes.addAll(createShapes);
             shapes.addAll(affectShapes);
+            AlcGpu.strokesLifted(createShapes);
+            AlcGpu.strokesLifted(affectShapes);
             createShapes.clear();
             affectShapes.clear();
         }
@@ -1083,6 +1085,58 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
                 }
             }
         }
+    }
+
+    /** Is this the whole canvas, drawn at a lower resolution (Performance)? Not a picture from before the canvas changed size */
+    private static boolean drawnSmaller(BufferedImage p, java.awt.Rectangle canvas) {
+        float s = p.getWidth() / (float) Math.max(1, canvas.width);
+        return p.getWidth() < canvas.width && s >= 0.35f && Math.abs(canvas.height * s - p.getHeight()) <= 1.5f;
+    }
+
+    /** is this finished stroke still on the canvas (not undone)? Asked about the newest ones, so from the end */
+    boolean holds(AlcShape s) {
+        for (int i = shapes.size() - 1; i >= 0; i--) {
+            if (shapes.get(i) == s) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Kinseam: the picture as the pen lifts: the one there is, with the finished stroke added. On the see-through
+     * layer (Spout's Transparent, live video behind) every stroke used to be drawn again here, on one core.
+     */
+    Image liftedPicture() {
+        if (!layerMode()) {
+            return renderCanvas(false);
+        }
+        java.awt.Rectangle v = getVisibleRect();
+        BufferedImage now = canvasImage instanceof BufferedImage ? (BufferedImage) canvasImage : null;
+        boolean fits = now != null && now.getColorModel().hasAlpha()
+                && (now.getWidth() == v.width && now.getHeight() == v.height || drawnSmaller(now, v));
+        if (!fits || !reuseBuffers) {
+            return renderCanvas(true);   // no picture to add to: all of them, on every core
+        }
+        frameSerial++;
+        BufferedImage next = reusable(v.width, v.height, true);
+        Graphics2D g = next.createGraphics();
+        try {
+            quality(g);
+            g.setComposite(java.awt.AlphaComposite.Src);
+            g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+            g.drawImage(now, 0, 0, v.width, v.height, null);
+            g.setComposite(java.awt.AlphaComposite.SrcOver);
+            for (AlcShape s : createShapes) {
+                AlcParallel.drawShape(g, s);
+            }
+            for (AlcShape s : affectShapes) {
+                AlcParallel.drawShape(g, s);
+            }
+        } finally {
+            g.dispose();
+        }
+        return next;
     }
 
     /** Get a normalized array of shapes with the top-left corner set to 0,0
@@ -2166,7 +2220,8 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
                 ? (java.awt.image.BufferedImage) canvasImage : null;
         java.awt.Rectangle vr = getVisibleRect();
         // a base drawn at a lower resolution is scaled up into a full-size frame
-        boolean scaledBase = base != null && renderScale != 1f && (base.getWidth() != vr.width || base.getHeight() != vr.height);
+        // (also just after the resolution went back up: the last small picture must not go out at its own size)
+        boolean scaledBase = base != null && drawnSmaller(base, vr);
         if (base != null && !scaledBase) {
             w = base.getWidth();
             h = base.getHeight();

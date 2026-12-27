@@ -286,6 +286,7 @@ public final class AlcGpu implements AlcConstants {
                 return false;
             }
             System.arraycopy(into, 0, pixels, 0, w * h);
+            lifted.clear();
             stagingValid = true;
             deliveredPrevious = false;
             lastBuff = null;
@@ -294,10 +295,46 @@ public final class AlcGpu implements AlcConstants {
         long c0 = System.nanoTime();
         System.arraycopy(into, 0, pixels, 0, w * h);   // the last frame the card finished
         AlcFrameLog.detail("card: copy finished frame in", System.nanoTime() - c0);
+        drawLifted(canvas, buff, rs, fx != null && !transparent);
         inFlight = executor().submit(job);
         deliveredPrevious = true;
         lastBuff = buff;
         return true;
+    }
+
+    /** Strokes finished since the card's last frame was planned: that frame doesn't have them yet */
+    private static final List<AlcShape> lifted = new java.util.ArrayList<AlcShape>();
+
+    /** The pen lifted: these are on the canvas from now on */
+    static void strokesLifted(List<AlcShape> shapes) {
+        if (PIPELINE && stagingValid) {
+            lifted.addAll(shapes);
+        }
+    }
+
+    /**
+     * The frame the card finished was planned before the pen lifted: without the stroke, which would blink out for
+     * that one frame. Draw it here. (Effects on a solid canvas had the stroke in the frame while it was being drawn.)
+     */
+    private static void drawLifted(AlcCanvas canvas, BufferedImage buff, float rs, boolean hadLive) {
+        if (lifted.isEmpty()) {
+            return;
+        }
+        java.awt.Graphics2D g = buff.createGraphics();
+        try {
+            if (canvas.isSmoothing()) {
+                g.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING, java.awt.RenderingHints.VALUE_ANTIALIAS_ON);
+            }
+            g.scale(rs, rs);
+            for (AlcShape l : lifted) {
+                if (!hadLive && canvas.holds(l)) {
+                    AlcParallel.drawShape(g, l);
+                }
+            }
+        } finally {
+            g.dispose();
+        }
+        lifted.clear();
     }
 
     /**
@@ -318,6 +355,10 @@ public final class AlcGpu implements AlcConstants {
             c.printStackTrace();
             stagingValid = false;
             canvas.requestRedraw();
+            return;
+        }
+        if (b != null && b != canvas.shownImage()) {
+            canvas.requestRedraw();   // the pen lifted meanwhile: that picture has the stroke but not this last change
             return;
         }
         int[] px = b == null ? null : pixelsOf(b);
@@ -351,6 +392,7 @@ public final class AlcGpu implements AlcConstants {
         dropInFlight();
         stagingValid = false;
         lastBuff = null;
+        lifted.clear();
         syncNext = true;   // and copy that next one back straight away, not a frame late
     }
 
