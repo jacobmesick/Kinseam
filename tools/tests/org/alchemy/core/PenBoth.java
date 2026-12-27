@@ -5,15 +5,27 @@ import java.awt.event.*;
 import java.io.*;
 import java.util.*;
 import javax.swing.*;
+import jpen.PButtonEvent;
+import jpen.PKindEvent;
+import jpen.PLevel;
+import jpen.PLevelEvent;
+import jpen.PScrollEvent;
 import jpen.PenManager;
+import jpen.PenProvider;
+import jpen.event.PenListener;
 
-/** By hand, with the real pen: Windows Ink alone, then with the tablet's driver connected too, then with it let go. */
+/**
+ * By hand, with the real pen, in Kinseam's own order: the tablet's driver connected before the window shows, drawn
+ * with at once and after another app was in front, then the driver let go, and the same two again.
+ */
 public class PenBoth extends JPanel implements AlcPenInk.Pen {
 
-    static final String[] PARTS = {"1 of 3: Windows Ink alone", "2 of 3: the tablet's driver connected too", "3 of 3: the driver let go again"};
+    static final String[] PARTS = {"1 of 4: the driver connected first, as .53 does", "2 of 4: the same, back from another app",
+        "3 of 4: the driver let go", "4 of 4: the same, back from another app"};
     static final int EACH = 4;
     static PrintWriter log;
-    static int part, strokes, reports, touching;
+    static int part, strokes, reports, touching, driver, away;
+    static volatile boolean left;
     static float hard;
     static boolean waiting;
     static PenManager pm;
@@ -45,29 +57,73 @@ public class PenBoth extends JPanel implements AlcPenInk.Pen {
         }
         g.setColor(Color.WHITE);
         g.setFont(new Font("SansSerif", Font.BOLD, 26));
-        g.drawString(part < 3 ? "Part " + PARTS[part] : "Done, thank you. You can close this window.", 40, 60);
+        g.drawString(part < PARTS.length ? "Part " + PARTS[part] : "Done, thank you. You can close this window.", 40, 60);
         g.setFont(new Font("SansSerif", Font.PLAIN, 19));
-        if (part < 3) {
-            g.drawString(waiting ? "One moment..." : "Draw " + (EACH - strokes) + " more lines with the pen, light then hard.", 40, 100);
+        if (part < PARTS.length) {
+            g.drawString(waiting ? "One moment..." : mustLeave() ? "Click any other window (or the taskbar), then click back on this one."
+                    : "Draw " + (EACH - strokes) + " more lines with the pen, light then hard.", 40, 100);
         }
     }
 
+    static boolean mustLeave() {
+        return (part == 1 || part == 3) && !left;
+    }
+
+    static String state() {
+        StringBuilder b = new StringBuilder(pm.getPaused() ? "paused" : "listening");
+        for (PenProvider.Constructor c : pm.getConstructors()) {
+            PenProvider p = c.getConstructed();
+            if (p != null && p.getClass().getName().contains("Wintab")) {
+                try {
+                    java.lang.reflect.Field f = p.getClass().getDeclaredField("wintabAccess");
+                    f.setAccessible(true);
+                    b.append(f.get(p) == null ? ", Wintab closed" : ", Wintab open");
+                } catch (Exception e) {
+                    b.append(", Wintab there");
+                }
+            }
+        }
+        return b.toString();
+    }
+
+    static void watch(PenManager m) {
+        m.pen.addListener(new PenListener() {
+            public void penKindEvent(PKindEvent e) {
+            }
+
+            public void penLevelEvent(PLevelEvent e) {
+                for (jpen.PLevel l : e.levels) {
+                    if (l.getType() == PLevel.Type.PRESSURE) {
+                        driver++;
+                    }
+                }
+            }
+
+            public void penButtonEvent(PButtonEvent e) {
+            }
+
+            public void penScrollEvent(PScrollEvent e) {
+            }
+
+            public void penTock(long t) {
+            }
+        });
+    }
+
     void next() {
-        say(PARTS[part] + ": strokes " + strokes + ", Windows Ink reports " + reports + ", while touching " + touching + ", hardest " + Math.round(hard * 100) + "%");
+        say(PARTS[part] + ": strokes " + strokes + ", Windows Ink reports " + reports + ", while touching " + touching + ", hardest " + Math.round(hard * 100) + "%, from the driver " + driver
+                + ", driver " + state());
         part++;
-        strokes = reports = touching = 0;
+        strokes = reports = touching = driver = 0;
         hard = 0;
         waiting = true;
-        if (part == 1) {
-            pm = new PenManager(this);
-            pm.pen.setFrequencyLater(200);
-            AlcPenDriver.entered(this);
-        } else if (part == 2) {
+        left = false;
+        if (part == 2) {
             AlcPenDriver.letGo(pm, this);
         }
         javax.swing.Timer t = new javax.swing.Timer(1500, e -> {
             waiting = false;
-            strokes = reports = touching = 0;
+            strokes = reports = touching = driver = 0;
             hard = 0;
             ink.clear();
             repaint();
@@ -89,7 +145,7 @@ public class PenBoth extends JPanel implements AlcPenInk.Pen {
                 }
 
                 public void mouseReleased(MouseEvent e) {
-                    if (part < 3 && !waiting && ++strokes >= EACH) {
+                    if (part < PARTS.length && !waiting && !mustLeave() && ++strokes >= EACH) {
                         c.next();
                     }
                     p = 0;
@@ -98,7 +154,26 @@ public class PenBoth extends JPanel implements AlcPenInk.Pen {
             };
             c.addMouseListener(m);
             c.addMouseMotionListener(m);
-            f = new JFrame("Kinseam pen test 3");
+            pm = new PenManager(c);   // before the window shows, as AlcCanvas did
+            pm.pen.setFrequencyLater(200);
+            watch(pm);
+            f = new JFrame("Kinseam pen test 4");
+            f.addWindowListener(new WindowAdapter() {
+                public void windowDeactivated(WindowEvent e) {
+                    away++;
+                }
+
+                public void windowActivated(WindowEvent e) {
+                    if (away > 0 && !waiting) {
+                        javax.swing.Timer t = new javax.swing.Timer(700, x -> {   // (the click that came back isn't a stroke)
+                            left = true;
+                            c.repaint();
+                        });
+                        t.setRepeats(false);
+                        t.start();
+                    }
+                }
+            });
             f.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
             f.setContentPane(c);
             Rectangle r = null;
@@ -114,10 +189,10 @@ public class PenBoth extends JPanel implements AlcPenInk.Pen {
             AlcPenInk.start(f, c, c);
         });
         long end = System.currentTimeMillis() + Long.parseLong(a[1]) * 1000;
-        while (part < 3 && System.currentTimeMillis() < end) {
+        while (part < PARTS.length && System.currentTimeMillis() < end) {
             Thread.sleep(200);
         }
-        say(part < 3 ? "STOPPED in part " + (part + 1) : "FINISHED");
+        say(part < PARTS.length ? "STOPPED in part " + (part + 1) : "FINISHED");
         Thread.sleep(3000);
         System.exit(0);
     }
