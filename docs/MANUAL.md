@@ -160,9 +160,10 @@ A few things to try straight away:
   - *Arc*: drag from one end to the other, then move the pen to bend it and click.
 - With a pen tablet, press harder for thicker lines (Windows; pen tablets aren't supported on
   the Mac yet). Kinseam reads the pen through **Windows Ink**, so keep that turned on in the tablet's
-  own settings, for every pen and app it lists. Without it Kinseam asks the tablet's driver instead. If
-  every line comes out at full width, look at the **Pen** row of **Help > Check My Setup...** while you
-  draw: it says how hard Kinseam feels you press, how far the pen leans, and whether the driver refused.
+  own settings, for every pen and app it lists. If Windows Ink never brings the pen, Kinseam asks the
+  tablet's driver after a few strokes. **Draw > Pen Input** chooses one of the two yourself. If every
+  line comes out at full width, look at the **Pen** row of **Help > Check My Setup...** while you draw:
+  it says how hard Kinseam feels you press, how far the pen leans, and whether the driver refused.
   Holding the pen still doesn't right-click in Kinseam's window: use the button on the pen.
 - **Draw > Steady Hand** steadies the pen before any brush sees it: *Off*, *Light* (the
   start: takes out tablet jitter, you won't feel it otherwise), *Medium* (steadies a shaky hand)

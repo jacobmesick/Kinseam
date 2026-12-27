@@ -149,6 +149,9 @@ final class AlcInputLog {
         StringBuilder b = new StringBuilder();
         b.append("in front: ").append(w == null ? "another app" : name(w));
         b.append(", keys go to: ").append(f == null ? "nothing in particular" : f.getClass().getSimpleName());
+        if (Alchemy.canvas != null && Alchemy.canvas.penDriverOpen()) {
+            b.append(", the tablet's driver is connected");
+        }
         if (Alchemy.canvas != null && Alchemy.canvas.isPenDownNow()) {
             b.append(", a stroke is being drawn");
         }

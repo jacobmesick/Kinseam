@@ -1083,6 +1083,30 @@ class AlcMenuBar extends JMenuBar implements AlcConstants {
         }
         settingsMenu.add(steadyMenu);
 
+        // Kinseam: Pen Input - Windows Ink or the tablet's own driver (Windows only)
+        if (Alchemy.OS == OS_WINDOWS) {
+            AlcMenu penMenu = new AlcMenu("Pen Input");
+            penMenu.setToolTipText("How the tablet's pen reaches Kinseam. If every stroke comes out without pressure, try another");
+            ButtonGroup penGroup = new ButtonGroup();
+            for (int k = AlcPenRoute.AUTO; k <= AlcPenRoute.DRIVER; k++) {
+                final int way = k;
+                AlcRadioButtonMenuItem item = new AlcRadioButtonMenuItem(0, AlcPenRoute.NAMES[k]);
+                item.setAction(new AbstractAction(AlcPenRoute.NAMES[k]) {
+
+                    public void actionPerformed(ActionEvent e) {
+                        Alchemy.canvas.setPenInput(way);
+                    }
+                });
+                item.setSelected(Alchemy.canvas.getPenInput() == k);
+                item.setToolTipText(k == AlcPenRoute.AUTO ? "Windows Ink; the tablet's driver only if Windows Ink never brings the pen"
+                        : k == AlcPenRoute.INK ? "Only Windows Ink (turn it on in the tablet's own settings)"
+                        : "The tablet's own driver (Wintab), for a tablet without Windows Ink");
+                penGroup.add(item);
+                penMenu.add(item);
+            }
+            settingsMenu.add(penMenu);
+        }
+
         // Kinseam: Canvas Fluid - the grid of the fluid Brush Lab brushes with Flow: Canvas fluid share
         AlcMenu fluidMenu = new AlcMenu("Canvas Fluid");
         fluidMenu.setToolTipText("How fine the canvas fluid is (Brush Lab, Flow: Canvas fluid): finer shows smaller swirls and costs more");

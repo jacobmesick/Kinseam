@@ -113,6 +113,8 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
     private boolean affectEvents = true;
     /** The Pen manager used by JPen*/
     private PenManager pm;
+    /** Kinseam: Windows Ink or the tablet's driver */
+    private AlcPenRoute penRoute;
     /** Pen down or up */
     private boolean penDown = false;
 
@@ -280,19 +282,52 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
         vectorCanvas = new VectorCanvas();
 
         if (!sandbox) {
-            // Pen tablets are optional: without the JPen library for this system the mouse still draws.
-            try {
-                pm = new PenManager(this);
-                pm.pen.addListener(this);
-                pm.pen.setFrequencyLater(200);
-                AlcPenDriver.closeAtExit(pm);
-            } catch (Throwable t) {
-                pm = null;
-                System.err.println("Kinseam: no pen tablet support here (" + t + "); the mouse still draws");
-            }
+            penRoute = AlcPenRoute.load(Alchemy.OS == OS_WINDOWS);
+            followPenRoute();
         }
 
         this.setCursor(CURSOR_CROSS);
+    }
+
+    /** Kinseam: connect the tablet's driver, or let it go, as AlcPenRoute says */
+    private void followPenRoute() {
+        if (penRoute.wantsDriver() == (pm != null)) {
+            return;
+        }
+        if (pm != null) {
+            PenManager was = pm;
+            pm = null;
+            was.pen.removeListener(this);
+            AlcPenDriver.letGo(was, this);
+            return;
+        }
+        // Pen tablets are optional: without the JPen library for this system the mouse still draws.
+        try {
+            pm = new PenManager(this);
+            pm.pen.addListener(this);
+            pm.pen.setFrequencyLater(200);
+            AlcPenDriver.closeAtExit(pm);
+            AlcPenDriver.entered(this);
+        } catch (Throwable t) {
+            pm = null;
+            System.err.println("Kinseam: no pen tablet support here (" + t + "); the mouse still draws");
+        }
+    }
+
+    /** Kinseam: Draw > Pen Input (AlcPenRoute.AUTO, INK, DRIVER) */
+    void setPenInput(int choice) {
+        penRoute.choose(choice);
+        penRoute.keep();
+        followPenRoute();
+    }
+
+    int getPenInput() {
+        return penRoute == null ? AlcPenRoute.AUTO : penRoute.choice();
+    }
+
+    /** Kinseam: is the tablet's own driver connected? */
+    boolean penDriverOpen() {
+        return pm != null;
     }
 
     /** Paint the canvas as it appears on screen, minus guides and the record indicator.
@@ -953,8 +988,8 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
                 }
             }
         }
-        // Now is a good time to clean up memory
-        System.gc();
+        // Now is a good time to clean up memory (beside the drawing: the next stroke doesn't wait for it)
+        AlcTidy.soon();
     }
 
     /** Set the cursor temporarily - can be restored with {@link #restoreCursor()}
@@ -3177,6 +3212,13 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
         AlcSongs.get().pen(event, 'R');
         AlcClips.get().pen(event, 'R');
         penDown = false;
+        if (penRoute != null) {
+            penRoute.stroke(penType == PEN_CURSOR && !inkHolds());
+            if (penRoute.wantsDriver() && pm == null && !driverTried) {
+                driverTried = true;   // (no library, no driver: once is enough)
+                followPenRoute();
+            }
+        }
         penSense.release();
         shiftHeld = false;
         if (events) {
@@ -3256,6 +3298,8 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
     private int inkKind = PEN_CURSOR;
     private float mostTilt;
 
+    private boolean driverTried;
+
     private boolean inkHolds() {
         return inkAt != 0 && System.nanoTime() / 1000000 - inkAt < INK_HOLDS;
     }
@@ -3263,6 +3307,10 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
     /** Kinseam: the pen, as Windows Ink reports it (see AlcPenInk). x, y: on the canvas; the tilt in radians */
     public void inkPen(float x, float y, float pressure, float tiltX, float tiltY, boolean eraser) {
         inkAt = Math.max(1, System.nanoTime() / 1000000);
+        if (penRoute != null && penRoute.ink()) {
+            penRoute.keep();
+            followPenRoute();
+        }
         if (AlcGeometry.replaying || AlcSongs.get().isFeeding()) {
             return;   // a shape or a song is being drawn: the real pen waits
         }
@@ -3289,7 +3337,7 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
         if (AlcGeometry.replaying) {
             return;   // a shape is being traced for the brush: the real pen waits
         }
-        if (inkHolds()) {
+        if (inkHolds() || pm == null) {
             return;   // Kinseam: Windows Ink has the pen
         }
         boolean tablet = pm.pen.getKind().getType() != PKind.Type.CURSOR;

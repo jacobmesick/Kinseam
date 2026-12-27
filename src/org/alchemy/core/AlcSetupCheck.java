@@ -101,7 +101,7 @@ final class AlcSetupCheck {
         }
         return new Result("Pen", State.PASS, "The mouse draws. No tablet pen pressure felt yet",
                 "With a tablet, draw a line on the canvas, light then hard: this row shows how hard it pressed. "
-                + "If it stays like this, turn on Windows Ink in the tablet's own settings");
+                + "If it stays like this, turn on Windows Ink in the tablet's own settings, or try Draw > Pen Input > Tablet's Driver");
     }
 
     static Result output(String share, String ndi, boolean mac) {
