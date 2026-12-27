@@ -2620,7 +2620,7 @@ public final class AlcControl {
     }
 
     static String readLog(String which, int lines) throws Exception {
-        String name = which.equals("errors") ? "kinseam-err.txt" : which.equals("perf") ? "kinseam-perf.txt" : "kinseam-log.txt";
+        String name = which.equals("errors") ? "kinseam-err.txt" : which.equals("perf") ? "kinseam-perf.txt" : which.equals("input") ? "kinseam-input.txt" : "kinseam-log.txt";
         File f = new File(System.getProperty("user.dir"), name);
         if (!f.exists()) {
             return "No " + name + " in " + f.getParent() + " (it is written when Kinseam is started from Start Kinseam.bat or the installer's shortcut).";

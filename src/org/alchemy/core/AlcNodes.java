@@ -246,7 +246,7 @@ public final class AlcNodes {
 
     /** The foldaway sections of a node: how they are saved, and what they are called */
     static final String FLOW = "flow", LIFE = "life", LOOK = "look", MOVE = "move", MUSIC = "music";
-    private static final String[][] SECTIONS = {{FLOW, "Flow", "What moves the stroke after you let go"}, {LIFE, "Over time", "How strokes breathe, age, wear, hush and dissolve"},
+    private static final String[][] SECTIONS = {{FLOW, "Flow", "What moves the stroke after you let go"}, {LIFE, "Over time", "How strokes breathe, ripple the ink round them, age, wear, hush and dissolve"},
         {LOOK, "Look", "Metal, glass or oil slick, and a texture"}, {MOVE, "Move", "Moves the layer off the stroke, and Pulse, which breathes the canvas fluid"}, {MUSIC, "With the music", "What the beat, the bass and the hi-hats do to it"}};
 
     static String sectionName(String id) {
@@ -317,6 +317,11 @@ public final class AlcNodes {
         } else if (LIFE.equals(s.section)) {
             String on = one(k, "dissolve start") ? "keep" : one(k, "crumble thin chip") ? "wear" : one(k, "snap turn fringe ghostpitch") ? "split"
                     : one(k, "agefade ageclock agepath") ? "trail" : null;
+            if (one(k, "ripback riprings ripspread")) {
+                return on(g, n, "life.ripbass") || on(g, n, "life.ripkick") || on(g, n, "life.rippen");
+            } else if (one(k, "ripstir")) {
+                return on(g, n, "life.ripbass") || on(g, n, "life.ripkick");
+            }
             if (on != null) {
                 return on(g, n, "life." + on);
             } else if (one(k, "listen when ease")) {
@@ -385,7 +390,7 @@ public final class AlcNodes {
             }
             return b.toString();
         }
-        for (String[] k : new String[][]{{"Keep", "keep"}, {"Hush", "grey", "dim"}, {"Breathe", "swell", "kick", "wobble", "flicker"}, {"Age", "trail"}, {"Ghosts", "split"}, {"Wear", "wear"}}) {
+        for (String[] k : new String[][]{{"Keep", "keep"}, {"Hush", "grey", "dim"}, {"Breathe", "swell", "kick", "wobble", "flicker"}, {"Ripple", "ripbass", "ripkick", "rippen"}, {"Age", "trail"}, {"Ghosts", "split"}, {"Wear", "wear"}}) {
             boolean any = "Hush".equals(k[0]) && "on".equals(g.choice(n, "life.hold"));
             for (int i = 1; i < k.length; i++) {
                 any |= on(g, n, "life." + k[i]);
@@ -703,7 +708,7 @@ public final class AlcNodes {
         String[][] life = {{"keep"}, {"dissolve"}, {"start", "Dissolves", "When a stroke over Keep starts to dissolve: now, or on the next beat or bar", "now", "now", "beat", "bar"}, {"grey"}, {"dim"},
             {"hold", "Hush hold", "On: while the music is hushed its strokes hold still", "off", "off", "on"},
             {"listen", "Hush hears", "Quiet: quieter parts. Breakdowns: when the drop detector finds one. Both: either", "both", "quiet", "breakdowns", "both"}, {"when"}, {"ease"},
-            {"swell"}, {"kick"}, {"wobble"}, {"flicker"}, {"stagger"}, {"trail"}, {"agefade"},
+            {"swell"}, {"kick"}, {"wobble"}, {"flicker"}, {"stagger"}, {"ripbass"}, {"ripkick"}, {"rippen"}, {"ripback"}, {"riprings"}, {"ripspread"}, {"ripstir"}, {"trail"}, {"agefade"},
             {"ageclock", "Age clock", "Off: strokes age as you draw more. Beat or bar: they also age on every one", "off", "off", "beat", "bar"},
             {"agepath", "Age path", "How the colour gets to the end colour: straight across, or round the colour wheel", "straight", "straight", "wheel"}, {"split"}, {"snap"}, {"turn"}, {"fringe"},
             {"ghostpitch", "Ghost pitch", "On: the ghosts take their colours from the music's pitch. Off: red and cyan", "on", "on", "off"}, {"wear"}, {"crumble"}, {"thin"}, {"chip"}};

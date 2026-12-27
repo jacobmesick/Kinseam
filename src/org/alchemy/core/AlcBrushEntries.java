@@ -141,13 +141,18 @@ public final class AlcBrushEntries {
         if (name == null) {
             return null;
         }
+        return find(list(creates, lab(creates)), name);   // (one look in the Brushes folder)
+    }
+
+    /** ... in a list already made */
+    static Entry find(List<Entry> all, String name) {
         String n = name.trim();
-        for (Entry e : list(creates, lab(creates))) {
+        for (Entry e : all) {
             if (!e.isRecipe() && e.name().equalsIgnoreCase(n)) {
                 return e;
             }
         }
-        for (Entry e : list(creates, lab(creates))) {
+        for (Entry e : all) {
             if (e.isRecipe() && e.name().equalsIgnoreCase(n)) {
                 return e;
             }

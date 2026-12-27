@@ -1,7 +1,7 @@
 /*
  * Kinseam test helper: a real mouse on the X display (java.awt.Robot), for things MCP can't do
  * because they need the person's own pen, like the Shape modes.
- *   java -cp <dir> Pen "move x y" "down" "drag x y" "up" "click x y" "dbl x y" "right x y" "key ENTER" "shiftkey ENTER" "wait ms"
+ *   java -cp <dir> Pen "move x y" "down" "drag x y" "up" "click x y" "dbl x y" "right x y" "key ENTER" "shiftkey ENTER" "ctrlkey BACK_SPACE" "wait ms"
  * x y are screen pixels. Drags move in small steps, like a hand.
  */
 import java.awt.Robot;
@@ -53,15 +53,17 @@ public class Pen {
                     break;
                 }
                 case "key":
+                case "ctrlkey":
                 case "shiftkey": {
                     int k = KeyEvent.class.getField("VK_" + w[1]).getInt(null);
-                    if (w[0].equals("shiftkey")) {
-                        r.keyPress(KeyEvent.VK_SHIFT);
+                    int mod = w[0].equals("shiftkey") ? KeyEvent.VK_SHIFT : w[0].equals("ctrlkey") ? KeyEvent.VK_CONTROL : 0;
+                    if (mod != 0) {
+                        r.keyPress(mod);
                     }
                     r.keyPress(k);
                     r.keyRelease(k);
-                    if (w[0].equals("shiftkey")) {
-                        r.keyRelease(KeyEvent.VK_SHIFT);
+                    if (mod != 0) {
+                        r.keyRelease(mod);
                     }
                     break;
                 }

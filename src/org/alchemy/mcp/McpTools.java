@@ -259,6 +259,9 @@ public final class McpTools {
                 + "life.hold = on|off (while hushed this brush's strokes stop moving; only this brush); "
                 + "life.swell = 0..100 (Breathe: % the strokes grow with the bass, round their own centre), life.kick = 0..100 (% they jump on each kick), "
                 + "life.wobble = 0..45 (degrees they turn with the level), life.flicker = 0..100 (% they dim with the hats), life.stagger = 0..100 (how out of step); "
+                + "life.ripbass = -100..100, life.ripkick = -100..100 (Ripple: how hard the strokes push the ink floating in the canvas fluid with the bass and each kick; it swings back into the flow; below 0 pulls), "
+                + "life.rippen = 0..100 (the pen ripples floating ink as it draws; 0 off), life.ripback = 0..100 (low drifts home, high snaps), life.riprings = 0..100 (0 honey, high water), "
+                + "life.ripspread = 0..600 (px a second), life.ripstir = 0..100 (% of the push that stays in the fluid); "
                 + "life.trail = 0|3..60 (Age colour: after this many newer strokes of this brush a stroke has reached its end colour, the Secondary it was drawn with), "
                 + "life.agefade = 0..100 (% it fades by then), life.agepath = straight|wheel, life.ageclock = off|beat|bar (also ages a step each beat or bar); "
                 + "life.split = 0..150 (Ghosts: px two coloured copies of each shape pull apart with the music; 0 off), life.snap = 0..100 (more on each snare), "
@@ -385,9 +388,9 @@ public final class McpTools {
                 + "\"longest_stroke\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":8},"
                 + "\"render_scale\":{\"type\":\"number\",\"minimum\":0.4,\"maximum\":1}}");
         tool("read_log", "Read Kinseam's logs", true, false,
-                "The end of a Kinseam log file: log (kinseam-log.txt), errors (kinseam-err.txt) or perf (kinseam-perf.txt, the frame report). "
+                "The end of a Kinseam log file: log (kinseam-log.txt), errors (kinseam-err.txt), perf (kinseam-perf.txt, the frame report) or input (kinseam-input.txt: whether pen, mouse and key presses got through, when Kinseam stopped answering). "
                 + "selftest runs the Kinseam Self-Test now and returns its report (graphics card, Spout/Syphon, NDI, music input, MIDI, recent errors).",
-                "{\"which\":{\"type\":\"string\",\"enum\":[\"log\",\"errors\",\"perf\",\"selftest\"]},\"lines\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":2000}}");
+                "{\"which\":{\"type\":\"string\",\"enum\":[\"log\",\"errors\",\"perf\",\"input\",\"selftest\"]},\"lines\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":2000}}");
         tool("show_panel", "Show or hide a panel", false, false,
                 "Open or close a Kinseam panel or puck: brushes (Preview, Stroke, Properties on the right), brush_list (the brush list on the left, with presets; returns its rows), audio, effects, songs, player, clips, spout, layers (Visual Performance), midi, preferences, shortcuts, brush_puck, color_puck.",
                 "{\"panel\":{\"type\":\"string\",\"enum\":[\"brushes\",\"brush_list\",\"audio\",\"effects\",\"songs\",\"player\",\"clips\",\"spout\",\"layers\",\"midi\",\"preferences\",\"shortcuts\",\"brush_puck\",\"color_puck\"]},"

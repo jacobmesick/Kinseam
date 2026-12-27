@@ -164,7 +164,7 @@ public final class AlcPulse {
     }
 
     /** each cell's distance to the nearest marked cell, px (a two-pass chamfer) */
-    private static float[] distance(boolean[] from, int nx, int ny, float cell) {
+    static float[] distance(boolean[] from, int nx, int ny, float cell) {
         float big = 1e9f, d1 = cell, d2 = cell * 1.41421356f;
         float[] d = new float[from.length];
         for (int c = 0; c < d.length; c++) {

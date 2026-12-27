@@ -43,6 +43,16 @@ public final class AlcBreathe {
         }
     }
 
+    /** the bass now, 0..1, smoothed */
+    public float bass() {
+        return bass;
+    }
+
+    /** the last kick: 1 as it lands, dying away */
+    public float bump() {
+        return bump;
+    }
+
     /** how big the stroke is now, 1 = as drawn */
     public float scale(float swell, float kick, float stagger, float phase) {
         float lag = (stagger / 100f) * (float) Math.sin(time * 2.2f + phase * 6.283f);

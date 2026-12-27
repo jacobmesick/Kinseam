@@ -78,6 +78,11 @@ public final class AlcFrameLog {
                         sampled = false;
                     }
                     try {
+                        AlcInputLog.event(e);
+                    } catch (RuntimeException ignored) {
+                        // a log must never get in the way
+                    }
+                    try {
                         super.dispatchEvent(e);
                     } finally {
                         long took = System.nanoTime() - t0;
@@ -135,6 +140,7 @@ public final class AlcFrameLog {
 
             public void actionPerformed(java.awt.event.ActionEvent e) {
                 write();
+                AlcInputLog.tick();
             }
         });
         writer.setRepeats(true);
