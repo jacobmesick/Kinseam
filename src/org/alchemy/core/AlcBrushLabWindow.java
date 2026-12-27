@@ -397,7 +397,9 @@ public final class AlcBrushLabWindow extends JDialog {
                 String old = w.name;
                 String n = ask("New name", old);
                 if (n != null && !n.equals(old)) {
-                    if (saveAs(named(n))) {
+                    AlcRecipe renamed = named(n);
+                    if (saveAs(renamed)) {
+                        AlcShowList.get().renamedBrush(old, renamed.name);
                         AlcRecipes.delete(old);
                     }
                 }
@@ -924,6 +926,7 @@ public final class AlcBrushLabWindow extends JDialog {
         }
         if (keep(b)) {
             AlcMidiMap.get().move(AlcBrushList.variationKey(b.name, from), AlcBrushList.variationKey(b.name, n));
+            AlcShowList.get().renamed(AlcBrushList.variationKey(b.name, from), AlcBrushList.variationKey(b.name, n));
             AlcBrushPictures.renamed(b.name, from, n);
             chooseVariation(n);
         }

@@ -321,6 +321,8 @@ final class AlcMidiPanel extends JPanel {
         pads.addAll(AlcClips.midiKeys());
         pads.add(AlcReplayUi.MIDI_KEY);
         pads.add(AlcShowLog.MIDI_KEY);
+        pads.add(AlcShowList.NEXT_KEY);
+        pads.add(AlcShowList.BACK_KEY);
         for (String p : pads) {
             if (!all.contains(p)) {
                 all.add(p);
@@ -518,6 +520,10 @@ final class AlcMidiPanel extends JPanel {
             return "Record clip (press again to stop)";
         } else if (k.equals(AlcShowLog.MIDI_KEY)) {
             return "Mark this (in the Show Log, with a replay)";
+        } else if (k.equals(AlcShowList.NEXT_KEY)) {
+            return "Show List: next brush";
+        } else if (k.equals(AlcShowList.BACK_KEY)) {
+            return "Show List: previous brush";
         } else if (k.equals(AlcReplayUi.MIDI_KEY)) {
             return "Save replay (the last seconds as a video)";
         } else if (k.startsWith(AlcClips.MIDI_PREFIX)) {

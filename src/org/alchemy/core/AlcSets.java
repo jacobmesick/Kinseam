@@ -34,7 +34,7 @@ import java.util.zip.ZipOutputStream;
  * computer or to share a toolkit. Opening a set first saves what you have now as a backup set,
  * so nothing is lost.
  *
- * Inside: set.txt (what it is), Songs/*.kinseam, Scenes/*.kscene, Clips/*.kclip, and settings.txt with one
+ * Inside: set.txt (what it is), show-list.txt (the Show List), Songs/*.kinseam, Scenes/*.kscene, Clips/*.kclip, and settings.txt with one
  * line per setting: node, sub node, key, value (tab separated, escaped). Only the nodes below
  * are ever read back, and file names may not leave their folder.
  */
@@ -124,6 +124,8 @@ public final class AlcSets {
         public final Map<String, byte[]> songs = new LinkedHashMap<String, byte[]>();
         public final Map<String, byte[]> scenes = new LinkedHashMap<String, byte[]>();
         public final Map<String, byte[]> clips = new LinkedHashMap<String, byte[]>();
+        /** the Show List, or null in a set from before there was one */
+        public List<String> showList;
         /** node -> lines of sub \t key \t value */
         public final Map<String, List<String[]>> settings = new LinkedHashMap<String, List<String[]>>();
 
@@ -152,6 +154,9 @@ public final class AlcSets {
             b.append(plural(songs.size(), "song")).append(", ").append(plural(scenes.size(), "scene"));
             if (!clips.isEmpty()) {
                 b.append(", ").append(plural(clips.size(), "clip"));
+            }
+            if (showList != null && !showList.isEmpty()) {
+                b.append(", a Show List of ").append(showList.size());
             }
             b.append(", ").append(plural(count("midimap"), "MIDI mapping"));
             b.append(", ").append(plural(count("modulation"), "modulated slider"));
@@ -193,6 +198,7 @@ public final class AlcSets {
                 s.append("#node\t").append(n).append('\n');
                 dump(root.node(n), "", n, s);
             }
+            put(z, "show-list.txt", AlcShowList.text(AlcShowList.get().keys()));
             put(z, "settings.txt", s.toString().getBytes("UTF-8"));
             String head = MAGIC + "\nname=" + clean(name) + "\nsaved="
                     + new SimpleDateFormat("yyyy-MM-dd HH:mm").format(new Date())
@@ -277,6 +283,8 @@ public final class AlcSets {
                             c.saved = line.substring(6);
                         }
                     }
+                } else if (n.equals("show-list.txt")) {
+                    c.showList = AlcShowList.parse(read(z, 1 << 20));
                 } else if (n.equals("settings.txt")) {
                     readSettings(new String(read(z, 64 << 20), "UTF-8"), c);
                 } else if (plainFile(n, "Songs/", AlcSongs.EXT)) {
@@ -406,6 +414,9 @@ public final class AlcSets {
         } catch (Exception ex) {
         }
         reloadEverything();
+        if (c.showList != null && (replace || !c.showList.isEmpty())) {
+            AlcShowList.get().replace(c.showList);
+        }
         return backup;
     }
 

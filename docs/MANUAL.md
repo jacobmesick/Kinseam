@@ -1378,6 +1378,32 @@ and more. Learn them the same way, from a right-click.
 A good routine before a gig: make a scene for each part of the night, learn a pad for each, then
 **Save Set**.
 
+### The Show List: your brushes, in order
+
+Choose the brushes for the night ahead of time, then step through them without hunting through the
+whole list.
+
+- **Put a brush on it:** right-click any brush, variation or preset in the brush list and choose
+  **Add to the Show List**. The same brush can be on it more than once.
+- **See it:** the **Show** tab above the brush list, or **Show > Show List**. It shows those brushes and
+  no others, numbered. If you leave it on that tab, Kinseam opens there next time.
+- **Change the order:** drag a row, or right-click it for **Move up**, **Move down** and **Take off the
+  Show List**.
+- **Step through it:** **Page Down** takes the next brush and **Page Up** the one before; its number and
+  name flash over the canvas. After the last one comes the first again. Bluetooth page turner pedals and
+  presentation clickers usually send these same keys, so they work too. For a MIDI pad, right-click in the
+  Show tab: **Learn MIDI pad for Next...** and **Previous...**
+- **Pick another brush** whenever you like: the next step goes on from where the list was.
+- **Ready or not:** each time Kinseam starts, and when you add a brush, it draws a test stroke with each one
+  where nobody sees it, while your hands are still. The heading says **ready** when all of them drew. One
+  you deleted says **missing** and is passed over; one that failed says **can't draw**. Brushes you rename
+  keep their place.
+
+A built-in brush keeps the settings it had last. If you want it a certain way at that point in the show,
+save those settings as a preset and put the preset on the list.
+
+The list is saved as you go, and **Save Set** takes it along.
+
 ### The Show Log: what happened, and when
 
 Kinseam keeps a diary of each show by itself. It starts when your picture first goes out (Spout, Syphon

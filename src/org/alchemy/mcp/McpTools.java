@@ -387,6 +387,13 @@ public final class McpTools {
                 "{\"mode\":{\"type\":\"string\",\"enum\":[\"Laptop\",\"Standard\",\"Beast\"]},"
                 + "\"longest_stroke\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":8},"
                 + "\"render_scale\":{\"type\":\"number\",\"minimum\":0.4,\"maximum\":1}}");
+        tool("show_list", "Show List", false, false,
+                "The show's brushes, variations and presets in order; the artist steps through them with Page Down / Page Up, MIDI pads or a pedal. "
+                + "action: list (default), add (brush, with variation or preset), remove / go (number), move (number, to), clear, next, previous. "
+                + "Returns the list with each one's state: waiting (its test stroke is still to come), ready, missing or broken.",
+                "{\"action\":{\"type\":\"string\",\"enum\":[\"list\",\"add\",\"remove\",\"move\",\"clear\",\"go\",\"next\",\"previous\"]},"
+                + "\"brush\":{\"type\":\"string\"},\"variation\":{\"type\":\"string\"},\"preset\":{\"type\":\"string\"},"
+                + "\"number\":{\"type\":\"integer\",\"minimum\":1},\"to\":{\"type\":\"integer\",\"minimum\":1}}");
         tool("read_log", "Read Kinseam's logs", true, false,
                 "The end of a Kinseam log file: log (kinseam-log.txt), errors (kinseam-err.txt), perf (kinseam-perf.txt, the frame report) or input (kinseam-input.txt: whether pen, mouse and key presses got through, when Kinseam stopped answering). "
                 + "show is the newest show's Show Log: what happened when, the artist's marks, and the names of its pictures (in the same folder). "

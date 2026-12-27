@@ -403,6 +403,8 @@ public final class AlcControl {
             return text(modulation(a));
         } else if (tool.equals("performance")) {
             return text(performance(a));
+        } else if (tool.equals("show_list")) {
+            return text(showList(a));
         } else if (tool.equals("read_log")) {
             if (str(a, "which", "log").equals("selftest")) {
                 return text(AlcSelfTest.run());
@@ -2510,6 +2512,50 @@ public final class AlcControl {
         return m;
     }
 
+    /** the Show List: what is on it and how it stands; add, remove, move, clear, step */
+    static Object showList(Map<String, Object> a) {
+        AlcShowList l = AlcShowList.get();
+        String act = str(a, "action", "list");
+        int n = (int) num(a, "number", 0) - 1;
+        if (act.equals("add")) {
+            String brush = str(a, "brush", null), v = str(a, "variation", ""), p = str(a, "preset", "");
+            AlcBrushEntries.Entry e = AlcBrushEntries.findOrBuiltIn(brush);
+            if (e == null) {
+                throw new Oops("No brush \"" + brush + "\" in the brush list.");
+            }
+            String key = v.length() > 0 ? AlcBrushList.variationKey(e.name(), v) : p.length() > 0 ? AlcShowList.presetKey(e.module, p)
+                    : AlcBrushList.brushKey(e.name());
+            if (AlcShowList.target(key) == null) {
+                throw new Oops(e.name() + " has no " + (v.length() > 0 ? "variation \"" + v : "preset \"" + p) + "\".");
+            }
+            l.add(key);
+        } else if (act.equals("remove") || act.equals("move") || act.equals("go")) {
+            if (n < 0 || n >= l.size()) {
+                throw new Oops("number: 1 to " + l.size() + ", as list shows them.");
+            }
+            if (act.equals("remove")) {
+                l.remove(n);
+            } else if (act.equals("move")) {
+                l.move(n, Math.max(0, Math.min(l.size() - 1, (int) num(a, "to", 1) - 1)));
+            } else {
+                l.go(n);
+            }
+        } else if (act.equals("clear")) {
+            l.clear();
+        } else if (act.equals("next") || act.equals("previous")) {
+            l.step(act.equals("next") ? 1 : -1);
+        } else if (!act.equals("list")) {
+            throw new Oops("action: list, add, remove, move, clear, go, next or previous.");
+        }
+        List<Object> rows = new ArrayList<Object>();
+        int now = l.place(AlcShowList.inUse());
+        for (int i = 0; i < l.size(); i++) {
+            rows.add(Json.obj("number", i + 1, "name", AlcShowList.label(l.keys().get(i)), "state", l.state(i).name().toLowerCase(),
+                    "in_use", i == now));
+        }
+        return Json.obj("standing", l.standing(), "brushes", rows);
+    }
+
     static Object midi(Map<String, Object> a) {
         String act = str(a, "action", null);
         AlcMidiMap mm = AlcMidiMap.get();
@@ -2717,7 +2763,7 @@ public final class AlcControl {
                     where.add(r == null ? null : Json.arr(r[0], r[1], r[2], r[3]));
                 }
                 int[] sb = d.brushList().screenSearch();
-                return Json.obj("tab", d.tab(), "query", d.brushList().query(), "rows", d.brushList().shown(), "screen", where,
+                return Json.obj("tab", d.tab(), "query", d.brushList().query(), "rows", d.brushList().shown(), "screen", where, "tabs", d.brushList().screenTabs(),
                         "search", sb == null ? null : Json.arr(sb[0], sb[1], sb[2], sb[3]),
                         "place", placeOf(d.isInside(), d.isOpen(), AlcWindow.leftBay), "focus", focusName());
             }

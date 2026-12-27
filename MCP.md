@@ -41,10 +41,11 @@ For Claude Code, for example:
 claude mcp add kinseam -- "C:\Users\you\Kinseam\runtime\bin\java.exe" -cp "C:\Users\you\Kinseam\Kinseam.jar" org.alchemy.mcp.KinseamMcp --dir "C:\Users\you\Kinseam"
 ```
 
-## What Claude can do (36 tools)
+## What Claude can do (47 tools)
 
 | Area | Tools |
 |---|---|
+| Show | `show_list` (the show's brushes in order: add, remove, move, next, previous) |
 | Status | `kinseam_status`, `start_kinseam`, `performance`, `read_log` (`which: "selftest"` runs the Kinseam Self-Test) |
 | Brushes | `list_brushes`, `select_brush`, `set_affect`, `brush_presets` |
 | Every setting | `list_controls`, `set_control`: every slider, toggle and list in every brush, the audio Reactions, the screen Effects, the toolbar and the Songs pads |

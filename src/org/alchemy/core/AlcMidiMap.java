@@ -458,6 +458,16 @@ public final class AlcMidiMap {
                 }
                 continue;
             }
+            if (key.equals(AlcShowList.NEXT_KEY) || key.equals(AlcShowList.BACK_KEY)) {
+                if (value > 0 && prev == 0 || id < AlcMidi.CC && value > 0) {
+                    if (key.equals(AlcShowList.NEXT_KEY)) {
+                        AlcShowList.nextSoon();
+                    } else {
+                        AlcShowList.backSoon();
+                    }
+                }
+                continue;
+            }
             if (id < AlcMidi.CC ? value > 0 : value > 0 && prev == 0 && !components.containsKey(key)) {
                 AlcShowLog.note("MIDI: " + AlcMidiPanel.pretty(key));   // the pads; a knob would fill the log
             }

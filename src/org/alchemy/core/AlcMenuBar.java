@@ -678,6 +678,42 @@ class AlcMenuBar extends JMenuBar implements AlcConstants {
         });
         saveReplayAsItem.setup("Save Replay As...");
         sessionMenu.add(saveReplayAsItem);
+        // Kinseam: the Show List - this show's brushes in order, stepped through with a key, a pad or a pedal
+        AlcMenuItem showListItem = new AlcMenuItem(new AbstractAction() {
+
+            public void actionPerformed(ActionEvent e) {
+                AlcAudioDock d = ((AlcToolBar) Alchemy.toolBar).audioDock();
+                d.openTab(AlcAudioDock.BRUSHES);
+                d.brushList().openShow();
+            }
+        });
+        showListItem.setup("Show List");
+        showListItem.setToolTipText("This show's brushes, in order, in the brush list. Right-click a brush to add it");
+        sessionMenu.add(showListItem);
+        AbstractAction nextAction = new AbstractAction() {
+
+            public void actionPerformed(ActionEvent e) {
+                AlcShowList.get().step(1);
+            }
+        };
+        AlcMenuItem nextItem = new AlcMenuItem(nextAction);
+        int nextKey = Alchemy.shortcuts.setShortcut(nextItem, KeyEvent.VK_PAGE_DOWN, "Next on the Show List", nextAction);
+        nextItem.setup("Next on the Show List");
+        nextItem.setAccelerator(KeyStroke.getKeyStroke(nextKey, 0));
+        nextItem.setToolTipText("Draw with the next brush of the Show List (page turner pedals and clickers send this key too)");
+        sessionMenu.add(nextItem);
+        AbstractAction backAction = new AbstractAction() {
+
+            public void actionPerformed(ActionEvent e) {
+                AlcShowList.get().step(-1);
+            }
+        };
+        AlcMenuItem backItem = new AlcMenuItem(backAction);
+        int backKey = Alchemy.shortcuts.setShortcut(backItem, KeyEvent.VK_PAGE_UP, "Previous on the Show List", backAction);
+        backItem.setup("Previous on the Show List");
+        backItem.setAccelerator(KeyStroke.getKeyStroke(backKey, 0));
+        backItem.setToolTipText("Draw with the brush before on the Show List");
+        sessionMenu.add(backItem);
         // Kinseam: the Show Log - what happened in the show, and a mark for the moments that matter
         final AlcCheckBoxMenuItem showLogItem = new AlcCheckBoxMenuItem();
         showLogItem.setAction(new AbstractAction() {
