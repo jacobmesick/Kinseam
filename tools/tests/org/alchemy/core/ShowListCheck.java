@@ -100,6 +100,24 @@ public class ShowListCheck {
             }
         }
 
+        // a renamed Brush Lab brush takes its pads along, its variations' too
+        String[][] pads = {{"brush:ShowPadOld", "brush:ShowPadNew"}, {"variation:ShowPadOld/Fast", "variation:ShowPadNew/Fast"}};
+        for (int i = 0; i < pads.length; i++) {
+            m.bind(pads[i][0], 40 + i);
+        }
+        AlcBrushList.renamedBrush("ShowPadOld", "ShowPadNew", Arrays.asList("Fast"));
+        for (int i = 0; i < pads.length; i++) {
+            need(m.getBinding(pads[i][0]) == null && Integer.valueOf(40 + i).equals(m.getBinding(pads[i][1])), "its pad goes along: " + pads[i][1]);
+            m.unbind(pads[i][0]);
+            m.unbind(pads[i][1]);
+        }
+
+        // what a set may write
+        need(AlcSets.artFile("Art/shapes/Mine/leaf.svg") != null && AlcSets.artFile("Art/textures/grain/dust.png") != null, "a set brings stamps and grains");
+        for (String bad : new String[]{"Art/../x.svg", "Art/shapes/../../x.svg", "Art/shapes/a:b.svg", "Art/shapes/x.exe", "Art/lib/x.png", "Art//shapes/x.svg", "Art/shapes/"}) {
+            need(AlcSets.artFile(bad) == null, "but never " + bad);
+        }
+
         // kept
         AlcShowList again = new AlcShowList(f);
         is(again.keys(), l.keys(), "the list is there after a restart");

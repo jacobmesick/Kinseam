@@ -652,6 +652,26 @@ public final class AlcRecipes {
         changed();
     }
 
+    /** The artist's brush files, for a set */
+    static List<File> brushFiles() {
+        return new ArrayList<File>(files());
+    }
+
+    static boolean isBrushFile(String name) {
+        return ending(new File(name)) != null && name.length() > ending(new File(name)).length();
+    }
+
+    /** A brush file from a set: saved as any brush is, over one of the same name; nothing to do if it is the same */
+    static void bring(String fileName, byte[] data) throws java.io.IOException {
+        File f = new File(folder(), fileName);
+        if (f.isFile() && java.util.Arrays.equals(Files.readAllBytes(f.toPath()), data)) {
+            return;
+        }
+        AlcRecipe r = AlcRecipe.parse(new String(data, StandardCharsets.UTF_8));
+        r.name = stem(f);
+        save(r);
+    }
+
     /** Delete a saved recipe (a built-in comes back if the file replaced one) */
     public static boolean delete(String name) {
         boolean ok = false;

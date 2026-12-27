@@ -1372,7 +1372,8 @@ and more. Learn them the same way, from a right-click.
   beat or fades over 1, 2 or 4 bars.
 - **Sets** (**File > Save Set...** / **Open Set...**): the whole show in one `.kset` file: every
   song, scene and clip, the MIDI map, modulation, presets, Reactions, each brush's music settings, the
-  echo brushes, the Player and Motion. Take it to another computer (Windows or Mac). Opening a set
+  echo brushes, the Player, Motion, the Show List and the Brush Lab brushes you made, with the stamps and
+  textures they use. Take it to another computer (Windows or Mac). Opening a set
   backs up what you had first, in `Sets/Backups`.
 
 A good routine before a gig: make a scene for each part of the night, learn a pad for each, then

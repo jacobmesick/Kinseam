@@ -1220,6 +1220,15 @@ final class AlcBrushList extends JPanel implements AlcConstants {
         return turned.size();
     }
 
+    /** a Brush Lab brush has a new name: its pads, its variations' pads and its places on the Show List go along */
+    static void renamedBrush(String from, String to, List<String> variations) {
+        AlcMidiMap.get().move(brushKey(from), brushKey(to));
+        for (String v : variations) {
+            AlcMidiMap.get().move(variationKey(from, v), variationKey(to, v));
+        }
+        AlcShowList.get().renamedBrush(from, to);
+    }
+
     /** rename a brush's variation, its pad with it; false if the name can't be one or is taken */
     static boolean renameVariation(String brush, String from, String to) {
         AlcRecipe r = AlcRecipes.get(brush);

@@ -101,10 +101,23 @@ if os.environ.get('KEEP_PICTURE'):
     time.sleep(.2)
     subprocess.run([os.environ['JAVA'], os.environ['KEEP_PICTURE']])
 kept = names(sl())
+D = os.environ['KINSEAM_DIR']; B = 'ShowSetTest'
+art = D + '/shapes/ShowTest/leaf.svg'; os.makedirs(os.path.dirname(art), exist_ok=True)
+open(art, 'w').write('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><path d="M0 0L10 0L5 10Z"/></svg>')
+kmcp.text('brush_lab', action='save', name=B, text='name = x\nlayer = stamps\nL1.shape = file:ShowTest/leaf.svg\nvariation = Fast\n[Fast]\nL1.size = 60\n'); time.sleep(1.5)
+was = open(D + '/Brushes/' + B + '.brush').read()
+need('ShowTest/leaf.svg' in was, 'a brush of my own with my own stamp')
 said = kmcp.text('sets', action='save', name='showlist-test', overwrite=True)
 sl(action='clear')
+kmcp.text('brush_lab', action='delete', name=B); os.remove(art); time.sleep(.5)
+gone = not os.path.exists(D + '/Brushes/' + B + '.brush')
 said += kmcp.text('sets', action='open', name='showlist-test')
 need(names(sl()) == kept, 'a saved set brings the list back: %s' % (names(sl()) or said))
+f = D + '/Brushes/' + B + '.brush'
+need(gone and os.path.exists(f) and open(f).read() == was, 'and the brushes I made, as they were')
+need(os.path.exists(art) and os.path.exists(D + '/Brushes/Pictures/' + B + '.png'), 'their stamps and pictures too')
+need(B in kmcp.text('select_brush', name=B), 'ready to draw with: %s' % kmcp.text('select_brush', name=B))
+kmcp.text('brush_lab', action='delete', name=B); os.remove(art); os.rmdir(os.path.dirname(art))
 r = sl(action='clear'); need(r['brushes'] == [], 'cleared')
 x, y, w, h = rows()['tabs']['All']; pen('click %d %d' % (x + w // 2, y + h // 2))   # the tab is remembered: leave it as it was
 need(rows()['rows'][0] != 'header SHOW LIST', 'and back on All')

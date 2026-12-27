@@ -399,7 +399,7 @@ public final class AlcBrushLabWindow extends JDialog {
                 if (n != null && !n.equals(old)) {
                     AlcRecipe renamed = named(n);
                     if (saveAs(renamed)) {
-                        AlcShowList.get().renamedBrush(old, renamed.name);
+                        AlcBrushList.renamedBrush(old, renamed.name, AlcRecipes.variationNames(renamed.name));
                         AlcRecipes.delete(old);
                     }
                 }
