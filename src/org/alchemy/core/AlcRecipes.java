@@ -454,10 +454,56 @@ public final class AlcRecipes {
 
     /** how often the Brushes folder was read (for the checks) */
     static volatile int looks;
+    /** how often a brush file was read (for the checks) */
+    static volatile int reads;
 
-    private static List<File> files() {
+    /** a time this close to when it was looked at could hide a second change: look again */
+    private static final long SETTLED = 2000;
+
+    /** The folder's brush files as last read, and the folder it was, its time then and when that was */
+    private static List<File> listed;
+    private static File listedIn;
+    private static long listedTime, listedAt;
+
+    /** A brush as read from its file (never changed or handed out: copies are), and the file's state then */
+    private static final class Read {
+
+        final AlcRecipe recipe;
+        final File file;
+        final long time, length, at;
+
+        Read(AlcRecipe recipe, File file, long time, long length, long at) {
+            this.recipe = recipe;
+            this.file = file;
+            this.time = time;
+            this.length = length;
+            this.at = at;
+        }
+
+        boolean holds(File f, long t, long l) {
+            return file.equals(f) && time == t && length == l && at - t > SETTLED;
+        }
+    }
+
+    private static final Map<String, Read> READ = new java.util.concurrent.ConcurrentHashMap<String, Read>();
+    private static final Map<String, AlcRecipe> BUILT = new java.util.concurrent.ConcurrentHashMap<String, AlcRecipe>();
+
+    /** The folder's brush files; the folder is read again only when something was added, renamed or taken away */
+    private static synchronized List<File> files() {
+        File dir = folder();
+        long t = dir.lastModified();
+        if (listed == null || !dir.equals(listedIn) || t != listedTime || listedAt - t <= SETTLED) {
+            listedAt = System.currentTimeMillis();
+            listed = list(dir);
+            listedIn = dir;
+            listedTime = t;
+        }
+        return listed;
+    }
+
+    private static List<File> list(File dir) {
         looks++;
-        File[] fs = folder().listFiles();
+        File[] fs = dir.listFiles();
         List<File> out = new ArrayList<File>();
         if (fs != null) {
             for (File f : fs) {
@@ -516,21 +562,42 @@ public final class AlcRecipes {
 
     /** A copy of the recipe (safe to change), or null if there's none of that name */
     public static AlcRecipe get(String name) {
+        AlcRecipe r = kept(name);
+        return r == null ? null : r.copy();
+    }
+
+    /** The brush as it was read, to look at only: it is read again when its file has changed */
+    private static AlcRecipe kept(String name) {
         if (name == null) {
             return null;
         }
         File f = fileFor(name);
         if (f.isFile()) {
+            long at = System.currentTimeMillis(), time = f.lastModified(), length = f.length();
+            Read k = READ.get(name);
+            if (k != null && k.holds(f, time, length)) {
+                return k.recipe;
+            }
             try {
+                reads++;
                 AlcRecipe r = AlcRecipe.parse(new String(Files.readAllBytes(f.toPath()), StandardCharsets.UTF_8));
                 r.name = name;
+                READ.put(name, new Read(r, f, time, length, at));
                 return r;
             } catch (Exception ex) {
                 System.err.println("Brush Lab: couldn't read " + f + " - " + ex);
             }
         }
         String t = BUILT_IN.get(name);
-        return t == null ? null : AlcRecipe.parse(t);
+        if (t == null) {
+            return null;
+        }
+        AlcRecipe b = BUILT.get(name);
+        if (b == null) {
+            b = AlcRecipe.parse(t);
+            BUILT.put(name, b);
+        }
+        return b;
     }
 
     /** Base ("") and the variations */
@@ -662,7 +729,7 @@ public final class AlcRecipes {
     /** The variation the brush in use draws ("" for its base; a variation since deleted is the base) */
     public static String variation() {
         if (variation.length() > 0) {
-            AlcRecipe r = get(current);
+            AlcRecipe r = kept(current);
             if (r == null || r.variation(variation) == null) {
                 variation = "";
             }
@@ -683,7 +750,7 @@ public final class AlcRecipes {
     /** A brush's variations by name, in order */
     public static List<String> variationNames(String brush) {
         List<String> out = new ArrayList<String>();
-        AlcRecipe r = brush == null ? null : get(brush);
+        AlcRecipe r = kept(brush);
         if (r != null) {
             for (AlcRecipe.Variation v : r.variations) {
                 out.add(v.name);
@@ -699,6 +766,7 @@ public final class AlcRecipes {
 
     public static void addListener(Runnable r) {
         LISTENERS.add(r);
+        AlcPreviewSandbox.untilClosed(LISTENERS, r);
     }
 
     static void changed() {
