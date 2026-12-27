@@ -55,6 +55,9 @@ wire = L1.size <- Noise, straight, 0.5 .. 1.5, live
 """
 for t in (QUIET, NOISY):
     kmcp.text('brush_lab', action='save', name=t.split('\n')[0][7:], text=t)
+# (the Preview's moving picture of the brush is laid out too: not counted here)
+PREVIEW = __import__('json').loads(kmcp.text('layout', action='list'))['panels']['brushpanel']['open']
+if PREVIEW: kmcp.text('show_panel', panel='brushes', show=False)
 kmcp.text('set_pen', canvas_fluid='off'); kmcp.text('clear_canvas'); time.sleep(0.5)
 kmcp.text('brush_lab', action='use', name='Speed Quiet Bars')
 for k in range(30):
@@ -94,6 +97,7 @@ need(c != d, 'the Noise stroke changes between two exports')
 rep = open(os.path.join(D, 'kinseam-perf.txt')).read()
 need('Brush Lab:' in rep and 'recomputed' in rep, 'the frame report says how many Brush Lab strokes were recomputed')
 kmcp.text('brush_lab', action='delete', name='Speed Noisy Dots')
+if PREVIEW: kmcp.text('show_panel', panel='brushes')
 for f in ('a', 'b', 'c', 'd'):
     os.remove(os.path.join(D, 'lab-speed-%s.svg' % f))
 sys.exit(1 if fails else 0)

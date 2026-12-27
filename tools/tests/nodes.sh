@@ -89,6 +89,7 @@ if os.environ['PART'] == 'make':
         if lock: kmcp.text('run_menu', path='File/Stage Lock'); time.sleep(0.5)
 
     # ---- undo and redo while its live layers move
+    panel = __import__('json').loads(kmcp.text('layout', action='list'))['panels']['brushpanel']['open']
     kmcp.text('show_panel', panel='brushes', show=False); time.sleep(0.5)   # its moving preview may float over the canvas
     clear(); draw(0.5); each = strokes(); draw(0.6); n = strokes()   # a stroke is a shape for each layer
     kmcp.text('undo'); time.sleep(0.8); one = strokes()
@@ -97,7 +98,7 @@ if os.environ['PART'] == 'make':
     kmcp.text('undo'); time.sleep(0.5); kmcp.text('undo'); time.sleep(0.8)
     left = ink(canvas())
     need(strokes() == 0 and left < 200, 'undoing both leaves nothing behind (%d shapes, %d px)' % (strokes(), left))
-    kmcp.text('show_panel', panel='brushes'); time.sleep(0.5)
+    if panel: kmcp.text('show_panel', panel='brushes'); time.sleep(0.5)
     kmcp.text('redo'); time.sleep(0.8)
     need(strokes() == 3 and ink(canvas()) > 1500, 'and redo draws it again')
     svg = os.path.join(D, 'nodes-test.svg')
