@@ -1186,7 +1186,9 @@ An **Affect** changes the strokes of every brush. Turn them on with Ctrl and the
 (listed in **Settings > Keyboard Shortcuts...**) or from the old brush list (right-click the
 **Create** button):
 
-- **Mirror** draws every stroke again, mirrored.
+- **Mirror** draws every stroke again, mirrored. Its centre is the middle of the canvas and stays
+  there when the canvas changes size (fullscreen, a side bay); one you put somewhere with **Move** keeps
+  its place in the picture. **Reset** puts it back in the middle.
 - **Vector Glitch** tears and slices strokes on a hit.
 - **Travel** sends a bright light running along each stroke on the beat.
 - **Hush** greys and dims everything when the music goes quiet, and brings the colour back when it

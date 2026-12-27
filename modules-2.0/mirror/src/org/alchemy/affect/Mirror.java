@@ -51,6 +51,12 @@ public class Mirror extends AlcModule implements AlcConstants {
     private int baseHorizontalAxis, horizontalAxis, baseVerticalAxis, verticalAxis;
     private boolean selectAxis = false;
     private boolean firstSelect = false;
+    /** Mirror is switched on */
+    private boolean on = false;
+    /** The centre was put somewhere with Move (else it is the middle of the canvas) */
+    private boolean moved = false;
+    /** The canvas size the centre was set for */
+    private int sizeW, sizeH;
     /** The copies made of every shape, rebuilt when the settings or centre change */
     private List<AffineTransform> transforms = new ArrayList<AffineTransform>();
     /** The transforms as handed to strokes (one array per mirror setup) */
@@ -64,7 +70,15 @@ public class Mirror extends AlcModule implements AlcConstants {
     @Override
     protected void setup() {
         // Set the initial axis to the middle
+        on = true;
         resetAxis();
+        canvas.addComponentListener(new ComponentAdapter() {
+
+            @Override
+            public void componentResized(ComponentEvent e) {
+                followSize();
+            }
+        });
         createSubToolBarSection();
         toolBar.addSubToolBarSection(subToolBarSection);
     }
@@ -72,8 +86,29 @@ public class Mirror extends AlcModule implements AlcConstants {
     @Override
     protected void reselect() {
         toolBar.addSubToolBarSection(subToolBarSection);
+        on = true;
         resetAxis();
         publishLive();
+    }
+
+    /**
+     * The canvas has another size (fullscreen, a side bay, Canvas Size): the centre goes with it, or
+     * reflections land where the middle used to be. One put somewhere with Move keeps its place in the picture.
+     */
+    private void followSize() {
+        Dimension size = canvas.getSize();
+        if (!on || size.width <= 0 || size.height <= 0 || size.width == sizeW && size.height == sizeH) {
+            return;
+        }
+        baseHorizontalAxis = follow(baseHorizontalAxis, sizeW, size.width, moved);
+        baseVerticalAxis = follow(baseVerticalAxis, sizeH, size.height, moved);
+        sizeW = size.width;
+        sizeH = size.height;
+        invalidate();
+    }
+
+    static int follow(int axis, int was, int is, boolean moved) {
+        return moved && was > 0 ? (int) Math.round(axis * (double) is / was) : is / 2;
     }
 
     @Override
@@ -184,6 +219,12 @@ public class Mirror extends AlcModule implements AlcConstants {
 
     @Override
     protected void deselect() {
+        on = false;
+        if (selectAxis) {   // switched off half way through Move: the canvas would take no strokes
+            canvas.guideShapes.clear();
+            selectAxis = false;
+            canvas.setCreateEvents(true);
+        }
         AlcCanvas.liveMirror = null;
     }
 
@@ -235,6 +276,7 @@ public class Mirror extends AlcModule implements AlcConstants {
     @Override
     protected void affect() {
 
+        followSize();   // the canvas's own news of a new size can come after a stroke
         //If the canvas is zoomed, calculate the "zoomed" axis location
         if (canvas.isCanvasZoomed()) {
             horizontalAxis = (int) canvas.calculateZoomedX(baseHorizontalAxis);
@@ -280,6 +322,9 @@ public class Mirror extends AlcModule implements AlcConstants {
         Dimension size = canvas.getSize();
         baseHorizontalAxis = size.width / 2;
         baseVerticalAxis = size.height / 2;
+        sizeW = size.width;
+        sizeH = size.height;
+        moved = false;
         invalidate();
     }
 
@@ -316,6 +361,7 @@ public class Mirror extends AlcModule implements AlcConstants {
             canvas.removeCurrentGuideShape();
             baseHorizontalAxis = e.getX();
             baseVerticalAxis = e.getY();
+            moved = true;
             selectAxis = false;
             canvas.setCreateEvents(true);
             invalidate();
