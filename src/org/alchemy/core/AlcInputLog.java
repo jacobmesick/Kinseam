@@ -178,6 +178,11 @@ final class AlcInputLog {
         return new SimpleDateFormat("yyyy-MM-dd HH:mm:ss").format(new Date());
     }
 
+    /** Something seen by another part of Kinseam, in its place among the presses */
+    static void note(String s) {
+        write(stamp() + "  " + s);
+    }
+
     private static synchronized void write(final String line) {
         if (writer == null) {
             writer = Executors.newSingleThreadExecutor(new ThreadFactory() {
