@@ -211,7 +211,8 @@ Jacob asked for this on December 28 (03:08Z: "once that is done then move on to 
 
 ## Put together as 2026.12.21.56
 
-Jacob said yes on December 28 (04:15Z) to .56 going in the update folder once built and checked. Nothing was pushed, merged or released.
+Jacob said yes on December 28 (04:15Z) to .56 going in the update folder once built and checked. Later that day (11:40Z)
+Jacob said yes to backing .56 up on GitHub: branch `claude/new-engine-55` now holds it (21ef911c). Not merged, not released.
 
 1. Built with `KINSEAM_VERSION=2026.12.21.56 bash kinseam-dev/build.sh all`. The update zip is .55's with `Kinseam.jar` and the
    brushLab module replaced. It is in `C:\Users\jacob\Kinseam-release` with its `.sha256`; the text is `docs/RELEASE-NOTES-2026.12.21.56.md`.
