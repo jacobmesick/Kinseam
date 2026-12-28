@@ -1,0 +1,479 @@
+# One small brush for each node, for docs/NODES.md. tools/manual/node-guide.sh draws them.
+# % <node> says more about a signal whose tip in the program is short.
+# @ <node>, then a sentence to try, then the wires: a > b > c (a.t: its output t; b.size: its setting size),
+# "set b.size = 20" (its key in the brush file), "stroke = wave|loop|slow|fast|short" and "at = both" (a picture between the kicks and one on the kick).
+@ src-pressure
+Plug it into a **Ribbon**'s Width for a line that swells as you press. Put a **Curve** in between to keep some width at the lightest touch.
+pen > ribbon > layer > brush
+src-pressure > ribbon.width
+set ribbon.width = 44
+@ src-kick
+Plug it into **Size** and every stamp jumps on the kick. A **Curve** from 0.4 to 1.4 keeps them from vanishing in between.
+at = both
+pen > along > stamps > layer > brush
+src-kick > curve > stamps.size
+set curve.lo = 0.4
+set curve.hi = 1.4
+set stamps.size = 30
+set along.spacing = 38
+@ src-random
+Plug it into the **Size** of Dots or Stamps and no two are alike.
+pen > along > dots > layer > brush
+src-random > dots.size
+set dots.size = 40
+set along.spacing = 24
+@ pencurve
+Use it in place of Pressure when plain Pressure feels too hard or too light for your hand.
+pen > ribbon > layer > brush
+pencurve > ribbon.width
+set ribbon.width = 44
+set pencurve.feel = soft
+@ penattack
+Plug it into **Stamps** Size: stab the pen for a splash, or land softly for hardly any.
+pen > along > stamps > layer > brush
+penattack > stamps.size
+set penattack.ms = 900
+set stamps.size = 46
+set along.spacing = 26
+@ dwell
+Plug it into a **Ribbon**'s Width and the line pools like ink wherever you stop.
+stroke = slow
+pen > ribbon > layer > brush
+dwell > curve > ribbon.width
+set curve.lo = 0.15
+set ribbon.width = 60
+set dwell.spread = 40
+@ strokedirection
+Plug it into a **Ribbon**'s Width for thick downstrokes and thin upstrokes, as in calligraphy.
+pen > ribbon > layer > brush
+strokedirection > curve > ribbon.width
+set curve.lo = 0.1
+set ribbon.width = 44
+@ leandirection
+Plug it into a **Gradient**'s Position, and rolling the pen round changes the colour.
+stroke = lean
+pen > ribbon > layer > brush
+leandirection > gradient > layer.c
+set ribbon.width = 26
+@ curve
+Put one after any signal that goes all the way down to nothing. **Lowest** is what is left when the signal is silent.
+pen > ribbon > layer > brush
+src-pressure > curve > ribbon.width
+set curve.lo = 0.35
+set curve.hi = 1.3
+set curve.shape = ease in
+set ribbon.width = 40
+@ math
+*Multiply* Kick and Pressure, and the kick only shows where you pressed hard.
+at = both
+pen > along > dots > layer > brush
+src-kick > math > dots.size
+src-pressure > math.b
+set dots.size = 44
+set along.spacing = 30
+@ number
+Feed one Number to several settings and turn them all together. Add a **Pin** and that one slider sits in Properties.
+pen > lines > layer > brush
+number > lines.width
+number > lines.gap
+set number.v = 1.4
+set lines.width = 3
+set lines.gap = 12
+@ fall
+Put it after **Kick** when the kick feels too short: it jumps up, then rings on.
+at = both
+pen > along > dots > layer > brush
+src-kick > fall > dots.size
+set fall.ms = 900
+set dots.size = 34
+set along.spacing = 34
+@ travel
+Kick into Travel into a **Ribbon**'s Width: the kick runs down the line like a pulse.
+at = both
+pen > ribbon > layer > brush
+src-kick > travel > curve > ribbon.width
+set curve.lo = 0.15
+set travel.takes = 0.8
+set ribbon.width = 50
+@ spectrumalong
+Plug it into the **Length** of Rays and the stroke becomes a spectrum analyser.
+pen > rays > layer > brush
+spectrumalong > rays.length
+set rays.length = 110
+set rays.width = 5
+set rays.spacing = 10
+@ pin
+Put one on the wires you will want to reach during a show. MIDI, Modulation and Scenes can all move it.
+pen > ribbon > layer > brush
+src-pressure > pin > ribbon.width
+set pin.pin = 1
+set pin.name = Line width
+set ribbon.width = 40
+@ cpin
+Pin the colour you change most, and it sits in Properties as a swatch.
+pen > ribbon > layer > brush
+colour > cpin > layer.c
+set cpin.pin = 1
+set cpin.name = Ink
+set colour.c = #f7c65c
+set ribbon.width = 24
+@ pen
+It is always there. Wire it to as many nodes as you like: every wire is another branch of the brush.
+pen > ribbon > layer > brush
+set ribbon.width = 16
+@ smooth
+Put it straight after **Pen path** to calm a shaky hand. Everything after it follows the smoother line.
+stroke = shaky
+pen > smooth > ribbon > layer > brush
+set smooth.smooth = 80
+set ribbon.width = 12
+@ jitter
+A little makes clean lines look drawn by hand. Plug **Snare** in and the line shivers on the snare.
+pen > jitter > ribbon > layer > brush
+set jitter.jitter = 14
+set ribbon.width = 6
+@ wave
+Plug **Bass** into the setting called Wave and the line swings wider with the bass.
+pen > wave > ribbon > layer > brush
+set wave.wave = 26
+set wave.wavelength = 70
+set ribbon.width = 10
+@ taper
+Put it just before a **Ribbon** or **Lines** for brush-like ends.
+pen > taper > ribbon > layer > brush
+set taper.taper = 100
+set ribbon.width = 40
+@ grid
+Set **Runs** to *45* or *90* for circuit boards and city maps.
+pen > grid > ribbon > layer > brush
+set grid.route = 90
+set grid.grid = 36
+set ribbon.width = 8
+@ scrawl
+Keep the marks after it thin: this node draws a lot of line.
+pen > scrawl > ribbon > layer > brush
+set scrawl.scrawl = 30
+set ribbon.width = 3
+@ scope
+Draw a long, slow line and let the music shake it.
+pen > scope > ribbon > layer > brush
+set scope.scope = 44
+set ribbon.width = 5
+@ comb
+Follow it with a thin **Ribbon** or **Lines** for a comb of sound.
+pen > comb > ribbon > layer > brush
+set comb.comb = 70
+set ribbon.width = 4
+@ glitch
+Put it last among the Paths, so it cuts up everything before it.
+pen > glitch > ribbon > layer > brush
+set glitch.glitch = 50
+set ribbon.width = 26
+@ slice
+Follow it with a wide **Ribbon** for dashes, or a **Taper** for grains of rice.
+pen > slice > ribbon > layer > brush
+set slice.slice = 34
+set slice.gap = 14
+set ribbon.width = 24
+@ mirror
+Draw away from the middle of the canvas and five more hands draw with you.
+stroke = petal
+pen > mirror > ribbon > layer > brush
+set mirror.copies = 5
+set ribbon.width = 8
+@ rows
+A big **Copies** and a small step fills the canvas with echoes of your line.
+pen > rows > ribbon > layer > brush
+set rows.copies = 4
+set rows.rowstep = 34
+set rows.rowangle = 90
+set ribbon.width = 7
+@ turn
+Plug **Wave 1 bar** into **By** and the copies fan open and closed once a bar.
+stroke = short
+pen > turn > ribbon > layer > brush
+set turn.copies = 7
+set ribbon.width = 6
+@ overshoot
+Draw fast. The faster you go, the further the copies fly.
+stroke = fast
+pen > overshoot > ribbon > layer > brush
+set overshoot.throw = 130
+set overshoot.sideways = 60
+set overshoot.copies = 12
+set ribbon.width = 3
+@ orbit
+Plug **Wave 1 bar** into **Start** and the gear rolls along your line in time.
+pen > orbit > ribbon > layer > brush
+set orbit.radius = 34
+set orbit.turn = 60
+set ribbon.width = 4
+@ drips
+Draw slowly, or stop for a moment, to get more of them. Put **Dots** on the **Tips** for a drop at each end.
+stroke = slow
+pen > ribbon1 > layer1 > brush
+pen > drips > ribbon2 > layer2 > brush
+drips.t > dots > layer3 > brush
+set ribbon1.width = 14
+set ribbon2.width = 4
+set dots.size = 10
+set drips.amount = 70
+set drips.runs = 0
+set drips.length = 150
+@ crawl
+Set **Moves** to *Inch* and the line steps forward on each kick.
+pen > crawl > ribbon > layer > brush
+set crawl.crawl = 45
+set crawl.mode = comet
+set ribbon.width = 20
+@ grow
+Three outputs: **Branches** is a path for a Ribbon, **Tips** are points for Stamps, and **Marks** go straight into a Layer.
+pen > ribbon1 > layer1 > brush
+pen > grow > ribbon2 > layer2 > brush
+grow.t > stamps > layer3 > brush
+set ribbon1.width = 9
+set ribbon2.width = 3
+set grow.length = 80
+set grow.seeds = 3
+set grow.branches = 1
+set stamps.size = 18
+set layer3.c1 = #f7c65c
+@ along
+The usual step between a path and **Dots**, **Stamps** or **My SVG**. **Spacing** is how close together they sit.
+pen > along > dots > layer > brush
+set along.spacing = 30
+set dots.size = 16
+@ spray
+Hold the pen still and paint builds up in one place. **Pattern** makes flowers or rings of it.
+pen > spray > dots > layer > brush
+set spray.radius = 40
+set spray.density = 110
+set dots.size = 6
+@ area
+Set **Pen path** to *close the loop*, then draw a shape: it fills with rows of whatever you plug in after.
+stroke = loop
+pen > area > stamps > layer > brush
+set pen.fill = close the loop
+set area.spacing = 34
+set stamps.size = 20
+@ scatter
+Plug **Kick** into the setting called Scatter and the marks burst off the line.
+pen > along > scatter > dots > layer > brush
+set along.spacing = 12
+set scatter.scatter = 50
+set dots.size = 9
+@ ribbon
+The plainest way to draw a line, and the best place to start.
+pen > ribbon > layer > brush
+set ribbon.width = 30
+@ nib
+Plug **Alternate** into the Layer's Colour and the back of the ribbon gets a colour of its own.
+pen > nib > layer > brush
+alternate > layer.c
+set nib.width = 44
+@ lines
+Turn **Fray** up for bristles, or **Lines** up for a wide band of threads.
+pen > lines > layer > brush
+set lines.count = 8
+set lines.gap = 7
+set lines.width = 2
+@ rays
+Make them very long, set **Way** to *along*, and they become string art.
+pen > rays > layer > brush
+set rays.length = 70
+set rays.spacing = 9
+set rays.width = 2
+@ weave
+Plug two different paths into **Path** and **With** to sew them together, or leave With empty and sew the line to itself.
+pen > wave > weave > layer > brush
+pen > weave.b
+set wave.wave = 60
+set wave.wavelength = 400
+set weave.spacing = 7
+set weave.width = 1.5
+@ dots
+Give it points from **Points along**, **Spray**, **Scatter** or the Tips of Grow.
+pen > along > dots > layer > brush
+set along.spacing = 34
+set dots.size = 26
+@ stamps
+Plug **Random** into **Shape** for a mix of shapes, or into **Turn** so they face every way.
+pen > along > stamps > layer > brush
+set along.spacing = 44
+set stamps.size = 34
+@ mysvg
+Click *Choose SVG file...* on the node, or drop an SVG on it. Your logo can walk along the line.
+pen > along > mysvg > layer > brush
+set along.spacing = 70
+set mysvg.size = 54
+drawing mysvg = Ladybugs
+@ shape
+Set **Pen path** to *close the loop* and draw round the area you want painted.
+stroke = loop
+pen > shape > layer > brush
+set pen.fill = close the loop
+set shape.style = both
+set shape.width = 6
+@ hatch
+Plug **Bass** into the setting called Wave and the hatching bends with it.
+stroke = loop
+pen > hatch > layer > brush
+set pen.fill = close the loop
+set hatch.rows = 14
+set hatch.angle = 45
+set hatch.width = 3
+@ cells
+Open **With the music** on the node and turn up Burst: the kick shakes the mosaic apart.
+pen > cells > layer > brush
+ramp > layer.c
+set cells.band = 100
+set cells.size = 28
+@ contours
+Set **Fills** to *inside* and draw a loop: it becomes an island on a map.
+stroke = loop
+pen > contours > layer > brush
+set pen.fill = close the loop
+set contours.fills = inside
+set contours.field = rings
+set contours.spacing = 12
+set contours.width = 2
+@ particles
+Set **Thrown on** to *kick* for a burst on every kick, or *steady* for smoke and fireflies.
+pen > ribbon > layer1 > brush
+pen > particles > layer2 > brush
+set ribbon.width = 3
+set particles.rate = 160
+set particles.size = 8
+set layer2.c1 = #f7c65c
+@ repeat
+It copies finished marks, so every copy is the same. To give each copy its own look, use **Mirror copies** instead.
+stroke = petal
+pen > ribbon > repeat > layer > brush
+set repeat.kind = kaleido
+set repeat.copies = 5
+set ribbon.width = 14
+@ feedback
+Set **Zoom** below 0 and draw a loop: it falls away into a tunnel.
+stroke = loop
+pen > ribbon > feedback > layer > brush
+set feedback.echoes = 16
+set feedback.zoom = -9
+set feedback.turn = 6
+set ribbon.width = 8
+@ colour
+Wire one Colour to several Layers and change them all in one place.
+pen > ribbon > layer > brush
+colour > layer.c
+set colour.c = #e0563f
+set ribbon.width = 24
+@ mine
+Use it when the brush should follow the colours you pick in the main window.
+pen > ribbon > layer1 > brush
+mine > layer1.c
+set ribbon.width = 24
+@ palette
+With nothing in **Pick**, every mark takes a colour by chance. Plug in **Kick random** and they all change on the kick.
+pen > along > stamps > layer > brush
+palette > layer.c
+set along.spacing = 34
+set stamps.size = 28
+set stamps.shape = circle
+@ alternate
+Set **Swap on** to *beat* and the two colours change places with the music.
+pen > along > dots > layer > brush
+alternate > layer.c
+set along.spacing = 34
+set dots.size = 26
+@ gradient
+Plug **Pressure** into **Position**: a light touch is the first colour, a hard press the last.
+pen > ribbon > layer > brush
+src-pressure > gradient > layer.c
+set ribbon.width = 34
+@ ramp
+**Colours run** lays the colours along, across, inward, by chance or in turn. **Ping pong** runs them there and back.
+pen > ribbon > layer > brush
+ramp > layer.c
+set ramp.colours = 5
+set ribbon.width = 34
+@ spectrum
+Plug **Along** into **Position** for a rainbow line, or **Kick** to jump through the rainbow.
+pen > ribbon > layer > brush
+src-along > spectrum > layer.c
+set ribbon.width = 34
+@ mix
+Plug **Kick** into **Amount** to flash from one colour to the other.
+at = both
+pen > ribbon > layer > brush
+mix > layer.c
+src-kick > mix.m
+set mix.m = 100
+set ribbon.width = 34
+@ adjust
+Put it between a colour and the Layer, and plug **Bass** into **Hue shift** to slide the colour round the rainbow.
+pen > ribbon > layer > brush
+gradient > adjust > layer.c
+set adjust.hue = 90
+set ribbon.width = 34
+@ readcolour
+A light colour gives a big number and a dark one a small number: here the bright end of the gradient draws wider.
+pen > ribbon > layer > brush
+gradient > readcolour > curve > ribbon.width
+gradient > layer.c
+set gradient.c1 = #20304a
+set curve.lo = 0.1
+set ribbon.width = 60
+@ layer
+Give every kind of mark its own Layer, so each can have its own colour, opacity and look.
+pen > ribbon > layer > brush
+src-along > layer.c
+set ribbon.width = 30
+@ brush
+There is one, and it always stays. Plug in the last Layer and a free socket appears for the next.
+pen > ribbon > layer1 > brush
+pen > along > stamps > layer2 > brush
+set ribbon.width = 26
+set along.spacing = 40
+set stamps.size = 22
+set layer2.c1 = #ddb65c
+
+% src-pressure How hard you press, 0 to 1. A mouse counts as full. For thick and thin lines.
+% src-speed How fast you drew that part of the line. For lines that thin out when you flick.
+% src-tilt How far the pen leans, on tablets that report it. For shading with the side of the pen.
+% src-along 0 where the line starts, 1 where it ends. For anything that should change from one end to the other: into a Gradient's Position, for instance.
+% src-beat Bass and kicks together. The best first choice when you only want it to move with the music.
+% src-level How loud the music is over all. Smooth: for swelling and breathing.
+% src-bass The low notes, bass lines included. Rounder and longer than Kick.
+% src-kick The kick drum: jumps on each hit and falls away fast. For anything that should punch.
+% src-snare The snare and claps. Usually beats two and four, so it answers the kick.
+% src-hat The hi-hats: small and quick. For shivers and sparkle.
+% src-highs The top of the sound: cymbals, air and hiss.
+
+# settings whose tip in the program is shared with other kinds of brush, said again for this node
+% particles.speed How fast they are thrown, in pixels a second
+% particles.rate Drawing and steady: how many a second (steady: more when the music is loud)
+% particles.stretch How long each spark is, times its size (1: as long as wide)
+% area.spacing Space between the points along a row, in pixels
+% area.angle Which way the rows run, in degrees
+% area.scatter Throws the points off their places, in pixels
+% cells.band How wide the band along the path is, in pixels
+% cells.size How big the cells are, in pixels
+% cells.angle Turns the pattern, in degrees
+% contours.band How wide the band along the path is, in pixels
+% contours.spacing Space between the lines, in pixels
+% contours.angle Turns the lines, in degrees
+% contours.rough How uneven the lines are, like real ground
+% contours.swell The bass swells the lines
+% crawl.crawl How much of the line shows, in percent. 0: all of it, standing still
+% crawl.inch How far it goes, in percent of the line: on each kick (inch), or on each beat (glide, bounce, comet)
+% ribbon.width How wide the ribbon is, in pixels
+% nib.width How wide the tip is, in pixels
+% lines.width How wide each line is, in pixels
+% lines.count How many lines there are, side by side
+% rays.width How wide each ray is, in pixels
+% weave.width How wide each thread is, in pixels
+% shape.width How wide the outline is, in pixels
+% hatch.width How wide each line is, in pixels
+% cells.width How wide the lines are, in pixels
+% contours.width How wide each line is, in pixels
+% grow.width On the Marks output: how wide the branches are, in pixels
+% grow.length How long the longest branch is, in pixels

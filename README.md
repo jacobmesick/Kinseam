@@ -31,7 +31,7 @@ First-open steps are in [INSTALL.md](INSTALL.md#installing-kinseam-on-a-mac).
 
 ## New to Kinseam?
 
-Read **[the Kinseam Manual](docs/MANUAL.md)**: from your first stroke to a full show, with pictures. Also as a [printable PDF](docs/Kinseam-Manual.pdf), and [every brush in pictures](docs/BRUSHES.md).
+Read **[the Kinseam Manual](docs/MANUAL.md)**: from your first stroke to a full show, with pictures. Also as a [printable PDF](docs/Kinseam-Manual.pdf), [every brush in pictures](docs/BRUSHES.md), and [every node of the Brush Lab](docs/NODES.md) with a first brush to make.
 Or try the little [web demo](https://jacobmesick.github.io/Kinseam/) in a browser first (seven brushes, your microphone as the music; source in [web/](web/)).
 
 ## Claude can use Kinseam (MCP)
