@@ -353,6 +353,7 @@ public final class AlcScenes {
         Scene s = load(name);
         // Songs: the recall goes in as one action (what it changes on the way is not recorded)
         AlcSongs.get().scene(s.name, bars, switchAt, onBar);
+        AlcShowLog.note("Scene: " + s.name + (bars > 0 ? " over " + bars + " bars" : ""));
         finish(false);   // a new recall takes over from one still moving
         target = s;
         this.bars = Math.max(0, bars);

@@ -678,6 +678,74 @@ class AlcMenuBar extends JMenuBar implements AlcConstants {
         });
         saveReplayAsItem.setup("Save Replay As...");
         sessionMenu.add(saveReplayAsItem);
+        // Kinseam: the Show List - this show's brushes in order, stepped through with a key, a pad or a pedal
+        AlcMenuItem showListItem = new AlcMenuItem(new AbstractAction() {
+
+            public void actionPerformed(ActionEvent e) {
+                AlcAudioDock d = ((AlcToolBar) Alchemy.toolBar).audioDock();
+                d.openTab(AlcAudioDock.BRUSHES);
+                d.brushList().openShow();
+            }
+        });
+        showListItem.setup("Show List");
+        showListItem.setToolTipText("This show's brushes, in order, in the brush list. Right-click a brush to add it");
+        sessionMenu.add(showListItem);
+        AbstractAction nextAction = new AbstractAction() {
+
+            public void actionPerformed(ActionEvent e) {
+                AlcShowList.get().step(1);
+            }
+        };
+        AlcMenuItem nextItem = new AlcMenuItem(nextAction);
+        int nextKey = Alchemy.shortcuts.setShortcut(nextItem, KeyEvent.VK_PAGE_DOWN, "Next on the Show List", nextAction);
+        nextItem.setup("Next on the Show List");
+        nextItem.setAccelerator(KeyStroke.getKeyStroke(nextKey, 0));
+        nextItem.setToolTipText("Draw with the next brush of the Show List (page turner pedals and clickers send this key too)");
+        sessionMenu.add(nextItem);
+        AbstractAction backAction = new AbstractAction() {
+
+            public void actionPerformed(ActionEvent e) {
+                AlcShowList.get().step(-1);
+            }
+        };
+        AlcMenuItem backItem = new AlcMenuItem(backAction);
+        int backKey = Alchemy.shortcuts.setShortcut(backItem, KeyEvent.VK_PAGE_UP, "Previous on the Show List", backAction);
+        backItem.setup("Previous on the Show List");
+        backItem.setAccelerator(KeyStroke.getKeyStroke(backKey, 0));
+        backItem.setToolTipText("Draw with the brush before on the Show List");
+        sessionMenu.add(backItem);
+        // Kinseam: the Show Log - what happened in the show, and a mark for the moments that matter
+        final AlcCheckBoxMenuItem showLogItem = new AlcCheckBoxMenuItem();
+        showLogItem.setAction(new AbstractAction() {
+
+            public void actionPerformed(ActionEvent e) {
+                AlcShowLog.setOn(showLogItem.getState());
+            }
+        });
+        showLogItem.setup("Show Log");
+        showLogItem.setState(AlcShowLog.isOn());
+        showLogItem.setToolTipText("While your picture goes out, note what happens: sound, tempo, brushes, Clear, scenes, and a small picture a minute");
+        sessionMenu.add(showLogItem);
+        AbstractAction markAction = new AbstractAction() {
+
+            public void actionPerformed(ActionEvent e) {
+                AlcShowLog.mark();
+            }
+        };
+        AlcMenuItem markItem = new AlcMenuItem(markAction);
+        int markKey = Alchemy.shortcuts.setShortcut(markItem, KeyEvent.VK_M, "Mark This", markAction);
+        markItem.setup("Mark This");
+        markItem.setAccelerator(KeyStroke.getKeyStroke(markKey, 0));
+        markItem.setToolTipText("Mark this moment in the Show Log with a picture, and save a replay if the Replay Buffer is on");
+        sessionMenu.add(markItem);
+        AlcMenuItem showFolderItem = new AlcMenuItem(new AbstractAction() {
+
+            public void actionPerformed(ActionEvent e) {
+                AlcShowLog.openFolder();
+            }
+        });
+        showFolderItem.setup("Open the Show's Folder");
+        sessionMenu.add(showFolderItem);
         // Kinseam: Scenes - save the whole look, recall it (morphing over bars) live
         AlcMenuItem scenesItem = new AlcMenuItem(new AbstractAction() {
 
@@ -1083,6 +1151,30 @@ class AlcMenuBar extends JMenuBar implements AlcConstants {
         }
         settingsMenu.add(steadyMenu);
 
+        // Kinseam: Pen Input - Windows Ink or the tablet's own driver (Windows only)
+        if (Alchemy.OS == OS_WINDOWS) {
+            AlcMenu penMenu = new AlcMenu("Pen Input");
+            penMenu.setToolTipText("How the tablet's pen reaches Kinseam. If every stroke comes out without pressure, try another");
+            ButtonGroup penGroup = new ButtonGroup();
+            for (int k = AlcPenRoute.AUTO; k <= AlcPenRoute.DRIVER; k++) {
+                final int way = k;
+                AlcRadioButtonMenuItem item = new AlcRadioButtonMenuItem(0, AlcPenRoute.NAMES[k]);
+                item.setAction(new AbstractAction(AlcPenRoute.NAMES[k]) {
+
+                    public void actionPerformed(ActionEvent e) {
+                        Alchemy.canvas.setPenInput(way);
+                    }
+                });
+                item.setSelected(Alchemy.canvas.getPenInput() == k);
+                item.setToolTipText(k == AlcPenRoute.AUTO ? "Windows Ink; the tablet's driver only if Windows Ink never brings the pen"
+                        : k == AlcPenRoute.INK ? "Only Windows Ink (turn it on in the tablet's own settings)"
+                        : "The tablet's own driver (Wintab), for a tablet without Windows Ink");
+                penGroup.add(item);
+                penMenu.add(item);
+            }
+            settingsMenu.add(penMenu);
+        }
+
         // Kinseam: Canvas Fluid - the grid of the fluid Brush Lab brushes with Flow: Canvas fluid share
         AlcMenu fluidMenu = new AlcMenu("Canvas Fluid");
         fluidMenu.setToolTipText("How fine the canvas fluid is (Brush Lab, Flow: Canvas fluid): finer shows smaller swirls and costs more");
@@ -1414,6 +1506,9 @@ class AlcMenuBar extends JMenuBar implements AlcConstants {
     /** Ask for a path and filename to export a PDF to */
     private void export() {
 
+        if (!AlcFileChooser.ready()) {
+            return;
+        }
         final AlcFileChooser fc = new AlcFileChooser(Alchemy.preferences.exportDirectory);
         fc.setDialogTitle(Alchemy.bundle.getString("exportFileTitle"));
         fc.setAcceptAllFileFilterUsed(false);

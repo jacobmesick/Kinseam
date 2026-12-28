@@ -167,7 +167,10 @@ final class AlcRenderWindow extends JDialog {
         b.addActionListener(new ActionListener() {
 
             public void actionPerformed(ActionEvent e) {
-                JFileChooser ch = new JFileChooser(f.getText().length() > 0 ? new File(f.getText()).getParentFile() : null);
+                if (!AlcFileChooser.ready()) {
+                    return;
+                }
+                JFileChooser ch = new AlcFileChooser.Plain(f.getText().length() > 0 ? new File(f.getText()).getParentFile() : null);
                 int r = save ? ch.showSaveDialog(AlcRenderWindow.this) : ch.showOpenDialog(AlcRenderWindow.this);
                 if (r == JFileChooser.APPROVE_OPTION) {
                     String path = ch.getSelectedFile().getPath();

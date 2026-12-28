@@ -40,6 +40,8 @@ final class AlcPreviewSandbox {
     };
     final List<AlcClockTimer> timers = new ArrayList<AlcClockTimer>();
     final List<Object> audioListeners = new ArrayList<Object>();
+    /** what takes this copy off the lists it signed up to (brushes changed, palettes changed) */
+    private final List<Runnable> signOffs = new ArrayList<Runnable>();
     private boolean disposed;
     private AlcCanvas savedCanvas;
     private AlcAbstractToolBar savedBar;
@@ -74,6 +76,21 @@ final class AlcPreviewSandbox {
         }
         s.exit();
         return s;
+    }
+
+    /**
+     * Something listens: if it belongs to a copy being set up, it stops when the copy closes. Left on, every
+     * copy that ever ran would still answer each brush change, and switching brushes gets slower all night.
+     */
+    static void untilClosed(final List<Runnable> listeners, final Runnable r) {
+        if (current != null) {
+            current.signOffs.add(new Runnable() {
+
+                public void run() {
+                    listeners.remove(r);
+                }
+            });
+        }
     }
 
     private AlcPreviewSandbox(AlcModule real, int w, int h) throws Exception {
@@ -326,6 +343,10 @@ final class AlcPreviewSandbox {
             }
         }
         audioListeners.clear();
+        for (Runnable r : signOffs) {
+            r.run();
+        }
+        signOffs.clear();
         canvas.sandboxModule = null;
         canvas.shapes.clear();
         canvas.createShapes.clear();

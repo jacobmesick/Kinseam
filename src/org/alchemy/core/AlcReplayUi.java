@@ -76,9 +76,11 @@ final class AlcReplayUi {
 
             public void done(File clip, String problem) {
                 if (clip == null) {
+                    AlcShowLog.note("The replay was not saved: " + problem);
                     AlcNote.problem(near(), "The replay was not saved: " + problem);
                     return;
                 }
+                AlcShowLog.note("Replay saved: " + clip.getName());
                 toast("Saved " + clip.getName() + (problem == null ? "" : " - " + problem));
             }
         });

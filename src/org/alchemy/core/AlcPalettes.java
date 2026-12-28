@@ -74,6 +74,7 @@ public final class AlcPalettes {
 
     public static void addListener(Runnable r) {
         LISTENERS.add(r);
+        AlcPreviewSandbox.untilClosed(LISTENERS, r);
     }
 
     /** A palette was added, changed, renamed or deleted */

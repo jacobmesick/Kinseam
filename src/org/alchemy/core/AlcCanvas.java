@@ -113,6 +113,8 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
     private boolean affectEvents = true;
     /** The Pen manager used by JPen*/
     private PenManager pm;
+    /** Kinseam: Windows Ink or the tablet's driver */
+    private AlcPenRoute penRoute;
     /** Pen down or up */
     private boolean penDown = false;
 
@@ -280,19 +282,52 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
         vectorCanvas = new VectorCanvas();
 
         if (!sandbox) {
-            // Pen tablets are optional: without the JPen library for this system the mouse still draws.
-            try {
-                pm = new PenManager(this);
-                pm.pen.addListener(this);
-                pm.pen.setFrequencyLater(200);
-                AlcPenDriver.closeAtExit(pm);
-            } catch (Throwable t) {
-                pm = null;
-                System.err.println("Kinseam: no pen tablet support here (" + t + "); the mouse still draws");
-            }
+            penRoute = AlcPenRoute.load(Alchemy.OS == OS_WINDOWS);
+            followPenRoute();
         }
 
         this.setCursor(CURSOR_CROSS);
+    }
+
+    /** Kinseam: connect the tablet's driver, or let it go, as AlcPenRoute says */
+    private void followPenRoute() {
+        if (penRoute.wantsDriver() == (pm != null)) {
+            return;
+        }
+        if (pm != null) {
+            PenManager was = pm;
+            pm = null;
+            was.pen.removeListener(this);
+            AlcPenDriver.letGo(was, this);
+            return;
+        }
+        // Pen tablets are optional: without the JPen library for this system the mouse still draws.
+        try {
+            pm = new PenManager(this);
+            pm.pen.addListener(this);
+            pm.pen.setFrequencyLater(200);
+            AlcPenDriver.closeAtExit(pm);
+            AlcPenDriver.entered(this);
+        } catch (Throwable t) {
+            pm = null;
+            System.err.println("Kinseam: no pen tablet support here (" + t + "); the mouse still draws");
+        }
+    }
+
+    /** Kinseam: Draw > Pen Input (AlcPenRoute.AUTO, INK, DRIVER) */
+    void setPenInput(int choice) {
+        penRoute.choose(choice);
+        penRoute.keep();
+        followPenRoute();
+    }
+
+    int getPenInput() {
+        return penRoute == null ? AlcPenRoute.AUTO : penRoute.choice();
+    }
+
+    /** Kinseam: is the tablet's own driver connected? */
+    boolean penDriverOpen() {
+        return pm != null;
     }
 
     /** Paint the canvas as it appears on screen, minus guides and the record indicator.
@@ -377,14 +412,17 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
 
         // Kinseam: in layer mode the strokes (committed + live) are composed once into
         // the shared stroke frame, which the screen shows and Spout sends as is
-        java.awt.image.BufferedImage sf = (!drawUnder && layerMode() && !Alchemy.window.isTransparent()) ? strokeFrame() : null;
+        // (effects only on my screen: the screen has a picture of its own, with them)
+        java.awt.image.BufferedImage mine = outputPass ? null : AlcGpu.screenPicture(canvasImage);
+        Image pic = mine != null ? mine : canvasImage;
+        java.awt.image.BufferedImage sf = (mine == null && !drawUnder && layerMode() && !Alchemy.window.isTransparent()) ? strokeFrame() : null;
         if (sf != null) {
             g2.drawImage(sf, 0, 0, null);
         }
         // Draw the flattened buffImage
         if (sf == null && canvasImage != null && !drawUnder) {
             long c0 = System.nanoTime();
-            drawCanvasImage(g2);
+            drawCanvasImage(g2, pic);
             if (!outputPass) {
                 AlcFrameLog.detail("screen: canvas picture onto window", System.nanoTime() - c0);
             }
@@ -401,7 +439,7 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
         if (sf == null && redraw && !gpuHasLive && !drawUnder && canvasImage != null && liveBlended()) {
             // Kinseam blend modes: a blended stroke being drawn mixes with the pixels under it,
             // which a screen surface can't give - so compose it off screen, then show that
-            g2.drawImage(liveBlendFrame(), 0, 0, null);
+            g2.drawImage(liveBlendFrame(pic), 0, 0, null);
         } else if (sf == null && redraw && !gpuHasLive) {
             long l0 = System.nanoTime();
             // Draw the create, affect, and guide lists
@@ -419,7 +457,7 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
 
         // Draw the image on top of the current shapes
         if (drawUnder && canvasImage != null) {
-            drawCanvasImage(g2);
+            drawCanvasImage(g2, pic);
         }
 
         // Draw a red circle when saving a frame
@@ -912,6 +950,7 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
             return;
         }
         AlcInputLog.cleared();
+        AlcShowLog.note("Clear (" + shapes.size() + " shapes)");
         AlcHistory.clearing(this);
         AlcSongs.get().cleared();
         AlcLayerLimit.get().cleared();
@@ -953,8 +992,8 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
                 }
             }
         }
-        // Now is a good time to clean up memory
-        System.gc();
+        // Now is a good time to clean up memory (beside the drawing: the next stroke doesn't wait for it)
+        AlcTidy.soon();
     }
 
     /** Set the cursor temporarily - can be restored with {@link #restoreCursor()}
@@ -1028,10 +1067,12 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
             if (Alchemy.window.isTransparent()) {
                 canvasImage = renderCanvas(true, true);
             } else {
-                canvasImage = renderCanvas(false);
+                canvasImage = liftedPicture();
             }
             shapes.addAll(createShapes);
             shapes.addAll(affectShapes);
+            AlcGpu.strokesLifted(createShapes);
+            AlcGpu.strokesLifted(affectShapes);
             createShapes.clear();
             affectShapes.clear();
         }
@@ -1047,6 +1088,59 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
                 }
             }
         }
+    }
+
+    /** Is this the whole canvas, drawn at a lower resolution (Performance)? Not a picture from before the canvas changed size */
+    private static boolean drawnSmaller(BufferedImage p, java.awt.Rectangle canvas) {
+        float s = p.getWidth() / (float) Math.max(1, canvas.width);
+        return p.getWidth() < canvas.width && s >= 0.35f && Math.abs(canvas.height * s - p.getHeight()) <= 1.5f;
+    }
+
+    /** is this finished stroke still on the canvas (not undone)? Asked about the newest ones, so from the end */
+    boolean holds(AlcShape s) {
+        for (int i = shapes.size() - 1; i >= 0; i--) {
+            if (shapes.get(i) == s) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Kinseam: the picture as the pen lifts: the one there is, with the finished stroke added. On the see-through
+     * layer (Spout's Transparent, live video behind) every stroke used to be drawn again here, on one core.
+     */
+    Image liftedPicture() {
+        if (!layerMode()) {
+            return renderCanvas(false);
+        }
+        java.awt.Rectangle v = getVisibleRect();
+        BufferedImage now = canvasImage instanceof BufferedImage ? (BufferedImage) canvasImage : null;
+        boolean fits = now != null && now.getColorModel().hasAlpha()
+                && (now.getWidth() == v.width && now.getHeight() == v.height || drawnSmaller(now, v));
+        if (!fits || !reuseBuffers) {
+            return renderCanvas(true);   // no picture to add to: all of them, on every core
+        }
+        frameSerial++;
+        BufferedImage next = reusable(v.width, v.height, true);
+        Graphics2D g = next.createGraphics();
+        try {
+            quality(g);
+            g.setComposite(java.awt.AlphaComposite.Src);
+            g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+            g.drawImage(now, 0, 0, v.width, v.height, null);
+            g.setComposite(java.awt.AlphaComposite.SrcOver);
+            for (AlcShape s : createShapes) {
+                AlcParallel.drawShape(g, s);
+            }
+            for (AlcShape s : affectShapes) {
+                AlcParallel.drawShape(g, s);
+            }
+        } finally {
+            g.dispose();
+        }
+        AlcGpu.screenLifted(now, next, this, createShapes, affectShapes);
+        return next;
     }
 
     /** Get a normalized array of shapes with the top-left corner set to 0,0
@@ -2053,7 +2147,7 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
      * Spout input and transparent Spout output, so neither needs its own render.
      */
     boolean layerMode() {
-        return liveBackground != null || AlcSpout.get().wantsCanvasLayer()
+        return liveBackground != null || AlcSpout.get().wantsCanvasLayer() || AlcGpuFx.cleanFeed()
                 || (imagePrivate && imageDisplay && image != null);
     }
 
@@ -2130,7 +2224,8 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
                 ? (java.awt.image.BufferedImage) canvasImage : null;
         java.awt.Rectangle vr = getVisibleRect();
         // a base drawn at a lower resolution is scaled up into a full-size frame
-        boolean scaledBase = base != null && renderScale != 1f && (base.getWidth() != vr.width || base.getHeight() != vr.height);
+        // (also just after the resolution went back up: the last small picture must not go out at its own size)
+        boolean scaledBase = base != null && drawnSmaller(base, vr);
         if (base != null && !scaledBase) {
             w = base.getWidth();
             h = base.getHeight();
@@ -2227,7 +2322,7 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
     private java.awt.image.BufferedImage liveBlendImage;
 
     /** Kinseam: the finished strokes plus the strokes being drawn, composed off screen */
-    private java.awt.image.BufferedImage liveBlendFrame() {
+    private java.awt.image.BufferedImage liveBlendFrame(Image pic) {
         java.awt.Rectangle v = getVisibleRect();
         int w = Math.max(1, v.width), h = Math.max(1, v.height);
         if (liveBlendImage == null || liveBlendImage.getWidth() != w || liveBlendImage.getHeight() != h) {
@@ -2237,7 +2332,7 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
         try {
             g.setComposite(java.awt.AlphaComposite.Src);
             g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
-            g.drawImage(canvasImage, 0, 0, w, h, null);
+            g.drawImage(pic, 0, 0, w, h, null);
             g.setComposite(java.awt.AlphaComposite.SrcOver);
             g.setRenderingHint(RenderingHints.KEY_ANTIALIASING,
                     smoothing ? RenderingHints.VALUE_ANTIALIAS_ON : RenderingHints.VALUE_ANTIALIAS_OFF);
@@ -2252,15 +2347,15 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
         return liveBlendImage;
     }
 
-    private void drawCanvasImage(Graphics2D g2) {
+    private void drawCanvasImage(Graphics2D g2, Image pic) {
         java.awt.Rectangle v = getVisibleRect();
-        int iw = canvasImage.getWidth(null), ih = canvasImage.getHeight(null);
+        int iw = pic.getWidth(null), ih = pic.getHeight(null);
         if (iw == v.width && ih == v.height) {
-            g2.drawImage(canvasImage, 0, 0, null);
+            g2.drawImage(pic, 0, 0, null);
         } else {
             Object old = g2.getRenderingHint(RenderingHints.KEY_INTERPOLATION);
             g2.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
-            g2.drawImage(canvasImage, 0, 0, v.width, v.height, null);
+            g2.drawImage(pic, 0, 0, v.width, v.height, null);
             if (old != null) {
                 g2.setRenderingHint(RenderingHints.KEY_INTERPOLATION, old);
             }
@@ -2708,6 +2803,7 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
         for (int i = 0; i < 2; i++) {
             java.awt.image.BufferedImage b = pool[i];
             if (b != null && b != canvasImage && b.getWidth() == width && b.getHeight() == height) {
+                AlcGpu.reused(b);
                 if (transparent) {
                     Graphics2D g = b.createGraphics();
                     g.setComposite(java.awt.AlphaComposite.Clear);
@@ -3177,6 +3273,13 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
         AlcSongs.get().pen(event, 'R');
         AlcClips.get().pen(event, 'R');
         penDown = false;
+        if (penRoute != null) {
+            penRoute.stroke(penType == PEN_CURSOR && !inkHolds());
+            if (penRoute.wantsDriver() && pm == null && !driverTried) {
+                driverTried = true;   // (no library, no driver: once is enough)
+                followPenRoute();
+            }
+        }
         penSense.release();
         shiftHeld = false;
         if (events) {
@@ -3256,6 +3359,8 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
     private int inkKind = PEN_CURSOR;
     private float mostTilt;
 
+    private boolean driverTried;
+
     private boolean inkHolds() {
         return inkAt != 0 && System.nanoTime() / 1000000 - inkAt < INK_HOLDS;
     }
@@ -3263,6 +3368,10 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
     /** Kinseam: the pen, as Windows Ink reports it (see AlcPenInk). x, y: on the canvas; the tilt in radians */
     public void inkPen(float x, float y, float pressure, float tiltX, float tiltY, boolean eraser) {
         inkAt = Math.max(1, System.nanoTime() / 1000000);
+        if (penRoute != null && penRoute.ink()) {
+            penRoute.keep();
+            followPenRoute();
+        }
         if (AlcGeometry.replaying || AlcSongs.get().isFeeding()) {
             return;   // a shape or a song is being drawn: the real pen waits
         }
@@ -3289,7 +3398,7 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
         if (AlcGeometry.replaying) {
             return;   // a shape is being traced for the brush: the real pen waits
         }
-        if (inkHolds()) {
+        if (inkHolds() || pm == null) {
             return;   // Kinseam: Windows Ink has the pen
         }
         boolean tablet = pm.pen.getKind().getType() != PKind.Type.CURSOR;

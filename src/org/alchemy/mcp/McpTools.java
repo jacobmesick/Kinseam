@@ -137,7 +137,8 @@ public final class McpTools {
                 + "The Stroke light settings light Metal, Glass and Travel strokes whether the effects are on or off: Light (0-359, the direction it comes from: "
                 + "0 right, 90 below, 315 top right), Light Moves (0-100, the music swings it), Shine (0-100), Bend (0-100, how far glass bends), "
                 + "Ripple (0-100, glass on the kick), Travel Speed (25-400, % pulses per beat), Travel Width (2-100, % of the stroke), Film (0-100, oil slick film thickness: shifts its colours), Film Swirl (0-100, how far its bands drift; the bass pushes them).",
-                "{\"on\":{\"type\":\"boolean\"},\"preset\":{\"type\":\"string\",\"description\":\"Load this preset\"},"
+                "{\"on\":{\"type\":\"boolean\"},\"only_on_my_screen\":{\"type\":\"boolean\",\"description\":\"true: the artist sees the effects, but Spout, Syphon, NDI, replays and recordings go out without them\"},"
+                + "\"preset\":{\"type\":\"string\",\"description\":\"Load this preset\"},"
                 + "\"save_preset_as\":{\"type\":\"string\"},"
                 + "\"settings\":{\"type\":\"object\",\"additionalProperties\":{\"type\":\"number\"},\"description\":\"e.g. {\\\"Trails\\\": 80, \\\"Glow\\\": 60}\"}}");
         tool("audio_status", "Music input", true, false,
@@ -315,10 +316,10 @@ public final class McpTools {
                 + "\"source\":{\"type\":\"string\"},\"depth\":{\"type\":\"integer\",\"minimum\":-100,\"maximum\":100},"
                 + "\"smooth\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":100}}", "action");
         tool("sets", "Sets", false, false,
-                "A whole show in one .kset file in the Sets folder: every song, every scene, every clip, the MIDI map, modulation, brush presets, "
+                "A whole show in one .kset file in the Sets folder: every song, every scene, every clip, the Show List, the Brush Lab brushes with their stamps and textures, the MIDI map, modulation, brush presets, "
                 + "Reactions, each brush's music settings, echo brushes and the scene/drop defaults. list: the sets. show: name - what a set "
                 + "holds. save: name (overwrite true to replace). open: name (or a path), mode replace (default: the set's maps take the "
-                + "place of the current ones) or add (keep the current ones, the set wins on clashes). Songs, scenes and clips are added either "
+                + "place of the current ones) or add (keep the current ones, the set wins on clashes). Songs, scenes, clips and brushes are added either "
                 + "way. Opening first saves the current setup in Sets/Backups, so it can be opened again to undo. Ask before opening a set "
                 + "during a show.",
                 "{\"action\":{\"type\":\"string\",\"enum\":[\"list\",\"show\",\"save\",\"open\"]},\"name\":{\"type\":\"string\"},"
@@ -387,10 +388,18 @@ public final class McpTools {
                 "{\"mode\":{\"type\":\"string\",\"enum\":[\"Laptop\",\"Standard\",\"Beast\"]},"
                 + "\"longest_stroke\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":8},"
                 + "\"render_scale\":{\"type\":\"number\",\"minimum\":0.4,\"maximum\":1}}");
+        tool("show_list", "Show List", false, false,
+                "The show's brushes, variations and presets in order; the artist steps through them with Page Down / Page Up, MIDI pads or a pedal. "
+                + "action: list (default), add (brush, with variation or preset), remove / go (number), move (number, to), clear, next, previous. "
+                + "Returns the list with each one's state: waiting (its test stroke is still to come), ready, missing or broken.",
+                "{\"action\":{\"type\":\"string\",\"enum\":[\"list\",\"add\",\"remove\",\"move\",\"clear\",\"go\",\"next\",\"previous\"]},"
+                + "\"brush\":{\"type\":\"string\"},\"variation\":{\"type\":\"string\"},\"preset\":{\"type\":\"string\"},"
+                + "\"number\":{\"type\":\"integer\",\"minimum\":1},\"to\":{\"type\":\"integer\",\"minimum\":1}}");
         tool("read_log", "Read Kinseam's logs", true, false,
                 "The end of a Kinseam log file: log (kinseam-log.txt), errors (kinseam-err.txt), perf (kinseam-perf.txt, the frame report) or input (kinseam-input.txt: whether pen, mouse and key presses got through, when Kinseam stopped answering). "
+                + "show is the newest show's Show Log: what happened when, the artist's marks, and the names of its pictures (in the same folder). "
                 + "selftest runs the Kinseam Self-Test now and returns its report (graphics card, Spout/Syphon, NDI, music input, MIDI, recent errors).",
-                "{\"which\":{\"type\":\"string\",\"enum\":[\"log\",\"errors\",\"perf\",\"input\",\"selftest\"]},\"lines\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":2000}}");
+                "{\"which\":{\"type\":\"string\",\"enum\":[\"log\",\"errors\",\"perf\",\"input\",\"show\",\"selftest\"]},\"lines\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":2000}}");
         tool("show_panel", "Show or hide a panel", false, false,
                 "Open or close a Kinseam panel or puck: brushes (Preview, Stroke, Properties on the right), brush_list (the brush list on the left, with presets; returns its rows), audio, effects, songs, player, clips, spout, layers (Visual Performance), midi, preferences, shortcuts, brush_puck, color_puck.",
                 "{\"panel\":{\"type\":\"string\",\"enum\":[\"brushes\",\"brush_list\",\"audio\",\"effects\",\"songs\",\"player\",\"clips\",\"spout\",\"layers\",\"midi\",\"preferences\",\"shortcuts\",\"brush_puck\",\"color_puck\"]},"

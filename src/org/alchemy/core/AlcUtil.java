@@ -949,6 +949,9 @@ public class AlcUtil implements AlcConstants {
      * @return                     file/folder selected by the user
      */
     public static File showFileChooser(String title, File defaultDir, boolean foldersOnly, Component parent) {
+        if (!AlcFileChooser.ready()) {
+            return null;
+        }
         AlcFileChooser fc = null;
 
         if (defaultDir != null && defaultDir.exists()) {

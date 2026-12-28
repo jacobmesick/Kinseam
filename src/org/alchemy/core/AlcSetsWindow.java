@@ -31,6 +31,9 @@ final class AlcSetsWindow {
     };
 
     static void save() {
+        if (!AlcFileChooser.ready()) {
+            return;
+        }
         AlcFileChooser fc = new AlcFileChooser(AlcSets.folder().getAbsoluteFile());
         fc.setDialogTitle("Save Set - your songs, scenes, MIDI map, modulation, presets and Reactions in one file");
         fc.setAcceptAllFileFilterUsed(false);
@@ -61,6 +64,9 @@ final class AlcSetsWindow {
         if (AlcStageLock.blocks("Open Set")) {
             return;
         }
+        if (!AlcFileChooser.ready()) {
+            return;
+        }
         AlcFileChooser fc = new AlcFileChooser(AlcSets.folder().getAbsoluteFile());
         fc.setDialogTitle("Open Set");
         fc.setAcceptAllFileFilterUsed(false);
@@ -82,7 +88,7 @@ final class AlcSetsWindow {
                 + "<br>" + html(c.summary()) + "<br><br>"
                 + "<b>Replace mine</b>: the set's MIDI map, modulation, presets and Reactions take the place of yours.<br>"
                 + "<b>Add to mine</b>: keep yours and add the set's (the set wins where both have the same thing).<br>"
-                + "Songs and scenes are added either way. What you have now is saved first in Sets\\Backups.</html>",
+                + "Songs, scenes and Brush Lab brushes are added either way (over one of the same name). What you have now is saved first in Sets\\Backups.</html>",
                 "Open Set", JOptionPane.DEFAULT_OPTION, JOptionPane.QUESTION_MESSAGE, null, choices, choices[0]);
         if (pick != 0 && pick != 1) {
             return;

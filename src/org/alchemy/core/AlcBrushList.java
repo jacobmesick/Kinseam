@@ -141,7 +141,9 @@ final class AlcBrushList extends JPanel implements AlcConstants {
         }
     }
 
-    static final int BRUSH = 0, PRESET = 1, SAVE = 2, HEADER = 3, VARIATION = 4;
+    static final int BRUSH = 0, PRESET = 1, SAVE = 2, HEADER = 3, VARIATION = 4, SHOW = 5;
+    /** the tab with the Show List: its brushes in their order, and no others */
+    static final String SHOW_CHIP = "Show";
     /** a MIDI pad's key for a variation: this, then "brush/variation" */
     static final String VARIATION_PREFIX = "variation:";
     /** a MIDI pad that picks a brush of the list (Kinseam's, an example or the artist's), in its Base */
@@ -163,13 +165,18 @@ final class AlcBrushList extends JPanel implements AlcConstants {
             this.current = current;
         }
 
-        /** a heading's brushes */
+        /** a heading's brushes; a Show List row's place in the list */
         int count;
+        /** a Show List row: how it stands */
+        AlcShowList.State state;
 
         /** a heading's text (its preset field holds its folder: a kind, Examples or Mine) */
         String heading() {
             if (preset == null || "Mine".equals(preset)) {
                 return MINE_HEADING;
+            }
+            if (SHOW_CHIP.equals(preset)) {
+                return "SHOW LIST";
             }
             return EXAMPLE.equals(preset) ? EXAMPLES_HEADING : preset.toUpperCase(Locale.ROOT);
         }
@@ -185,6 +192,9 @@ final class AlcBrushList extends JPanel implements AlcConstants {
                     return "save " + brush.name;
                 case VARIATION:
                     return "variation " + brush.name + "/" + preset + (current ? " current" : "");
+                case SHOW:
+                    return "show " + (count + 1) + " " + AlcShowList.label(preset) + " " + state.name().toLowerCase(Locale.ROOT)
+                            + (current ? " current" : "");
                 default:
                     return "header " + heading() + (open ? "" : " closed");
             }
@@ -294,6 +304,48 @@ final class AlcBrushList extends JPanel implements AlcConstants {
         return out;
     }
 
+    /** The Show tab: the list in its order, numbered; a search keeps the ones whose name holds it */
+    static List<Item> showRows(AlcShowList l, List<Brush> brushes, String query) {
+        String q = query == null ? "" : query.trim().toLowerCase(Locale.ROOT);
+        List<Item> out = new ArrayList<Item>();
+        List<String> keys = l.keys();
+        int now = keys.isEmpty() ? -1 : l.place(AlcShowList.inUse());
+        Item h = new Item(HEADER, null, SHOW_CHIP, true, false);
+        h.count = keys.size();
+        out.add(h);
+        for (int i = 0; i < keys.size(); i++) {
+            String k = keys.get(i);
+            if (!AlcShowList.label(k).toLowerCase(Locale.ROOT).contains(q)) {
+                continue;
+            }
+            String name = k.substring(k.indexOf(':') + 1);
+            if (!k.startsWith(BRUSH_PREFIX)) {
+                name = name.substring(0, name.indexOf('/'));
+            }
+            Brush b = null;
+            for (Brush c : brushes) {
+                if (c.name.equalsIgnoreCase(name)) {
+                    b = c;
+                    break;
+                }
+            }
+            Item it = new Item(SHOW, b, k, false, i == now);
+            it.count = i;
+            it.state = l.state(i);
+            out.add(it);
+        }
+        return out;
+    }
+
+    /** a row's key for the Show List, or null (a heading, Save as) */
+    static String showKey(Item i) {
+        if (i == null || i.brush == null) {
+            return null;
+        }
+        return i.type == BRUSH ? brushKey(i.brush.name) : i.type == VARIATION ? variationKey(recipeOf(i.brush), i.preset)
+                : i.type == PRESET && i.brush.entry != null ? AlcShowList.presetKey(i.brush.entry.module, i.preset) : null;
+    }
+
     /** how many brushes a heading's folder holds */
     static int headerCount(Item header) {
         return header == null ? 0 : header.count;
@@ -390,7 +442,19 @@ final class AlcBrushList extends JPanel implements AlcConstants {
 
             @Override
             public void focusLost(java.awt.event.FocusEvent e) {
+                search.setFocusable(false);
                 search.repaint();
+            }
+        });
+        // Only a click in the box starts typing there. It used to get the keys with any click on this window (a
+        // chip, a dragged row), and Page Down, Freeze and every other shortcut went into it.
+        search.setFocusable(false);
+        search.addMouseListener(new java.awt.event.MouseAdapter() {
+
+            @Override
+            public void mousePressed(java.awt.event.MouseEvent e) {
+                search.setFocusable(true);
+                search.requestFocus();
             }
         });
         search.getDocument().addDocumentListener(new DocumentListener() {
@@ -440,10 +504,11 @@ final class AlcBrushList extends JPanel implements AlcConstants {
         top.add(searchRow);
         javax.swing.ButtonGroup g = new javax.swing.ButtonGroup();
         JPanel chipRow = null;
-        for (int k = 0; k < CHIPS.length; k++) {
-            final String c = CHIPS[k];
-            if (k == 0 || k == 4) {
-                // two rows: All Line Shape Particles / Growth Music Mine
+        chip = SHOW_CHIP.equals(prefs().get("tab", "")) ? SHOW_CHIP : "All";
+        for (int k = 0; k <= CHIPS.length; k++) {
+            final String c = k < 4 ? CHIPS[k] : k == 4 ? SHOW_CHIP : CHIPS[k - 1];
+            if (k == 0 || k == 5) {
+                // two rows: All Line Shape Particles Show / Growth Music Examples Mine
                 chipRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 0)) {
 
                     @Override
@@ -456,12 +521,13 @@ final class AlcBrushList extends JPanel implements AlcConstants {
                 chipRow.setAlignmentX(LEFT_ALIGNMENT);
                 top.add(chipRow);
             }
-            Chip b = new Chip(c, "All".equals(c));
-            b.setToolTipText("Mine".equals(c) ? "Your Brush Lab brushes" : "All".equals(c) ? "Every brush" : c + " brushes");
+            Chip b = new Chip(c, chip.equals(c));
+            b.setToolTipText(SHOW_CHIP.equals(c) ? "The Show List: this show's brushes, in order" : "Mine".equals(c) ? "Your Brush Lab brushes" : "All".equals(c) ? "Every brush" : c + " brushes");
             b.addActionListener(new ActionListener() {
 
                 public void actionPerformed(ActionEvent e) {
                     chip = c;
+                    prefs().put("tab", SHOW_CHIP.equals(c) ? c : "");   // on a show night it opens there
                     refresh();
                 }
             });
@@ -478,6 +544,14 @@ final class AlcBrushList extends JPanel implements AlcConstants {
 
         AlcPresets.addListener(later());
         AlcRecipes.addListener(later());
+        AlcShowList.get().onChange(new Runnable() {
+
+            public void run() {
+                if (SHOW_CHIP.equals(chip)) {
+                    pick();
+                }
+            }
+        });
         AlcBrushPictures.onMade = new Runnable() {
 
             public void run() {
@@ -572,12 +646,46 @@ final class AlcBrushList extends JPanel implements AlcConstants {
         pick();
     }
 
+    /** tests: the row of tabs on the screen, each {x, y, w, h}, or null where it doesn't fit */
+    Map<String, Object> screenTabs() {
+        Map<String, Object> out = new java.util.LinkedHashMap<String, Object>();
+        for (Chip c : chips) {
+            Rectangle seen = c.getVisibleRect();
+            java.awt.Point p = c.isShowing() && seen.width == c.getWidth() && seen.height == c.getHeight() ? c.getLocationOnScreen() : null;
+            out.put(c.getText(), p == null ? null : java.util.Arrays.<Object>asList(p.x, p.y, c.getWidth(), c.getHeight()));
+        }
+        return out;
+    }
+
+    /** the Show tab, for the menu */
+    void openShow() {
+        for (Chip c : chips) {
+            if (SHOW_CHIP.equals(c.getText()) && !c.isSelected()) {
+                search.setText("");
+                c.doClick(0);
+            }
+        }
+    }
+
     /** the brushes as last read: typing in the search box only picks among them, and reads no files */
     private List<Brush> known = new ArrayList<Brush>();
 
     private void pick() {
         AlcBrushEntries.Entry cur = AlcBrushEntries.current();
         String current = currentName(cur);
+        if (SHOW_CHIP.equals(chip)) {
+            items = showRows(AlcShowList.get(), known, search.getText());
+            rows.revalidate();
+            rows.repaint();
+            askStills();
+            for (Item i : items) {
+                if (i.current && !("show" + i.count).equals(shownCurrent)) {
+                    shownCurrent = "show" + i.count;
+                    scrollToShow(i.count);
+                }
+            }
+            return;
+        }
         items = build(known, search.getText(), chip, current, opened, cur != null && cur.isRecipe() ? AlcRecipes.variation() : "", shut);
         rows.revalidate();
         rows.repaint();
@@ -599,6 +707,23 @@ final class AlcBrushList extends JPanel implements AlcConstants {
     /** the brush in use changed (keys, MIDI, Scenes, the toolbar) */
     void brushChanged() {
         refresh();
+    }
+
+    private void scrollToShow(final int place) {
+        SwingUtilities.invokeLater(new Runnable() {
+
+            public void run() {
+                int y = 0;
+                for (Item i : items) {
+                    int h = height(i);
+                    if (i.type == SHOW && i.count == place) {
+                        rows.scrollRectToVisible(new Rectangle(0, Math.max(0, y - BRUSH_H), 10, h + 2 * BRUSH_H));   // with its neighbours
+                        return;
+                    }
+                    y += h;
+                }
+            }
+        });
     }
 
     private void scrollToCurrent() {
@@ -674,7 +799,7 @@ final class AlcBrushList extends JPanel implements AlcConstants {
     }
 
     private static int height(Item i) {
-        return i.type == BRUSH ? BRUSH_H : i.type == HEADER ? HEADER_H : PRESET_H;
+        return i.type == BRUSH || i.type == SHOW ? BRUSH_H : i.type == HEADER ? HEADER_H : PRESET_H;
     }
 
     /**
@@ -818,6 +943,16 @@ final class AlcBrushList extends JPanel implements AlcConstants {
 
     private void click(Item i, int x) {
         if (i == null) {
+            return;
+        }
+        if (i.type == SHOW) {
+            if (!AlcShowList.get().go(i.count)) {
+                AlcNote.warn(AlcShowList.label(i.preset) + " isn't there any more: right-click to take it off the Show List");
+            }
+            refresh();
+            return;
+        }
+        if (i.type == HEADER && SHOW_CHIP.equals(i.preset)) {
             return;
         }
         if (i.type == HEADER) {
@@ -1097,6 +1232,15 @@ final class AlcBrushList extends JPanel implements AlcConstants {
         return turned.size();
     }
 
+    /** a Brush Lab brush has a new name: its pads, its variations' pads and its places on the Show List go along */
+    static void renamedBrush(String from, String to, List<String> variations) {
+        AlcMidiMap.get().move(brushKey(from), brushKey(to));
+        for (String v : variations) {
+            AlcMidiMap.get().move(variationKey(from, v), variationKey(to, v));
+        }
+        AlcShowList.get().renamedBrush(from, to);
+    }
+
     /** rename a brush's variation, its pad with it; false if the name can't be one or is taken */
     static boolean renameVariation(String brush, String from, String to) {
         AlcRecipe r = AlcRecipes.get(brush);
@@ -1111,6 +1255,7 @@ final class AlcBrushList extends JPanel implements AlcConstants {
             return false;
         }
         AlcMidiMap.get().move(variationKey(brush, from), variationKey(brush, n));
+        AlcShowList.get().renamed(variationKey(brush, from), variationKey(brush, n));
         AlcBrushPictures.renamed(brush, from, n);
         if (inUse) {
             AlcRecipes.setVariation(n);
@@ -1168,12 +1313,27 @@ final class AlcBrushList extends JPanel implements AlcConstants {
     }
 
     private void menu(final Item i, int x, int y) {
+        if (i != null && (i.type == SHOW || i.type == HEADER && SHOW_CHIP.equals(i.preset))) {
+            showMenu(i, x, y);
+            return;
+        }
         if (i == null || i.brush == null || i.brush.entry == null) {
             return;
         }
         final Brush b = i.brush;
         final AlcModule m = b.entry.module;
         JPopupMenu pop = new JPopupMenu();
+        final String forShow = showKey(i);
+        if (forShow != null) {
+            pop.add(item("Add to the Show List", new Runnable() {
+
+                public void run() {
+                    AlcShowList.get().add(forShow);
+                    AlcFlash.show(AlcShowList.label(forShow) + " is " + AlcShowList.get().size() + " on the Show List");
+                }
+            }));
+            pop.addSeparator();
+        }
         if (i.type == PRESET) {
             pop.add(item("Load", new Runnable() {
 
@@ -1317,6 +1477,70 @@ final class AlcBrushList extends JPanel implements AlcConstants {
         pop.show(rows, x, y);
     }
 
+    /** right-click on the Show List: a row, or its heading */
+    private void showMenu(final Item i, int x, int y) {
+        final AlcShowList l = AlcShowList.get();
+        JPopupMenu pop = new JPopupMenu();
+        if (i.type == SHOW) {
+            JMenuItem up = item("Move up", new Runnable() {
+
+                public void run() {
+                    l.move(i.count, i.count - 1);
+                }
+            });
+            up.setEnabled(i.count > 0);
+            pop.add(up);
+            JMenuItem down = item("Move down", new Runnable() {
+
+                public void run() {
+                    l.move(i.count, i.count + 1);
+                }
+            });
+            down.setEnabled(i.count < l.size() - 1);
+            pop.add(down);
+            if (i.state == AlcShowList.State.BROKEN) {
+                pop.add(item("Try its test stroke again", new Runnable() {
+
+                    public void run() {
+                        l.again(i.count);
+                    }
+                }));
+            }
+            pop.add(item("Take off the Show List", new Runnable() {
+
+                public void run() {
+                    l.remove(i.count);
+                }
+            }));
+            pop.addSeparator();
+        }
+        pop.add(item("Learn MIDI pad for Next...", new Runnable() {
+
+            public void run() {
+                AlcMidiMap.get().learn(AlcShowList.NEXT_KEY, rows);
+            }
+        }));
+        pop.add(item("Learn MIDI pad for Previous...", new Runnable() {
+
+            public void run() {
+                AlcMidiMap.get().learn(AlcShowList.BACK_KEY, rows);
+            }
+        }));
+        pop.addSeparator();
+        JMenuItem empty = item("Empty the Show List...", new Runnable() {
+
+            public void run() {
+                if (JOptionPane.showConfirmDialog(Alchemy.window, "Take all " + l.size() + " off the Show List? The brushes stay.",
+                        "Empty the Show List", JOptionPane.OK_CANCEL_OPTION) == JOptionPane.OK_OPTION) {
+                    l.clear();
+                }
+            }
+        });
+        empty.setEnabled(l.size() > 0);
+        pop.add(empty);
+        pop.show(rows, x, y);
+    }
+
     private static JMenuItem item(String text, final Runnable r) {
         JMenuItem i = new JMenuItem(text);
         i.addActionListener(new ActionListener() {
@@ -1431,6 +1655,9 @@ final class AlcBrushList extends JPanel implements AlcConstants {
     private final class Rows extends JComponent implements Scrollable {
 
         private int hover = -1;
+        /** a Show List row held down, and where in the list it would go if let go now (-1: it hasn't been dragged) */
+        private Item held;
+        private int heldY, dropAt = -1;
 
         Rows() {
             setOpaque(true);
@@ -1444,7 +1671,50 @@ final class AlcBrushList extends JPanel implements AlcConstants {
                         menu(i, e.getX(), e.getY());
                     } else if (SwingUtilities.isLeftMouseButton(e)) {
                         keysToCanvas();   // a click in the list gives the keys back to the canvas
+                        if (i != null && i.type == SHOW) {
+                            held = i;   // a click takes it, a drag moves it: known when the button comes up
+                            heldY = e.getY();
+                            dropAt = -1;
+                        } else {
+                            click(i, e.getX());
+                        }
+                    }
+                }
+
+                @Override
+                public void mouseDragged(MouseEvent e) {
+                    if (held == null || dropAt < 0 && Math.abs(e.getY() - heldY) < 8) {
+                        return;
+                    }
+                    int y = HEADER_H, to = held.count;
+                    for (Item i : items) {
+                        if (i.type != SHOW) {
+                            continue;
+                        }
+                        if (e.getY() >= y || i.count == 0) {
+                            to = i.count;
+                        }
+                        y += height(i);
+                    }
+                    dropAt = to;
+                    scrollRectToVisible(new Rectangle(0, e.getY() - 10, 10, 20));
+                    repaint();
+                }
+
+                @Override
+                public void mouseReleased(MouseEvent e) {
+                    Item i = held;
+                    int to = dropAt;
+                    held = null;
+                    dropAt = -1;
+                    if (i == null || !SwingUtilities.isLeftMouseButton(e)) {
+                        return;
+                    }
+                    if (to < 0) {
                         click(i, e.getX());
+                    } else {
+                        AlcShowList.get().move(i.count, to);
+                        repaint();
                     }
                 }
 
@@ -1472,6 +1742,14 @@ final class AlcBrushList extends JPanel implements AlcConstants {
             Item i = at(e.getY());
             if (i == null) {
                 return null;
+            }
+            if (i.type == HEADER && SHOW_CHIP.equals(i.preset)) {
+                return "This show's brushes, in order. Page Down and Page Up step through them. Right-click: MIDI pads";
+            }
+            if (i.type == SHOW) {
+                return i.state == AlcShowList.State.MISSING ? "It was renamed or deleted. Right-click: take it off"
+                        : i.state == AlcShowList.State.BROKEN ? "Its test stroke failed: draw with it before the show. Right-click: try again"
+                        : "Click: draw with it. Drag: move it. Right-click: more";
             }
             if (i.type == HEADER) {
                 return i.open ? "Click: roll up " + i.heading().toLowerCase(Locale.ROOT) : "Click: open " + i.heading().toLowerCase(Locale.ROOT);
@@ -1556,20 +1834,36 @@ final class AlcBrushList extends JPanel implements AlcConstants {
                     g.drawLine(0, y, w, y);
                     g.setColor(gold);
                     int ax = 12, ay = y + h / 2;
-                    if (i.open) {
+                    if (SHOW_CHIP.equals(i.preset)) {
+                        ax -= 12;   // it doesn't roll up: no arrow
+                    } else if (i.open) {
                         g.fillPolygon(new int[]{ax, ax + 8, ax + 4}, new int[]{ay - 2, ay - 2, ay + 3}, 3);
                     } else {
                         g.fillPolygon(new int[]{ax + 2, ax + 2, ax + 7}, new int[]{ay - 4, ay + 4, ay}, 3);
                     }
                     g.setFont(FONT_SMALL_BOLD.deriveFont(10.5f));
-                    g.drawString(i.heading(), 26, y + h - 10);
+                    g.drawString(i.heading(), ax + 14, y + h - 10);
                     String cnt = String.valueOf(i.count);
                     g.setColor(dim);
                     g.drawString(cnt, w - 16 - g.getFontMetrics().stringWidth(cnt), y + h - 10);
                     y += h;
+                    if (SHOW_CHIP.equals(i.preset)) {
+                        String st = AlcShowList.get().standing();
+                        g.setColor(st.contains("look") ? AlcTheme.warn() : "ready".equals(st) ? gold : dim);
+                        g.drawString(st, w - 28 - g.getFontMetrics().stringWidth(cnt + st), y - 10);
+                        if (items.size() == 1) {
+                            g.setColor(dim);
+                            g.setFont(small);
+                            String[] help = i.count > 0 ? new String[]{"Nothing by that name on it"} : new String[]{"No brushes on it yet.",
+                                "In All, right-click a brush, variation", "or preset: Add to the Show List."};
+                            for (int k = 0; k < help.length; k++) {
+                                g.drawString(help[k], 14, y + 20 + 16 * k);
+                            }
+                        }
+                    }
                     continue;
                 }
-                boolean sub = i.type != BRUSH;
+                boolean sub = i.type != BRUSH && i.type != SHOW;
                 if (i.current) {
                     g.setColor(AlcTheme.highlight());
                     g.fillRect(0, y, w, h);
@@ -1596,7 +1890,27 @@ final class AlcBrushList extends JPanel implements AlcConstants {
                         g.fillRect(0, y, pw + 3, ph);
                     }
                 }
-                if (i.type == BRUSH) {
+                if (i.type == SHOW) {
+                    boolean gone = i.state == AlcShowList.State.MISSING, bad = gone || i.state == AlcShowList.State.BROKEN;
+                    String num = String.valueOf(i.count + 1);
+                    g.setFont(bold);
+                    shadowed(g, num, 32 - g.getFontMetrics().stringWidth(num), mid + 4, i.current ? gold : blend(dim, text, 0.5f));
+                    String mark = gone ? "missing" : bad ? "can't draw" : i.state == AlcShowList.State.WAITING ? "..." : "";
+                    int mw = mark.length() > 0 ? g.getFontMetrics(small).stringWidth(mark) + 8 : 22;
+                    g.setFont(i.current ? bold : name);
+                    shadowed(g, fit(g, AlcShowList.label(i.preset), w - 46 - mw), 46, mid + 4, gone ? dim : i.current ? gold : text);
+                    if (mark.length() > 0) {
+                        g.setFont(small);
+                        g.setColor(bad ? AlcTheme.warn() : dim);
+                        g.drawString(mark, w - mw, mid + 4);
+                    } else if (i.brush != null) {
+                        costDot(g, i.brush, w - 14, mid);
+                    }
+                    if (held != null && dropAt == i.count && dropAt != held.count) {
+                        g.setColor(gold);
+                        g.fillRect(0, dropAt > held.count ? y + h - 3 : y, w, 3);
+                    }
+                } else if (i.type == BRUSH) {
                     Brush b = i.brush;
                     if (b.presets.length + b.variations.length > 0 || i.open) {
                         g.setColor(dim);
@@ -1668,6 +1982,11 @@ final class AlcBrushList extends JPanel implements AlcConstants {
     /** a row's picture: a brush's (Base) or a variation's; null for presets and brushes with none */
     private static BufferedImage picture(Item i) {
         Brush b = i.brush;
+        if (b != null && i.type == SHOW) {
+            boolean v = i.preset.startsWith(VARIATION_PREFIX);
+            BufferedImage own = v ? AlcBrushPictures.get(b.name, i.preset.substring(i.preset.indexOf('/') + 1)) : null;
+            return own != null ? own : picture(new Item(BRUSH, b, null, false, false));
+        }
         if (b == null || (i.type != BRUSH && i.type != VARIATION)) {
             return null;
         }

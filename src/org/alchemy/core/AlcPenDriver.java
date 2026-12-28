@@ -8,6 +8,11 @@
  */
 package org.alchemy.core;
 
+import java.awt.Component;
+import java.awt.Point;
+import java.awt.event.MouseEvent;
+import java.awt.event.MouseListener;
+import java.awt.event.MouseMotionListener;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import jpen.PenManager;
@@ -43,18 +48,74 @@ final class AlcPenDriver {
 
             @Override
             public void run() {
-                try {
-                    for (PenProvider.Constructor c : pm.getConstructors()) {
-                        PenProvider p = c.getConstructed();
-                        if (p != null && p.getClass().getName().contains("Wintab")) {
-                            close(p);
-                        }
-                    }
-                } catch (Throwable t) {
-                    // it stays the driver's until the computer restarts, as it always did
-                }
+                giveBack(pm);
             }
         });
+    }
+
+    /** JPen starts to listen when the pointer comes in over the canvas. Connected later, it may be there already */
+    static void entered(Component on) {
+        if (!on.isShowing() || on.getMousePosition() == null) {
+            return;
+        }
+        Point at = on.getMousePosition();
+        for (MouseListener l : on.getMouseListeners()) {
+            if (l.getClass().getName().startsWith("jpen.")) {
+                l.mouseEntered(new MouseEvent(on, MouseEvent.MOUSE_ENTERED, System.currentTimeMillis(), 0, at.x, at.y, 0, false));
+            }
+        }
+    }
+
+    /** The driver isn't needed any more: JPen stops listening to the canvas, and the connection is given back */
+    static void letGo(final PenManager pm, Component on) {
+        for (MouseListener l : on.getMouseListeners()) {
+            if (l.getClass().getName().startsWith("jpen.")) {
+                on.removeMouseListener(l);
+            }
+        }
+        for (MouseMotionListener l : on.getMouseMotionListeners()) {
+            if (l.getClass().getName().startsWith("jpen.")) {
+                on.removeMouseMotionListener(l);
+            }
+        }
+        rest(pm);
+        Thread t = new Thread("Kinseam pen driver") {   // (it waits for JPen's own thread to rest)
+
+            @Override
+            public void run() {
+                giveBack(pm);
+            }
+        };
+        t.setDaemon(true);
+        t.start();
+    }
+
+    /** Paused, and not to wake: JPen also listens for the window in front, and then for the next move of the pen */
+    private static void rest(PenManager pm) {
+        try {
+            Method pause = pm.penOwner.getClass().getDeclaredMethod("pause");
+            pause.setAccessible(true);
+            Object waker = field(pm.penOwner, "unpauser").get(pm.penOwner);
+            Method disable = waker.getClass().getDeclaredMethod("disable");
+            disable.setAccessible(true);
+            pause.invoke(pm.penOwner);
+            disable.invoke(waker);
+        } catch (Throwable t) {
+            // its listeners are gone all the same
+        }
+    }
+
+    private static synchronized void giveBack(PenManager pm) {
+        try {
+            for (PenProvider.Constructor c : pm.getConstructors()) {
+                PenProvider p = c.getConstructed();
+                if (p != null && p.getClass().getName().contains("Wintab") && field(p, "wintabAccess").get(p) != null) {
+                    close(p);
+                }
+            }
+        } catch (Throwable t) {
+            // it stays the driver's until the computer restarts, as it always did
+        }
     }
 
     /** p: JPen's WintabProvider. True when the connection was given back */

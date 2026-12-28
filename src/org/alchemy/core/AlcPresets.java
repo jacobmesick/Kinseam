@@ -123,6 +123,7 @@ public final class AlcPresets {
             if (safe(from).equals(LAST.get(m.getName()))) {
                 LAST.put(m.getName(), safe(to));
             }
+            AlcShowList.get().renamed(AlcShowList.presetKey(m, from), AlcShowList.presetKey(m, to));
         } catch (Exception ex) {
             return false;
         }

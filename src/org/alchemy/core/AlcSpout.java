@@ -115,6 +115,13 @@ public final class AlcSpout {
     private int lastRedraws = -1, lastW, lastH, lastSerial = -1;
     private Object lastLive;
     private long lastSent;
+    /** when a picture last went out without a complaint */
+    private volatile long arrived;
+
+    /** How long ago a picture last went out, ms */
+    long pictureAge() {
+        return AlcTime.ms() - arrived;
+    }
 
     private AlcSpout() {
         fps = prefs.getInt("fps", 30);
@@ -473,13 +480,16 @@ public final class AlcSpout {
     }
 
     private void report(boolean ok, int ow, int oh, long t0) {
+        if (ok) {
+            arrived = AlcTime.ms();
+        }
         if (sender == 0) {
             // only NDI is on: the platform output stays "Off"
         } else if (!ok) {
             String why = mac() && !DRY_RUN ? SyphonBridge.lastError() : null;
             status = why == null || why.length() == 0 ? "Send failed" : "Send failed: " + why;
         } else {
-            status = "Sending \"" + SENDER_NAME + "\" " + ow + "x" + oh;
+            status = "Sending \"" + SENDER_NAME + "\" " + ow + "x" + oh + (AlcGpuFx.cleanFeed() ? ", without the Effects" : "");
         }
         AlcPerf.spout(System.nanoTime() - t0);
     }

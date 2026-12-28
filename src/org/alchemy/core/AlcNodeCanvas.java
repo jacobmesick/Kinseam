@@ -2071,8 +2071,11 @@ final class AlcNodeCanvas extends JComponent {
 
     /** Pick a file for a node */
     private void choose(String id) {
+        if (!AlcFileChooser.ready()) {
+            return;
+        }
         String last = prefs().get(FOLDER, "");
-        JFileChooser c = last.length() > 0 && new File(last).isDirectory() ? new JFileChooser(last) : new JFileChooser();
+        JFileChooser c = new AlcFileChooser.Plain(last.length() > 0 && new File(last).isDirectory() ? new File(last) : null);
         c.setDialogTitle("Choose SVG file");
         c.setFileFilter(new FileNameExtensionFilter("SVG drawing (*.svg)", "svg"));
         if (c.showOpenDialog(this) == JFileChooser.APPROVE_OPTION && c.getSelectedFile() != null) {

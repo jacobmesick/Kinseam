@@ -19,16 +19,167 @@
  */
 package org.alchemy.core;
 
+import java.awt.BorderLayout;
 import java.awt.Component;
+import java.awt.EventQueue;
 import java.awt.HeadlessException;
 import java.awt.Point;
+import java.awt.event.ActionEvent;
+import java.awt.event.ActionListener;
 import java.io.File;
+import java.util.concurrent.Callable;
+import java.util.concurrent.FutureTask;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
+import javax.swing.BorderFactory;
+import javax.swing.JButton;
 import javax.swing.JDialog;
 import javax.swing.JFileChooser;
+import javax.swing.JLabel;
 import javax.swing.JOptionPane;
+import javax.swing.JPanel;
 import javax.swing.UIManager;
+import javax.swing.filechooser.FileSystemView;
 
 class AlcFileChooser extends JFileChooser implements AlcConstants {
+
+    /** How long asking the system may take before a waiting window shows */
+    private static final int PATIENCE_MS = 150;
+    /** An answer that took this long means something had to wake up: it is asked again before the file window asks */
+    static int slowMs = 1000;
+    /** What a file window asks the system about: the desktop, every drive, the network. A sleeping drive takes seconds. */
+    static Runnable asking = new Runnable() {
+
+        public void run() {
+            FileSystemView v = FileSystemView.getFileSystemView();
+            v.getRoots();
+            try {
+                FileSystemView.class.getMethod("getChooserComboBoxFiles").invoke(v);   // Java 9 and up
+            } catch (Exception e) {
+                // older Java: the drives below are most of it
+            }
+            for (File drive : File.listRoots()) {
+                drive.isDirectory();
+            }
+        }
+    };
+    private static FutureTask<Boolean> question;
+    /** a drive stayed slow: file windows do without the list of drives and places */
+    private static boolean without;
+    private static JDialog waiting;
+
+    /**
+     * Call on the Swing thread before making a file window: gets the slow questions to the system answered in the
+     * background, so the drawing and everything that goes out keep running. False: the person gave up waiting.
+     */
+    static boolean ready() {
+        if (question == null) {
+            final Runnable ask = asking;
+            final int slow = slowMs;
+            question = new FutureTask<Boolean>(new Callable<Boolean>() {
+
+                public Boolean call() {
+                    return took(ask) > slow && took(ask) > slow;
+                }
+            }) {
+
+                @Override
+                protected void done() {
+                    EventQueue.invokeLater(new Runnable() {
+
+                        public void run() {
+                            if (waiting != null) {
+                                waiting.dispose();
+                            }
+                        }
+                    });
+                }
+            };
+            Thread t = new Thread(question, "Kinseam file window");
+            t.setDaemon(true);
+            t.start();
+        }
+        try {
+            without = question.get(PATIENCE_MS, TimeUnit.MILLISECONDS);
+        } catch (TimeoutException e) {
+            waitFor();
+            if (!question.isDone()) {
+                return false;   // given up; the question goes on, and the next try joins it
+            }
+            try {
+                without = question.get();
+            } catch (Exception ex) {
+                without = false;
+            }
+        } catch (Exception e) {
+            without = false;
+        }
+        question = null;
+        return true;
+    }
+
+    private static long took(Runnable ask) {
+        long t = System.nanoTime();
+        try {
+            ask.run();
+        } catch (RuntimeException e) {
+            // the file window copes, or shows what is wrong
+        }
+        return (System.nanoTime() - t) / 1000000;
+    }
+
+    /** Shown until the question is answered (the frame clock, the sound and the outputs go on behind it) */
+    private static void waitFor() {
+        waiting = new JDialog(Alchemy.window, "Opening the file window", true);
+        JPanel p = new JPanel(new BorderLayout(12, 12));
+        p.setBorder(BorderFactory.createEmptyBorder(16, 18, 14, 18));
+        p.add(new JLabel("<html>Waiting for a drive to answer. One that sleeps, or is on the<br>network, can take a few seconds.</html>"), BorderLayout.CENTER);
+        JButton cancel = new JButton("Cancel");
+        cancel.addActionListener(new ActionListener() {
+
+            public void actionPerformed(ActionEvent e) {
+                waiting.dispose();
+            }
+        });
+        JPanel south = new JPanel();
+        south.add(cancel);
+        p.add(south, BorderLayout.SOUTH);
+        waiting.setContentPane(p);
+        waiting.setDefaultCloseOperation(JDialog.DISPOSE_ON_CLOSE);
+        waiting.pack();
+        waiting.setLocationRelativeTo(Alchemy.window);
+        if (!question.isDone()) {
+            waiting.setVisible(true);
+        }
+        waiting.dispose();
+        waiting = null;
+    }
+
+    private static void places(JFileChooser c) {
+        if (without) {
+            c.putClientProperty("FileChooser.useShellFolder", Boolean.FALSE);
+        }
+    }
+
+    /** The system's own file window, without the format endings of Export */
+    static class Plain extends JFileChooser {
+
+        Plain(File folder) {
+            super(folder);
+        }
+
+        @Override
+        public void updateUI() {
+            places(this);
+            super.updateUI();
+        }
+    }
+
+    @Override
+    public void updateUI() {
+        places(this);   // read while the window is built
+        super.updateUI();
+    }
 
     AlcFileChooser() {
         super();

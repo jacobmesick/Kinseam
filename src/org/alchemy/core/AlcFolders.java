@@ -61,6 +61,9 @@ public final class AlcFolders {
      * @return the chosen files, or an empty array if cancelled
      */
     public static File[] pick(String title, String kind, File fallback, String what, String[] exts, boolean multi, Component parent) {
+        if (!AlcFileChooser.ready()) {
+            return new File[0];
+        }
         AlcFileChooser fc;
         File start = startDir(kind, fallback);
         fc = start != null ? new AlcFileChooser(start) : new AlcFileChooser();

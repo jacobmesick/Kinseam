@@ -440,7 +440,8 @@ public final class AlcMidiMap {
 
     // ------------------------------------------------------- MIDI in
 
-    private void handle(int id, int value, int channel, String device) {
+    /** What came in (package: the checks press pads with it) */
+    void handle(int id, int value, int channel, String device) {
         int prev = lastValue[id];
         lastValue[id] = value;
         for (Map.Entry<String, Integer> en : bindings.entrySet()) {
@@ -450,6 +451,25 @@ public final class AlcMidiMap {
             String key = en.getKey();
             if (!matches(key, channel, device)) {
                 continue;
+            }
+            if (key.equals(AlcShowLog.MIDI_KEY)) {
+                if (value > 0 && prev == 0 || id < AlcMidi.CC && value > 0) {
+                    AlcShowLog.markSoon();
+                }
+                continue;
+            }
+            if (key.equals(AlcShowList.NEXT_KEY) || key.equals(AlcShowList.BACK_KEY)) {
+                if (value > 0 && prev == 0 || id < AlcMidi.CC && value > 0) {
+                    if (key.equals(AlcShowList.NEXT_KEY)) {
+                        AlcShowList.nextSoon();
+                    } else {
+                        AlcShowList.backSoon();
+                    }
+                }
+                continue;
+            }
+            if (id < AlcMidi.CC ? value > 0 : value > 0 && prev == 0 && !components.containsKey(key)) {
+                AlcShowLog.note("MIDI: " + AlcMidiPanel.pretty(key));   // the pads; a knob would fill the log
             }
             if (key.startsWith(AlcScenes.DROP_PREFIX)) {
                 if (value > 0 && prev == 0 || id < AlcMidi.CC && value > 0) {

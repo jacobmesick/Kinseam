@@ -152,6 +152,76 @@ public final class AlcGpu implements AlcConstants {
      * @return false if the processor should draw this frame instead
      */
     static boolean render(final AlcCanvas canvas, final BufferedImage buff, final boolean transparent, final float rs) {
+        boolean ok = draw(canvas, buff, transparent, rs);
+        screenPic = ok ? donePic : null;
+        screenFor = screenPic == null ? null : buff;
+        return ok;
+    }
+
+    /**
+     * Effects only on my screen: the canvas image stays without them, so everything that goes out does too, and the
+     * card draws the picture with them beside it, for the screen. Two, in turn: the card fills one while the other shows.
+     */
+    private static final BufferedImage[] screenPics = new BufferedImage[2];
+    /** the one with the last frame the card finished (null: that frame had no picture of its own for the screen) */
+    private static BufferedImage donePic;
+    /** what the screen shows, in place of which canvas image */
+    private static BufferedImage screenPic;
+    private static java.awt.Image screenFor;
+
+    /** The picture with the effects to show in place of this canvas image, or null: show the canvas image */
+    static BufferedImage screenPicture(java.awt.Image canvasImage) {
+        return screenFor != null && screenFor == canvasImage ? screenPic : null;
+    }
+
+    /** This image is about to hold another picture */
+    static void reused(java.awt.Image b) {
+        if (screenFor == b) {
+            screenFor = null;
+        }
+    }
+
+    /** The canvas image was replaced by one with these finished strokes added: the screen's picture gets them too */
+    static void screenLifted(java.awt.Image was, java.awt.Image now, AlcCanvas canvas, List<AlcShape> a, List<AlcShape> b) {
+        if (screenFor == null || screenFor != was) {
+            return;
+        }
+        List<AlcShape> all = new java.util.ArrayList<AlcShape>(a);
+        all.addAll(b);
+        drawOnto(screenPic, canvas, all, screenPic.getWidth() / (double) Math.max(1, canvas.getVisibleRect().width));
+        screenFor = now;
+    }
+
+    private static void drawOnto(BufferedImage im, AlcCanvas canvas, List<AlcShape> strokes, double scale) {
+        java.awt.Graphics2D g = im.createGraphics();
+        try {
+            if (canvas.isSmoothing()) {
+                g.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING, java.awt.RenderingHints.VALUE_ANTIALIAS_ON);
+            }
+            g.scale(scale, scale);
+            for (AlcShape s : strokes) {
+                AlcParallel.drawShape(g, s);
+            }
+        } finally {
+            g.dispose();
+        }
+    }
+
+    /** the one of the two that isn't showing, at this size */
+    private static BufferedImage freeScreenPic(int w, int h) {
+        int i = screenPics[0] != null && screenPics[0] == screenPic ? 1 : 0;
+        if (screenPics[i] == null || screenPics[i].getWidth() != w || screenPics[i].getHeight() != h) {
+            screenPics[i] = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB_PRE);
+        }
+        return screenPics[i];
+    }
+
+    /** the card is wanted and has not failed (it may not have started yet) */
+    static boolean isHoped() {
+        return wanted && failure == null;
+    }
+
+    private static boolean draw(final AlcCanvas canvas, final BufferedImage buff, final boolean transparent, final float rs) {
         if (!wanted || failure != null) {
             dropInFlight();
             return false;
@@ -213,15 +283,19 @@ public final class AlcGpu implements AlcConstants {
                 return fallback("a blend mode");
             }
         }
+        final BufferedImage forScreen = fx != null && transparent && AlcGpuFx.onlyScreen ? freeScreenPic(buff.getWidth(), buff.getHeight()) : null;
         try {
             boolean ok = PIPELINE && Engine.instance != null
-                    ? overlapped(canvas, drawList, buff, pixels, transparent, rs, fx, crispAt)
+                    ? overlapped(canvas, drawList, buff, pixels, transparent, rs, fx, crispAt, forScreen)
                     : executor().submit(new Callable<Boolean>() {
 
                         public Boolean call() throws Exception {
                             Engine e = Engine.get();
-                            return e.draw(e.plan(canvas, drawList, buff.getWidth(), buff.getHeight(), transparent, rs, fx, crispAt),
-                                    pixels, false);
+                            Engine.Plan p = e.plan(canvas, drawList, buff.getWidth(), buff.getHeight(), transparent, rs, fx, crispAt);
+                            p.screen = forScreen;
+                            boolean drawn = e.draw(p, pixels, false);
+                            donePic = drawn ? forScreen : null;
+                            return drawn;
                         }
                     }).get();
             if (ok) {
@@ -253,6 +327,8 @@ public final class AlcGpu implements AlcConstants {
     static final boolean PIPELINE = !"false".equals(System.getProperty("kinseam.gpuPipeline"));
     /** The frame the card is drawing now (null if none) */
     private static Future<Boolean> inFlight;
+    /** the screen's picture that frame fills (null: none) */
+    private static BufferedImage inFlightPic;
     /** Where the card puts the frame it draws while the Swing thread moves on */
     private static int[] staging;
     /** staging holds the last frame the card drew for this run of card frames */
@@ -261,13 +337,22 @@ public final class AlcGpu implements AlcConstants {
     private static BufferedImage lastBuff;
 
     private static boolean overlapped(final AlcCanvas canvas, List<AlcShape> drawList, BufferedImage buff, int[] pixels,
-            boolean transparent, float rs, AlcGpuFx.FxFrame fx, int crispAt) throws Exception {
+            boolean transparent, float rs, AlcGpuFx.FxFrame fx, int crispAt, BufferedImage forScreen) throws Exception {
         final Engine e = Engine.instance;
         final int w = buff.getWidth(), h = buff.getHeight();
         // planned while the card may still be drawing the frame before (the plan fills the other
         // vertex buffer); that frame is collected once this one is ready to go
         final Engine.Plan plan = e.plan(canvas, drawList, w, h, transparent, rs, fx, crispAt);
         waitInFlight();
+        if (forScreen != null && forScreen == donePic) {
+            // the frame just collected is in it, about to be shown: this one goes into the other
+            forScreen = screenPics[forScreen == screenPics[0] ? 1 : 0];
+            if (forScreen == null || forScreen.getWidth() != w || forScreen.getHeight() != h) {
+                forScreen = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB_PRE);
+                screenPics[donePic == screenPics[0] ? 1 : 0] = forScreen;
+            }
+        }
+        plan.screen = forScreen;
         boolean fresh = stagingValid && staging != null && staging.length == w * h && pixels.length == w * h;
         if (staging == null || staging.length != w * h) {
             staging = new int[w * h];
@@ -286,6 +371,8 @@ public final class AlcGpu implements AlcConstants {
                 return false;
             }
             System.arraycopy(into, 0, pixels, 0, w * h);
+            donePic = forScreen;
+            lifted.clear();
             stagingValid = true;
             deliveredPrevious = false;
             lastBuff = null;
@@ -294,10 +381,43 @@ public final class AlcGpu implements AlcConstants {
         long c0 = System.nanoTime();
         System.arraycopy(into, 0, pixels, 0, w * h);   // the last frame the card finished
         AlcFrameLog.detail("card: copy finished frame in", System.nanoTime() - c0);
+        drawLifted(canvas, buff, rs, fx != null && !transparent);
+        inFlightPic = forScreen;
         inFlight = executor().submit(job);
         deliveredPrevious = true;
         lastBuff = buff;
         return true;
+    }
+
+    /** Strokes finished since the card's last frame was planned: that frame doesn't have them yet */
+    private static final List<AlcShape> lifted = new java.util.ArrayList<AlcShape>();
+
+    /** The pen lifted: these are on the canvas from now on */
+    static void strokesLifted(List<AlcShape> shapes) {
+        if (PIPELINE && stagingValid) {
+            lifted.addAll(shapes);
+        }
+    }
+
+    /**
+     * The frame the card finished was planned before the pen lifted: without the stroke, which would blink out for
+     * that one frame. Draw it here. (Effects on a solid canvas had the stroke in the frame while it was being drawn.)
+     */
+    private static void drawLifted(AlcCanvas canvas, BufferedImage buff, float rs, boolean hadLive) {
+        if (lifted.isEmpty()) {
+            return;
+        }
+        List<AlcShape> held = new java.util.ArrayList<AlcShape>();
+        for (AlcShape l : lifted) {
+            if (!hadLive && canvas.holds(l)) {
+                held.add(l);
+            }
+        }
+        drawOnto(buff, canvas, held, rs);
+        if (donePic != null) {
+            drawOnto(donePic, canvas, held, rs);
+        }
+        lifted.clear();
     }
 
     /**
@@ -320,11 +440,17 @@ public final class AlcGpu implements AlcConstants {
             canvas.requestRedraw();
             return;
         }
+        if (b != null && b != canvas.shownImage()) {
+            canvas.requestRedraw();   // the pen lifted meanwhile: that picture has the stroke but not this last change
+            return;
+        }
         int[] px = b == null ? null : pixelsOf(b);
         if (px == null || px.length != staging.length || b != canvas.shownImage()) {
             return;
         }
         System.arraycopy(staging, 0, px, 0, px.length);
+        screenPic = donePic;
+        screenFor = donePic == null ? null : b;
         AlcGpuFx.liveSig = prevSig;
         AlcGpuFx.liveFrameAt = AlcTime.ms();
         canvas.gpuFrameArrived();
@@ -339,6 +465,7 @@ public final class AlcGpu implements AlcConstants {
         inFlight = null;
         long w0 = System.nanoTime();
         boolean ok = f.get();
+        donePic = ok ? inFlightPic : null;
         AlcFrameLog.detail("card: waiting for the frame before", System.nanoTime() - w0);
         return ok;
     }
@@ -351,6 +478,9 @@ public final class AlcGpu implements AlcConstants {
         dropInFlight();
         stagingValid = false;
         lastBuff = null;
+        screenFor = null;
+        donePic = null;
+        lifted.clear();
         syncNext = true;   // and copy that next one back straight away, not a frame late
     }
 
@@ -749,6 +879,8 @@ public final class AlcGpu implements AlcConstants {
             int[] trOff, trCount;   // the Travel pulse's strips, in travVerts (x, y, along)
             FloatBuffer travVerts;
             AlcGpuFx.ShadeFrame shade;
+            /** effects only on my screen: the picture with them goes here, the one without into the canvas image (null: no) */
+            BufferedImage screen;
         }
         private static final byte F_DRAW = 1, F_BAND = 2, F_EVENODD = 4, F_CONVEX = 8, F_GLASS = 16;
         /** Two vertex buffers, used in turn: the card reads one while the next frame fills the other */
@@ -996,19 +1128,25 @@ public final class AlcGpu implements AlcConstants {
                 glBindFramebuffer(GL_READ_FRAMEBUFFER, msFbo);
                 glBindFramebuffer(GL_DRAW_FRAMEBUFFER, outFbo);
                 glBlitFramebuffer(0, 0, w, h, 0, 0, w, h, GL_COLOR_BUFFER_BIT, GL_NEAREST);
+            } else if (p.screen != null) {
+                // the strokes as they are go out; the effects start from the same layer
+                glBindFramebuffer(GL_READ_FRAMEBUFFER, msFbo);
+                glBindFramebuffer(GL_DRAW_FRAMEBUFFER, outFbo);
+                glBlitFramebuffer(0, 0, w, h, 0, 0, w, h, GL_COLOR_BUFFER_BIT, GL_NEAREST);
+                copyOut(w, h, pixels, direct);
+                effects(p.fx, w, h, transparentOut, bg, p.bgImage, p.bgAt, rs, quadAt);
             } else {
                 effects(p.fx, w, h, transparentOut, bg, p.bgImage, p.bgAt, rs, quadAt);
                 if (n < nAll) {
                     crisp(p, n, nAll, w, h, rs, p.smoothing);
                 }
             }
-            glBindFramebuffer(GL_READ_FRAMEBUFFER, outFbo);
-            glPixelStorei(GL_PACK_ALIGNMENT, 4);
-            if (direct) {
-                glReadPixels(0, 0, w, h, GL_BGRA, GL_UNSIGNED_INT_8_8_8_8_REV, pixels);
-                pending = false;
+            if (p.screen != null) {
+                glBindFramebuffer(GL_READ_FRAMEBUFFER, outFbo);
+                glPixelStorei(GL_PACK_ALIGNMENT, 4);
+                glReadPixels(0, 0, w, h, GL_BGRA, GL_UNSIGNED_INT_8_8_8_8_REV, pixelsOf(p.screen));
             } else {
-                readBack(w, h, pixels);
+                copyOut(w, h, pixels, direct);
             }
             glBindFramebuffer(GL_FRAMEBUFFER, 0);
             sweepTextures();
@@ -1897,6 +2035,18 @@ public final class AlcGpu implements AlcConstants {
         private int pboW, pboH, pboCur;
         private boolean pending;
         private long[] fence = new long[2];
+
+        /** the finished picture into the canvas image: now, or a frame late through the pixel buffers */
+        private void copyOut(int w, int h, int[] pixels, boolean direct) {
+            glBindFramebuffer(GL_READ_FRAMEBUFFER, outFbo);
+            glPixelStorei(GL_PACK_ALIGNMENT, 4);
+            if (direct) {
+                glReadPixels(0, 0, w, h, GL_BGRA, GL_UNSIGNED_INT_8_8_8_8_REV, pixels);
+                pending = false;
+            } else {
+                readBack(w, h, pixels);
+            }
+        }
 
         private void readBack(int w, int h, int[] pixels) {
             boolean async = !syncNext && pixels.length == w * h;

@@ -160,9 +160,10 @@ A few things to try straight away:
   - *Arc*: drag from one end to the other, then move the pen to bend it and click.
 - With a pen tablet, press harder for thicker lines (Windows; pen tablets aren't supported on
   the Mac yet). Kinseam reads the pen through **Windows Ink**, so keep that turned on in the tablet's
-  own settings, for every pen and app it lists. Without it Kinseam asks the tablet's driver instead. If
-  every line comes out at full width, look at the **Pen** row of **Help > Check My Setup...** while you
-  draw: it says how hard Kinseam feels you press, how far the pen leans, and whether the driver refused.
+  own settings, for every pen and app it lists. If Windows Ink never brings the pen, Kinseam asks the
+  tablet's driver after a few strokes. **Draw > Pen Input** chooses one of the two yourself. If every
+  line comes out at full width, look at the **Pen** row of **Help > Check My Setup...** while you draw:
+  it says how hard Kinseam feels you press, how far the pen leans, and whether the driver refused.
   Holding the pen still doesn't right-click in Kinseam's window: use the button on the pen.
 - **Draw > Steady Hand** steadies the pen before any brush sees it: *Off*, *Light* (the
   start: takes out tablet jitter, you won't feel it otherwise), *Medium* (steadies a shaky hand)
@@ -1186,7 +1187,9 @@ An **Affect** changes the strokes of every brush. Turn them on with Ctrl and the
 (listed in **Settings > Keyboard Shortcuts...**) or from the old brush list (right-click the
 **Create** button):
 
-- **Mirror** draws every stroke again, mirrored.
+- **Mirror** draws every stroke again, mirrored. Its centre is the middle of the canvas and stays
+  there when the canvas changes size (fullscreen, a side bay); one you put somewhere with **Move** keeps
+  its place in the picture. **Reset** puts it back in the middle.
 - **Vector Glitch** tears and slices strokes on a hit.
 - **Travel** sends a bright light running along each stroke on the beat.
 - **Hush** greys and dims everything when the music goes quiet, and brings the colour back when it
@@ -1271,6 +1274,11 @@ which is shown as a gold tick.
   **Kaleidoscope**, **RGB Split**, **Pixelate**, **Edge Glow** and **Strobe**; and **Pump**, which
   pushes it all with the music. **Look 1-8** are quick presets; **Morph** glides between them.
   Effects need *Draw with: Graphics card* in the Performance window.
+
+  **Only on My Screen** keeps the effects for you: your canvas has them, while Spout, Syphon, NDI, the
+  replay buffer and recordings get the drawing without them (a clean feed, for a VJ who adds their own). The
+  Spout window's status then says *without the Effects*. The stroke you are drawing gets its effects when
+  you lift the pen, as it does with Spout's *Transparent*, and *Brush Skips Effects* waits while this is on.
 
   **Stroke light** (in the same window) lights Metal, Glass, Oil slick and Travel strokes, and works whether
   the effects are on or off: **Light** (where the light comes from: 0 from the right, 90 from
@@ -1369,17 +1377,68 @@ and more. Learn them the same way, from a right-click.
   beat or fades over 1, 2 or 4 bars.
 - **Sets** (**File > Save Set...** / **Open Set...**): the whole show in one `.kset` file: every
   song, scene and clip, the MIDI map, modulation, presets, Reactions, each brush's music settings, the
-  echo brushes, the Player and Motion. Take it to another computer (Windows or Mac). Opening a set
+  echo brushes, the Player, Motion, the Show List and the Brush Lab brushes you made, with the stamps and
+  textures they use. Take it to another computer (Windows or Mac). Opening a set
   backs up what you had first, in `Sets/Backups`.
 
 A good routine before a gig: make a scene for each part of the night, learn a pad for each, then
 **Save Set**.
 
+### The Show List: your brushes, in order
+
+Choose the brushes for the night ahead of time, then step through them without hunting through the
+whole list.
+
+- **Put a brush on it:** right-click any brush, variation or preset in the brush list and choose
+  **Add to the Show List**. The same brush can be on it more than once.
+- **See it:** the **Show** tab above the brush list, or **Show > Show List**. It shows those brushes and
+  no others, numbered. If you leave it on that tab, Kinseam opens there next time.
+- **Change the order:** drag a row, or right-click it for **Move up**, **Move down** and **Take off the
+  Show List**.
+- **Step through it:** **Page Down** takes the next brush and **Page Up** the one before; its number and
+  name flash over the canvas. After the last one comes the first again. Bluetooth page turner pedals and
+  presentation clickers usually send these same keys, so they work too. For a MIDI pad, right-click in the
+  Show tab: **Learn MIDI pad for Next...** and **Previous...**
+- **Pick another brush** whenever you like: the next step goes on from where the list was.
+- **Ready or not:** each time Kinseam starts, and when you add a brush, it draws a test stroke with each one
+  where nobody sees it, while your hands are still. The heading says **ready** when all of them drew. One
+  you deleted says **missing** and is passed over; one that failed says **can't draw**. Brushes you rename
+  keep their place.
+
+A built-in brush keeps the settings it had last. If you want it a certain way at that point in the show,
+save those settings as a preset and put the preset on the list.
+
+The list is saved as you go, and **Save Set** takes it along.
+
+### The Show Log: what happened, and when
+
+Kinseam keeps a diary of each show by itself. It starts when your picture first goes out (Spout, Syphon
+or NDI) and ends when you close Kinseam. Each show gets its own folder in **Videos/Kinseam/Shows**,
+named after the day and time:
+
+- **show.txt** says what happened and when: the sound going silent and coming back, the tempo and
+  where it comes from (OSC, your lock or the music), pictures that stop going out, brushes and
+  variations, modifiers, effects, **Clear**, scenes, MIDI pads, the canvas's size, and any moment the
+  drawing was held up. While all is well it only adds a line a minute.
+- **A small picture of the canvas every minute**, so you can look back through the night.
+
+**Mark This** is for the moments you want to find again, good or bad. Press **M**, choose
+**Show > Mark This**, or press a MIDI pad (in **Audio > MIDI Controls...** add the mapping
+**Mark this**). The log gets a numbered line with how everything stood, and a bigger picture. With
+the **Replay Buffer** on, it saves the last seconds as a video too. Marks within five seconds of a
+replay share that replay.
+
+**Show > Open the Show's Folder** opens the newest one. Untick **Show > Show Log** to stop keeping it;
+ticking it starts a new show. Mark This still works then, and only your marks are kept. The log stays on your computer. Kinseam
+never deletes a show, so throw away the folders you don't want.
+
 ## 11. Saving, exporting and the session tools
 
 - **File > Save Canvas (editable strokes)...** / **Open Canvas...** keep the strokes so you can
   carry on later. **Keep Canvas Between Restarts** reopens your last picture by itself.
-- **File > Export...** (**Ctrl+E**) saves the picture as an image, PDF or SVG.
+- **File > Export...** (**Ctrl+E**) saves the picture as an image, PDF or SVG. If a sleeping or network
+  drive keeps Windows waiting, a small window says so while the drawing and your outputs keep running; if the
+  drive stays slow, the file window opens without the list of drives.
 - **File > Save Page** (**Ctrl+S**) adds the canvas to the session PDF; **Save Page & Clear**
   (**Ctrl+D**) does that and starts fresh. **Auto Record** saves a page every 30 seconds (or the
   interval you pick); **Auto Clear Canvas** clears after each one.

@@ -29,12 +29,12 @@ import java.util.zip.ZipOutputStream;
 
 /**
  * A set (.kset) is a zip holding a whole show: the songs, the scenes, the clips, and the settings that
- * make the show yours (MIDI map, modulation, brush presets, Reactions, each brush's music
+ * make the show yours, the Brush Lab brushes with the stamps and textures they draw with (MIDI map, modulation, brush presets, Reactions, each brush's music
  * settings, echo brushes, drop and scene defaults). Save one to carry the show to another
  * computer or to share a toolkit. Opening a set first saves what you have now as a backup set,
  * so nothing is lost.
  *
- * Inside: set.txt (what it is), Songs/*.kinseam, Scenes/*.kscene, Clips/*.kclip, and settings.txt with one
+ * Inside: set.txt (what it is), show-list.txt (the Show List), Songs/*.kinseam, Scenes/*.kscene, Clips/*.kclip, Brushes/, Pictures/, Art/, and settings.txt with one
  * line per setting: node, sub node, key, value (tab separated, escaped). Only the nodes below
  * are ever read back, and file names may not leave their folder.
  */
@@ -124,6 +124,13 @@ public final class AlcSets {
         public final Map<String, byte[]> songs = new LinkedHashMap<String, byte[]>();
         public final Map<String, byte[]> scenes = new LinkedHashMap<String, byte[]>();
         public final Map<String, byte[]> clips = new LinkedHashMap<String, byte[]>();
+        /** the Brush Lab brushes the artist made, by file name, and their pictures */
+        public final Map<String, byte[]> brushes = new LinkedHashMap<String, byte[]>();
+        public final Map<String, byte[]> pictures = new LinkedHashMap<String, byte[]>();
+        /** the stamp and texture files those brushes draw with, by path (Art/shapes/..., Art/textures/...) */
+        public final Map<String, byte[]> art = new LinkedHashMap<String, byte[]>();
+        /** the Show List, or null in a set from before there was one */
+        public List<String> showList;
         /** node -> lines of sub \t key \t value */
         public final Map<String, List<String[]>> settings = new LinkedHashMap<String, List<String[]>>();
 
@@ -152,6 +159,12 @@ public final class AlcSets {
             b.append(plural(songs.size(), "song")).append(", ").append(plural(scenes.size(), "scene"));
             if (!clips.isEmpty()) {
                 b.append(", ").append(plural(clips.size(), "clip"));
+            }
+            if (!brushes.isEmpty()) {
+                b.append(", ").append(plural(brushes.size(), "Brush Lab brush", "Brush Lab brushes"));
+            }
+            if (showList != null && !showList.isEmpty()) {
+                b.append(", a Show List of ").append(showList.size());
             }
             b.append(", ").append(plural(count("midimap"), "MIDI mapping"));
             b.append(", ").append(plural(count("modulation"), "modulated slider"));
@@ -187,12 +200,14 @@ public final class AlcSets {
             songs = addFolder(z, "Songs/", AlcSongs.folder(), AlcSongs.EXT);
             scenes = addFolder(z, "Scenes/", AlcScenes.folder(), AlcScenes.EXT);
             clips = addFolder(z, "Clips/", AlcClip.folder(), AlcClip.EXT);
+            addBrushes(z);
             StringBuilder s = new StringBuilder();
             Preferences root = Preferences.userRoot().node("org/alchemy");
             for (String n : NODES) {
                 s.append("#node\t").append(n).append('\n');
                 dump(root.node(n), "", n, s);
             }
+            put(z, "show-list.txt", AlcShowList.text(AlcShowList.get().keys()));
             put(z, "settings.txt", s.toString().getBytes("UTF-8"));
             String head = MAGIC + "\nname=" + clean(name) + "\nsaved="
                     + new SimpleDateFormat("yyyy-MM-dd HH:mm").format(new Date())
@@ -209,6 +224,56 @@ public final class AlcSets {
             throw new IOException("Couldn't write " + f.getName());
         }
         return f;
+    }
+
+    /** the artist's own brushes, their pictures, and the stamps and textures they name */
+    private static void addBrushes(ZipOutputStream z) throws IOException {
+        StringBuilder all = new StringBuilder();
+        List<File> files = AlcRecipes.brushFiles();
+        java.util.Collections.sort(files);
+        for (File f : files) {
+            byte[] data = read(new FileInputStream(f), MAX_ENTRY);
+            put(z, "Brushes/" + f.getName(), data);
+            all.append(new String(data, "UTF-8")).append('\n');
+        }
+        if (files.isEmpty()) {
+            return;
+        }
+        addFolder(z, "Pictures/", AlcBrushPictures.folder(), ".png");
+        String text = all.toString();
+        for (String s : AlcStamps.files()) {
+            addArt(z, "shapes/" + s, new File("shapes", s), text.contains(s));
+        }
+        for (String dir : new String[]{"grain", "fill"}) {
+            File[] fs = new File("textures", dir).listFiles();
+            if (fs != null) {
+                Arrays.sort(fs);
+                for (File f : fs) {
+                    addArt(z, "textures/" + dir + "/" + f.getName(), f, text.contains(f.getName()));
+                }
+            }
+        }
+    }
+
+    private static void addArt(ZipOutputStream z, String path, File f, boolean used) throws IOException {
+        if (used && f.isFile() && artFile("Art/" + path) != null) {
+            put(z, "Art/" + path, read(new FileInputStream(f), MAX_ENTRY));
+        }
+    }
+
+    /** where a stamp or texture in a set goes, or null: only pictures and drawings, only inside those folders */
+    static File artFile(String n) {
+        String l = n.toLowerCase(java.util.Locale.ROOT);
+        if (!n.startsWith("Art/shapes/") && !n.startsWith("Art/textures/grain/") && !n.startsWith("Art/textures/fill/")
+                || !l.matches(".*[^/]\\.(svg|pdf|png|jpg|jpeg)") || n.matches(".*[:*?\"<>|\\\\\\p{Cntrl}].*")) {
+            return null;
+        }
+        for (String part : n.split("/", -1)) {
+            if (part.length() == 0 || part.startsWith(".") || part.endsWith(".") || part.endsWith(" ")) {
+                return null;
+            }
+        }
+        return new File(n.substring(4).replace('/', File.separatorChar));
     }
 
     private static int addFolder(ZipOutputStream z, String prefix, File dir, String ext) throws IOException {
@@ -277,6 +342,14 @@ public final class AlcSets {
                             c.saved = line.substring(6);
                         }
                     }
+                } else if (AlcRecipes.isBrushFile(n) && plainFile(n, "Brushes/", "brush")) {
+                    c.brushes.put(n.substring(8), read(z, MAX_ENTRY));
+                } else if (plainFile(n, "Pictures/", ".png")) {
+                    c.pictures.put(n.substring(9), read(z, MAX_ENTRY));
+                } else if (artFile(n) != null) {
+                    c.art.put(n, read(z, MAX_ENTRY));
+                } else if (n.equals("show-list.txt")) {
+                    c.showList = AlcShowList.parse(read(z, 1 << 20));
                 } else if (n.equals("settings.txt")) {
                     readSettings(new String(read(z, 64 << 20), "UTF-8"), c);
                 } else if (plainFile(n, "Songs/", AlcSongs.EXT)) {
@@ -386,6 +459,25 @@ public final class AlcSets {
         for (Map.Entry<String, byte[]> e : c.clips.entrySet()) {
             write(new File(AlcClip.folder(), e.getKey()), e.getValue());
         }
+        for (Map.Entry<String, byte[]> e : c.art.entrySet()) {
+            File f = artFile(e.getKey());
+            if (f != null && !f.exists() && (f.getParentFile().isDirectory() || f.getParentFile().mkdirs())) {
+                write(f, e.getValue());   // (one that is there stays: other brushes draw with it)
+            }
+        }
+        AlcStamps.reload();
+        if (!c.pictures.isEmpty() && (AlcBrushPictures.folder().isDirectory() || AlcBrushPictures.folder().mkdirs())) {
+            for (Map.Entry<String, byte[]> e : c.pictures.entrySet()) {
+                write(new File(AlcBrushPictures.folder(), e.getKey()), e.getValue());
+            }
+        }
+        for (Map.Entry<String, byte[]> e : c.brushes.entrySet()) {
+            try {
+                AlcRecipes.bring(e.getKey(), e.getValue());
+            } catch (RuntimeException ex) {
+                System.err.println("Kinseam sets: the brush " + e.getKey() + " couldn't be read - " + ex);
+            }
+        }
         Preferences root = Preferences.userRoot().node("org/alchemy");
         for (Map.Entry<String, List<String[]>> e : c.settings.entrySet()) {
             Preferences node = root.node(e.getKey());
@@ -406,6 +498,9 @@ public final class AlcSets {
         } catch (Exception ex) {
         }
         reloadEverything();
+        if (c.showList != null && (replace || !c.showList.isEmpty())) {
+            AlcShowList.get().replace(c.showList);
+        }
         return backup;
     }
 

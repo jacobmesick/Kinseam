@@ -293,7 +293,10 @@ public final class AlcNibEditor extends JDialog {
     }
 
     private void importSvg() {
-        JFileChooser fc = new JFileChooser();
+        if (!AlcFileChooser.ready()) {
+            return;
+        }
+        JFileChooser fc = new AlcFileChooser.Plain(null);
         fc.setFileFilter(new javax.swing.filechooser.FileNameExtensionFilter("SVG", "svg"));
         if (fc.showOpenDialog(this) != JFileChooser.APPROVE_OPTION) {
             return;
@@ -311,7 +314,10 @@ public final class AlcNibEditor extends JDialog {
     }
 
     private void exportSvg() {
-        JFileChooser fc = new JFileChooser();
+        if (!AlcFileChooser.ready()) {
+            return;
+        }
+        JFileChooser fc = new AlcFileChooser.Plain(null);
         fc.setSelectedFile(new File("nib.svg"));
         if (fc.showSaveDialog(this) != JFileChooser.APPROVE_OPTION) {
             return;
