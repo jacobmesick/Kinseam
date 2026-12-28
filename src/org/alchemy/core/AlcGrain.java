@@ -118,6 +118,16 @@ public final class AlcGrain {
         return name.contains("/") ? null : new File(folder(), name);
     }
 
+    /** Kinseam living SVG: a drawing brings a grain this computer doesn't have */
+    static void lend(String name, float[] grey) {
+        File f = file(name);
+        if (f != null && !f.exists() && grey.length == T * T) {
+            synchronized (GREYS) {
+                GREYS.put(f.getAbsolutePath() + "|0", grey);
+            }
+        }
+    }
+
     /** A grain as 256 x 256 grey values 0..1 (cached), or null if missing or not a picture */
     public static float[] grey(String name) {
         File f = file(name);

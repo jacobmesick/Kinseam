@@ -727,10 +727,20 @@ public final class AlcRecipes {
 
     /** A new stroke's seed: everything it does by chance follows from it */
     public static long strokeSeed() {
-        return sandboxSeed != null && AlcPreviewSandbox.current != null ? sandboxSeed : System.nanoTime();
+        AlcPreviewSandbox p = AlcPreviewSandbox.current;
+        if (p != null) {
+            return p.seed != null ? p.seed : sandboxSeed != null ? sandboxSeed : System.nanoTime();
+        }
+        long seed = System.nanoTime();
+        AlcLiving.seeded(seed);
+        return seed;
     }
 
     public static AlcRecipe forDrawing() {
+        AlcPreviewSandbox p = AlcPreviewSandbox.current;
+        if (p != null && p.recipe != null) {
+            return p.recipe.copy();
+        }
         if (sandboxRecipe != null && AlcPreviewSandbox.current != null) {
             return sandboxRecipe.copy();
         }

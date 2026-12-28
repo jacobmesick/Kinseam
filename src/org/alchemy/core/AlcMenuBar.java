@@ -606,6 +606,14 @@ class AlcMenuBar extends JMenuBar implements AlcConstants {
         });
         openCanvasItem.setup("Open Canvas...");
         sessionMenu.add(openCanvasItem);
+        AlcMenuItem openLivingItem = new AlcMenuItem(new AbstractAction() {
+
+            public void actionPerformed(ActionEvent e) {
+                AlcLiving.openFile();
+            }
+        });
+        openLivingItem.setup("Open Living SVG...");
+        sessionMenu.add(openLivingItem);
         final AlcCheckBoxMenuItem keepCanvasItem = new AlcCheckBoxMenuItem();
         keepCanvasItem.setAction(new AbstractAction() {
 
@@ -1534,7 +1542,7 @@ class AlcMenuBar extends JMenuBar implements AlcConstants {
             if (format.equals("PDF")) {
                 Alchemy.session.saveSinglePdf(file);
             } else if (format.equals("SVG")) {
-                Alchemy.session.saveSVG(file);
+                Alchemy.session.saveSVG(file, true);
             } else if (format.equals("JPG") || format.equals("PNG")) {
                 if(exportDialog == null){
                     exportDialog = new AlcExportDialog();

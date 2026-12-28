@@ -35,7 +35,49 @@ public class AlcShape implements AlcConstants, Cloneable, Serializable {
     // SHAPE ATTRIBUTES
     //////////////////////////////////////////////////////////////
     /** The main path stored as a GeneralPath */
-    GeneralPath path;
+    private GeneralPath path;
+    /** Kinseam's new engine: what the shape is made of, when its brush gave that instead of an outline (then path is null) */
+    private transient volatile AlcInk ink;
+
+    /** The outline, built now if the shape is kept as ink. Don't change it in place: that is own() */
+    GeneralPath path() {
+        AlcInk k = ink;
+        return k != null ? k.outline() : path;
+    }
+
+    /** The outline to change in place: from here on the shape is an outline */
+    private GeneralPath own() {
+        AlcInk k = ink;
+        if (k != null) {
+            path = new GeneralPath(k.outline());   // (its own: another shape may be made of the same ink)
+            ink = null;
+        }
+        return path;
+    }
+
+    private void own(GeneralPath p) {
+        path = p;
+        ink = null;
+    }
+
+    /** Kinseam's new engine: the shape as ink in place of its outline (a brush, for a stroke it lays out) */
+    public void setInk(AlcInk k) {
+        dots = null;
+        changes++;
+        path = null;
+        ink = k;
+    }
+
+    /** It has an outline, or ink to make one from (asking builds nothing) */
+    public boolean hasPath() {
+        return ink != null || path != null;
+    }
+
+    /** null: the shape is an outline */
+    public AlcInk getInk() {
+        return ink;
+    }
+
     /** Kinseam: bumped by every setter, so the canvas knows which strokes changed */
     transient int changes = 0;
     /** Kinseam: when the shape was made (AlcTime.ms), for the stroke outline; 0 when opened from a file */
@@ -43,6 +85,11 @@ public class AlcShape implements AlcConstants, Cloneable, Serializable {
 
     /** Kinseam: call after changing the path in place (without setPath) */
     public void touch() {
+        AlcInk k = ink;
+        if (k != null) {
+            path = k.outline();   // the one that was changed
+            ink = null;
+        }
         changes++;
         dots = null;
     }
@@ -80,7 +127,7 @@ public class AlcShape implements AlcConstants, Cloneable, Serializable {
      *                      so translucent overlaps keep the path's look
      */
     public void setDots(float[] x, float[] y, float[] r, byte[] kind, int n, boolean mayOverlap) {
-        dots = n > 0 ? new Dots(x, y, r, kind, n, mayOverlap, path) : null;
+        dots = n > 0 ? new Dots(x, y, r, kind, n, mayOverlap, path()) : null;
     }
 
     /** Kinseam Live Mirror: extra copies drawn through these transforms (set once, when the
@@ -167,7 +214,7 @@ public class AlcShape implements AlcConstants, Cloneable, Serializable {
     /** Kinseam Motion: the outline as drawn - the path, moved by the carry if there is one */
     GeneralPath drawPath() {
         AffineTransform t = carry;
-        GeneralPath p = path;
+        GeneralPath p = path();
         if (t == null || p == null) {
             return p;
         }
@@ -189,7 +236,7 @@ public class AlcShape implements AlcConstants, Cloneable, Serializable {
         if (t == null) {
             return;
         }
-        if (path != null) {
+        if (own() != null) {
             path.transform(t);
         }
         if (spine != null) {
@@ -224,9 +271,37 @@ public class AlcShape implements AlcConstants, Cloneable, Serializable {
         }
     }
 
+    /** Kinseam's new engine: solid strokes cover this one completely, so the card leaves it out (AlcStrokeRoom) */
+    private transient volatile boolean hidden;
+    /** ... and how much of it is left as it leaves the canvas, 1 to 0 */
+    private transient volatile float leave = 1f;
+
+    public boolean isHidden() {
+        return hidden;
+    }
+
+    /** True if that changed */
+    boolean setHidden(boolean on) {
+        if (hidden == on) {
+            return false;
+        }
+        hidden = on;
+        changes++;
+        motionChanges++;
+        return true;
+    }
+
+    void setLeave(float f) {
+        if (f != leave) {
+            leave = f;
+            changes++;
+            motionChanges++;
+        }
+    }
+
     /** Kinseam: the alpha the stroke is drawn with (its own, times the fog's fade) */
     int drawAlpha() {
-        float f = fade;
+        float f = fade * leave;
         return f >= 1f ? alpha : Math.round(alpha * f);
     }
 
@@ -278,6 +353,12 @@ public class AlcShape implements AlcConstants, Cloneable, Serializable {
     /** Kinseam: how this stroke mixes with what is under it (AlcConstants.BLEND_*), taken from the
      *  canvas when the shape is made, like its transparency */
     int blend = newBlend;
+    /** Kinseam living SVG: how the stroke this shape belongs to was drawn (null: not known) */
+    transient AlcLivingDrawing.Stroke drawn = newDrawn;
+    /** Kinseam: it came with an opened living drawing, whose own brushes move it: no other brush takes it for one of its strokes */
+    transient boolean opened;
+    /** the stroke being drawn (or grown) now: shapes made meanwhile are its. Swing thread */
+    static AlcLivingDrawing.Stroke newDrawn;
     /** Kinseam: the canvas's blend mode for new strokes (kept here so making a shape needs no canvas) */
     static volatile int newBlend = 0;
     /** Kinseam stroke shading on the graphics card: flat (as drawn), metal or glass */
@@ -389,7 +470,7 @@ public class AlcShape implements AlcConstants, Cloneable, Serializable {
      */
     public AlcShape() {
         // Create an empty shape
-        path = new GeneralPath(GeneralPath.WIND_NON_ZERO, 1000);
+        own(new GeneralPath(GeneralPath.WIND_NON_ZERO, 1000));
         setup();
     }
 
@@ -424,7 +505,7 @@ public class AlcShape implements AlcConstants, Cloneable, Serializable {
 
     private void setup(Point2D.Float p) {
         // Create the path and move to the first point
-        path = new GeneralPath(GeneralPath.WIND_NON_ZERO, 1000);
+        own(new GeneralPath(GeneralPath.WIND_NON_ZERO, 1000));
         path.moveTo(p.x, p.y);
         totalPoints++;
         savePoints(p);
@@ -495,12 +576,12 @@ public class AlcShape implements AlcConstants, Cloneable, Serializable {
                 // At the start just draw lines so smaller marks can be made
                 if (totalPoints < startPoints) {
 
-                    path.lineTo(p.x, p.y);
+                    own().lineTo(p.x, p.y);
                     savePoints(p);
 
                 } else if (finalPoint) {
                     // Kinseam: the end of the line, where the pen lifted - curve right to it
-                    path.quadTo(lastPoint.x, lastPoint.y, p.x, p.y);
+                    own().quadTo(lastPoint.x, lastPoint.y, p.x, p.y);
                     savePoints(p);
 
                 } else {
@@ -520,7 +601,7 @@ public class AlcShape implements AlcConstants, Cloneable, Serializable {
                         pt.y = (lastPoint.y + p.y) / 2F;
 
                         // Add the Quadratic curve - control point x1, y1 and actual point x2, y2
-                        path.quadTo(lastPoint.x, lastPoint.y, pt.x, pt.y);
+                        own().quadTo(lastPoint.x, lastPoint.y, pt.x, pt.y);
                         savePoints(p);
 
                     }
@@ -551,7 +632,7 @@ public class AlcShape implements AlcConstants, Cloneable, Serializable {
             // At the start just draw lines so smaller marks can be made
             if (totalPoints < startPoints) {
 
-                path.lineTo(p.x, p.y);
+                own().lineTo(p.x, p.y);
                 savePoints(p);
 
             } else {
@@ -561,7 +642,7 @@ public class AlcShape implements AlcConstants, Cloneable, Serializable {
 
                 // Test to see if this point has moved far enough
                 if (movement > pointSpacing()) {
-                    path.lineTo(p.x, p.y);
+                    own().lineTo(p.x, p.y);
                     savePoints(p);
                 }
             }
@@ -639,7 +720,7 @@ public class AlcShape implements AlcConstants, Cloneable, Serializable {
     public void append(GeneralPath newPath, boolean connect) {
         changes++;
         dots = null;
-        this.path.append(newPath, connect);
+        own().append(newPath, connect);
     }
 
     /** 
@@ -661,7 +742,7 @@ public class AlcShape implements AlcConstants, Cloneable, Serializable {
     public void moveTo(Point p) {
         changes++;
         dots = null;
-        path.moveTo(p.x, p.y);
+        own().moveTo(p.x, p.y);
     }
 
     /** Move to the given Point
@@ -670,7 +751,7 @@ public class AlcShape implements AlcConstants, Cloneable, Serializable {
     public void moveTo(Point2D.Float p) {
         changes++;
         dots = null;
-        path.moveTo(p.x, p.y);
+        own().moveTo(p.x, p.y);
     }
 
     /**
@@ -679,7 +760,7 @@ public class AlcShape implements AlcConstants, Cloneable, Serializable {
     public void closePath() {
         changes++;
         dots = null;
-        path.closePath();
+        own().closePath();
         pathClosed = true;
     }
 
@@ -693,8 +774,8 @@ public class AlcShape implements AlcConstants, Cloneable, Serializable {
      */
     public void move(double x, double y) {
         AffineTransform move = AffineTransform.getTranslateInstance(x, y);
-        GeneralPath transformedPath = (GeneralPath) path.createTransformedShape(move);
-        this.path = transformedPath;
+        GeneralPath transformedPath = (GeneralPath) path().createTransformedShape(move);
+        own(transformedPath);
     }
 
     /** Scale the shape by a certain factor
@@ -704,8 +785,8 @@ public class AlcShape implements AlcConstants, Cloneable, Serializable {
      */
     public void scale(double sx, double sy) {
         AffineTransform scale = AffineTransform.getScaleInstance(sx, sy);
-        GeneralPath transformedPath = (GeneralPath) path.createTransformedShape(scale);
-        this.path = transformedPath;
+        GeneralPath transformedPath = (GeneralPath) path().createTransformedShape(scale);
+        own(transformedPath);
     }
 
     /** Rotate the shape using the shapes centre as the anchor point
@@ -713,7 +794,7 @@ public class AlcShape implements AlcConstants, Cloneable, Serializable {
      * @param theta     The angle of rotation in radians
      */
     public void rotate(double theta) {
-        Rectangle bounds = this.path.getBounds();
+        Rectangle bounds = path().getBounds();
         int x = bounds.x + bounds.width / 2;
         int y = bounds.y + bounds.height / 2;
         rotate(theta, x, y);
@@ -727,8 +808,8 @@ public class AlcShape implements AlcConstants, Cloneable, Serializable {
      */
     public void rotate(double theta, double x, double y) {
         AffineTransform rotate = AffineTransform.getRotateInstance(theta, x, y);
-        GeneralPath transformedPath = (GeneralPath) path.createTransformedShape(rotate);
-        this.path = transformedPath;
+        GeneralPath transformedPath = (GeneralPath) path().createTransformedShape(rotate);
+        own(transformedPath);
     }
 
     //////////////////////////////////////////////////////////////
@@ -739,7 +820,7 @@ public class AlcShape implements AlcConstants, Cloneable, Serializable {
      * @return GeneralPath path
      */
     public GeneralPath getPath() {
-        return path;
+        return path();
     }
 
     /**
@@ -748,7 +829,7 @@ public class AlcShape implements AlcConstants, Cloneable, Serializable {
      */
     public void setPath(GeneralPath path) {
         changes++;
-        this.path = path;
+        own(path);
     }
 
     /**
@@ -765,7 +846,7 @@ public class AlcShape implements AlcConstants, Cloneable, Serializable {
      */
     public void setPoint(Point2D.Float p) {
         changes++;
-        path = new GeneralPath(GeneralPath.WIND_NON_ZERO, 1000);
+        own(new GeneralPath(GeneralPath.WIND_NON_ZERO, 1000));
         path.moveTo(p.x, p.y);
         totalPoints = 1;
     }
@@ -792,7 +873,7 @@ public class AlcShape implements AlcConstants, Cloneable, Serializable {
      * Useful when shapes have been merged together
      */
     public void recalculateTotalPoints() {
-        PathIterator count = path.getPathIterator(null);
+        PathIterator count = path().getPathIterator(null);
         int numberOfPoints = 0;
         while (!count.isDone()) {
             numberOfPoints++;
@@ -868,7 +949,7 @@ public class AlcShape implements AlcConstants, Cloneable, Serializable {
             }
         }
         Paint p = this.gradientPaint != null ? this.gradientPaint : this.color;
-        float f = fade;
+        float f = fade * leave;
         AffineTransform t = p instanceof GradientPaint ? carry : null;
         if ((f >= 1f && t == null) || p == null) {
             return p;
@@ -1043,6 +1124,14 @@ public class AlcShape implements AlcConstants, Cloneable, Serializable {
         }
     }
 
+    /** Kinseam living SVG: the grain and texture another shape is painted with, at this scale */
+    void takePaint(AlcShape from, float scale) {
+        setGrain(from.grain, from.grainStrength, from.grainSize * scale, from.grainX * scale, from.grainY * scale);
+        if (texturePaint != from.texturePaint) {
+            setTexturePaint(from.texturePaint);
+        }
+    }
+
     /** Kinseam: the grain's name, or null */
     public String getGrain() {
         return grain;
@@ -1086,7 +1175,7 @@ public class AlcShape implements AlcConstants, Cloneable, Serializable {
      * @return Rectangle representing the shapes bounds
      */
     public Rectangle getBounds() {
-        return this.path.getBounds();
+        return path().getBounds();
     }
 
     /**
@@ -1160,7 +1249,7 @@ public class AlcShape implements AlcConstants, Cloneable, Serializable {
      * @return  ArrayList<Point2D.Float> containing x,y points
      */
     public ArrayList<Point2D.Float> getPoints() {
-        PathIterator pathIterator = path.getPathIterator(null);
+        PathIterator pathIterator = path().getPathIterator(null);
         float[] points = new float[6];
         int allocate = (totalPoints > 0) ? totalPoints : 1000;
         ArrayList<Point2D.Float> list = new ArrayList<Point2D.Float>(allocate);
@@ -1227,7 +1316,7 @@ public class AlcShape implements AlcConstants, Cloneable, Serializable {
     @Override
     public Object clone() {
         //Deep copy
-        AlcShape tempShape = new AlcShape(this.path, this.color, this.alpha, this.style, this.lineWidth);
+        AlcShape tempShape = new AlcShape(path(), this.color, this.alpha, this.style, this.lineWidth);
         cloneAttributes(tempShape);
         return tempShape;
     }
@@ -1267,6 +1356,8 @@ public class AlcShape implements AlcConstants, Cloneable, Serializable {
 
     /** Clone other attributes of this shape */
     private void cloneAttributes(AlcShape tempShape) {
+        tempShape.drawn = this.drawn;
+        tempShape.opened = opened;
         tempShape.setAlpha(this.alpha);
         tempShape.setBlend(this.blend);
         tempShape.setShading(this.shading, this.shadeDepth, this.travel);

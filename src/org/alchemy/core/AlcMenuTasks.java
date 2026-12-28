@@ -28,7 +28,7 @@ final class AlcMenuTasks {
 
     /** the new menus in order, each a list of old paths ("-" a separator line) */
     static final String[][] PLAN = {
-        {"File", "File/New", "Session/Open Canvas...", "Session/Save Canvas (editable strokes)...", "Session/Keep Canvas Between Restarts", "-",
+        {"File", "File/New", "Session/Open Canvas...", "Session/Open Living SVG...", "Session/Save Canvas (editable strokes)...", "Session/Keep Canvas Between Restarts", "-",
             "Session/Save Page", "Session/Save Page & Clear", "-", "Session/Open Set...", "Session/Save Set...", "-",
             "File/Export...", "File/Page Setup...", "File/Print...", "-", "File/Stage Lock", "File/Exit"},
         {"Edit", "Edit/Undo", "Edit/Redo", "Edit/History...", "-", "Edit/Copy", "-", "Edit/Flip Horizontal", "Edit/Flip Vertical"},

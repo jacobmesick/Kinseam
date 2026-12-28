@@ -136,7 +136,7 @@ public final class AlcDotSprites {
 
     private static boolean draw0(Graphics2D g, AlcShape s) {
         AlcShape.Dots d = s.dots;
-        if (!enabled || d == null || d.path != s.path || d.n == 0 || s.getGradientPaint() != null) {
+        if (!enabled || d == null || d.path != s.path() || d.n == 0 || s.getGradientPaint() != null) {
             return false;
         }
         if (g.getRenderingHint(RenderingHints.KEY_ANTIALIASING) != RenderingHints.VALUE_ANTIALIAS_ON) {

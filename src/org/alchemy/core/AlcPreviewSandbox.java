@@ -42,6 +42,14 @@ final class AlcPreviewSandbox {
     final List<Object> audioListeners = new ArrayList<Object>();
     /** what takes this copy off the lists it signed up to (brushes changed, palettes changed) */
     private final List<Runnable> signOffs = new ArrayList<Runnable>();
+    /** a living SVG's stroke: its recipe, seed, second colour and palettes, and the stroke itself (null: the artist's own) */
+    AlcRecipe recipe;
+    Long seed;
+    Color second;
+    java.util.Map<String, String> palettes;
+    AlcLivingDrawing.Stroke drawn;
+    private AlcLivingDrawing.Stroke savedDrawn;
+    private static int living;
     private boolean disposed;
     private AlcCanvas savedCanvas;
     private AlcAbstractToolBar savedBar;
@@ -245,6 +253,26 @@ final class AlcPreviewSandbox {
         canvas.setBlend(blend);
     }
 
+    /** Kinseam living SVG: the next stroke draws exactly as this one was drawn */
+    void applyStroke(AlcLivingDrawing.Stroke s) throws java.io.IOException {
+        AlcRecipe r = null;
+        if (s.recipe != null) {
+            r = AlcRecipe.parse(s.recipe);
+            r.name += " (living " + ++living + ")";   // its pins stand where they were saved, whatever a brush of that name does here
+        }
+        recipe = r;
+        seed = s.seed;
+        second = new Color(s.color2);
+        palettes = s.palettes;
+        drawn = s;
+        canvas.swatch.clear();
+        for (int c : s.strip) {
+            canvas.swatch.add(new Color(c, true));
+        }
+        applySnapshot(module, s.fields);
+        style(s.color, s.alpha, s.style, s.lineWidth, s.blend);
+    }
+
     /** Kinseam Clips: a pen event with its recorded pressure */
     void pen(int id, float x, float y, float pressure) {
         canvas.sandboxPressure = pressure;
@@ -273,6 +301,8 @@ final class AlcPreviewSandbox {
         savedBar = AlcModule.toolBar;
         savedCurrent = current;
         savedBlend = AlcShape.newBlend;
+        savedDrawn = AlcShape.newDrawn;
+        AlcShape.newDrawn = drawn;
         AlcShape.newBlend = canvas.getBlend();   // the copy's shapes take its own blend
         AlcModule.canvas = canvas;
         AlcModule.toolBar = bar;
@@ -286,6 +316,7 @@ final class AlcPreviewSandbox {
         AlcModule.canvas = savedCanvas;
         AlcModule.toolBar = savedBar;
         current = savedCurrent;
+        AlcShape.newDrawn = savedDrawn;
         AlcShape.newBlend = savedBlend;   // the real brush keeps its own
     }
 

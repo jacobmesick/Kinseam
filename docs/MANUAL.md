@@ -1439,6 +1439,19 @@ never deletes a show, so throw away the folders you don't want.
 - **File > Export...** (**Ctrl+E**) saves the picture as an image, PDF or SVG. If a sleeping or network
   drive keeps Windows waiting, a small window says so while the drawing and your outputs keep running; if the
   drive stays slow, the file window opens without the list of drives.
+- **Living SVG.** An SVG saved with **File > Export...** is an ordinary picture in any other app, and also
+  carries how it was drawn: every stroke's pen path, pressure, tilt and timing, its brush with all its
+  settings, and its colours. It never holds any sound. **File > Open Living SVG...** adds it to the canvas:
+  - **Watch it draw** draws it again stroke by stroke. Pauses longer than two seconds are shortened.
+  - **Show it finished** puts the whole drawing up at once.
+  - Either way the strokes are alive: they react to the music playing now, not to what played when it was
+    drawn. Undo takes the whole drawing off in one step.
+  - The person who opens it doesn't need your Brush Lab brushes: they travel in the file. A brush module
+    their Kinseam doesn't have stands still as it was saved.
+  - Strokes the stroke limit had taken off the canvas are in the file too. Watching it draw shows them, and
+    they leave again; showing it finished leaves them out. Strokes you undid or cleared aren't kept.
+  - Affects (Mirror's copies aside) aren't played again. The older brushes that draw by chance, such as
+    Lightning, come out a little different each time. MIDI Brush and tap fills come back as still shapes.
 - **File > Save Page** (**Ctrl+S**) adds the canvas to the session PDF; **Save Page & Clear**
   (**Ctrl+D**) does that and starts fresh. **Auto Record** saves a page every 30 seconds (or the
   interval you pick); **Auto Clear Canvas** clears after each one.
@@ -1619,6 +1632,16 @@ on stage:
 - **Performance** (toolbar) shows where the time goes and sets the stroke limit, the render scale
   and the mode (*Laptop*, *Standard* or *Beast*). On Windows with a graphics card, choose
   *Draw with: Graphics card*.
+- **The new engine** (*Draw with: Graphics card, new engine*; off until you choose it) lets many more
+  Brush Lab strokes move at full speed: the graphics card shapes lines, ribbons, dots, stamps and
+  sparks itself. Everything else is drawn as with *Graphics card*, in the same order, and pictures,
+  SVG, PDF, Undo, Freeze and recordings work as before. Under the box the window shows how many
+  strokes are drawn now and about how many like them fit at the frame rate cap. The number is worked
+  out from what each frame really takes, so it changes with the brush, the canvas size, effects and Spout.
+  - **When it is full** (*let the oldest strokes fade out*, on): strokes that solid ones cover completely
+    stop being drawn first, and come back if they are uncovered. If that isn't enough, the oldest fade
+    out and leave the canvas. See-through, glowing, blended and shaded strokes never count as covering.
+    Recordings and living SVGs keep every stroke.
 - **Longest Brush Lab stroke** (in the Performance window, 1x to 8x, default 2x) is how far one
   Brush Lab stroke draws before it stops: raise it for long, unbroken lines. Very long strokes
   that move with the music can make the motion choppier.

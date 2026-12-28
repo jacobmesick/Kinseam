@@ -165,7 +165,7 @@ final class AlcClipRun {
         return box;
     }
 
-    private static AlcModule find(String brush) {
+    static AlcModule find(String brush) {
         AlcPlugins p = Alchemy.plugins;
         if (p == null || p.creates == null) {
             return null;

@@ -315,6 +315,11 @@ class AlcSession implements ActionListener, AlcConstants {
      * @return      True if save worked, otherwise false
      */
     boolean saveSVG(File file) {
+        return saveSVG(file, false);
+    }
+
+    /** living: also keep how it was drawn in it (AlcLiving), so Kinseam can draw it again */
+    boolean saveSVG(File file, boolean living) {
         AlcLabPace.full();
         boolean noError = true;
         System.out.println("Save SVG Called: " + file.toString());
@@ -382,15 +387,20 @@ class AlcSession implements ActionListener, AlcConstants {
         boolean useCSS = true; // we want to use CSS style attributes
 
         //Write to the file
-        FileWriter out;
-        try {
-            out = new FileWriter(file);
+        try (FileWriter out = new FileWriter(file)) {   // closed, or Windows won't let the file be moved or deleted
             org.w3c.dom.Element root = svgGenerator.getRoot();
             // style first (Batik's styler rewrites each style attribute), then add the blends
             if (useCSS) {
                 org.apache.batik.svggen.SVGCSSStyler.style(root);
             }
             styleBlends(root);
+            if (living) {
+                try {
+                    AlcLiving.embed(root);
+                } catch (Exception ex) {
+                    AlcProblem.note("The SVG has the picture, but not how it was drawn", file, ex, "It opens as an ordinary picture");
+                }
+            }
             svgGenerator.stream(root, out, false, false);
         } catch (IOException ex) {
             System.err.println(ex);

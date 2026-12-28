@@ -819,6 +819,9 @@ public class BrushLab extends AlcModule implements AlcConstants {
 
     /** Hold: this stroke's brush is hushed and holds still */
     private boolean held(Stroke s) {
+        if (s != drawing && s.first() != null && s.first().isHidden()) {
+            return true;   // nobody can see it: solid strokes cover it
+        }
         if (s == drawing || !s.recipe.lifeHold) {
             return false;
         }
@@ -1012,7 +1015,7 @@ public class BrushLab extends AlcModule implements AlcConstants {
             float thin = hushValue(s, "life.thin", now), crumble = hushValue(s, "life.crumble", now);
             for (int i = 0; i < s.shapes.length; i++) {
                 AlcShape a = s.shapes[i];
-                if (a == null || !on.containsKey(a) || a.getPath() == null) {
+                if (a == null || !on.containsKey(a) || !a.hasPath()) {
                     s.wear[i] = null;
                     continue;
                 }
@@ -1756,9 +1759,11 @@ public class BrushLab extends AlcModule implements AlcConstants {
         if (r == null) {
             return;
         }
+        AlcRecipe asDrawn = r;
         r = r.withBrush();
         String pen = r.graph == null ? null : r.graph.fill();
         int fill = r.graph != null ? pen == null ? OFF : AlcNodes.TAP.equals(pen) ? TAP : LOOP : r.fill.length() > 0 ? Math.max(0, AlcRecipe.indexOf(AlcRecipe.FILLS, r.fill)) : fillMode;
+        AlcLiving.recipe(asDrawn, fill == TAP);
         Area tapped = null;
         if (fill == TAP) {
             if (inPreview() && canvas.shapes.isEmpty()) {
@@ -2998,7 +3003,7 @@ public class BrushLab extends AlcModule implements AlcConstants {
         int share = Math.max(1, AlcParallel.getCores() / 2);
         long usedNs = 0;
         boolean overTime = false;
-        int firstLeft = -1;
+        int firstLeft = -1, waiting = 0;
         List<Stroke> todo = new ArrayList<Stroke>();
         boolean any = false;
         if (count > 0) {
@@ -3069,6 +3074,7 @@ public class BrushLab extends AlcModule implements AlcConstants {
                 continue;
             }
             if (budget <= 0) {
+                waiting++;
                 continue;   // too much this frame: it keeps last frame's shape
             }
             if (!AlcLabPace.due(now, s.laidAt, s.layoutNs)) {
@@ -3080,6 +3086,7 @@ public class BrushLab extends AlcModule implements AlcConstants {
                     firstLeft = (j + rotate) % order.size();
                 }
                 overTime = true;
+                waiting++;
                 continue;   // this frame's time is used: it keeps its shape, and is first in line next frame
             }
             usedNs += ns;
@@ -3103,6 +3110,7 @@ public class BrushLab extends AlcModule implements AlcConstants {
         laidOut = todo.size();
         any = laidOut > 0;
         AlcPerf.lab(laidOut, kept);
+        AlcStrokeRoom.late(waiting);
         if (any) {
             canvas.requestRedraw();
         }
@@ -3467,6 +3475,8 @@ public class BrushLab extends AlcModule implements AlcConstants {
             int used = 1;
             GradientPaint grad = null;
             boolean tex = hasGrain(l);
+            boolean ink = inks(s, l, pre, n / 2, now, tex);   // the new engine: points and marks, not outlines, where it can
+            AlcInk[] inks = new AlcInk[s.slots];
             GeneralPath edge = null;
             Extra glow = null;
             if ("shape".equals(l.type)) {
@@ -3518,8 +3528,12 @@ public class BrushLab extends AlcModule implements AlcConstants {
                     AlcLab.ribbon(whole, px, py, n, half);
                     used = ringPaint(s, li, whole, tex, gs, gst, paths, cols, now);
                 } else if ("ribbon".equals(l.type)) {
-                    paths[0] = new GeneralPath(GeneralPath.WIND_NON_ZERO, n * 2 + 2);
-                    AlcLab.ribbon(paths[0], px, py, n, half);
+                    if (ink) {
+                        inks[0] = AlcInk.line(inkLine(s, px, py, half, n), 0);
+                    } else {
+                        paths[0] = new GeneralPath(GeneralPath.WIND_NON_ZERO, n * 2 + 2);
+                        AlcLab.ribbon(paths[0], px, py, n, half);
+                    }
                     cols[0] = tinted != null ? tinted : "along".equals(l.colour) ? gs.get(0) : colour(s, l, gs, 0, 1);
                 } else {
                     used = Math.max(1, Math.min(LINE_SLOTS, Math.round(s.value(pre, "count", n / 2, 0, 0.5f, now))));
@@ -3529,11 +3543,24 @@ public class BrushLab extends AlcModule implements AlcConstants {
                         cols[k] = tinted != null ? tinted : "along".equals(l.colour) ? gs.get(0) : colour(s, l, gs, k, used);
                     }
                     float fray = s.value(pre, "fray", n / 2, 0, 0.5f, now) * s.scale;
-                    if (fray > 0 && used > 1) {
+                    ink &= !("along".equals(l.colour) && n > 1 && l.pongs() > 0);   // (Ping pong cuts them up below)
+                    if (ink) {
+                        java.util.Arrays.fill(paths, null);
+                    }
+                    if (ink && !(fray > 0 && used > 1)) {
+                        AlcInk.Line line = inkLine(s, px, py, half, n);
+                        for (int k = 0; k < used; k++) {
+                            inks[k] = AlcInk.line(line, (k - (used - 1) / 2f) * gap);
+                        }
+                    } else if (fray > 0 && used > 1) {
                         // Fray: the strands drift apart and sway, the outer ones most (Silk)
                         for (int k = 0; k < used; k++) {
                             float c = k - (used - 1) / 2f;
                             float[][] q = AlcCopies.strand(px, py, n, c * gap, fray, Math.abs(c) / ((used - 1) / 2f), s.seed, k, s.frayT);
+                            if (ink) {
+                                inks[k] = AlcInk.line(new AlcInk.Line(q[0], q[1], half, n), 0);
+                                continue;
+                            }
                             AlcLab.ribbon(paths[k], q[0], q[1], n, half);
                         }
                     } else {
@@ -3599,6 +3626,8 @@ public class BrushLab extends AlcModule implements AlcConstants {
                     cols[k] = alternate ? AlcLab.gradient(gs, k % 2)
                             : tint ? AlcLab.gradient(gs, k / (float) (nsteps - 1)) : colour(s, l, gs, k, used);
                 }
+                AlcInk.Marks[] marks = ink ? markInks(stamps, u, nib, used, m, false) : null;
+                boolean round = !stamps && nib == null, stretched = false;
                 for (int j = 0; j < m; j++) {
                     float along = total <= 0 ? 0.5f : where[j] / total;
                     int i = Math.round(along * (n - 1));
@@ -3621,7 +3650,27 @@ public class BrushLab extends AlcModule implements AlcConstants {
                                 : AlcRecipe.isPalette(l.colour) ? paletteSlot(s, l, j, nsteps)
                                 : Math.min(nsteps - 1, (int) (AlcLab.hold(along, gradStart(s, pre, i, j, along, now)) * nsteps));
                     }
-                    if (stamps) {
+                    if (marks != null && rough > 0) {
+                        marks = null;   // a ragged edge: outlines, from the first mark again
+                        j = -1;
+                        continue;
+                    }
+                    if (marks != null && round && stretch != 1 && !stretched) {
+                        stretched = true;   // ovals: from the first mark again
+                        marks = markInks(false, null, null, used, m, true);
+                        j = -1;
+                        continue;
+                    }
+                    if (marks != null) {
+                        if (round && !stretched) {
+                            marks[slot].dot(x, y, size / 2);
+                        } else if (round && stretch == 1) {
+                            marks[slot].place(x, y, Math.max(0.5f, size), 1, 0);
+                        } else {
+                            marks[slot].place(x, y, size, stretch, stamps
+                                    ? at[2] + (float) Math.toRadians(s.value(pre, "spin", i, j, along, now) * hash(s.seed, j * 3 + 3)) : at[2]);
+                        }
+                    } else if (stamps) {
                         float spin = s.value(pre, "spin", i, j, along, now);
                         float a = at[2] + (float) Math.toRadians(spin * hash(s.seed, j * 3 + 3));
                         AlcLab.mark(paths[slot], u, x, y, size, stretch, a, rough, markSeed);
@@ -3632,6 +3681,10 @@ public class BrushLab extends AlcModule implements AlcConstants {
                     } else {
                         AlcLab.dot(paths[slot], x, y, size / 2);
                     }
+                }
+                for (int k = 0; marks != null && k < used; k++) {
+                    inks[k] = marks[k].ink();
+                    paths[k] = null;
                 }
                 cost += m;
             }
@@ -3644,7 +3697,7 @@ public class BrushLab extends AlcModule implements AlcConstants {
             grad = shift(grad, d);
             edgeGrad = shift(edgeGrad, d);
             int last = s.slots - 1;
-            putSlots(s, li * s.slots, used, paths, cols, alpha, grad, gr, glow, d);
+            putSlots(s, li * s.slots, used, paths, glow != null && glow.inks != null ? glow.inks : inks, cols, alpha, grad, gr, glow, d);
             outline(s, li * s.slots + last, li, edge, l, gs, pre, n / 2, alpha, edgeGrad, gr, now);
         }
         return cost;
@@ -4085,11 +4138,30 @@ public class BrushLab extends AlcModule implements AlcConstants {
         boolean lit = twinkle > 0 && now - emitHatAt < TWINKLE_MS;
         GeneralPath bright = new GeneralPath(GeneralPath.WIND_NON_ZERO);
         int hatKey = emitHat;
+        AlcInk.Marks[] ms = null;
+        AlcInk.Marks brightMs = null;
+        if (inks(s, l, pre, s.n / 2, now, hasGrain(l))) {
+            ms = new AlcInk.Marks[used];
+            for (int k = 0; k < used && ms != null; k++) {
+                ms[k] = AlcInk.particles(l.particle, unit, (sw.live.size() + sw.keptN) / used + 8);
+                if (ms[k] == null) {
+                    ms = null;   // a stamp only an outline can draw
+                }
+            }
+            brightMs = ms != null && lit ? AlcInk.particles(l.particle, unit, 32) : null;
+        }
         // the settled marks: where they stopped, at full strength
         for (int i = 0; i < sw.keptN; i++) {
             int o = i * 6;
             float along = sw.kept[o + 4], hash = sw.kept[o + 5];
             int slot = bands ? 0 : slotFor(c, byPlace, inward, alternate, along, 1, hash, i, used);
+            if (ms != null) {
+                ms[slot].particle(sw.kept[o], sw.kept[o + 1], sw.kept[o + 2], sw.kept[o + 3], 0, 0, stretch);
+                if (lit && twinkles(hash, hatKey, twinkle)) {
+                    brightMs.particle(sw.kept[o], sw.kept[o + 1], sw.kept[o + 2], sw.kept[o + 3], 0, 0, stretch);
+                }
+                continue;
+            }
             AlcEmit.mark(paths[slot], l.particle, unit, sw.kept[o], sw.kept[o + 1], sw.kept[o + 2], sw.kept[o + 3], 0, 0, stretch);
             if (lit && twinkles(hash, hatKey, twinkle)) {
                 AlcEmit.mark(bright, l.particle, unit, sw.kept[o], sw.kept[o + 1], sw.kept[o + 2], sw.kept[o + 3], 0, 0, stretch);
@@ -4100,10 +4172,25 @@ public class BrushLab extends AlcModule implements AlcConstants {
             float f = Math.min(1, q.age / q.life);
             float size = AlcEmit.size(q, p, f) * (bands ? 1 : Math.min(1, (1 - f) * 4));
             int slot = bands ? Math.min(used - 1, (int) (f * used)) : slotFor(c, byPlace, inward, alternate, q.along, f, q.hash, i, used);
+            if (ms != null) {
+                ms[slot].particle(q.x, q.y, size, q.angle, q.vx, q.vy, stretch);
+                if (lit && twinkles(q.hash, hatKey, twinkle)) {
+                    brightMs.particle(q.x, q.y, size * 1.3f, q.angle, q.vx, q.vy, stretch);
+                }
+                continue;
+            }
             AlcEmit.mark(paths[slot], l.particle, unit, q.x, q.y, size, q.angle, q.vx, q.vy, stretch);
             if (lit && twinkles(q.hash, hatKey, twinkle)) {
                 AlcEmit.mark(bright, l.particle, unit, q.x, q.y, size * 1.3f, q.angle, q.vx, q.vy, stretch);
             }
+        }
+        if (ms != null) {
+            x.inks = new AlcInk[used];
+            for (int k = 0; k < used; k++) {
+                x.inks[k] = ms[k].ink();
+                paths[k] = null;
+            }
+            x.ink = brightMs == null ? null : brightMs.ink();
         }
         Color b = cols[0];
         x.path = bright;
@@ -4267,19 +4354,55 @@ public class BrushLab extends AlcModule implements AlcConstants {
         float width = Float.NaN, extraWidth = Float.NaN;
         /** each slot's share of the layer's opacity (null: all of it) */
         float[] slotAlpha;
+        /** the slots, and the extra, as ink (null: outlines) */
+        AlcInk[] inks;
+        AlcInk ink;
+    }
+
+    /** The new engine is on and can take this layer's lines and marks as they are; if not, they are outlines as always */
+    private static boolean inks(Stroke s, AlcRecipe.Layer l, String pre, int i, long now, boolean tex) {
+        return AlcInk.wanted() && !tex && s.rest == null && s.run == null && AlcRecipe.copies(s.recipe) == 0
+                && !"metal".equals(l.shading) && !"glass".equals(l.shading) && !"oil".equals(l.shading)
+                && s.value(pre, "travel", i, 0, 0.5f, now) <= 0;   // (Travel is shading too)
+    }
+
+    /** The points as ink keeps them (its own, where they could still change) */
+    private static AlcInk.Line inkLine(Stroke s, float[] px, float[] py, float[] half, int n) {
+        return new AlcInk.Line(px == s.xs ? java.util.Arrays.copyOf(px, n) : px, py == s.ys ? java.util.Arrays.copyOf(py, n) : py, half, n);
+    }
+
+    /** Somewhere to collect each slot's marks; null: this shape needs outlines */
+    private static AlcInk.Marks[] markInks(boolean stamps, GeneralPath u, List<GeneralPath> nib, int used, int m, boolean ovals) {
+        if (stamps && u == null || nib != null && nib.size() != 1) {
+            return null;
+        }
+        AlcInk.Marks[] out = new AlcInk.Marks[used];
+        for (int k = 0; k < used; k++) {
+            int room = m / used + 4;
+            out[k] = stamps ? AlcInk.units(u, room) : nib != null ? AlcInk.units(nib.get(0), room) : ovals ? AlcInk.rounds(room) : AlcInk.dots(room);
+            if (out[k] == null) {
+                return null;
+            }
+        }
+        return out;
     }
 
     /**
      * Put a grow or cells layer's slots: the colours, then its extra (the glow or the sparkle) in the slot
      * after them - always a shape, empty when unlit, so it is made with the stroke and undoes with it.
      */
-    private void putSlots(Stroke s, int base, int used, GeneralPath[] paths, Color[] cols, int alpha, GradientPaint grad, Grain gr,
+    private void putSlots(Stroke s, int base, int used, GeneralPath[] paths, AlcInk[] inks, Color[] cols, int alpha, GradientPaint grad, Grain gr,
             Extra x, float[] d) {
         int last = s.slots - 1;
         if (x != null && x.path != null && d != null) {
             x.path.transform(AffineTransform.getTranslateInstance(d[0], d[1]));
         }
+        AffineTransform by = d == null ? null : AffineTransform.getTranslateInstance(d[0], d[1]);
         for (int k = 0; k < last; k++) {
+            if (x != null && k == used && x.ink != null) {
+                put(s, new Put(s, base + k, null, by == null ? x.ink : x.ink.moved(by, 1), x.c, Math.round(x.alpha * alpha / 255f), null, gr, Float.NaN), true);
+                continue;
+            }
             if (x != null && k == used) {
                 put(s, base + k, x.path != null ? x.path : new GeneralPath(), x.c != null ? x.c : cols[0],
                         Math.round(x.alpha * alpha / 255f), null, gr, x.extraWidth);
@@ -4290,6 +4413,11 @@ public class BrushLab extends AlcModule implements AlcConstants {
                 continue;
             }
             int a = x != null && x.slotAlpha != null && k < x.slotAlpha.length ? Math.round(alpha * x.slotAlpha[k]) : alpha;
+            AlcInk ink = inks == null || k >= used ? null : inks[k];
+            if (ink != null) {
+                put(s, new Put(s, base + k, null, by == null ? ink : ink.moved(by, 1), cols[k], a, grad, gr, Float.NaN), true);
+                continue;
+            }
             put(s, base + k, k < used ? paths[k] : null, cols[k], a, grad, gr);
         }
     }
@@ -4525,7 +4653,7 @@ public class BrushLab extends AlcModule implements AlcConstants {
                 Grain gr = grain(s, l, pre, mid, now);
                 shade(s, l, pre, mid, now);
                 float[] d = move(s, pre, mid, now, paths, used, null);
-                putSlots(s, base + li * s.slots, used, paths, cols, alpha, null, gr, extra, d);
+                putSlots(s, base + li * s.slots, used, paths, extra.inks, cols, alpha, null, gr, extra, d);
                 put(s, base + li * s.slots + s.slots - 1, null, null, 0, null, null);
                 continue;
             }
@@ -4970,14 +5098,17 @@ public class BrushLab extends AlcModule implements AlcConstants {
 
         final int idx, alpha, shadeKind;
         final GeneralPath g;
+        /** in place of g (the new engine) */
+        final AlcInk ink;
         final Color c;
         final GradientPaint grad;
         final Grain gr;
         final float shadeDepth, shadeTravel, width;
 
-        Put(Stroke s, int idx, GeneralPath g, Color c, int alpha, GradientPaint grad, Grain gr, float width) {
+        Put(Stroke s, int idx, GeneralPath g, AlcInk ink, Color c, int alpha, GradientPaint grad, Grain gr, float width) {
             this.idx = idx;
             this.g = g;
+            this.ink = ink;
             this.c = c;
             this.alpha = alpha;
             this.grad = grad;
@@ -5001,8 +5132,12 @@ public class BrushLab extends AlcModule implements AlcConstants {
             // Copies: every shape of the stroke drawn again where its copies go (one shape, so one undo and one SVG path)
             g = AlcCopies.apply(g, copySet(s));
         }
-        Put p = new Put(s, idx, g, c, alpha, grad, gr, width);
-        if (s.pending != null) {
+        put(s, new Put(s, idx, g, null, c, alpha, grad, gr, width), true);
+    }
+
+    /** now, or (later) once the stroke's layout is done, if it is laid out off the Swing thread */
+    private void put(Stroke s, Put p, boolean later) {
+        if (later && s.pending != null) {
             s.pending.add(p);
         } else {
             put(s, p);
@@ -5023,7 +5158,11 @@ public class BrushLab extends AlcModule implements AlcConstants {
     private void put(Stroke s, Put p) {
         int idx = p.idx;
         GeneralPath g = p.g;
-        if (s.shapes[idx] == null) {
+        if (p.ink != null && s.shapes[idx] == null) {
+            g = new GeneralPath();
+        }
+        boolean fresh = s.shapes[idx] == null;
+        if (fresh) {
             if (g == null) {
                 return;
             }
@@ -5034,14 +5173,19 @@ public class BrushLab extends AlcModule implements AlcConstants {
             } else {
                 canvas.createShapes.add(s.shapes[idx]);
             }
-        } else {
+        } else if (p.ink == null) {
             s.shapes[idx].setPath(g == null ? new GeneralPath() : g);
-            if (g != null) {
+        }
+        if (p.ink != null) {
+            s.shapes[idx].setInk(p.ink);
+        }
+        if (!fresh) {
+            if (g != null || p.ink != null) {
                 s.shapes[idx].setColor(p.c);
                 s.shapes[idx].setAlpha(p.alpha);
             }
         }
-        if (g != null) {
+        if (g != null || p.ink != null) {
             AlcShape a = s.shapes[idx];
             a.setGradientPaint(p.grad);
             a.setGrain(p.gr.texture, p.gr.strength, p.gr.size, p.gr.x, p.gr.y);   // the tile is made as it is drawn, with the fog's fade

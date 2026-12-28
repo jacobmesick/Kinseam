@@ -81,6 +81,16 @@ public final class AlcGpu implements AlcConstants {
     private static volatile long gpuFrames, cpuFrames;
     private static volatile String lastFallback = "";
     private static volatile String timing = "";
+    private static volatile float planMs, drawMs;
+
+    /** ms a frame spent planning the strokes' shapes (Swing thread) and drawing them (the card's thread) */
+    static float planMs() {
+        return planMs;
+    }
+
+    static float drawMs() {
+        return drawMs;
+    }
     private static volatile int cachedShapes;
 
     private static ExecutorService thread;
@@ -598,6 +608,11 @@ public final class AlcGpu implements AlcConstants {
     //////////////////////////////////////////////////////////////
     // THE OPENGL ENGINE (only touched on the GPU thread)
     //////////////////////////////////////////////////////////////
+    /** a shader program (on the card's thread) */
+    static int program(String vs, String fs) {
+        return Engine.program(vs, fs);
+    }
+
     private static final class Engine {
 
         private static volatile Engine instance;
@@ -779,7 +794,7 @@ public final class AlcGpu implements AlcConstants {
             glUniform1i(uTex, 0);
         }
 
-        private static int shader(int type, String src) {
+        static int shader(int type, String src) {
             int s = glCreateShader(type);
             glShaderSource(s, src);
             glCompileShader(s);
@@ -865,6 +880,7 @@ public final class AlcGpu implements AlcConstants {
             float rs;
             AlcGpuFx.FxFrame fx;
             FloatBuffer verts;
+            AlcGpuInk.Frame ink;    // the strokes kept as ink (null: none)
             int[] offs, fan, blend;
             byte[] flags;
             Paint[] paint;
@@ -984,9 +1000,27 @@ public final class AlcGpu implements AlcConstants {
             p.paint = new Paint[nAll];
             p.mirror = new AffineTransform[nAll][];
             int at = 0;
-            prepare(shapes, from, nAll, frameGeo);
+            AlcInk[] inks = new AlcInk[nAll];
+            int inked = 0;
+            for (int i = from; i < nAll; i++) {
+                inks[i] = shapes.get(i).isHidden() ? null : AlcGpuInk.inkOf(shapes.get(i));
+                if (inks[i] != null) {
+                    inked++;
+                }
+            }
+            AlcGpuInk.inks = inked;
+            AlcGpuInk.outlines = nAll - from - inked;
+            if (inked > 0) {
+                p.ink = inkCard.begin(nAll);
+            }
+            prepare(shapes, from, nAll, frameGeo, inks);
             for (int i = from; i < nAll; i++) {
                 Geo g = frameGeo[i];
+                if (inks[i] != null) {
+                    AlcShape s = shapes.get(i);
+                    inkCard.add(p.ink, i, s, inks[i]);
+                    p.blend[i] = s.blend;
+                }
                 p.offs[i] = at;
                 if (g != null) {
                     put(g.data, g.count * 2);
@@ -1008,6 +1042,9 @@ public final class AlcGpu implements AlcConstants {
                         }
                     }
                 }
+            }
+            if (p.ink != null) {
+                inkCard.end(p.ink);
             }
             p.quadAt = at;
             put(QUAD, 12);
@@ -1055,6 +1092,9 @@ public final class AlcGpu implements AlcConstants {
             glEnable(GL_STENCIL_TEST);
             lastMatrixValid = false;
             glBufferData(GL_ARRAY_BUFFER, p.verts, GL_STREAM_DRAW);
+            if (p.ink != null && !inkCard.upload(p.ink)) {
+                p.ink = null;
+            }
 
             glViewport(0, 0, w, h);
             glUseProgram(program);
@@ -1153,6 +1193,8 @@ public final class AlcGpu implements AlcConstants {
             long t3 = System.nanoTime();
             tDraw = (tDraw * 7 + (t2 - t1)) / 8;
             tRead = (tRead * 7 + (t3 - t2)) / 8;
+            planMs = tGeo / 1e6f;
+            drawMs = tDraw / 1e6f;
             timing = String.format("%.1f ms shapes, %.1f ms drawing, %.1f ms copy back", tGeo / 1e6, tDraw / 1e6, tRead / 1e6);
             return true;
         }
@@ -1197,7 +1239,7 @@ public final class AlcGpu implements AlcConstants {
             int tat = 0, k = 0;
             for (int i = 0; i < n && k < count; i++) {
                 AlcShape s = shapes.get(i);
-                if (!s.isShaded() || s.path == null) {
+                if (!s.isShaded() || !s.hasPath() || s.isHidden()) {
                     continue;
                 }
                 Geo g = i >= from ? frameGeo[i] : geos.get(s);
@@ -1683,7 +1725,7 @@ public final class AlcGpu implements AlcConstants {
         private boolean accValid;
         private boolean accFlip;
 
-        private int program(String vs, String fs) {
+        static int program(String vs, String fs) {
             int v = shader(GL_VERTEX_SHADER, vs), f = shader(GL_FRAGMENT_SHADER, fs);
             int p = glCreateProgram();
             glAttachShader(p, v);
@@ -2184,6 +2226,19 @@ public final class AlcGpu implements AlcConstants {
         }
 
         private boolean lastMatrixValid;
+        /** Kinseam's new engine: the strokes kept as ink */
+        private final AlcGpuInk inkCard = new AlcGpuInk();
+
+        /** draw this run of the frame's ink, and be ready for outlines again */
+        private void inkFlush(Plan p, int first, int n) {
+            if (n > 0) {
+                inkCard.draw(p.ink, first, n, p.rs, batchW, batchH);
+                glUseProgram(program);
+                glBindVertexArray(vao);
+                glBindBuffer(GL_ARRAY_BUFFER, vbo);
+                lastMatrixValid = false;
+            }
+        }
 
         private void drawRange(Plan p, int from, int to) {
             if (from >= to) {
@@ -2201,11 +2256,31 @@ public final class AlcGpu implements AlcConstants {
             glEnable(GL_STENCIL_TEST);
             AffineTransform base = new AffineTransform();
             int curBlend = AlcConstants.BLEND_NORMAL;
+            int inkFrom = 0, inkN = 0;   // the run of ink waiting to be drawn
             for (int i = from; i < to; i++) {
                 int f = p.flags[i];
+                if (p.ink != null && p.ink.first[i] >= 0) {
+                    if (p.ink.count[i] == 0) {
+                        continue;
+                    }
+                    batchFlush();
+                    if (p.blend[i] != curBlend) {
+                        inkFlush(p, inkFrom, inkN);
+                        inkN = 0;
+                        curBlend = p.blend[i];
+                        blendFunc(curBlend);
+                    }
+                    if (inkN == 0) {
+                        inkFrom = p.ink.first[i];
+                    }
+                    inkN += p.ink.count[i];
+                    continue;
+                }
                 if ((f & F_DRAW) == 0 || (f & F_GLASS) != 0) {
                     continue;   // (glass strokes are drawn by the shading, bending what's under them)
                 }
+                inkFlush(p, inkFrom, inkN);
+                inkN = 0;
                 if (p.blend[i] != curBlend) {
                     batchFlush();
                     curBlend = p.blend[i];
@@ -2232,6 +2307,7 @@ public final class AlcGpu implements AlcConstants {
                 }
             }
             batchFlush();
+            inkFlush(p, inkFrom, inkN);
             if (curBlend != AlcConstants.BLEND_NORMAL) {
                 blendFunc(AlcConstants.BLEND_NORMAL);
             }
@@ -2372,12 +2448,12 @@ public final class AlcGpu implements AlcConstants {
         }
 
         /** Geometry for shapes[from..to): outlines that changed are rebuilt, on several cores when many did */
-        private void prepare(List<AlcShape> shapes, int from, int to, Geo[] out) {
+        private void prepare(List<AlcShape> shapes, int from, int to, Geo[] out, AlcInk[] inks) {
             final ArrayList<Geo> stale = new ArrayList<Geo>();
             final ArrayList<AlcShape> staleShape = new ArrayList<AlcShape>();
             for (int i = from; i < to; i++) {
                 AlcShape s = shapes.get(i);
-                if (s.path == null) {
+                if (inks[i] != null || !s.hasPath() || s.isHidden()) {
                     out[i] = null;
                     continue;
                 }

@@ -43,14 +43,19 @@ final class AlcClipStandIn {
     static boolean follow(AlcShape src, AlcShape s, AffineTransform at, float scale) {
         int ch = src.changes;
         AlcShape.Dots d = src.dots;
-        GeneralPath sp = src.getPath();
+        AlcInk ink = src.getInk();
+        GeneralPath sp = ink != null ? null : src.getPath();
         if (s.clipSeen == ch && (d == null) == (s.dots == null)) {
             return false;
         }
         s.clipSeen = ch;
-        GeneralPath p = sp == null ? new GeneralPath() : new GeneralPath(sp);
-        p.transform(at);
-        s.setPath(p);
+        if (ink != null) {
+            s.setInk(ink.moved(at, scale));
+        } else {
+            GeneralPath p = sp == null ? new GeneralPath() : new GeneralPath(sp);
+            p.transform(at);
+            s.setPath(p);
+        }
         if (src.getColor() != null && !src.getColor().equals(s.getColor())) {
             s.setColor(src.getColor());
         }

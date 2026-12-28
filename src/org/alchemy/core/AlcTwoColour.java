@@ -98,6 +98,10 @@ class AlcTwoColour extends JComponent {
     static Color sandboxSecond;
 
     static Color second() {
+        AlcPreviewSandbox p = AlcPreviewSandbox.current;
+        if (p != null && p.second != null) {
+            return p.second;
+        }
         Color s = sandboxSecond;
         if (s != null && AlcPreviewSandbox.current != null) {
             return s;

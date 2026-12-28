@@ -223,6 +223,16 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
     AlcModule sandboxModule;
     /** Kinseam Clips: the pen pressure a clip's brush copy is fed (sandbox canvases only) */
     float sandboxPressure = -1;
+    /** how suddenly the recorded pen was pressed (NaN: not from a recording) */
+    private float sandboxAttack = Float.NaN;
+
+    /** Kinseam living SVG: the recorded pen a private copy's brush asks about */
+    void sandboxPen(int type, float tiltX, float tiltY, float attack) {
+        penType = type;
+        penTilt.x = tiltX;
+        penTilt.y = tiltY;
+        sandboxAttack = attack;
+    }
 
     AlcCanvas() {
         this(false);
@@ -417,7 +427,10 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
         Image pic = mine != null ? mine : canvasImage;
         java.awt.image.BufferedImage sf = (mine == null && !drawUnder && layerMode() && !Alchemy.window.isTransparent()) ? strokeFrame() : null;
         if (sf != null) {
-            g2.drawImage(sf, 0, 0, null);
+            // the new engine: laid over the plain background on all cores, then put on the screen as it is
+            boolean plain = AlcInk.wanted() && liveBackground == null && !(imageDisplay && image != null);
+            java.awt.image.BufferedImage flat = plain ? flat(sf) : null;
+            g2.drawImage(flat != null ? flat : sf, 0, 0, null);
         }
         // Draw the flattened buffImage
         if (sf == null && canvasImage != null && !drawUnder) {
@@ -477,11 +490,11 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
                     //g2.setStroke(new BasicStroke(currentShape.lineWidth, BasicStroke.CAP_SQUARE, BasicStroke.JOIN_BEVEL));
                     g2.setStroke(new BasicStroke(currentShape.lineWidth, BasicStroke.CAP_ROUND, BasicStroke.JOIN_BEVEL));
                     g2.setColor(currentShape.color);
-                    g2.draw(currentShape.path);
+                    g2.draw(currentShape.path());
                 // SOLID
                 } else {
                     g2.setColor(currentShape.color);
-                    g2.fill(currentShape.path);
+                    g2.fill(currentShape.path());
                 }
             }
         }
@@ -711,7 +724,16 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
 
     /** Kinseam: how suddenly the pen was pressed since this was last asked, 0..1 (-1: no tablet has said) */
     public float takePenAttack() {
-        return penType == PEN_CURSOR ? -1 : penSense.attack();
+        if (sandbox && !Float.isNaN(sandboxAttack)) {
+            float a = sandboxAttack;
+            sandboxAttack = -1;
+            return a;
+        }
+        float a = penType == PEN_CURSOR ? -1 : penSense.attack();
+        if (!sandbox && a >= 0) {
+            AlcLiving.attack(a);
+        }
+        return a;
     }
 
     /** Kinseam: which way the pen leans, radians clockwise from straight up (NaN: a mouse, or a pen standing up) */
@@ -964,6 +986,7 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
         // after Clear that frame still has the old strokes, so it must not be shown
         AlcGpu.forgetFrame();
         AlcClips.get().cleared();
+        AlcLiving.get().cleared();
 
         this.canvasImage = null;
         frameSerial++;
@@ -1045,6 +1068,9 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
             }
             if (s.costName == null) {
                 s.costName = costName;
+            }
+            if (s.drawn == null) {
+                s.drawn = AlcLiving.latestOf(s.brush);   // made by something the brush listens to (a beat)
             }
         }
         for (AlcShape s : affectShapes) {
@@ -1819,6 +1845,7 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
             shape.setPath(reflectedPath);
             shape.setGradientPaint(makeHorizontalReflectedGradientPaint(shape.getGradientPaint()));
         }
+        AlcLiving.get().moved(horizontalReflection);
         redraw(true);
     }
     
@@ -1855,6 +1882,7 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
             shape.setPath(reflectedPath);
             shape.setGradientPaint(makeVerticalReflectedGradientPaint(shape.getGradientPaint()));
         }
+        AlcLiving.get().moved(verticalReflection);
         redraw(true);
     }
 
@@ -2345,6 +2373,45 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
             g.dispose();
         }
         return liveBlendImage;
+    }
+
+    private java.awt.image.BufferedImage flatImage;
+
+    /** The see-through stroke picture over the background colour, solid (null: not that kind of picture) */
+    private java.awt.image.BufferedImage flat(java.awt.image.BufferedImage sf) {
+        if (sf.getType() != java.awt.image.BufferedImage.TYPE_INT_ARGB_PRE || !(sf.getRaster().getDataBuffer() instanceof java.awt.image.DataBufferInt)
+                || sf.getRaster().getSampleModelTranslateX() != 0 || sf.getRaster().getSampleModelTranslateY() != 0) {
+            return null;
+        }
+        final int w = sf.getWidth(), h = sf.getHeight();
+        final int[] from = ((java.awt.image.DataBufferInt) sf.getRaster().getDataBuffer()).getData();
+        if (from.length != w * h) {
+            return null;
+        }
+        if (flatImage == null || flatImage.getWidth() != w || flatImage.getHeight() != h) {
+            flatImage = new java.awt.image.BufferedImage(w, h, java.awt.image.BufferedImage.TYPE_INT_RGB);
+        }
+        final int[] to = ((java.awt.image.DataBufferInt) flatImage.getRaster().getDataBuffer()).getData();
+        final int bg = bgColor.getRGB() & 0xffffff, rb = bg & 0xff00ff, g = bg >> 8 & 0xff, rows = 32;
+        AlcParallel.forEach((h + rows - 1) / rows, new java.util.function.IntConsumer() {
+
+            public void accept(int band) {
+                for (int i = band * rows * w, end = Math.min(h, (band + 1) * rows) * w; i < end; i++) {
+                    int p = from[i], a = 255 - (p >>> 24);
+                    if (a == 255) {
+                        to[i] = bg;
+                    } else if (a == 0) {
+                        to[i] = p & 0xffffff;
+                    } else {
+                        int x = rb * a + 0x800080, y = g * a + 0x80;
+                        x = x + (x >>> 8 & 0xff00ff) >>> 8 & 0xff00ff;
+                        y = y + (y >> 8) >> 8;
+                        to[i] = (p & 0xffffff) + x + (y << 8);
+                    }
+                }
+            }
+        });
+        return flatImage;
     }
 
     private void drawCanvasImage(Graphics2D g2, Image pic) {
@@ -3654,11 +3721,11 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
                         //g2.setStroke(new BasicStroke(currentShape.lineWidth, BasicStroke.CAP_SQUARE, BasicStroke.JOIN_BEVEL));
                         g2.setStroke(new BasicStroke(currentShape.lineWidth, BasicStroke.CAP_ROUND, BasicStroke.JOIN_BEVEL));
                         g2.setColor(currentShape.color);
-                        g2.draw(currentShape.path);
+                        g2.draw(currentShape.path());
                     // SOLID
                     } else {
                         g2.setColor(currentShape.color);
-                        g2.fill(currentShape.path);
+                        g2.fill(currentShape.path());
                     }
                 }
             }

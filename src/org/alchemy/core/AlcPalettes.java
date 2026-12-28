@@ -49,6 +49,10 @@ public final class AlcPalettes {
         if (name == null) {
             return null;
         }
+        AlcPreviewSandbox p = AlcPreviewSandbox.current;
+        if (p != null && p.palettes != null && p.palettes.containsKey(name)) {
+            return parse(p.palettes.get(name));   // a living SVG brings the palettes it was drawn with
+        }
         String data = PREFS.get(name, null);
         return data == null ? null : parse(data);
     }

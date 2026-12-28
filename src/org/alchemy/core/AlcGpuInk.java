@@ -1,0 +1,352 @@
+/*
+ *  This file is part of the Kinseam project (a fork of Alchemy, http://al.chemy.org).
+ *
+ *  Kinseam is free software: you can redistribute it and/or modify
+ *  it under the terms of the GNU General Public License as published by
+ *  the Free Software Foundation, either version 3 of the License, or
+ *  (at your option) any later version.
+ */
+package org.alchemy.core;
+
+import java.awt.Color;
+import java.awt.GradientPaint;
+import java.awt.Paint;
+import java.awt.geom.AffineTransform;
+import java.awt.geom.Point2D;
+import java.nio.FloatBuffer;
+import java.nio.IntBuffer;
+import java.util.prefs.Preferences;
+
+import org.lwjgl.opengl.GL;
+import org.lwjgl.opengl.GL43C;
+import org.lwjgl.opengl.GLCapabilities;
+import org.lwjgl.system.MemoryUtil;
+
+import static org.lwjgl.opengl.GL33C.*;
+
+/**
+ * Kinseam's new engine, the graphics card's side: draws the strokes kept as ink (AlcInk) straight from their points
+ * and marks. A run of them is one call, however many there are.
+ *
+ * A stroke that crosses itself must not get darker or brighter where it does, just as one filled outline doesn't. Each
+ * shape therefore draws at its own depth, a little nearer than the one before: later shapes always show over earlier
+ * ones, while a second triangle of the same shape, at the same depth, is turned away.
+ *
+ * It draws into the same picture as AlcGpu, in the strokes' own order, so strokes that are still outlines, effects,
+ * Spout, the screen and saving all carry on as they were. OpenGL is only touched on AlcGpu's thread.
+ */
+public final class AlcGpuInk {
+
+    private static final Preferences PREFS = Preferences.userRoot().node("org/alchemy/gpu");
+    private static volatile boolean wanted = startWanted();
+    /** why the card can't run it (null: it can, or hasn't been asked) */
+    static volatile String failure;
+    /** strokes' shapes the last frame drew from ink, and from outlines (Performance) */
+    static volatile int inks, outlines;
+
+    private static boolean startWanted() {
+        String o = System.getProperty("kinseam.newEngine");
+        return o != null ? "true".equalsIgnoreCase(o) : PREFS.getBoolean("newEngine", false);
+    }
+
+    /** The switch in Performance (off until switched on) */
+    public static boolean isWanted() {
+        return wanted;
+    }
+
+    public static void setWanted(boolean on) {
+        wanted = on;
+        PREFS.putBoolean("newEngine", on);
+    }
+
+    /** Switched on, and drawing on the graphics card */
+    static boolean on() {
+        return wanted && failure == null && AlcGpu.isHoped();
+    }
+
+    //////////////////////////////////////////////////////////////
+    // PLANNING A FRAME (Swing thread)
+    //////////////////////////////////////////////////////////////
+    /** fours of floats that describe one drawn shape */
+    private static final int RECORD = 9;
+
+    /** What one frame draws from ink: every number the card needs, copied, so brushes can move on */
+    static final class Frame {
+
+        FloatBuffer data = MemoryUtil.memAllocFloat(1 << 16);
+        /** per drawn shape: corners, 1, 0, its record's number (as the card's indirect draws read them) */
+        IntBuffer cmds = MemoryUtil.memAllocInt(1 << 10);
+        /** shape i of the frame: its first drawn shape and how many (mirror copies); -1: not ink */
+        int[] first = new int[0], count = new int[0];
+        int records, recordsAt;
+        private float[] rec = new float[RECORD * 4 * 64];
+        long number;
+    }
+
+    private static long frames;
+    private final Frame[] pool = {new Frame(), new Frame()};
+    private int slot;
+
+    /** Start planning a frame of n shapes */
+    Frame begin(int n) {
+        slot ^= 1;
+        Frame f = pool[slot];
+        f.data.clear();
+        f.cmds.clear();
+        f.records = 0;
+        f.number = ++frames;
+        if (f.first.length < n) {
+            f.first = new int[n + 256];
+            f.count = new int[n + 256];
+        }
+        java.util.Arrays.fill(f.first, 0, n, -1);
+        return f;
+    }
+
+    /** This shape can be drawn from its ink just as its outline would be */
+    static AlcInk inkOf(AlcShape s) {
+        AlcInk k = s.getInk();
+        if (k == null || s.style != AlcConstants.STYLE_FILL || s.isShaded() || !on()) {
+            return null;
+        }
+        Paint p = s.getPaint();
+        return p instanceof Color || p instanceof GradientPaint ? k : null;
+    }
+
+    private static final int MOST = 1 << 20;
+
+    /** Put shape i in the frame */
+    void add(Frame f, int i, AlcShape s, AlcInk k) {
+        f.first[i] = f.records;
+        f.count[i] = 0;
+        int corners = k.corners();
+        if (corners == 0) {
+            return;
+        }
+        int room = k.room(f.number);
+        if (f.data.remaining() < room) {
+            f.data = MemoryUtil.memRealloc(f.data, Math.max(f.data.capacity() * 2, f.data.position() + room + 4096));
+        }
+        int at = k.put(f.data, f.number);
+        AffineTransform[] mirror = s.mirror;
+        int copies = 1 + (mirror == null ? 0 : mirror.length);
+        for (int c = 0; c < copies && f.records < MOST; c++) {
+            record(f, s, k, at, c == 0 ? null : mirror[c - 1]);
+            if (f.cmds.remaining() < 4) {
+                f.cmds = MemoryUtil.memRealloc(f.cmds, f.cmds.capacity() * 2);
+            }
+            f.cmds.put(corners).put(1).put(0).put(f.records);
+            f.records++;
+            f.count[i]++;
+        }
+    }
+
+    private static void record(Frame f, AlcShape s, AlcInk k, int at, AffineTransform mirror) {
+        int o = f.records * RECORD * 4;
+        if (o + RECORD * 4 > f.rec.length) {
+            f.rec = java.util.Arrays.copyOf(f.rec, f.rec.length * 2);
+        }
+        float[] r = f.rec;
+        r[o] = k.line != null ? 0 : 1;
+        r[o + 1] = at;
+        r[o + 2] = k.line != null ? k.line.n : k.mesh.corners;
+        r[o + 3] = k.line != null ? k.side : k.mesh.at;
+        Paint p = s.getPaint();
+        r[o + 4] = 1f - 2f * (f.records + 1) / (MOST + 2f);   // its depth: nearer than the shapes before it
+        if (p instanceof GradientPaint) {
+            GradientPaint g = (GradientPaint) p;
+            r[o + 5] = g.isCyclic() ? 2 : 1;
+            Point2D a = g.getPoint1(), b = g.getPoint2();
+            float dx = (float) (b.getX() - a.getX()), dy = (float) (b.getY() - a.getY()), d = Math.max(dx * dx + dy * dy, 1e-9f);
+            r[o + 6] = (float) a.getX();
+            r[o + 7] = (float) a.getY();
+            r[o + 8] = dx / d;
+            r[o + 9] = dy / d;
+            colour(r, o + 12, g.getColor1());
+            colour(r, o + 16, g.getColor2());
+        } else {
+            r[o + 5] = 0;
+            r[o + 6] = r[o + 7] = r[o + 8] = r[o + 9] = 0;
+            colour(r, o + 12, (Color) p);
+            colour(r, o + 16, (Color) p);
+        }
+        r[o + 10] = r[o + 11] = 0;
+        matrix(r, o + 20, s.getCarry());
+        matrix(r, o + 28, mirror);
+    }
+
+    private static void colour(float[] r, int o, Color c) {
+        r[o] = c.getRed() / 255f;
+        r[o + 1] = c.getGreen() / 255f;
+        r[o + 2] = c.getBlue() / 255f;
+        r[o + 3] = c.getAlpha() / 255f;
+    }
+
+    private static void matrix(float[] r, int o, AffineTransform t) {
+        r[o] = t == null ? 1 : (float) t.getScaleX();
+        r[o + 1] = t == null ? 0 : (float) t.getShearY();
+        r[o + 2] = t == null ? 0 : (float) t.getShearX();
+        r[o + 3] = t == null ? 1 : (float) t.getScaleY();
+        r[o + 4] = t == null ? 0 : (float) t.getTranslateX();
+        r[o + 5] = t == null ? 0 : (float) t.getTranslateY();
+        r[o + 6] = r[o + 7] = 0;
+    }
+
+    /** The frame is planned */
+    void end(Frame f) {
+        int n = f.records * RECORD * 4;
+        if (f.data.remaining() < n) {
+            f.data = MemoryUtil.memRealloc(f.data, Math.max(f.data.capacity() * 2, f.data.position() + n));
+        }
+        f.recordsAt = f.data.position() / 4;
+        f.data.put(f.rec, 0, n).flip();
+        f.cmds.flip();
+    }
+
+    //////////////////////////////////////////////////////////////
+    // DRAWING (AlcGpu's thread)
+    //////////////////////////////////////////////////////////////
+    private static final String VS = "#version 330 core\n"
+            + "layout(location = 0) in int aRec;\n"
+            + "uniform samplerBuffer uData; uniform int uRecords, uOne; uniform float uScale; uniform vec2 uSize;\n"
+            + "flat out vec4 vC1, vC2; flat out int vMode; noperspective out float vT;\n"
+            + "int F, N; float side;\n"
+            + "vec4 pt(int i) { return texelFetch(uData, F + clamp(i, 0, N - 1)); }\n"
+            // the same way to the side as AlcLab.ribbon: across the points either side, straight down where they meet
+            + "vec2 across(vec2 d) { float l = length(d); return l > 0.0 ? vec2(-d.y, d.x) / l : vec2(0.0, 1.0); }\n"
+            + "vec2 mid(int i) { i = clamp(i, 0, N - 1); vec2 p = pt(i).xy; return side == 0.0 ? p : p + across(pt(i + 1).xy - pt(i - 1).xy) * side; }\n"
+            + "void main() {\n"
+            + "  int R = uRecords + (aRec + uOne) * " + RECORD + ";\n"
+            + "  vec4 a = texelFetch(uData, R), b = texelFetch(uData, R + 1), g = texelFetch(uData, R + 2);\n"
+            + "  F = int(a.y); vec2 p;\n"
+            + "  if (a.x == 0.0) {\n"
+            + "    N = int(a.z); side = a.w;\n"
+            + "    int c = gl_VertexID % 6, i = gl_VertexID / 6 + (c == 2 || c >= 4 ? 1 : 0);\n"
+            + "    float s = c == 0 || c == 2 || c == 4 ? 1.0 : -1.0;\n"   // 0+ 0- 1+   0- 1+ 1-
+            + "    p = mid(i) + across(mid(i + 1) - mid(i - 1)) * pt(i).z * s;\n"
+            + "  } else {\n"
+            + "    int n = int(a.z), m = gl_VertexID / n;\n"
+            + "    vec3 u = texelFetch(uData, int(a.w) + gl_VertexID % n).xyz;\n"
+            + "    vec4 q = texelFetch(uData, F + m * 2), e = texelFetch(uData, F + m * 2 + 1);\n"
+            + "    p = q.xy + q.zw * (u.x + e.z * u.z) + e.xy * u.y;\n"
+            + "  }\n"
+            + "  vec4 m = texelFetch(uData, R + 5); vec2 t = texelFetch(uData, R + 6).xy;\n"
+            + "  p = mat2(m.xy, m.zw) * p + t;\n"
+            + "  vT = dot(p - b.zw, g.xy); vMode = int(b.y);\n"
+            + "  vC1 = texelFetch(uData, R + 3); vC2 = texelFetch(uData, R + 4);\n"
+            + "  m = texelFetch(uData, R + 7); t = texelFetch(uData, R + 8).xy;\n"
+            + "  p = (mat2(m.xy, m.zw) * p + t) * uScale;\n"
+            + "  gl_Position = vec4(p / uSize * 2.0 - 1.0, b.x, 1.0);\n"
+            + "}\n";
+    private static final String FS = "#version 330 core\n"
+            + "flat in vec4 vC1, vC2; flat in int vMode; noperspective in float vT; out vec4 o;\n"
+            + "void main() {\n"
+            + "  vec4 c = vC1;\n"
+            + "  if (vMode > 0) {\n"
+            + "    float t = vT;\n"
+            + "    if (vMode == 2) { t = mod(t, 2.0); if (t > 1.0) t = 2.0 - t; } else { t = clamp(t, 0.0, 1.0); }\n"
+            + "    c = mix(vC1, vC2, t);\n"
+            + "  }\n"
+            + "  o = vec4(c.rgb * c.a, c.a);\n"
+            + "}\n";
+
+    private int prog, uRecords, uOne, uScale, uSize;
+    private int vao, ids, idRoom, buf, tex, cmdBuf;
+    private boolean together;
+    private int mostTexels;
+
+    private void setUp() {
+        GLCapabilities c = GL.getCapabilities();
+        together = (c.OpenGL43 || c.GL_ARB_multi_draw_indirect && c.GL_ARB_base_instance) && !Boolean.getBoolean("kinseam.oneByOne");
+        mostTexels = glGetInteger(GL_MAX_TEXTURE_BUFFER_SIZE);
+        prog = AlcGpu.program(VS, FS);
+        uRecords = glGetUniformLocation(prog, "uRecords");
+        uOne = glGetUniformLocation(prog, "uOne");
+        uScale = glGetUniformLocation(prog, "uScale");
+        uSize = glGetUniformLocation(prog, "uSize");
+        glUseProgram(prog);
+        glUniform1i(glGetUniformLocation(prog, "uData"), 0);
+        vao = glGenVertexArrays();
+        ids = glGenBuffers();
+        buf = glGenBuffers();
+        tex = glGenTextures();
+        cmdBuf = glGenBuffers();
+    }
+
+    /** Hand the frame's numbers to the card. False: it can't (from the next frame on, brushes' outlines are drawn) */
+    boolean upload(Frame f) {
+        if (f.records == 0) {
+            return true;
+        }
+        try {
+            if (prog == 0) {
+                setUp();
+            }
+            if (f.data.limit() / 4 > mostTexels) {
+                throw new IllegalStateException("too much for this graphics card");
+            }
+        } catch (IllegalStateException e) {
+            failure = e.getMessage();
+            System.err.println("Kinseam new engine: drawing from outlines - " + failure);
+            return false;
+        }
+        glBindBuffer(GL_TEXTURE_BUFFER, buf);
+        glBufferData(GL_TEXTURE_BUFFER, f.data, GL_STREAM_DRAW);
+        glBindTexture(GL_TEXTURE_BUFFER, tex);
+        glTexBuffer(GL_TEXTURE_BUFFER, GL_RGBA32F, buf);
+        glBindBuffer(GL_TEXTURE_BUFFER, 0);
+        if (together) {
+            glBindBuffer(GL43C.GL_DRAW_INDIRECT_BUFFER, cmdBuf);
+            glBufferData(GL43C.GL_DRAW_INDIRECT_BUFFER, f.cmds, GL_STREAM_DRAW);
+            glBindBuffer(GL43C.GL_DRAW_INDIRECT_BUFFER, 0);
+            if (idRoom < f.records) {
+                // the numbers 0, 1, 2...: each draw reads its own through its base instance
+                idRoom = Math.max(1024, f.records * 2);
+                IntBuffer b = MemoryUtil.memAllocInt(idRoom);
+                for (int i = 0; i < idRoom; i++) {
+                    b.put(i);
+                }
+                b.flip();
+                glBindVertexArray(vao);
+                glBindBuffer(GL_ARRAY_BUFFER, ids);
+                glBufferData(GL_ARRAY_BUFFER, b, GL_STATIC_DRAW);
+                glEnableVertexAttribArray(0);
+                glVertexAttribIPointer(0, 1, GL_INT, 4, 0L);
+                glVertexAttribDivisor(0, 1);
+                MemoryUtil.memFree(b);
+            }
+        }
+        return true;
+    }
+
+    /** Draw n of the frame's drawn shapes, from first on (the caller's blend mode and target are set) */
+    void draw(Frame f, int first, int n, float scale, int w, int h) {
+        if (n <= 0) {
+            return;
+        }
+        glUseProgram(prog);
+        glBindVertexArray(vao);
+        glActiveTexture(GL_TEXTURE0);
+        glBindTexture(GL_TEXTURE_BUFFER, tex);
+        glUniform1i(uRecords, f.recordsAt);
+        glUniform1f(uScale, scale);
+        glUniform2f(uSize, w, h);
+        glDisable(GL_STENCIL_TEST);
+        glEnable(GL_DEPTH_TEST);
+        glDepthMask(true);
+        glDepthFunc(GL_LESS);
+        if (together) {
+            glUniform1i(uOne, 0);
+            glBindBuffer(GL43C.GL_DRAW_INDIRECT_BUFFER, cmdBuf);
+            GL43C.glMultiDrawArraysIndirect(GL_TRIANGLES, first * 16L, n, 16);
+            glBindBuffer(GL43C.GL_DRAW_INDIRECT_BUFFER, 0);
+        } else {
+            for (int i = first; i < first + n; i++) {
+                glUniform1i(uOne, i);
+                glDrawArrays(GL_TRIANGLES, 0, f.cmds.get(i * 4));
+            }
+        }
+        glDisable(GL_DEPTH_TEST);
+        glEnable(GL_STENCIL_TEST);
+    }
+}

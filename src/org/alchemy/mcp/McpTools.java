@@ -192,11 +192,14 @@ public final class McpTools {
                 + "\"cancel\":{\"type\":\"boolean\"}}");
         tool("canvas_file", "Save, open or export", false, false,
                 "save: write the canvas's strokes to a .kcanvas file. open: add a .kcanvas file's strokes to the canvas. "
-                + "export_image: save a PNG of the output (or canvas). export_vector: save the strokes as SVG (or PDF with format pdf). "
+                + "export_image: save a PNG of the output (or canvas). export_vector: save the strokes as SVG (or PDF with format pdf); an SVG also keeps how it was drawn, never the audio. "
+                + "open_living: draw such an SVG again on the canvas, reacting to the music playing now (way redraw: stroke by stroke; "
+                + "finished: all at once). living: the drawings playing now. "
                 + "Paths without a folder go in Kinseam's Canvases folder. "
                 + "list: the saved canvases.",
-                "{\"action\":{\"type\":\"string\",\"enum\":[\"save\",\"open\",\"export_image\",\"export_vector\",\"list\"]},"
+                "{\"action\":{\"type\":\"string\",\"enum\":[\"save\",\"open\",\"export_image\",\"export_vector\",\"open_living\",\"living\",\"list\"]},"
                 + "\"path\":{\"type\":\"string\"},\"view\":{\"type\":\"string\",\"enum\":[\"output\",\"canvas\"]},"
+                + "\"way\":{\"type\":\"string\",\"enum\":[\"redraw\",\"finished\"]},"
                 + "\"format\":{\"type\":\"string\",\"enum\":[\"svg\",\"pdf\"]}}", "action");
         tool("brush_presets", "Brush presets", false, false,
                 "A brush's saved presets: list, load, save (the brush's current settings), rename (name -> to) or delete. Defaults to the current brush.",
@@ -384,8 +387,10 @@ public final class McpTools {
                 + "longest_stroke (1-8, default 2) is how many times its built-in length a Brush Lab stroke may run before it stops drawing. "
                 + "canvas_fluid and walls report the canvas fluid and the wall map (Flow, Walls: Shapes): built only when the shapes change. "
                 + "shading: the graphics card's time for Metal, Glass and Travel strokes. "
-                + "render_scale (0.4-1) sets the live frames' resolution until Auto resolution changes it again.",
-                "{\"mode\":{\"type\":\"string\",\"enum\":[\"Laptop\",\"Standard\",\"Beast\"]},"
+                + "render_scale (0.4-1) sets the live frames' resolution until Auto resolution changes it again. "
+                + "new_engine switches the new drawing engine on or off (it needs Draw with: Graphics card); with it on, strokes_drawn, "
+                + "strokes_covered (hidden under solid ones, so left out) and strokes_that_fit at the frame rate cap are reported.",
+                "{\"new_engine\":{\"type\":\"boolean\"},\"mode\":{\"type\":\"string\",\"enum\":[\"Laptop\",\"Standard\",\"Beast\"]},"
                 + "\"longest_stroke\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":8},"
                 + "\"render_scale\":{\"type\":\"number\",\"minimum\":0.4,\"maximum\":1}}");
         tool("show_list", "Show List", false, false,

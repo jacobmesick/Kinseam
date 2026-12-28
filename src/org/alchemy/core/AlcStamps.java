@@ -101,6 +101,13 @@ public final class AlcStamps {
         return l;
     }
 
+    /** Kinseam living SVG: a drawing brings a shape file this computer doesn't have */
+    static synchronized void lend(String file, List<GeneralPath> shapes) {
+        if (!shapes.isEmpty() && !new File("shapes", file.replace('/', File.separatorChar)).exists()) {
+            ONE.put(file, new Object[]{0L, Collections.unmodifiableList(shapes)});   // (a missing file's time is 0)
+        }
+    }
+
     /** All stamps (cached; re-read when the folder changes). */
     public static synchronized List<GeneralPath> get() {
         File dir = new File("shapes");

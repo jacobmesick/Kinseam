@@ -19,11 +19,28 @@ public final class AlcTime {
 
     private static volatile long virtualMs = -1;
 
+    /** Kinseam living SVG: a recorded pen event is being given to a brush copy, and this thread sees its time */
+    private static volatile Thread pretending;
+    private static long pretendMs;
+
+    /** This thread's time is ms until pretend(-1); every other thread keeps its own */
+    static void pretend(long ms) {
+        pretending = null;
+        pretendMs = ms;
+        if (ms >= 0) {
+            pretending = Thread.currentThread();
+        }
+    }
+
     private AlcTime() {
     }
 
     /** Now, in ms (the computer's clock, or the render's clock while rendering) */
     public static long ms() {
+        Thread p = pretending;
+        if (p != null && p == Thread.currentThread()) {
+            return pretendMs;
+        }
         long v = virtualMs;
         return v >= 0 ? v : System.currentTimeMillis();
     }

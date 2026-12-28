@@ -221,7 +221,7 @@ final class AlcClip {
     }
 
     /** Text keeps one value per line: \, |, = and line breaks are escaped */
-    private static String esc(String s) {
+    static String esc(String s) {
         StringBuilder b = new StringBuilder();
         for (int i = 0; i < s.length(); i++) {
             char ch = s.charAt(i);
@@ -248,7 +248,7 @@ final class AlcClip {
         return b.toString();
     }
 
-    private static String unesc(String s) {
+    static String unesc(String s) {
         StringBuilder b = new StringBuilder();
         for (int i = 0; i < s.length(); i++) {
             char ch = s.charAt(i);
