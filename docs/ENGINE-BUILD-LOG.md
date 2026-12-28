@@ -219,3 +219,24 @@ Jacob said yes on December 28 (04:15Z) to .56 going in the update folder once bu
    features tests, StrokeRoomCheck, LivingSvgCheck, UpdateFeedCheck and UpdateMenuCheck pass. The full checks and live tests were
    run on the same code just before the estimate changed. The install step itself was not run.
 3. The two files and `notes.txt` were put in the update folder of the installed Kinseam (.55) on December 27, local time.
+
+## Puppets
+
+Jacob asked for this on December 28, after a live show: SVG parts that brushes are drawn on, strokes that stay with their part, parts and
+their parent-child links moved by the music, all of it as nodes like the Brush Lab. A web prototype came first; Jacob then said to build it.
+Branch `claude/puppets`, on top of .56. Not merged, released or installed.
+
+1. **The puppet:** `AlcPuppet` (parts, joints, signals, wires, as text), `AlcPuppetRig` (where each part is, once a frame),
+   `AlcPuppetMaker` (from an SVG, from the pen, the ready-made ones, Surprise wiring).
+2. **Strokes on parts.** `AlcLivingDrawing.Stroke.part` says which part a stroke is on. Its points are kept at rest: `AlcPuppets.toPart`
+   takes the pen back through the part's place, and the stroke is drawn with Motion's carry (`AlcShape.carryOn`). So brushes and
+   their reactions don't know about the puppet, and the new engine moves a stroke with one matrix. Motion leaves these strokes alone.
+3. **Views.** The outlines and the one-layer view (`AlcPuppetView`) are only drawn on the artist's screen. Spout gets the strokes, and the parts switched on.
+4. **MIDI and Modulate.** Every setting has a hidden slider under `Puppet/<node>: <setting>`; the window's own controls stand in for them.
+   Renaming a node moves its mappings. `AlcMidiPickup`: a knob takes over only at the value (puppet sliders only).
+5. **Files.** `AlcPuppetFiles` (puppet SVGs), a `puppet=` line and `part=` lines in the living SVG, version 7 of `.kcanvas`, written only
+   when there is a puppet: other canvases still open in an older Kinseam.
+6. **Songs, Clips and the MCP pen** draw on whichever part is under the pen when they play, not on the one-layer view.
+7. **Tests:** `PuppetCheck` and `tools/tests/puppet.sh` (processor, then graphics card with the new engine). All 47 brushes were
+   tried with strokes on two moving parts.
+8. **Not tested:** tablet, real Resolume, real music, a real MIDI controller, Windows, frame rates on a real graphics card.

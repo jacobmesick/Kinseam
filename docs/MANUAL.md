@@ -1292,6 +1292,52 @@ which is shown as a gold tick.
 - **Echo Brushes** (**Brushes > Echo Brushes...**): one gesture draws with your brush plus up to
   two more, live or a beat-synced delay behind (1/16 to 1/2 beat), shifted by an offset.
 
+### Puppets: strokes that live on moving parts
+
+**Show > Puppets...** opens the puppet window. A puppet is made of **parts**: SVG shapes that carry whatever you
+paint on them. Your strokes stay on their part and move with it, and still react to the music themselves. The audience
+sees only your strokes, unless you switch a part on.
+
+**Make one.** **Puppet...** has three to start from (Moth, Dancer, Eel), the ones you saved, and the last one you worked on.
+**Import SVG...** brings in your own drawing: each named group or shape as a part (big pieces carry the small ones), or the
+whole file as one. You can also drop SVG files on the window. **Draw a part** draws one on the canvas: a loop is a shape, an
+open line is a limb. Start on another part to hang it there.
+
+**The pen** does one of four things:
+
+- **Brush**: paint. The stroke goes on the part under the pen; beside the puppet it is an ordinary stroke.
+- **Puppeteer**: drag a part by hand. What hangs on it swings along.
+- **Draw a part**: see above.
+- **Pivot**: tap a part, then the spot it should turn round. Or drag its round mark.
+
+**Paint on** picks one layer. You see it alone, large and still, while the audience keeps seeing the whole moving picture;
+the small picture in the corner shows what they see. **Background** is everything that is on no part.
+
+**Hide layers** takes the outlines out of your own view, so only strokes are left. **Hold still** stops the puppet
+while the pen is down. **Movement** turns all of its movement up or down. **Surprise wiring** gives the same parts another dance.
+
+**The nodes.** Every part, joint and signal is a node, as in the Brush Lab. Pull a wire from the round socket on the right of a
+node to a socket on the left of another.
+
+| Node | What it does |
+|---|---|
+| Signal | What the music is doing (kick, bass, a wave of one bar, ...) |
+| Curve, Fall, Delay, Math, Number | Change a signal on its way |
+| Part | Turn, Across, Up, Grow, Stroke size, Strokes show. **Audience sees it**: its picture goes out too. **Strokes stay on it**: off, they go to the part it hangs on |
+| Joint | How parts hang on their parent. **Follow**: how much of its turn they take over. **Reach**: pushes them out or pulls them in. **Swing**: how loosely they hang. Plug music in and the relationship itself moves |
+
+A setting with a wire is its slider times the signal; the thin bright bar is where it is now. Pull a wire from one part onto another
+to hang that part there. Double-click an empty spot to add a node, a name to change it, a slider to set it back.
+Click a wire or node and press Delete to take it out. The wheel zooms; drag an empty spot to move about.
+
+**MIDI.** Right-click any slider, switch or **Paint on** button in the nodes, or any control in the bar, and choose
+**Learn MIDI**. A knob takes a puppet setting over only when it reaches the value the setting has, so nothing jumps when you
+first touch it. A pad for **Paint on** goes to that layer, and back to the whole puppet when pressed again. **Modulate** is in the same menu.
+
+**Keeping it.** **Save as...** writes an SVG into the Puppets folder that any drawing app opens. A saved canvas and a living SVG keep the
+puppet and which part every stroke is on. The puppet you worked on last is kept by itself (**Last puppet**).
+Everything can be undone. Taking the puppet away leaves its strokes where they were drawn.
+
 ## 8. Sending the picture out
 
 - **Windows - Spout:** click **Spout** in the toolbar. In Resolume, TouchDesigner or OBS (with
