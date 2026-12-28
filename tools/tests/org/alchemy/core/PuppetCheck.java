@@ -214,6 +214,43 @@ public class PuppetCheck {
         ok(o != null && o.mask().near(500, 300, 0) && near(o.px, 500, 3), "a loop is a shape");
         ok(i != null && w.parent(i) == o && near(i.px, 550, 1) && i.mask().near(700, 305, 0), "a line is a limb, hung on by its end");
         ok(AlcPuppetMaker.drawn(w, loop.subList(0, 2), null, Color.BLUE, 20) == null, "a dot is nothing");
+
+        // a MIDI knob takes a setting over where it stands, and a pad works the switches
+        AlcPuppets u = AlcPuppets.get();
+        u.replace("test", AlcPuppetMaker.sample("Moth", 1024, 640));
+        AlcPuppet.Node wing = u.puppet().named("Left upper wing");
+        AlcPuppet.Setting grow = wing.t.setting("grow");
+        AlcMidiMap map = AlcMidiMap.get();
+        int knob = AlcMidi.CC + 21;
+        map.bind(AlcPuppets.keyOf(wing, grow), knob);
+        map.bind(AlcPuppets.key("Paint on: Left upper wing"), 40);
+        map.bind(AlcPuppets.key("Hide layers"), 41);
+        map.bind(AlcPuppets.key("Left upper wing: Audience sees"), 42);
+        map.handle(knob, 127, 0, "test");
+        map.handle(knob, 120, 0, "test");
+        ok(u.puppet().named("Left upper wing").get("grow") == 0, "a knob far from the setting doesn't make it jump");
+        for (int k = 115; k > 20; k -= 9) {
+            map.handle(knob, k, 0, "test");
+        }
+        int had = u.puppet().named("Left upper wing").get("grow");
+        ok(had < 0, "once it has passed it, it has it (" + had + ")");
+        map.handle(40, 100, 0, "test");
+        map.handle(41, 100, 0, "test");
+        map.handle(42, 100, 0, "test");
+        ok("Left upper wing".equals(u.onlyName()) && u.isHidden() && u.puppet().named("Left upper wing").seen, "pads: paint on a layer, hide the layers, show one to the audience");
+        map.handle(40, 0, 0, "test");
+        map.handle(40, 100, 0, "test");
+        ok(u.only() == AlcPuppets.WHOLE, "the same pad again: the whole puppet");
+        u.edit("Rename", null, new Runnable() {
+
+            public void run() {
+                AlcPuppets.get().puppet().named("Left upper wing").name = "Big wing";
+            }
+        });
+        ok(map.allBindings().containsKey(AlcPuppets.key("Big wing: Grow")) && !map.allBindings().containsKey(AlcPuppets.key("Left upper wing: Grow")), "a new name keeps its knobs");
+        u.replace("test", new AlcPuppet());
+        u.replace("test", AlcPuppetMaker.sample("Eel", 1024, 640));
+        ok(u.active() && map.allBindings().containsKey(AlcPuppets.key("Big wing: Grow")), "another puppet leaves them in peace");
         System.exit(fails == 0 ? 0 : 1);
     }
 }

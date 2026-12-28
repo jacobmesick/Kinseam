@@ -372,7 +372,7 @@ final class AlcPuppets {
         }
         float dt = last == 0 ? 0.016f : Math.max(0.001f, Math.min(0.1f, (now - last) / 1000f));
         last = now;
-        boolean still = holdStill && Alchemy.canvas.isPenDownNow() && open && !openLayer || gesture != null && (mode == DRAW || mode == PIVOT) && !layerView();
+        boolean still = holdStill && Alchemy.canvas != null && Alchemy.canvas.isPenDownNow() && open && !openLayer || gesture != null && (mode == DRAW || mode == PIVOT) && !layerView();
         if (!still) {
             AlcAudio.get().use();
             AlcModulation.get().countBars();
@@ -385,6 +385,9 @@ final class AlcPuppets {
     void carry() {
         frameNo++;
         AlcCanvas c = Alchemy.canvas;
+        if (c == null) {
+            return;
+        }
         boolean any = false;
         for (List<AlcShape> l : Arrays.asList(c.shapes, c.createShapes, c.affectShapes)) {
             for (int i = 0; i < l.size(); i++) {
@@ -756,7 +759,7 @@ final class AlcPuppets {
     /** a slider's {node id, setting} */
     private final Map<String, Object[]> drives = new HashMap<String, Object[]>();
     /** what the node of this id was called, to keep its mappings when it gets another name */
-    private final Map<Integer, String> called = new HashMap<Integer, String>();
+    private final Map<String, String> called = new HashMap<String, String>();
     private boolean syncing;
 
     static String key(String control) {
@@ -779,7 +782,8 @@ final class AlcPuppets {
         try {
             Map<String, Boolean> want = new HashMap<String, Boolean>();
             for (AlcPuppet.Node n : p.nodes) {
-                String was = called.put(Integer.valueOf(n.id), n.title());
+                // (a joint is known by its number in this puppet: another puppet has the same numbers)
+                String was = called.put(n.isPart() ? n.uid : n.id + " " + (active() ? p.parts().get(0).uid : ""), n.title());
                 if (was != null && !was.equals(n.title()) && p.named(was) == null) {
                     renamed(was, n.title());
                 }
