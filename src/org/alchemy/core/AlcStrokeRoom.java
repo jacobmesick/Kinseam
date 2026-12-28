@@ -53,7 +53,9 @@ public final class AlcStrokeRoom {
     /** more than this is as good as endless */
     static final int MOST = 5000;
     /** the part of a frame's time that may be used: the rest is for what comes now and then */
-    static final float FULL = 0.85f;
+    static final float FULL = 0.82f;
+    /** each stroke costs a little more the more there are (timed on four brushes): n times as many take n to the power of this */
+    private static final double GROWS = 1.1;
     /** covering is worked out from this part of the room on */
     private static final float COVER_FROM = 0.6f;
     private static final int CHECK_MS = 500, FADE_MS = 1500, GO_AT_ONCE = 6;
@@ -171,7 +173,7 @@ public final class AlcStrokeRoom {
             return MOST;
         }
         float free = Math.max(0, frameMs * FULL - otherMs);
-        float swing = strokeMs < 0.01f ? MOST : n * free / strokeMs;
+        float swing = strokeMs < 0.01f ? MOST : n * (float) Math.pow(free / strokeMs, 1 / GROWS);
         float card = cardMs < 0.01f ? MOST : n * frameMs * FULL / cardMs;
         float all = Math.min(swing, card);
         if (waiting > n * 0.05f) {

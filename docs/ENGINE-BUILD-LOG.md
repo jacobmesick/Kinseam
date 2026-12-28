@@ -203,5 +203,19 @@ Jacob asked for this on December 28 (03:08Z: "once that is done then move on to 
    `room.py` and `features.py` pass. Live tests, engine off against on: the same result, apart from brushlab and shapetex,
    which fail by chance with the engine off as well (repeated three times). `living` step "drawn again: stroke by stroke"
    waits only 6 s and sometimes fails, on .55 too.
-8. **Known:** for Pulse Lines the Performance window says about 1,600 fit; measured, 60 FPS ends between 1,000 and 1,400.
+8. **The estimate** ("about how many fit") was too hopeful with few strokes drawn. Timed on Pulse Lines, Neon Lines, Spark Burst
+   and Chrome Ribbon, each stroke costs a little more the more there are, so `AlcStrokeRoom.fits` now counts that
+   (`GROWS`) and keeps 18% of a frame free instead of 15%. Pulse Lines: 60 FPS ended anywhere from 1,200 to 1,900 strokes
+   from run to run; the window now says 1,280 at 300 strokes and about 1,600 at 1,700.
 9. **Not tested:** tablet, real Resolume, real music, Mac.
+
+## Put together as 2026.12.21.56
+
+Jacob said yes on December 28 (04:15Z) to .56 going in the update folder once built and checked. Nothing was pushed, merged or released.
+
+1. Built with `KINSEAM_VERSION=2026.12.21.56 bash kinseam-dev/build.sh all`. The update zip is .55's with `Kinseam.jar` and the
+   brushLab module replaced. It is in `C:\Users\jacob\Kinseam-release` with its `.sha256`; the text is `docs/RELEASE-NOTES-2026.12.21.56.md`.
+2. Tested from the unzipped package in a clean folder (`kinseam-dev/release-56/all.sh`): engine off at first start, the old-strokes and
+   features tests, StrokeRoomCheck, LivingSvgCheck, UpdateFeedCheck and UpdateMenuCheck pass. The full checks and live tests were
+   run on the same code just before the estimate changed. The install step itself was not run.
+3. The two files and `notes.txt` were put in the update folder of the installed Kinseam (.55) on December 27, local time.
