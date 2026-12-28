@@ -239,4 +239,7 @@ Branch `claude/puppets`, on top of .56. Not merged, released or installed.
 6. **Songs, Clips and the MCP pen** draw on whichever part is under the pen when they play, not on the one-layer view.
 7. **Tests:** `PuppetCheck` and `tools/tests/puppet.sh` (processor, then graphics card with the new engine). All 47 brushes were
    tried with strokes on two moving parts.
-8. **Not tested:** tablet, real Resolume, real music, a real MIDI controller, Windows, frame rates on a real graphics card.
+8. **The rest of the suite** was run on Linux from a clean run folder (`ndi` and `installer_close` were not). `selftest` (needs NDI_LIB), `puck` and
+   `penlift` fail the same way on untouched .56 there; everything else passes. A run folder whose kept canvas has a puppet
+   makes other tests fail (areafill, shapetex, outline): start from a clean one.
+9. **Not tested:** tablet, real Resolume, real music, a real MIDI controller, Windows, frame rates on a real graphics card.
