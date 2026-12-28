@@ -1,0 +1,764 @@
+/*
+ *  This file is part of the Alchemy project - http://al.chemy.org
+ *
+ *  Alchemy is free software: you can redistribute it and/or modify
+ *  it under the terms of the GNU General Public License as published by
+ *  the Free Software Foundation, either version 3 of the License, or
+ *  (at your option) any later version.
+ */
+package org.alchemy.core;
+
+import java.awt.BasicStroke;
+import java.awt.Color;
+import java.awt.Graphics2D;
+import java.awt.geom.AffineTransform;
+import java.awt.geom.GeneralPath;
+import java.awt.geom.Point2D;
+import java.awt.geom.Rectangle2D;
+import java.awt.image.BufferedImage;
+import java.awt.image.DataBufferByte;
+import java.io.BufferedReader;
+import java.io.IOException;
+import java.io.StringReader;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * Kinseam puppets: SVG parts that strokes are drawn on and travel with. A puppet is a set of nodes and wires, as in
+ * the Brush Lab: signals (the music, tempo waves) run through nodes that change them into the settings of Parts and
+ * Joints. A Joint hangs one or more parts on their parent, and is a node of its own, so the music can play the
+ * relationship too. This is the puppet as it is made: AlcPuppetRig moves it, AlcPuppets puts it on the canvas.
+ */
+final class AlcPuppet {
+
+    static final int VERSION = 1, MAX_NODES = 400;
+    /** what runs along a wire */
+    static final String SIGNAL = "signal", PART = "part", JOINT = "joint";
+
+    /** One slider of a node */
+    static final class Setting {
+
+        final String key, label, unit, tip;
+        final int lo, hi, def;
+        /** what it becomes when a wire is plugged in while it stands at 0 */
+        final int wired;
+
+        Setting(String key, String label, int lo, int hi, int def, String unit, int wired, String tip) {
+            this.key = key;
+            this.label = label;
+            this.lo = lo;
+            this.hi = hi;
+            this.def = def;
+            this.unit = unit;
+            this.wired = wired;
+            this.tip = tip;
+        }
+
+        int clamp(int v) {
+            return v < lo ? lo : v > hi ? hi : v;
+        }
+    }
+
+    /** A kind of node: what goes in ({key, label, kind}), what comes out, and its sliders */
+    static final class Type {
+
+        final String id, name, out, tip;
+        final String[][] ins;
+        final Setting[] set;
+        /** its sliders can be driven by a wire */
+        final boolean wires;
+
+        Type(String id, String name, String out, boolean wires, String tip, String[][] ins, Setting... set) {
+            this.id = id;
+            this.name = name;
+            this.out = out;
+            this.wires = wires;
+            this.tip = tip;
+            this.ins = ins;
+            this.set = set;
+        }
+
+        Setting setting(String key) {
+            for (Setting s : set) {
+                if (s.key.equals(key)) {
+                    return s;
+                }
+            }
+            return null;
+        }
+    }
+
+    static final String[] OPS = {"multiply", "add", "subtract", "biggest", "smallest"};
+    static final Map<String, Type> TYPES = new LinkedHashMap<String, Type>();
+
+    private static void add(Type t) {
+        TYPES.put(t.id, t);
+    }
+
+    static {
+        add(new Type("signal", "Signal", SIGNAL, false, "What the music is doing, 0 to 1", new String[0][]));
+        add(new Type("number", "Number", SIGNAL, false, "Always the same signal", new String[0][],
+                new Setting("v", "Amount", 0, 200, 100, "%", 0, "The signal it gives")));
+        add(new Type("curve", "Curve", SIGNAL, false, "Where the signal starts and ends: use it to keep some movement when it is quiet",
+                new String[][]{{"a", "In", SIGNAL}},
+                new Setting("lo", "At rest", -200, 200, 0, "%", 0, "What it gives when nothing comes in"),
+                new Setting("hi", "At full", -200, 200, 100, "%", 0, "What it gives when the signal is at its loudest")));
+        add(new Type("fall", "Fall", SIGNAL, false, "Rises at once and falls away slowly", new String[][]{{"a", "In", SIGNAL}},
+                new Setting("ms", "Fall", 20, 3000, 400, " ms", 0, "How long it takes to fall away")));
+        add(new Type("delay", "Delay", SIGNAL, false, "The same signal, later", new String[][]{{"a", "In", SIGNAL}},
+                new Setting("ms", "Later", 0, 2000, 120, " ms", 0, "How much later")));
+        add(new Type("math", "Math", SIGNAL, false, "Combines two signals", new String[][]{{"a", "A", SIGNAL}, {"b", "B", SIGNAL}}));
+        add(new Type(JOINT, "Joint", JOINT, true, "How parts hang on their parent. One joint can hold several parts. Plug music into it and the relationship itself moves",
+                new String[][]{{"parent", "Parent", PART}},
+                new Setting("follow", "Follow", -200, 200, 100, "%", 100, "How much of the parent's turn is passed on. Below 0 they turn against it"),
+                new Setting("reach", "Reach", -400, 400, 0, "", 60, "Pushes the parts away from their parent, or pulls them in"),
+                new Setting("swing", "Swing", 0, 100, 25, "%", 60, "How loosely they hang: stiff at 0, a rag doll at 100")));
+        add(new Type(PART, "Part", PART, true, "Strokes drawn on it stay with it and move with it", new String[][]{{"joint", "Joint", JOINT}},
+                new Setting("turn", "Turn", -180, 180, 0, "\u00b0", 30, "Turns round its pivot"),
+                new Setting("across", "Across", -600, 600, 0, "", 80, "Slides sideways"),
+                new Setting("up", "Up", -600, 600, 0, "", 60, "Slides up"),
+                new Setting("grow", "Grow", -100, 200, 0, "%", 40, "Grows, or shrinks below 0"),
+                new Setting("ink", "Stroke size", 10, 400, 100, "%", 100, "Every stroke on it swells round its own middle"),
+                new Setting("show", "Strokes show", 0, 100, 100, "%", 100, "How much of the strokes on it shows")));
+    }
+
+    /** One coloured shape of a part's picture, where it lies at rest */
+    static final class Art {
+
+        final GeneralPath path;
+        final Color colour;
+        final int alpha;
+
+        Art(GeneralPath path, Color colour, int alpha) {
+            this.path = path;
+            this.colour = colour;
+            this.alpha = alpha;
+        }
+    }
+
+    static final class Node {
+
+        int id;
+        Type t;
+        /** a signal's source; otherwise what the artist calls it. No two parts and joints have the same */
+        String name = "";
+        float x, y;
+        final Map<String, Integer> s = new HashMap<String, Integer>();
+        /** a Math node's sum */
+        String op = OPS[0];
+
+        // ---- a part
+        /** what its strokes remember it by: the same in every copy and file of this puppet */
+        String uid;
+        /** its picture (never changed: a new list is put in) */
+        List<Art> art;
+        /** the point it turns round, at rest */
+        float px, py;
+        /** the audience sees its picture */
+        boolean seen;
+        /** strokes drawn on it stay on it; otherwise they go to its parent */
+        boolean hold = true;
+        private Mask mask;
+
+        int get(String key) {
+            Integer v = s.get(key);
+            if (v != null) {
+                return v.intValue();
+            }
+            Setting q = t.setting(key);
+            return q == null ? 0 : q.def;
+        }
+
+        void set(String key, int v) {
+            Setting q = t.setting(key);
+            if (q != null) {
+                s.put(key, Integer.valueOf(q.clamp(v)));
+            }
+        }
+
+        boolean isPart() {
+            return art != null;
+        }
+
+        String title() {
+            return name.length() == 0 ? t.name : name;
+        }
+
+        Mask mask() {
+            if (mask == null || mask.of != art) {
+                mask = new Mask(art);
+            }
+            return mask;
+        }
+
+        Rectangle2D box() {
+            return mask().box;
+        }
+
+        Node copy() {
+            Node n = new Node();
+            n.id = id;
+            n.t = t;
+            n.name = name;
+            n.x = x;
+            n.y = y;
+            n.s.putAll(s);
+            n.op = op;
+            n.uid = uid;
+            n.art = art;
+            n.px = px;
+            n.py = py;
+            n.seen = seen;
+            n.hold = hold;
+            n.mask = mask;
+            return n;
+        }
+    }
+
+    /** A part's picture as a small stencil: is there something here? */
+    static final class Mask {
+
+        final List<Art> of;
+        final Rectangle2D box;
+        /** all its shapes in one, for its outline */
+        final GeneralPath whole = new GeneralPath(GeneralPath.WIND_NON_ZERO);
+        private int w, h;
+        private double k;
+        private byte[] on;
+
+        Mask(List<Art> art) {
+            of = art;
+            Rectangle2D b = null;
+            for (Art a : art) {
+                Rectangle2D r = a.path.getBounds2D();
+                b = b == null ? r : b.createUnion(r);
+                whole.append(a.path, false);
+            }
+            b = b == null ? new Rectangle2D.Double(0, 0, 1, 1) : b;
+            box = new Rectangle2D.Double(b.getX(), b.getY(), Math.max(1, b.getWidth()), Math.max(1, b.getHeight()));
+        }
+
+        private void draw() {
+            k = Math.min(1, 480 / Math.max(box.getWidth(), box.getHeight()));
+            w = Math.max(2, (int) Math.ceil(box.getWidth() * k));
+            h = Math.max(2, (int) Math.ceil(box.getHeight() * k));
+            BufferedImage im = new BufferedImage(w, h, BufferedImage.TYPE_BYTE_GRAY);
+            Graphics2D g = im.createGraphics();
+            g.scale(k, k);
+            g.translate(-box.getX(), -box.getY());
+            g.setColor(Color.WHITE);
+            g.setStroke(new BasicStroke((float) (1 / k)));
+            for (Art a : of) {
+                g.fill(a.path);
+                g.draw(a.path);
+            }
+            g.dispose();
+            on = ((DataBufferByte) im.getRaster().getDataBuffer()).getData().clone();
+        }
+
+        private boolean at(double x, double y) {
+            int i = (int) Math.floor((x - box.getX()) * k), j = (int) Math.floor((y - box.getY()) * k);
+            return i >= 0 && j >= 0 && i < w && j < h && on[j * w + i] != 0;
+        }
+
+        /** Is this place (at rest) on the picture, or within pad of it? */
+        boolean near(double x, double y, double pad) {
+            if (x < box.getX() - pad || y < box.getY() - pad || x > box.getMaxX() + pad || y > box.getMaxY() + pad) {
+                return false;
+            }
+            if (on == null) {
+                draw();
+            }
+            if (at(x, y)) {
+                return true;
+            }
+            for (int i = 0; pad > 0 && i < 16; i++) {
+                double a = i * Math.PI / 8, c = Math.cos(a), s = Math.sin(a);
+                for (int r = 1; r <= 3; r++) {
+                    if (at(x + c * pad * r / 3, y + s * pad * r / 3)) {
+                        return true;
+                    }
+                }
+            }
+            return false;
+        }
+    }
+
+    static final class Wire {
+
+        final int from, to;
+        final String in;
+
+        Wire(int from, int to, String in) {
+            this.from = from;
+            this.to = to;
+            this.in = in;
+        }
+    }
+
+    /** in the order they are drawn: the last part is in front */
+    final List<Node> nodes = new ArrayList<Node>();
+    final List<Wire> wires = new ArrayList<Wire>();
+    /** how much of all the movement there is: 0 stands still at rest, 200 is twice as wild */
+    int movement = 100;
+    private int next = 1;
+
+    // ---------------------------------------------------------------- reading it
+
+    Node node(int id) {
+        for (Node n : nodes) {
+            if (n.id == id) {
+                return n;
+            }
+        }
+        return null;
+    }
+
+    Node named(String name) {
+        for (Node n : nodes) {
+            if (n.title().equalsIgnoreCase(name)) {
+                return n;
+            }
+        }
+        return null;
+    }
+
+    List<Node> parts() {
+        List<Node> l = new ArrayList<Node>();
+        for (Node n : nodes) {
+            if (n.isPart()) {
+                l.add(n);
+            }
+        }
+        return l;
+    }
+
+    boolean hasParts() {
+        for (Node n : nodes) {
+            if (n.isPart()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    Node part(String uid) {
+        for (Node n : nodes) {
+            if (n.isPart() && n.uid.equals(uid)) {
+                return n;
+            }
+        }
+        return null;
+    }
+
+    Wire into(int id, String in) {
+        for (Wire w : wires) {
+            if (w.to == id && w.in.equals(in)) {
+                return w;
+            }
+        }
+        return null;
+    }
+
+    Node source(Node n, String in) {
+        Wire w = into(n.id, in);
+        return w == null ? null : node(w.from);
+    }
+
+    Node joint(Node part) {
+        return source(part, JOINT);
+    }
+
+    Node parent(Node part) {
+        Node j = joint(part);
+        return j == null ? null : source(j, "parent");
+    }
+
+    /** The part a stroke drawn on this one belongs to */
+    Node holder(Node p) {
+        while (p != null && !p.hold) {
+            p = parent(p);
+        }
+        return p;
+    }
+
+    /** The kind of wire a node takes there, or null */
+    static String kind(Node to, String in) {
+        for (String[] i : to.t.ins) {
+            if (i[0].equals(in)) {
+                return i[2];
+            }
+        }
+        return to.t.wires && to.t.setting(in) != null ? SIGNAL : null;
+    }
+
+    /** Would this node come round to itself? */
+    private boolean reaches(int from, int to, HashSet<Integer> seen) {
+        if (from == to) {
+            return true;
+        }
+        if (!seen.add(Integer.valueOf(from))) {
+            return false;
+        }
+        for (Wire w : wires) {
+            if (w.to == from && reaches(w.from, to, seen)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Why this wire can't be, in words for the artist; null: it can */
+    String why(Node from, Node to, String in) {
+        String b = kind(to, in), a = from.t.out;
+        if (!a.equals(b)) {
+            return a.equals(PART) ? "A part plugs into a Joint. The Joint then plugs into the part that hangs on it."
+                    : a.equals(JOINT) ? "A Joint plugs into the Joint socket at the top of a part."
+                    : PART.equals(b) ? "Only a part can be a parent." : JOINT.equals(b) ? "Put a Joint between the two parts." : "Those two don't fit.";
+        }
+        return reaches(from.id, to.id, new HashSet<Integer>()) ? "That would make a loop: a part can't hang on itself." : null;
+    }
+
+    // ---------------------------------------------------------------- changing it
+
+    Node add(String type, String name, float x, float y) {
+        Type t = TYPES.get(type);
+        if (t == null || nodes.size() >= MAX_NODES) {
+            throw new IllegalArgumentException(t == null ? "There is no node called " + type : "A puppet can have " + MAX_NODES + " nodes");
+        }
+        Node n = new Node();
+        n.id = next++;
+        n.t = t;
+        n.name = type.equals("signal") ? name : unique(name.length() == 0 ? t.name : name, null);
+        n.x = x;
+        n.y = y;
+        nodes.add(n);
+        return n;
+    }
+
+    Node addPart(String name, List<Art> art, float px, float py) {
+        Node n = add(PART, name, 0, 0);
+        n.art = art;
+        n.px = px;
+        n.py = py;
+        n.uid = Long.toString(java.util.concurrent.ThreadLocalRandom.current().nextLong(1L << 50), 36);
+        return n;
+    }
+
+    /** A name no other node has: MIDI knobs find a control by it */
+    String unique(String name, Node but) {
+        String s = name.replaceAll("[\\p{Cntrl}|=/:]+", " ").trim().replaceAll(" +", " ");
+        s = s.length() == 0 ? "Part" : s.length() > 32 ? s.substring(0, 32).trim() : s;
+        String base = s;
+        for (int i = 2;; i++) {
+            Node o = named(s);
+            if (o == null || o == but) {
+                return s;
+            }
+            s = base + " " + i;
+        }
+    }
+
+    /** Plug one node into another; what was there comes out */
+    void wire(Node from, Node to, String in) {
+        String no = why(from, to, in);
+        if (no != null) {
+            throw new IllegalArgumentException(no);
+        }
+        unwire(to, in);
+        wires.add(new Wire(from.id, to.id, in));
+        Setting s = to.t.setting(in);
+        if (s != null && to.get(in) == 0) {
+            to.set(in, s.wired);
+        }
+    }
+
+    void unwire(Node to, String in) {
+        wires.remove(into(to.id, in));
+    }
+
+    void remove(Node n) {
+        nodes.remove(n);
+        for (int i = wires.size() - 1; i >= 0; i--) {
+            if (wires.get(i).from == n.id || wires.get(i).to == n.id) {
+                wires.remove(i);
+            }
+        }
+    }
+
+    /** Hang a part on another by a joint of its own */
+    Node join(Node part, Node parent, int swing) {
+        Node j = add(JOINT, "Joint", 0, 0);
+        j.set("swing", swing);
+        wire(parent, j, "parent");
+        wire(j, part, JOINT);
+        return j;
+    }
+
+    AlcPuppet copy() {
+        AlcPuppet p = new AlcPuppet();
+        for (Node n : nodes) {
+            p.nodes.add(n.copy());
+        }
+        p.wires.addAll(wires);
+        p.movement = movement;
+        p.next = next;
+        return p;
+    }
+
+    /** Bring in another puppet beside this one. Parts this one has already stay as they are */
+    void merge(AlcPuppet o) {
+        Map<Integer, Node> now = new HashMap<Integer, Node>();
+        HashSet<Integer> had = new HashSet<Integer>();
+        for (Node n : o.nodes) {
+            Node mine = n.isPart() ? part(n.uid) : null;
+            if (mine != null) {
+                had.add(Integer.valueOf(n.id));
+            } else {
+                mine = n.copy();
+                mine.id = next++;
+                if (!n.t.id.equals("signal")) {
+                    mine.name = unique(n.title(), null);
+                }
+                nodes.add(mine);
+            }
+            now.put(Integer.valueOf(n.id), mine);
+        }
+        for (Wire w : o.wires) {
+            if (!had.contains(Integer.valueOf(w.to))) {
+                wires.add(new Wire(now.get(Integer.valueOf(w.from)).id, now.get(Integer.valueOf(w.to)).id, w.in));
+            }
+        }
+    }
+
+    /** Lay the whole puppet out elsewhere on the canvas (never stretched) */
+    void fit(AffineTransform a) {
+        if (a.isIdentity()) {
+            return;
+        }
+        double k = Math.sqrt(Math.abs(a.getDeterminant()));
+        for (Node n : nodes) {
+            if (n.isPart()) {
+                List<Art> l = new ArrayList<Art>();
+                for (Art q : n.art) {
+                    GeneralPath g = new GeneralPath(q.path);
+                    g.transform(a);
+                    l.add(new Art(g, q.colour, q.alpha));
+                }
+                n.art = l;
+                Point2D p = a.transform(new Point2D.Float(n.px, n.py), null);
+                n.px = (float) p.getX();
+                n.py = (float) p.getY();
+            }
+            for (String d : new String[]{"across", "up", "reach"}) {
+                if (n.s.containsKey(d)) {
+                    n.set(d, (int) Math.round(n.get(d) * k));
+                }
+            }
+        }
+    }
+
+    Rectangle2D box() {
+        Rectangle2D b = null;
+        for (Node n : nodes) {
+            if (n.isPart()) {
+                b = b == null ? n.box() : b.createUnion(n.box());
+            }
+        }
+        return b;
+    }
+
+    // ---------------------------------------------------------------- the nodes laid out
+
+    static final int WIDE = 196, HEAD = 28, ROW = 23;
+
+    /** How high a node stands */
+    static int high(Node n) {
+        return HEAD + ROW * (1 + n.t.ins.length + n.t.set.length + (n.isPart() ? 2 : 0) + (n.t.id.equals("math") ? 1 : 0)) + 8;
+    }
+
+    /** Move a node down until it lies on no other */
+    void free(Node q) {
+        for (int k = 0; k < 80; k++) {
+            Node hit = null;
+            for (Node o : nodes) {
+                if (o != q && Math.abs(o.x - q.x) < WIDE + 14 && q.y < o.y + high(o) + 12 && o.y < q.y + high(q) + 12) {
+                    hit = o;
+                }
+            }
+            if (hit == null) {
+                return;
+            }
+            q.y = hit.y + high(hit) + 18;
+        }
+    }
+
+    private int depth(Node n, Map<Integer, Integer> done) {
+        Integer had = done.get(Integer.valueOf(n.id));
+        if (had != null) {
+            return had.intValue();
+        }
+        done.put(Integer.valueOf(n.id), Integer.valueOf(0));
+        int d = 0;
+        for (Wire w : wires) {
+            if (w.to == n.id) {
+                d = Math.max(d, depth(node(w.from), done) + 1);
+            }
+        }
+        done.put(Integer.valueOf(n.id), Integer.valueOf(d));
+        return d;
+    }
+
+    /** Lay the nodes out from left to right, in the order things happen */
+    void tidy() {
+        final Map<Integer, Integer> d = new HashMap<Integer, Integer>();
+        List<Node> l = new ArrayList<Node>(nodes);
+        for (Node n : l) {
+            depth(n, d);
+        }
+        java.util.Collections.sort(l, new java.util.Comparator<Node>() {
+
+            public int compare(Node a, Node b) {
+                return d.get(Integer.valueOf(a.id)).compareTo(d.get(Integer.valueOf(b.id)));
+            }
+        });
+        Map<Integer, Float> down = new HashMap<Integer, Float>();
+        for (Node n : l) {
+            Integer c = d.get(Integer.valueOf(n.id));
+            float y = down.containsKey(c) ? down.get(c).floatValue() : 30;
+            Node over = n.t.id.equals(JOINT) ? source(n, "parent") : n.isPart() ? joint(n) : null;
+            if (over != null) {
+                y = Math.max(y, over.y);
+            }
+            n.x = 30 + c.intValue() * (WIDE + 70);
+            n.y = y;
+            down.put(c, Float.valueOf(y + high(n) + 20));
+        }
+    }
+
+    // ---------------------------------------------------------------- text
+
+    String write() {
+        StringBuilder b = new StringBuilder("puppet=" + VERSION + "\nmovement=" + movement + "\n");
+        for (Node n : nodes) {
+            b.append("node=").append(n.id).append('|').append(n.t.id).append('|').append(AlcClip.esc(n.name)).append('|')
+                    .append(Math.round(n.x)).append('|').append(Math.round(n.y)).append('\n');
+            for (Setting s : n.t.set) {
+                if (n.s.containsKey(s.key)) {
+                    b.append("set=").append(s.key).append('|').append(n.get(s.key)).append('\n');
+                }
+            }
+            if (n.t.id.equals("math")) {
+                b.append("op=").append(n.op).append('\n');
+            }
+            if (n.isPart()) {
+                b.append("part=").append(n.uid).append('|').append(n.px).append('|').append(n.py).append('|').append(n.seen).append('|')
+                        .append(n.hold).append('\n');
+                for (Art a : n.art) {
+                    b.append("art=").append(Integer.toHexString(a.colour.getRGB() & 0xffffff)).append('|').append(a.alpha).append('|')
+                            .append(a.path.getWindingRule()).append('|').append(AlcClip.pathText(a.path)).append('\n');
+                }
+            }
+        }
+        for (Wire w : wires) {
+            b.append("wire=").append(w.from).append('|').append(w.to).append('|').append(w.in).append('\n');
+        }
+        return b.toString();
+    }
+
+    /** A puppet can come from anyone: only what this Kinseam knows is kept, and damaged lines are passed over */
+    static AlcPuppet read(String text) throws IOException {
+        AlcPuppet p = new AlcPuppet();
+        BufferedReader r = new BufferedReader(new StringReader(text));
+        Node n = null;
+        boolean known = false;
+        int shapes = 0;
+        for (String line; (line = r.readLine()) != null;) {
+            int eq = line.indexOf('=');
+            if (eq < 0) {
+                continue;
+            }
+            String k = line.substring(0, eq);
+            String[] v = line.substring(eq + 1).split("\\|", -1);
+            try {
+                if (k.equals("puppet")) {
+                    if (Integer.parseInt(v[0].trim()) > VERSION) {
+                        throw new IOException("made by a newer Kinseam");
+                    }
+                    known = true;
+                } else if (k.equals("movement")) {
+                    p.movement = Math.max(0, Math.min(200, Integer.parseInt(v[0])));
+                } else if (k.equals("node")) {
+                    n = null;
+                    Type t = TYPES.get(v[1]);
+                    int id = Integer.parseInt(v[0]);
+                    if (t != null && id > 0 && id < 1 << 30 && p.node(id) == null && p.nodes.size() < MAX_NODES) {
+                        String name = AlcClip.unesc(v[2]);
+                        boolean signal = t.id.equals("signal");
+                        if (signal && !java.util.Arrays.asList(AlcPuppetRig.SIGNALS).contains(name)) {
+                            name = "Kick";
+                        }
+                        n = new Node();
+                        n.id = id;
+                        n.t = t;
+                        n.name = signal ? name : p.unique(name, null);
+                        n.x = finite(v[3]);
+                        n.y = finite(v[4]);
+                        p.nodes.add(n);
+                        p.next = Math.max(p.next, id + 1);
+                    }
+                } else if (k.equals("wire")) {
+                    Node a = p.node(Integer.parseInt(v[0])), b = p.node(Integer.parseInt(v[1]));
+                    if (a != null && b != null && p.why(a, b, v[2]) == null) {
+                        p.unwire(b, v[2]);
+                        p.wires.add(new Wire(a.id, b.id, v[2]));
+                    }
+                } else if (n == null) {
+                    // nothing it could belong to
+                } else if (k.equals("set")) {
+                    n.set(v[0], Integer.parseInt(v[1]));
+                } else if (k.equals("op")) {
+                    n.op = java.util.Arrays.asList(OPS).contains(v[0]) ? v[0] : OPS[0];
+                } else if (k.equals("part") && n.t.id.equals(PART)) {
+                    float px = finite(v[1]), py = finite(v[2]);
+                    n.uid = v[0].replaceAll("[^a-z0-9]", "");
+                    n.px = px;
+                    n.py = py;
+                    n.seen = Boolean.parseBoolean(v[3]);
+                    n.hold = Boolean.parseBoolean(v[4]);
+                    n.art = new ArrayList<Art>();
+                } else if (k.equals("art") && n.isPart() && ++shapes <= 20 * AlcSvg.MAX_SHAPES) {
+                    GeneralPath g = AlcClip.parsePath(v[3]);
+                    g.setWindingRule("0".equals(v[2]) ? GeneralPath.WIND_EVEN_ODD : GeneralPath.WIND_NON_ZERO);
+                    Rectangle2D b = g.getBounds2D();
+                    if (g.getCurrentPoint() != null && b.getWidth() < 1e5 && b.getHeight() < 1e5 && Math.abs(b.getX()) < 1e6 && Math.abs(b.getY()) < 1e6) {
+                        n.art.add(new Art(g, new Color((int) Long.parseLong(v[0], 16) & 0xffffff), Math.max(1, Math.min(255, Integer.parseInt(v[1])))));
+                    }
+                }
+            } catch (RuntimeException bad) {
+                // a damaged line: the rest is kept
+            }
+        }
+        if (!known) {
+            throw new IOException("not a puppet");
+        }
+        for (Node q : new ArrayList<Node>(p.nodes)) {
+            if (q.t.id.equals(PART) && (q.art == null || q.art.isEmpty() || q.uid.length() == 0)) {
+                p.remove(q);   // a part without a picture
+            }
+        }
+        return p;
+    }
+
+    private static float finite(String s) {
+        float f = Float.parseFloat(s);
+        if (!(Math.abs(f) < 1e6f)) {
+            throw new NumberFormatException("not a place");
+        }
+        return f;
+    }
+}
