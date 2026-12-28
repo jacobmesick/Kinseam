@@ -496,7 +496,8 @@ public final class AlcSpout {
 
     /** Transparent image of finished shapes, updated incrementally when possible. */
     private void updateCommitted(AlcCanvas canvas, int cw, int ch) {
-        ArrayList<AlcShape> shapes = canvas.shapes;
+        List<AlcShape> art = AlcPuppets.get().art();
+        ArrayList<AlcShape> shapes = art.isEmpty() ? canvas.shapes : canvas.withArt(art);
         int n = shapes.size();
         boolean sizeChanged = committed == null || committed.getWidth() != cw || committed.getHeight() != ch;
         boolean appendOnly = !sizeChanged && committedCount >= 0 && n >= committedCount

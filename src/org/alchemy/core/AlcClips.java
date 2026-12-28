@@ -244,7 +244,7 @@ public final class AlcClips {
             return;
         }
         AlcCanvas c = Alchemy.canvas;
-        java.awt.geom.Point2D.Float p = c.getPenLocation();
+        java.awt.geom.Point2D.Float p = c.penOnShow();
         float x = p != null ? p.x : e.getX(), y = p != null ? p.y : e.getY();
         long t = AlcTime.ms() - recStart;
         if (kind == 'P') {
@@ -451,7 +451,7 @@ public final class AlcClips {
         } catch (Exception headless) {
             // no pointer to ask (headless, or the window is closing)
         }
-        java.awt.geom.Point2D.Float pen = c.getPenLocation();
+        java.awt.geom.Point2D.Float pen = c.penOnShow();
         if (pen != null && pen.x >= 0 && pen.y >= 0 && pen.x < w && pen.y < h && (pen.x != 0 || pen.y != 0)) {
             return new Point(Math.round(pen.x), Math.round(pen.y));
         }

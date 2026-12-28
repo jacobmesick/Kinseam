@@ -189,6 +189,10 @@ final class AlcLivingRun {
         return out;
     }
 
+    AffineTransform fit() {
+        return fit;
+    }
+
     int drawn() {
         return drawn;
     }
@@ -378,7 +382,7 @@ final class AlcLivingRun {
         }
         sh.setMirror(fitted(s.mirror));
         sh.brush = s.brush.length() == 0 ? null : s.brush;
-        sh.drawn = from;
+        sh.drawn = from != null || s.part == null ? from : AlcPuppets.standing(s.part, p);
         sh.opened = true;
         stills.add(sh);
         Alchemy.canvas.addOutsideStroke(sh);

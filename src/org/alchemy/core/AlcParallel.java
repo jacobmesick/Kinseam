@@ -454,7 +454,7 @@ public final class AlcParallel implements AlcConstants {
         g.setPaint(s.getPaint());
         java.awt.geom.GeneralPath path = s.drawPath();   // Kinseam Motion: where any carry puts it
         if (s.style == STYLE_STROKE) {
-            g.setStroke(new BasicStroke(s.lineWidth, BasicStroke.CAP_ROUND, BasicStroke.JOIN_BEVEL));
+            g.setStroke(new BasicStroke(s.drawWidth(), BasicStroke.CAP_ROUND, BasicStroke.JOIN_BEVEL));
             g.draw(path);
         } else {
             g.fill(path);

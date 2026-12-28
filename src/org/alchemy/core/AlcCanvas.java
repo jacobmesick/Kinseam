@@ -201,6 +201,8 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
     private boolean recordIndicator = false;
     /** True while painting for an external output (Spout): hides guides and the record indicator */
     private boolean outputPass = false;
+    /** Kinseam: painting into the canvas picture itself, not onto the screen */
+    private boolean picturePass = false;
     /** Draw guides */
     private boolean guides = true;
     /** Graphics Envrionment - updated everytime the volatile buffImage is refreshed */
@@ -420,6 +422,13 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
             g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_OFF);
         }
 
+        // Kinseam puppets: one layer alone in front of the artist, lying still. The outputs go on showing everything
+        if (!outputPass && !picturePass && AlcPuppets.get().layerView()) {
+            AlcPuppetView.layer(g2, this, w, h);
+            g2.dispose();
+            return;
+        }
+
         // Kinseam: in layer mode the strokes (committed + live) are composed once into
         // the shared stroke frame, which the screen shows and Spout sends as is
         // (effects only on my screen: the screen has a picture of its own, with them)
@@ -502,6 +511,9 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
         // Kinseam: the stroke outline, on screen only (View > Stroke Outline, the O key)
         if (!outputPass) {
             AlcOutline.paintCanvas(g2, this);
+        }
+        if (!outputPass && !picturePass) {
+            AlcPuppetView.over(g2, this);
         }
 
         g2.dispose();
@@ -782,7 +794,12 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
      * @return  Point2D.Float with pen location information
      */
     public Point2D.Float getPenLocation() {
-        return new Point2D.Float(penLocation.x, penLocation.y);
+        return sandbox ? new Point2D.Float(penLocation.x, penLocation.y) : AlcPuppets.get().toPart(penLocation.x, penLocation.y);
+    }
+
+    /** Kinseam puppets: where the audience sees the pen (getPenLocation is where the brush draws: on its part, at rest) */
+    Point2D.Float penOnShow() {
+        return AlcPuppets.get().shown(penLocation.x, penLocation.y);
     }
 
     /** Set the pen location - set internally by mouse events */
@@ -1313,7 +1330,12 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
         s.brush = near.brush;
         s.costName = near.costName;
         s.mirrorChecked = near.mirrorChecked;
-        s.setCarry(near.getCarry());
+        s.drawn = near.drawn;
+        if (near.drawn != null && near.drawn.part != null) {
+            s.carryOn(near.getCarry(), near.getFade());
+        } else {
+            s.setCarry(near.getCarry());
+        }
         addWithShape(i, s);
         if (above) {
             shapes.set(i, near);
@@ -1841,6 +1863,9 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
         horizontalReflection.scale(-1, 1);
         // Apply to every shape
         for(AlcShape shape : shapes){
+            if (shape.drawn != null && shape.drawn.part != null) {
+                continue;   // Kinseam puppets: it goes with its part
+            }
             GeneralPath reflectedPath = (GeneralPath) shape.getPath().createTransformedShape(horizontalReflection);
             shape.setPath(reflectedPath);
             shape.setGradientPaint(makeHorizontalReflectedGradientPaint(shape.getGradientPaint()));
@@ -1878,6 +1903,9 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
         verticalReflection.scale(1, -1);
         // Apply to every shape
         for(AlcShape shape : shapes){
+            if (shape.drawn != null && shape.drawn.part != null) {
+                continue;   // Kinseam puppets: it goes with its part
+            }
             GeneralPath reflectedPath = (GeneralPath) shape.getPath().createTransformedShape(verticalReflection);
             shape.setPath(reflectedPath);
             shape.setGradientPaint(makeVerticalReflectedGradientPaint(shape.getGradientPaint()));
@@ -2909,6 +2937,36 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
      * @return
      */
     Image renderCanvas(boolean vectorMode, boolean transparent, double scale, int width, int height) {
+        // Kinseam puppets: the parts the audience sees lie under the strokes, in every picture made of the canvas
+        java.util.List<AlcShape> art = sandbox ? java.util.Collections.<AlcShape>emptyList() : AlcPuppets.get().art();
+        if (art.isEmpty()) {
+            return renderShapes(vectorMode, transparent, scale, width, height);
+        }
+        ArrayList<AlcShape> strokes = shapes;
+        ArrayList list = fullShapeList[0];
+        shapes = withArt(art);
+        fullShapeList[0] = shapes;
+        artIn = true;
+        try {
+            return renderShapes(vectorMode, transparent, scale, width, height);
+        } finally {
+            shapes = strokes;
+            fullShapeList[0] = list;
+            artIn = false;
+        }
+    }
+
+    /** the parts are among the shapes while a picture is made */
+    private boolean artIn;
+
+    ArrayList<AlcShape> withArt(java.util.List<AlcShape> art) {
+        ArrayList<AlcShape> all = new ArrayList<AlcShape>(art.size() + shapes.size());
+        all.addAll(art);
+        all.addAll(shapes);
+        return all;
+    }
+
+    private Image renderShapes(boolean vectorMode, boolean transparent, double scale, int width, int height) {
         frameSerial++;
         if (width == -1 || height == -1) {
             // Get the canvas size with out the frame/decorations
@@ -2962,7 +3020,12 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
             if (vectorMode) {
                 vectorCanvas.paintComponent(g2);
             } else {
-                this.paintComponent(g2);
+                picturePass = true;
+                try {
+                    this.paintComponent(g2);
+                } finally {
+                    picturePass = false;
+                }
             }
         }
         g2.dispose();
@@ -3141,10 +3204,13 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
         // takes the blend mode this stroke starts with
         AlcShape.newBlend = blend;
         // Kinseam: Click Polygon / Straighten take the pen and give the brush a traced shape
+        if (AlcPuppets.get().takes(this, event, 'P')) {
+            return;   // Kinseam puppets: a hand on a part, a part being drawn, a pivot
+        }
         if (AlcGeometry.pressed(this, event)) {
             return;
         }
-        AlcAutoDraw.get().observe(event);
+        AlcAutoDraw.get().observe(AlcPuppets.get().shown(event));
         penSense.press(System.nanoTime() / 1000000);
         setPenLocation(event);
         penDown = true;
@@ -3178,8 +3244,8 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
         if (!AlcSongs.get().isFeeding()) {
             Alchemy.toolBar.canvasPressed(event.getY());
         }
-        AlcSongs.get().pen(event, 'P');
-        AlcClips.get().pen(event, 'P');
+        AlcSongs.get().pen(AlcPuppets.get().shown(event), 'P');
+        AlcClips.get().pen(AlcPuppets.get().shown(event), 'P');
         
         if(event.getButton()!=MouseEvent.BUTTON1&&zoomMousing){
             stopZoomMousing();
@@ -3195,6 +3261,8 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
                 
             }else{
                 AlcEchoes.get().flush();   // Kinseam: land any echo of the last gesture first
+                AlcPuppets.get().penDown(event);
+                event = AlcPuppets.get().toPart(event);   // Kinseam puppets: the brush draws on the part, at rest
                 startUndoGroup();   
                 // Pass to the current create module
                 if (createEvents) {
@@ -3310,6 +3378,9 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
             }
             return;
         }
+        if (!penDown && AlcPuppets.get().takes(this, event, 'R')) {
+            return;
+        }
         if (AlcGeometry.released(this, event)) {
             return;
         }
@@ -3336,9 +3407,9 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
         steadyMouse = null;
         steadyPen = null;
         event = constrain(event);
-        AlcAutoDraw.get().observe(event);
-        AlcSongs.get().pen(event, 'R');
-        AlcClips.get().pen(event, 'R');
+        AlcAutoDraw.get().observe(AlcPuppets.get().shown(event));
+        AlcSongs.get().pen(AlcPuppets.get().shown(event), 'R');
+        AlcClips.get().pen(AlcPuppets.get().shown(event), 'R');
         penDown = false;
         if (penRoute != null) {
             penRoute.stroke(penType == PEN_CURSOR && !inkHolds());
@@ -3349,6 +3420,7 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
         }
         penSense.release();
         shiftHeld = false;
+        event = AlcPuppets.get().toPart(event);
         if (events) {
             // Pass to the current create module
             if (createEvents) {
@@ -3372,6 +3444,7 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
                 }
             });
         }
+        AlcPuppets.get().penUp();
         // Kinseam: a brush change from a Scene or Song that waited for this stroke to end
         AlcHold.penUp();
     }
@@ -3384,18 +3457,22 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
             }
             return;
         }
+        if (!penDown && AlcPuppets.get().takes(this, event, 'D')) {
+            return;
+        }
         if (AlcGeometry.dragged(this, event)) {
             return;
         }
         event = steady(constrain(event));
-        AlcAutoDraw.get().observe(event);
+        AlcAutoDraw.get().observe(AlcPuppets.get().shown(event));
         setPenLocation(event);
         if (shiftHeld) {
             penLocation.x = event.getX();
             penLocation.y = event.getY();
         }
-        AlcSongs.get().pen(event, 'D');
-        AlcClips.get().pen(event, 'D');
+        AlcSongs.get().pen(AlcPuppets.get().shown(event), 'D');
+        AlcClips.get().pen(AlcPuppets.get().shown(event), 'D');
+        event = AlcPuppets.get().toPart(event);
         if (events) {
             // Pass to the current create module
             if (createEvents) {
@@ -3626,6 +3703,10 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
 
             // Draw the shapes, create, and affect lists
             Alchemy.canvas.stampLiveMirror();
+            if (!Alchemy.canvas.artIn) {   // Kinseam puppets: an SVG or a PDF has the parts the audience sees too
+                java.util.List<AlcShape> art = AlcPuppets.get().art();
+                paintShapes(g2, art, 0, art.size(), cb);
+            }
             for (int j = 0; j < Alchemy.canvas.fullShapeList.length; j++) {
                 paintShapes(g2, Alchemy.canvas.fullShapeList[j], 0, Alchemy.canvas.fullShapeList[j].size(), cb);
             }
@@ -3656,7 +3737,7 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
                     // LINE
                     if (currentShape.style == STYLE_STROKE) {
                         //g2.setStroke(new BasicStroke(currentShape.lineWidth, BasicStroke.CAP_SQUARE, BasicStroke.JOIN_BEVEL));
-                        g2.setStroke(new BasicStroke(currentShape.lineWidth, BasicStroke.CAP_ROUND, BasicStroke.JOIN_BEVEL));
+                        g2.setStroke(new BasicStroke(currentShape.drawWidth(), BasicStroke.CAP_ROUND, BasicStroke.JOIN_BEVEL));
 
                         // If this shape is a gradient and we are making a PDF
                         if (paint instanceof GradientPaint && cb != null) {

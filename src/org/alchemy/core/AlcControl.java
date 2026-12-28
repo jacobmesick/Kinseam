@@ -393,6 +393,8 @@ public final class AlcControl {
             return text(echoes(a));
         } else if (tool.equals("motion")) {
             return text(motion(a));
+        } else if (tool.equals("puppet")) {
+            return text(AlcPuppetControl.run(a));
         } else if (tool.equals("scenes")) {
             return text(scenes(a));
         } else if (tool.equals("clips")) {

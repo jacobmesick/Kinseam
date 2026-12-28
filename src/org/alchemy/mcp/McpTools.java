@@ -349,6 +349,26 @@ public final class McpTools {
                 + "\"breathe\":{\"type\":\"integer\",\"enum\":[0,1,2,4,8]},"
                 + "\"centre\":{\"type\":\"string\",\"enum\":[\"Middle\",\"Last stroke\",\"Pen\"]},"
                 + "\"fog\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":100}}");
+        tool("puppet", "Puppet", false, false,
+                "A puppet of SVG parts under the strokes: whatever is drawn on a part stays on it and moves with it, and the parts move to the music. "
+                + "Parts hang on each other by Joints; signals run through nodes into the settings of Parts and Joints, as in the Brush Lab. "
+                + "status (default): the parts and where they are. nodes: every node with its settings and wires. sample: name Moth, Dancer or Eel (add true: beside the one there). "
+                + "clear: take the puppet away. draw_part: points [[x,y],...] as fractions of the canvas - a loop is a shape, an open line a limb - with an optional parent and name. "
+                + "import: path of an SVG, added as parts (split false: all of it one part). open / save: a puppet file by path, or by name in the Puppets folder (open with neither: the last puppet). list: the saved ones. "
+                + "add: type (signal, number, curve, fall, delay, math, joint), name. remove, rename (name): node. set: node, setting, value. "
+                + "wire: from, to, input (a setting, or In, A, B, Parent, Joint). unwire: to, input. pivot: node, x, y (fractions). "
+                + "audience: node, on - the audience sees its picture. strokes_stay: node, on - off: strokes on it go to its parent. "
+                + "pen: mode brush, puppeteer (drag parts), draw (draw parts) or pivot. paint_on: node (a part alone, lying still in the artist's view), whole or background. "
+                + "hide_layers, hold_still (while the pen is down): on. movement: value 0-200 %. surprise: a new dance for the same parts. "
+                + "press: name of a puppet button. play: name of a signal, value - hold it there by hand (no value: back to the music).",
+                "{\"action\":{\"type\":\"string\",\"enum\":[\"status\",\"nodes\",\"sample\",\"clear\",\"draw_part\",\"import\",\"open\",\"save\",\"list\",\"add\","
+                + "\"remove\",\"rename\",\"set\",\"wire\",\"unwire\",\"pivot\",\"audience\",\"strokes_stay\",\"pen\",\"paint_on\",\"hide_layers\",\"hold_still\","
+                + "\"movement\",\"surprise\",\"press\",\"play\"]},\"name\":{\"type\":\"string\"},\"node\":{\"type\":\"string\"},\"type\":{\"type\":\"string\"},"
+                + "\"setting\":{\"type\":\"string\"},\"value\":{\"type\":\"number\"},\"from\":{\"type\":\"string\"},\"to\":{\"type\":\"string\"},\"input\":{\"type\":\"string\"},"
+                + "\"parent\":{\"type\":\"string\"},\"points\":{\"type\":\"array\",\"items\":{\"type\":\"array\",\"items\":{\"type\":\"number\"}}},"
+                + "\"path\":{\"type\":\"string\"},\"split\":{\"type\":\"boolean\"},\"add\":{\"type\":\"boolean\"},\"overwrite\":{\"type\":\"boolean\"},"
+                + "\"mode\":{\"type\":\"string\",\"enum\":[\"brush\",\"puppeteer\",\"draw\",\"pivot\"]},\"on\":{\"type\":\"boolean\"},"
+                + "\"x\":{\"type\":\"number\"},\"y\":{\"type\":\"number\"}}");
         tool("scenes", "Scenes", false, false,
                 "Whole looks (brush, affects, colours, their settings, Reactions, modulation, echoes and Motion) saved as files in the Scenes folder. "
                 + "list: the scenes and what's happening. save: name - the look on screen now. go: name, optional bars (0 = at once; "

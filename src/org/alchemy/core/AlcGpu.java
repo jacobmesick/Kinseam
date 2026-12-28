@@ -1301,7 +1301,7 @@ public final class AlcGpu implements AlcConstants {
                 if (s.getTravel() > 0) {
                     java.awt.geom.GeneralPath dp = s.drawPath();
                     if (g.trav == null || g.travChanges != s.changes || g.travPath != dp) {
-                        g.trav = AlcGpuShade.travelTriangles(dp, s.style == STYLE_STROKE, s.lineWidth, FLATNESS);
+                        g.trav = AlcGpuShade.travelTriangles(dp, s.style == STYLE_STROKE, s.drawWidth(), FLATNESS);
                         g.travChanges = s.changes;
                         g.travPath = dp;
                     }
@@ -2554,13 +2554,13 @@ public final class AlcGpu implements AlcConstants {
                 float cx = cur == null ? Float.NaN : (float) cur.getX();
                 float cy = cur == null ? Float.NaN : (float) cur.getY();
                 if (g.changes == s.changes && g.path == dp && g.style == s.style
-                        && g.lineWidth == s.lineWidth && same(g.cx, cx) && same(g.cy, cy)) {
+                        && g.lineWidth == s.drawWidth() && same(g.cx, cx) && same(g.cy, cy)) {
                     continue;
                 }
                 g.changes = s.changes;
                 g.path = dp;
                 g.style = s.style;
-                g.lineWidth = s.lineWidth;
+                g.lineWidth = s.drawWidth();
                 g.cx = cx;
                 g.cy = cy;
                 stale.add(g);
