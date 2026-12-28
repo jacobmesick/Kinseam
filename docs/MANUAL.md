@@ -7,7 +7,8 @@ come alive with the music: they pulse on the kick, shimmer with the hi-hats, swe
 The picture goes out live to Resolume, OBS or a projector. You can also save shows, play back
 what you drew in time with a song, and let Claude help.
 
-There is a [printable PDF](Kinseam-Manual.pdf) of this manual, and a [picture of every brush](BRUSHES.md).
+There is a [printable PDF](Kinseam-Manual.pdf) of this manual, a [picture of every brush](BRUSHES.md),
+and a guide to [every node](NODES.md) in the Brush Lab.
 
 This manual starts with your first stroke and ends with a full show. Read the first four chapters
 in order; after that, jump to whatever you need.
@@ -912,7 +913,12 @@ never adds, removes or changes layers; do that in Base and every variation follo
 ![The node view, with Night Vine](manual/node-view.png)
 
 A Brush Lab brush can also be made of **nodes**: boxes joined by wires, where almost anything can
-drive anything. In the Brush Lab press **New...** and choose **Nodes**. To see how one works, pick
+drive anything. In the Brush Lab press **New...** and choose **Nodes**.
+
+**New to nodes?** [Your first node brush](NODES.md#your-first-node-brush) makes one in ten small steps, with pictures. The same
+page says what [every node](NODES.md#what-plugs-into-what) does, what plugs into it, and what each of its settings is for.
+
+To see how one works, pick
 one of the 31 that come with Kinseam (they have a small icon of three joined dots in the list):
 
 - **Night Vine**: a stem whose branches carry stars at their tips; the kick opens the stars.
