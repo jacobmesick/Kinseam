@@ -281,6 +281,8 @@ final class AlcLayouts {
             AlcScenesWindow.open();
         } else if ("echoes".equals(key)) {
             AlcEchoesWindow.open();
+        } else if ("puppets".equals(key)) {
+            AlcPuppetWindow.open();
         } else if ("palette".equals(key)) {
             AlcPaletteWindow.open();
         } else if ("clips".equals(key)) {

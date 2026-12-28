@@ -155,10 +155,10 @@ final class AlcPuppetRig {
     /** A setting as it is now: its slider, times what is plugged in; Movement takes it from its rest */
     float live(AlcPuppet.Node n, String key) {
         float v = n.get(key), rest = n.t.setting(key).def;
-        if (p.into(n.id, key) != null) {
+        if (p != null && p.into(n.id, key) != null) {
             v *= in(n, key);
         }
-        return key.equals("swing") ? v : rest + (v - rest) * p.movement / 100f;
+        return key.equals("swing") || p == null ? v : rest + (v - rest) * p.movement / 100f;
     }
 
     /** easing over about two frames, so a kick isn't a jerk */

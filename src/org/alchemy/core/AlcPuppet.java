@@ -626,17 +626,25 @@ final class AlcPuppet {
                 return d.get(Integer.valueOf(a.id)).compareTo(d.get(Integer.valueOf(b.id)));
             }
         });
-        Map<Integer, Float> down = new HashMap<Integer, Float>();
+        float x = 30, y = 30;
+        int col = -1;
         for (Node n : l) {
-            Integer c = d.get(Integer.valueOf(n.id));
-            float y = down.containsKey(c) ? down.get(c).floatValue() : 30;
-            Node over = n.t.id.equals(JOINT) ? source(n, "parent") : n.isPart() ? joint(n) : null;
-            if (over != null) {
-                y = Math.max(y, over.y);
+            int c = d.get(Integer.valueOf(n.id)).intValue();
+            if (c != col) {
+                x += col < 0 ? 0 : WIDE + 70;
+                y = 30;
+                col = c;
+            } else if (y + high(n) > 830) {   // a tall column goes on beside itself
+                x += WIDE + 40;
+                y = 30;
             }
-            n.x = 30 + c.intValue() * (WIDE + 70);
+            Node over = n.t.id.equals(JOINT) ? source(n, "parent") : null;
+            if (over != null && y < over.y && over.y + high(n) < 830) {
+                y = over.y;
+            }
+            n.x = x;
             n.y = y;
-            down.put(c, Float.valueOf(y + high(n) + 20));
+            y += high(n) + 20;
         }
     }
 

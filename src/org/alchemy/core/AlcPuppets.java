@@ -37,6 +37,7 @@ import javax.swing.event.ChangeListener;
  */
 final class AlcPuppets {
 
+    static final String[] MODES = {"Brush", "Puppeteer", "Draw a part", "Pivot"};
     private static final AlcPuppets INSTANCE = new AlcPuppets();
 
     static AlcPuppets get() {
@@ -45,7 +46,6 @@ final class AlcPuppets {
 
     /** what the pen does on the canvas */
     static final int BRUSH = 0, MOVE = 1, DRAW = 2, PIVOT = 3;
-    static final String[] MODES = {"Brush", "Puppeteer", "Draw a part", "Pivot"};
     /** the MIDI keys: "Puppet/Left wing: Turn" */
     static final String MODULE = "Puppet";
     /** paint on the whole puppet, as it moves; or on the background alone; otherwise on the part of this uid */
@@ -71,6 +71,7 @@ final class AlcPuppets {
     });
 
     private AlcPuppets() {
+        syncControls();   // knobs learned in an earlier show find the general ones at once
     }
 
     AlcPuppet puppet() {
