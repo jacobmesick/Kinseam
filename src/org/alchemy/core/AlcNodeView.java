@@ -12,7 +12,6 @@ import java.awt.Color;
 import java.awt.Component;
 import java.awt.Container;
 import java.awt.Dimension;
-import java.awt.FlowLayout;
 import java.awt.Frame;
 import java.awt.Graphics;
 import java.awt.Point;
@@ -32,6 +31,7 @@ import javax.swing.BorderFactory;
 import javax.swing.BoxLayout;
 import javax.swing.Icon;
 import javax.swing.JButton;
+import javax.swing.JCheckBoxMenuItem;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
@@ -39,7 +39,6 @@ import javax.swing.JScrollPane;
 import javax.swing.JSlider;
 import javax.swing.JSplitPane;
 import javax.swing.JTextField;
-import javax.swing.JToggleButton;
 import javax.swing.KeyStroke;
 import javax.swing.SwingUtilities;
 import javax.swing.Timer;
@@ -61,7 +60,8 @@ final class AlcNodeView extends JPanel {
     final JLabel status = new JLabel(HELP);
     final JPanel properties = new JPanel();
     final JButton undo, redo, sample;
-    final JToggleButton browse;
+    /** in the window's top bar: Undo and Redo as buttons, this under More */
+    final JCheckBoxMenuItem browse;
     final Timer timer;
     private final JSplitPane leftSplit, rightSplit;
     private final List<PinRow> rows = new ArrayList<PinRow>();
@@ -153,7 +153,7 @@ final class AlcNodeView extends JPanel {
             }
         };
         sample.setEnabled(false);
-        browse = new JToggleButton("Node browser", AlcNodeBrowser.PREFS.getBoolean("browser", true));
+        browse = new JCheckBoxMenuItem("Node browser", AlcNodeBrowser.PREFS.getBoolean("browser", true));
         browse.setToolTipText("Show or hide the list of nodes at the left");
         browse.addActionListener(new ActionListener() {
 
@@ -162,14 +162,6 @@ final class AlcNodeView extends JPanel {
                 place();
             }
         });
-
-        JPanel bar = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 2));
-        bar.add(browse);
-        bar.add(undo);
-        bar.add(redo);
-        JPanel middle = new JPanel(new BorderLayout());
-        middle.add(bar, BorderLayout.NORTH);
-        middle.add(canvas, BorderLayout.CENTER);
 
         JPanel right = new JPanel(new BorderLayout(0, 6));
         JPanel test = new JPanel(new BorderLayout(0, 3)) {
@@ -199,7 +191,7 @@ final class AlcNodeView extends JPanel {
         right.setMinimumSize(new Dimension(160, 100));
         browser.setMinimumSize(new Dimension(120, 100));
 
-        rightSplit = split(middle, right, 1);
+        rightSplit = split(canvas, right, 1);
         leftSplit = split(browser, rightSplit, 0);
         add(leftSplit, BorderLayout.CENTER);
         status.setFont(AlcNodeSkin.TEXT);

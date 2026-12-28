@@ -144,6 +144,11 @@ final class AlcNodeCanvas extends JComponent {
     private Map<String, double[]> stood = new HashMap<String, double[]>();
     private final AlcNodePreview.All previews = new AlcNodePreview.All();
     private AlcNodeBox.Row slideRow;
+    /** where a number without a slider was, and the pointer, when the drag began (NaN: it has one) */
+    private float slideFrom = Float.NaN;
+    private int slideAt;
+    /** the box the pointer is on: its sockets are all full */
+    private String near;
     private String slideNode;
     /** the wire being dragged: from this socket to the pointer */
     private String pullNode, pullPort;
@@ -868,6 +873,35 @@ final class AlcNodeCanvas extends JComponent {
         return AlcNodes.isPin(n.type) && "v".equals(s.key) ? Math.round(v * 100) + "%" : AlcRecipe.num(Math.round(v * 100) / 100f);
     }
 
+    private void near(AlcNodeBox b) {
+        String id = b == null ? null : b.n.id;
+        if (id == null ? near != null : !id.equals(near)) {
+            String was = near;
+            near = id;
+            for (String s : new String[]{was, id}) {
+                AlcNodeBox k = s == null ? null : box(s);
+                if (k != null) {
+                    Point p = screen(k.n.x - 10, k.y - 10);
+                    repaint(p.x, p.y, (int) ((k.w + 20) * zoom) + 2, (int) ((k.h + 20) * zoom) + 2);
+                }
+            }
+        }
+    }
+
+    /** Is this socket only an outline? With nothing in it, until the pointer is near or a wire looks for a place */
+    boolean small(AlcNodeBox b, AlcNodeBox.Row r) {
+        if (drag == WIRE || b.n.id.equals(near) || r.part == AlcNodeBox.Part.LAYER || key(b, r).equals(refused)) {
+            return false;
+        }
+        boolean out = r.part == AlcNodeBox.Part.OUT;
+        for (AlcGraph.Wire w : g().wires) {
+            if (out ? w.from.equals(r.of.id) && w.out.equals(r.port) : w.to.equals(r.of.id) && w.in.equals(r.port)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     int state(AlcNodeBox b, AlcNodeBox.Row r) {
         String key = key(b, r);
         if (key.equals(refused)) {
@@ -910,7 +944,7 @@ final class AlcNodeCanvas extends JComponent {
             if (r != null) {
                 Point2D.Double a = b.socket(r), z = new Point2D.Double(wx(pullTo.x), wy(pullTo.y));
                 g2.setColor(AlcNodeSkin.of(pullKind));
-                g2.setStroke(new BasicStroke(2.6f, BasicStroke.CAP_BUTT, BasicStroke.JOIN_ROUND, 1, new float[]{7, 6}, 0));
+                g2.setStroke(new BasicStroke(AlcNodeSkin.wide(pullKind), BasicStroke.CAP_BUTT, BasicStroke.JOIN_ROUND, 1, new float[]{7, 6}, 0));
                 g2.draw(pullOut ? curve(a, z) : curve(z, a));
             }
         }
@@ -1042,7 +1076,7 @@ final class AlcNodeCanvas extends JComponent {
                 boolean pin = AlcNodes.isPin(g().node(w.from).type) || AlcNodes.isPin(g().node(w.to).type);
                 AlcNodes.Kind k = kindOf(w);
                 g2.setColor(w.broken != null ? AlcTheme.bad() : i == hint ? Color.WHITE : pin ? AlcNodeSkin.PIN : AlcNodeSkin.of(k));
-                float wide = i == hint ? 6f : 2.6f;
+                float wide = i == hint ? 6f : AlcNodeSkin.wide(k);
                 g2.setStroke(w.broken == null ? new BasicStroke(wide, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND)
                         : new BasicStroke(wide, BasicStroke.CAP_BUTT, BasicStroke.JOIN_ROUND, 1, new float[]{7, 6}, 0));
                 g2.draw(c);
@@ -1150,13 +1184,13 @@ final class AlcNodeCanvas extends JComponent {
                 s = r.second.tip;
             } else if (r != null && r.setting != null) {
                 AlcNodes.Setting q = r.setting;
-                s = q.tip + (q.colour == null && q.choices == null ? ". " + AlcRecipe.num(q.min) + " to " + AlcRecipe.num(q.max) + ". Double-click to type" : "");
+                s = q.tip + (q.colour == null && q.choices == null ? ". " + AlcRecipe.num(q.min) + " to " + AlcRecipe.num(q.max) + ". " + (h.box.fed(this, r, w) != null ? "The wire multiplies it. Drag to change it, or double-click to type" : "Double-click to type") : "");
             } else if (h.is("preview")) {
                 s = "What the brush has made up to this node, on the test stroke";
             } else if (h.is("in")) {
-                s = "Takes " + r.kind.one();
+                s = (r.main ? r.label + ". " : "") + "Takes " + r.kind.one();
             } else if (h.is("out")) {
-                s = "Gives " + r.kind.one();
+                s = (r.main ? r.label + ". " : "") + "Gives " + r.kind.one();
             } else if (h.is("section")) {
                 s = AlcNodes.sectionTip(r.section) + ". Click to " + (h.box.n.open.contains(r.section) ? "fold it away" : "open it");
             } else if (r != null && r.part == AlcNodeBox.Part.ORDER) {
@@ -1494,6 +1528,10 @@ final class AlcNodeCanvas extends JComponent {
         }
         Rectangle2D.Double c = b.control(slideRow, false);
         AlcNodes.Setting s = slideRow.setting;
+        if (!Float.isNaN(slideFrom)) {
+            put(g().node(slideNode), s, (float) (slideFrom + (s.max - s.min) * (p.x - slideAt) / zoom / c.width));
+            return;
+        }
         double f = Math.max(0, Math.min(1, (wx(p.x) - b.n.x - c.x) / c.width));
         put(g().node(slideNode), s, (float) (s.min + (s.max - s.min) * f));
     }
@@ -1561,7 +1599,9 @@ final class AlcNodeCanvas extends JComponent {
                 slideRow = h.row;
                 edit.begin();
                 drag = SLIDE;
-                if (b(h).contains(wx(p.x) - h.box.n.x, wy(p.y) - h.box.y)) {
+                slideFrom = h.box.fed(AlcNodeCanvas.this, h.row, g().into(h.id(), h.row.port)) == null ? Float.NaN : value(h.row.of, h.row.setting);
+                slideAt = p.x;
+                if (Float.isNaN(slideFrom) && b(h).contains(wx(p.x) - h.box.n.x, wy(p.y) - h.box.y)) {
                     slide(p);
                 }
             } else if (h.is("choice")) {
@@ -1728,6 +1768,7 @@ final class AlcNodeCanvas extends JComponent {
         @Override
         public void mouseExited(MouseEvent e) {
             mouse = null;
+            near(null);
         }
 
         @Override
@@ -1737,6 +1778,7 @@ final class AlcNodeCanvas extends JComponent {
                 return;
             }
             Hit h = under(e.getPoint());
+            near(h.box);
             setCursor(Cursor.getPredefinedCursor(h.is("in", "out") ? Cursor.CROSSHAIR_CURSOR : h.is("slider", "choice", "swatch", "second", "file", "section", "up", "down") ? Cursor.HAND_CURSOR
                     : Cursor.DEFAULT_CURSOR));
         }

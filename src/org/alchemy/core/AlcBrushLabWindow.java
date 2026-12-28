@@ -77,6 +77,7 @@ public final class AlcBrushLabWindow extends JDialog {
     private final java.awt.CardLayout kinds = new java.awt.CardLayout();
     private final JPanel kind = new JPanel(kinds);
     private AlcNodeView nodeView;
+    private final javax.swing.JPopupMenu moreMenu = new javax.swing.JPopupMenu();
     private JLabel hint;
     private final Map<String, JLabel> dotLabels = new HashMap<String, JLabel>();
     private String layerPrefix = "";
@@ -375,7 +376,15 @@ public final class AlcBrushLabWindow extends JDialog {
                 newRecipe();
             }
         }));
-        top.add(button("Duplicate...", "Save a copy of this brush under a new name", new Runnable() {
+        convert = button("Convert to Nodes", CONVERT, new Runnable() {
+
+            public void run() {
+                convertToNodes();
+            }
+        });
+        top.add(convert);
+        final JButton moreButton = new JButton("More");
+        moreMenu.add(item("Duplicate...", "Save a copy of this brush under a new name", new Runnable() {
 
             public void run() {
                 String n = ask("Name for the copy", w.name + " copy");
@@ -384,14 +393,7 @@ public final class AlcBrushLabWindow extends JDialog {
                 }
             }
         }));
-        convert = button("Convert to Nodes", CONVERT, new Runnable() {
-
-            public void run() {
-                convertToNodes();
-            }
-        });
-        top.add(convert);
-        top.add(button("Rename...", "Give this brush a new name", new Runnable() {
+        moreMenu.add(item("Rename...", "Give this brush a new name", new Runnable() {
 
             public void run() {
                 String old = w.name;
@@ -405,7 +407,7 @@ public final class AlcBrushLabWindow extends JDialog {
                 }
             }
         }));
-        top.add(button("Delete", "Delete this brush from the Brushes folder (a built-in you changed goes back to how it came)", new Runnable() {
+        moreMenu.add(item("Delete", "Delete this brush from the Brushes folder (a built-in you changed goes back to how it came)", new Runnable() {
 
             public void run() {
                 if (AlcRecipes.isBuiltIn(w.name)) {
@@ -420,19 +422,34 @@ public final class AlcBrushLabWindow extends JDialog {
                 }
             }
         }));
-        top.add(button("Save", "Keep the changes in the Brushes folder (a changed built-in keeps your version)", new Runnable() {
-
-            public void run() {
-                save();
-            }
-        }));
-        top.add(button("Update picture", "Draw this brush's picture for the brush list again, in your colours and palette as they are now, and one for each of its variations "
+        moreMenu.addSeparator();
+        moreMenu.add(item("Update picture", "Draw this brush's picture for the brush list again, in your colours and palette as they are now, and one for each of its variations "
                 + "(from the brush as saved). A brush gets one the first time it's saved; after that, only when you ask", new Runnable() {
 
             public void run() {
                 updatePicture();
             }
         }));
+        moreButton.setToolTipText("Copy, rename or delete this brush, draw its picture again, and what the window shows");
+        moreButton.setIcon(new Down());
+        moreButton.setHorizontalTextPosition(javax.swing.SwingConstants.LEFT);
+        moreButton.addActionListener(new ActionListener() {
+
+            public void actionPerformed(ActionEvent e) {
+                moreMenu.show(moreButton, 0, moreButton.getHeight());
+            }
+        });
+        top.add(moreButton);
+        JButton save = button("Save", "Keep the changes in the Brushes folder (a changed built-in keeps your version)", new Runnable() {
+
+            public void run() {
+                save();
+            }
+        });
+        save.setBackground(AlcTheme.accent());
+        save.setForeground(AlcNodeSkin.ON_TITLE);
+        save.setFont(save.getFont().deriveFont(java.awt.Font.BOLD));
+        top.add(save);
 
         // left: the path and the layers
         itemList.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
@@ -678,6 +695,35 @@ public final class AlcBrushLabWindow extends JDialog {
         weighSoon();
     }
 
+    /** the arrow of a button that opens a menu */
+    private static final class Down implements javax.swing.Icon {
+
+        public int getIconWidth() {
+            return 8;
+        }
+
+        public int getIconHeight() {
+            return 5;
+        }
+
+        public void paintIcon(Component c, java.awt.Graphics g, int x, int y) {
+            g.setColor(c.getForeground());
+            g.fillPolygon(new int[]{x, x + 8, x + 4}, new int[]{y, y, y + 5}, 3);
+        }
+    }
+
+    private static javax.swing.JMenuItem item(String text, String tip, final Runnable r) {
+        javax.swing.JMenuItem i = new javax.swing.JMenuItem(text);
+        i.setToolTipText(tip);
+        i.addActionListener(new ActionListener() {
+
+            public void actionPerformed(ActionEvent e) {
+                r.run();
+            }
+        });
+        return i;
+    }
+
     // ---------------------------------------------------------------- brushes made of nodes
 
     /** The nodes, or null for a slider brush */
@@ -756,6 +802,10 @@ public final class AlcBrushLabWindow extends JDialog {
         if (nodes) {
             if (nodeView == null) {
                 nodeView = new AlcNodeView();
+                int at = topBar.getComponentZOrder(convert);
+                topBar.add(nodeView.redo, at);
+                topBar.add(nodeView.undo, at);
+                moreMenu.add(nodeView.browse);
                 kind.add(nodeView, NODES);
             }
             final AlcRecipe r = w;
@@ -770,6 +820,11 @@ public final class AlcBrushLabWindow extends JDialog {
             weighed = nodeView.canvas.edit().looks();
         } else if (nodeView != null) {
             nodeView.shut();
+        }
+        if (nodeView != null) {   // a slider brush has no undo of its own
+            nodeView.undo.setVisible(nodes);
+            nodeView.redo.setVisible(nodes);
+            nodeView.browse.setVisible(nodes);
         }
         pinsRow.setVisible(!nodes);
         hint.setVisible(!nodes);
@@ -1191,6 +1246,16 @@ public final class AlcBrushLabWindow extends JDialog {
                 java.awt.Rectangle b = k.getBounds(), bar = new java.awt.Rectangle(0, 0, topBar.getWidth(), topBar.getHeight());
                 java.awt.Rectangle onWindow = javax.swing.SwingUtilities.convertRectangle(topBar, b, getContentPane());
                 return k.isVisible() && bar.contains(b) && onWindow.x + onWindow.width <= getContentPane().getWidth();
+            }
+        }
+        return false;
+    }
+
+    /** is this under More (for tests) */
+    boolean moreHas(String text) {
+        for (Component k : moreMenu.getComponents()) {
+            if (k instanceof javax.swing.JMenuItem && text.equals(((javax.swing.JMenuItem) k).getText())) {
+                return true;
             }
         }
         return false;

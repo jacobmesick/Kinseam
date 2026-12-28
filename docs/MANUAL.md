@@ -833,8 +833,8 @@ If one has the same name as a brush that comes with Kinseam, the built-in brush 
   smoothly.
 - **Save** keeps the brush as a small text file in the **Brushes** folder, next to Songs and
   Scenes. Send the file to a friend and it shows up in their brush list. Saving a built-in keeps
-  your version; **Delete** brings the original back.
-- **Update picture** draws the brush's picture in the brush list again, and one for each of its
+  your version; **More > Delete** brings the original back.
+- **More > Update picture** draws the brush's picture in the brush list again, and one for each of its
   variations, from the brush as saved, in your colours and palette strip as they are now: choose the
   colours you want it to have first. (A colour too dark to see there is drawn light, and what the
   music does doesn't show in a still picture.) A new brush gets its picture the first time you save it;

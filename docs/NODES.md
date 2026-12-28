@@ -72,7 +72,7 @@ A Curve after a music signal is the most useful habit in node brushes.
 ### Step 7: give the stars colours
 
 Drag in **Palette** and wire it to the second Layer's **Colour**. Each star takes one of its five colours. Click a swatch on the
-Palette to change it. Press **Node browser** to put the browser away when you want more room.
+Palette to change it. Untick **More > Node browser** to put the browser away when you want more room.
 
 ![Palette wired into the second Layer's Colour](manual/nodes/step-7-colour.png)
 

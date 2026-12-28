@@ -148,7 +148,7 @@ public class NodeFoldCheck {
         // what is under the tray can't be hit
         AlcGraph.Node l = d.e.graph().node("l");
         d.e.move("l", 420, 10);
-        Point p = d.c.screen(440, 14);
+        Point p = d.c.screen(448, 95);
         need(d.c.hit(p).equals(""), "a node under the tray is out of reach: " + d.c.hit(p));
         d.c.undo();
         // the frame moves them

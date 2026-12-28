@@ -3,6 +3,8 @@
 Drawings: [nothing selected](node-look/nothing-selected.png), [one node selected](node-look/one-selected.png). They show the
 idea; sizes and words may move a little.
 
+Ships as .58, after the other work now going into .56 and .57. It stays on its own branch until then.
+
 ## Why
 
 A brush is its wires, and today the wires are the weakest thing on the screen: blur a picture of the editor and only title bars and
@@ -30,7 +32,9 @@ selected node; the bottom of it describes the setting under the pointer.
   Folded sections stay folded. Settings that don't matter now are left out, as on the node.
 - **The box at the bottom** describes the setting under the pointer: what it does, from what to what, and what is plugged in. It works for a slider in the panel and
   one on the node. It keeps the last one when the pointer leaves, and has a fixed height so nothing jumps. The keyboard's focus counts as the pointer.
-- **Nothing or several selected**: the whole brush. "What this brush does" (step 3) and the pinned settings.
+- **Nothing, several, or the Brush node selected**: the whole brush. The finished stroke, its picture as it stands in the brush list (Kinseam has no
+  list called favourites; the brush list at the left and the toolbar are where a brush is picked), the pinned settings that go with it to the toolbar,
+  and later "What this brush does" (step 3). Added by the artist: clicking empty space or the last node always brings the finished brush back.
 - **The test stroke stays at the top always**, to see what a slider does while it moves. With one node selected it can show the *whole brush* or *up to this node*.
 - **Settings fold.** A node shows its main settings and those wired or changed; the rest are behind "4 more settings". What has been changed is never hidden.
 - **A pin is a tag on its wire.** Selected, it has the same panel as any node.

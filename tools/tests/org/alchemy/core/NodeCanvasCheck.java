@@ -255,8 +255,9 @@ public class NodeCanvasCheck {
 
         // ---- sliders
         d = new Desk(base);
-        d.drag(d.c.controlAt("r", "width", 0.2), d.c.controlAt("r", "width", 0.5));
-        need(Math.abs(d.num("r", "width") - 40) < 2 && d.e.undo() && !d.e.canUndo(), "a slider follows the pointer, one undo step");
+        d.drag(d.c.controlAt("w", "wave", 0.2), d.c.controlAt("w", "wave", 0.5));
+        AlcNodes.Setting wave = AlcNodes.get("wave").setting("wave");
+        need(Math.abs(d.num("w", "wave") - (wave.min + wave.max) / 2) < 3 && d.e.undo() && !d.e.canUndo(), "a slider follows the pointer, one undo step");
         d.press(d.c.controlAt("r", "width", 0.2));
         d.move(new Point(-400, 900));
         d.lift(new Point(-400, 900));

@@ -54,6 +54,8 @@ final class AlcNodeBox {
         String end = "";
         /** of a foldaway section's header: which */
         String section;
+        /** the way through the node: its socket is on the title line, and has no words */
+        boolean main;
         int y, h = ROW;
 
         Row(Part part, String port, String label, AlcNodes.Kind kind) {
@@ -132,21 +134,50 @@ final class AlcNodeBox {
         } else {
             plain();
         }
+        if (t != null) {
+            through();
+        }
         int y = TITLE + 4, more = 0;
         for (Row r : rows) {
             r.of = r.of == null ? n : r.of;
+            if (r.main) {
+                r.y = 0;
+                r.h = TITLE;
+                continue;
+            }
             r.y = y;
             y += r.h;
             more += q != null ? 0 : r.section != null || r.setting != null && (r.setting.section != null || r.setting.late || "follow".equals(r.setting.key)) ? r.h : 0;
         }
-        h = y + 6;
+        h = y == TITLE + 4 ? TITLE : y + 6;   // nothing under it: just the title
         bare = h - more;
         FontRenderContext f = new FontRenderContext(null, true, true);
         double need = width(title, AlcNodeSkin.BOLD, f) + (tag.length() > 0 ? 14 + width(tag, AlcNodeSkin.SMALL, f) : 0) + 20;
         for (Row r : rows) {
-            need = Math.max(need, PAD + width(r.label, AlcNodeSkin.TEXT, f) + 8 + control(r) + PAD);
+            need = r.main ? need : Math.max(need, PAD + width(r.label, AlcNodeSkin.TEXT, f) + 8 + control(r) + PAD);
         }
         w = (int) Math.min(WIDEST, Math.max(WIDTH, Math.ceil(need)));
+    }
+
+    /** its only output, and the input that is worked on, go on the title line, so a chain of nodes runs straight */
+    private void through() {
+        Row in = null, out = null;
+        int ins = 0, outs = 0;
+        for (Row r : rows) {
+            if (r.part == Part.OUT) {
+                out = r;
+                outs++;
+            } else if (r.part == Part.IN && (group == null ? "a".equals(r.port) : AlcNodeSkin.route(r.kind))) {
+                in = r;
+                ins++;
+            }
+        }
+        if (out != null && outs == 1) {
+            out.main = true;
+        }
+        if (in != null && ins == 1) {
+            in.main = AlcNodeSkin.route(in.kind) || t.in.size() == 1 && t.out.size() == 1 && t.out.get(0).kind == in.kind;
+        }
     }
 
     /** the room a preview takes above a node this wide */
@@ -426,7 +457,7 @@ final class AlcNodeBox {
     List<Rectangle2D> words(FontRenderContext f) {
         List<Rectangle2D> l = new ArrayList<Rectangle2D>();
         for (Row r : rows) {
-            if (r.part == Part.FILE) {   // its words are inside its control, cut to fit
+            if (r.main || r.part == Part.FILE) {   // it has none, or they are inside its control, cut to fit
                 l.add(new Rectangle2D.Double(PAD - 2, r.y, 0, r.h));
                 continue;
             }
@@ -446,7 +477,7 @@ final class AlcNodeBox {
             g2.setColor(AlcNodeSkin.BOX);
             g2.fill(new RoundRectangle2D.Double(k * 4, k * 4, w, h, 12, 12));
             g2.setStroke(new BasicStroke(1f));
-            g2.setColor(AlcTheme.line());
+            g2.setColor(AlcNodeSkin.EDGE);
             g2.draw(new RoundRectangle2D.Double(k * 4, k * 4, w, h, 12, 12));
         }
         g2.setColor(new Color(0, 0, 0, 60));
@@ -455,11 +486,11 @@ final class AlcNodeBox {
         g2.fill(all);
         java.awt.Shape clip = g2.getClip();
         g2.clip(new Rectangle2D.Double(0, 0, w, TITLE));
-        g2.setColor(AlcNodeSkin.of(t));
-        g2.fill(new RoundRectangle2D.Double(0, 0, w, TITLE + 12, 12, 12));
+        g2.setColor(AlcNodeSkin.title(t, chosen));
+        g2.fill(new RoundRectangle2D.Double(0, 0, w, Math.min(h, TITLE + 12), 12, 12));
         g2.setClip(clip);
         g2.setStroke(new BasicStroke(chosen || failed != null ? 2f : 1f));
-        g2.setColor(failed != null ? AlcTheme.bad() : chosen ? AlcTheme.accent() : AlcTheme.line());
+        g2.setColor(failed != null ? AlcTheme.bad() : chosen ? AlcTheme.accent() : AlcNodeSkin.EDGE);
         g2.draw(all);
         if (n.id.equals(c.lit())) {
             g2.setStroke(new BasicStroke(3f));
@@ -509,6 +540,9 @@ final class AlcNodeBox {
         AlcGraph.Wire in = r.port == null || r.part == Part.OUT ? null : r.part == Part.LAYER ? g.connected().get(r.layer) : g.into(r.of.id, r.port);
         switch (r.part) {
             case OUT:
+                if (r.main) {
+                    break;
+                }
                 text(g2, r.label, w - PAD - width(r.label, AlcNodeSkin.TEXT, f), base, AlcNodeSkin.TEXT, words);
                 break;
             case ORDER:
@@ -577,6 +611,9 @@ final class AlcNodeBox {
                 g2.draw(new Rectangle2D.Double(PAD, r.y + 3, w - 2 * PAD, 10));
                 break;
             default:
+                if (r.main) {
+                    break;
+                }
                 text(g2, group == null ? r.label : fit(r.label, w - 2 * PAD - 8 - control(r), AlcNodeSkin.TEXT, f), PAD, base, AlcNodeSkin.TEXT, r.part == Part.NEXT ? dim : words);
                 if (r.setting != null && c.differs(r.of.id, r.setting.key)) {
                     dot(g2, r);
@@ -591,6 +628,10 @@ final class AlcNodeBox {
             Composite was = g2.getComposite();
             if (state == AlcNodeCanvas.FADED) {
                 g2.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, 0.22f));
+            }
+            if (c.small(this, r)) {
+                AlcNodeSkin.hollow(g2, r.kind, p.x - n.x, p.y - y, AlcNodeSkin.of(r.kind));
+                return;
             }
             AlcNodeSkin.socket(g2, r.kind, p.x - n.x, p.y - y, AlcNodeSkin.SOCKET * (state == AlcNodeCanvas.FITS || state == AlcNodeCanvas.REFUSED ? 1.5 : 1),
                     state == AlcNodeCanvas.REFUSED ? AlcTheme.bad() : t == null ? AlcTheme.textDim() : AlcNodeSkin.of(r.kind));
@@ -645,6 +686,12 @@ final class AlcNodeBox {
         } else if (s.choices != null) {
             choice(g2, b, in == null ? s.names ? picture(g.choice(r.of, s.key)) : cap(g.choice(r.of, s.key)) : "by the wire", in != null, f);
         } else {
+            String fed = fed(c, r, in);
+            if (fed != null) {
+                fed = fit(fed, w - 2 * PAD - width(r.label, AlcNodeSkin.TEXT, f) - 8, AlcNodeSkin.SMALL, f);
+                text(g2, fed, w - PAD - width(fed, AlcNodeSkin.SMALL, f), base, AlcNodeSkin.SMALL, AlcNodes.isPin(g.node(in.from).type) ? AlcNodeSkin.PIN : AlcNodeSkin.of(AlcNodes.Kind.SIGNAL));
+                return;
+            }
             float v = c.value(r.of, s), at = s.max > s.min ? (v - s.min) / (s.max - s.min) : 0;
             double mid = r.y + r.h / 2.0;
             Color on = AlcNodes.isPin(r.of.type) ? AlcNodeSkin.PIN : AlcTheme.accent();
@@ -656,6 +703,16 @@ final class AlcNodeBox {
             String shown = c.text(r.of, s);
             text(g2, shown, w - PAD - width(shown, AlcNodeSkin.SMALL, f), base, AlcNodeSkin.SMALL, AlcTheme.text());
         }
+    }
+
+    /** "40 x Pressure": a number that a signal is plugged into, in words (null: nothing is, so it has its slider) */
+    String fed(AlcNodeCanvas c, Row r, AlcGraph.Wire in) {
+        if (in == null || in.broken != null || r.setting == null || r.setting.colour != null || r.setting.choices != null) {
+            return null;
+        }
+        AlcGraph.Node a = g.node(in.from);
+        AlcNodes.Type k = AlcNodes.get(a.type);
+        return c.text(r.of, r.setting) + " \u00d7 " + (AlcNodes.isPin(a.type) ? g.pinName(a) : k == null ? a.type : k.name);
     }
 
     /** a texture's name as it is shown */

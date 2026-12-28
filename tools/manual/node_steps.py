@@ -78,7 +78,7 @@ number(a + '.spacing', 44); number(st + '.size', 34); time.sleep(3.5); shot('5-s
 k = place('Kick', at(0.10, 0.80)); wire(k + '.o', st + '.size'); fit()
 c = place('Curve', halfway(k + '.o', st + '.size')); fit(); number(c + '.lo', 0.4); number(c + '.hi', 1.4); time.sleep(0.6); shot('6-kick', kick=True)
 # 7: colours
-pa = place('Palette', at(0.60, 0.78)); click('Node browser'); fit(); wire(pa + '.o', l + '.c'); time.sleep(0.6); shot('7-colour', kick=True)
+pa = place('Palette', at(0.60, 0.78)); click('More'); click('Node browser'); fit(); wire(pa + '.o', l + '.c'); time.sleep(0.6); shot('7-colour', kick=True)
 # 8: what doesn't fit
 said = wire(l + '.o', 'ribbon1.a'); shot('8-refused'); need('plugs only into the Brush' in said, said); time.sleep(5)
 # 9: a slider of its own
