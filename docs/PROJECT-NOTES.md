@@ -957,6 +957,22 @@ screenshots; blend.sh with GPU=1.
 - Tests: `ClipFileCheck`, `ClipSnapshotCheck`, `ClipStandInCheck`, `ClipScheduleCheck`,
   `ClipKeysCheck`, `ClipSongCheck`, `tools/tests/clips.sh`.
 
+## Living SVG
+
+- `AlcLiving` records every stroke as it is drawn (always on, in memory), `AlcLivingDrawing` is the text it is
+  kept as (one `key=value` a line, version 1), `AlcLivingRun` plays an opened one. File > Export's SVG carries it in
+  `<metadata><kinseam:drawing xmlns:kinseam="urn:kinseam:living">`, gzip and base64. Never any sound.
+- Playing: each brush runs as a private copy (`AlcPreviewSandbox`, as Clips do), with the recorded recipe, seed,
+  colours, palettes and pen; the canvas gets a stand-in for each shape (`AlcShape.opened`, so the brush in use
+  doesn't take it for its own: `AlcMusic` would swell it).
+- `AlcShape.drawn` ties a shape to its stroke. `newDrawn` is the stroke being drawn or grown now.
+- What the stroke limit removes goes through `AlcLayerLimit.removeShapes` to `AlcLiving.trimmed`: kept, with when it
+  left (`gone`). Undo and Clear don't go there.
+- Only Brush Lab strokes are fed at their recorded times (`AlcTime.pretend`): other brushes keep one clock for all
+  their strokes, and going back in time upsets it.
+- Reading an SVG never fetches anything outside it (no DTDs or external entities).
+- Tests: `LivingSvgCheck`, `tools/tests/living.sh`.
+
 ### Grain X / Grain Y and hit randoms (claude/grain-move-random)
 - `Ln.grainx` / `Ln.grainy` (-400..400 px, 0 = not written) slide a layer's grain inside it: BrushLab passes them
   through `Grain` to `AlcShape.setGrain(name, strength, size, ox, oy)`, and `AlcGrain.paint(..., ox, oy)` moves
@@ -1331,3 +1347,13 @@ place. `life.ripstir` puts a share of the push into the fluid through `AlcPulse.
 whole sheet when a wave would fold neighbouring points over each other. Its outermost cells
 must stay 0 (a push there never ends, and the limiter then hides everything else). Flat, it sleeps. Ink displaced now isn't a wall.
 Pulse is unchanged. Tests: `RippleCheck`, `tools/tests/ripple.sh`.
+
+## The new engine (2026-12-27)
+
+- Off by default: Performance > Draw with > *Graphics card, new engine* (`AlcGpuInk.isWanted`).
+- `AlcInk` is a shape as points; `AlcGpuInk` has the card build it. `AlcShape.getPath()` still gives the
+  outline to anything that asks, but asking builds it: in code that runs every frame use `hasPath()`,
+  `getInk()`, `AlcInk.bounds()` and `AlcInk.segments()` instead.
+- Changing a shape's path drops its ink, so a brush or affect that knows nothing of ink stays correct.
+- `AlcStrokeRoom` works out how many strokes fit, leaves out covered ones and fades out the oldest.
+- What is on the engine, what isn't, timings and tests: `docs/ENGINE-BUILD-LOG.md`.

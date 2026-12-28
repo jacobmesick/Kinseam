@@ -2275,6 +2275,21 @@ public final class AlcControl {
             }
             int n = AlcCanvasStore.open(f);
             return "Added " + n + " strokes from " + f;
+        } else if (act.equals("open_living")) {
+            File f = inFolder(str(a, "path", null), folder, ".svg");
+            if (!f.exists()) {
+                throw new Oops("No file " + f);
+            }
+            AlcLivingDrawing d = AlcLiving.read(f);
+            if (d == null) {
+                throw new Oops(f + " holds only the picture, not how it was drawn");
+            }
+            boolean finished = "finished".equals(str(a, "way", "redraw"));
+            AlcLivingRun run = AlcLiving.get().play(d, finished, f.getName());
+            return Json.obj("file", f.getPath(), "way", finished ? "finished" : "redraw", "strokes", run.total(),
+                    "drawn_with_affects", run.withAffects);
+        } else if (act.equals("living")) {
+            return Json.obj("playing", AlcLiving.get().describe());
         } else if (act.equals("export_image")) {
             File f = inFolder(str(a, "path", "Kinseam " + stamp), folder, ".png");
             BufferedImage im = "canvas".equals(a.get("view")) ? canvasImage() : outputImage();
@@ -2285,7 +2300,7 @@ public final class AlcControl {
             boolean pdf = "pdf".equals(str(a, "format", "svg"));
             File f = inFolder(str(a, "path", "Kinseam " + stamp), folder, pdf ? ".pdf" : ".svg");
             f.getParentFile().mkdirs();
-            boolean ok = pdf ? Alchemy.session.saveSinglePdf(f) : Alchemy.session.saveSVG(f);
+            boolean ok = pdf ? Alchemy.session.saveSinglePdf(f) : Alchemy.session.saveSVG(f, true);
             if (!ok) {
                 throw new Oops("Couldn't write " + f);
             }
@@ -2296,7 +2311,7 @@ public final class AlcControl {
         if (fs != null) {
             java.util.Arrays.sort(fs);
             for (File f : fs) {
-                if (f.getName().endsWith(".kcanvas") || f.getName().endsWith(".png")) {
+                if (f.getName().endsWith(".kcanvas") || f.getName().endsWith(".svg") || f.getName().endsWith(".png")) {
                     l.add(f.getName());
                 }
             }
@@ -2611,6 +2626,10 @@ public final class AlcControl {
         if (a.get("render_scale") != null) {
             Alchemy.canvas.setRenderScale((float) num(a, "render_scale", 1));   // (0.4 - 1; it asks for a frame)
         }
+        if (a.get("new_engine") != null) {
+            AlcGpuInk.setWanted(Boolean.parseBoolean(String.valueOf(a.get("new_engine"))));
+            Alchemy.canvas.requestRedraw();
+        }
         Runtime rt = Runtime.getRuntime();
         Map<String, Object> m = new LinkedHashMap<String, Object>();
         m.put("fps", round(AlcPerf.getRendersPerSecond()));
@@ -2625,6 +2644,12 @@ public final class AlcControl {
         m.put("mode", AlcPerfGuard.MODES[AlcPerfGuard.get().getMode()]);
         m.put("auto_resolution", AlcPerfGuard.AUTO[AlcPerfGuard.get().getAuto()]);
         m.put("longest_stroke", AlcPerfGuard.get().getLongestStroke());
+        m.put("new_engine", AlcInk.wanted());
+        if (AlcInk.wanted()) {
+            m.put("strokes_drawn", AlcStrokeRoom.get().getShown());
+            m.put("strokes_covered", AlcStrokeRoom.get().getHidden());
+            m.put("strokes_that_fit", AlcStrokeRoom.get().getRoom());
+        }
         m.put("strokes", Alchemy.canvas.shapes.size());
         m.put("gpu", plain(AlcGpu.status()));
         // Kinseam stroke shading: the card's time for Metal (the shared passes), Glass and Travel

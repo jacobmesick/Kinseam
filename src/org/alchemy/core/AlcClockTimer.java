@@ -26,6 +26,9 @@ public class AlcClockTimer extends Timer {
     /** Kinseam stillness: what this timer animates (AlcStill), worked out on first use */
     private int kind = -1;
 
+    /** the class of what this timer calls, found on first use */
+    private String listens;
+
     /** Kinseam live preview: the sandbox this timer's brush runs in, or null */
     private final AlcPreviewSandbox sandbox;
 
@@ -41,7 +44,18 @@ public class AlcClockTimer extends Timer {
     @Override
     protected void fireActionPerformed(ActionEvent e) {
         if (sandbox == null) {
-            super.fireActionPerformed(e);
+            if (listens == null) {
+                ActionListener[] l = getActionListeners();
+                listens = l.length == 0 ? "" : l[0].getClass().getName();
+            }
+            // shapes a brush grows by itself belong to its latest stroke (living SVG)
+            AlcLivingDrawing.Stroke before = AlcShape.newDrawn;
+            AlcShape.newDrawn = AlcLiving.latest(listens);
+            try {
+                super.fireActionPerformed(e);
+            } finally {
+                AlcShape.newDrawn = before;
+            }
             return;
         }
         if (sandbox.isDisposed()) {

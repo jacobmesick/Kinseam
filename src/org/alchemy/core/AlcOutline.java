@@ -207,7 +207,7 @@ public final class AlcOutline {
                 g2.setStroke(pass == 0 ? DARK : LIGHT);
                 for (int i = 0; i < list.size(); i++) {
                     AlcShape s = list.get(i);
-                    if (s == null || s.path == null) {
+                    if (s == null || s.path() == null) {
                         continue;
                     }
                     float f = i >= liveFrom || s.born <= 0 ? 1f : fade(m, Math.min(s.born, now), now);

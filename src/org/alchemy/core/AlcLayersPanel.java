@@ -30,6 +30,10 @@ final class AlcLayersPanel extends AlcPanelDialog {
     private final JLabel count = new JLabel();
     private final JLabel perf = new JLabel();
     private final JLabel gpuStatus = new JLabel();
+    private final javax.swing.JComboBox engineBox;
+    private final JLabel roomText = new JLabel(" ");
+    private final javax.swing.JProgressBar roomBar = new javax.swing.JProgressBar(0, 100);
+    private final JCheckBox letGo = new JCheckBox("When it is full, let the oldest strokes fade out");
 
     AlcLayersPanel(java.awt.Frame owner) {
         super(owner, "Visual Performance", "layers");
@@ -117,10 +121,12 @@ final class AlcLayersPanel extends AlcPanelDialog {
         text.add(measure);
         // Kinseam: draw on the graphics card or the processor
         text.add(Box.createVerticalStrut(6));
-        final javax.swing.JComboBox engineBox = new javax.swing.JComboBox(new String[]{"Processor", "Graphics card"});
-        engineBox.setSelectedIndex(AlcGpu.isWanted() ? 1 : 0);
+        engineBox = new javax.swing.JComboBox(new String[]{"Processor", "Graphics card", "Graphics card, new engine"});
+        engineBox.setSelectedIndex(!AlcGpu.isWanted() ? 0 : AlcGpuInk.isWanted() ? 2 : 1);
         engineBox.setToolTipText("Graphics card: strokes are drawn with OpenGL on the graphics card and handed back,\n"
-                + "so the screen and Spout work as before. Falls back to the processor by itself if the card can't.");
+                + "so the screen and Spout work as before. Falls back to the processor by itself if the card can't.\n"
+                + "New engine: the card shapes Brush Lab's lines, dots, stamps and sparks itself, so many more strokes\n"
+                + "move at full speed. Everything it can't shape yet is drawn as with Graphics card.");
         final int[] sampleSteps = {0, 2, 4, 8, 16};
         final javax.swing.JComboBox smoothBox = new javax.swing.JComboBox(new String[]{"Off", "2x", "4x", "8x", "16x"});
         int si = 3;
@@ -136,7 +142,9 @@ final class AlcLayersPanel extends AlcPanelDialog {
         engineBox.addActionListener(new ActionListener() {
 
             public void actionPerformed(ActionEvent e) {
-                AlcGpu.setWanted(engineBox.getSelectedIndex() == 1);
+                AlcGpu.setWanted(engineBox.getSelectedIndex() > 0);
+                AlcGpuInk.setWanted(engineBox.getSelectedIndex() == 2);
+                letGo.setEnabled(AlcGpuInk.isWanted());
                 smoothBox.setEnabled(AlcGpu.isWanted());
                 Alchemy.canvas.requestRedraw();
                 refresh();
@@ -158,6 +166,25 @@ final class AlcLayersPanel extends AlcPanelDialog {
         engineRow.add(smoothRow, BorderLayout.EAST);
         text.add(engineRow);
         text.add(gpuStatus);
+        // Kinseam's new engine: how many strokes fit, and what happens when no more do
+        text.add(Box.createVerticalStrut(4));
+        text.add(roomText);
+        roomBar.setToolTipText("<html>How full the new engine is: strokes drawn now, against how many like them this computer can move<br>"
+                + "at the frame rate cap below. It is worked out from what each frame really takes, so it changes<br>"
+                + "with the brush, the canvas size, effects and Spout.</html>");
+        text.add(roomBar);
+        letGo.setSelected(AlcStrokeRoom.get().isLettingGo());
+        letGo.setEnabled(AlcGpuInk.isWanted());
+        letGo.setToolTipText("<html>Strokes completely covered by solid ones stop being drawn first: nobody can see the difference.<br>"
+                + "If that isn't enough, the oldest fade out and leave the canvas. A recording and a living SVG keep them all.<br>"
+                + "Off: nothing leaves, and the drawing gets slower instead.</html>");
+        letGo.addActionListener(new ActionListener() {
+
+            public void actionPerformed(ActionEvent e) {
+                AlcStrokeRoom.get().setLettingGo(letGo.isSelected());
+            }
+        });
+        text.add(letGo);
         // Kinseam: Performance mode and auto resolution
         text.add(Box.createVerticalStrut(6));
         final javax.swing.JComboBox modeBox = new javax.swing.JComboBox(AlcPerfGuard.MODES);
@@ -304,6 +331,15 @@ final class AlcLayersPanel extends AlcPanelDialog {
 
     private void refresh() {
         gpuStatus.setText("<html><small>" + AlcGpu.status() + "</small></html>");
+        int engine = !AlcGpu.isWanted() ? 0 : AlcGpuInk.isWanted() ? 2 : 1;
+        if (engineBox.getSelectedIndex() != engine && !engineBox.isPopupVisible()) {
+            engineBox.setSelectedIndex(engine);   // (switched somewhere else)
+        }
+        AlcStrokeRoom sr = AlcStrokeRoom.get();
+        roomText.setText("<html><small>" + sr.describe() + "</small></html>");
+        int fits = sr.getRoom();
+        roomBar.setVisible(AlcInk.wanted());
+        roomBar.setValue(fits <= 0 ? 0 : Math.min(100, Math.round(100f * sr.getShown() / fits)));
         costNow.setText(costNowText());
         count.setText("On the canvas now: " + AlcLayerLimit.get().getStrokeCount() + " strokes");
         float r = AlcPerf.getRendersPerSecond(), ms = AlcPerf.getMsPerRender();
@@ -313,6 +349,9 @@ final class AlcLayersPanel extends AlcPanelDialog {
                 + "%d cores (%d in use), live resolution %d%%</html>",
                 r, ms, load, shapes, cachedN, AlcParallel.getCores(), Math.min(AlcParallel.getCores(), AlcParallel.getTunedThreads()),
                 Math.round(Alchemy.canvas.getRenderScale() * 100)));
+        if (isVisible() && getPreferredSize().height > getHeight()) {
+            pack();   // (a line more than there was room for)
+        }
     }
 
     private final JLabel costNow = new JLabel(" ");

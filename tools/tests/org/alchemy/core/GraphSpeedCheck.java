@@ -141,7 +141,8 @@ public class GraphSpeedCheck {
                 for (int k = 0; k < runs.length; k++) {
                     for (Object p : (List<?>) pending.get(all.get(k))) {
                         GeneralPath q = (GeneralPath) field(p.getClass(), "g").get(p);
-                        pa += q == null ? 0 : points(q);
+                        AlcInk ink = (AlcInk) field(p.getClass(), "ink").get(p);   // (the new engine: points, not an outline)
+                        pa += q != null ? points(q) : ink != null ? points(ink.outline()) : 0;
                     }
                     for (AlcGraphRun.Piece p : runs[k].layout(now)) {
                         pb += points(p.path);

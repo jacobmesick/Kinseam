@@ -32,7 +32,7 @@ import org.alchemy.spout.SyphonBridge;
 public final class AlcSpout {
 
     private static final AlcSpout INSTANCE = new AlcSpout();
-    public static final String SENDER_NAME = "Kinseam";
+    public static final String SENDER_NAME = System.getProperty("kinseam.spoutName", "Kinseam");   // (another name: tests beside a running Kinseam)
 
     public static AlcSpout get() {
         return INSTANCE;

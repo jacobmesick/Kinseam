@@ -1,0 +1,616 @@
+/*
+ *  This file is part of the Alchemy project - http://al.chemy.org
+ *
+ *  Alchemy is free software: you can redistribute it and/or modify
+ *  it under the terms of the GNU General Public License as published by
+ *  the Free Software Foundation, either version 3 of the License, or
+ *  (at your option) any later version.
+ */
+package org.alchemy.core;
+
+import java.awt.Color;
+import java.awt.GradientPaint;
+import java.awt.event.ActionEvent;
+import java.awt.event.ActionListener;
+import java.awt.event.MouseEvent;
+import java.awt.geom.AffineTransform;
+import java.awt.geom.GeneralPath;
+import java.awt.geom.Point2D;
+import java.io.BufferedInputStream;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.IdentityHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.zip.GZIPInputStream;
+import java.util.zip.GZIPOutputStream;
+
+/**
+ * Kinseam living SVG. While you draw, every stroke remembers how it was made (AlcLivingDrawing.Stroke, held by
+ * its own shapes, so it goes when they go). Exporting an SVG writes the picture as always and tucks that
+ * recording inside it; opening one draws it again - stroke by stroke, or finished at once - with the
+ * brushes hearing whatever plays now. No audio is ever kept. Swing thread only.
+ */
+public final class AlcLiving {
+
+    static final String NS = "urn:kinseam:living";
+    /** the longest wait between two strokes when a drawing is drawn again, ms */
+    static final long MAX_PAUSE = 2000;
+    private static final int MAX_TEXT = 256 << 20;
+    private static final AlcLiving INSTANCE = new AlcLiving();
+
+    public static AlcLiving get() {
+        return INSTANCE;
+    }
+
+    private AlcLiving() {
+    }
+
+    // ---------------------------------------------------------------- remembering strokes
+
+    /** each brush's stroke being drawn, and its latest one (shapes it grows later belong to that) */
+    private final Map<AlcModule, AlcLivingDrawing.Stroke> open = new IdentityHashMap<AlcModule, AlcLivingDrawing.Stroke>();
+    private final Map<String, java.lang.ref.WeakReference<AlcLivingDrawing.Stroke>> latest = new HashMap<String, java.lang.ref.WeakReference<AlcLivingDrawing.Stroke>>();
+    /** the stroke whose pen event a brush is handling now */
+    private AlcLivingDrawing.Stroke at;
+
+    /** A brush on the real canvas is about to get this pen event (the brush in use, or an echo brush) */
+    void before(AlcModule m, MouseEvent e, char kind) {
+        at = null;
+        try {
+            AlcLivingDrawing.Stroke s = kind == 'P' ? begin(m) : open.get(m);
+            if (s == null) {
+                return;
+            }
+            AlcCanvas c = Alchemy.canvas;
+            boolean song = AlcSongs.get().isFeeding();
+            Point2D.Float t = song ? null : c.getPenTilt();
+            s.add(kind, AlcTime.ms() - s.start, e.getX(), e.getY(), c.getPenPressure(), c.getPenType(), t == null ? 0 : t.x, t == null ? 0 : t.y, -1);
+            at = s;
+            AlcShape.newDrawn = s;
+            if (kind == 'R') {
+                open.remove(m);
+            }
+        } catch (RuntimeException ex) {
+            // remembering must never get in the way of drawing
+            open.remove(m);
+        }
+    }
+
+    void after() {
+        at = null;
+        AlcShape.newDrawn = null;
+    }
+
+    private AlcLivingDrawing.Stroke begin(AlcModule m) {
+        AlcCanvas c = Alchemy.canvas;
+        AlcLivingDrawing.Stroke s = new AlcLivingDrawing.Stroke();
+        s.brush = m.getName();
+        s.fields.putAll(AlcPreviewSandbox.snapshot(m));
+        s.color = c.getColor().getRGB();
+        s.color2 = c.getSecondColor().getRGB();
+        s.alpha = c.getAlpha();
+        s.style = c.getStyle();
+        s.blend = c.getBlend();
+        s.lineWidth = c.getLineWidth();
+        if (c.swatch != null) {
+            for (Color q : c.swatch) {
+                s.strip.add(q.getRGB());
+            }
+        }
+        s.w = Math.max(1, c.getWidth());
+        s.h = Math.max(1, c.getHeight());
+        s.start = AlcTime.ms();
+        s.stillOnly = !AlcPreviewSandbox.canPreview(m);
+        AlcPlugins p = Alchemy.plugins;
+        if (p != null && p.hasCurrentAffects()) {
+            for (int i = 0; i < p.currentAffects.length; i++) {
+                if (p.currentAffects[i]) {
+                    s.affects += (s.affects.length() == 0 ? "" : ", ") + p.affects[i].getName();
+                }
+            }
+        }
+        open.put(m, s);
+        java.lang.ref.WeakReference<AlcLivingDrawing.Stroke> w = new java.lang.ref.WeakReference<AlcLivingDrawing.Stroke>(s);
+        latest.put(m.getClass().getName(), w);
+        latest.put(m.getName(), w);
+        return s;
+    }
+
+    /** The Brush Lab starts a stroke with this recipe (pins and all). taps: it fills what is already there */
+    public static void recipe(AlcRecipe r, boolean taps) {
+        AlcLivingDrawing.Stroke s = INSTANCE.at;
+        if (s == null || AlcPreviewSandbox.current != null) {
+            return;
+        }
+        try {
+            AlcRecipe q = r.copy();
+            if (q.graph != null) {
+                r.pinsNow().keepIn(q.graph);
+            }
+            q.toolbar.clear();   // the toolbar as it stood is in the stroke's settings
+            s.recipe = q.write();
+            s.stillOnly |= taps;
+            for (AlcRecipe.Layer l : r.layers) {
+                if (l.colour.startsWith("palette:")) {
+                    List<Color> cs = AlcPalettes.colours(l.colour.substring(8));
+                    if (cs != null) {
+                        s.palettes.put(l.colour.substring(8), hexes(cs));
+                    }
+                }
+            }
+        } catch (RuntimeException ex) {
+            s.stillOnly = true;   // it can't be told: its shapes are kept as they are
+        }
+    }
+
+    /** A stroke of the Brush Lab took this seed */
+    static void seeded(long seed) {
+        AlcLivingDrawing.Stroke s = INSTANCE.at;
+        if (s != null) {
+            s.seed = seed;
+        }
+    }
+
+    /** A brush asked how suddenly the pen was pressed (it can be asked once) */
+    static void attack(float a) {
+        AlcLivingDrawing.Stroke s = INSTANCE.at;
+        if (s != null && s.n > 0) {
+            s.v[(s.n - 1) * AlcLivingDrawing.Stroke.WIDE + 5] = a;
+        }
+    }
+
+    /** A brush's own timer is about to run: what it makes belongs to its latest stroke. Null: not a brush's */
+    static AlcLivingDrawing.Stroke latest(String listenerClass) {
+        if (!listenerClass.startsWith("org.alchemy.create.")) {
+            return null;
+        }
+        int d = listenerClass.indexOf('$');
+        java.lang.ref.WeakReference<AlcLivingDrawing.Stroke> w = INSTANCE.latest.get(d < 0 ? listenerClass : listenerClass.substring(0, d));
+        return w == null ? null : w.get();
+    }
+
+    /** The latest stroke of the brush of this name, or null */
+    static AlcLivingDrawing.Stroke latestOf(String brush) {
+        java.lang.ref.WeakReference<AlcLivingDrawing.Stroke> w = brush == null ? null : INSTANCE.latest.get(brush);
+        return w == null ? null : w.get();
+    }
+
+    /** The whole canvas was flipped: strokes stand mirrored from here on */
+    void moved(AffineTransform a) {
+        for (AlcLivingDrawing.Stroke s : past) {
+            s.place.preConcatenate(a);
+        }
+        Map<AlcLivingDrawing.Stroke, Boolean> seen = new IdentityHashMap<AlcLivingDrawing.Stroke, Boolean>();
+        for (AlcShape s : Alchemy.canvas.shapes) {
+            if (s.drawn != null && seen.put(s.drawn, Boolean.TRUE) == null) {
+                s.drawn.place.preConcatenate(a);
+            }
+        }
+    }
+
+    // ---------------------------------------------------------------- saving
+
+    /** The canvas as it was drawn. Strokes no longer on it (undone, erased, cleared) are not in it */
+    AlcLivingDrawing drawing() {
+        AlcCanvas c = Alchemy.canvas;
+        AlcLivingDrawing d = new AlcLivingDrawing();
+        d.w = Math.max(1, c.getWidth());
+        d.h = Math.max(1, c.getHeight());
+        d.background = c.getBackgroundColor().getRGB();
+        Map<AlcLivingDrawing.Stroke, AlcLivingDrawing.Stroke> made = new IdentityHashMap<AlcLivingDrawing.Stroke, AlcLivingDrawing.Stroke>();
+        d.items.addAll(past);
+        for (AlcShape sh : c.shapes) {
+            AlcLivingDrawing.Still still = still(sh);
+            AlcLivingDrawing.Stroke s = sh.drawn;
+            if (s == null || s.stillOnly || s.n == 0) {
+                if (still != null) {
+                    d.items.add(still);
+                }
+                continue;
+            }
+            AlcLivingDrawing.Stroke out = made.get(s);
+            if (out == null) {
+                out = asItStands(s, sh);
+                made.put(s, out);
+                d.items.add(out);
+            }
+            if (still != null) {
+                out.stills.add(still);
+            }
+        }
+        pack(d);
+        return d;
+    }
+
+    /** A stroke with where one of its shapes stands now: Motion's carry and Mirror's copies */
+    private static AlcLivingDrawing.Stroke asItStands(AlcLivingDrawing.Stroke s, AlcShape sh) {
+        AlcLivingDrawing.Stroke out = copy(s);
+        AffineTransform carry = sh.getCarry();
+        if (carry != null) {
+            out.place.preConcatenate(carry);
+        }
+        AffineTransform[] m = sh.getMirror();
+        out.mirror = m != null && m.length > 0 ? m.clone() : null;
+        return out;
+    }
+
+    /** Strokes the stroke limit (or Stroke Budget) took off since the last Clear, oldest first: the drawing had them */
+    private final java.util.ArrayDeque<AlcLivingDrawing.Stroke> past = new java.util.ArrayDeque<AlcLivingDrawing.Stroke>();
+    private int pastPoints;
+    /** pen points kept of strokes that left (about 60 MB): a whole night of drawing; past that the oldest are let go */
+    private static final int MAX_PAST = 2000000;
+
+    /** These shapes are about to be taken off to make room. Undo and Clear don't come here: what they take is not in the drawing */
+    void trimmed(java.util.Collection<AlcShape> gone) {
+        Map<AlcShape, Boolean> going = new IdentityHashMap<AlcShape, Boolean>();
+        Map<AlcLivingDrawing.Stroke, Boolean> stays = new IdentityHashMap<AlcLivingDrawing.Stroke, Boolean>();
+        for (AlcShape s : gone) {
+            going.put(s, Boolean.TRUE);
+        }
+        for (AlcShape s : Alchemy.canvas.shapes) {
+            if (s.drawn != null && !going.containsKey(s)) {
+                stays.put(s.drawn, Boolean.TRUE);
+            }
+        }
+        for (AlcShape s : Alchemy.canvas.shapes) {   // in their order on the canvas
+            if (s.drawn != null && going.containsKey(s) && !s.drawn.stillOnly && s.drawn.n > 0 && stays.put(s.drawn, Boolean.TRUE) == null) {
+                AlcLivingDrawing.Stroke o = asItStands(s.drawn, s);
+                o.gone = AlcTime.ms();
+                past.add(o);
+                pastPoints += o.n;
+            }
+        }
+        while (pastPoints > MAX_PAST) {
+            pastPoints -= past.removeFirst().n;
+        }
+    }
+
+    static AlcLivingDrawing.Stroke copy(AlcLivingDrawing.Stroke s) {
+        AlcLivingDrawing.Stroke o = new AlcLivingDrawing.Stroke();
+        o.brush = s.brush;
+        o.fields.putAll(s.fields);
+        o.recipe = s.recipe;
+        o.seed = s.seed;
+        o.color = s.color;
+        o.color2 = s.color2;
+        o.alpha = s.alpha;
+        o.style = s.style;
+        o.blend = s.blend;
+        o.lineWidth = s.lineWidth;
+        o.strip.addAll(s.strip);
+        o.palettes.putAll(s.palettes);
+        o.w = s.w;
+        o.h = s.h;
+        o.start = s.start;
+        o.gone = s.gone;
+        o.affects = s.affects;
+        o.place = new AffineTransform(s.place);
+        o.n = s.n;
+        o.kind = s.kind;
+        o.type = s.type;
+        o.t = s.t;
+        o.v = s.v;
+        return o;
+    }
+
+    /** shape files and grains that came with drawings opened here (saved again, they go along) */
+    private static final Map<String, List<GeneralPath>> lentStamps = new HashMap<String, List<GeneralPath>>();
+    private static final Map<String, float[]> lentGrains = new HashMap<String, float[]>();
+
+    /** The palettes, shape files and grains its brushes ask for by name: another computer won't have the artist's own */
+    private static void pack(AlcLivingDrawing d) {
+        java.util.Set<String> recipes = new java.util.HashSet<String>(), values = new java.util.HashSet<String>();
+        List<String> palettes = AlcPalettes.names();
+        for (AlcLivingDrawing.Stroke s : d.strokes()) {
+            if (s.recipe != null) {
+                recipes.add(s.recipe);
+            }
+            for (String v : s.fields.values()) {
+                values.add(v);
+                if (palettes.contains(v) && !s.palettes.containsKey(v)) {
+                    s.palettes.put(v, hexes(AlcPalettes.colours(v)));
+                }
+            }
+        }
+        java.util.Set<String> stamps = new java.util.TreeSet<String>(AlcStamps.files()), grains = new java.util.TreeSet<String>(AlcGrain.names());
+        stamps.addAll(lentStamps.keySet());
+        grains.addAll(lentGrains.keySet());
+        for (String f : stamps) {
+            if (asked(f, recipes, values)) {
+                d.stamps.put(f, AlcStamps.get(f));
+            }
+        }
+        for (String g : grains) {
+            float[] grey = asked(g, recipes, values) ? AlcGrain.grey(g) : null;
+            if (grey != null) {
+                d.grains.put(g, grey);
+            }
+        }
+    }
+
+    private static boolean asked(String name, java.util.Set<String> recipes, java.util.Set<String> values) {
+        if (values.contains(name)) {
+            return true;
+        }
+        for (String r : recipes) {
+            if (r.contains(name)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static String hexes(List<Color> cs) {
+        StringBuilder b = new StringBuilder();
+        for (Color c : cs) {
+            b.append(b.length() == 0 ? "" : ",").append(String.format("#%06x", c.getRGB() & 0xffffff));
+        }
+        return b.toString();
+    }
+
+    private static AlcLivingDrawing.Still still(AlcShape s) {
+        GeneralPath p = AlcCanvasStore.savedPath(s);
+        if (p == null || p.getCurrentPoint() == null) {
+            return null;
+        }
+        AlcLivingDrawing.Still o = new AlcLivingDrawing.Still();
+        AffineTransform carry = s.getCarry();
+        if (carry != null) {
+            p.transform(carry);
+        }
+        o.path = p;
+        o.brush = s.brush == null ? "" : s.brush;
+        o.color = (s.getColor() == null ? Color.BLACK : s.getColor()).getRGB();
+        o.alpha = s.getAlpha();
+        o.style = s.getStyle();
+        o.blend = s.getBlend();
+        o.lineWidth = s.getLineWidth();
+        o.shading = s.getShading();
+        o.shadeDepth = s.getShadeDepth();
+        o.travel = s.getTravel();
+        GradientPaint g = s.getGradientPaint();
+        if (g != null) {
+            Point2D a = g.getPoint1(), b = g.getPoint2();
+            if (carry != null) {
+                a = carry.transform(a, null);
+                b = carry.transform(b, null);
+            }
+            o.gradient = new float[]{(float) a.getX(), (float) a.getY(), (float) b.getX(), (float) b.getY()};
+            o.g1 = g.getColor1().getRGB();
+            o.g2 = g.getColor2().getRGB();
+            o.cyclic = g.isCyclic();
+        }
+        AffineTransform[] m = s.getMirror();
+        o.mirror = m != null && m.length > 0 ? m.clone() : null;
+        return o;
+    }
+
+    /** Put the recording into an SVG about to be written. Other apps keep to the picture and pass over it */
+    static void embed(org.w3c.dom.Element root) throws IOException {
+        AlcLivingDrawing d = INSTANCE.drawing();
+        if (d.strokes().isEmpty()) {
+            return;   // nothing in it could be drawn again
+        }
+        org.w3c.dom.Document doc = root.getOwnerDocument();
+        org.w3c.dom.Element meta = doc.createElementNS("http://www.w3.org/2000/svg", "metadata");
+        org.w3c.dom.Element e = doc.createElementNS(NS, "kinseam:drawing");
+        e.setAttributeNS("http://www.w3.org/2000/xmlns/", "xmlns:kinseam", NS);
+        e.setAttributeNS(null, "version", String.valueOf(AlcLivingDrawing.VERSION));
+        e.appendChild(doc.createTextNode(pack(d.write())));
+        meta.appendChild(e);
+        root.appendChild(meta);
+    }
+
+    static String pack(String text) throws IOException {
+        ByteArrayOutputStream b = new ByteArrayOutputStream();
+        GZIPOutputStream z = new GZIPOutputStream(b, 1 << 16);
+        z.write(text.getBytes("UTF-8"));
+        z.close();
+        return java.util.Base64.getMimeEncoder(120, new byte[]{'\n'}).encodeToString(b.toByteArray());
+    }
+
+    static String unpack(String packed) throws IOException {
+        byte[] z;
+        try {
+            z = java.util.Base64.getMimeDecoder().decode(packed);
+        } catch (IllegalArgumentException ex) {
+            throw new IOException("the recording in it is damaged");
+        }
+        InputStream in = new GZIPInputStream(new ByteArrayInputStream(z), 1 << 16);
+        ByteArrayOutputStream b = new ByteArrayOutputStream();
+        byte[] buf = new byte[1 << 16];
+        for (int n; (n = in.read(buf)) > 0;) {
+            b.write(buf, 0, n);
+            if (b.size() > MAX_TEXT) {
+                throw new IOException("the recording in it is too big");
+            }
+        }
+        return b.toString("UTF-8");
+    }
+
+    /** The drawing inside an SVG; null if it holds only the picture. Nothing outside the file is ever fetched */
+    static AlcLivingDrawing read(File f) throws IOException {
+        InputStream in = new BufferedInputStream(new FileInputStream(f), 1 << 16);
+        try {
+            javax.xml.stream.XMLInputFactory x = javax.xml.stream.XMLInputFactory.newInstance();
+            x.setProperty(javax.xml.stream.XMLInputFactory.SUPPORT_DTD, Boolean.FALSE);
+            x.setProperty(javax.xml.stream.XMLInputFactory.IS_SUPPORTING_EXTERNAL_ENTITIES, Boolean.FALSE);
+            javax.xml.stream.XMLStreamReader r = x.createXMLStreamReader(in);
+            while (r.hasNext()) {
+                if (r.next() == javax.xml.stream.XMLStreamConstants.START_ELEMENT && NS.equals(r.getNamespaceURI())
+                        && "drawing".equals(r.getLocalName())) {
+                    return AlcLivingDrawing.read(unpack(r.getElementText()));
+                }
+            }
+            return null;
+        } catch (javax.xml.stream.XMLStreamException ex) {
+            throw new IOException("not an SVG Kinseam can read");
+        } finally {
+            in.close();
+        }
+    }
+
+    // ---------------------------------------------------------------- opening
+
+    private final List<AlcLivingRun> runs = new ArrayList<AlcLivingRun>();
+    private AlcClockTimer timer;
+
+    /** Add a living SVG's drawing to the canvas: finished at once, or drawn again as it was made. Its strokes; 0: only a picture */
+    int open(File f, boolean finished) throws IOException {
+        AlcLivingDrawing d = read(f);
+        if (d == null) {
+            return 0;
+        }
+        play(d, finished, f.getName());
+        return d.items.size();
+    }
+
+    AlcLivingRun play(AlcLivingDrawing d, boolean finished, String name) {
+        for (Map.Entry<String, List<GeneralPath>> e : d.stamps.entrySet()) {
+            lentStamps.put(e.getKey(), e.getValue());
+            AlcStamps.lend(e.getKey(), e.getValue());
+        }
+        for (Map.Entry<String, float[]> e : d.grains.entrySet()) {
+            lentGrains.put(e.getKey(), e.getValue());
+            AlcGrain.lend(e.getKey(), e.getValue());
+        }
+        AlcLivingRun run = new AlcLivingRun(d, finished, name);
+        runs.add(run);
+        run.tick();
+        undoStep(run);
+        if (timer == null) {
+            timer = new AlcClockTimer(16, new ActionListener() {
+
+                public void actionPerformed(ActionEvent e) {
+                    tickAll();
+                }
+            });
+        }
+        timer.start();
+        return run;
+    }
+
+    private void tickAll() {
+        for (int i = runs.size() - 1; i >= 0; i--) {
+            AlcLivingRun r = runs.get(i);
+            try {
+                r.tick();
+            } catch (Throwable t) {
+                // a drawing must never stop the show
+                System.err.println("Kinseam living SVG: " + r.name + " stopped - " + t);
+                r.freeze();
+            }
+            if (r.done()) {
+                runs.remove(i);
+            }
+        }
+        if (runs.isEmpty() && timer != null) {
+            timer.stop();
+        }
+    }
+
+    /** The canvas was cleared: every drawing stops */
+    void cleared() {
+        for (AlcLivingRun r : runs) {
+            r.freeze();
+        }
+        runs.clear();
+        past.clear();
+        pastPoints = 0;
+        open.clear();
+        if (timer != null) {
+            timer.stop();
+        }
+    }
+
+    /** What is playing: name, strokes drawn so far and in all, shapes, and a fingerprint of them */
+    List<Object> describe() {
+        List<Object> out = new ArrayList<Object>();
+        for (AlcLivingRun r : runs) {
+            double sig = 0;
+            List<AlcShape> sh = r.shapes();
+            for (AlcShape s : sh) {
+                java.awt.geom.Rectangle2D b = s.getPath().getBounds2D();
+                sig += b.getX() * 3 + b.getY() * 7 + b.getWidth() * 11 + b.getHeight() * 13 + s.getAlpha();
+            }
+            out.add(org.alchemy.mcp.Json.obj("name", r.name, "strokes", r.drawn(), "of", r.total(), "shapes", sh.size(),
+                    "fingerprint", Math.round(sig)));
+        }
+        return out;
+    }
+
+    private void undoStep(final AlcLivingRun run) {
+        final List<AlcShape> taken = new ArrayList<AlcShape>();
+        AlcHistory.record("Living SVG " + run.name, null, new Runnable() {
+
+            public void run() {
+                run.freeze();
+                AlcCanvas c = Alchemy.canvas;
+                IdentityHashMap<AlcShape, Boolean> mine = new IdentityHashMap<AlcShape, Boolean>();
+                for (AlcShape s : run.shapes()) {
+                    mine.put(s, Boolean.TRUE);
+                }
+                taken.clear();
+                for (AlcShape s : c.shapes) {
+                    if (mine.containsKey(s)) {
+                        taken.add(s);
+                    }
+                }
+                for (AlcShape s : taken) {
+                    c.removeOutsideStroke(s);
+                }
+                c.redraw(true);
+            }
+        }, new Runnable() {
+
+            public void run() {
+                AlcCanvas c = Alchemy.canvas;
+                for (AlcShape s : taken) {
+                    c.addOutsideStroke(s);
+                }
+                c.redraw(true);
+            }
+        });
+    }
+
+    /** File > Open Living SVG... */
+    static void openFile() {
+        if (!AlcFileChooser.ready()) {
+            return;
+        }
+        AlcFileChooser fc = new AlcFileChooser(Alchemy.preferences.exportDirectory);
+        fc.setDialogTitle("Open living SVG (adds its drawing to the canvas)");
+        fc.setFileFilter(new javax.swing.filechooser.FileNameExtensionFilter("SVG (*.svg)", "svg"));
+        if (fc.showOpenDialog(Alchemy.window) != AlcFileChooser.APPROVE_OPTION) {
+            return;
+        }
+        File f = fc.getSelectedFile();
+        try {
+            AlcLivingDrawing d = read(f);
+            if (d == null) {
+                AlcNote.say("This SVG holds only the picture, not how it was drawn");
+                return;
+            }
+            Object[] ways = {"Watch it draw", "Show it finished", "Cancel"};
+            int way = javax.swing.JOptionPane.showOptionDialog(Alchemy.window,
+                    "Watch it draw: every stroke again, as it was made.\nShow it finished: the whole drawing at once.\n\n"
+                    + "Either way it moves to the music playing now.", "Living SVG",
+                    javax.swing.JOptionPane.DEFAULT_OPTION, javax.swing.JOptionPane.PLAIN_MESSAGE, null, ways, ways[0]);
+            if (way == 0 || way == 1) {
+                AlcLivingRun run = get().play(d, way == 1, f.getName());
+                if (run.withAffects > 0) {
+                    AlcNote.say("Affects aren't played again: " + run.withAffects + (run.withAffects == 1 ? " stroke was" : " strokes were") + " drawn with some");
+                }
+            }
+        } catch (Exception e) {
+            AlcProblem.note("Could not open the living SVG", f, e, "The canvas is as it was");
+        }
+    }
+}

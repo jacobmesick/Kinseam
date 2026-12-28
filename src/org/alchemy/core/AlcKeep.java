@@ -104,8 +104,8 @@ final class AlcKeep {
             this.loader = module.getClass().getClassLoader();
             this.shapeIndex = shapeIndex;
             for (Map.Entry<AlcShape, Integer> e : shapeIndex.entrySet()) {
-                if (e.getKey().path != null) {
-                    pathOf.put(e.getKey().path, e.getValue());
+                if (e.getKey().path() != null) {
+                    pathOf.put(e.getKey().path(), e.getValue());
                 }
             }
             out = new DataOutputStream(bytes);

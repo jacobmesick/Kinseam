@@ -1341,15 +1341,15 @@ final class AlcBrushPanel extends JDialog implements AlcConstants {
         {
             AlcShape[] all = list.toArray(new AlcShape[0]);
             for (AlcShape sh : all) {
-                if (sh == null || sh.path == null) {
+                if (sh == null || sh.path() == null) {
                     continue;
                 }
                 g2.setPaint(sh.getPaint());
                 if (sh.style == STYLE_STROKE) {
                     g2.setStroke(new java.awt.BasicStroke(sh.lineWidth, java.awt.BasicStroke.CAP_ROUND, java.awt.BasicStroke.JOIN_BEVEL));
-                    g2.draw(sh.path);
+                    g2.draw(sh.path());
                 } else {
-                    g2.fill(sh.path);
+                    g2.fill(sh.path());
                 }
             }
         }

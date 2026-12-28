@@ -80,7 +80,15 @@ public final class AlcLayerLimit {
     /** Pen down: remember what is already there (called before the brushes see the event). */
     void strokeStarted() {
         before = AlcStrokeRecorder.onCanvas();
+        for (Object[] p : justDrawn) {
+            if (p[0] == null) {
+                p[0] = before;
+            }
+        }
     }
+
+    /** strokes still waiting to be counted: {what was on the canvas when the next stroke began, or null} */
+    private final List<Object[]> justDrawn = new ArrayList<Object[]>();
 
     /** Pen up: brushes (and affects) may still add shapes for a moment, so look a little later. */
     void strokeFinished() {
@@ -89,9 +97,12 @@ public final class AlcLayerLimit {
         if (snap == null) {
             return;
         }
+        final Object[] next = {null};
+        justDrawn.add(next);
         Timer t = new Timer(160, new java.awt.event.ActionListener() {
 
             public void actionPerformed(java.awt.event.ActionEvent e) {
+                justDrawn.remove(next);
                 List<AlcShape> added = new ArrayList<AlcShape>();
                 IdentityHashMap<AlcShape, Boolean> taken = new IdentityHashMap<AlcShape, Boolean>();
                 for (List<AlcShape> s : strokes) {
@@ -100,7 +111,8 @@ public final class AlcLayerLimit {
                     }
                 }
                 for (AlcShape s : AlcStrokeRecorder.onCanvas().keySet()) {
-                    if (!snap.containsKey(s) && !taken.containsKey(s)) {
+                    // (what came after the next pen down is the next stroke's: quick strokes count one by one)
+                    if (!snap.containsKey(s) && !taken.containsKey(s) && (next[0] == null || ((java.util.Map<?, ?>) next[0]).containsKey(s))) {
                         added.add(s);
                     }
                 }
@@ -132,6 +144,7 @@ public final class AlcLayerLimit {
     }
 
     void cleared() {
+        AlcStrokeRoom.get().cleared(strokes);
         strokes.clear();
         before = null;
         changed();
@@ -177,6 +190,14 @@ public final class AlcLayerLimit {
         }
         IdentityHashMap<AlcShape, Boolean> gone = new IdentityHashMap<AlcShape, Boolean>();
         int drop = strokes.size() - limit;
+        if (AlcInk.wanted()) {
+            // the new engine: they fade out softly, then go
+            for (int i = 0; i < drop; i++) {
+                AlcStrokeRoom.get().leave(strokes.get(i));
+            }
+            changed();
+            return;
+        }
         for (int i = 0; i < drop; i++) {
             for (AlcShape s : strokes.get(0)) {
                 gone.put(s, Boolean.TRUE);
@@ -203,6 +224,7 @@ public final class AlcLayerLimit {
                 removedIdx.add(i);
             }
         }
+        AlcLiving.get().trimmed(gone.keySet());
         removeFrom(c.shapes, gone);
         removeFrom(c.createShapes, gone);
         removeFrom(c.affectShapes, gone);

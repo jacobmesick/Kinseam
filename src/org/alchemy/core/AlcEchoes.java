@@ -182,7 +182,7 @@ public final class AlcEchoes {
     void pen(int kind, MouseEvent e) {
         AlcModule main = Alchemy.plugins.creates[Alchemy.plugins.currentCreate];
         if (!on && owner.isEmpty()) {
-            call(main, kind, e);
+            drawn(main, kind, e);
             return;
         }
         // the current brush, seeing only its own shapes
@@ -196,7 +196,7 @@ public final class AlcEchoes {
             }
         }
         try {
-            call(main, kind, e);
+            drawn(main, kind, e);
         } finally {
             cs.addAll(echoes);
         }
@@ -285,7 +285,7 @@ public final class AlcEchoes {
         as.clear();
         c.echoBrush = s.brush;
         try {
-            call(m, kind, e);
+            drawn(m, kind, e);
         } finally {
             c.echoBrush = null;
             // whatever it left in progress is still its own; what it committed has gone to the canvas
@@ -309,6 +309,16 @@ public final class AlcEchoes {
             s.down = false;
         }
         c.requestRedraw();
+    }
+
+    /** A brush gets a pen event, and it is remembered for a living SVG */
+    private static void drawn(AlcModule m, int kind, MouseEvent e) {
+        AlcLiving.get().before(m, e, kind == PRESS ? 'P' : kind == DRAG ? 'D' : 'R');
+        try {
+            call(m, kind, e);
+        } finally {
+            AlcLiving.get().after();
+        }
     }
 
     private static void call(AlcModule m, int kind, MouseEvent e) {

@@ -175,6 +175,7 @@ final class AlcHistory {
 
     /** Ctrl+Z: step back once */
     static void undo() {
+        AlcStrokeRoom.get().uncover();   // (what a stroke covered shows at once when it goes)
         AlcCanvas c = Alchemy.canvas;
         while (!list.isEmpty()) {
             Entry e = list.remove(list.size() - 1);
@@ -206,6 +207,7 @@ final class AlcHistory {
         if (redoList.isEmpty()) {
             return;
         }
+        AlcStrokeRoom.get().uncover();
         AlcCanvas c = Alchemy.canvas;
         Entry e = redoList.remove(redoList.size() - 1);
         if (e.undo == null) {

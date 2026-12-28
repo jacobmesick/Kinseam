@@ -68,16 +68,20 @@ final class AlcCost {
 
     static float[] breakdown(AlcShape s, boolean onCard) {
         float[] out = new float[PARTS.length];
-        if (s == null || s.getPath() == null || s.getAlpha() <= 0 || s.getStyle() == AlcConstants.STYLE_CLIP) {
+        if (s == null || !s.hasPath() || s.getAlpha() <= 0 || s.getStyle() == AlcConstants.STYLE_CLIP) {
             return out;
         }
         int segments = 0;
         float[] c = new float[6];
-        for (PathIterator it = s.getPath().getPathIterator(null); !it.isDone(); it.next()) {
+        AlcInk ink = s.getInk();   // (the new engine: weighed by its points, without building its outline)
+        if (ink != null) {
+            segments = ink.segments();
+        }
+        for (PathIterator it = ink != null ? null : s.getPath().getPathIterator(null); it != null && !it.isDone(); it.next()) {
             int t = it.currentSegment(c);
             segments += t == PathIterator.SEG_CUBICTO ? 4 : t == PathIterator.SEG_QUADTO ? 3 : 1;
         }
-        Rectangle2D b = s.getPath().getBounds2D();
+        Rectangle2D b = ink != null ? ink.bounds() : s.getPath().getBounds2D();
         double w = Math.min(1920, b.getWidth()), h = Math.min(1080, b.getHeight());
         out[EDGES] = segments;
         int style = s.getStyle();

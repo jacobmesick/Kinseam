@@ -138,7 +138,7 @@ public class BlendCheck implements AlcConstants {
         Graphics2D g2 = n2.createGraphics();
         g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
         g2.setPaint(ns.getPaint());
-        g2.fill(ns.path);
+        g2.fill(ns.getPath());
         g2.dispose();
         boolean same = true;
         for (int y = 0; y < 100 && same; y++) {

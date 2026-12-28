@@ -222,7 +222,7 @@ public final class AlcMusic {
         wasActive = active;
         if (active) {
             for (AlcShape s : c.shapes) {
-                if (known.put(s, Boolean.TRUE) == null && s.getPath() != null) {
+                if (known.put(s, Boolean.TRUE) == null && s.getPath() != null && !s.opened) {
                     live.add(new Live(s, (float) Math.random() * 6.283f));
                 }
             }
