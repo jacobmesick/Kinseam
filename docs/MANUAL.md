@@ -1634,13 +1634,14 @@ on stage:
   *Draw with: Graphics card*.
 - **The new engine** (*Draw with: Graphics card, new engine*; off until you choose it) lets many more
   Brush Lab strokes move at full speed: the graphics card shapes lines, ribbons, dots, stamps and
-  sparks itself. Everything else is drawn as with *Graphics card*, in the same order, and pictures,
+  sparks itself, with their Metal, Glass, Oil slick and Travel shading. Everything else is drawn as with *Graphics card*, in the same order, and pictures,
   SVG, PDF, Undo, Freeze and recordings work as before. Under the box the window shows how many
   strokes are drawn now and about how many like them fit at the frame rate cap. The number is worked
   out from what each frame really takes, so it changes with the brush, the canvas size, effects and Spout.
   - **When it is full** (*let the oldest strokes fade out*, on): strokes that solid ones cover completely
     stop being drawn first, and come back if they are uncovered. If that isn't enough, the oldest fade
     out and leave the canvas. See-through, glowing, blended and shaded strokes never count as covering.
+    Shaded strokes are always drawn: their light shows even through strokes on top of them.
     Recordings and living SVGs keep every stroke.
 - **Longest Brush Lab stroke** (in the Performance window, 1x to 8x, default 2x) is how far one
   Brush Lab stroke draws before it stops: raise it for long, unbroken lines. Very long strokes

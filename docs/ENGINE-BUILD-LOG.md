@@ -162,8 +162,46 @@ Jacob, 2026-12-28 03:07Z: "Can we hand .55 to the other claude code ?" So the so
    `docs/Kinseam-Manual.pdf` is still .54's while `docs/MANUAL.md` has the new section.
    Release text: `docs/RELEASE-NOTES-2026.12.21.55.md`.
 2. Run the whole test suite on Linux. On Jacob's PC many live tests could not run (steps 17 to 19).
-3. Move shaded strokes onto the engine (Travel, Metal, Glass, Oil). They are the slowest left: Pulse Lines
-   holds about 85 at 60 FPS. After that, the rest of the list in step 5 of "new engine started".
+3. Shaded strokes: done by the first chat, see "Shaded strokes on the engine" below. Still to move: the rest of
+   the list in step 5 of "new engine started".
 4. Songs and Clips still don't store the brush recipe, seed or tilt. The living SVG code could give them all three.
 
 **Not tested by Claude:** tablet, real Resolume, real music, Mac.
+
+## Shaded strokes on the engine
+
+Jacob asked for this on December 28 (03:08Z: "once that is done then move on to two"). Branch
+`claude/engine-shading`, on top of `claude/new-engine-55`. Not in .55.
+
+1. **Where the time went.** Pulse Lines at 100 strokes took 10.9 ms a frame on "shapes" on the main thread: outlines
+   and the pulse's strips were built on the processor. The card's own shading work was small.
+2. **What changed.** Shaded strokes are kept as ink like the rest (`BrushLab.inks` no longer leaves them out). The card
+   draws them again from the same points for the mask, the glass's own colour and the Travel pulse. How far along the
+   stroke each point is travels with the points. Nothing else about the shading changed. Files: `AlcGpu.planShade` and
+   `shade`, `AlcGpuInk` (`again`, `uPass`), `AlcInk` (`put` with `measure`).
+3. **Fixed on the way:** the old-strokes rule could hide a shaded stroke under solid ones, although its light shows on
+   top of them. Shaded strokes are now always drawn (`AlcStrokeRoom.cover`).
+4. **Pictures** (`inkpics.sh`, now 40 kinds, light and pulse held still): lines in Metal, Glass and Oil match the outlines
+   exactly. The pulse differs on up to about 5% of painted pixels, for the better: from outlines it spills past sharp
+   corners and into the gaps of star stamps, from ink it stays inside the stroke. The test allows 6% there.
+5. **Timings** (`tools/fps-shade.sh`), Spout really sending as KinseamTest, 1920x1080, 2x smoothing:
+
+   | Brush | Engine off | Engine on |
+   |---|---|---|
+   | Pulse Lines | 60: 60 FPS, 80% busy; 100: 47 FPS; 300: 18 FPS | 300: 60 FPS, 41%; 1,000: 60 FPS, 72%; 1,400: 58 FPS, 100% |
+   | Chrome Ribbon (Metal) | 600: 60 FPS, 60% busy | 800: 48%; 1,600: 60 FPS, 63% |
+   | Glass Ink | 600: 60 FPS, 77% busy | 800: 50%; 1,600: 60 FPS, 56% |
+   | Oil Ribbon | 600: 60 FPS, 68% busy | 800: 57%; 1,600: 60 FPS, 70% |
+
+   Metal, Glass and Oil held 60 FPS everywhere measured, so their limits were not found.
+6. **Mistake to avoid:** SvgEditCheck and EdgeWatchCheck move the real mouse, and those two, HideAllCheck, NodeViewCheck
+   and PanelDockCheck can open real windows. They were run on Jacob's PC while Jacob was using it. `check.sh` now
+   skips them unless `SCREEN=yes`. Ask Jacob first.
+7. **Rechecked.** All Java checks: 171 pass with the engine off, 168 with it on. NodeConvert, PenLift, Replay, Recipe,
+   UpdaterScript and OnAir fail as they do on the untouched .54. DriftCores, UpdateMenu, UpdateMinors and SvgEdit failed
+   in the big run and passed when repeated (the update ones trip over leftovers of UpdateFeedCheck in the repo folder).
+   `room.py` and `features.py` pass. Live tests, engine off against on: the same result, apart from brushlab and shapetex,
+   which fail by chance with the engine off as well (repeated three times). `living` step "drawn again: stroke by stroke"
+   waits only 6 s and sometimes fails, on .55 too.
+8. **Known:** for Pulse Lines the Performance window says about 1,600 fit; measured, 60 FPS ends between 1,000 and 1,400.
+9. **Not tested:** tablet, real Resolume, real music, Mac.

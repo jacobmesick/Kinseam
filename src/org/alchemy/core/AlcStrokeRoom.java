@@ -417,12 +417,13 @@ public final class AlcStrokeRoom {
             Integer o = strokeOf.get(a);
             owner[i] = o == null ? -1 : o.intValue();
             Seen v = seen[i] = new Seen();
-            v.ink = a.getInk();
+            boolean lit = a.isShaded();   // (its light shows on top of whatever covers it, so it is always drawn)
+            v.ink = lit ? null : a.getInk();
             v.carry = a.getCarry();
             v.mirror = a.getMirror();
             v.line = a.getStyle() == AlcConstants.STYLE_STROKE ? Math.max(0.5f, a.getLineWidth()) : 0;
             v.solid = solid(a);
-            if (v.ink == null) {
+            if (v.ink == null && !lit) {
                 Object[] had = copies.get(a);
                 if (had == null || ((Integer) had[0]).intValue() != a.changes) {
                     if (copied < 60 && a.getPath() != null) {

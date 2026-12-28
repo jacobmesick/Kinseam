@@ -125,8 +125,8 @@ final class AlcLayersPanel extends AlcPanelDialog {
         engineBox.setSelectedIndex(!AlcGpu.isWanted() ? 0 : AlcGpuInk.isWanted() ? 2 : 1);
         engineBox.setToolTipText("Graphics card: strokes are drawn with OpenGL on the graphics card and handed back,\n"
                 + "so the screen and Spout work as before. Falls back to the processor by itself if the card can't.\n"
-                + "New engine: the card shapes Brush Lab's lines, dots, stamps and sparks itself, so many more strokes\n"
-                + "move at full speed. Everything it can't shape yet is drawn as with Graphics card.");
+                + "New engine: the card shapes Brush Lab's lines, dots, stamps and sparks itself, shaded ones too, so many\n"
+                + "more strokes move at full speed. Everything it can't shape yet is drawn as with Graphics card.");
         final int[] sampleSteps = {0, 2, 4, 8, 16};
         final javax.swing.JComboBox smoothBox = new javax.swing.JComboBox(new String[]{"Off", "2x", "4x", "8x", "16x"});
         int si = 3;
