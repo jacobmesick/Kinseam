@@ -1,0 +1,63 @@
+# The node editor: clearer and better looking
+
+Drawings: [nothing selected](node-look/nothing-selected.png), [one node selected](node-look/one-selected.png). They show the
+idea; sizes and words may move a little.
+
+## Why
+
+A brush is its wires, and today the wires are the weakest thing on the screen: blur a picture of the editor and only title bars and
+toolbar buttons are left. Every node shows every setting, wires run behind nodes, and what a setting does is only in a tooltip.
+The aim: see at a glance how a brush runs, and learn what a node does without leaving the window.
+
+## What was chosen
+
+The artist chose all ten changes, in three steps to try one after another, over "the look only" (a big brush stays crowded) and "a simple view and
+a full view" (two editors to learn and to look after). Added by the artist: colour stays on the titles; the right side describes the one
+selected node; the bottom of it describes the setting under the pointer.
+
+## Step 1: the look
+
+- **Main road.** Path, points, marks and layer wires are thick, signal and colour wires thin. Colours and socket shapes stay as they are.
+- **Titles keep their colour**, a shade deeper than today so the wires stand in front. The selected node's title has the full colour.
+- **Main in and out on the title line**, so a chain runs straight. Nodes with several inputs keep the others as rows.
+- **A wired setting says so in words**: "40 x Pressure" in place of its slider. Double-click still types the number; the panel has the slider.
+- **Unwired sockets** are small and hollow until the pointer is near or a wire is being pulled. The place to hit stays as big as today.
+- **Top bar**: name, variation, New, Undo, Redo, Tidy (step 2), More (Duplicate, Rename, Delete, Update picture, Node browser), and Save as the one bright button.
+
+## Step 2: the right side, and room
+
+- **One node selected**: its name and colour, what it does, something to try, what it is fed by and feeds, and all of its settings as full-width sliders.
+  Folded sections stay folded. Settings that don't matter now are left out, as on the node.
+- **The box at the bottom** describes the setting under the pointer: what it does, from what to what, and what is plugged in. It works for a slider in the panel and
+  one on the node. It keeps the last one when the pointer leaves, and has a fixed height so nothing jumps. The keyboard's focus counts as the pointer.
+- **Nothing or several selected**: the whole brush. "What this brush does" (step 3) and the pinned settings.
+- **The test stroke stays at the top always**, to see what a slider does while it moves. With one node selected it can show the *whole brush* or *up to this node*.
+- **Settings fold.** A node shows its main settings and those wired or changed; the rest are behind "4 more settings". What has been changed is never hidden.
+- **A pin is a tag on its wire.** Selected, it has the same panel as any node.
+- **Tidy** puts the nodes in columns from left to right, signals under what they feed, no wire behind a node. Only when pressed, one Undo.
+
+## Step 3: help
+
+- **Pictures in the node browser**, from the node guide. Signals keep names only.
+- **What this brush does**, in plain words in the kinds' colours, from the wires. Long brushes: each layer one line. A node it has no words for goes in by its name.
+- **Spotlight.** Selecting one node fades what neither feeds it nor is fed by it. A switch under More turns it off.
+
+## Words
+
+What a node does, something to try and what each setting does come from one place for the program and the guide: the extra words now in
+`tools/manual/nodes/examples.txt` move into the program.
+
+## What must not change
+
+- Brush files, how brushes draw, their saved places, shortcuts, right-click menus, pins, MIDI, variations.
+- The engine and the shaded brushes (another branch). None of the node editor's files are touched there today.
+- Drawing speed: measured before and after with the Brush Lab open; no more redrawing than now while the brush is not touched.
+
+## Tests
+
+Each step: its own checks, the live node tests, the picture of the star brush looked at sharp and blurred, and a normal and a small window (1366 wide).
+The guide's words and pictures are made again after step 3. Full suite before anything is merged. Its own version number, after .56.
+
+## Left to the builder
+
+Exact shades and widths, which settings are a node's main ones (at most three, chosen by how often the built-in brushes change them), Tidy's method.
