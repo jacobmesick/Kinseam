@@ -160,8 +160,10 @@ public final class KinseamMcp {
     static final String INSTRUCTIONS = "Kinseam is a live drawing instrument for visuals (brushes that react to music, MIDI, Spout output to Resolume). "
             + "Start with kinseam_status (and start_kinseam if it isn't running). Draw with draw_stroke / draw_shape using the current brush; "
             + "pick brushes with list_brushes + select_brush; change any setting with list_controls + set_control; use screenshot (view output) to see the result. "
-            + "Everything you change can be undone with undo. Kinseam may be in use for a live show: ask before clearing the canvas, "
-            + "turning Spout off, or making big changes while music is playing.";
+            + "undo takes back what you did to the canvas, colours and settings, but not to saved files: ask before you delete, rename or replace a scene, clip, brush, preset or set. "
+            + "(Deleted scenes, clips and Brush Lab brushes are kept in a Deleted folder beside them; a deleted preset or a replaced file is gone.) "
+            + "Kinseam may be in use for a live show: ask before clearing the canvas, taking away or swapping the puppet, "
+            + "turning Spout off, or making big changes while music is playing. brush_lab and puppet explain themselves with action help.";
 
     // ------------------------------------------------------------ calls
 

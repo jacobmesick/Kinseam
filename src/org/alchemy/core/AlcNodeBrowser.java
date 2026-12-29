@@ -230,7 +230,7 @@ final class AlcNodeBrowser extends JPanel {
         fill();
     }
 
-    /** The menu of one of My groups. Deleting can't be undone, so it takes a second click */
+    /** The menu of one of My groups. Undo doesn't bring a deleted one back, so it takes a second click */
     javax.swing.JPopupMenu menu(final Line l) {
         javax.swing.JPopupMenu m = new javax.swing.JPopupMenu();
         javax.swing.JMenuItem put = new javax.swing.JMenuItem("Add to the brush"), gone = new javax.swing.JMenuItem("Yes, delete " + l.saved);
