@@ -87,6 +87,7 @@ public class PuppetLookCheck {
     }
 
     public static void main(String[] a) throws Exception {
+        System.setProperty("kinseam.puppetsDir", java.nio.file.Files.createTempDirectory("puppets").toString());
         Alchemy.preferences = new AlcPreferences();
         Alchemy.canvas = new AlcCanvas(true);
         try {
