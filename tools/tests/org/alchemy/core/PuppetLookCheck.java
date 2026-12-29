@@ -57,7 +57,7 @@ public class PuppetLookCheck {
         need(p.write().equals(text), "looking at a puppet changes nothing in it");
         for (AlcPuppet.Node n : p.nodes) {
             for (AlcPuppet.Node o : p.nodes) {
-                if (o.id > n.id && Math.abs(o.x - n.x) < AlcPuppet.WIDE && n.y < o.y + AlcPuppet.high(o) && o.y < n.y + AlcPuppet.high(n)) {
+                if (o.id > n.id && Math.abs(o.x - n.x) < AlcPuppet.WIDE && n.y < o.y + u.puppet().high(o) && o.y < n.y + u.puppet().high(n)) {
                     need(false, n.title() + " and " + o.title() + " lie on each other");
                 }
             }
@@ -77,6 +77,7 @@ public class PuppetLookCheck {
         need(p.source(wing, "joint") == null, "pulled off by its end");
         drag(v, out, v.socketAt(wing, "joint"));
         need(p.source(wing, "joint") == joint, "and plugged in again");
+        wing.open = true;
         drag(v, v.socketAt(bass, null), v.socketAt(wing, "grow"));
         need(p.source(wing, "grow") == bass, "a signal into a setting");
         float x = wing.x;

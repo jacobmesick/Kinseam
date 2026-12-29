@@ -69,7 +69,8 @@ public class PuppetSideCheck {
         side.line(wing.id + ".seen").item.press(side, new Point());
         need(node("Left lower wing").seen != seen && side.line(wing.id + ".seen").item.at() == (seen ? 0 : 1), "a switch");
 
-        PuppetLookCheck.mouse(v, MouseEvent.MOUSE_MOVED, new Point(v.socketAt(wing, "grow").x + 80, v.socketAt(wing, "grow").y));
+        node("Left lower wing").open = true;
+        PuppetLookCheck.mouse(v, MouseEvent.MOUSE_MOVED, new Point(v.socketAt(node("Left lower wing"), "grow").x + 80, v.socketAt(node("Left lower wing"), "grow").y));
         need(side.told().startsWith("Grow. Grows, or shrinks below 0."), "the box tells about a setting on a node: " + side.told());
 
         v.select(bass.id);

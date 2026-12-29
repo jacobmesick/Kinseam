@@ -89,3 +89,16 @@ The guide's words and pictures are made again after step 3. Full suite before an
 ## Left to the builder
 
 Exact shades and widths, which settings are a node's main ones (at most three, chosen by how often the built-in brushes change them), Tidy's method.
+
+## Built: folding, pin tags, Tidy
+
+- **Folding.** Each node shows its main settings (`AlcNodes.main`, `AlcPuppet.always`). The rest are behind one line, "N more settings".
+  A setting that was changed, has a wire, or has a MIDI knob or modulation stays in sight. While it is worked on it doesn't jump.
+  Open nodes are saved as open; nodes below make way and come back.
+- **Pin tags.** A pin is only a title line on its wire, with its name and value (or its colour). The panel at the side has its settings.
+- **Tidy** (`AlcNodeTidy`, used by both windows). Columns from the wires, then small moves that lower a cost: wires behind nodes first, then
+  crossings, bends and height. The same nodes always end up the same way. One Undo. An open group tidies its own nodes.
+  The built-in brushes are shipped tidied: 29 wires ran behind a node before, none do now (`TidyCheck`).
+- An opened group's tray is brought into view, so its title can always be reached.
+- Not taken over: wires that brighten with the music in the Brush Lab. Its canvas repaints only the meters that moved; the wires would need
+  much more of it painted each frame.

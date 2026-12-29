@@ -617,6 +617,70 @@ final class AlcNodeCanvas extends JComponent {
         repaint();
     }
 
+    /** The boxes Tidy lays out (an open group: its own) and the wires between them */
+    private List<AlcNodeTidy.Box> tidyBoxes(List<AlcNodeTidy.Wire> wires) {
+        Map<AlcNodeBox, AlcNodeTidy.Box> l = new LinkedHashMap<AlcNodeBox, AlcNodeTidy.Box>();
+        boolean inside = open() != null;
+        List<AlcNodeBox> all = new ArrayList<AlcNodeBox>(boxes());
+        Collections.sort(all, new Comparator<AlcNodeBox>() {   // not the order they lie in, which changes with what is chosen
+
+            private int at(AlcNodeBox b) {
+                return g().nodes.indexOf(g().node(b.ids().iterator().next()));
+            }
+
+            public int compare(AlcNodeBox a, AlcNodeBox b) {
+                return at(a) - at(b);
+            }
+        });
+        for (AlcNodeBox b : all) {
+            if (!inside || b.tier == 1) {
+                int pile = b.group == null ? 0 : 8;
+                AlcNodeTidy.Box q = new AlcNodeTidy.Box(b, b.w + pile, b.h + pile, b.y - b.top());
+                q.x = b.n.x;
+                q.y = b.y;
+                l.put(b, q);
+            }
+        }
+        for (AlcGraph.Wire w : g().wires) {
+            AlcNodeBox a = box(w.from), b = box(w.to);
+            AlcNodeBox.Row o = a == null || !l.containsKey(a) ? null : a.row(w.from, w.out, true), i = b == null || !l.containsKey(b) ? null : b.row(w.to, w.in, false);
+            if (o != null && i != null) {
+                wires.add(new AlcNodeTidy.Wire(l.get(a), a.socket(o).y - a.y, l.get(b), b.socket(i).y - b.y, AlcNodeSkin.route(o.kind)));
+            }
+        }
+        return new ArrayList<AlcNodeTidy.Box>(l.values());
+    }
+
+    /** Lay the nodes out from left to right, so wires can be followed: one Undo */
+    void tidy() {
+        closeField(true);
+        List<AlcNodeTidy.Wire> wires = new ArrayList<AlcNodeTidy.Wire>();
+        List<AlcNodeTidy.Box> l = tidyBoxes(wires);
+        double left = Double.MAX_VALUE, top = left;
+        for (AlcNodeTidy.Box b : l) {
+            left = Math.min(left, b.x);
+            top = Math.min(top, b.y - b.above);
+        }
+        AlcNodeTidy.lay(l, wires, false, left, top);
+        Map<String, float[]> to = new HashMap<String, float[]>();
+        for (AlcNodeTidy.Box q : l) {
+            AlcNodeBox b = (AlcNodeBox) q.key;
+            for (String id : b.ids()) {
+                AlcGraph.Node n = g().node(id);
+                to.put(id, new float[]{(float) (n.x + q.x - b.n.x), (float) (n.y + q.y - b.n.y)});
+            }
+        }
+        edit.move(to);
+        fit();
+    }
+
+    /** Wires that run behind a node, and nodes that lie on another (for checks) */
+    int[] untidy() {
+        List<AlcNodeTidy.Wire> wires = new ArrayList<AlcNodeTidy.Wire>();
+        List<AlcNodeTidy.Box> l = tidyBoxes(wires);
+        return new int[]{AlcNodeTidy.hidden(l, wires), AlcNodeTidy.meeting(l)};
+    }
+
     /** Show the whole brush */
     void fit() {
         if (getWidth() < 40 || getHeight() < 40) {
@@ -833,7 +897,7 @@ final class AlcNodeCanvas extends JComponent {
         AlcGraphNodes.Op o = run == null ? null : run.op(id);
         if (!(o instanceof AlcGraphNodes.Col) || run.ink.n < 1) {
             AlcGraph.Node n = g().node(id);
-            return n != null && "colour".equals(n.type) ? new Color[]{g().colour(n, "c")} : new Color[0];
+            return n != null && ("colour".equals(n.type) || AlcNodes.CPIN.equals(n.type)) ? new Color[]{colour(n, AlcNodes.get(n.type).setting("c"))} : new Color[0];
         }
         Color[] l = new Color[12];
         AlcGraphParts.At p = new AlcGraphParts.At();
@@ -1922,7 +1986,11 @@ final class AlcNodeCanvas extends JComponent {
     private AlcGraph.Node onWire(String type, int wire, float x, float y) {
         AlcGraph.Wire w = g().wires.get(wire);
         String t = edit.onWire(type, w);
-        AlcNodeBox a = box(w.from), b = box(w.to), n = t == null ? null : new AlcNodeBox(g(), new AlcGraph.Node("new", t, 0, 0));
+        AlcGraph.Node made = t == null ? null : new AlcGraph.Node("new", t, 0, 0);
+        if (made != null && AlcNodes.isPin(t) && g().fed(w) != null) {
+            made.name = g().fed(w);   // as wide as it will be
+        }
+        AlcNodeBox a = box(w.from), b = box(w.to), n = made == null ? null : new AlcNodeBox(g(), made);
         if (n == null || a == null || b == null || covered(x, y, n, a).isEmpty() && !meets(a, x, y, n, 0)) {
             return edit.addOnWire(type, wire, x, put(null, x, AlcNodeBox.WIDTH, y));
         } else if (b.n.x <= a.n.x) {   // it goes back: no place in between
@@ -2035,6 +2103,14 @@ final class AlcNodeCanvas extends JComponent {
 
     /** Does this variation change anything in a section? */
     boolean differsIn(String id, String section) {
+        if (AlcNodes.MORE.equals(section)) {
+            for (AlcNodes.Setting s : AlcNodes.get(g().node(id).type).settings) {
+                if (s.section == null && differs(id, s.key) && !AlcNodes.above(g(), g().node(id), s)) {
+                    return true;
+                }
+            }
+            return false;
+        }
         for (AlcNodes.Setting s : AlcNodes.get(g().node(id).type).settings) {
             if (section.equals(s.section) && differs(id, s.key)) {
                 return true;
@@ -2296,7 +2372,8 @@ final class AlcNodeCanvas extends JComponent {
     /** Type a number into a slider */
     private void type(final String id, final AlcNodes.Setting s) {
         settle();
-        openField(typing(g().node(id), s), controlAt(id, s.key, 0), 74, new Runnable() {
+        Point p = controlAt(id, s.key, 0);
+        openField(typing(g().node(id), s), p == null ? titleAt(id) : p, 74, new Runnable() {
 
             public void run() {
                 typed(id, s, typed);
@@ -2600,6 +2677,20 @@ final class AlcNodeCanvas extends JComponent {
         settle();
         edit.open(id, open);
         choose(open ? Collections.<String>emptyList() : g().group(id).in);
+        Rectangle2D r = open ? frame() : null;
+        if (r != null && getWidth() >= 40 && getHeight() >= 40) {   // all of its tray in sight, its title above all: that is what folds it
+            double room = Math.min((getWidth() - 16) / r.getWidth(), (getHeight() - 16) / r.getHeight());
+            if (room < zoom) {
+                zoom(room / zoom, getWidth() / 2.0, getHeight() / 2.0);
+            }
+            Point a = screen(r.getX(), r.getY()), z = screen(r.getMaxX(), r.getMaxY());
+            double dx = Math.max(8 - a.x, Math.min(0, getWidth() - 8 - z.x)), dy = Math.max(8 - a.y, Math.min(0, getHeight() - 8 - z.y));
+            if (dx != 0 || dy != 0) {
+                fitted = null;
+                px += dx;
+                py += dy;
+            }
+        }
         said();
         repaint();
     }
@@ -2795,6 +2886,12 @@ final class AlcNodeCanvas extends JComponent {
                 selectAll();
             }
         }));
+        m.add(item("Tidy", null, "Lay the nodes out from left to right, on the grid, with no wire behind a node if there is a way round", new Runnable() {
+
+            public void run() {
+                tidy();
+            }
+        }));
         m.add(item("Fit to window", "F", "Show the whole brush", new Runnable() {
 
             public void run() {
@@ -2922,6 +3019,8 @@ final class AlcNodeCanvas extends JComponent {
                         public void run() {
                             if (q.section != null) {
                                 edit.fold(id, q.section, true);
+                            } else if (!AlcNodes.above(g(), g().node(id), q) && box(id) != null && box(id).header(AlcNodes.MORE) != null) {
+                                edit.fold(id, AlcNodes.MORE, true);
                             }
                             show(id);
                             if (q.colour != null) {
@@ -2936,6 +3035,15 @@ final class AlcNodeCanvas extends JComponent {
             }
             m.add(all);
             part = null;
+            if (box(id) != null && box(id).header(AlcNodes.MORE) != null) {
+                final boolean open = n.open.contains(AlcNodes.MORE);
+                m.add(item(open ? "Fold away settings" : "Show all settings", null, AlcNodes.sectionTip(AlcNodes.MORE), new Runnable() {
+
+                    public void run() {
+                        edit.fold(id, AlcNodes.MORE, !open);
+                    }
+                }));
+            }
             for (AlcNodes.Setting q : t.settings) {
                 if (q.section != null && !q.section.equals(part)) {
                     final String section = part = q.section;

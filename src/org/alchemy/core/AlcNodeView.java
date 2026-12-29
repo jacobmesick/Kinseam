@@ -69,7 +69,7 @@ final class AlcNodeView extends JPanel {
     final JButton sample;
     /** in the window's top bar */
     final AlcNodeAdd add;
-    final JButton undo, redo;
+    final JButton undo, redo, tidy;
     final Timer timer;
     private final JSplitPane rightSplit;
     private final List<PinRow> rows = new ArrayList<PinRow>();
@@ -145,6 +145,12 @@ final class AlcNodeView extends JPanel {
 
             public void run() {
                 canvas.redo();
+            }
+        });
+        tidy = button("Tidy", "Lay the nodes out from left to right, so the wires can be followed. Undo puts them back", new Runnable() {
+
+            public void run() {
+                canvas.tidy();
             }
         });
         sample = button("Sample stroke", "Put back the stroke Kinseam tries brushes with", new Runnable() {

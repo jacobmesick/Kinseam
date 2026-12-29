@@ -386,7 +386,7 @@ public class NodeViewCheck {
             v.tick();
         }
         picture(w.getContentPane(), "Lab-nodes");
-        Point first = c.titleAt("pr"), last = c.titleAt("out");
+        Point first = c.titleAt("pen"), last = c.titleAt("out");
         need(first.x > 0 && first.x < c.getWidth() / 7 && last.x > c.getWidth() * 3 / 4 && last.x < c.getWidth(), "a brush opens fitted to the canvas");
         w.load("My Nodes");
         c.setSelected(null);

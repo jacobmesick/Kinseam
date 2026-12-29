@@ -123,7 +123,7 @@ final class AlcNodeBox {
         t = q != null ? GROUP : AlcNodes.get(n.type);
         String source = AlcNodes.source(n.type);
         title = q != null ? q.name : t == null ? n.type : AlcNodes.isPin(n.type) ? g.pinName(n) : t.name;
-        tag = q != null ? q.in.size() == 1 ? "1 node" : q.in.size() + " nodes" : t == null ? "newer" : AlcNodes.isPin(n.type) ? "pinned" : AlcNodes.BRUSH.equals(n.type) ? "the end"
+        tag = q != null ? q.in.size() == 1 ? "1 node" : q.in.size() + " nodes" : t == null ? "newer" : AlcNodes.isPin(n.type) ? "200%" + affects(n) : AlcNodes.BRUSH.equals(n.type) ? "the end"
                 : AlcNodes.PEN.equals(n.type) || AlcNodes.isPenSignal(n.type) ? "as you draw" : source != null ? g.choice(n, "when") : "";
         if (q != null) {
             front();
@@ -147,7 +147,7 @@ final class AlcNodeBox {
             }
             r.y = y;
             y += r.h;
-            more += q != null ? 0 : r.section != null || r.setting != null && (r.setting.section != null || r.setting.late || "follow".equals(r.setting.key)) ? r.h : 0;
+            more += q != null ? 0 : r.section != null && !AlcNodes.MORE.equals(r.section) || r.setting != null && (!AlcNodes.main(t, r.setting) || r.setting.section != null || r.setting.late || "follow".equals(r.setting.key)) ? r.h : 0;
         }
         h = y == TITLE + 4 ? TITLE : y + 6;   // nothing under it: just the title
         bare = h - more;
@@ -156,7 +156,11 @@ final class AlcNodeBox {
         for (Row r : rows) {
             need = r.main ? need : Math.max(need, PAD + width(r.label, AlcNodeSkin.TEXT, f) + 8 + control(r) + PAD);
         }
-        w = (int) Math.min(WIDEST, Math.max(WIDTH, Math.ceil(need)));
+        w = (int) Math.min(WIDEST, Math.max(rows.size() == 2 && AlcNodes.isPin(n.type) ? 90 : WIDTH, Math.ceil(need)));
+    }
+
+    private String affects(AlcGraph.Node n) {
+        return "new".equals(g.choice(n, "affects")) ? ", new" : "";
     }
 
     /** its only output, and the input that is worked on, go on the title line, so a chain of nodes runs straight */
@@ -211,7 +215,7 @@ final class AlcNodeBox {
     }
 
     private void plain() {
-        boolean layer = AlcNodes.LAYER.equals(n.type);
+        boolean layer = AlcNodes.LAYER.equals(n.type), pin = AlcNodes.isPin(n.type);
         for (AlcNodes.Socket s : t.out) {
             rows.add(new Row(Part.OUT, s.id, s.label, s.kind));
         }
@@ -223,17 +227,36 @@ final class AlcNodeBox {
             r.h = 36;
             rows.add(r);
         }
+        List<AlcNodes.Setting> rest = new ArrayList<AlcNodes.Setting>();
         for (AlcNodes.Setting s : t.settings) {
             if (s.section == null && (!layer || s.colour == null || g.into(n.id, s.key) != null) && AlcNodes.shown(g, n, s)) {
+                if (pin ? g.into(n.id, s.key) != null : AlcNodes.above(g, n, s)) {
+                    setting(s);
+                } else if (!pin) {   // a pin is a tag on its wire, with its value on it: the panel at the side sets it
+                    rest.add(s);
+                }
+            }
+        }
+        boolean open = n.open.contains(AlcNodes.MORE);
+        if (rest.size() > 1 || open && rest.size() > 0) {   // one alone takes no more room than its header would
+            Row r = new Row(Part.SECTION, null, open ? AlcNodes.sectionName(AlcNodes.MORE) : rest.size() + " more settings", null);
+            r.section = AlcNodes.MORE;
+            rows.add(r);
+        }
+        for (AlcNodes.Setting s : rest) {
+            if (open || rest.size() == 1) {
                 setting(s);
             }
         }
         sections();
-        if ("Signals".equals(t.group) && !AlcNodes.CPIN.equals(t.id)) {
+        if (pin) {
+            return;
+        }
+        if ("Signals".equals(t.group)) {
             Row r = new Row(Part.METER, null, "", null);
             r.h = 9;
             rows.add(r);
-        } else if ("Colours".equals(t.group) || AlcNodes.CPIN.equals(t.id)) {
+        } else if ("Colours".equals(t.group)) {
             Row r = new Row(Part.STRIP, null, "", null);
             r.h = 17;
             rows.add(r);
@@ -396,7 +419,7 @@ final class AlcNodeBox {
             }
         }
         AlcNodes.Setting s = out || t == null ? null : t.setting(port);
-        return s == null || s.section == null ? null : header(s.section);   // folded away: its wire ends at the header
+        return s == null ? null : header(s.section == null ? AlcNodes.MORE : s.section);   // folded away: its wire ends at the header
     }
 
     Row header(String section) {
@@ -497,7 +520,24 @@ final class AlcNodeBox {
             g2.setColor(Color.WHITE);
             g2.draw(all);
         }
+        String tag = this.tag;
+        if (group == null && AlcNodes.PIN.equals(n.type)) {
+            tag = c.text(n, t.setting("v")) + affects(n);
+        } else if (group == null && AlcNodes.CPIN.equals(n.type)) {
+            tag = affects(n).length() > 0 ? "new" : "";
+        }
         double tw = width(tag, AlcNodeSkin.SMALL, f);
+        if (group == null && AlcNodes.CPIN.equals(n.type)) {   // the colour that comes out of it
+            Color[] l = c.strip(n.id);
+            for (int i = 0; i < l.length; i++) {
+                g2.setColor(l[i]);
+                g2.fill(new Rectangle2D.Double(w - 34 + 24.0 * i / l.length, 6, 24.0 / l.length + 0.5, 12));
+            }
+            g2.setStroke(new BasicStroke(1f));
+            g2.setColor(AlcNodeSkin.ON_TITLE);
+            g2.draw(new Rectangle2D.Double(w - 34, 6, 24, 12));
+            tw += tw > 0 ? 34 : 24;
+        }
         text(g2, fit(title, w - 20 - (tw > 0 ? tw + 10 : 0), AlcNodeSkin.BOLD, f), 10, 16.5, AlcNodeSkin.BOLD, AlcNodeSkin.ON_TITLE);
         text(g2, tag, w - 10 - tw, 16, AlcNodeSkin.SMALL, AlcNodeSkin.ON_TITLE);
         for (Row r : rows) {

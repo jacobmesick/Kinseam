@@ -189,6 +189,7 @@ final class AlcPuppets {
     /** One setting of one node, turned by hand (a run of these is one step) */
     void set(final AlcPuppet.Node n, final AlcPuppet.Setting s, final int v) {
         if (n.get(s.key) != s.clamp(v)) {
+            p.touch(n, s.key);
             edit(n.title() + ": " + s.label, key(n, s.key), new Runnable() {
 
                 public void run() {
@@ -1243,6 +1244,11 @@ final class AlcPuppets {
 
     static String key(String control) {
         return MODULE + "/" + control;
+    }
+
+    /** Does a MIDI knob or a modulation have it? */
+    static boolean driven(String key) {
+        return AlcMidiMap.get().has(key) || AlcModulation.get().isModulated(key);
     }
 
     static String keyOf(AlcPuppet.Node n, AlcPuppet.Setting s) {

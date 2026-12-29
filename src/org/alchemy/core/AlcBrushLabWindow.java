@@ -821,6 +821,7 @@ public final class AlcBrushLabWindow extends JDialog {
                     }
                 });
                 int at = topBar.getComponentZOrder(convert);
+                topBar.add(nodeView.tidy, at);
                 topBar.add(nodeView.redo, at);
                 topBar.add(nodeView.undo, at);
                 topBar.add(nodeView.add, 0);
@@ -842,6 +843,7 @@ public final class AlcBrushLabWindow extends JDialog {
         if (nodeView != null) {   // a slider brush has no undo of its own
             nodeView.undo.setVisible(nodes);
             nodeView.redo.setVisible(nodes);
+            nodeView.tidy.setVisible(nodes);
             nodeView.add.setVisible(nodes);
         }
         pinsRow.setVisible(!nodes);

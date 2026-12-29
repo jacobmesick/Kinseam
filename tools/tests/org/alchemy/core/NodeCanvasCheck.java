@@ -355,7 +355,7 @@ public class NodeCanvasCheck {
         need(words(m).contains("Delete (off)") && AlcGraphRules.BRUSH_STAYS.equals(find(m.getComponents(), "Delete").getToolTipText()), "the Brush's Delete is grey and says why");
         m = d.c.menu(d.c.titleAt("pen"));
         need(words(m).contains("Delete (off)") && AlcGraphRules.PEN_STAYS.equals(find(m.getComponents(), "Delete").getToolTipText()), "and the last Pen path's");
-        need(words(d.c.menu(space)).replace(" (off)", "").equals("Add node..., Paste, Select all, Fit to window, Show all previews, Snap to grid, "), "the canvas's menu");
+        need(words(d.c.menu(space)).replace(" (off)", "").equals("Add node..., Paste, Select all, Tidy, Fit to window, Show all previews, Snap to grid, "), "the canvas's menu");
         Point on = d.c.wireAt(GraphEditCheck.wire(d.e, "k.o", "r.width"));
         m = d.c.menu(on);
         need(words(m).equals("Pin to properties, Disconnect, "), "a signal wire's menu: " + words(m) + d.c.hit(on));
