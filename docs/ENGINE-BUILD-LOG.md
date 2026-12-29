@@ -377,4 +377,6 @@ December 29. Master (a91469dd, 2026.12.21.58) is merged into `claude/stroke-limi
    Contour Map at 450, Echo Tunnel at 100).
 3. `kinseam-dev/try-1000` has this build.
 4. **After a full run of the checks on Windows** delete what they leave in the working folder: `Kinseam.jar`, `modules/m.zip` and `update/`. 2b35273f committed them by mistake; they are out again.
-5. Draft PR 12 (Alchemy's old brushes removed) is not in this.
+5. **Pull request 12** (Alchemy's old brushes out, Line in; master b9417360) was merged in afterwards (59b99196). Built from an empty modules folder:
+   46 modules and the core. Checks: 180 pass, the same 7 fail, 8 not run. Pictures: 103 compared, at most 0.41% differ clearly. Feather Wings and Contour Map hold
+   60 at 350 strokes, Interference at 100. `try-1000` has this build; it was closed when its files were replaced.
