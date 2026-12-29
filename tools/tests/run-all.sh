@@ -12,6 +12,9 @@
 #   PWSH=<pwsh 7>          the installer's close-Kinseam script test (skipped without it)
 #   ONLY="brushlist keep"  run just these live tests (after the build and the unit checks)
 #   NO_CHECKS=1            skip the unit checks
+#   NO_BUILD=1             use dist/ and the folder's modules as they are: for a second lane of live tests, in a
+#                          KINSEAM_DIR, HOME and DISPLAY of its own, beside another. Tests that measure speed go alone
+#   JOBS=3                 unit checks at a time (default 1)
 #
 # Each live test starts its own Kinseam from KINSEAM_DIR. After every test, any Kinseam still
 # running from KINSEAM_DIR is stopped (a Kinseam running from anywhere else is never touched), so
@@ -65,8 +68,10 @@ live() {   # $1: test name, then extra environment (NAME=value ...)
 # ------------------------------------------------------------------ build
 
 reset_state
+if [ -z "${NO_BUILD:-}" ]; then
 step build ./build.sh
 step modules bash -c 'for d in modules-2.0/*/; do [ -f "$d/plugin.xml" ] || continue; ./build-module.sh "$d" "$KINSEAM_DIR/modules" > /dev/null || { echo "module $d failed"; exit 1; }; done'
+fi
 
 # ------------------------------------------------------------------ unit checks
 
@@ -100,8 +105,10 @@ if [ -z "${NO_CHECKS:-}" ]; then
     echo "== unit checks"
     bad=0
     for f in $(find tools/tests/org -name '*Check.java' | sort); do
-        check "$f" || bad=1
+        while [ "$(jobs -rp | wc -l)" -ge "${JOBS:-1}" ]; do wait -n; done
+        { check "$f" || touch "$OUT/bad"; } &
     done
+    wait; [ -e "$OUT/bad" ] && bad=1
     [ $bad = 0 ] && echo "PASS" || { echo "FAIL"; fail=1; }
 fi
 
