@@ -7,6 +7,11 @@
 <style>
 html,body{margin:0;height:100%;overflow:hidden;background:#0b1416}
 canvas{display:block;width:100vw;height:100vh}
+/* the artist and Kinseam, clear of the Windows taskbar */
+#signed{position:fixed;left:32px;right:32px;bottom:64px;display:flex;justify-content:space-between;align-items:flex-end;pointer-events:none;opacity:.8}
+#signature{display:block;max-height:72px;max-width:28vw;margin-bottom:8px}
+#title{font:italic 19px/1.2 Georgia,'Times New Roman',serif;letter-spacing:.02em;color:#f6e3b4}
+#logo{width:52px;height:52px;margin-left:auto}
 #try{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);display:none;gap:10px;align-items:center;font:14px/1.4 system-ui,sans-serif;color:#f6e3b4;transition:opacity .6s}
 #try button{font:inherit;color:#0b1416;background:#f2c14e;border:0;border-radius:4px;padding:9px 14px;cursor:pointer}
 #try button+button{background:#24383a;color:#f6e3b4}
@@ -15,6 +20,7 @@ canvas{display:block;width:100vw;height:100vh}
 </head>
 <body>
 <canvas id="c"></canvas>
+<div id="signed"><div><img id="signature" src="signature.png" alt="The artist's signature" onerror="this.remove()"><div id="title"></div></div><img id="logo" src="kinseam.svg" alt="Made with Kinseam"></div>
 <div id="try"><button id="beat">Play a test beat</button><button id="song">Choose a song</button><input id="file" type="file" accept="audio/*" hidden></div>
 <script src="data.js"></script>
 <script src="viewer.js"></script>

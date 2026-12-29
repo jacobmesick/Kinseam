@@ -6,6 +6,8 @@
   const BLEND = ['source-over', 'lighter', 'screen', 'multiply', 'lighten', 'darken', 'difference'];
   const set = { sensitivity: 1, movement: 1, brightness: 1, zoom: 1, fps: 60 };
 
+  document.getElementById('title').textContent = K.title || '';
+
   // ---------------------------------------------------------------- the drawing
   const raw = Uint8Array.from(atob(K.z), (c) => c.charCodeAt(0)); K.z = null;
   const flat = new Int16Array(await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
@@ -178,6 +180,10 @@
   window.wallpaperPropertyListener = {
     applyUserProperties(p) {
       for (const k of ['sensitivity', 'movement', 'brightness', 'zoom']) if (p[k]) set[k] = Number(p[k].value);
+      const by = document.getElementById('signed');
+      if (p.signed) by.style.display = p.signed.value ? 'flex' : 'none';
+      if (p.showtitle) document.getElementById('title').style.display = p.showtitle.value ? 'block' : 'none';
+      by.style.opacity = 0.8 * set.brightness;
     },
     applyGeneralProperties(p) { if (p.fps) set.fps = p.fps; },
   };

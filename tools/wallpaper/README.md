@@ -8,6 +8,9 @@ person at home plays. It is a viewer only: no brush, setting, pen point, seed or
 The drawings come from **File > Export** (SVG) or from **Mark This**, which keeps one of each marked moment in the
 show's folder.
 
+`SIGNATURE=<photo of it on paper>` puts the artist's signature at the bottom left, over the title; Kinseam's mark is at the bottom right.
+Both sit above the Windows taskbar and can be switched off in the wallpaper's settings.
+
 ## How it works
 
 Like shape keys in Blender. Brushes aren't rebuilt for the web; what they do is recorded.

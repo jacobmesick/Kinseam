@@ -1,6 +1,6 @@
 #!/bin/bash
 # A living SVG (File > Export, or a mark's from the show's folder) as a wallpaper folder for Wallpaper Engine.
-#   KINSEAM_DIR=<a Kinseam folder nobody is using> [JAVA=java] [PY=python3 with numpy] tools/wallpaper/make.sh drawing.svg out-folder "Title" [zoom]
+#   KINSEAM_DIR=<a Kinseam folder nobody is using> [JAVA=java] [PY=python3 with numpy and Pillow] [SIGNATURE=photo or drawing of it] tools/wallpaper/make.sh drawing.svg out-folder "Title" [zoom]
 # Opens five Kinseams one after another (about 3 minutes): not on the computer that is running a show.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
@@ -23,6 +23,8 @@ for sound in quiet bass mid high kick; do
 done
 "$PY" tools/wallpaper/pack.py "$TMP/raw" "$OUT" "$TITLE" "$ZOOM"
 cp tools/wallpaper/viewer/{index.html,viewer.js} "$OUT/"
+cp docs/logo/kinseam-mark.svg "$OUT/kinseam.svg"
+if [ -n "${SIGNATURE:-}" ]; then "$PY" tools/wallpaper/signature.py "$SIGNATURE" "$OUT/signature.png"; fi
 "$PY" - "$TITLE" "$OUT" <<'PYEOF'
 import json, sys
 p = json.load(open('tools/wallpaper/viewer/project.json')); p['title'] = 'Kinseam - ' + sys.argv[1]
