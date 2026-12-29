@@ -337,12 +337,12 @@ final class AlcSongsPanel extends AlcPanelDialog {
                 if (s == null) {
                     return;
                 }
-                if (JOptionPane.showConfirmDialog(AlcSongsPanel.this, "Delete \"" + s.title + "\"? This can't be undone.",
+                if (JOptionPane.showConfirmDialog(AlcSongsPanel.this, "Delete \"" + s.title + "\"? It is kept in the Songs folder, under Deleted.",
                         "Delete song", JOptionPane.OK_CANCEL_OPTION) == JOptionPane.OK_OPTION) {
                     if (s == songs.getPlaying()) {
                         songs.stopPlaying();
                     }
-                    s.file.delete();
+                    AlcDeleted.away(s.file);
                     reload();
                 }
             }

@@ -1,0 +1,14 @@
+# Kinseam Brush Lab recipe
+name = Deleted Check
+path.smooth = 0
+path.jitter = 0
+path.wave = 0
+path.wavelength = 80
+path.taper = 0
+layer = lines
+L1.colour = mine
+L1.count = 3
+L1.gap = 6
+L1.width = 2
+L1.tint = 0
+L1.opacity = 255
