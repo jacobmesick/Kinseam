@@ -207,6 +207,15 @@ public final class AlcLiving {
 
     /** The canvas as it was drawn. Strokes no longer on it (undone, erased, cleared) are not in it */
     AlcLivingDrawing drawing() {
+        return drawing(false);
+    }
+
+    /**
+     * light: for the middle of a show. Outlines are only kept for strokes that can't be drawn again (copying them all,
+     * or building them where the new engine has none, is what takes the time)
+     */
+    AlcLivingDrawing drawing(boolean light) {
+        Map<String, Boolean> plays = new HashMap<String, Boolean>();
         AlcCanvas c = Alchemy.canvas;
         AlcLivingDrawing d = new AlcLivingDrawing();
         d.w = Math.max(1, c.getWidth());
@@ -224,8 +233,8 @@ public final class AlcLiving {
             d.items.add(s);
         }
         for (AlcShape sh : c.shapes) {
-            AlcLivingDrawing.Still still = still(sh);
             AlcLivingDrawing.Stroke s = sh.drawn;
+            AlcLivingDrawing.Still still = light && s != null && !s.stillOnly && s.n > 0 && plays(s.brush, plays) ? null : still(sh);
             if (s == null || s.stillOnly || s.n == 0) {
                 if (still != null) {
                     d.items.add(still);
@@ -489,6 +498,41 @@ public final class AlcLiving {
         AffineTransform[] m = s.getMirror();
         o.mirror = m != null && m.length > 0 ? m.clone() : null;
         return o;
+    }
+
+    /** A brush that can draw a recorded stroke again here */
+    private static boolean plays(String brush, Map<String, Boolean> known) {
+        Boolean b = known.get(brush);
+        if (b == null) {
+            b = AlcPreviewSandbox.canPreview(AlcClipRun.find(AlcRenames.current(brush)));
+            known.put(brush, b);
+        }
+        return b;
+    }
+
+    /**
+     * Mark This: an SVG of the recording, with a photo of the canvas as what other apps show (drawing it as vectors
+     * would hold up a show). False: nothing in it could be drawn again. Any thread; a half-written file never has the name
+     */
+    static boolean write(AlcLivingDrawing d, byte[] jpg, File f) throws IOException {
+        if (d.strokes().isEmpty() && d.puppet == null) {
+            return false;
+        }
+        String size = "width=\"" + d.w + "\" height=\"" + d.h + "\"";
+        File part = new File(f.getPath() + ".part");
+        java.io.Writer w = new java.io.OutputStreamWriter(new java.io.BufferedOutputStream(new java.io.FileOutputStream(part), 1 << 16), "UTF-8");
+        try {
+            w.write("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<svg xmlns=\"http://www.w3.org/2000/svg\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" "
+                    + size + " viewBox=\"0 0 " + d.w + " " + d.h + "\">\n<image " + size + " xlink:href=\"data:image/jpeg;base64,");
+            w.write(java.util.Base64.getEncoder().encodeToString(jpg));
+            w.write("\"/>\n<metadata><kinseam:drawing xmlns:kinseam=\"" + NS + "\" version=\"" + AlcLivingDrawing.VERSION + "\">");
+            w.write(pack(d.write()));
+            w.write("</kinseam:drawing></metadata>\n</svg>\n");
+        } finally {
+            w.close();
+        }
+        java.nio.file.Files.move(part.toPath(), f.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+        return true;
     }
 
     /** Put the recording into an SVG about to be written. Other apps keep to the picture and pass over it */
