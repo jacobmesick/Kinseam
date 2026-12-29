@@ -24,7 +24,7 @@ jobs:
           pip3 install --quiet pillow
           ./build.sh
           R=$RUNNER_TEMP/run; mkdir -p $R/modules
-          tools/build-classic-modules.sh $R/modules
+          tools/build-core-module.sh $R/modules
           for d in modules-2.0/*/; do
             if [ -f "$d/plugin.xml" ]; then ./build-module.sh "$d" $R/modules; fi
           done

@@ -251,6 +251,7 @@ A **brush** decides what a stroke becomes. Kinseam comes with dozens. A few to s
 |---|---|
 | Silk Ribbon | A band of fine strands that sway like silk, colour flowing down them |
 | Glitter | Trails of stars and specks that flash with the hi-hats |
+| Line | A plain line that follows your pen. Kinseam starts with it |
 | Pulse Dots | Dotted strokes whose dots march, jump on beats and swell with the bass |
 | Gradient Trail | Strokes age along your two colours and fade away |
 | Circuit Trace | Loose drawing becomes straight circuit-board runs with crisp corners |

@@ -63,6 +63,8 @@ final class AlcBrushList extends JPanel implements AlcConstants {
     static final String EXAMPLES_HEADING = "BRUSH LAB EXAMPLES";
     /** an example's kind (and its chip) */
     static final String EXAMPLE = "Examples";
+    /** the plain brush Kinseam starts with: first in the list */
+    static final String FIRST = "Line";
 
     // ---------------------------------------------------------------- kinds
 
@@ -80,12 +82,11 @@ final class AlcBrushList extends JPanel implements AlcConstants {
     }
 
     static {
-        kinds("Shape", "Shapes", "Speed Shapes", "X Shapes", "Pressure Shapes", "Scrawl Shapes", "Detach Shapes", "Type Shapes",
-                "Spin Shapes", "Splatter Shapes", "Tessellation", "Voronoi Cellular Weave", "Voronoi Shatter", "Texture Fill", "Moire");
+        kinds("Shape", "Spin Shapes", "Tessellation", "Voronoi Cellular Weave", "Voronoi Shatter", "Texture Fill", "Moire");
         kinds("Particles", "Glitter", "Particle Burst", "Christmas Lights", "Smoke Drift", "Harmonic Smoke", "Stipple and Grain",
                 "Frost", "Storm Clouds");
         kinds("Growth", "Roots", "Vine", "Mycelium", "Topography");
-        kinds("Music", "Mic Shapes", "Pulse Shapes", "Oscilloscope Ribbon", "Frequency Comb", "Frequency Bloom", "Harmonic Lattice",
+        kinds("Music", "Pulse Shapes", "Oscilloscope Ribbon", "Frequency Comb", "Frequency Bloom", "Harmonic Lattice",
                 "MIDI Brush", "Transient Stamp", "Waveform Calligraphy");
     }
 
@@ -203,7 +204,7 @@ final class AlcBrushList extends JPanel implements AlcConstants {
 
     /**
      * The rows: a folder for each kind (Line, Shape, Particles, Growth, Music), then
-     * the Brush Lab's examples, then the artist's own, each A to Z. A chip keeps one
+     * the Brush Lab's examples, then the artist's own, each A to Z (the plain Line first). A chip keeps one
      * folder; the search keeps brushes whose name or a preset's name holds it (a preset
      * match opens its brush to just those presets) and opens every folder to them.
      * The brush in use and any opened by hand show their presets and Save as preset.
@@ -225,6 +226,10 @@ final class AlcBrushList extends JPanel implements AlcConstants {
         java.util.Collections.sort(sorted, new java.util.Comparator<Brush>() {
 
             public int compare(Brush a, Brush b) {
+                boolean la = !a.mine && FIRST.equals(a.name), lb = !b.mine && FIRST.equals(b.name);
+                if (la != lb) {
+                    return la ? -1 : 1;
+                }
                 int c = a.name.compareToIgnoreCase(b.name);
                 return c != 0 ? c : a.name.compareTo(b.name);
             }

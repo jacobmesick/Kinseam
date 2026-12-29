@@ -37,7 +37,7 @@ menu = kmcp.text('list_menu')
 need('Edit/History...' in menu, 'Edit has History...')
 
 kmcp.text('set_pen', canvas_fluid='off')
-kmcp.text('select_brush', name='Shapes')
+kmcp.text('select_brush', name='Line')
 kmcp.text('clear_canvas'); time.sleep(0.5)
 before = hist()['done']
 for k in range(3):

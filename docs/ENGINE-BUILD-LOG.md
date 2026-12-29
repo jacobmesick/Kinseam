@@ -269,6 +269,23 @@ The update zip is .56's with `Kinseam.jar` replaced: the classes from this branc
 `C:\Users\jacob\Kinseam-release` with its `.sha256`; the text is `docs/RELEASE-NOTES-2026.12.21.57.md`. Not merged, released or installed.
 Left to do: `docs/Kinseam-Manual.pdf` with the Puppets chapter, screenshots of the Puppets window, the installer.
 
+## Alchemy's leftovers out, Line in
+
+Jacob, 2026-12-29: get rid of Alchemy's original brushes and abilities, "just leave mirror", with "a basic brush that makes a line" as the
+first brush. Branch `claude/remove-alchemy-leftovers`, pull request 12, on top of master at .57. Not merged, released or installed.
+
+1. **Gone:** ten brushes, ten affects, and the old downloads, API pages, module template and NetBeans files. The licence, credits and
+   the `org.alchemy` names stay.
+2. **Line** (`modules-2.0/line`): the brush at start and first in the list. A tap makes a dot.
+3. **Updating:** an in-app update never deletes modules, so `AlcPlugins.RETIRED` skips the old zips.
+4. **Mistake to avoid:** strokes of a removed brush first came back frozen in the middle of a swell. In a saved canvas the music's hold on
+   a stroke is kept under its brush's class, so `AlcCanvasStore` now hands those strokes to Line's Music settings.
+   Jacob's Dragon canvas then came back the same as in .57, path for path.
+5. **Building:** `tools/build-core-module.sh` replaces `build-classic-modules.sh`. The update zip and the installer need the
+   new Line module. The manual's PDF and brush pictures have not been made again.
+6. **Coming on the same master:** another Claude thread has changes to the stroke limit and heavy brushes that are not on GitHub yet.
+7. **Not tested:** Windows, tablet, Resolume.
+
 ## The stroke limit up to 1,000, and what still slows it down
 
 Jacob asked on December 29: what else slows Kinseam past 350 strokes, then "push the top end of the slider to 1000 and increment my
