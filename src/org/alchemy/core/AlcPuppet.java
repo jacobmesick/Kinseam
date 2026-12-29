@@ -162,6 +162,10 @@ final class AlcPuppet {
         boolean seen;
         /** strokes drawn on it stay on it; otherwise they go to its parent */
         boolean hold = true;
+        /** mirrored across its pivot, with all that hangs on it: left and right, up and down */
+        boolean flipX, flipY;
+        /** the part on the other side, for Symmetry: its uid, SELF, NONE, or null: found by itself (mate()) */
+        String mate;
         private Mask mask;
 
         int get(String key) {
@@ -214,6 +218,9 @@ final class AlcPuppet {
             n.py = py;
             n.seen = seen;
             n.hold = hold;
+            n.flipX = flipX;
+            n.flipY = flipY;
+            n.mate = mate;
             n.mask = mask;
             return n;
         }
@@ -305,6 +312,8 @@ final class AlcPuppet {
     final List<Wire> wires = new ArrayList<Wire>();
     /** how much of all the movement there is: 0 stands still at rest, 200 is twice as wild */
     int movement = 100;
+    /** strokes on no part lie over this many parts: 0 is at the very back */
+    int ground;
     private int next = 1;
 
     // ---------------------------------------------------------------- reading it
@@ -384,6 +393,152 @@ final class AlcPuppet {
             p = parent(p);
         }
         return p;
+    }
+
+    // ---------------------------------------------------------------- what lies over what
+
+    /** the strokes on no part, among the layers */
+    static final String BACKGROUND = "";
+
+    /** The layers from the back to the front: the parts' uids, and BACKGROUND */
+    List<String> layers() {
+        List<String> l = new ArrayList<String>();
+        for (Node n : nodes) {
+            if (n.isPart()) {
+                l.add(n.uid);
+            }
+        }
+        l.add(Math.max(0, Math.min(l.size(), ground)), BACKGROUND);
+        return l;
+    }
+
+    /** Put a layer at this place (0: at the back; past the end: in front). Who hangs on whom stays as it is */
+    void stack(String layer, int at) {
+        List<String> l = layers();
+        if (!l.remove(layer)) {
+            return;
+        }
+        l.add(Math.max(0, Math.min(l.size(), at)), layer);
+        order(l);
+    }
+
+    private void order(List<String> l) {
+        ground = l.indexOf(BACKGROUND);
+        List<Node> in = new ArrayList<Node>();
+        for (String s : l) {
+            if (s.length() > 0) {
+                in.add(part(s));
+            }
+        }
+        for (int i = 0, k = 0; i < nodes.size(); i++) {
+            if (nodes.get(i).isPart()) {
+                nodes.set(i, in.get(k++));
+            }
+        }
+    }
+
+    // ---------------------------------------------------------------- the other side
+
+    /** Node.mate: the part itself (across its own pivot), or nothing */
+    static final String SELF = "=", NONE = "-";
+
+    /** "Left wing" for "Right wing"; null: the name says no side */
+    static String otherName(String s) {
+        String[][] sides = {{"left", "right"}, {"l", "r"}, {"links", "rechts"}};
+        for (String[] q : sides) {
+            for (int i = 0; i < 2; i++) {
+                java.util.regex.Matcher m = java.util.regex.Pattern.compile("(?i)(?<![a-z])" + q[i] + "(?![a-z])").matcher(s);
+                if (m.find()) {
+                    String was = m.group(), to = q[1 - i];
+                    to = Character.isUpperCase(was.charAt(0)) ? Character.toUpperCase(to.charAt(0)) + to.substring(1) : to;
+                    return s.substring(0, m.start()) + to + s.substring(m.end());
+                }
+            }
+        }
+        return null;
+    }
+
+    /** The part on the other side of this one; itself: it has two sides of its own; null: none, by the artist's wish */
+    Node mate(Node n) {
+        if (NONE.equals(n.mate)) {
+            return null;
+        }
+        Node q = SELF.equals(n.mate) ? n : n.mate == null ? null : part(n.mate);
+        if (q != null) {
+            return q;
+        }
+        for (Node o : nodes) {   // whoever was given this one
+            if (o.isPart() && o != n && n.uid.equals(o.mate)) {
+                return o;
+            }
+        }
+        String name = otherName(n.title());
+        q = name == null ? null : named(name);
+        if (q != null && q.isPart()) {
+            return q;
+        }
+        // its mirror image, hanging on the same part
+        Node parent = parent(n);
+        Rectangle2D b = n.box(), all = parent == null ? box() : null;
+        double axis = parent == null ? all.getCenterX() : parent.px, best = 0.3 * Math.hypot(b.getWidth(), b.getHeight());
+        for (Node o : nodes) {
+            if (o != n && o.isPart() && parent(o) == parent) {
+                Rectangle2D r = o.box();
+                double far = Math.hypot(2 * axis - b.getCenterX() - r.getCenterX(), b.getCenterY() - r.getCenterY())
+                        + Math.abs(b.getWidth() - r.getWidth()) + Math.abs(b.getHeight() - r.getHeight());
+                if (far < best && Math.abs(b.getCenterX() - axis) > b.getWidth() * 0.2) {
+                    best = far;
+                    q = o;
+                }
+            }
+        }
+        return q == null ? n : q;
+    }
+
+    /** From a place on this part, at rest, to the same place on the other side: pivot on pivot, seen in a mirror */
+    static AffineTransform across(Node a, Node b) {
+        double dx = Math.abs(a.box().getCenterX() - b.box().getCenterX()), dy = Math.abs(a.box().getCenterY() - b.box().getCenterY());
+        boolean over = a != b && dy > dx * 1.2;   // one above the other
+        double x = (over ? 1 : -1) * (a.flipX == b.flipX ? 1 : -1), y = (over ? -1 : 1) * (a.flipY == b.flipY ? 1 : -1);
+        return new AffineTransform(x, 0, 0, y, b.px - x * a.px, b.py - y * a.py);
+    }
+
+    /** Make the part on the other side of this one: its mirror image across what it hangs on, on the same joint, moved by the same music */
+    Node otherSide(Node n) {
+        Node parent = parent(n);
+        double axis = parent == null ? n.px : parent.px;
+        AffineTransform m = new AffineTransform(-1, 0, 0, 1, 2 * axis, 0);
+        List<Art> l = new ArrayList<Art>();
+        for (Art a : n.art) {
+            GeneralPath g = new GeneralPath(a.path);
+            g.transform(m);
+            l.add(new Art(g, a.colour, a.alpha));
+        }
+        String name = otherName(n.title());
+        Node q = addPart(name != null ? name : n.title(), l, (float) (2 * axis - n.px), n.py);
+        q.s.putAll(n.s);
+        for (String k : new String[]{"turn", "across"}) {
+            q.set(k, -n.get(k));
+        }
+        q.seen = n.seen;
+        q.hold = n.hold;
+        q.flipX = n.flipX;
+        q.flipY = n.flipY;
+        for (Wire w : new ArrayList<Wire>(wires)) {
+            if (w.to == n.id) {
+                wires.add(new Wire(w.from, q.id, w.in));
+            }
+        }
+        n.mate = q.uid;
+        q.mate = n.uid;
+        List<String> o = layers();
+        o.remove(q.uid);
+        o.add(o.indexOf(n.uid) + 1, q.uid);
+        order(o);
+        q.x = n.x + WIDE + 40;
+        q.y = n.y;
+        free(q);
+        return q;
     }
 
     /** The kind of wire a node takes there, or null */
@@ -482,6 +637,9 @@ final class AlcPuppet {
     }
 
     void remove(Node n) {
+        if (n.isPart() && layers().indexOf(n.uid) < ground) {
+            ground--;
+        }
         nodes.remove(n);
         for (int i = wires.size() - 1; i >= 0; i--) {
             if (wires.get(i).from == n.id || wires.get(i).to == n.id) {
@@ -506,6 +664,7 @@ final class AlcPuppet {
         }
         p.wires.addAll(wires);
         p.movement = movement;
+        p.ground = ground;
         p.next = next;
         return p;
     }
@@ -578,7 +737,7 @@ final class AlcPuppet {
 
     /** How high a node stands */
     static int high(Node n) {
-        return HEAD + ROW * (1 + n.t.ins.length + n.t.set.length + (n.isPart() ? 2 : 0) + (n.t.id.equals("math") ? 1 : 0)) + 8;
+        return HEAD + ROW * (1 + n.t.ins.length + n.t.set.length + (n.isPart() ? 4 : 0) + (n.t.id.equals("math") ? 1 : 0)) + 8;
     }
 
     /** Move a node down until it lies on no other */
@@ -651,7 +810,7 @@ final class AlcPuppet {
     // ---------------------------------------------------------------- text
 
     String write() {
-        StringBuilder b = new StringBuilder("puppet=" + VERSION + "\nmovement=" + movement + "\n");
+        StringBuilder b = new StringBuilder("puppet=" + VERSION + "\nmovement=" + movement + "\n" + (ground == 0 ? "" : "ground=" + ground + "\n"));
         for (Node n : nodes) {
             b.append("node=").append(n.id).append('|').append(n.t.id).append('|').append(AlcClip.esc(n.name)).append('|')
                     .append(Math.round(n.x)).append('|').append(Math.round(n.y)).append('\n');
@@ -666,6 +825,9 @@ final class AlcPuppet {
             if (n.isPart()) {
                 b.append("part=").append(n.uid).append('|').append(n.px).append('|').append(n.py).append('|').append(n.seen).append('|')
                         .append(n.hold).append('\n');
+                if (n.flipX || n.flipY || n.mate != null) {
+                    b.append("sides=").append(n.flipX).append('|').append(n.flipY).append('|').append(n.mate == null ? "" : n.mate).append('\n');
+                }
                 for (Art a : n.art) {
                     b.append("art=").append(Integer.toHexString(a.colour.getRGB() & 0xffffff)).append('|').append(a.alpha).append('|')
                             .append(a.path.getWindingRule()).append('|').append(AlcClip.pathText(a.path)).append('\n');
@@ -700,6 +862,8 @@ final class AlcPuppet {
                     known = true;
                 } else if (k.equals("movement")) {
                     p.movement = Math.max(0, Math.min(200, Integer.parseInt(v[0])));
+                } else if (k.equals("ground")) {
+                    p.ground = Math.max(0, Math.min(MAX_NODES, Integer.parseInt(v[0])));
                 } else if (k.equals("node")) {
                     n = null;
                     Type t = TYPES.get(v[1]);
@@ -739,6 +903,10 @@ final class AlcPuppet {
                     n.seen = Boolean.parseBoolean(v[3]);
                     n.hold = Boolean.parseBoolean(v[4]);
                     n.art = new ArrayList<Art>();
+                } else if (k.equals("sides") && n.isPart()) {
+                    n.flipX = Boolean.parseBoolean(v[0]);
+                    n.flipY = Boolean.parseBoolean(v[1]);
+                    n.mate = v[2].equals(SELF) || v[2].equals(NONE) ? v[2] : v[2].matches("[a-z0-9]+") ? v[2] : null;
                 } else if (k.equals("art") && n.isPart() && ++shapes <= 20 * AlcSvg.MAX_SHAPES) {
                     GeneralPath g = AlcClip.parsePath(v[3]);
                     g.setWindingRule("0".equals(v[2]) ? GeneralPath.WIND_EVEN_ODD : GeneralPath.WIND_NON_ZERO);

@@ -192,12 +192,10 @@ public final class AlcGpu implements AlcConstants {
     }
 
     /** The canvas image was replaced by one with these finished strokes added: the screen's picture gets them too */
-    static void screenLifted(java.awt.Image was, java.awt.Image now, AlcCanvas canvas, List<AlcShape> a, List<AlcShape> b) {
+    static void screenLifted(java.awt.Image was, java.awt.Image now, AlcCanvas canvas, List<AlcShape> all) {
         if (screenFor == null || screenFor != was) {
             return;
         }
-        List<AlcShape> all = new java.util.ArrayList<AlcShape>(a);
-        all.addAll(b);
         drawOnto(screenPic, canvas, all, screenPic.getWidth() / (double) Math.max(1, canvas.getVisibleRect().width));
         screenFor = now;
     }
@@ -251,13 +249,14 @@ public final class AlcGpu implements AlcConstants {
             AlcGpuFx.startClock();   // keeps frames coming while the effects move (started once, here: never during start up)
         }
         // with effects on, the strokes being drawn go through them too (the screen then skips them)
-        final boolean withLive = fx != null && !transparent && !canvas.createShapes.isEmpty() || fx != null && !transparent && !canvas.affectShapes.isEmpty();
+        // (Kinseam puppets: a stroke that lies under others is among the canvas's already)
+        final List<AlcShape> over = fx != null && !transparent ? canvas.liveOver() : java.util.Collections.<AlcShape>emptyList();
+        final boolean withLive = !over.isEmpty();
         List<AlcShape> shapes;
         if (withLive) {
-            shapes = new java.util.ArrayList<AlcShape>(canvas.shapes.size() + canvas.createShapes.size() + canvas.affectShapes.size());
+            shapes = new java.util.ArrayList<AlcShape>(canvas.shapes.size() + over.size());
             shapes.addAll(canvas.shapes);
-            shapes.addAll(canvas.createShapes);
-            shapes.addAll(canvas.affectShapes);
+            shapes.addAll(over);
         } else {
             shapes = canvas.shapes;
         }

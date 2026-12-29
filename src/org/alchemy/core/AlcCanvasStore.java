@@ -432,7 +432,7 @@ public final class AlcCanvasStore {
             sn.path[i] = savedPath(s);
             sn.carry[i] = s.getCarry();
             sn.brush[i] = s.brush;
-            sn.part[i] = s.drawn == null || puppet == null || puppet.part(s.drawn.part) == null ? null : s.drawn.part;
+            sn.part[i] = s.drawn == null || puppet == null || puppet.part(s.drawn.part) == null ? null : AlcPuppets.onPart(s.drawn);
             sn.blend[i] = (byte) s.blend;
             java.awt.geom.AffineTransform[] m = s.mirror;
             if (m != null) {

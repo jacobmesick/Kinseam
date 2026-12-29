@@ -207,6 +207,33 @@ final class AlcPuppetControl {
                         n.py = y;
                     }
                 });
+            } else if (act.equals("clear_part")) {
+                int n = u.clear(layer(a));
+                return "Cleared " + n + " shapes from " + u.layerName(layer(a)) + ". Undo brings them back.";
+            } else if (act.equals("order")) {
+                String to = AlcControl.str(a, "to", "front").toLowerCase(), l = layer(a);
+                int i = java.util.Arrays.asList("front", "forward", "backward", "back").indexOf(to);
+                if (i >= 0) {
+                    u.layer(i, l);
+                } else if (to.matches("[0-9]{1,3}(\\.0+)?")) {
+                    u.stackAt(l, Math.min(p.layers().size() - 1, (int) Double.parseDouble(to)));
+                } else {
+                    throw no("to: front, forward, backward, back, or a place counted from the back (0).");
+                }
+            } else if (act.equals("flip")) {
+                AlcPuppet.Node n = part(a);
+                boolean across = !AlcControl.str(a, "axis", "across").toLowerCase().startsWith("u");
+                if (AlcControl.bool(a, "on", !(across ? n.flipX : n.flipY)) != (across ? n.flipX : n.flipY)) {
+                    u.flipPart(n.uid, across);
+                }
+            } else if (act.equals("symmetry")) {
+                u.setSymmetry(AlcControl.bool(a, "on", true));
+            } else if (act.equals("other_side")) {
+                AlcPuppet.Node n = part(a);
+                String to = AlcControl.str(a, "to", "auto");
+                u.setMate(n, to.equalsIgnoreCase("auto") ? null : to.equalsIgnoreCase("itself") ? AlcPuppet.SELF : to.equalsIgnoreCase("none") ? AlcPuppet.NONE : part(a, "to").uid);
+            } else if (act.equals("copy_across") || act.equals("make_other_side")) {
+                u.across(part(a).uid, act.startsWith("make"));
             } else if (act.equals("movement")) {
                 u.setMovement((int) AlcControl.num(a, "value", 100));
             } else if (act.equals("surprise")) {
@@ -232,8 +259,17 @@ final class AlcPuppetControl {
         return status();
     }
 
+    /** a part by its name, or the background */
+    private static String layer(Map<String, Object> a) {
+        return AlcControl.str(a, "node", "").equalsIgnoreCase("background") ? AlcPuppets.BACKGROUND : part(a).uid;
+    }
+
     private static AlcPuppet.Node part(Map<String, Object> a) {
-        AlcPuppet.Node n = node(a, "node");
+        return part(a, "node");
+    }
+
+    private static AlcPuppet.Node part(Map<String, Object> a, String key) {
+        AlcPuppet.Node n = node(a, key);
         if (!n.isPart()) {
             throw no(n.title() + " is not a part.");
         }
@@ -290,9 +326,10 @@ final class AlcPuppetControl {
         List<Object> parts = new ArrayList<Object>();
         for (AlcPuppet.Node n : p.parts()) {
             AlcPuppetRig.State s = u.rig.state(n.id);
-            int strokes = 0;
+            int strokes = 0, reversed = 0;
             for (AlcShape q : Alchemy.canvas.shapes) {
                 strokes += q.drawn != null && n.uid.equals(q.drawn.part) ? 1 : 0;
+                reversed += q.drawn != null && n.uid.equals(q.drawn.twin) ? 1 : 0;
             }
             double[] m = new double[6];
             s.m.getMatrix(m);
@@ -300,14 +337,19 @@ final class AlcPuppetControl {
             for (double d : m) {
                 l.add(Double.valueOf(Math.round(d * 1e4) / 1e4));
             }
-            AlcPuppet.Node q = p.parent(n);
+            AlcPuppet.Node q = p.parent(n), other = p.mate(n);
             java.awt.geom.Rectangle2D b = n.box();
-            parts.add(Json.obj("name", n.title(), "parent", q == null ? null : q.title(), "shapes_on_it", strokes, "turn", Math.round(Math.toDegrees(s.r) * 10) / 10.0,
+            parts.add(Json.obj("name", n.title(), "parent", q == null ? null : q.title(), "shapes_on_it", strokes, "reversed_on_it", reversed, "flip", (n.flipX ? "across" : "") + (n.flipX && n.flipY ? " and " : "") + (n.flipY ? "up and down" : ""),
+                    "other_side", other == null ? null : other == n ? "itself" : other.title(), "turn", Math.round(Math.toDegrees(s.r) * 10) / 10.0,
                     "matrix", l, "pivot", Json.arr(Math.round(n.px), Math.round(n.py)),
                     "box", Json.arr(Math.round(b.getX()), Math.round(b.getY()), Math.round(b.getWidth()), Math.round(b.getHeight())),
                     "audience_sees", n.seen, "strokes_stay", n.hold));
         }
-        return Json.write(Json.obj("parts", parts, "nodes", p.nodes.size(), "wires", p.wires.size(), "movement", p.movement, "pen",
+        List<Object> order = new ArrayList<Object>();
+        for (String s : p.layers()) {
+            order.add(u.layerName(s));
+        }
+        return Json.write(Json.obj("parts", parts, "layers_back_to_front", order, "symmetry", u.symmetry(), "nodes", p.nodes.size(), "wires", p.wires.size(), "movement", p.movement, "pen",
                 AlcPuppets.MODES[u.mode()], "paint_on", u.onlyName(), "hide_layers", u.isHidden(), "hold_still", u.holdsStill(),
                 "chosen", u.chosen() == null ? null : u.chosen().title()));
     }

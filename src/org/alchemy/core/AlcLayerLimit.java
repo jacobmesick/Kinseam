@@ -225,6 +225,22 @@ public final class AlcLayerLimit {
             }
         }
         AlcLiving.get().trimmed(gone.keySet());
+        takeOff(c, gone, removedIdx);
+    }
+
+    /** One layer of the puppet is cleared: its shapes go, and the drawing doesn't have them any more */
+    static void clear(java.util.Map<AlcShape, Boolean> gone) {
+        AlcCanvas c = Alchemy.canvas;
+        List<Integer> removedIdx = new ArrayList<Integer>();
+        for (int i = 0; i < c.shapes.size(); i++) {
+            if (gone.containsKey(c.shapes.get(i))) {
+                removedIdx.add(i);
+            }
+        }
+        takeOff(c, gone, removedIdx);
+    }
+
+    private static void takeOff(AlcCanvas c, java.util.Map<AlcShape, Boolean> gone, List<Integer> removedIdx) {
         removeFrom(c.shapes, gone);
         removeFrom(c.createShapes, gone);
         removeFrom(c.affectShapes, gone);

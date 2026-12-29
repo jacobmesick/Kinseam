@@ -38,6 +38,8 @@ final class AlcPuppetRig {
         float turn = NONE, across = NONE, up = NONE, grow = NONE, follow = NONE, reach = NONE;
         /** where it is: its pivot, turn and size, and all of it as one */
         double x, y, r = Double.NaN, scale = 1;
+        /** -1: seen in a mirror, left and right or up and down (its own flips and those of what it hangs on) */
+        int fx = 1, fy = 1;
         AffineTransform m = new AffineTransform();
         float ink = 1, show = 1;
         /** how fast it swings and its pivot moves */
@@ -189,23 +191,28 @@ final class AlcPuppetRig {
         }
         double turn = Math.toRadians(s.turn), size = Math.max(0.05, 1 + s.grow / 100), x, y, target, swing = 0;
         Rectangle2D box = n.box();
+        State up = parent == null ? null : state(parent.id);
+        int ux = up == null ? 1 : up.fx, uy = up == null ? 1 : up.fy;
+        s.fx = n.flipX ? -ux : ux;
+        s.fy = n.flipY ? -uy : uy;
+        turn *= s.fx * s.fy;   // in a mirror it turns the other way
         if (parent != null) {
-            State q = state(parent.id);
+            State q = up;
             s.follow = ease(s.follow, live(j, "follow") / 100);
             s.reach = ease(s.reach, live(j, "reach"));
             swing = Math.max(0, Math.min(1, live(j, "swing") / 100));
             Point2D at = q.m.transform(new Point2D.Float(n.px, n.py), null);
             Rectangle2D pb = parent.box();
             double ox = box.getCenterX() - pb.getCenterX(), oy = box.getCenterY() - pb.getCenterY(), l = Math.max(1e-3, Math.hypot(ox, oy));
-            double lx = ox / l * s.reach + s.across, ly = oy / l * s.reach - s.up;
+            double lx = ux * ox / l * s.reach + s.fx * s.across, ly = uy * oy / l * s.reach - s.fy * s.up;
             double c = Math.cos(q.r) * q.scale, d = Math.sin(q.r) * q.scale;
             x = at.getX() + c * lx - d * ly + s.handX;
             y = at.getY() + d * lx + c * ly + s.handY;
             size *= q.scale;
             target = q.r * s.follow + turn + s.handR;
         } else {
-            x = n.px + s.across + s.handX;
-            y = n.py - s.up + s.handY;
+            x = n.px + s.fx * s.across + s.handX;
+            y = n.py - s.fy * s.up + s.handY;
             target = turn + s.handR;
         }
         if (Double.isNaN(s.r) || swing < 0.02 || grabbed == n.id) {
@@ -219,7 +226,7 @@ final class AlcPuppetRig {
             s.vx = vx;
             s.vy = vy;
             // its middle lags behind as its pivot is pulled along
-            double mx = box.getCenterX() - n.px, my = box.getCenterY() - n.py, l = Math.max(60, Math.hypot(mx, my));
+            double mx = s.fx * (box.getCenterX() - n.px), my = s.fy * (box.getCenterY() - n.py), l = Math.max(60, Math.hypot(mx, my));
             double c = Math.cos(s.r), d = Math.sin(s.r), dx = (mx * c - my * d) / l, dy = (mx * d + my * c) / l;
             double push = -(dx * ay - dy * ax) / l * swing * 0.6;
             int steps = 3;
@@ -233,7 +240,8 @@ final class AlcPuppetRig {
         s.scale = Math.min(20, size);
         double c = Math.cos(s.r) * s.scale, d = Math.sin(s.r) * s.scale;
         // the same transform again if it stands still: nothing has to be drawn anew for it
-        double[] v = {c, d, -d, c, x - c * n.px + d * n.py, y - d * n.px - c * n.py}, w = new double[6];
+        double a = c * s.fx, b = d * s.fx, e = -d * s.fy, f = c * s.fy;
+        double[] v = {a, b, e, f, x - a * n.px - e * n.py, y - b * n.px - f * n.py}, w = new double[6];
         s.m.getMatrix(w);
         for (int i = 0; i < 6; i++) {
             if (Math.abs(v[i] - w[i]) > (i < 4 ? 2e-5 : 0.02)) {

@@ -1313,6 +1313,22 @@ open line is a limb. Start on another part to hang it there.
 **Paint on** picks one layer. You see it alone, large and still, while the audience keeps seeing the whole moving picture;
 the small picture in the corner shows what they see. **Background** is everything that is on no part.
 
+**Layers, front to back.** The list on the right of the window is the order things lie in: the top one covers the others. A layer
+is a part with everything painted on it; **Background** is a layer too. Drag a layer to another place, or use **To front**,
+**Forward**, **Back** and **To back**. What hangs on what stays as it is. Double-click a layer to paint on it alone.
+
+**Clearing one layer.** While you paint on one layer, the ordinary **Clear** button clears only that one. **Clear strokes** under the
+list clears the layer chosen there. With **Paint on: Whole puppet**, **Clear** takes everything, as before.
+
+**Both sides at once.** With **Symmetry** on, what you paint on one wing appears in reverse on the other, and moves with that
+wing from then on. Clear one wing and the other keeps its paint; one Undo takes both. Kinseam finds the other side by name
+(Left / Right) or by shape; a part in the middle, such as the body, gets its reverse on itself, across its pivot. To choose another,
+right-click the part's node > **Its other side**. **Copy across** does the same for strokes that are already there.
+**Make other side** makes a mirror image of a part with its strokes: paint one wing, and get the second.
+
+**Flip across** turns a part over like a page, across its pivot, with its strokes and whatever hangs on it; **Flip up and
+down** does it top to bottom.
+
 **Hide layers** takes the outlines out of your own view, so only strokes are left. **Hold still** stops the puppet
 while the pen is down. **Movement** turns all of its movement up or down. **Surprise wiring** gives the same parts another dance.
 
@@ -1330,8 +1346,8 @@ A setting with a wire is its slider times the signal; the thin bright bar is whe
 to hang that part there. Double-click an empty spot to add a node, a name to change it, a slider to set it back.
 Click a wire or node and press Delete to take it out. The wheel zooms; drag an empty spot to move about.
 
-**MIDI.** Right-click any slider, switch or **Paint on** button in the nodes, or any control in the bar, and choose
-**Learn MIDI**. A knob takes a puppet setting over only when it reaches the value the setting has, so nothing jumps when you
+**MIDI.** Right-click any slider, switch or **Paint on** button in the nodes, any control in the bar, or any layer
+or button beside the list, and choose **Learn MIDI**. A button there works on the layer chosen at that moment; the pads of a node belong to that part. A knob takes a puppet setting over only when it reaches the value the setting has, so nothing jumps when you
 first touch it. A pad for **Paint on** goes to that layer, and back to the whole puppet when pressed again. **Modulate** is in the same menu.
 
 **Keeping it.** **Save as...** writes an SVG into the Puppets folder that any drawing app opens. A saved canvas and a living SVG keep the

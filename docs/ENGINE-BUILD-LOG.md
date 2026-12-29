@@ -242,4 +242,15 @@ Branch `claude/puppets`, on top of .56. Not merged, released or installed.
 8. **The rest of the suite** was run on Linux from a clean run folder (`ndi` and `installer_close` were not). `selftest` (needs NDI_LIB), `puck` and
    `penlift` fail the same way on untouched .56 there; everything else passes. A run folder whose kept canvas has a puppet
    makes other tests fail (areafill, shapetex, outline): start from a clean one.
-9. **Not tested:** tablet, real Resolume, real music, a real MIDI controller, Windows, frame rates on a real graphics card.
+9. **Second round (December 29), asked for by Jacob after trying it:** clear one layer, choose the order, mirror from the pivot,
+   paint the reverse on the other side.
+   - *Order.* The parts' order in `AlcPuppet` is the order they lie in; `ground` says how many lie under the background's strokes.
+     Before, strokes lay in the order they were painted, over every picture. `AlcPuppets.arranged` sorts the canvas's lists for
+     drawing only: the undo history and the files keep the order of painting. A stroke in progress is lifted into the
+     picture when something lies over it (`AlcCanvas.liveUnder`).
+   - *Flip.* `AlcPuppetRig` mirrors the matrix across the pivot; what hangs on the part goes along.
+   - *Symmetry.* One stroke, drawn twice: `AlcShape.reverse` follows the original's look every frame, and `Stroke.twin` says which
+     part the reverse is on. So brushes run once. When one side is cleared the other stays. Files store a pair as two strokes.
+   - *Suite on Linux:* passes, but for the three above and `drawrate`, which fails the same way alone in a clean folder without these changes.
+   - *Tests:* `PuppetCheck`, `puppet.sh`, and all 47 brushes painted with symmetry on the processor and on the new engine.
+10. **Not tested:** tablet, real Resolume, real music, a real MIDI controller, Windows, frame rates on a real graphics card.

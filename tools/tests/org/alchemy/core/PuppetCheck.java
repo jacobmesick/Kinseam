@@ -241,6 +241,34 @@ public class PuppetCheck {
         map.handle(40, 0, 0, "test");
         map.handle(40, 100, 0, "test");
         ok(u.only() == AlcPuppets.WHOLE, "the same pad again: the whole puppet");
+        // the order, flips and symmetry, on pads too
+        String[] pads = {"Left upper wing: To front", "Left upper wing: To back", "Left upper wing: Flip across", "Symmetry", "To front", "Left upper wing: Forward"};
+        for (int k = 0; k < pads.length; k++) {
+            map.bind(AlcPuppets.key(pads[k]), 50 + k);
+        }
+        String id = wing.uid;
+        int all = u.puppet().layers().size(), px = Math.round(u.puppet().part(id).px);
+        map.handle(50, 100, 0, "test");
+        ok(u.puppet().layers().indexOf(id) == all - 1 && u.puppet().parent(u.puppet().part(id)) == u.puppet().named("Body"), "pads: to the front, still hung on the body");
+        map.handle(51, 100, 0, "test");
+        ok(u.puppet().layers().indexOf(id) == 0, "to the back, under the background's strokes");
+        map.handle(55, 100, 0, "test");
+        ok(u.puppet().layers().indexOf(id) == 1, "one place forward");
+        u.chooseLayer(u.puppet().named("Left feeler").uid);
+        map.handle(54, 100, 0, "test");
+        ok(u.puppet().layers().get(all - 1).equals(u.puppet().named("Left feeler").uid), "To front: the layer chosen");
+        map.handle(52, 100, 0, "test");
+        ok(u.puppet().part(id).flipX && Math.round(u.puppet().part(id).px) == px, "flipped, on the same pivot");
+        map.handle(52, 0, 0, "test");
+        map.handle(52, 100, 0, "test");
+        ok(!u.puppet().part(id).flipX, "the same pad again: as it was");
+        map.handle(53, 100, 0, "test");
+        ok(u.symmetry(), "symmetry on");
+        map.handle(53, 0, 0, "test");
+        map.handle(53, 100, 0, "test");
+        ok(!u.symmetry(), "and off");
+        AlcPuppet p2 = u.puppet();
+        ok(p2.mate(p2.part(id)) == p2.named("Right upper wing") && p2.mate(p2.named("Body")) == p2.named("Body"), "the other wing is found, a part in the middle is its own other side");
         u.edit("Rename", null, new Runnable() {
 
             public void run() {

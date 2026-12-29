@@ -67,6 +67,13 @@ final class AlcLivingDrawing {
         AffineTransform[] mirror;
         /** the puppet's part it is drawn on (AlcPuppet.Node.uid), or null; its points are where they are with the part at rest */
         String part;
+        /** from where it was drawn to its place on its part, when that is the reverse of it on another part (null: the same) */
+        transient AffineTransform turn;
+        /** Symmetry: the part on the other side, which has the reverse of it, and from its place on this part to the one there */
+        transient String twin;
+        transient AffineTransform twinBy;
+        transient AffineTransform twinCarry, twinOn;
+        transient float twinShow = 1, twinInk;
         /** where its part puts it now, how much it shows, and what that was worked out from (AlcPuppets) */
         transient AffineTransform carry, on;
         transient float show = 1, ink;
@@ -294,7 +301,7 @@ final class AlcLivingDrawing {
         return b.toString();
     }
 
-    private static String matrix(AffineTransform a) {
+    static String matrix(AffineTransform a) {
         double[] m = new double[6];
         a.getMatrix(m);
         StringBuilder b = new StringBuilder();
@@ -304,7 +311,7 @@ final class AlcLivingDrawing {
         return b.toString();
     }
 
-    private static AffineTransform matrix(String s) {
+    static AffineTransform matrix(String s) {
         String[] p = s.trim().split(" ");
         double[] m = new double[6];
         for (int i = 0; i < 6; i++) {

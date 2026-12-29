@@ -43,7 +43,8 @@ final class AlcPuppetWindow extends AlcPanelDialog {
     private final AlcPuppetNodes nodes = new AlcPuppetNodes();
     private final JToggleButton[] modes = new JToggleButton[AlcPuppets.MODES.length];
     private final JComboBox paintOn = new JComboBox();
-    private final JToggleButton hide = new JToggleButton("Hide layers"), still = new JToggleButton("Hold still");
+    private final JToggleButton hide = new JToggleButton("Hide layers"), still = new JToggleButton("Hold still"), symmetry = new JToggleButton("Symmetry");
+    private final AlcPuppetLayers layers = new AlcPuppetLayers();
     private AlcSubSlider movement;
     private AlcPuppet shown;
     private boolean filling;
@@ -132,6 +133,12 @@ final class AlcPuppetWindow extends AlcPanelDialog {
                 u.setHoldStill(still.isSelected());
             }
         });
+        toggle(bar, symmetry, "Paint one wing and the reverse appears on the other, moving with it. A part alone in the middle gets both sides across its pivot", new Runnable() {
+
+            public void run() {
+                u.setSymmetry(symmetry.isSelected());
+            }
+        });
         movement = new AlcSubSlider("Movement", 0, 200, 100);
         movement.setToolTipText("How much the whole puppet moves");
         movement.addChangeListener(new ChangeListener() {
@@ -183,6 +190,7 @@ final class AlcPuppetWindow extends AlcPanelDialog {
         main.setBorder(BorderFactory.createEmptyBorder(8, 8, 8, 8));
         main.add(bar, BorderLayout.NORTH);
         main.add(nodes, BorderLayout.CENTER);
+        main.add(layers, BorderLayout.EAST);
         main.setTransferHandler(new TransferHandler() {
 
             @Override
@@ -203,7 +211,7 @@ final class AlcPuppetWindow extends AlcPanelDialog {
             }
         });
         setContentPane(main);
-        setSize(920, 620);
+        setSize(1110, 640);
         setLocationRelativeTo(Alchemy.window);
         u.addListener(new Runnable() {
 
@@ -257,6 +265,9 @@ final class AlcPuppetWindow extends AlcPanelDialog {
             paintOn.setEnabled(active);
             hide.setSelected(u.isHidden());
             still.setSelected(u.holdsStill());
+            symmetry.setSelected(u.symmetry());
+            symmetry.setEnabled(active);
+            layers.refresh();
             if (movement.getValue() != u.puppet().movement) {
                 movement.setValue(u.puppet().movement);
             }

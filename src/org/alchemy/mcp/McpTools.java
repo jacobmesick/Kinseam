@@ -360,14 +360,17 @@ public final class McpTools {
                 + "audience: node, on - the audience sees its picture. strokes_stay: node, on - off: strokes on it go to its parent. "
                 + "pen: mode brush, puppeteer (drag parts), draw (draw parts) or pivot. paint_on: node (a part alone, lying still in the artist's view), whole or background. "
                 + "hide_layers, hold_still (while the pen is down): on. movement: value 0-200 %. surprise: a new dance for the same parts. "
+                + "clear_part: node (or background) - only the strokes on that layer go. order: node (or background), to: front, forward, backward, back, or a place counted from the back (0) - what lies over what; joints stay. "
+                + "flip: node, axis across or up, on - mirrored across its pivot, with what hangs on it. symmetry: on - painting a part puts the reverse on the part on its other side. "
+                + "other_side: node, to: auto, itself, none or a part. copy_across: node - its strokes get their reverse on the other side. make_other_side: node - a mirror image of it, strokes included. "
                 + "press: name of a puppet button. play: name of a signal, value - hold it there by hand (no value: back to the music).",
                 "{\"action\":{\"type\":\"string\",\"enum\":[\"status\",\"nodes\",\"sample\",\"clear\",\"draw_part\",\"import\",\"open\",\"save\",\"list\",\"add\","
                 + "\"remove\",\"rename\",\"set\",\"wire\",\"unwire\",\"pivot\",\"audience\",\"strokes_stay\",\"pen\",\"paint_on\",\"hide_layers\",\"hold_still\","
-                + "\"movement\",\"surprise\",\"press\",\"play\"]},\"name\":{\"type\":\"string\"},\"node\":{\"type\":\"string\"},\"type\":{\"type\":\"string\"},"
+                + "\"movement\",\"surprise\",\"press\",\"play\",\"clear_part\",\"order\",\"flip\",\"symmetry\",\"other_side\",\"copy_across\",\"make_other_side\"]},\"name\":{\"type\":\"string\"},\"node\":{\"type\":\"string\"},\"type\":{\"type\":\"string\"},"
                 + "\"setting\":{\"type\":\"string\"},\"value\":{\"type\":\"number\"},\"from\":{\"type\":\"string\"},\"to\":{\"type\":\"string\"},\"input\":{\"type\":\"string\"},"
                 + "\"parent\":{\"type\":\"string\"},\"points\":{\"type\":\"array\",\"items\":{\"type\":\"array\",\"items\":{\"type\":\"number\"}}},"
                 + "\"path\":{\"type\":\"string\"},\"split\":{\"type\":\"boolean\"},\"add\":{\"type\":\"boolean\"},\"overwrite\":{\"type\":\"boolean\"},"
-                + "\"mode\":{\"type\":\"string\",\"enum\":[\"brush\",\"puppeteer\",\"draw\",\"pivot\"]},\"on\":{\"type\":\"boolean\"},"
+                + "\"mode\":{\"type\":\"string\",\"enum\":[\"brush\",\"puppeteer\",\"draw\",\"pivot\"]},\"on\":{\"type\":\"boolean\"},\"axis\":{\"type\":\"string\",\"enum\":[\"across\",\"up\"]},"
                 + "\"x\":{\"type\":\"number\"},\"y\":{\"type\":\"number\"}}");
         tool("scenes", "Scenes", false, false,
                 "Whole looks (brush, affects, colours, their settings, Reactions, modulation, echoes and Motion) saved as files in the Scenes folder. "

@@ -138,11 +138,17 @@ final class AlcPuppetView {
         g.draw(l);
     }
 
+    /** where the reverse of what is painted on this layer goes */
+    private static String reverse(AlcPuppets u) {
+        AlcPuppet.Node n = u.symmetry() ? u.puppet().part(u.only()) : null, q = n == null ? null : u.puppet().mate(n);
+        return q == null ? "" : q == n ? ", on both sides of its pivot" : ". The reverse goes on " + q.title();
+    }
+
     /** what the pen does when it isn't painting, in a corner */
     private static void word(Graphics2D g, AlcPuppets u, AlcCanvas c) {
         String s = u.mode() == AlcPuppets.MOVE ? "Puppeteer: drag a part"
                 : u.mode() == AlcPuppets.DRAW ? "Draw a part: a loop is a shape, a line is a limb. Start on the part it hangs on"
-                : u.mode() == AlcPuppets.PIVOT ? "Pivot: put the point a part turns round" : u.layerView() ? "Painting on: " + u.onlyName() : null;
+                : u.mode() == AlcPuppets.PIVOT ? "Pivot: put the point a part turns round" : u.layerView() ? "Painting on: " + u.onlyName() + reverse(u) : null;
         if (s == null) {
             return;
         }
@@ -156,10 +162,22 @@ final class AlcPuppetView {
 
     // ---------------------------------------------------------------- one layer
 
-    /** Strokes of the layer in front of the artist */
-    private static boolean on(AlcShape s, String only, AlcPuppet p) {
-        String part = s.drawn == null ? null : s.drawn.part;
-        return only.length() == 0 ? part == null || p.part(part) == null : only.equals(part);
+    /** Strokes of the layer in front of the artist, and what is there in reverse. at: from where each was drawn to its place on the layer */
+    private static void on(AlcShape s, String only, AlcPuppet p, List<AlcShape> to, List<AffineTransform> at) {
+        AlcLivingDrawing.Stroke d = s.drawn;
+        String part = d == null ? null : d.part;
+        if (only.length() == 0 ? part == null || p.part(part) == null : only.equals(part)) {
+            to.add(s);
+            at.add(d == null || d.turn == null ? new AffineTransform() : d.turn);
+        }
+        if (d != null && d.twin != null && d.twin.equals(only)) {
+            AffineTransform a = new AffineTransform(d.twinBy);
+            if (d.turn != null) {
+                a.concatenate(d.turn);
+            }
+            to.add(s.reverse());
+            at.add(a);
+        }
     }
 
     static void layer(Graphics2D g, AlcCanvas c, int w, int h) {
@@ -194,18 +212,18 @@ final class AlcPuppetView {
             }
         }
         List<AlcShape> done = new ArrayList<AlcShape>(), now = new ArrayList<AlcShape>();
+        List<AffineTransform> doneAt = new ArrayList<AffineTransform>(), nowAt = new ArrayList<AffineTransform>();
         long sig = 17 + w * 31L + h;
         for (AlcShape s : c.shapes) {
-            if (on(s, only, p)) {
-                done.add(s);
-                sig = (sig * 31 + System.identityHashCode(s)) * 31 + s.ownChanges();
+            int had = done.size();
+            on(s, only, p, done, doneAt);
+            for (; had < done.size(); had++) {
+                sig = ((sig * 31 + System.identityHashCode(done.get(had))) * 31 + s.ownChanges()) * 31 + doneAt.get(had).hashCode();
             }
         }
         for (List<AlcShape> l : java.util.Arrays.asList(c.createShapes, c.affectShapes)) {
             for (AlcShape s : l) {
-                if (on(s, only, p)) {
-                    now.add(s);
-                }
+                on(s, only, p, now, nowAt);
             }
         }
         long t0 = System.nanoTime();
@@ -218,7 +236,7 @@ final class AlcPuppetView {
             q.setComposite(java.awt.AlphaComposite.Clear);
             q.fillRect(0, 0, w, h);
             q.dispose();
-            Object[][] was = look(done, n == null ? null : place);
+            Object[][] was = look(done, doneAt, n == null ? null : place);
             try {
                 AlcParallel.paint(layer, done, c.isSmoothing(), 0, 0);
             } finally {
@@ -231,7 +249,7 @@ final class AlcPuppetView {
             c.repaint(20);
         }
         g.drawImage(layer, 0, 0, null);
-        Object[][] was = look(now, n == null ? null : place);
+        Object[][] was = look(now, nowAt, n == null ? null : place);
         try {
             for (AlcShape s : now) {
                 AlcParallel.drawShape(g, s);
@@ -248,13 +266,18 @@ final class AlcPuppetView {
         word(g, u, c);
     }
 
-    private static Object[][] look(List<AlcShape> l, AffineTransform from) {
+    private static Object[][] look(List<AlcShape> l, List<AffineTransform> at, AffineTransform from) {
         if (from == null) {
             return null;
         }
         Object[][] was = new Object[l.size()][];
         for (int i = 0; i < was.length; i++) {
-            was[i] = l.get(i).lookFrom(from);
+            AffineTransform a = from;
+            if (!at.get(i).isIdentity()) {
+                a = new AffineTransform(from);
+                a.concatenate(at.get(i));
+            }
+            was[i] = l.get(i).lookFrom(a);
         }
         return was;
     }
@@ -285,10 +308,8 @@ final class AlcPuppetView {
             }
             g.translate(x, y);
             g.scale(iw / (double) w, ih / (double) h);
-            for (List<AlcShape> l : java.util.Arrays.asList(c.createShapes, c.affectShapes)) {
-                for (AlcShape s : l) {
-                    AlcParallel.drawShape(g, s);
-                }
+            for (AlcShape s : c.liveOver()) {
+                AlcParallel.drawShape(g, s);
             }
         } finally {
             g.dispose();

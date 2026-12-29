@@ -1,6 +1,6 @@
 #!/bin/bash
 # Puppets through MCP: strokes land under the pen on a turned part and travel with it, undo, what the audience
-# sees, one layer alone, and the puppet and its strokes back from a canvas, a living SVG and a puppet file.
+# sees, one layer alone, clearing one layer, the order of the layers, flips and symmetry, and the puppet and its strokes back from a canvas, a living SVG and a puppet file.
 # Runs on the processor, then on the graphics card with the new engine.
 # Run from the repo root after ./build.sh:
 #   KINSEAM_DIR=<run folder> JAVA=<java 22+> PY=<python> DISPLAY=:99 tools/tests/puppet.sh
@@ -20,7 +20,7 @@ for i in $(seq 45); do
   sleep 1
 done
 if [ $up = 0 ]; then echo "FAIL Kinseam starts with MCP"; exit 1; fi
-OUT="$OUT" KINSEAM_DIR="$KINSEAM_DIR" timeout 100 "$PY" - <<'PYEOF' || fail=1
+OUT="$OUT" KINSEAM_DIR="$KINSEAM_DIR" timeout 170 "$PY" - <<'PYEOF' || fail=1
 import sys, json, time, os, base64, io
 sys.path.insert(0, 'tools/tests'); import kmcp
 from PIL import Image
@@ -48,7 +48,7 @@ def draw(*pts): T('draw_stroke', points=[list(p) for p in pts], duration_ms=200)
 W = 'Left upper wing'
 
 T('clear_canvas'); P(action='clear'); P(action='sample', name='Moth'); P(action='hide_layers', on=True)
-T('select_brush', name='Shapes'); T('set_pen', line_width=6, style='stroke'); T('set_colors', color='#000000')
+T('select_brush', name='Shapes'); T('set_pen', line_width=6, style='stroke'); T('set_colors', color='#000000', background='#FFFFFF')
 pose(.9)
 w, h = pic().size
 draw((.30, .35), (.38, .45))
@@ -92,6 +92,53 @@ open(f('two.svg'), 'w').write('<svg xmlns="http://www.w3.org/2000/svg" viewBox="
 P(action='clear'); P(action='import', path=f('two.svg')); need(set(parts()) == {'Trunk', 'Knob'} and parts()['Knob']['parent'] == 'Trunk', 'a file of my own: a part for each piece')
 P(action='draw_part', points=[[.1, .1], [.2, .1], [.2, .2], [.1, .2], [.1, .1]], name='Mine'); need('Mine' in parts(), 'a part drawn')
 P(action='pivot', node='Mine', x=.1, y=.1); need(near(parts()['Mine']['pivot'], (.1 * w, .1 * h), 2), 'its pivot chosen')
+
+# one layer cleared, the order of the layers, flips and symmetry
+from PIL import ImageOps
+S = lambda what='shapes_on_it': {k: v[what] for k, v in parts().items() if v[what]}
+R = 'Right upper wing'
+def off(a, b): return ink(ImageChops.difference(a, b))
+P(action='clear'); T('clear_canvas'); P(action='sample', name='Moth'); P(action='movement', value=0); pose(0)
+T('select_brush', name='Shapes'); T('set_pen', line_width=10, style='stroke')
+P(action='symmetry', on=True); draw((.30, .35), (.38, .45), (.40, .35)); two = pic()
+need(S() == {W: 1} and S('reversed_on_it') == {R: 1}, 'Symmetry: the stroke is on one wing, its reverse on the other')
+need(off(two, ImageOps.mirror(two)) < ink(two) * .25, 'a mirror image')
+P(action='movement', value=100); pose(.9); m = parts(); go = pic(); P(action='movement', value=0); time.sleep(1.5); two = pic()
+need(abs(m[W]['turn'] - m[R]['turn']) > 5 and off(go, two) > ink(two), 'each moves with its own wing')
+left, right = (0, 0, w // 2, h), (w // 2, 0, w, h)
+P(action='clear_part', node=W); time.sleep(.3); one = pic()
+need(one.crop(left).getbbox() is None and off(one.crop(right), two.crop(right)) < 60, 'one wing cleared: what is on the other stays')
+T('undo'); time.sleep(.3); need(off(pic(), two) < ink(two) * .25 and S('reversed_on_it') == {R: 1}, 'undo brings it back')
+P(action='clear_part', node=R); time.sleep(.3); one = pic(); need(one.crop(right).getbbox() is None and one.crop(left).getbbox() is not None, 'and the other way round'); T('undo')
+T('clear_canvas'); draw((.30, .35), (.38, .45), (.40, .35)); draw((.5, .45), (.55, .5)); need(S().get('Body') == 1 and S('reversed_on_it').get('Body') == 1, 'a part in the middle gets both sides')
+T('undo'); T('undo'); time.sleep(.3); need(pic().getbbox() is None, 'one undo takes a stroke and its reverse'); T('redo'); P(action='symmetry', on=False)
+draw((.33, .3), (.37, .3)); draw((.02, .1), (.04, .1)); P(action='copy_across', node=W); time.sleep(.3)
+need(parts()[R]['reversed_on_it'] == 2, 'Copy across: what was painted before'); P(action='clear_part', node='background'); need(P()['parts'] and S()[W] == 2, 'the background cleared alone')
+draw((.02, .1), (.04, .1)); P(action='clear_part', node=W); draw((.33, .3), (.37, .3)); P(action='symmetry', on=True); draw((.30, .40), (.36, .40)); P(action='symmetry', on=False)
+P(action='order', node='Body', to='back'); P(action='order', node='background', to='2'); P(action='flip', node='Left feeler', axis='across'); P(action='flip', node='Body', axis='up'); time.sleep(.4)
+q = P(); was = pic(); tot = lambda q: ({p['name']: p['shapes_on_it'] + p['reversed_on_it'] for p in q['parts']}, q['layers_back_to_front'], [p['flip'] for p in q['parts']])
+need(q['layers_back_to_front'][0] == 'Body' and q['layers_back_to_front'][2] == 'Background', 'the layers in another order')
+T('canvas_file', action='save', path=f('b.kcanvas')); T('canvas_file', action='export_vector', path=f('b.svg'))
+for what, how in (('canvas file', dict(action='open', path=f('b.kcanvas'))), ('living SVG', dict(action='open_living', path=f('b.svg'), way='finished')), ('living SVG, drawn again', dict(action='open_living', path=f('b.svg'), way='redraw'))):
+    P(action='clear'); T('clear_canvas'); T('canvas_file', **how); time.sleep(.6)
+    for i in range(30 if 'again' in what else 0):
+        if tot(P()) == tot(q): break
+        time.sleep(.5)
+    time.sleep(.5)
+    need(tot(P()) == tot(q) and off(pic(), was) < ink(was) * .5, what + ': order, flips and both sides as they were')
+P(action='clear'); T('clear_canvas'); P(action='sample', name='Moth'); P(action='movement', value=0); P(action='audience', node='Body', on=True); time.sleep(.6)
+def at(x, y):
+    for c in kmcp.call('screenshot', view='output', format='png')['content']:
+        if c.get('type') == 'image': return Image.open(io.BytesIO(base64.b64decode(c['data']))).convert('RGB').getpixel((int(x * w), int(y * h)))
+T('set_pen', line_width=40, style='stroke'); T('set_colors', color='#0000ff'); draw((.40, .43), (.55, .43)); blue = (0, 0, 255)
+need(at(.42, .43) == blue and at(.5, .43) != blue, 'a wing behind the body: its stroke too')
+P(action='order', node=W, to='front'); time.sleep(.3); need(at(.5, .43) == blue, 'in front of it: its stroke covers the body')
+T('undo'); time.sleep(.3); need(at(.5, .43) != blue, 'undo'); T('set_colors', color='#000000')
+P(action='audience', node='Body', on=False); time.sleep(.3); a = pic().getbbox(); px = parts()[W]['pivot'][0]; P(action='flip', node=W); time.sleep(.3); b = pic().getbbox()
+need(abs(b[0] - (2 * px - a[2])) < 5 and abs(b[1] - a[1]) < 4, 'flipped across its pivot'); P(action='make_other_side', node=W); n = parts()
+need(n[W]['other_side'] in n and n[n[W]['other_side']]['reversed_on_it'] == 1, 'another side made, with its strokes')
+P(action='paint_on', node=W); T('set_control', key='Toolbar/Clear', value=True); time.sleep(.3); need(S().get(W) is None, 'Clear while painting on one layer clears that one'); P(action='paint_on')
+P(action='symmetry', on=False)
 P(action='clear'); T('clear_canvas')
 sys.exit(1 if fails else 0)
 PYEOF

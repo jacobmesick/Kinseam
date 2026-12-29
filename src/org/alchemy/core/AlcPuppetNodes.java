@@ -47,6 +47,14 @@ final class AlcPuppetNodes extends JComponent {
 
     private static final int WIDE = AlcPuppet.WIDE, HEAD = AlcPuppet.HEAD, ROW = AlcPuppet.ROW;
 
+    /** the switches at the bottom of a part */
+    private static final String[] FLAGS = {"seen", "hold", "flipX", "flipY"},
+            FLAG_KEYS = {"Audience sees", "Strokes stay", AlcPuppets.FLIP_X, AlcPuppets.FLIP_Y};
+
+    private static int flag(String what) {
+        return java.util.Arrays.asList(FLAGS).indexOf(what);
+    }
+
     private final AlcPuppets u = AlcPuppets.get();
     private double zoom = 1, panX = 20, panY = 20;
     private boolean fitted;
@@ -230,8 +238,8 @@ final class AlcPuppetNodes extends JComponent {
                 AlcPuppet.Setting s = n.t.set[row - 1 - ins];
                 h.what = x < n.x + 10 && n.t.wires ? "in" : "slider";
                 h.key = s.key;
-            } else if (n.isPart() && row <= ins + set + 2) {
-                h.what = row == ins + set + 1 ? "seen" : "hold";
+            } else if (n.isPart() && row <= ins + set + 4) {
+                h.what = FLAGS[row - ins - set - 1];
             } else if (n.t.id.equals("math") && row == ins + set + 1) {
                 h.what = "op";
             }
@@ -378,7 +386,7 @@ final class AlcPuppetNodes extends JComponent {
                 AlcPuppet.Setting s = h.n.t.setting(h.key);
                 u.set(h.n, s, s.def);
             }
-        } else if (now != null && now.n == h.n && now.what.equals(h.what) && (h.what.equals("seen") || h.what.equals("hold") || h.what.equals("op") || h.what.equals("paint"))) {
+        } else if (now != null && now.n == h.n && now.what.equals(h.what) && (flag(h.what) >= 0 || h.what.equals("op") || h.what.equals("paint"))) {
             click(h);
         } else if (h.n.x != (float) wasX || h.n.y != (float) wasY) {
             final AlcPuppet.Node n = h.n;
@@ -399,10 +407,8 @@ final class AlcPuppetNodes extends JComponent {
     }
 
     private void click(final Hit h) {
-        if (h.what.equals("seen")) {
-            u.press(h.n.title() + ": Audience sees");
-        } else if (h.what.equals("hold")) {
-            u.press(h.n.title() + ": Strokes stay");
+        if (flag(h.what) >= 0) {
+            u.press(h.n.title() + ": " + FLAG_KEYS[flag(h.what)]);
         } else if (h.what.equals("paint")) {
             u.press("Paint on: " + h.n.title());
         } else {
@@ -602,12 +608,40 @@ final class AlcPuppetNodes extends JComponent {
         addMenu(null, wx(getWidth() / 2) - WIDE / 2, wy(getHeight() / 3)).show(near, 0, near.getHeight());
     }
 
+    /** where Symmetry puts the reverse of what is painted on this part */
+    private JMenu otherSide(final AlcPuppet.Node n) {
+        final AlcPuppet p = u.puppet();
+        AlcPuppet.Node now = p.mate(n);
+        JMenu m = new JMenu("Its other side: " + (now == null ? "none" : now == n ? "itself" : now.title()));
+        m.setToolTipText("Where the reverse of your strokes goes with Symmetry on");
+        List<String[]> l = new java.util.ArrayList<String[]>();
+        l.add(new String[]{"Find it for me", null});
+        l.add(new String[]{"Itself, across its pivot", AlcPuppet.SELF});
+        l.add(new String[]{"None", AlcPuppet.NONE});
+        for (AlcPuppet.Node o : p.parts()) {
+            if (o != n) {
+                l.add(new String[]{o.title(), o.uid});
+            }
+        }
+        for (final String[] s : l) {
+            javax.swing.JRadioButtonMenuItem i = new javax.swing.JRadioButtonMenuItem(s[0], s[1] == null ? n.mate == null : s[1].equals(n.mate));
+            i.addActionListener(new ActionListener() {
+
+                public void actionPerformed(ActionEvent e) {
+                    u.setMate(n, s[1]);
+                }
+            });
+            m.add(i);
+        }
+        return m;
+    }
+
     private String keyOf(Hit h) {
         if (h == null) {
             return null;
         }
         String t = h.n.title();
-        return h.what.equals("seen") ? AlcPuppets.key(t + ": Audience sees") : h.what.equals("hold") ? AlcPuppets.key(t + ": Strokes stay")
+        return flag(h.what) >= 0 ? AlcPuppets.key(t + ": " + FLAG_KEYS[flag(h.what)])
                 : h.what.equals("paint") ? AlcPuppets.key("Paint on: " + t)
                 : h.key != null && h.n.t.setting(h.key) != null ? AlcPuppets.keyOf(h.n, h.n.t.setting(h.key)) : null;
     }
@@ -654,6 +688,22 @@ final class AlcPuppetNodes extends JComponent {
                     u.setMode(AlcPuppets.PIVOT);
                 }
             }));
+            m.add(otherSide(n));
+            m.addSeparator();
+            String[] tips = {"In front of every other layer", null, null, "Behind every other layer", "Only the strokes on this part go. Undo brings them back",
+                "The strokes on it now get their reverse on its other side", "A mirror image of it, with its strokes, on the same joint and music"};
+            for (int i = 0; i < AlcPuppets.LAYER.length; i++) {
+                if (i != 1 && i != 2) {
+                    final int what = i;
+                    m.add(item(AlcPuppets.LAYER[i], tips[i], new Runnable() {
+
+                        public void run() {
+                            u.layer(what, n.uid);
+                        }
+                    }));
+                }
+            }
+            m.addSeparator();
         }
         if (!n.t.id.equals("signal")) {
             m.add(item("Rename...", "Its MIDI knobs stay with it", new Runnable() {
@@ -686,6 +736,9 @@ final class AlcPuppetNodes extends JComponent {
             return "Whether the audience sees the part itself, or only the strokes on it" + more;
         } else if (h.what.equals("hold")) {
             return "On: strokes drawn on it stay on it. Off: they go to the part it hangs on" + more;
+        } else if (h.what.equals("flipX") || h.what.equals("flipY")) {
+            return (h.what.equals("flipX") ? "Turn it over like a page, left to right" : "Turn it over, top to bottom")
+                    + ", across its pivot. What hangs on it goes along, and it moves the other way round" + more;
         } else if (h.what.equals("paint")) {
             return "Paint on this layer alone: you see it large and still, the audience sees everything" + more;
         } else if (h.key != null && h.n.t.setting(h.key) != null) {
@@ -860,6 +913,8 @@ final class AlcPuppetNodes extends JComponent {
         if (n.isPart()) {
             flag(g, n, rowY(n, row++), "Audience sees it", n.seen, ": Audience sees");
             flag(g, n, rowY(n, row++), "Strokes stay on it", n.hold, ": Strokes stay");
+            flag(g, n, rowY(n, row++), "Flip across its pivot", n.flipX, ": " + AlcPuppets.FLIP_X);
+            flag(g, n, rowY(n, row++), "Flip up and down", n.flipY, ": " + AlcPuppets.FLIP_Y);
         } else if (n.t.id.equals("math")) {
             y = rowY(n, row);
             g.setColor(AlcTheme.box());

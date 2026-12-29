@@ -233,6 +233,59 @@ public class AlcShape implements AlcConstants, Cloneable, Serializable {
         return true;
     }
 
+    /** Kinseam puppets, Symmetry: the reverse of this stroke on the part on the other side. It is on no list of the canvas:
+     *  it is there when the canvas is drawn, made of what this shape is made of (AlcPuppets.reverse) */
+    transient AlcShape reverse;
+    /** ... and on such a one, the shape it is the reverse of */
+    transient AlcShape reverseOf;
+    private transient int reverseSeen = Integer.MIN_VALUE;
+
+    AlcShape reverse() {
+        AlcShape r = reverse;
+        if (r == null) {
+            AlcLivingDrawing.Stroke was = newDrawn;
+            newDrawn = null;
+            r = new AlcShape();
+            newDrawn = was;
+            r.reverseOf = this;
+            r.mirrorChecked = true;
+            r.born = born;
+            reverse = r;
+        }
+        int now = ownChanges();
+        if (r.reverseSeen != now || r.path != path || r.ink != ink || r.dots != dots || r.mirror != mirror) {
+            r.reverseSeen = now;
+            r.path = path;
+            r.ink = ink;
+            r.dots = dots;
+            r.mirror = mirror;
+            r.color = color;
+            r.alpha = alpha;
+            r.blend = blend;
+            r.shading = shading;
+            r.shadeDepth = shadeDepth;
+            r.travel = travel;
+            r.style = style;
+            r.gradientPaint = gradientPaint;
+            r.texturePaint = texturePaint;
+            r.grain = grain;
+            r.grainStrength = grainStrength;
+            r.grainSize = grainSize;
+            r.grainX = grainX;
+            r.grainY = grainY;
+            r.grainMade = null;
+            r.faded = null;
+            r.lineWidth = lineWidth;
+            r.pathClosed = pathClosed;
+            r.penShape = penShape;
+            r.changes++;
+        }
+        r.brush = brush;
+        r.costName = costName;
+        r.setLeave(leave);
+        return r;
+    }
+
     /** Kinseam puppets: look at it from somewhere else for a moment, without anyone noticing; what() puts it back */
     Object[] lookFrom(AffineTransform t) {
         Object[] was = {carry, Float.valueOf(widen), Float.valueOf(fade), carried};

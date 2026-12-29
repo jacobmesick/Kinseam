@@ -110,6 +110,7 @@ public final class AlcLiving {
         s.stillOnly = !AlcPreviewSandbox.canPreview(m);
         s.part = AlcPuppets.get().penPart();
         if (s.part != null) {
+            AlcPuppets.get().pair(s);
             AlcPuppets.get().place(s);
         }
         AlcPlugins p = Alchemy.plugins;
@@ -212,6 +213,7 @@ public final class AlcLiving {
         d.h = Math.max(1, c.getHeight());
         d.background = c.getBackgroundColor().getRGB();
         Map<AlcLivingDrawing.Stroke, AlcLivingDrawing.Stroke> made = new IdentityHashMap<AlcLivingDrawing.Stroke, AlcLivingDrawing.Stroke>();
+        Map<AlcLivingDrawing.Stroke, AlcLivingDrawing.Stroke> reverses = new IdentityHashMap<AlcLivingDrawing.Stroke, AlcLivingDrawing.Stroke>();
         AlcPuppet puppet = AlcPuppets.get().active() ? AlcPuppets.get().snap() : null;
         d.puppet = puppet == null ? null : puppet.write();
         for (AlcLivingDrawing.Stroke s : past) {
@@ -227,6 +229,9 @@ public final class AlcLiving {
             if (s == null || s.stillOnly || s.n == 0) {
                 if (still != null) {
                     d.items.add(still);
+                    if (paired(s)) {
+                        d.items.add(reverse(still(sh), s));
+                    }
                 }
                 continue;
             }
@@ -235,9 +240,17 @@ public final class AlcLiving {
                 out = asItStands(s, sh);
                 made.put(s, out);
                 d.items.add(out);
+                if (paired(s)) {
+                    AlcLivingDrawing.Stroke r = reverse(s, sh);
+                    reverses.put(s, r);
+                    d.items.add(r);
+                }
             }
             if (still != null) {
                 out.stills.add(still);
+                if (paired(s)) {
+                    reverses.get(s).stills.add(reverse(still(sh), s));
+                }
             }
         }
         pack(d);
@@ -249,10 +262,51 @@ public final class AlcLiving {
         return s.drawn != null && s.drawn.part != null && AlcPuppets.get().puppet().part(s.drawn.part) != null;
     }
 
+    /** Symmetry: has it a reverse on a part there is? In a drawing that is a stroke of its own */
+    private static boolean paired(AlcLivingDrawing.Stroke s) {
+        return s != null && s.twin != null && AlcPuppets.get().puppet().part(s.twin) != null;
+    }
+
+    private static AffineTransform across(AlcLivingDrawing.Stroke s) {
+        AffineTransform a = new AffineTransform(s.twinBy);
+        if (s.turn != null) {
+            a.concatenate(s.turn);
+        }
+        return a;
+    }
+
+    private static AlcLivingDrawing.Stroke reverse(AlcLivingDrawing.Stroke s, AlcShape sh) {
+        AlcLivingDrawing.Stroke out = copy(s);
+        out.part = s.twin;
+        out.place.preConcatenate(across(s));
+        AffineTransform[] m = sh.getMirror();
+        out.mirror = m != null && m.length > 0 ? m.clone() : null;
+        return out;
+    }
+
+    /** o: the shape as still() gives it */
+    private static AlcLivingDrawing.Still reverse(AlcLivingDrawing.Still o, AlcLivingDrawing.Stroke s) {
+        AffineTransform a = new AffineTransform(s.twinBy);
+        if (AlcPuppets.get().puppet().part(s.part) == null) {   // (its own part is gone: it is where that was last)
+            try {
+                a = across(s);
+                a.concatenate(s.carry == null ? new AffineTransform() : s.carry.createInverse());
+            } catch (java.awt.geom.NoninvertibleTransformException e) {
+                a = across(s);
+            }
+        }
+        o.part = s.twin;
+        o.path.transform(a);
+        if (o.gradient != null) {
+            a.transform(o.gradient, 0, o.gradient, 0, 2);
+        }
+        return o;
+    }
+
     /** A stroke with where one of its shapes stands now: Motion's carry and Mirror's copies */
     private static AlcLivingDrawing.Stroke asItStands(AlcLivingDrawing.Stroke s, AlcShape sh) {
         AlcLivingDrawing.Stroke out = copy(s);
-        AffineTransform carry = held(sh) ? null : sh.getCarry();   // (a puppet's part puts its strokes in their place itself)
+        AffineTransform carry = held(sh) ? s.turn : sh.getCarry();   // (a puppet's part puts its strokes in their place itself)
         if (s.part != null && !held(sh)) {
             out.part = null;
         }
@@ -288,10 +342,30 @@ public final class AlcLiving {
                 o.gone = AlcTime.ms();
                 past.add(o);
                 pastPoints += o.n;
+                if (paired(s.drawn)) {
+                    AlcLivingDrawing.Stroke r = reverse(s.drawn, s);
+                    r.gone = o.gone;
+                    past.add(r);
+                    pastPoints += r.n;
+                }
             }
         }
         while (pastPoints > MAX_PAST) {
             pastPoints -= past.removeFirst().n;
+        }
+    }
+
+    /** The strokes that left one layer are cleared too. The rest of them, to put back with Undo */
+    List<AlcLivingDrawing.Stroke> past() {
+        return new ArrayList<AlcLivingDrawing.Stroke>(past);
+    }
+
+    void past(List<AlcLivingDrawing.Stroke> l) {
+        past.clear();
+        pastPoints = 0;
+        for (AlcLivingDrawing.Stroke s : l) {
+            past.add(s);
+            pastPoints += s.n;
         }
     }
 
@@ -385,7 +459,7 @@ public final class AlcLiving {
             return null;
         }
         AlcLivingDrawing.Still o = new AlcLivingDrawing.Still();
-        AffineTransform carry = held(s) ? null : s.getCarry();
+        AffineTransform carry = held(s) ? s.drawn.turn : s.getCarry();
         o.part = held(s) ? s.drawn.part : null;
         if (carry != null) {
             p.transform(carry);

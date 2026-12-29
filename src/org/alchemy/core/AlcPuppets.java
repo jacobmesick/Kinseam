@@ -38,6 +38,8 @@ import javax.swing.event.ChangeListener;
 final class AlcPuppets {
 
     static final String[] MODES = {"Brush", "Puppeteer", "Draw a part", "Pivot"};
+    /** what the buttons under the Layers list do, to the layer chosen there; each part has its own of them too */
+    static final String[] LAYER = {"To front", "Forward", "Back", "To back", "Clear strokes", "Copy across", "Make other side"};
     private static final AlcPuppets INSTANCE = new AlcPuppets();
 
     static AlcPuppets get() {
@@ -165,7 +167,16 @@ final class AlcPuppets {
     static AlcLivingDrawing.Stroke standing(String part, java.awt.geom.GeneralPath p) {
         AlcLivingDrawing.Stroke s = new AlcLivingDrawing.Stroke();
         s.stillOnly = true;
-        s.part = part;
+        String[] v = part.split("\\|");   // see onPart()
+        s.part = v[0];
+        try {
+            s.turn = v.length < 2 ? null : AlcLivingDrawing.matrix(v[1]);
+            s.turn = s.turn != null && s.turn.isIdentity() ? null : s.turn;
+            s.twinBy = v.length < 4 ? null : AlcLivingDrawing.matrix(v[3]);
+            s.twin = s.twinBy == null ? null : v[2];
+        } catch (RuntimeException e) {
+            // damaged: without its reverse
+        }
         s.middle(p.getBounds2D());
         return s;
     }
@@ -231,7 +242,8 @@ final class AlcPuppets {
         if (only != WHOLE && only.length() > 0 && p.part(only) == null) {
             only = WHOLE;
         }
-        if (chosen != null && p.part(chosen) == null) {
+        look(Alchemy.canvas);
+        if (chosen != null && chosen.length() > 0 && p.part(chosen) == null) {
             chosen = null;
         }
         if (active()) {
@@ -309,7 +321,7 @@ final class AlcPuppets {
 
     void paintOn(String uid) {
         only = uid == null || uid.length() > 0 && p.part(uid) == null || !active() ? WHOLE : uid;
-        if (only != null && only.length() > 0) {
+        if (only != null) {
             chosen = only;
         }
         AlcPuppetView.forget();
@@ -420,35 +432,479 @@ final class AlcPuppets {
             d.carryFrame = frameNo;
             place(d);
         }
-        if (d.on == null) {
-            return false;   // its part is gone: it stays where it stands
-        }
-        return s.carryOn(d.carry, d.show);
+        AlcShape r = d.twinOn == null ? null : s.reverse();
+        boolean moved = r != null && r.carryOn(d.twinCarry, d.twinShow);
+        // (its part gone, it stays where it stands)
+        return d.on != null && s.carryOn(d.carry, d.show) || moved;
     }
 
-    /** Where a stroke's part puts it now */
+    /** Where a stroke's part puts it now, and its reverse on the other side */
     void place(AlcLivingDrawing.Stroke d) {
-        AlcPuppet.Node n = p.part(d.part);
+        AlcPuppet.Node n = p.part(d.part), t = d.twin == null ? null : p.part(d.twin);
         if (n == null) {
             d.on = null;
+        } else {
+            AlcPuppetRig.State st = rig.state(n.id);
+            float ink = ink(st);
+            if (d.on != st.m || d.ink != ink) {
+                d.on = st.m;
+                d.ink = ink;
+                d.carry = stand(st.m, ink, d, null);
+            }
+            d.show = st.show;
+        }
+        if (t == null) {
+            d.twinOn = null;
+        } else {
+            AlcPuppetRig.State st = rig.state(t.id);
+            float ink = ink(st);
+            if (d.twinOn != st.m || d.twinInk != ink) {
+                d.twinOn = st.m;
+                d.twinInk = ink;
+                d.twinCarry = stand(st.m, ink, d, d.twinBy);
+            }
+            d.twinShow = st.show;
+        }
+    }
+
+    private static float ink(AlcPuppetRig.State st) {
+        return Math.abs(st.ink - 1) < 0.004f ? 1 : Math.round(st.ink * 256) / 256f;
+    }
+
+    private static AffineTransform stand(AffineTransform m, float ink, AlcLivingDrawing.Stroke d, AffineTransform across) {
+        Point2D.Float mid = ink == 1 ? null : d.middle();
+        if (mid == null && d.turn == null && across == null) {
+            return m;
+        }
+        m = new AffineTransform(m);
+        if (across != null) {
+            m.concatenate(across);
+        }
+        if (d.turn != null) {
+            m.concatenate(d.turn);
+        }
+        if (mid != null) {
+            m.translate(mid.x, mid.y);
+            m.scale(ink, ink);
+            m.translate(-mid.x, -mid.y);
+        }
+        return m;
+    }
+
+    // ---------------------------------------------------------------- the other side
+
+    private boolean symmetry;
+
+    boolean symmetry() {
+        return symmetry;
+    }
+
+    void setSymmetry(boolean on) {
+        symmetry = on;
+        look();
+    }
+
+    /** A stroke begins on a part: with Symmetry on, the part on the other side has the reverse of it */
+    void pair(AlcLivingDrawing.Stroke d) {
+        AlcPuppet.Node n = symmetry ? p.part(d.part) : null, q = n == null ? null : p.mate(n);
+        if (q != null) {
+            d.twin = q.uid;
+            d.twinBy = AlcPuppet.across(n, q);
+        }
+    }
+
+    /** The reverse of this shape where it is now, or null */
+    private AlcShape reverse(AlcShape s) {
+        AlcLivingDrawing.Stroke d = s.drawn;
+        if (d == null || d.twin == null) {
+            return null;
+        }
+        if (d.twinOn == null) {
+            place(d);   // new
+            if (d.twinOn == null) {
+                return null;
+            }
+        }
+        AlcShape r = s.reverse();
+        r.carryOn(d.twinCarry, d.twinShow);
+        return r;
+    }
+
+    /** the part a kept shape is on, with its reverse: what standing() reads */
+    static String onPart(AlcLivingDrawing.Stroke d) {
+        return d.turn == null && d.twin == null ? d.part : d.part + "|" + AlcLivingDrawing.matrix(d.turn == null ? new AffineTransform() : d.turn)
+                + (d.twin == null ? "" : "|" + d.twin + "|" + AlcLivingDrawing.matrix(d.twinBy));
+    }
+
+    // ---------------------------------------------------------------- the layers
+
+    /** The stroke being drawn lies under something: it is drawn in its place among the others, not on top of the picture */
+    private boolean under;
+
+    boolean under() {
+        return under && active();
+    }
+
+    /** Is there anything in front of the layer the pen is on, or of its reverse? */
+    private void look(AlcCanvas c) {
+        under = false;
+        if (!active() || !open || c == null) {
             return;
         }
-        AlcPuppetRig.State st = rig.state(n.id);
-        float ink = Math.abs(st.ink - 1) < 0.004f ? 1 : Math.round(st.ink * 256) / 256f;
-        if (d.on != st.m || d.ink != ink) {
-            d.on = st.m;
-            d.ink = ink;
-            AffineTransform m = st.m;
-            Point2D.Float mid = ink == 1 ? null : d.middle();
-            if (mid != null) {
-                m = new AffineTransform(m);
-                m.translate(mid.x, mid.y);
-                m.scale(ink, ink);
-                m.translate(-mid.x, -mid.y);
-            }
-            d.carry = m;
+        List<String> l = p.layers();
+        AlcPuppet.Node n = penPart == null ? null : p.part(penPart), q = symmetry && n != null ? p.mate(n) : null;
+        int at = l.indexOf(n == null ? BACKGROUND : n.uid);
+        if (q != null) {
+            at = Math.min(at, l.indexOf(q.uid));
         }
-        d.show = st.show;
+        Map<String, Boolean> above = new HashMap<String, Boolean>();
+        for (int i = at + 1; i < l.size(); i++) {
+            AlcPuppet.Node o = p.part(l.get(i));
+            under |= o != null && o.seen || q != null && l.get(i).equals(q.uid);
+            above.put(l.get(i), Boolean.TRUE);
+        }
+        for (int i = 0; !under && i < c.shapes.size(); i++) {
+            AlcLivingDrawing.Stroke d = c.shapes.get(i).drawn;
+            under = above.containsKey(layerOf(d)) || d != null && d.twin != null && above.containsKey(d.twin);
+        }
+    }
+
+    private String layerOf(AlcLivingDrawing.Stroke d) {
+        return d == null || d.part == null || p.part(d.part) == null ? BACKGROUND : d.part;
+    }
+
+    /**
+     * The canvas as it is drawn: every layer's picture (if the audience sees it) with its strokes on it, from the back to
+     * the front, and the reverses where they belong. live: the strokes being drawn are among them.
+     */
+    ArrayList<AlcShape> arranged(AlcCanvas c, boolean live) {
+        List<String> l = p.layers();
+        Map<String, ArrayList<AlcShape>> of = new HashMap<String, ArrayList<AlcShape>>();
+        for (String s : l) {
+            of.put(s, new ArrayList<AlcShape>());
+        }
+        int all = 0;
+        List<List<AlcShape>> from = new ArrayList<List<AlcShape>>();
+        from.add(c.shapes);
+        if (live) {
+            from.add(c.createShapes);
+            from.add(c.affectShapes);
+        }
+        for (List<AlcShape> f : from) {
+            for (int i = 0; i < f.size(); i++) {
+                AlcShape s = f.get(i), r = reverse(s);
+                ArrayList<AlcShape> in = s.drawn == null || s.drawn.part == null ? null : of.get(s.drawn.part);
+                (in == null ? of.get(BACKGROUND) : in).add(s);
+                all++;
+                if (r != null) {
+                    of.get(s.drawn.twin).add(r);
+                    all++;
+                }
+            }
+        }
+        ArrayList<AlcShape> out = new ArrayList<AlcShape>(all + 16);
+        for (String s : l) {
+            AlcPuppet.Node n = s.length() == 0 ? null : p.part(s);
+            if (n != null && n.seen) {
+                art(n, out);
+            }
+            out.addAll(of.get(s));
+        }
+        return out;
+    }
+
+    /** The strokes being drawn, as they are laid over the picture: with their reverses, or none if the picture has them */
+    ArrayList<AlcShape> over(AlcCanvas c) {
+        ArrayList<AlcShape> out = new ArrayList<AlcShape>();
+        if (under()) {
+            return out;
+        }
+        for (List<AlcShape> f : Arrays.asList(c.createShapes, c.affectShapes)) {
+            for (int i = 0; i < f.size(); i++) {
+                AlcShape s = f.get(i), r = active() ? reverse(s) : null;
+                if (r != null) {
+                    out.add(r);
+                }
+                out.add(s);
+            }
+        }
+        return out;
+    }
+
+    /** The layer the buttons work on: the one painted on, or else the one chosen (BACKGROUND too); null: none */
+    String layer() {
+        return !active() ? null : only != WHOLE ? only : chosen;
+    }
+
+    String layerName(String layer) {
+        return layer == null ? "No layer" : layer.length() == 0 ? "Background" : p.part(layer).title();
+    }
+
+    void chooseLayer(String layer) {
+        if (layer == null ? chosen != null : !layer.equals(chosen)) {
+            chosen = layer;
+            if (only != WHOLE && layer != null && !only.equals(layer)) {
+                paintOn(layer);   // one layer is painted on alone: now this one
+                return;
+            }
+            look();
+        }
+    }
+
+    private static boolean none(String layer) {
+        if (layer == null) {
+            AlcNote.say("Choose a layer first: tap it in the Layers list, or paint on it");
+        }
+        return layer == null;
+    }
+
+    /** by: how many places towards the front */
+    void stack(final String layer, int by) {
+        if (none(layer)) {
+            return;
+        }
+        int at = p.layers().indexOf(layer), last = p.layers().size() - 1;
+        final int to = Math.max(0, Math.min(last, by <= -last ? 0 : by >= last ? last : at + by));
+        stackAt(layer, to);
+    }
+
+    void stackAt(final String layer, final int to) {
+        if (p.layers().indexOf(layer) != to) {
+            edit("Order of " + layerName(layer), null, new Runnable() {
+
+                public void run() {
+                    p.stack(layer, to);
+                }
+            });
+        }
+    }
+
+    void flipPart(String layer, final boolean across) {
+        final AlcPuppet.Node n = layer == null ? null : p.part(layer);
+        if (none(layer)) {
+            return;
+        } else if (n == null) {
+            AlcNote.say("The background can't be flipped");
+            return;
+        }
+        edit("Flip " + n.title(), null, new Runnable() {
+
+            public void run() {
+                if (across) {
+                    n.flipX = !n.flipX;
+                } else {
+                    n.flipY = !n.flipY;
+                }
+            }
+        });
+    }
+
+    /** The puppet and its strokes changed together, as one step to undo. taken: shapes that go from the canvas */
+    private void both(String name, final Runnable change) {
+        final AlcCanvas c = Alchemy.canvas;
+        final AlcPuppet before = snap();
+        final ArrayList<AlcShape> shapes = new ArrayList<AlcShape>(c.shapes);
+        final ArrayList<Integer> groups = new ArrayList<Integer>(c.shapeGroups), sizes = new ArrayList<Integer>(c.shapeGroupsSize);
+        final List<AlcLivingDrawing.Stroke> past = AlcLiving.get().past();
+        final IdentityHashMap<AlcLivingDrawing.Stroke, Object[]> was = sides(shapes);
+        change.run();
+        final AlcPuppet after = snap();
+        final IdentityHashMap<AlcShape, Boolean> gone = new IdentityHashMap<AlcShape, Boolean>();
+        for (AlcShape s : shapes) {
+            gone.put(s, Boolean.TRUE);
+        }
+        for (AlcShape s : c.shapes) {
+            gone.remove(s);
+        }
+        final List<AlcLivingDrawing.Stroke> pastAfter = AlcLiving.get().past();
+        final IdentityHashMap<AlcLivingDrawing.Stroke, Object[]> now = sides(shapes);
+        AlcHistory.record(name, null, new Runnable() {
+
+            public void run() {
+                sides(was);
+                if (!gone.isEmpty()) {
+                    // what brushes made since stays, on top
+                    IdentityHashMap<AlcShape, Boolean> had = new IdentityHashMap<AlcShape, Boolean>();
+                    for (AlcShape s : shapes) {
+                        had.put(s, Boolean.TRUE);
+                    }
+                    ArrayList<AlcShape> all = new ArrayList<AlcShape>(shapes);
+                    for (AlcShape s : c.shapes) {
+                        if (!had.containsKey(s)) {
+                            all.add(s);
+                        }
+                    }
+                    c.shapes.clear();
+                    c.shapes.addAll(all);
+                    c.shapeGroups.clear();
+                    c.shapeGroups.addAll(groups);
+                    c.shapeGroupsSize.clear();
+                    c.shapeGroupsSize.addAll(sizes);
+                    AlcLiving.get().past(past);
+                }
+                put(before.copy());
+                carry();
+                c.redraw(true);
+            }
+        }, new Runnable() {
+
+            public void run() {
+                sides(now);
+                if (!gone.isEmpty()) {
+                    AlcLayerLimit.clear(gone);
+                    AlcLiving.get().past(pastAfter);
+                }
+                put(after.copy());
+                carry();
+                c.redraw(true);
+            }
+        });
+        changed();
+        carry();
+        c.redraw(true);
+    }
+
+    /** which part every stroke is on, and which its reverse */
+    private static IdentityHashMap<AlcLivingDrawing.Stroke, Object[]> sides(List<AlcShape> shapes) {
+        IdentityHashMap<AlcLivingDrawing.Stroke, Object[]> m = new IdentityHashMap<AlcLivingDrawing.Stroke, Object[]>();
+        for (AlcShape s : shapes) {
+            AlcLivingDrawing.Stroke d = s.drawn;
+            if (d != null && !m.containsKey(d)) {
+                m.put(d, new Object[]{d.part, d.turn, d.twin, d.twinBy});
+            }
+        }
+        return m;
+    }
+
+    private static void sides(IdentityHashMap<AlcLivingDrawing.Stroke, Object[]> m) {
+        for (Map.Entry<AlcLivingDrawing.Stroke, Object[]> e : m.entrySet()) {
+            Object[] v = e.getValue();
+            side(e.getKey(), (String) v[0], (AffineTransform) v[1], (String) v[2], (AffineTransform) v[3]);
+        }
+    }
+
+    private static void side(AlcLivingDrawing.Stroke d, String part, AffineTransform turn, String twin, AffineTransform by) {
+        d.part = part;
+        d.turn = turn;
+        d.twin = twin;
+        d.twinBy = by;
+        d.on = d.twinOn = null;   // worked out anew
+        d.carryFrame = -1;
+    }
+
+    /** Clear one layer: the strokes on it go, those on the others stay. A stroke whose reverse is on another part leaves that there */
+    int clear(final String layer) {
+        final AlcCanvas c = Alchemy.canvas;
+        if (none(layer)) {
+            return 0;
+        }
+        final IdentityHashMap<AlcShape, Boolean> gone = new IdentityHashMap<AlcShape, Boolean>();
+        final IdentityHashMap<AlcLivingDrawing.Stroke, Boolean> over = new IdentityHashMap<AlcLivingDrawing.Stroke, Boolean>(), off = new IdentityHashMap<AlcLivingDrawing.Stroke, Boolean>();
+        int n = 0;
+        for (AlcShape s : c.shapes) {
+            AlcLivingDrawing.Stroke d = s.drawn;
+            boolean here = layerOf(d).equals(layer), there = d != null && d.twin != null && d.twin.equals(layer);
+            boolean other = d != null && d.twin != null && !there && p.part(d.twin) != null;
+            if (here && other) {
+                over.put(d, Boolean.TRUE);
+            } else if (here) {
+                gone.put(s, Boolean.TRUE);
+            } else if (there) {
+                off.put(d, Boolean.TRUE);
+            }
+            n += here || there ? 1 : 0;
+        }
+        final List<AlcLivingDrawing.Stroke> past = new ArrayList<AlcLivingDrawing.Stroke>();
+        for (AlcLivingDrawing.Stroke d : AlcLiving.get().past()) {
+            if (!layerOf(d).equals(layer)) {
+                past.add(d);
+            }
+        }
+        if (n == 0) {
+            AlcNote.say(layerName(layer) + " has no strokes on it");
+            return 0;
+        }
+        AlcShowLog.note("Clear " + layerName(layer) + " (" + n + " shapes)");
+        AlcEchoes.get().forget();
+        both("Clear " + layerName(layer), new Runnable() {
+
+            public void run() {
+                for (AlcLivingDrawing.Stroke d : over.keySet()) {
+                    AffineTransform a = new AffineTransform(d.twinBy);
+                    if (d.turn != null) {
+                        a.concatenate(d.turn);
+                    }
+                    side(d, d.twin, a, null, null);
+                }
+                for (AlcLivingDrawing.Stroke d : off.keySet()) {
+                    side(d, d.part, d.turn, null, null);
+                }
+                if (!gone.isEmpty()) {
+                    AlcLayerLimit.clear(gone);
+                }
+                AlcLiving.get().past(past);
+            }
+        });
+        AlcNote.say("Cleared " + layerName(layer) + ". Undo brings its strokes back");
+        return n;
+    }
+
+    /** The Clear button: while one layer is painted on, that one alone. False: the whole canvas is meant */
+    boolean clearOne() {
+        if (only == WHOLE || !active()) {
+            return false;
+        }
+        clear(only);
+        return true;
+    }
+
+    /** The strokes that are on this part already get their reverse on the other side. make: the other side is made first */
+    void across(final String layer, final boolean make) {
+        final AlcPuppet.Node n = layer == null ? null : p.part(layer);
+        if (none(layer)) {
+            return;
+        } else if (n == null) {
+            AlcNote.say("The background has no other side");
+            return;
+        }
+        final AlcPuppet.Node q = make ? null : p.mate(n);
+        if (!make && q == null) {
+            AlcNote.say(n.title() + " has no other side: choose one from its menu");
+            return;
+        }
+        int k = 0;
+        for (AlcShape s : Alchemy.canvas.shapes) {
+            k += s.drawn != null && n.uid.equals(s.drawn.part) && s.drawn.twin == null ? 1 : 0;
+        }
+        if (!make && k == 0) {
+            AlcNote.say("Every stroke on " + n.title() + " is on the other side already");
+            return;
+        }
+        both(make ? "Other side of " + n.title() : "Copy across from " + n.title(), new Runnable() {
+
+            public void run() {
+                AlcPuppet.Node to = make ? p.otherSide(n) : q;
+                AffineTransform by = AlcPuppet.across(n, to);
+                for (AlcShape s : Alchemy.canvas.shapes) {
+                    AlcLivingDrawing.Stroke d = s.drawn;
+                    if (d != null && n.uid.equals(d.part) && d.twin == null) {
+                        side(d, d.part, d.turn, to.uid, by);
+                    }
+                }
+            }
+        });
+        if (!make) {
+            AlcNote.say("The strokes of " + n.title() + " are on " + (q == n ? "both sides of its pivot" : q.title()) + " too");
+        }
+    }
+
+    void setMate(final AlcPuppet.Node n, final String mate) {
+        edit("Other side of " + n.title(), null, new Runnable() {
+
+            public void run() {
+                n.mate = mate;
+            }
+        });
     }
 
     // ---------------------------------------------------------------- the pen
@@ -510,6 +966,7 @@ final class AlcPuppets {
             penPart = n == null ? null : n.uid;
         }
         open = true;
+        look(Alchemy.canvas);
     }
 
     void penUp() {
@@ -720,36 +1177,28 @@ final class AlcPuppets {
 
     private final Map<List<AlcPuppet.Art>, List<AlcShape>> pictures = new IdentityHashMap<List<AlcPuppet.Art>, List<AlcShape>>();
 
-    /** The parts the audience sees, as shapes to lie under the strokes; empty: none */
-    List<AlcShape> art() {
-        List<AlcShape> out = null;
-        for (AlcPuppet.Node n : p.nodes) {
-            if (!n.isPart() || !n.seen) {
-                continue;
+    /** A part the audience sees, as shapes to lie under its strokes */
+    private void art(AlcPuppet.Node n, List<AlcShape> out) {
+        List<AlcShape> l = pictures.get(n.art);
+        if (l == null) {
+            if (pictures.size() > 400) {
+                pictures.clear();
             }
-            List<AlcShape> l = pictures.get(n.art);
-            if (l == null) {
-                l = new ArrayList<AlcShape>();
-                for (AlcPuppet.Art a : n.art) {
-                    AlcShape s = new AlcShape(new java.awt.geom.GeneralPath(a.path), a.colour, a.alpha, AlcConstants.STYLE_FILL, 1);
-                    s.drawn = null;
-                    s.setBlend(AlcConstants.BLEND_NORMAL);
-                    s.mirrorChecked = true;
-                    l.add(s);
-                }
-                pictures.put(n.art, l);
+            l = new ArrayList<AlcShape>();
+            for (AlcPuppet.Art a : n.art) {
+                AlcShape s = new AlcShape(new java.awt.geom.GeneralPath(a.path), a.colour, a.alpha, AlcConstants.STYLE_FILL, 1);
+                s.drawn = null;
+                s.setBlend(AlcConstants.BLEND_NORMAL);
+                s.mirrorChecked = true;
+                l.add(s);
             }
-            AffineTransform m = rig.state(n.id).m;
-            for (AlcShape s : l) {
-                s.carryOn(m, 1);
-            }
-            out = out == null ? new ArrayList<AlcShape>() : out;
-            out.addAll(l);
+            pictures.put(n.art, l);
         }
-        if (pictures.size() > 400) {
-            pictures.clear();
+        AffineTransform m = rig.state(n.id).m;
+        for (AlcShape s : l) {
+            s.carryOn(m, 1);
         }
-        return out == null ? Collections.<AlcShape>emptyList() : out;
+        out.addAll(l);
     }
 
     // ---------------------------------------------------------------- MIDI: every control, by name
@@ -783,7 +1232,7 @@ final class AlcPuppets {
             Map<String, Boolean> want = new HashMap<String, Boolean>();
             for (AlcPuppet.Node n : p.nodes) {
                 // (a joint is known by its number in this puppet: another puppet has the same numbers)
-                String was = called.put(n.isPart() ? n.uid : n.id + " " + (active() ? p.parts().get(0).uid : ""), n.title());
+                String was = called.put(n.isPart() ? n.uid : n.id + " " + (active() ? first() : ""), n.title());
                 if (was != null && !was.equals(n.title()) && p.named(was) == null) {
                     renamed(was, n.title());
                 }
@@ -806,6 +1255,24 @@ final class AlcPuppets {
                             flip(uid, false);
                         }
                     });
+                    for (int i = 0; i < 2; i++) {
+                        final boolean across = i == 0;
+                        toggle(want, n.title() + ": " + (across ? FLIP_X : FLIP_Y), across ? n.flipX : n.flipY, new Runnable() {
+
+                            public void run() {
+                                flipPart(uid, across);
+                            }
+                        });
+                    }
+                    for (int i = 0; i < LAYER.length; i++) {
+                        final int what = i;
+                        button(want, n.title() + ": " + LAYER[i], new Runnable() {
+
+                            public void run() {
+                                layer(what, uid);
+                            }
+                        });
+                    }
                     button(want, "Paint on: " + n.title(), new Runnable() {
 
                         public void run() {
@@ -842,6 +1309,36 @@ final class AlcPuppets {
                     surprise();
                 }
             });
+            for (int i = 0; i < LAYER.length; i++) {
+                final int what = i;
+                button(want, LAYER[i], new Runnable() {
+
+                    public void run() {
+                        layer(what, layer());
+                    }
+                });
+            }
+            for (int i = 0; i < 2; i++) {
+                final boolean across = i == 0;
+                button(want, across ? FLIP_X : FLIP_Y, new Runnable() {
+
+                    public void run() {
+                        flipPart(layer(), across);
+                    }
+                });
+            }
+            button(want, "Clear: Background", new Runnable() {
+
+                public void run() {
+                    clear(BACKGROUND);
+                }
+            });
+            toggle(want, "Symmetry", symmetry, new Runnable() {
+
+                public void run() {
+                    setSymmetry(!symmetry);
+                }
+            });
             toggle(want, "Hide layers", hideLayers, new Runnable() {
 
                 public void run() {
@@ -870,6 +1367,15 @@ final class AlcPuppets {
         } finally {
             syncing = false;
         }
+    }
+
+    /** what tells this puppet from another, however its layers lie */
+    private String first() {
+        String s = null;
+        for (AlcPuppet.Node n : p.parts()) {
+            s = s == null || n.uid.compareTo(s) < 0 ? n.uid : s;
+        }
+        return s;
     }
 
     /** its knobs, pads and modulation go with it */
@@ -990,6 +1496,18 @@ final class AlcPuppets {
             }
         });
         return had;
+    }
+
+    static final String FLIP_X = "Flip across", FLIP_Y = "Flip up and down";
+
+    void layer(int what, String layer) {
+        if (what < 4) {
+            stack(layer, what == 0 ? 100000 : what == 1 ? 1 : what == 2 ? -1 : -100000);
+        } else if (what == 4) {
+            clear(layer);
+        } else {
+            across(layer, what == 6);
+        }
     }
 
     /** Press one of the buttons or switches by its name, as a pad would */
