@@ -114,8 +114,8 @@ flowchart TB
 
 - **Loading:** `AlcPlugins` uses the Java Plugin Framework (`lib/jpf`). Each module is a zip
   with a `plugin.xml` declaring extension point `Create` or `Affect`, a class, name,
-  description and icon (example: `modules-2.0/pulseDots/plugin.xml`). There are 34 Create
-  and 14 Affect modules across `modules/` (original Alchemy) and `modules-2.0/` (Kinseam).
+  description and icon (example: `modules-2.0/pulseDots/plugin.xml`). The brushes and
+  affects are in `modules-2.0/`; `modules/core` declares the two extension points.
 - **Base class:** `AlcModule` (`src/org/alchemy/core/AlcModule.java`). Shared **static**
   fields: `canvas`, `toolBar`, `math`, `colorSelector`, `window`, `bundle`, and
   `audio = AlcAudio.get()`.

@@ -51,7 +51,6 @@ final class AlcAudioMap {
         put("InkBleed", m("Wetness", "Dry"));
         put("Kintsugi", m("T:Hits", "Shine", "T:Grow", "Speed"));
         put("Lightning", m("T:Kick", "T:Snare", "T:Hat"), "Fade", "T:Flicker", "T:Cycle");
-        put("MicShapes", m("Volume", "Smooth", "Punch"), "T:Draw Mode");
         put("OscilloscopeRibbon", m("Height", "Window", "Smooth", "T:Sync"), "T:Feedback", "Echoes", "Drift");
         put("ParticleBurst", m("T:On Kick", "Force"), "Life");
         put("PerlinFlow", m("Drift", "Turn"));

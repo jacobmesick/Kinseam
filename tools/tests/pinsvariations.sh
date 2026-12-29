@@ -104,7 +104,7 @@ if vk and pk:
 kmcp.text('clear_canvas')
 kmcp.text('brush_lab', action='delete', name='PV Test')
 
-# part 2: Hold, and a switch that waits for pen-up (classic brushes)
+# part 2: Hold, and a switch that waits for pen-up (brushes from modules)
 import threading
 def brush():
     return json.loads(kmcp.text('kinseam_status'))['brush']
@@ -112,7 +112,7 @@ def hold(**a):
     return json.loads(kmcp.text('hold', **a))
 names = [b.split('  ')[0] for b in json.loads(kmcp.text('list_brushes')).get('brushes', [])]
 A, B = 'Silk Ribbon', 'Glitter'
-need(A in names and B in names, 'two classic brushes to switch between: %s' % names[:6])
+need(A in names and B in names, 'two brushes to switch between: %s' % names[:6])
 kmcp.text('select_brush', name=B)
 kmcp.text('set_colors', color='#FF0000')
 kmcp.text('scenes', action='save', name='PV Scene')

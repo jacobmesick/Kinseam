@@ -630,6 +630,14 @@ public final class AlcCanvasStore {
                     target = mu;
                 }
             }
+            if (target == null && AlcPlugins.isRetiredClass(cls)) {
+                // a stroke of one of Alchemy's brushes goes on moving with the music: the Line brush's now
+                for (AlcMusic mu : music) {
+                    if (mu.owner().getClass().getName().equals("org.alchemy.create.Line")) {
+                        target = mu;
+                    }
+                }
+            }
             for (int i = 0; i < n; i++) {
                 int idx = in.readInt();
                 GeneralPath base = readPath(in);

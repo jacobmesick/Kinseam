@@ -199,12 +199,8 @@ public class PreviewGen {
             if (m == null) continue;
             String name = m.getClass().getSimpleName();
             if (only != null && !java.util.Arrays.asList(only.split(" ")).contains(name)) continue;
-            if (name.equals("MicShapes")) {
-                System.out.println(name + ": needs a microphone - keeps its icon");
-                continue;
-            }
             final int idx = i;
-            pen = name.equals("PressureShapes");
+            pen = false;
             try {
                 SwingUtilities.invokeAndWait(() -> { Alchemy.toolBar.selectCreate(idx); c.setColor(INK); });
                 Thread.sleep(300);

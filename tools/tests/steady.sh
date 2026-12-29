@@ -25,7 +25,7 @@ def need(ok, what):
     global fails
     print(('ok   ' if ok else 'FAIL ') + what)
     if not ok: fails += 1
-kmcp.text('select_brush', name='Shapes')
+kmcp.text('select_brush', name='Line')
 kmcp.text('set_pen', style='stroke', line_width=2, shape_mode='freehand')
 st = kmcp.obj('kinseam_status')
 o = st['canvas_on_screen']

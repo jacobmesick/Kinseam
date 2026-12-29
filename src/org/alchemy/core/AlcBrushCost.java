@@ -30,8 +30,7 @@ public final class AlcBrushCost {
     private static final Map<String, Integer> ESTIMATE = new HashMap<String, Integer>();
 
     static {
-        for (String s : new String[]{"Shapes", "SpeedShapes", "XShapes", "PressureShapes", "ScrawlShapes", "SplatterShapes",
-            "DetachShapes", "TypeShapes", "MicShapes", "Kintsugi", "PulseDots", "OscilloscopeRibbon", "PerlinFlow",
+        for (String s : new String[]{"Line", "Kintsugi", "PulseDots", "OscilloscopeRibbon", "PerlinFlow",
             "HarmonicStipple", "CircuitTrace", "TransientStamp", "MidiBrush", "SpinShapes", "VoronoiShatter",
             "ParticleBurst", "Glitter", "GradientTrail"}) {
             ESTIMATE.put(s, LIGHT);
@@ -39,7 +38,7 @@ public final class AlcBrushCost {
         for (String s : new String[]{"VoronoiWeave", "ChristmasLights", "FrequencyComb", "HarmonicSmoke", "SmokeDrift"}) {
             ESTIMATE.put(s, MEDIUM);
         }
-        for (String s : new String[]{"Lightning", "FlowField", "StormClouds", "InkBleed", "RibbonShapes"}) {
+        for (String s : new String[]{"Lightning", "FlowField", "StormClouds", "InkBleed"}) {
             ESTIMATE.put(s, HEAVY);
         }
     }

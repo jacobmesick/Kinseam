@@ -67,7 +67,7 @@ need(kmcp.obj('replay', action='status')['on'] is False, 'and Replay Buffer agai
 for f in made: os.remove(os.path.join(OUT, f))
 need('needs ffmpeg' not in kmcp.text('replay', action='save').lower() and 'off' in kmcp.text('replay', action='save').lower(), 'saving while off says to turn it on')
 kmcp.text('set_colors', color='#FFFFFF', background='#203040')
-kmcp.text('select_brush', name='Shapes')
+kmcp.text('select_brush', name='Line')
 kmcp.text('set_pen', line_width=8, style='stroke')   # a hairline fades away in a 1080 video
 kmcp.text('clear_canvas')
 fps0 = kmcp.obj('performance').get('fps', 0) if kmcp.text('performance').startswith('{') else 0
