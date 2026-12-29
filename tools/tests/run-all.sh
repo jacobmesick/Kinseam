@@ -150,8 +150,8 @@ done
 
 step web_demo node tools/tests/web_demo.js
 step mac_syphon_lib bash -c 'strings lib/libsyphonbridge.dylib | grep -q SyphonBridge_rxReceive'
-# Java sources are ISO-8859-1 and Kinseam's stay ASCII; these three came from the original Alchemy as they are
-OLD_LATIN1="src/org/alchemy/core/AlcColorSelector.java src/org/alchemy/core/OSXAdapter.java src/org/alchemy/create/SplatterShapes.java"
+# Java sources are ISO-8859-1 and Kinseam's stay ASCII; these two came from the original Alchemy as they are
+OLD_LATIN1="src/org/alchemy/core/AlcColorSelector.java src/org/alchemy/core/OSXAdapter.java"
 step ascii bash -c 'bad=$(git ls-files "*.java" | grep -vxF -f <(tr " " "\n" <<< "'"$OLD_LATIN1"'") | xargs env LC_ALL=C grep -lP "[^\x00-\x7F]"); [ -z "$bad" ] || { echo "not ASCII: $bad"; exit 1; }'
 
 stop_kinseam

@@ -231,8 +231,11 @@ on both systems it can also send NDI. Design: `docs/superpowers/specs/2026-12-12
 - **Mac app:** `tools/mac/build-mac-app.sh <folder> <arm64|x64> <version>` makes the zip on any
   computer (Temurin 25 JRE inside, Info.plist, icon from `make-icns.py`, `README-mac.txt`). The
   launcher (`tools/mac/launcher.sh`) runs Kinseam from `~/Kinseam` and never writes in the app; a
-  new VERSION replaces the shipped jar and modules and adds missing shapes/textures. The classic
-  brushes are built by `tools/build-classic-modules.sh`.
+  new VERSION replaces the shipped jar and modules and adds missing shapes/textures. The core
+  module is built by `tools/build-core-module.sh`.
+- **The original Alchemy brushes and affects are gone** (December 2026, Jacob's choice), except Mirror, which is
+  Kinseam's own. An in-app update never deletes modules, so `AlcPlugins.RETIRED` skips the old zips. Strokes drawn
+  with them open as still shapes. The brush at start, and first in the list, is `modules-2.0/line`.
 - **Mac start-up:** system look (no Quaqua), the old `AlcNative` menu-bar helper only if present,
   JPen guarded (mouse still draws), OpenGL through a bare CGL context (`AlcGpu.Engine.macContext`;
   GLFW would need the main thread). `-Dkinseam.gpu=true|false` overrides the switch for tests.

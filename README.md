@@ -53,6 +53,7 @@ computer can connect. The installer sets it up for Claude Desktop. See [MCP.md](
   the sound is: dark and muffled to crisp and airy) and **Change** (how fast the sound is
   changing: held notes to busy, glitchy passages).
 - **New brushes** in [`modules-2.0/`](modules-2.0):
+  - **Line**: a plain line that follows your pen, as thick as the line weight. The brush Kinseam starts with
   - **Pulse Dots**: dotted strokes whose dots march, jump on beats and swell with the bass
   - **Gradient Trail**: strokes age along a two-colour gradient and fade away, optionally in time with the BPM
   - **MIDI Brush**: brush size, jitter, hue, opacity and radial symmetry on MIDI knobs and faders (with MIDI learn)
@@ -132,7 +133,7 @@ computer can connect. The installer sets it up for Claude Desktop. See [MCP.md](
     and stay still once drawn: **Straw** (long thin bars in random colours), **Shoal** (ovals that spread
     wider as the stroke goes on), **Crepe** (a stepped band of squares, colour along the stroke), **Wet Ink**
     (ragged-edged blobs with a faint halo; pressure sets size) and **Broad Fill** (a plain wide band). A
-    **shape** layer fills the stroke's own outline solid, like the Shapes brush, with a **Style** (fill,
+    **shape** layer fills the stroke's own outline solid, with a **Style** (fill,
     outline, both, or sketch: the outline while you draw, filled when you lift the pen); **Solid Shape** and
     **Charcoal Shape** come built in. Any layer can be painted through a **Texture**: a small greyscale grain
     (paper, canvas, charcoal, bristle, sponge, speckle, Texture Fill's pictures, or your own with **Add
@@ -245,6 +246,7 @@ Requires a JDK 22 or newer (Kinseam runs on Java 25).
 
     ./build.sh                                  # -> dist/Kinseam.jar (runnable, libraries bundled)
     ./build-module.sh modules-2.0/pulseDots out # -> out/org.alchemy.create.pulseDots-1.0.0.zip
+    tools/build-core-module.sh out              # -> out/org.alchemy.core-1.0.5.zip (needed to start)
 
 Run from a folder that contains `modules/` (module zips) and `lib/` (native DLLs: the jpen
 tablet libraries and `spoutbridge.dll` for Spout):
@@ -267,74 +269,14 @@ The Spout bridge is a small JNI wrapper around the official
 
 ## Credits and licence
 
-Alchemy was initiated by Karl D.D. Willis and Jacob Hina, with many contributors (see below).
-Copyright 2007-2010 Karl D.D. Willis. Released under the GNU General Public License v3; see
+Alchemy was initiated by Karl D.D. Willis and Jacob Hina. Copyright 2007-2010 Karl D.D. Willis, with
+thanks to its contributors, among them crowline, Steren (SVG export), Count_Zero (flipping the canvas) and
+Omid Saadat (the Persian translation). It was released under the GNU General Public License v3; see
 [LICENSE.md](LICENSE.md). Kinseam's changes are released under the same licence.
 
-----
-
-## The original Alchemy README
-
-# Alchemy
-Alchemy is an open drawing project aimed at exploring how we can sketch, draw, and create on computers in new ways. Alchemy isn’t software for creating finished artwork, but rather a sketching environment that focuses on the absolute initial stage of the creation process. Experimental in nature, Alchemy lets you brainstorm visually to explore an expanded range of ideas and possibilities in a serendipitous way.
-
-![Alchemy Interface](https://i.gyazo.com/6a582f15e12f58e49c684957323accc0.gif)
-
-## Installation
-
-*Kept for history. To install **Kinseam**, use the
-[newest release](https://github.com/jacobmesick/Kinseam/releases/latest) and the steps at the top of
-this README (or [INSTALL.md](INSTALL.md)). The [releases folder](releases) holds the original Alchemy
-downloads (Alchemy 001-007) from before Kinseam, not Kinseam itself.*
-
-### Documentation
-Alchemy is now documented exclusively using the [Floss Manuals](http://en.flossmanuals.net/Alchemy). For a detailed and visual look at how to use Alchemy, including screenshots, example drawings, and full installation instructions:
-
-[Alchemy Manual](http://en.flossmanuals.net/Alchemy/), also available in [Farsi](http://fa.flossmanuals.net/alchemy) and [Finnish](http://fi.flossmanuals.net/Alchemy/Introduction).
-
-## Features
-
-### Interaction
-The Alchemy drawing canvas has an intentionally reduced level of functionality. No undo, no selecting, and no editing. Interaction focuses instead on the output of a great number of good, bad, strange and beautiful shapes. 
-
-To take a good look at what Alchemy can (and can not) do, check out our [videos](https://www.youtube.com/user/AlchemyOrg).
-
-### Modules
-Alchemy consists of a growing number of ‘modules’ that can be added or removed at will. Using a given module you can do things like:
-
-- Shout at the computer. Use your voice to control the width of a line or the form of a shape.
-- Draw ‘blind’. Turn off the canvas display and explore what shapes emerge from the ‘darkness’.
-- Create random shapes. Generate shapes that can be used as a starting point for characters, spaceships, or whatever shape you see in the ‘clouds’.
-- Mirror draw. Draw mirrored symmetrical forms in realtime.
-- Randomise. Mess up and distort shapes.
-
-## Global Features
-Other global features place focus on the ‘process’ of drawing, letting you do things like:
-
-- Record a drawing ’session’. Automatically save the contents of the canvas to a page in a PDF file at set intervals.
-- Auto-clear the canvas. Start drawing on a clean slate at set intervals. Force yourself to start over fresh.
-- Switch the canvas. Automatically open your sketch in a more ‘conventional’ drawing application, either as a bitmap or vector file.
-- Avoid distraction. Alchemy has a very minimal interface, just a simple toolbar that dissapears magically, and a fullscreen mode to block everything else out.
-
-## About
-
-### Who, Where, Why
-Alchemy was intiated by [Karl D.D. Willis](http://www.darcy.co.nz/) and Jacob Hina as a way to explore and experiment with alternative ways of drawing. Karl has developed other experimental drawing systems such Light Tracer and TwelvePixels, while Jacob created the original ‘Symmskribbl’ mirror drawing application and is constantly making marks on paper. Alchemy is currently being developed in Tokyo, Japan, with the generous support of the [Exploratory Software Project](https://www.ipa.go.jp/english/humandev/third.html).
-
-### Technical
-Alchemy is built in Java and primarily uses the Java 2D API. It also uses a number of other open source libraries such as the Java Plugin Framework for loading modules, JPen for communicating with pen tablets, iText for PDF export, PDF Renderer for viewing PDF files, and Batik for SVG Export. Individual modules may have other requirements such as an internet connection or a microphone installed.
-
-### License and Contributing
-Alchemy is released under the GNU General Public License, making it free for everyone to use and contribute too. We are actively seeking people to develop Java modules for Alchemy and will post documentation about this online for the full public release.
-
-### Code
-We use the NetBeans IDE and include the Netbeans project files in the repository. Using the build.xml file supplied and NetBeans, everything should compile straight away on all platforms. The only dependency is Lauch4j to create .exe files for distribution on Windows.
-
-### Modules
-Information on how to write a module to extend Alchemy can be found in the [modules folder](modules).
-
-### Javadocs
-The Alchemy API documentation can be found in the [javadocs folder](javadocs).
+Alchemy's own README, downloads (001-008), API pages and first brushes are in
+[its repository](https://github.com/karldd/Alchemy). Kinseam's brushes and affects are its own now; only
+Mirror grew out of Alchemy's.
 
 ## Performing live
 

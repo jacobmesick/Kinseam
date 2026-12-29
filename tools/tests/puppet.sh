@@ -58,7 +58,7 @@ def moth(still=True):
     if still: P(action='flutter', node=W, on=False)   # it would move between two pictures
 
 T('clear_canvas'); P(action='clear'); moth(); P(action='hide_layers', on=True)
-T('select_brush', name='Shapes'); T('set_pen', line_width=6, style='stroke'); T('set_colors', color='#000000', background='#FFFFFF')
+T('select_brush', name='Line'); T('set_pen', line_width=6, style='stroke'); T('set_colors', color='#000000', background='#FFFFFF')
 pose(.9)
 w, h = pic().size
 draw((.30, .35), (.38, .45))
@@ -109,7 +109,7 @@ S = lambda what='shapes_on_it': {k: v[what] for k, v in parts().items() if v[wha
 R = 'Right upper wing'
 def off(a, b): return ink(ImageChops.difference(a, b))
 P(action='clear'); T('clear_canvas'); moth(); P(action='movement', value=0); pose(0)
-T('select_brush', name='Shapes'); T('set_pen', line_width=10, style='stroke')
+T('select_brush', name='Line'); T('set_pen', line_width=10, style='stroke')
 P(action='symmetry', on=True); draw((.30, .35), (.38, .45), (.40, .35)); two = pic()
 need(S() == {W: 1} and S('reversed_on_it') == {R: 1}, 'Symmetry: the stroke is on one wing, its reverse on the other')
 need(off(two, ImageOps.mirror(two)) < ink(two) * .25, 'a mirror image')

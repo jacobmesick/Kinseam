@@ -4,7 +4,7 @@ name: mac-app
 on:
   push:
     branches: [claude/mac-port, claude/next, claude/round2, claude/brush-lab, claude/swath-blend]
-    paths: ['src/**', 'src-java22/**', 'tools/mac/**', 'tools/build-classic-modules.sh', 'modules/**', 'modules-2.0/**', 'lib/**', 'build.sh', 'build-module.sh', '.github/workflows/mac-app.yml']
+    paths: ['src/**', 'src-java22/**', 'tools/mac/**', 'tools/build-core-module.sh', 'modules/**', 'modules-2.0/**', 'lib/**', 'build.sh', 'build-module.sh', '.github/workflows/mac-app.yml']
   workflow_dispatch:
 permissions:
   contents: write
@@ -35,8 +35,8 @@ jobs:
           pip3 install --quiet --break-system-packages pillow || pip3 install --quiet pillow
           ./build.sh
           mkdir -p $RUNNER_TEMP/src/modules
-          # the classic brushes (modules/ + src/org/alchemy/create|affect), then modules-2.0, as in the Windows installer
-          tools/build-classic-modules.sh $RUNNER_TEMP/src/modules
+          # the core module, then the brushes and affects in modules-2.0, as in the Windows installer
+          tools/build-core-module.sh $RUNNER_TEMP/src/modules
           for d in modules-2.0/*/; do
             if [ -f "$d/plugin.xml" ]; then ./build-module.sh "$d" $RUNNER_TEMP/src/modules; fi
           done

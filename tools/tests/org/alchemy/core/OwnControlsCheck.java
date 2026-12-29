@@ -1,7 +1,7 @@
 package org.alchemy.core;
 
 /**
- * A brush's own music controls (AlcAudioMap: Mic Shapes' Volume, Oscilloscope Ribbon's Height...)
+ * A brush's own music controls (AlcAudioMap: Oscilloscope Ribbon's Height, Ink Bleed's Wetness...)
  * stay in its Properties as well as in the Audio panel's mirror; only the shared Music
  * controls (AlcMusic, "kinAudio") are hidden behind the "Music settings..." button.
  */
@@ -16,7 +16,7 @@ public class OwnControlsCheck {
         }
     }
 
-    static class MicShapes extends AlcModule {
+    static class OscilloscopeRibbon extends AlcModule {
     }
 
     public static void main(String[] args) throws Exception {
@@ -26,17 +26,17 @@ public class OwnControlsCheck {
         javax.swing.SwingUtilities.invokeAndWait(new Runnable() {
 
             public void run() {
-                MicShapes m = new MicShapes();
-                m.setName("Mic Shapes");
+                OscilloscopeRibbon m = new OscilloscopeRibbon();
+                m.setName("Oscilloscope Ribbon");
                 AlcToolBarSubSection s = new AlcToolBarSubSection(m);
-                AlcSubSlider volume = new AlcSubSlider("Volume", 0, 100, 50);
+                AlcSubSlider height = new AlcSubSlider("Height", 0, 100, 50);
                 AlcSubSlider other = new AlcSubSlider("Size", 0, 100, 50);
                 AlcSubToggleButton shared = new AlcSubToggleButton("Music", null);
                 shared.putClientProperty("kinAudio", Boolean.TRUE);
-                s.add(volume);
+                s.add(height);
                 s.add(other);
                 s.add(shared);
-                need(volume.isVisible(), "the brush's own music control (Volume) shows in Properties");
+                need(height.isVisible(), "the brush's own music control (Height) shows in Properties");
                 need(other.isVisible(), "an ordinary control shows");
                 need(!shared.isVisible(), "a shared Music control stays hidden");
                 boolean button = false;

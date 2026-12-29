@@ -6,6 +6,7 @@ New brushes for Kinseam. Build one with:
 
 | Module | Type | What it does |
 |---|---|---|
+| line | Create | A plain line that follows the pen, as thick as the line weight; the brush Kinseam starts with |
 | midiBrush | Create | Size, jitter, hue, opacity and radial symmetry on MIDI knobs/faders (MIDI learn) |
 | flowField | Create | Particles trace a drifting noise field |
 | gradientTrail | Create | Strokes age along a two-colour gradient; oldest fade out; optional live/BPM ageing |
