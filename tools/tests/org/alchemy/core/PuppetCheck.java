@@ -267,6 +267,14 @@ public class PuppetCheck {
         map.handle(53, 0, 0, "test");
         map.handle(53, 100, 0, "test");
         ok(!u.symmetry(), "and off");
+        map.bind(AlcPuppets.key("Left upper wing: Flutter with the music"), 57);
+        AlcPuppet.Node jt = u.puppet().joint(u.puppet().part(id));
+        int beats = jt.get("flutter");
+        map.handle(57, 100, 0, "test");
+        map.handle(57, 0, 0, "test");
+        ok(beats > 0 && u.puppet().node(jt.id).get("flutter") == 0, "a pad stops the flutter");
+        map.handle(57, 100, 0, "test");
+        ok(u.puppet().node(jt.id).get("flutter") > 0 && u.puppet().source(u.puppet().node(jt.id), "speed") != null, "and starts it, led by the music");
         AlcPuppet p2 = u.puppet();
         ok(p2.mate(p2.part(id)) == p2.named("Right upper wing") && p2.mate(p2.named("Body")) == p2.named("Body"), "the other wing is found, a part in the middle is its own other side");
         u.edit("Rename", null, new Runnable() {

@@ -36,6 +36,8 @@ import java.util.Map;
 final class AlcPuppet {
 
     static final int VERSION = 1, MAX_NODES = 400;
+    /** goes up when nodes get more rows: a puppet laid out before that has to move them apart */
+    private static final int ROWS = 2;
     /** what runs along a wire */
     static final String SIGNAL = "signal", PART = "part", JOINT = "joint";
 
@@ -116,7 +118,9 @@ final class AlcPuppet {
                 new String[][]{{"parent", "Parent", PART}},
                 new Setting("follow", "Follow", -200, 200, 100, "%", 100, "How much of the parent's turn is passed on. Below 0 they turn against it"),
                 new Setting("reach", "Reach", -400, 400, 0, "", 60, "Pushes the parts away from their parent, or pulls them in"),
-                new Setting("swing", "Swing", 0, 100, 25, "%", 60, "How loosely they hang: stiff at 0, a rag doll at 100")));
+                new Setting("swing", "Swing", 0, 100, 25, "%", 60, "How loosely they hang: stiff at 0, a rag doll at 100"),
+                new Setting("flutter", "Flutter", 0, 120, 0, "\u00b0", 20, "How far the parts beat to and fro, left and right against each other, like wings"),
+                new Setting("speed", "Flutter speed", 0, 900, 420, " /min", 420, "Beats a minute. Plug Intensity in and they beat faster as the music gets more intense")));
         add(new Type(PART, "Part", PART, true, "Strokes drawn on it stay with it and move with it", new String[][]{{"joint", "Joint", JOINT}},
                 new Setting("turn", "Turn", -180, 180, 0, "\u00b0", 30, "Turns round its pivot"),
                 new Setting("across", "Across", -600, 600, 0, "", 80, "Slides sideways"),
@@ -657,6 +661,29 @@ final class AlcPuppet {
         return j;
     }
 
+    /** This joint's parts beat this far, faster as the music gets more intense (if nothing else sets their speed) */
+    void flutter(Node j, int far) {
+        j.set("flutter", far);
+        if (source(j, "speed") == null) {
+            Node s = null, c = add("curve", "Flutter speed", 0, 0);
+            for (Node n : nodes) {
+                s = n.t.id.equals("signal") && n.name.equals(AlcPuppetRig.INTENSITY) ? n : s;
+            }
+            if (s == null) {
+                s = add("signal", AlcPuppetRig.INTENSITY, 0, 0);
+                s.x = j.x - 2 * (WIDE + 60);
+                s.y = j.y;
+                free(s);
+            }
+            c.set("lo", 12);
+            c.x = j.x - WIDE - 40;
+            c.y = j.y;
+            free(c);
+            wire(s, c, "a");
+            wire(c, j, "speed");
+        }
+    }
+
     AlcPuppet copy() {
         AlcPuppet p = new AlcPuppet();
         for (Node n : nodes) {
@@ -756,6 +783,27 @@ final class AlcPuppet {
         }
     }
 
+    /** Nodes that have come to lie on each other (one has more rows than when it was laid out) move apart */
+    void apart() {
+        List<Node> l = new ArrayList<Node>(nodes);
+        java.util.Collections.sort(l, new java.util.Comparator<Node>() {
+
+            public int compare(Node a, Node b) {
+                return Float.compare(a.y, b.y);
+            }
+        });
+        for (int i = 1; i < l.size(); i++) {
+            Node q = l.get(i);
+            for (int k = 0; k < i; k++) {
+                Node o = l.get(k);
+                if (Math.abs(o.x - q.x) < WIDE && q.y < o.y + high(o) && o.y <= q.y) {
+                    q.y = o.y + high(o) + 14;
+                    k = -1;
+                }
+            }
+        }
+    }
+
     private int depth(Node n, Map<Integer, Integer> done) {
         Integer had = done.get(Integer.valueOf(n.id));
         if (had != null) {
@@ -810,7 +858,7 @@ final class AlcPuppet {
     // ---------------------------------------------------------------- text
 
     String write() {
-        StringBuilder b = new StringBuilder("puppet=" + VERSION + "\nmovement=" + movement + "\n" + (ground == 0 ? "" : "ground=" + ground + "\n"));
+        StringBuilder b = new StringBuilder("puppet=" + VERSION + "|" + ROWS + "\nmovement=" + movement + "\n" + (ground == 0 ? "" : "ground=" + ground + "\n"));
         for (Node n : nodes) {
             b.append("node=").append(n.id).append('|').append(n.t.id).append('|').append(AlcClip.esc(n.name)).append('|')
                     .append(Math.round(n.x)).append('|').append(Math.round(n.y)).append('\n');
@@ -846,6 +894,7 @@ final class AlcPuppet {
         BufferedReader r = new BufferedReader(new StringReader(text));
         Node n = null;
         boolean known = false;
+        int rows = ROWS;
         int shapes = 0;
         for (String line; (line = r.readLine()) != null;) {
             int eq = line.indexOf('=');
@@ -860,6 +909,7 @@ final class AlcPuppet {
                         throw new IOException("made by a newer Kinseam");
                     }
                     known = true;
+                    rows = v.length > 1 ? Integer.parseInt(v[1].trim()) : 1;
                 } else if (k.equals("movement")) {
                     p.movement = Math.max(0, Math.min(200, Integer.parseInt(v[0])));
                 } else if (k.equals("ground")) {
@@ -926,6 +976,9 @@ final class AlcPuppet {
             if (q.t.id.equals(PART) && (q.art == null || q.art.isEmpty() || q.uid.length() == 0)) {
                 p.remove(q);   // a part without a picture
             }
+        }
+        if (rows < ROWS) {
+            p.apart();
         }
         return p;
     }

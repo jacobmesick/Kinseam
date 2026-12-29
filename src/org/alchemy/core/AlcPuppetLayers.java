@@ -160,6 +160,13 @@ final class AlcPuppetLayers extends JPanel {
         JPanel south = new JPanel(new BorderLayout(0, 4));
         south.add(b, BorderLayout.CENTER);
         south.add(button(4, "Only the strokes on this layer go, the others stay. Undo brings them back"), BorderLayout.SOUTH);
+        south.add(button(AlcPuppets.FLUTTER, "It beats like a wing, with whatever is on the same joint, and faster as the music gets more intense. "
+                + "How far and how fast: Flutter and Flutter speed on its Joint. Again: off", new Runnable() {
+
+            public void run() {
+                u.flutter(u.layer());
+            }
+        }), BorderLayout.NORTH);
         add(south, BorderLayout.SOUTH);
         setPreferredSize(new Dimension(290, 200));
     }

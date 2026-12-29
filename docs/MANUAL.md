@@ -1329,6 +1329,11 @@ right-click the part's node > **Its other side**. **Copy across** does the same 
 **Flip across** turns a part over like a page, across its pivot, with its strokes and whatever hangs on it; **Flip up and
 down** does it top to bottom.
 
+**Flutter with the music.** Choose a wing and press this, under the list. It beats to and fro with whatever is on the same joint, left
+against right, and beats faster as the music gets more intense: slowly in a breakdown, quicker in a build, quickest in the full part.
+Press it again to stop. On the wing's **Joint** node, **Flutter** is how far it beats and **Flutter speed** how fast it gets. The
+**Flutter speed** curve that comes with it has **At rest** for the quiet parts. The Moth has it from the start.
+
 **Hide layers** takes the outlines out of your own view, so only strokes are left. **Hold still** stops the puppet
 while the pen is down. **Movement** turns all of its movement up or down. **Surprise wiring** gives the same parts another dance.
 
@@ -1337,10 +1342,10 @@ node to a socket on the left of another.
 
 | Node | What it does |
 |---|---|
-| Signal | What the music is doing (kick, bass, a wave of one bar, ...) |
+| Signal | What the music is doing (kick, bass, a wave of one bar, ...). **Intensity** is how busy and loud it is, over a second or so: it follows a build or a drop, not every beat |
 | Curve, Fall, Delay, Math, Number | Change a signal on its way |
 | Part | Turn, Across, Up, Grow, Stroke size, Strokes show. **Audience sees it**: its picture goes out too. **Strokes stay on it**: off, they go to the part it hangs on |
-| Joint | How parts hang on their parent. **Follow**: how much of its turn they take over. **Reach**: pushes them out or pulls them in. **Swing**: how loosely they hang. Plug music in and the relationship itself moves |
+| Joint | How parts hang on their parent. **Follow**: how much of its turn they take over. **Reach**: pushes them out or pulls them in. **Swing**: how loosely they hang. **Flutter** and **Flutter speed**: see above. Plug music in and the relationship itself moves |
 
 A setting with a wire is its slider times the signal; the thin bright bar is where it is now. Pull a wire from one part onto another
 to hang that part there. Double-click an empty spot to add a node, a name to change it, a slider to set it back.

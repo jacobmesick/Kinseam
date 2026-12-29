@@ -46,8 +46,11 @@ def parts(): return {p['name']: p for p in P()['parts']}
 def near(a, b, d=9): return a is not None and max(abs(p - q) for p, q in zip(a, b)) < d
 def draw(*pts): T('draw_stroke', points=[list(p) for p in pts], duration_ms=200); time.sleep(.3)
 W = 'Left upper wing'
+def moth(still=True):
+    P(action='sample', name='Moth')
+    if still: P(action='flutter', node=W, on=False)   # it would move between two pictures
 
-T('clear_canvas'); P(action='clear'); P(action='sample', name='Moth'); P(action='hide_layers', on=True)
+T('clear_canvas'); P(action='clear'); moth(); P(action='hide_layers', on=True)
 T('select_brush', name='Shapes'); T('set_pen', line_width=6, style='stroke'); T('set_colors', color='#000000', background='#FFFFFF')
 pose(.9)
 w, h = pic().size
@@ -98,7 +101,7 @@ from PIL import ImageOps
 S = lambda what='shapes_on_it': {k: v[what] for k, v in parts().items() if v[what]}
 R = 'Right upper wing'
 def off(a, b): return ink(ImageChops.difference(a, b))
-P(action='clear'); T('clear_canvas'); P(action='sample', name='Moth'); P(action='movement', value=0); pose(0)
+P(action='clear'); T('clear_canvas'); moth(); P(action='movement', value=0); pose(0)
 T('select_brush', name='Shapes'); T('set_pen', line_width=10, style='stroke')
 P(action='symmetry', on=True); draw((.30, .35), (.38, .45), (.40, .35)); two = pic()
 need(S() == {W: 1} and S('reversed_on_it') == {R: 1}, 'Symmetry: the stroke is on one wing, its reverse on the other')
@@ -126,7 +129,7 @@ for what, how in (('canvas file', dict(action='open', path=f('b.kcanvas'))), ('l
         time.sleep(.5)
     time.sleep(.5)
     need(tot(P()) == tot(q) and off(pic(), was) < ink(was) * .5, what + ': order, flips and both sides as they were')
-P(action='clear'); T('clear_canvas'); P(action='sample', name='Moth'); P(action='movement', value=0); P(action='audience', node='Body', on=True); time.sleep(.6)
+P(action='clear'); T('clear_canvas'); moth(); P(action='movement', value=0); P(action='audience', node='Body', on=True); time.sleep(.6)
 def at(x, y):
     for c in kmcp.call('screenshot', view='output', format='png')['content']:
         if c.get('type') == 'image': return Image.open(io.BytesIO(base64.b64decode(c['data']))).convert('RGB').getpixel((int(x * w), int(y * h)))
@@ -138,6 +141,15 @@ P(action='audience', node='Body', on=False); time.sleep(.3); a = pic().getbbox()
 need(abs(b[0] - (2 * px - a[2])) < 5 and abs(b[1] - a[1]) < 4, 'flipped across its pivot'); P(action='make_other_side', node=W); n = parts()
 need(n[W]['other_side'] in n and n[n[W]['other_side']]['reversed_on_it'] == 1, 'another side made, with its strokes')
 P(action='paint_on', node=W); T('set_control', key='Toolbar/Clear', value=True); time.sleep(.3); need(S().get(W) is None, 'Clear while painting on one layer clears that one'); P(action='paint_on')
+P(action='clear'); T('clear_canvas'); moth(False); P(action='hide_layers', on=True); pose(0)
+def beats(v):
+    P(action='play', name='Intensity', value=v); time.sleep(.5); l, t = [], time.time()
+    while time.time() - t < 3: l.append(parts()[W]['turn'])
+    m = sum(l) / len(l); return sum((a - m) * (b - m) < 0 for a, b in zip(l, l[1:])), len(l)
+slow, quick = beats(0), beats(.6)
+need(slow[0] > 0 and quick[0] > 1.8 * slow[0], 'the wings beat faster with the intensity (they passed the middle %d, then %d times)' % (slow[0], quick[0]))
+P(action='flutter', node=W, on=False); time.sleep(.4); a = parts()[W]['turn']; time.sleep(.3); need(parts()[W]['turn'] == a, 'Flutter off: they lie still')
+P(action='clear')
 P(action='symmetry', on=False)
 P(action='clear'); T('clear_canvas')
 sys.exit(1 if fails else 0)

@@ -226,6 +226,14 @@ final class AlcPuppetControl {
                 if (AlcControl.bool(a, "on", !(across ? n.flipX : n.flipY)) != (across ? n.flipX : n.flipY)) {
                     u.flipPart(n.uid, across);
                 }
+            } else if (act.equals("flutter")) {
+                AlcPuppet.Node n = part(a), j = p.joint(n);
+                if (j == null) {
+                    throw no(n.title() + " hangs on nothing: only parts on a Joint flutter.");
+                }
+                if (AlcControl.bool(a, "on", j.get("flutter") == 0) != j.get("flutter") > 0) {
+                    u.flutter(n.uid);
+                }
             } else if (act.equals("symmetry")) {
                 u.setSymmetry(AlcControl.bool(a, "on", true));
             } else if (act.equals("other_side")) {
@@ -351,6 +359,6 @@ final class AlcPuppetControl {
         }
         return Json.write(Json.obj("parts", parts, "layers_back_to_front", order, "symmetry", u.symmetry(), "nodes", p.nodes.size(), "wires", p.wires.size(), "movement", p.movement, "pen",
                 AlcPuppets.MODES[u.mode()], "paint_on", u.onlyName(), "hide_layers", u.isHidden(), "hold_still", u.holdsStill(),
-                "chosen", u.chosen() == null ? null : u.chosen().title()));
+                "intensity", Math.round(u.intensity() * 100) / 100.0, "chosen", u.chosen() == null ? null : u.chosen().title()));
     }
 }

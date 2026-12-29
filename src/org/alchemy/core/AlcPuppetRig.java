@@ -12,8 +12,11 @@ import java.awt.geom.AffineTransform;
 import java.awt.geom.Point2D;
 import java.awt.geom.Rectangle2D;
 import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Iterator;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -23,7 +26,19 @@ import java.util.Map;
 final class AlcPuppetRig {
 
     /** The music and the tempo waves, as Modulation names them */
-    static final String[] SIGNALS = AlcModulation.sources();
+    static final String[] SIGNALS = signals();
+    /** puppets only: AlcIntensity */
+    static final String INTENSITY = "Intensity";
+
+    private static String[] signals() {
+        List<String> l = new ArrayList<String>(Arrays.asList(AlcModulation.sources()));
+        l.add(0, "Intensity");
+        return l.toArray(new String[0]);
+    }
+
+    static String describe(String signal) {
+        return signal.equals(INTENSITY) ? "How intense the music is: how many hits, and how loud. It follows a build or a drop, not every beat" : AlcModulation.describe(signal);
+    }
 
     /** Where the signals come from */
     interface Source {
@@ -46,6 +61,12 @@ final class AlcPuppetRig {
         double spin, vx, vy;
         /** how far a hand has moved it: it springs back once let go */
         double handR, handX, handY;
+        /** its turn without the flutter */
+        double bend;
+        /** a joint's flutter: how far, where in its beat (0 to 1), and the frame it was moved on */
+        float flutter = NONE;
+        double beat;
+        long beatOn = -1;
         /** Fall and Delay */
         float held = NONE;
         final ArrayDeque<double[]> past = new ArrayDeque<double[]>();
@@ -57,6 +78,7 @@ final class AlcPuppetRig {
     private Source source;
     private double now;
     private float dt;
+    private long frame;
     /** the part a hand holds (0: none) */
     int grabbed;
 
@@ -80,6 +102,7 @@ final class AlcPuppetRig {
         source = src;
         this.now = now;
         this.dt = Math.max(0.001f, Math.min(0.05f, dt));
+        frame++;
         values.clear();
         for (AlcPuppet.Node n : p.nodes) {
             if (n.t.out.equals(AlcPuppet.SIGNAL)) {
@@ -160,7 +183,7 @@ final class AlcPuppetRig {
         if (p != null && p.into(n.id, key) != null) {
             v *= in(n, key);
         }
-        return key.equals("swing") || p == null ? v : rest + (v - rest) * p.movement / 100f;
+        return key.equals("swing") || key.equals("speed") || p == null ? v : rest + (v - rest) * p.movement / 100f;
     }
 
     /** easing over about two frames, so a kick isn't a jerk */
@@ -189,6 +212,7 @@ final class AlcPuppetRig {
             s.handX *= k;
             s.handY *= k;
         }
+        double flap = parent == null || grabbed == n.id ? 0 : flutter(n, j, parent);
         double turn = Math.toRadians(s.turn), size = Math.max(0.05, 1 + s.grow / 100), x, y, target, swing = 0;
         Rectangle2D box = n.box();
         State up = parent == null ? null : state(parent.id);
@@ -196,6 +220,7 @@ final class AlcPuppetRig {
         s.fx = n.flipX ? -ux : ux;
         s.fy = n.flipY ? -uy : uy;
         turn *= s.fx * s.fy;   // in a mirror it turns the other way
+        flap *= s.fx * s.fy;
         if (parent != null) {
             State q = up;
             s.follow = ease(s.follow, live(j, "follow") / 100);
@@ -216,7 +241,7 @@ final class AlcPuppetRig {
             target = turn + s.handR;
         }
         if (Double.isNaN(s.r) || swing < 0.02 || grabbed == n.id) {
-            s.r = target;
+            s.bend = target;
             s.spin = 0;
             s.vx = s.vy = 0;
         } else {
@@ -227,14 +252,15 @@ final class AlcPuppetRig {
             s.vy = vy;
             // its middle lags behind as its pivot is pulled along
             double mx = s.fx * (box.getCenterX() - n.px), my = s.fy * (box.getCenterY() - n.py), l = Math.max(60, Math.hypot(mx, my));
-            double c = Math.cos(s.r), d = Math.sin(s.r), dx = (mx * c - my * d) / l, dy = (mx * d + my * c) / l;
+            double c = Math.cos(s.bend), d = Math.sin(s.bend), dx = (mx * c - my * d) / l, dy = (mx * d + my * c) / l;
             double push = -(dx * ay - dy * ax) / l * swing * 0.6;
             int steps = 3;
             for (int i = 0; i < steps; i++) {
-                s.spin = Math.max(-26, Math.min(26, s.spin + (k * (target - s.r) - damp * s.spin + push) * dt / steps));
-                s.r = Math.max(target - 2.4, Math.min(target + 2.4, s.r + s.spin * dt / steps));
+                s.spin = Math.max(-26, Math.min(26, s.spin + (k * (target - s.bend) - damp * s.spin + push) * dt / steps));
+                s.bend = Math.max(target - 2.4, Math.min(target + 2.4, s.bend + s.spin * dt / steps));
             }
         }
+        s.r = s.bend + flap;   // on top of the swing: something loose can't follow a quick flutter
         s.x = x;
         s.y = y;
         s.scale = Math.min(20, size);
@@ -249,6 +275,30 @@ final class AlcPuppetRig {
                 break;
             }
         }
+    }
+
+    /**
+     * How far this part is out by its joint's flutter now. The joint goes on from where it is in its beat, however its
+     * speed changes, and all its parts share that beat; those on the left and on the right turn against each other.
+     */
+    private double flutter(AlcPuppet.Node n, AlcPuppet.Node j, AlcPuppet.Node parent) {
+        State q = state(j.id);
+        if (q.beatOn != frame) {
+            q.beatOn = frame;
+            q.flutter = ease(q.flutter, live(j, "flutter"));
+            if (q.flutter > 0.05f) {
+                q.beat += Math.max(0, Math.min(900, live(j, "speed"))) / 60 * dt;
+                q.beat -= Math.floor(q.beat);
+            } else {
+                q.beat = 0;
+            }
+        }
+        if (q.flutter <= 0.05f) {
+            return 0;
+        }
+        double mx = n.box().getCenterX() - n.px, my = n.box().getCenterY() - n.py;
+        double side = Math.abs(mx) > 0.15 * Math.abs(my) ? mx : n.px - parent.box().getCenterX();
+        return Math.toRadians(q.flutter) * Math.sin(2 * Math.PI * q.beat) * (side > 0 ? -1 : 1);
     }
 
     private static float lerp(float a, float b, float t) {

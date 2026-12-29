@@ -688,6 +688,12 @@ final class AlcPuppetNodes extends JComponent {
                     u.setMode(AlcPuppets.PIVOT);
                 }
             }));
+            m.add(item(AlcPuppets.FLUTTER, "It beats like a wing, with whatever is on the same joint, and faster as the music gets more intense. Again: off", new Runnable() {
+
+                public void run() {
+                    u.flutter(n.uid);
+                }
+            }));
             m.add(otherSide(n));
             m.addSeparator();
             String[] tips = {"In front of every other layer", null, null, "Behind every other layer", "Only the strokes on this part go. Undo brings them back",
@@ -748,7 +754,7 @@ final class AlcPuppetNodes extends JComponent {
         } else if (h.what.equals("op")) {
             return "Click for another sum";
         }
-        return h.n.t.tip;
+        return h.n.t.id.equals("signal") ? AlcPuppetRig.describe(h.n.name) : h.n.t.tip;
     }
 
     // ---------------------------------------------------------------- drawing

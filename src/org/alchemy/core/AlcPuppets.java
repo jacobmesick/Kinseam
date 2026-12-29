@@ -371,9 +371,10 @@ final class AlcPuppets {
 
         public float signal(String name) {
             Float v = played.get(name);
-            return v != null ? v.floatValue() : AlcModulation.get().signal(name, AlcAudio.get(), AlcTime.ms());
+            return v != null ? v.floatValue() : name.equals(AlcPuppetRig.INTENSITY) ? intensity.now() : AlcModulation.get().signal(name, AlcAudio.get(), AlcTime.ms());
         }
     };
+    private final AlcIntensity intensity = new AlcIntensity();
     private long frameNo;
 
     /** Once a frame, after the brushes took their step and before the canvas draws */
@@ -384,6 +385,8 @@ final class AlcPuppets {
         }
         float dt = last == 0 ? 0.016f : Math.max(0.001f, Math.min(0.1f, (now - last) / 1000f));
         last = now;
+        AlcAudio au = AlcAudio.get();
+        intensity.step(dt, au.getLevel(), au.getKickCount(), au.getSnareCount(), au.getHatCount());
         boolean still = holdStill && Alchemy.canvas != null && Alchemy.canvas.isPenDownNow() && open && !openLayer || gesture != null && (mode == DRAW || mode == PIVOT) && !layerView();
         if (!still) {
             AlcAudio.get().use();
@@ -677,6 +680,33 @@ final class AlcPuppets {
                 }
             });
         }
+    }
+
+    float intensity() {
+        return intensity.now();
+    }
+
+    /** The parts on this one's joint beat like wings, faster as the music gets more intense; or no longer */
+    void flutter(String layer) {
+        if (none(layer)) {
+            return;
+        }
+        final AlcPuppet.Node n = p.part(layer), j = n == null ? null : p.joint(n);
+        if (j == null) {
+            AlcNote.say("Choose a part that hangs on another, such as a wing");
+            return;
+        }
+        final boolean on = j.get("flutter") == 0;
+        edit(on ? "Flutter" : "No flutter", null, new Runnable() {
+
+            public void run() {
+                if (on) {
+                    p.flutter(j, 20);
+                } else {
+                    j.set("flutter", 0);
+                }
+            }
+        });
     }
 
     void flipPart(String layer, final boolean across) {
@@ -1255,6 +1285,15 @@ final class AlcPuppets {
                             flip(uid, false);
                         }
                     });
+                    AlcPuppet.Node j = p.joint(n);
+                    if (j != null) {
+                        toggle(want, n.title() + ": " + FLUTTER, j.get("flutter") > 0, new Runnable() {
+
+                            public void run() {
+                                flutter(uid);
+                            }
+                        });
+                    }
                     for (int i = 0; i < 2; i++) {
                         final boolean across = i == 0;
                         toggle(want, n.title() + ": " + (across ? FLIP_X : FLIP_Y), across ? n.flipX : n.flipY, new Runnable() {
@@ -1327,6 +1366,12 @@ final class AlcPuppets {
                     }
                 });
             }
+            button(want, FLUTTER, new Runnable() {
+
+                public void run() {
+                    flutter(layer());
+                }
+            });
             button(want, "Clear: Background", new Runnable() {
 
                 public void run() {
@@ -1498,7 +1543,7 @@ final class AlcPuppets {
         return had;
     }
 
-    static final String FLIP_X = "Flip across", FLIP_Y = "Flip up and down";
+    static final String FLIP_X = "Flip across", FLIP_Y = "Flip up and down", FLUTTER = "Flutter with the music";
 
     void layer(int what, String layer) {
         if (what < 4) {

@@ -253,4 +253,10 @@ Branch `claude/puppets`, on top of .56. Not merged, released or installed.
      part the reverse is on. So brushes run once. When one side is cleared the other stays. Files store a pair as two strokes.
    - *Suite on Linux:* passes, but for the three above and `drawrate`, which fails the same way alone in a clean folder without these changes.
    - *Tests:* `PuppetCheck`, `puppet.sh`, and all 47 brushes painted with symmetry on the processor and on the new engine.
-10. **Not tested:** tablet, real Resolume, real music, a real MIDI controller, Windows, frame rates on a real graphics card.
+10. **Third round (December 29): wings that beat faster as the music gets more intense.** `AlcIntensity` (hits a second and loudness,
+    smoothed over a second) is a signal for puppets only. A joint has Flutter and Flutter speed; `AlcPuppetRig.flutter` moves the
+    joint on in its beat by speed times time, so a new speed goes on from where the wing is, and it is added after the swing, which
+    is too loose to follow it. `FlutterCheck` plays a made-up track (full, breakdown, build, drop) through the audio engine: about 340 beats
+    a minute in the full part, 100 in the breakdown, 250 in the build. The puppet's first line has a second number, so
+    puppets laid out before joints had more rows are moved apart when opened.
+11. **Not tested:** tablet, real Resolume, real music, a real MIDI controller. Jacob ran the first two rounds on Windows (RTX 5090, 60 FPS with the first).

@@ -296,6 +296,7 @@ final class AlcPuppetMaker {
         m.to(bass, ll, "turn", -22);
         m.to(bass, lr, "turn", 22);
         m.to(kick, jl, "reach", 46);
+        m.p.flutter(ju, 12);
         m.to(snare, al, "turn", -24);
         m.to(snare, ar, "turn", 24);
         return m.p;
@@ -401,6 +402,11 @@ final class AlcPuppetMaker {
                 n.set("swing", 15 + rnd.nextInt(70));
                 n.set("follow", rnd.nextFloat() < 0.2f ? -rnd.nextInt(100) : 100);
                 n.set("reach", 0);
+                n.set("flutter", 0);
+                n.set("speed", n.t.setting("speed").def);
+                if (rnd.nextFloat() < 0.35f) {
+                    p.flutter(n, 8 + rnd.nextInt(18));
+                }
                 if (rnd.nextFloat() < 0.6f) {
                     drive(p, made, rnd, hits.get(rnd.nextInt(3)), "", n, "reach", 20 + rnd.nextInt(70));
                 }
