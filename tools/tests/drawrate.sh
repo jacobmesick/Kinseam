@@ -26,9 +26,10 @@ def need(ok, what):
 run = os.environ['KINSEAM_DIR']
 kmcp.text('select_brush', name='Folded Nib')
 kmcp.text('clear_canvas'); time.sleep(5)
-cmds = ['move 420 420', 'down']
+# (clear of the panels, open or not)
+cmds = ['move 640 420', 'down']
 for k in range(5):
-    cmds += ['drag 900 %d' % (440 + 12 * k), 'drag 900 %d' % (560 + 12 * k), 'drag 420 %d' % (560 + 12 * k), 'drag 420 %d' % (440 + 12 * k)]
+    cmds += ['drag 1120 %d' % (440 + 12 * k), 'drag 1120 %d' % (560 + 12 * k), 'drag 640 %d' % (560 + 12 * k), 'drag 640 %d' % (440 + 12 * k)]
 pen = subprocess.Popen([os.environ['JAVA'], 'tools/tests/robot/Pen.java'] + cmds + ['wait 100', 'up'])
 seen = []
 while pen.poll() is None:

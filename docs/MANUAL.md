@@ -1732,7 +1732,7 @@ on stage:
 ### Keeping it smooth
 
 - **Freeze** (**Enter**) often: frozen strokes are cached and cost almost nothing.
-- **Performance** (toolbar) shows where the time goes and sets the stroke limit, the render scale
+- **Performance** (toolbar) shows where the time goes and sets the stroke limit (*Keep only the newest strokes*, 35 to 1,000), the render scale
   and the mode (*Laptop*, *Standard* or *Beast*). On Windows with a graphics card, choose
   *Draw with: Graphics card*.
 - **The new engine** (*Draw with: Graphics card, new engine*; off until you choose it) lets many more

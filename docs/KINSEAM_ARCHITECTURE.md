@@ -217,7 +217,7 @@ flowchart TB
 - `AlcAutoDraw`: replays your last stroke every N kicks through the **current brush** by
   dispatching synthetic `MouseEvent`s to the canvas, varied each time.
 - `AlcLive`: Freeze bakes live strokes into permanent shapes (Enter, toolbar or MIDI).
-- `AlcLayerLimit`: keeps only the newest N strokes (35–350); live brushes notice when
+- `AlcLayerLimit`: keeps only the newest N strokes (35–1000); live brushes notice when
   their stroke is removed.
 - `AlcCanvasStore`: `.kcanvas` save/load, auto-saved to `canvas-last.kcanvas`.
   `AlcKeep` saves a brush's animation state by reflection over its fields.
