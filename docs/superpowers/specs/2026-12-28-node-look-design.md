@@ -46,6 +46,18 @@ selected node; the bottom of it describes the setting under the pointer.
 - **What this brush does**, in plain words in the kinds' colours, from the wires. Long brushes: each layer one line. A node it has no words for goes in by its name.
 - **Spotlight.** Selecting one node fades what neither feeds it nor is fed by it. A switch under More turns it off.
 
+## The Puppets window too
+
+Asked for by the artist on December 29. The Brush Lab and Show > Puppets stay two systems with one look: learn one and the other reads the same.
+Agreed order: .57 ships the puppets as they are, .58 has the new look in both, and the manual (pictures and PDF) waits until both are done.
+
+- **One place for the look.** `AlcPuppetNodes` draws its own nodes today. Colours, title shades, wire widths and sockets come from `AlcNodeSkin` for both.
+- **Main road:** what a part hangs on (body, joint, wings) is thick; signals are thin. A colour each for signals, joints and parts, full when selected.
+- **Wired settings in words** ("17 x Bass"), small empty sockets, the main in and out on the title line.
+- **Right side** (step 2): the selected node and the box describing the setting under the pointer. The list of layers stays. Nothing or several selected: the whole puppet.
+- **From Puppets to the Brush Lab:** a signal's wire gets brighter with the music in it. Only if it costs no more to draw.
+- Must not change: puppet files, saved places, MIDI on every control, how a puppet moves.
+
 ## Words
 
 What a node does, something to try and what each setting does come from one place for the program and the guide: the extra words now in
