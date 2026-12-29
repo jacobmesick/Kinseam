@@ -1369,3 +1369,48 @@ Pulse is unchanged. Tests: `RippleCheck`, `tools/tests/ripple.sh`.
   (`uPass`: PICTURE, MASK, TRAVEL). How far along a line each point is goes in its fourth number. Shaded ink in the cached
   base is put in the frame first, for its shading only. The pulse stays inside the stroke; from outlines it still spills a
   little past sharp corners and into the gaps of stamps. `AlcStrokeRoom.cover` never hides a shaded stroke.
+
+## Art, music, performer: the plan agreed on 2026-12-29
+
+Nothing here is built yet. Jacob wants to be on the newest version and to measure first.
+
+**The founding rule.** The art is saved, the music is always live, and the VJ is free to play with all of it unless
+the artist asks otherwise. For any new drawing technique: save the recipe and the seed, never the result of the
+music. It isn't finished until a drawing that uses it can be saved as SVG, opened again and played to a different
+song, looking like the same piece but moving to the new music. A question to ask of any feature: does it leave room
+for the moment, or freeze it?
+
+**Order of work**
+1. **Measure** a show-like set with the new engine on: which brushes, how many strokes, what fills the Swing thread.
+2. **Songs and Clips** store the Brush Lab recipe, seed and tilt, as the living SVG does (`AlcLivingDrawing.Stroke`).
+3. **Grain as a plain mask on the new engine.** `AlcGrain.grey` already makes the 256 x 256 greyscale; `paint` then
+   bakes it into a coloured tile per colour and opacity. Give the card the greyscale once and multiply by the
+   stroke's colour and opacity in the shader. No more rounding of colour (steps of 8), opacity (17 levels) or strength
+   (21). Textured layers can then be ink (`BrushLab.inks` turns them away now). Old files need no change: the SVG
+   already carries the greyscale. Compare pictures before and after.
+4. **Noise edges for Rough** (Jacob's idea). Draw a clean mark a little larger, and let a greyscale noise texture and the
+   distance to the edge decide what is cut away. One shared noise picture; each mark's seed sets where, at what angle,
+   how large and how deep it reads, so no two marks are alike. The seed stays with the mark, or the edge flickers.
+   Edges: *Still*, *Crawl*, *On the beat* (a new edge on each hit, as `AlcLab.HITS` does). A second style beside today's
+   Rough, so saved brushes keep their look. The SVG stores the noise picture once, the edge type, depth and size.
+   The still picture in SVG and PDF needs real outlines: fall back to today's Rough there.
+5. **The performer.** Every setting of an opened drawing within reach of MIDI. Knobs push away from the artist's look
+   and one button brings it back. A VJ's version is saved as a separate take that credits both and never changes the
+   original. Check first whether knobs reach opened strokes at all: they run on private copies of the brushes.
+   Decide its controls before building 4, so the edge can be one of them.
+   - *Open* (the default): anything can be changed. A file without the setting counts as Open.
+   - *Suggested*: the same freedom, with the artist's favourite controls and ranges shown first.
+   - *Limited*: only what the artist allows, for all of it or some strokes. It is a request, not protection: the
+     drawing sits in an ordinary SVG. Word it "the artist asks that...". Build Open first.
+
+**Later, if measuring points there**
+- Brushes, reactions and frame timing on a show thread of their own, apart from the panels, behind a switch that is off
+  at first. `AlcFrameClock` runs it all on the Swing thread now. A large change; size it from the measurements.
+- Hand the finished frame from the card straight to Spout, without the copy through Java. The copy back already
+  overlaps the next frame, so measure what is left to gain.
+- Simple motion (pulse, sway, spin, colour) in the shader, from a few numbers a frame.
+- Gradients as a 256 x 1 strip the card reads; stamps as distance maps, which also suit the noise edges.
+- Glow, fog and blur at half size; slow or old strokes stepped every second frame.
+
+**Considered and left:** rewriting Kinseam in Rive (scripts can't reach audio input or files, and its docs show no MIDI) or in
+another language. The limit is how the work is spread over threads more than Java.
