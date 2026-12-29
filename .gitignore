@@ -2,3 +2,4 @@ build/
 dist/
 *.class
 dist/Kinseam-Setup-*.exe
+__pycache__/
