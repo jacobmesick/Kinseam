@@ -1,0 +1,229 @@
+// Kinseam wallpaper viewer (a test). Plays one drawing from data.js: outlines at rest, and how each bends with
+// bass, mids, highs and kicks. It holds no brushes and can't edit anything. GPL v3, like Kinseam.
+'use strict';
+(async function () {
+  const K = window.KINSEAM, cv = document.getElementById('c'), g = cv.getContext('2d', { alpha: false });
+  const BLEND = ['source-over', 'lighter', 'screen', 'multiply', 'lighten', 'darken', 'difference'];
+  const set = { sensitivity: 1, movement: 1, brightness: 1, zoom: 1, fps: 60 };
+
+  // ---------------------------------------------------------------- the drawing
+  const raw = Uint8Array.from(atob(K.z), (c) => c.charCodeAt(0)); K.z = null;
+  const flat = new Int16Array(await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
+  const undo = (at, frames, m) => { for (let i = at + m, e = at + frames * m; i < e; i++) flat[i] += flat[i - m]; };
+  for (const s of K.shapes) {
+    const m = s.n * 2;
+    undo(s.p, K.base, m);
+    s.d.forEach((d) => { if (d) undo(d - 1, K.keys, m); });
+    s.xy = new Float32Array(m);
+    s.loose = s.t && s.n < 60;   // a dot on the move: it swells about its own middle
+  }
+
+  // ---------------------------------------------------------------- the music
+  // low, mid, high: 0..1 against how loud this music gets, as Kinseam's auto gain does
+  const mu = { b: 0, m: 0, h: 0, k: 0, level: 0 }, peak = [0.02, 0.02, 0.02];
+  let heard = null, heardAt = -1e9, avg = 0, lastKick = 0, analyser = null, spec = null;
+  const mean = (a, lo, hi) => { let s = 0; for (let i = lo; i < hi; i++) s += a[i]; return s / (hi - lo); };
+
+  function take(b, m, h, now, dt) {
+    const v = [b, m, h].map((x, i) => {
+      x = Math.min(4, Math.max(0, x || 0));
+      peak[i] = Math.max(x, peak[i] * Math.pow(0.97, dt), 0.02);   // forgets a loud song in about half a minute
+      return Math.min(1, x / peak[i]) * Math.min(1, x / 0.01);
+    });
+    const ease = (was, to) => was + (to - was) * (1 - Math.exp(-dt / (to > was ? 0.035 : 0.16)));
+    if (v[0] > 0.35 && v[0] > avg * 1.3 && now - lastKick > 190) { lastKick = now; mu.k = Math.min(1, 0.55 + v[0] * 0.45); }
+    avg += (v[0] - avg) * (1 - Math.exp(-dt / 0.35));
+    mu.b = ease(mu.b, v[0]); mu.m = ease(mu.m, v[1]); mu.h = ease(mu.h, v[2]);
+    mu.k *= Math.exp(-dt / 0.15);
+    mu.level = ease(mu.level, Math.max(v[0], v[1] * 0.9, v[2] * 0.7));
+  }
+
+  // Wallpaper Engine: 64 left, 64 right, bass first
+  function fromEngine(a) { heard = a; heardAt = performance.now(); }
+  const inEngine = typeof window.wallpaperRegisterAudioListener === 'function';
+  if (inEngine) window.wallpaperRegisterAudioListener(fromEngine);
+  window.livelyAudioListener = (a) => { fromEngine(a); bar.style.display = 'none'; };   // Lively Wallpaper
+
+  function listen(now, dt) {
+    if (analyser) {
+      analyser.getFloatFrequencyData(spec);
+      for (let i = 0; i < spec.length; i++) spec[i] = Math.pow(10, spec[i] / 20) * 4;   // from decibels to plain loudness
+      const hz = analyser.context.sampleRate / analyser.fftSize, at = (f) => Math.max(1, Math.round(f / hz));
+      take(mean(spec, at(35), at(140)), mean(spec, at(300), at(2200)), mean(spec, at(4500), at(14000)) * 2, now, dt);
+    } else if (heard && now - heardAt < 1000) {
+      const half = heard.length >> 1, two = (lo, hi) => (mean(heard, lo, hi) + mean(heard, half + lo, half + hi)) / 2;
+      take(two(0, 6), two(8, 30), two(36, 62), now, dt);
+    } else {
+      take(0, 0, 0, now, dt);
+    }
+  }
+
+  // ---------------------------------------------------------------- one frame
+  let W = 0, H = 0, calm = 0, travel = 0;
+  function size() {
+    const r = Math.min(2, window.devicePixelRatio || 1);
+    W = cv.width = Math.round(innerWidth * r); H = cv.height = Math.round(innerHeight * r);
+  }
+  addEventListener('resize', size); size();
+  const there = (p) => (1 - Math.cos(p * Math.PI / K.secs)) / 2;   // to the end and gently back, so it never jumps
+  const css = (r, gr, b, a) => 'rgba(' + (r | 0) + ',' + (gr | 0) + ',' + (b | 0) + ',' + Math.max(0, Math.min(1, a)).toFixed(3) + ')';
+
+  // a puppet's parts turn about their joints: each sound's own dance, faded into the next as the music changes,
+  // and how far it opens on top, at once with the beat
+  const slow = [0, 0, 0, 0]; let dance = 0, hits = 0;
+  function pose(z, ox, oy, amt) {
+    const rest = Math.max(0, 1 - slow[0] - slow[1] - slow[2] - slow[3]), out = {};
+    for (const u in K.parts) {
+      const P = K.parts[u], w = [rest, ...slow], v = P.k[0][0].slice();
+      P.k.forEach(([mid, run], k) => {
+        const n = run.length, x = (dance * 30) % n, i = x | 0, f = x - i, a = run[i], b = run[(i + 1) % n];
+        for (let j = 0; j < 3; j++) v[j] += w[k] * (a[j] + (b[j] - a[j]) * f) * (j ? 1 : 0.4 + 0.6 * set.movement) + (k ? amt[k - 1] * (mid[j] - P.k[0][0][j]) : 0);
+      });
+      const t = v[0] * Math.PI / 180, c = Math.cos(t) * P.s, s = Math.sin(t) * P.s, g2 = P.f ? -1 : 1;
+      out[u] = [z * c, z * s, -z * s * g2, z * c * g2, ox + z * (v[1] - c * P.c[0] + s * g2 * P.c[1]), oy + z * (v[2] - s * P.c[0] - c * g2 * P.c[1])];
+    }
+    return out;
+  }
+
+  function draw() {
+    const z = Math.max(W / K.w, H / K.h) * set.zoom * (K.zoom || 1), q = 1 / K.q;   // fills the screen, whatever its shape
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.globalCompositeOperation = 'source-over';
+    g.fillStyle = K.bg; g.fillRect(0, 0, W, H);
+    g.setTransform(z, 0, 0, z, (W - K.w * z) / 2, (H - K.h * z) / 2);
+    g.lineJoin = g.lineCap = 'round';
+    // each sound was recorded alone; together they share the room instead of adding up
+    const sum = mu.b + mu.m + mu.h, share = sum > 0 ? Math.min(1, 1.25 * Math.max(mu.b, mu.m, mu.h) / sum) : 0;
+    const amt = [mu.b * share, mu.m * share, mu.h * share, mu.k * 0.7].map((v) => v * set.movement);
+    const ox = (W - K.w * z) / 2, oy = (H - K.h * z) / 2, at0 = [z, 0, 0, z, ox, oy], poses = pose(z, ox, oy, amt);
+    let on = null;
+    for (const s of K.shapes) {
+      const to = (s.r && poses[s.r]) || at0;
+      if (to !== on) { g.setTransform(...to); on = to; }
+      const p = there(s.t ? travel : calm), m = s.n * 2, xy = s.xy;
+      const at = p * (K.base - 1), f0 = Math.min(K.base - 2, at | 0), t = s.j && s.j.includes(f0) ? Math.round(at - f0) : at - f0, a = s.p + f0 * m, b = a + m;
+      for (let i = 0; i < m; i++) xy[i] = (flat[a + i] * (1 - t) + flat[b + i] * t) * q;
+      const x0 = s.x[Math.min(f0, s.x.length - 1)], x1 = s.x[Math.min(f0 + 1, s.x.length - 1)];
+      let r = x0[0] + (x1[0] - x0[0]) * t, gr = x0[1] + (x1[1] - x0[1]) * t, bl = x0[2] + (x1[2] - x0[2]) * t,
+        al = x0[3] + (x1[3] - x0[3]) * t, lw = x0[4] + (x1[4] - x0[4]) * t;
+      const baseA = al;
+      for (let k = 0; k < 4; k++) {
+        const w = amt[k];
+        if (w < 0.004) continue;
+        if (s.d[k]) {
+          const kt = p * (K.keys - 1), k0 = Math.min(K.keys - 2, kt | 0), u = kt - k0, d = s.d[k] - 1 + k0 * m, e = d + m, wq = w * q;
+          for (let i = 0; i < m; i++) xy[i] += (flat[d + i] * (1 - u) + flat[e + i] * u) * wq;
+        }
+        const c = s.c[k];
+        if (c) { r += c[0] * w; gr += c[1] * w; bl += c[2] * w; al += c[3] * w; lw += c[4] * w; }
+      }
+      if (al < 1) continue;
+      if (s.loose && mu.k > 0.02) {
+        let cx = 0, cy = 0;
+        for (let i = 0; i < m; i += 2) { cx += xy[i]; cy += xy[i + 1]; }
+        cx /= s.n; cy /= s.n;
+        const grow = 1 + 0.5 * mu.k * set.movement;
+        for (let i = 0; i < m; i += 2) { xy[i] = cx + (xy[i] - cx) * grow; xy[i + 1] = cy + (xy[i + 1] - cy) * grow; }
+      }
+      g.beginPath();
+      for (let i = 0, j = 0; i < s.o.length; i++) {
+        switch (s.o.charCodeAt(i)) {
+          case 77: g.moveTo(xy[j], xy[j + 1]); j += 2; break;
+          case 76: g.lineTo(xy[j], xy[j + 1]); j += 2; break;
+          case 81: g.quadraticCurveTo(xy[j], xy[j + 1], xy[j + 2], xy[j + 3]); j += 4; break;
+          case 67: g.bezierCurveTo(xy[j], xy[j + 1], xy[j + 2], xy[j + 3], xy[j + 4], xy[j + 5]); j += 6; break;
+          default: g.closePath();
+        }
+      }
+      let paint;
+      if (s.g) {
+        const G = s.g, gain = baseA > 0 ? al / baseA : 1;
+        paint = g.createLinearGradient(G[0], G[1], G[2], G[3]);
+        paint.addColorStop(0, css(G[4], G[5], G[6], G[7] / 255 * gain));
+        paint.addColorStop(1, css(G[8], G[9], G[10], G[11] / 255 * gain));
+      } else paint = css(r, gr, bl, al / 255);
+      g.globalCompositeOperation = BLEND[s.b] || 'source-over';
+      if (s.f & 1) { g.fillStyle = paint; g.fill(s.e ? 'evenodd' : 'nonzero'); }
+      else { g.strokeStyle = paint; g.lineWidth = Math.max(0.2, lw); g.stroke(); }
+    }
+    if (set.brightness < 1) {
+      g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-over';
+      g.fillStyle = 'rgba(0,0,0,' + (1 - set.brightness) + ')'; g.fillRect(0, 0, W, H);
+    }
+  }
+
+  let last = performance.now(), due = 0;
+  function step(now, dt) {
+    listen(now, dt);
+    const s = set.sensitivity;
+    if (s !== 1) for (const k of ['b', 'm', 'h']) mu[k] = Math.min(1.5, mu[k] * Math.pow(s, Math.min(1, dt / 0.16)));
+    const sum = mu.b + mu.m + mu.h, room = Math.min(1, mu.level) / Math.max(sum, 0.001), e = 1 - Math.exp(-dt / 0.7);
+    if (mu.k > hits) slow[3] += 0.22 * (1 - slow[3]);        // every kick keeps the fast dance going
+    hits = mu.k; slow[3] *= Math.exp(-dt / 1.1);
+    [mu.b, mu.m, mu.h].forEach((v, i) => { slow[i] += (v * room * (1 - slow[3]) - slow[i]) * e; });
+    dance += dt;
+    calm += dt * (0.55 + 0.6 * mu.level);        // a slow breath in silence
+    travel += dt * (0.08 + 1.3 * mu.level);      // dots and petals walk on with the music
+    draw();
+  }
+  function loop(now) {
+    requestAnimationFrame(loop);
+    if (set.fps && now < due - 1) return;
+    due = Math.max(now, due + 1000 / (set.fps || 60));
+    const dt = Math.min(0.1, (now - last) / 1000); last = now;
+    step(now, dt);
+  }
+
+  // ---------------------------------------------------------------- Wallpaper Engine's settings
+  window.wallpaperPropertyListener = {
+    applyUserProperties(p) {
+      for (const k of ['sensitivity', 'movement', 'brightness', 'zoom']) if (p[k]) set[k] = Number(p[k].value);
+    },
+    applyGeneralProperties(p) { if (p.fps) set.fps = p.fps; },
+  };
+
+  // ---------------------------------------------------------------- in an ordinary browser: something to dance to
+  const bar = document.getElementById('try'), $ = (id) => document.getElementById(id);
+  let ac = null, node = null;
+  function hear() {
+    ac = ac || new AudioContext(); ac.resume();
+    if (!analyser) { analyser = ac.createAnalyser(); analyser.fftSize = 2048; analyser.smoothingTimeConstant = 0; spec = new Float32Array(1024); analyser.connect(ac.destination); }
+    if (node) { try { node.stop ? node.stop() : node.pause(); } catch (e) { /* already stopped */ } node = null; }
+  }
+  // a made-up 122 BPM loop: kick, hat, clap and a bass line
+  function loopBuffer() {
+    const sr = ac.sampleRate, beat = 60 / 122, n = Math.round(sr * beat * 16), b = ac.createBuffer(1, n, sr), d = b.getChannelData(0);
+    const notes = [43, 43, 46, 41], chord = [[55, 62, 67], [55, 62, 70], [58, 65, 70], [53, 60, 69]];
+    for (let i = 0; i < n; i++) {
+      const t = i / sr, k = t % beat, bar4 = Math.floor(t / (beat * 4)) % 4, brk = t > beat * 14;
+      let v = brk ? 0 : 0.85 * Math.exp(-k * 11) * Math.sin(2 * Math.PI * (50 * k + 2.4 * (1 - Math.exp(-k * 35))));
+      const h = (t + beat / 2) % beat; v += 0.22 * Math.exp(-h * 45) * (Math.random() * 2 - 1);
+      const c = (t + beat) % (beat * 2); v += 0.25 * Math.exp(-c * 22) * (Math.random() * 2 - 1);
+      const s16 = t % (beat / 2), f = 440 * Math.pow(2, (notes[bar4] - 69) / 12);
+      v += 0.28 * Math.exp(-s16 * 5) * Math.sin(2 * Math.PI * f * t) * Math.min(1, k * 9);
+      for (const m of chord[bar4]) v += 0.05 * Math.sin(2 * Math.PI * 440 * Math.pow(2, (m + 5 - 69) / 12) * t) * (0.6 + 0.4 * Math.sin(t * 1.7 + m));
+      d[i] = Math.tanh(v);
+    }
+    return b;
+  }
+  if (!inEngine) {
+    bar.style.display = 'flex';
+    $('beat').onclick = () => {
+      if (node) { hear(); $('beat').textContent = 'Play a test beat'; return; }
+      hear(); node = ac.createBufferSource(); node.buffer = loopBuffer(); node.loop = true; node.connect(analyser); node.start();
+      $('beat').textContent = 'Stop';
+    };
+    $('song').onclick = () => $('file').click();
+    $('file').onchange = (e) => {
+      if (!e.target.files[0]) return;
+      hear();
+      const el = new Audio(URL.createObjectURL(e.target.files[0])); el.loop = true;
+      ac.createMediaElementSource(el).connect(analyser); el.play(); node = el; $('beat').textContent = 'Stop';
+    };
+    let quiet = 0;
+    const show = () => { bar.style.opacity = 1; clearTimeout(quiet); quiet = setTimeout(() => { if (node) bar.style.opacity = 0; }, 3000); };
+    addEventListener('pointermove', show); show();
+  }
+  window.kinseamTest = { mu, step, set, draw };   // for the checks
+  requestAnimationFrame(loop);
+})();
