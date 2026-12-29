@@ -178,6 +178,14 @@ final class AlcNodeCanvas extends JComponent {
     /** the selection moved; something was said */
     Runnable onSelect, onSay, onGroups;
 
+    /** The pointer is on a setting's row, or on a foldaway section's header (s null) */
+    interface Pointed {
+
+        void at(String id, AlcNodes.Setting s, String section);
+    }
+
+    Pointed onPoint;
+
     AlcNodeCanvas(AlcGraphEdit e) {
         setLayout(null);
         setFocusable(true);
@@ -1180,6 +1188,8 @@ final class AlcNodeCanvas extends JComponent {
                 s = failed;
             } else if (w != null && w.broken != null) {
                 s = w.broken;
+            } else if (onPoint != null && r != null && (r.setting != null || r.section != null)) {
+                return null;   // the box at the side tells
             } else if (h.is("second")) {
                 s = r.second.tip;
             } else if (r != null && r.setting != null) {
@@ -1407,7 +1417,7 @@ final class AlcNodeCanvas extends JComponent {
         }
     }
 
-    private void more() {
+    void more() {
         if (!still.isRunning()) {
             edit.begin();
         }
@@ -1536,11 +1546,16 @@ final class AlcNodeCanvas extends JComponent {
         put(g().node(slideNode), s, (float) (s.min + (s.max - s.min) * f));
     }
 
+    /** a press of an arrow key: about a hundredth of the way */
+    static float nudge(AlcNodes.Setting s) {
+        return Math.max(step(s), Math.round((s.max - s.min) / 100 / step(s)) * step(s));
+    }
+
     private static float step(AlcNodes.Setting s) {
         return s.counts ? 1 : s.max - s.min <= 3 ? 0.01f : s.max - s.min < 100 ? 0.5f : 1;
     }
 
-    private void put(AlcGraph.Node n, AlcNodes.Setting s, float v) {
+    void put(AlcGraph.Node n, AlcNodes.Setting s, float v) {
         float k = step(s);
         v = v <= s.min ? s.min : s.clamp(Math.round(v / k) * k);
         if (v != value(n, s)) {
@@ -1779,6 +1794,9 @@ final class AlcNodeCanvas extends JComponent {
             }
             Hit h = under(e.getPoint());
             near(h.box);
+            if (onPoint != null && h.row != null && (h.row.setting != null || h.row.section != null)) {
+                onPoint.at(h.id(), h.is("second") ? h.row.second : h.row.setting, h.row.section);
+            }
             setCursor(Cursor.getPredefinedCursor(h.is("in", "out") ? Cursor.CROSSHAIR_CURSOR : h.is("slider", "choice", "swatch", "second", "file", "section", "up", "down") ? Cursor.HAND_CURSOR
                     : Cursor.DEFAULT_CURSOR));
         }
@@ -1793,7 +1811,7 @@ final class AlcNodeCanvas extends JComponent {
             if (drag == NONE && h.is("slider") && chosen.size() == h.box.ids().size() && h.box.holds(chosen) && !e.isControlDown()) {
                 AlcNodes.Setting s = h.row.setting;
                 more();
-                float by = Math.max(step(s), Math.round((s.max - s.min) / 100 / step(s)) * step(s));
+                float by = nudge(s);
                 put(h.row.of, s, value(h.row.of, s) - (float) e.getPreciseWheelRotation() * by);
             } else {
                 zoom(Math.exp(-e.getPreciseWheelRotation() * 0.14), e.getX(), e.getY());
@@ -1970,7 +1988,7 @@ final class AlcNodeCanvas extends JComponent {
     }
 
     /** bring a node into sight */
-    private void show(String id) {
+    void show(String id) {
         AlcNodeBox b = box(id);
         if (getWidth() < 40 || b == null) {
             return;
@@ -2112,7 +2130,7 @@ final class AlcNodeCanvas extends JComponent {
     }
 
     /** Pick a file for a node */
-    private void choose(String id) {
+    void choose(String id) {
         if (!AlcFileChooser.ready()) {
             return;
         }
@@ -2273,24 +2291,37 @@ final class AlcNodeCanvas extends JComponent {
     /** Type a number into a slider */
     private void type(final String id, final AlcNodes.Setting s) {
         settle();
-        final AlcGraph.Node n = g().node(id);
-        final boolean pin = AlcNodes.isPin(n.type) && "v".equals(s.key);
-        Point p = controlAt(id, s.key, 0);
-        openField(pin ? String.valueOf(Math.round(value(n, s) * 100)) : AlcRecipe.num(value(n, s)), p, 74, new Runnable() {
+        openField(typing(g().node(id), s), controlAt(id, s.key, 0), 74, new Runnable() {
 
             public void run() {
-                float v = AlcGraph.number(typed.replace("%", "").replace(',', '.'));
-                if (!Float.isNaN(v) && g().node(id) != null) {
-                    v = s.clamp(pin ? v / 100 : v);
-                    if (v != value(g().node(id), s)) {
-                        edit.set(id, s.key, AlcRecipe.num(s.counts ? Math.round(v) : v));
-                    }
-                } else if (typed.trim().length() > 0) {
-                    edit.say("Type a number from " + AlcRecipe.num(s.min) + " to " + AlcRecipe.num(s.max) + ".");
-                }
-                said();
+                typed(id, s, typed);
             }
         });
+    }
+
+    private static boolean percent(AlcGraph.Node n, AlcNodes.Setting s) {
+        return AlcNodes.isPin(n.type) && "v".equals(s.key);
+    }
+
+    /** a setting's number as it is typed: a pin's in percent */
+    String typing(AlcGraph.Node n, AlcNodes.Setting s) {
+        return percent(n, s) ? String.valueOf(Math.round(value(n, s) * 100)) : AlcRecipe.num(value(n, s));
+    }
+
+    /** ...and what was typed, put in if it is a number */
+    void typed(String id, AlcNodes.Setting s, String what) {
+        float v = AlcGraph.number(what.replace("%", "").replace(',', '.'));
+        AlcGraph.Node n = g().node(id);
+        if (!Float.isNaN(v) && n != null) {
+            boolean pin = percent(n, s);
+            v = s.clamp(pin ? v / 100 : v);
+            if (v != value(n, s)) {
+                edit.set(id, s.key, AlcRecipe.num(s.counts ? Math.round(v) : v));
+            }
+        } else if (what.trim().length() > 0) {
+            edit.say("Type a number from " + AlcRecipe.num(s.min) + " to " + AlcRecipe.num(s.max) + ".");
+        }
+        said();
     }
 
     void rename(final String id) {
@@ -2343,7 +2374,7 @@ final class AlcNodeCanvas extends JComponent {
         return m;
     }
 
-    private JPopupMenu choices(final AlcGraph.Node n, final AlcNodes.Setting s) {
+    JPopupMenu choices(final AlcGraph.Node n, final AlcNodes.Setting s) {
         JPopupMenu m = new JPopupMenu();
         for (final String o : s.choices) {
             m.add(tick(AlcNodeBox.cap(o), o.equals(g().choice(n, s.key)), new Runnable() {

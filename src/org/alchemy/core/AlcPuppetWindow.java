@@ -44,6 +44,8 @@ final class AlcPuppetWindow extends AlcPanelDialog {
     private final JComboBox paintOn = new JComboBox();
     private final JToggleButton hide = new JToggleButton("Hide layers"), still = new JToggleButton("Hold still"), symmetry = new JToggleButton("Symmetry");
     private final AlcPuppetLayers layers = new AlcPuppetLayers();
+    private final AlcNodeSide side = new AlcNodeSide();
+    private final AlcPuppetSide about = new AlcPuppetSide(nodes, side);
     private AlcSubSlider movement;
     private AlcPuppet shown;
     private boolean filling;
@@ -189,7 +191,38 @@ final class AlcPuppetWindow extends AlcPanelDialog {
         main.setBorder(BorderFactory.createEmptyBorder(8, 8, 8, 8));
         main.add(bar, BorderLayout.NORTH);
         main.add(nodes, BorderLayout.CENTER);
-        main.add(layers, BorderLayout.EAST);
+        nodes.onSelect = new Runnable() {
+
+            public void run() {
+                about.tell();
+            }
+        };
+        nodes.onFrame = new Runnable() {
+
+            public void run() {
+                side.live();
+            }
+        };
+        nodes.onPoint = new AlcPuppetNodes.Pointed() {
+
+            public void at(AlcPuppet.Node n, String key) {
+                about.point(n, key);
+            }
+        };
+        layers.setMinimumSize(new java.awt.Dimension(200, 190));
+        final javax.swing.JSplitPane east = new javax.swing.JSplitPane(javax.swing.JSplitPane.VERTICAL_SPLIT, true, side, layers);
+        east.setBorder(BorderFactory.createEmptyBorder());
+        east.setResizeWeight(1);
+        east.setDividerSize(6);
+        east.setPreferredSize(new java.awt.Dimension(320, 200));
+        main.add(east, BorderLayout.EAST);
+        addComponentListener(new java.awt.event.ComponentAdapter() {
+
+            @Override
+            public void componentHidden(java.awt.event.ComponentEvent e) {
+                side.letGo();
+            }
+        });
         main.setTransferHandler(new TransferHandler() {
 
             @Override
@@ -210,7 +243,8 @@ final class AlcPuppetWindow extends AlcPanelDialog {
             }
         });
         setContentPane(main);
-        setSize(1110, 640);
+        java.awt.Rectangle room = java.awt.GraphicsEnvironment.getLocalGraphicsEnvironment().getMaximumWindowBounds();
+        setSize(Math.min(1180, room.width), Math.min(780, room.height));
         setLocationRelativeTo(Alchemy.window);
         u.addListener(new Runnable() {
 
@@ -293,8 +327,11 @@ final class AlcPuppetWindow extends AlcPanelDialog {
             AlcPuppet p = u.puppet();
             if (shown == null || shown != p && !related(shown, p)) {
                 nodes.refit();
+                nodes.select(-1);
             }
             shown = p;
+            nodes.follow();
+            about.tell();
             nodes.repaint();
         } finally {
             filling = false;

@@ -802,6 +802,20 @@ public final class AlcBrushLabWindow extends JDialog {
         if (nodes) {
             if (nodeView == null) {
                 nodeView = new AlcNodeView();
+                nodeView.picture.of(new AlcNodePicture.Of() {
+
+                    public AlcRecipe brush() {
+                        return w;
+                    }
+
+                    public String variation() {
+                        return variation;
+                    }
+
+                    public void update() {
+                        updatePicture();
+                    }
+                });
                 int at = topBar.getComponentZOrder(convert);
                 topBar.add(nodeView.redo, at);
                 topBar.add(nodeView.undo, at);

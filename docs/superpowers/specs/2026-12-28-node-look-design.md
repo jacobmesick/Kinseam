@@ -59,6 +59,9 @@ Agreed order: .57 ships the puppets as they are, .58 has the new look in both, a
 - Built December 29: `AlcPuppetNodes` draws with `AlcNodeSkin` (parts as Points, joints as Path, signals as Signal), `PuppetLookCheck`.
 - Still to do with step 2: parts side by side look wired to each other, since the road from a joint passes behind the nearer ones. With unused
   settings folded away the nodes are short enough to stand in one column each step along the road; Tidy lays them out so.
+- Right side built December 29, one panel for both windows (`AlcNodeSide`; what it says: `AlcNodeBrushSide`, `AlcPuppetSide`). Checks: `NodeSideCheck`, `PuppetSideCheck`.
+  The words are in `src/org/alchemy/data/node-words.txt`, for the program and the guide. In the Brush Lab the test stroke shows the whole brush or what it is
+  "Up to this node". The brush-list picture is drawn again a moment after a change; one that takes over 80 ms waits for a click.
 - Must not change: puppet files, saved places, MIDI on every control, how a puppet moves.
 
 ## Words

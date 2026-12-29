@@ -35,10 +35,10 @@ import javax.swing.JCheckBoxMenuItem;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
-import javax.swing.JScrollPane;
 import javax.swing.JSlider;
 import javax.swing.JSplitPane;
 import javax.swing.JTextField;
+import javax.swing.JToggleButton;
 import javax.swing.KeyStroke;
 import javax.swing.SwingUtilities;
 import javax.swing.Timer;
@@ -58,7 +58,15 @@ final class AlcNodeView extends JPanel {
     final AlcNodeBrowser browser;
     final AlcNodeStroke stroke = new AlcNodeStroke();
     final JLabel status = new JLabel(HELP);
-    final JPanel properties = new JPanel();
+    /** the pins; over them the brush as its list has it: shown while the whole brush is */
+    final JPanel properties = new JPanel(), whole = new JPanel(new BorderLayout(0, 4));
+    final AlcNodeSide side = new AlcNodeSide();
+    final AlcNodeBrushSide about;
+    final AlcNodePicture picture = new AlcNodePicture();
+    /** the test stroke shows all of the brush, or what it is up to the selected node */
+    final JToggleButton all = new Tab("Whole brush", true), upTo = new Tab("Up to this node", false);
+    private final JLabel tryIt = new JLabel("Draw on it to try your own");
+    private String pointed;
     final JButton undo, redo, sample;
     /** in the window's top bar: Undo and Redo as buttons, this under More */
     final JCheckBoxMenuItem browse;
@@ -163,31 +171,68 @@ final class AlcNodeView extends JPanel {
             }
         });
 
+        about = new AlcNodeBrushSide(canvas, new Runnable() {
+
+            public void run() {
+                tell();
+            }
+        });
+        canvas.onSelect = new Runnable() {
+
+            public void run() {
+                pointed = null;
+                tell();
+            }
+        };
+        canvas.onPoint = new AlcNodeCanvas.Pointed() {
+
+            public void at(String id, AlcNodes.Setting s, String section) {
+                String k = id + (s == null ? "/" + section : "." + s.key);
+                if (!k.equals(pointed) && canvas.edit().graph().node(id) != null) {
+                    pointed = k;
+                    side.about(s == null ? about.section(id, section) : about.item(id, s, s.label));
+                }
+            }
+        };
         JPanel right = new JPanel(new BorderLayout(0, 6));
         JPanel test = new JPanel(new BorderLayout(0, 3)) {
 
             /** the stroke keeps its shape as the side is widened */
             @Override
             public Dimension getPreferredSize() {
-                int w = Math.max(160, getParent() == null ? 0 : getParent().getWidth());
-                return new Dimension(320, Math.min(360, w * 5 / 8) + sample.getPreferredSize().height + 6);
+                int w = Math.max(160, getParent() == null ? 0 : getParent().getWidth()), h = getParent() == null || getParent().getHeight() < 100 ? 800 : getParent().getHeight();
+                return new Dimension(320, Math.max(90, Math.min(h * 3 / 10, w / 2)) + sample.getPreferredSize().height + 6);
             }
         };
         test.add(stroke, BorderLayout.CENTER);
         JPanel under = new JPanel(new BorderLayout());
-        JLabel tryIt = new JLabel("Test stroke: draw on it to try your own");
         tryIt.setFont(AlcNodeSkin.SMALL);
-        under.add(tryIt, BorderLayout.CENTER);
+        JPanel which = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.LEFT, 0, 0));
+        javax.swing.ButtonGroup one = new javax.swing.ButtonGroup();
+        ActionListener turned = new ActionListener() {
+
+            public void actionPerformed(ActionEvent e) {
+                tell();
+            }
+        };
+        for (JToggleButton b : new JToggleButton[]{all, upTo}) {
+            b.addActionListener(turned);
+            one.add(b);
+            which.add(b);
+        }
+        all.setToolTipText("The test stroke is drawn with all of the brush");
+        upTo.setToolTipText("The test stroke shows what the brush has made up to the selected node");
+        sample.setFont(AlcNodeSkin.SMALL);
+        sample.setMargin(new java.awt.Insets(2, 6, 2, 6));
+        which.add(tryIt);
+        under.add(which, BorderLayout.CENTER);
         under.add(sample, BorderLayout.EAST);
         test.add(under, BorderLayout.SOUTH);
         right.add(test, BorderLayout.NORTH);
         properties.setLayout(new BoxLayout(properties, BoxLayout.Y_AXIS));
-        JPanel top = new JPanel(new BorderLayout());
-        top.add(properties, BorderLayout.NORTH);
-        JScrollPane scroll = new JScrollPane(top);
-        scroll.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
-        scroll.getVerticalScrollBar().setUnitIncrement(16);
-        right.add(scroll, BorderLayout.CENTER);
+        whole.add(picture, BorderLayout.NORTH);
+        whole.add(properties, BorderLayout.CENTER);
+        right.add(side, BorderLayout.CENTER);
         right.setMinimumSize(new Dimension(160, 100));
         browser.setMinimumSize(new Dimension(120, 100));
 
@@ -224,9 +269,44 @@ final class AlcNodeView extends JPanel {
                     for (PinRow r : rows) {
                         r.letGo();
                     }
+                    side.letGo();
                 }
             }
         });
+    }
+
+    /** One of two views: words, the one on show underlined */
+    private static final class Tab extends JToggleButton {
+
+        Tab(String text, boolean on) {
+            super(text, on);
+            setBorder(BorderFactory.createEmptyBorder(4, 4, 6, 8));
+            setFont(AlcNodeSkin.TEXT);
+            setCursor(java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.HAND_CURSOR));
+        }
+
+        @Override
+        public Dimension getPreferredSize() {
+            return new Dimension(getFontMetrics(getFont()).stringWidth(getText()) + 14, 24);
+        }
+
+        @Override
+        protected void paintComponent(Graphics g) {
+            java.awt.Graphics2D g2 = (java.awt.Graphics2D) g.create();
+            g2.setRenderingHint(java.awt.RenderingHints.KEY_TEXT_ANTIALIASING, java.awt.RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+            g2.setFont(getFont());
+            g2.setColor(isSelected() || getModel().isRollover() || isFocusOwner() ? AlcTheme.text() : AlcTheme.textDim());
+            g2.drawString(getText(), 4, 15);
+            if (isSelected() || isFocusOwner()) {
+                g2.setColor(isSelected() ? AlcTheme.accent() : AlcTheme.textDim());
+                g2.fillRect(4, 19, getWidth() - 14, 2);
+            }
+            g2.dispose();
+        }
+
+        @Override
+        protected void paintBorder(Graphics g) {
+        }
     }
 
     private static JButton button(String text, String tip, final Runnable r) {
@@ -314,7 +394,7 @@ final class AlcNodeView extends JPanel {
         open(name, "", g, null, changed);
     }
 
-    private String shows;
+    private String shows, pictured;
 
     /** ...or one of its variations: base is what it is a variation of (null: this is Base) */
     void open(String name, String variation, AlcGraph g, AlcGraph base, final Runnable changed) {
@@ -336,6 +416,10 @@ final class AlcNodeView extends JPanel {
         me[0].fixed(base == null ? null : "Every variation has the same nodes and wires: change them in Base.");
         canvas.open(me[0], base, stay);
         tried = -1;
+        if (!stay || !(name + "/" + variation).equals(pictured)) {
+            pictured = name + "/" + variation;
+            picture.another();
+        }
         status.setText(HELP);
         status.setForeground(null);
         look();
@@ -405,6 +489,40 @@ final class AlcNodeView extends JPanel {
         undo.setEnabled(canvas.edit().canUndo());
         redo.setEnabled(canvas.edit().canRedo());
         fillPins();
+        tell();
+    }
+
+    /** The side tells about the one selected node, or the whole brush */
+    void tell() {
+        AlcGraph.Node n = about.one();
+        AlcGraph.Group q = canvas.chosenGroup();
+        boolean one = n != null;
+        all.setVisible(one);
+        upTo.setVisible(one);
+        tryIt.setVisible(!one);
+        stroke.upTo(one && upTo.isSelected() ? n.id : null);
+        tried = one && upTo.isSelected() && stroke.run() != null && stroke.run().op(n.id) == null ? -1 : tried;   // a node that doesn't reach the Brush is worked out too
+        if (q != null) {
+            side.show(q.id, about.head(q), about.items(q), null);
+        } else if (one) {
+            side.show(n.id, about.head(n), about.items(n), null);
+        } else {
+            AlcNodeSide.Head h = new AlcNodeSide.Head();
+            int many = canvas.chosen().size();
+            h.title = shows == null ? "" : shows;
+            h.tag = many > 1 ? many + " nodes selected" : "The whole brush";
+            side.show("", h, about.brush(), whole);
+        }
+        picture.wanted(!one && q == null);
+    }
+
+    /** what is worked out beside the brush: open previews, and the node the test stroke goes up to */
+    private List<String> also() {
+        List<String> l = new ArrayList<String>(canvas.previewed());
+        if (stroke.upTo() != null && !l.contains(stroke.upTo())) {
+            l.add(stroke.upTo());
+        }
+        return l;
     }
 
     private void say() {
@@ -430,10 +548,11 @@ final class AlcNodeView extends JPanel {
             return;   // drawing comes first: once a second is enough while it is busy
         }
         ticked = now;
-        List<String> also = canvas.previewed();
+        List<String> also = also();
         if (tried != canvas.edit().looks()) {
             tried = canvas.edit().looks();
             previewed = also;
+            picture.changed();
             stroke.brush(canvas.edit().graph(), pins, also);
         } else if (!also.equals(previewed)) {
             previewed = also;
@@ -448,6 +567,7 @@ final class AlcNodeView extends JPanel {
                 r.read();
             }
             canvas.repaint();   // moved on the toolbar, by MIDI or by Claude
+            side.repaint();
         }
     }
 
@@ -484,10 +604,10 @@ final class AlcNodeView extends JPanel {
             rowsFor = b.toString();
             properties.removeAll();
             rows.clear();
-            JLabel head = new JLabel("Properties");
+            JLabel head = new JLabel("Pinned: on the toolbar too");
             head.setFont(AlcNodeSkin.BOLD.deriveFont(14f));
             head.setForeground(AlcTheme.accent());
-            head.setBorder(BorderFactory.createEmptyBorder(4, 6, 4, 6));
+            head.setBorder(BorderFactory.createEmptyBorder(4, 6, 2, 6));
             head.setAlignmentX(0);
             properties.add(head);
             for (AlcGraph.Node n : l) {
@@ -621,8 +741,9 @@ final class AlcNodeView extends JPanel {
                 @Override
                 public void mousePressed(MouseEvent e) {
                     if (SwingUtilities.isRightMouseButton(e) && canvas.edit().graph().node(id) != null) {
-                        canvas.setSelected(id);
-                        canvas.menu(id, v).show(e.getComponent(), e.getX(), e.getY());
+                        Point p = SwingUtilities.convertPoint(e.getComponent(), e.getPoint(), AlcNodeView.this);
+                        canvas.setSelected(id);   // the side goes on to the pin, and this row with it
+                        canvas.menu(id, v).show(AlcNodeView.this, p.x, p.y);
                     }
                 }
             };
