@@ -11,6 +11,19 @@
 - Every puppet control can learn a MIDI knob or pad.
 - Saved canvases and living SVGs keep the puppet.
 
+### Faster: shaded brushes on the new engine (this was 2026.12.21.56, which never went out on its own)
+- Metal, Glass, Oil and Travel are now drawn by the new engine too. In tests on an RTX 5090 with Spout on, Pulse Lines went from 47 FPS at 100 strokes to 60 FPS at 1,000. Chrome Ribbon, Glass Ink and Oil Ribbon held 60 FPS at 1,600.
+- The Travel pulse stays inside the stroke, so it no longer leaves smudges at sharp corners.
+- The new engine is still off until you choose it: **Performance window > Draw with > Graphics card, new engine**.
+- Rough edges, grain, Copies, Breathe, node brushes and brushes outside the Brush Lab are still drawn the way they were.
+
+### Changed
+- The Performance window's "about how many fit" is more careful, so it matches what was measured better.
+
+### Fixed
+- With the new engine on, a shaded stroke's light could vanish when solid strokes covered it.
+
 ### Good to know
 - A canvas saved with a puppet opens only in this version or a newer one.
 - Without a puppet, Kinseam draws as it did in 2026.12.21.56.
+- Puppets haven't been tried yet with a tablet, a real MIDI controller, live music or Resolume.
