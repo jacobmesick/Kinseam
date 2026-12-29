@@ -302,3 +302,49 @@ limit by 50" and retest. Branch `claude/stroke-limit`, on .57 (707be980). Not pu
 6. **Checks:** 168 pass with the new engine on; the 9 that fail also failed in earlier runs. The five that open windows or move the mouse were not run.
    Not tested: tablet, real Resolume, real music. Built-in brushes outside the Brush Lab and Jacob's own weren't timed.
 7. **Try-out copy:** `kinseam-dev/try-1000`, with a copy of Jacob's settings and brushes. The installed Kinseam wasn't touched.
+
+## Faster puppets, and every brush's outlines on the engine
+
+After the retest above, December 29. Same branch (`claude/stroke-limit`), not pushed, merged or released.
+
+1. **Puppets** (3a5c104c, `AlcPuppetView`): the outlines of the parts are drawn beside the drawing thread and kept as a picture, and painting on one part alone
+   has the card draw that layer. With 138 strokes of Neon Lines, screen painting per second: 320 ms before, 194 after (149 with no puppet).
+   One part alone: 755 before, with the thread full; 302 after, at 60 FPS. `PuppetViewCheck` has the new cases; the pictures look the same.
+2. **Why not one ink per node brush:** there are some twenty node kinds and more layer kinds, with copies, echoes and affects on top. The time went into copying each
+   outline's triangles to the card every frame and one stencil draw per outline, not into making the outlines. So the engine now takes the outline itself.
+3. **Packed outlines** (`AlcPack`): a band's outline goes up one side and back down the other, so pairing its first point with its last, and so on, makes a strip;
+   that also holds for anything that bulges out all round, and stars go round their middle. Lines drawn as strokes are packed as their pieces.
+   `AlcGpuInk` draws packed shapes in order with the inks, in one go. The outline stays what the brush made, so SVG, Undo, Motion and Affects see no change,
+   and with the engine off nothing is packed.
+4. **When it isn't used:** even-odd outlines, holes, parts turning opposite ways that touch, outlines that fold over more than a sliver
+   (`TOLERANCE`, `MOST`), shaded and textured ones. Those go the old way. `-Dkinseam.pack=false` turns it off.
+   String Lattice is one: its pins turn the other way from its strings, which leaves tiny gaps where they meet. Turning them the same way would let it be packed,
+   and close those gaps. That changes how it looks, so it was left.
+5. **Pictures:** all 103 Brush Lab brushes in the list, three strokes each, the same shapes drawn both ways on the card (`tools/packpics.py` in kinseam-dev). At most
+   0.52% of the painted pixels differ clearly (Ripple Rings: single pixels at the ends of 1 px lines); nearly all are the same to the pixel.
+   `PackCheck` compares packed shapes with filled outlines, 3,000 random ones among them.
+6. **Also:** contour lines are joined through a table in place of a hash map (same lines, compared bit for bit over every kind of field); the frame's
+   weight is taken from a sample when there are over 400 shapes; echoes keep only what they draw.
+7. **Speeds**, tested as above:
+
+   | Brush | 60 FPS up to, before | now |
+   |---|---|---|
+   | Feather Wings | about 250 | about 350 |
+   | Contour Map | about 200 | about 450 |
+   | Spider Silk | about 600 | about 700 |
+   | Echo Tunnel | about 50 | about 100 |
+   | Interference | about 10 | about 100 |
+   | Survey Map | about 10 | about 80, the most tried |
+   | String Lattice | about 100 | about 200 (not packed) |
+
+   Interference and Survey Map stay on time partly because strokes take turns being worked out again, so with many each one moves less often.
+   What is left is mostly the brushes working out their shapes on the processor.
+8. **Echo Tunnel past 150:** each stroke remembers about 380 past moments. At 150 strokes that is 440 to 730 MB, near the 768 MB
+   Kinseam is started with (`SoftMaxHeapSize`), and tidying memory then takes the time. A higher limit or fewer moments would help; neither is changed.
+9. **Checks** (new engine on): 170 pass, 5 that open windows or move the mouse were not run. Failing: NodeConvertCheck, PenLiftCheck, RecipeCheck, ReplayCheck,
+   NodeColourCheck, UpdaterScriptCheck, OnAirCheck, as in earlier runs. UpdateMenuCheck and UpdateMinorsCheck failed while an `update` folder lay in the
+   working folder and pass without it: UpdateMinorsCheck leaves one behind, so delete it before the next run. Not run with the engine off.
+   Live tests: `living` passes. `puppet` (14 or 15 fail), `layerbulb` (1) and `brushlab` (1 to 4) fail the same tests on the build from before this
+   work, on this Windows stand-in for the Linux harness; why was not looked into. Confetti there goes by chance (100 to 190 px, needs 150, both builds).
+   `layerorder` can't run here (no `ImageGrab`). Not tested: tablet, real Resolume, real music.
+10. **Try-out copy:** `kinseam-dev/try-1000` has this build. Its settings, brushes and canvases were kept.

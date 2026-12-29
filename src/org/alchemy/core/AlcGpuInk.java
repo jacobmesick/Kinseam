@@ -43,6 +43,8 @@ public final class AlcGpuInk {
     static volatile String failure;
     /** strokes' shapes the last frame drew from ink, and from outlines (Performance) */
     static volatile int inks, outlines;
+    /** ...and how many of those outlines it drew packed (AlcPack) */
+    static volatile int packed;
 
     private static boolean startWanted() {
         String o = System.getProperty("kinseam.newEngine");
@@ -139,6 +141,40 @@ public final class AlcGpuInk {
         }
     }
 
+    /** Put shape i in the frame: an outline, packed */
+    void add(Frame f, int i, AlcShape s, AlcPack k) {
+        f.first[i] = f.records;
+        f.count[i] = 0;
+        if (f.data.remaining() < k.n * 4) {
+            f.data = MemoryUtil.memRealloc(f.data, Math.max(f.data.capacity() * 2, f.data.position() + k.n * 4 + 4096));
+        }
+        int at = f.data.position() / 4, corners = k.corners();
+        f.data.put(k.t, 0, k.n * 4);
+        AffineTransform[] mirror = s.mirror;
+        int copies = 1 + (mirror == null ? 0 : mirror.length);
+        for (int c = 0; c < copies && f.records < MOST; c++) {
+            int o = start(f);
+            f.rec[o] = k.lines ? 3 : 2;
+            f.rec[o + 1] = at;
+            f.rec[o + 2] = k.n;
+            f.rec[o + 3] = k.half;
+            f.rec[o + 39] = k.round;
+            // (its path has been moved by any carry already)
+            record(f, o, s, null, c == 0 ? null : mirror[c - 1]);
+            command(f, corners, f.records);
+            f.records++;
+            f.count[i]++;
+        }
+    }
+
+    private static int start(Frame f) {
+        int o = f.records * RECORD * 4;
+        if (o + RECORD * 4 > f.rec.length) {
+            f.rec = java.util.Arrays.copyOf(f.rec, f.rec.length * 2);
+        }
+        return o;
+    }
+
     private static void command(Frame f, int corners, int record) {
         if (f.cmds.remaining() < 4) {
             f.cmds = MemoryUtil.memRealloc(f.cmds, f.cmds.capacity() * 2);
@@ -161,15 +197,19 @@ public final class AlcGpuInk {
     }
 
     private static void record(Frame f, AlcShape s, AlcInk k, int at, AffineTransform mirror) {
-        int o = f.records * RECORD * 4;
-        if (o + RECORD * 4 > f.rec.length) {
-            f.rec = java.util.Arrays.copyOf(f.rec, f.rec.length * 2);
-        }
+        int o = start(f);
         float[] r = f.rec;
         r[o] = k.line != null ? 0 : 1;
         r[o + 1] = at;
         r[o + 2] = k.line != null ? k.line.n : k.mesh.corners;
         r[o + 3] = k.line != null ? k.side : k.mesh.at;
+        r[o + 39] = k.line != null ? 0 : k.count;
+        record(f, o, s, s.getCarry(), mirror);
+    }
+
+    /** ...what every kind has: its depth, paint, place and shading */
+    private static void record(Frame f, int o, AlcShape s, AffineTransform carry, AffineTransform mirror) {
+        float[] r = f.rec;
         Paint p = s.getPaint();
         r[o + 4] = 1f - 2f * (f.records + 1) / (MOST + 2f);   // its depth: nearer than the shapes before it
         if (p instanceof GradientPaint) {
@@ -190,12 +230,11 @@ public final class AlcGpuInk {
             colour(r, o + 16, (Color) p);
         }
         r[o + 10] = r[o + 11] = 0;
-        matrix(r, o + 20, s.getCarry());
+        matrix(r, o + 20, carry);
         matrix(r, o + 28, mirror);
         r[o + 36] = s.getShading();
         r[o + 37] = s.getShadeDepth();
         r[o + 38] = s.getTravel();
-        r[o + 39] = k.line != null ? 0 : k.count;
     }
 
     private static void colour(float[] r, int o, Color c) {
@@ -253,6 +292,29 @@ public final class AlcGpuInk {
             + "    int c = gl_VertexID % 6, i = gl_VertexID / 6 + (c == 2 || c >= 4 ? 1 : 0);\n"
             + "    float s = c == 0 || c == 2 || c == 4 ? 1.0 : -1.0;\n"   // 0+ 0- 1+   0- 1+ 1-
             + "    p = mid(i) + across(mid(i + 1) - mid(i - 1)) * pt(i).z * s; vAlong = pt(i).w;\n"
+            // an outline as strips (AlcPack): each four is a point on one side and the one across from it
+            + "  } else if (a.x == 2.0) {\n"
+            + "    int c = gl_VertexID % 6, i = F + gl_VertexID / 6;\n"
+            + "    vec4 q = texelFetch(uData, i), e = texelFetch(uData, i + 1);\n"
+            + "    p = q.x > 1e29 || e.x > 1e29 ? vec2(0.0) : c == 0 ? q.xy : c == 1 || c == 3 ? q.zw : c == 5 ? e.zw : e.xy;\n"
+            // a line as its pieces: each four is one, from end to end. A quad, the corner to the piece before, round ends
+            + "  } else if (a.x == 3.0) {\n"
+            + "    N = int(a.z); int k = int(h.w), each = 12 + k * 6, c = gl_VertexID % each, i = gl_VertexID / each;\n"
+            + "    vec4 q = texelFetch(uData, F + i); vec2 n = across(q.zw - q.xy) * a.w;\n"
+            + "    if (c < 6) {\n"
+            + "      p = (c == 0 || c == 1 || c == 3 ? q.xy : q.zw) + n * (c == 0 || c == 2 || c == 4 ? 1.0 : -1.0);\n"
+            + "    } else if (c < 12) {\n"
+            + "      vec4 b4 = i > 0 ? texelFetch(uData, F + i - 1) : vec4(1e30); float s = c < 9 ? 1.0 : -1.0; int j = (c - 6) % 3;\n"
+            + "      p = q.xy; if (b4.zw == q.xy && j > 0) p += (j == 1 ? across(b4.zw - b4.xy) * a.w : n) * s;\n"
+            + "    } else {\n"
+            + "      int j = c - 12; bool last = j >= k * 3; j -= last ? k * 3 : 0;\n"
+            + "      vec4 o4 = last ? (i < N - 1 ? texelFetch(uData, F + i + 1) : vec4(1e30)) : (i > 0 ? texelFetch(uData, F + i - 1) : vec4(1e30));\n"
+            + "      p = last ? q.zw : q.xy;\n"
+            + "      if ((last ? o4.xy : o4.zw) != p && j % 3 > 0) {\n"
+            + "        float w = 3.14159265 * float(j / 3 + j % 3 - 1) / float(k);\n"
+            + "        p += n * cos(w) + vec2(n.y, -n.x) * sin(w) * (last ? 1.0 : -1.0);\n"
+            + "      }\n"
+            + "    }\n"
             + "  } else {\n"
             + "    int n = int(a.z), m = gl_VertexID / n;\n"
             + "    vec3 u = texelFetch(uData, int(a.w) + gl_VertexID % n).xyz;\n"

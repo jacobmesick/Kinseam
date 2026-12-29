@@ -1075,7 +1075,15 @@ public final class AlcGpu implements AlcConstants {
                     lit += inks[i] != null ? 1 : 0;
                 }
             }
-            if (inked + lit > 0) {
+            prepare(shapes, from, nAll, frameGeo, inks);
+            int packed = 0;
+            for (int i = from; i < nAll; i++) {
+                packed += frameGeo[i] != null && frameGeo[i].pack != null && frameGeo[i].pack.n > 0 ? 1 : 0;
+            }
+            if (!side) {
+                AlcGpuInk.packed = packed;
+            }
+            if (inked + lit + packed > 0) {
                 p.ink = inkCard.begin(nAll);
             }
             for (int i = 0; i < from && lit > 0; i++) {   // (first, so what is under others stays under them)
@@ -1083,9 +1091,12 @@ public final class AlcGpu implements AlcConstants {
                     inkCard.add(p.ink, i, shapes.get(i), inks[i]);
                 }
             }
-            prepare(shapes, from, nAll, frameGeo, inks);
             for (int i = from; i < nAll; i++) {
                 Geo g = frameGeo[i];
+                if (g != null && g.pack != null && g.pack.n > 0) {
+                    inkCard.add(p.ink, i, shapes.get(i), g.pack);
+                    p.blend[i] = shapes.get(i).blend;
+                }
                 if (inks[i] != null) {
                     AlcShape s = shapes.get(i);
                     inkCard.add(p.ink, i, s, inks[i]);
@@ -1093,7 +1104,7 @@ public final class AlcGpu implements AlcConstants {
                     p.flags[i] = s.getShading() == AlcShape.SHADE_GLASS ? F_GLASS : 0;
                 }
                 p.offs[i] = at;
-                if (g != null) {
+                if (g != null && g.count > 0) {
                     put(g.data, g.count * 2);
                     at += g.count;
                     if (g.fanCount > 0) {
@@ -2590,6 +2601,17 @@ public final class AlcGpu implements AlcConstants {
             float[] trav;   // Kinseam stroke shading: the Travel pulse's strips (x, y, along)
             int travChanges = Integer.MIN_VALUE;
             Object travPath;
+            boolean packs;  // it may be packed (the new engine is on, and nothing about the shape rules it out)
+            AlcPack pack;   // the outline as strips or line pieces, for AlcGpuInk (its n is 0: it is in data instead)
+        }
+
+        /** The new engine may take this outline, packed: a plain colour or blend, not shaded, not textured */
+        private static boolean packs(AlcShape s) {
+            if (!AlcPack.on || !AlcGpuInk.on() || s.isShaded()) {
+                return false;
+            }
+            Paint p = s.getPaint();
+            return p instanceof Color || p instanceof GradientPaint;
         }
 
         /** Geometry for shapes[from..to): outlines that changed are rebuilt, on several cores when many did */
@@ -2614,10 +2636,12 @@ public final class AlcGpu implements AlcConstants {
                 Point2D cur = dp.getCurrentPoint();
                 float cx = cur == null ? Float.NaN : (float) cur.getX();
                 float cy = cur == null ? Float.NaN : (float) cur.getY();
-                if (g.changes == s.changes && g.path == dp && g.style == s.style
+                boolean packs = packs(s);
+                if (g.packs == packs && g.changes == s.changes && g.path == dp && g.style == s.style
                         && g.lineWidth == s.drawWidth() && same(g.cx, cx) && same(g.cy, cy)) {
                     continue;
                 }
+                g.packs = packs;
                 g.changes = s.changes;
                 g.path = dp;
                 g.style = s.style;
@@ -2660,6 +2684,19 @@ public final class AlcGpu implements AlcConstants {
         }
 
         private static void build(AlcShape s, Geo g) {
+            if (g.pack != null) {
+                g.pack.n = 0;
+            }
+            if (g.packs) {
+                if (g.pack == null) {
+                    g.pack = new AlcPack();
+                }
+                if (g.style == STYLE_STROKE ? g.pack.line((Shape) g.path, g.lineWidth, FLATNESS) : g.pack.fill((Shape) g.path, FLATNESS)) {
+                    g.data = null;
+                    g.count = g.fanCount = 0;
+                    return;
+                }
+            }
             if (g.style == STYLE_STROKE) {
                 band((Shape) g.path, g.lineWidth, g);
             } else {
