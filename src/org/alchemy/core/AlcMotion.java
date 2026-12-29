@@ -202,7 +202,9 @@ public final class AlcMotion {
     /** Bake every carry into its stroke's path (at Freeze, when the brushes stop) */
     void bakeAll(List<AlcShape> shapes) {
         for (AlcShape s : shapes) {
-            s.bakeCarry();
+            if (s.drawn == null || s.drawn.part == null) {
+                s.bakeCarry();
+            }
         }
     }
 
@@ -229,8 +231,8 @@ public final class AlcMotion {
         List<AlcShape> gone = new ArrayList<AlcShape>();
         for (AlcShape s : shapes) {
             GeneralPath p = s.getPath();
-            if (p == null) {
-                continue;
+            if (p == null || s.drawn != null && s.drawn.part != null) {
+                continue;   // (a stroke on a puppet's part goes with the part)
             }
             Track tr = seen.get(s);
             if (tr == null) {
@@ -311,7 +313,7 @@ public final class AlcMotion {
             return lastStroke;
         }
         if (centreMode == AlcMotionMath.CENTRE_PEN) {
-            Point2D.Float pen = c.getPenLocation();
+            Point2D.Float pen = c.penOnShow();
             if (pen != null) {
                 return new Point2D.Float(pen.x, pen.y);
             }
