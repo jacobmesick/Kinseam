@@ -42,6 +42,7 @@ public class DeletedCheck {
         need(two, "and keeps its ending, so it can be put back");
         need(!AlcDeleted.away(new File(d, "No such.scene")), "nothing there: false");
 
+        System.setProperty("kinseam.brushesDir", Files.createTempDirectory("brushes").toString());
         AlcRecipe r = AlcRecipe.parse("name = Deleted Check\nlayer = lines\n");
         AlcRecipes.save(r);
         need(AlcRecipes.names().contains("Deleted Check") && AlcRecipes.delete("Deleted Check"), "a Brush Lab brush deleted");
