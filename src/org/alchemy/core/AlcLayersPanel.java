@@ -20,6 +20,8 @@ import javax.swing.JDialog;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JSlider;
+import javax.swing.JSpinner;
+import javax.swing.SpinnerNumberModel;
 import javax.swing.Timer;
 import javax.swing.event.ChangeEvent;
 import javax.swing.event.ChangeListener;
@@ -35,20 +37,86 @@ final class AlcLayersPanel extends AlcPanelDialog {
     private final javax.swing.JProgressBar roomBar = new javax.swing.JProgressBar(0, 100);
     private final JCheckBox letGo = new JCheckBox("When it is full, let the oldest strokes fade out");
 
+    /** The stroke limit: a slider that stops at every 50 when dragged, and the number to type */
+    static JPanel limitRow(final AlcLayerLimit lim) {
+        final JSlider slider = new JSlider(AlcLayerLimit.MIN, AlcLayerLimit.MAX, lim.getLimit());
+        slider.setMajorTickSpacing(193);
+        slider.setPaintTicks(true);
+        final JSpinner number = new JSpinner(new SpinnerNumberModel(lim.getLimit(), AlcLayerLimit.MIN, AlcLayerLimit.MAX, 5) {
+
+            @Override
+            public Object getNextValue() {
+                int v = getNumber().intValue();
+                return v >= AlcLayerLimit.MAX ? null : (Object) Math.min(AlcLayerLimit.MAX, (v / AlcLayerLimit.STEP + 1) * AlcLayerLimit.STEP);
+            }
+
+            @Override
+            public Object getPreviousValue() {
+                int v = getNumber().intValue();
+                return v <= AlcLayerLimit.MIN ? null : (Object) Math.max(AlcLayerLimit.MIN, (v - 1) / AlcLayerLimit.STEP * AlcLayerLimit.STEP);
+            }
+        });
+        number.setEditor(new JSpinner.NumberEditor(number, "#"));
+        number.setToolTipText("Strokes to keep, " + AlcLayerLimit.MIN + " to " + AlcLayerLimit.MAX);
+        number.getAccessibleContext().setAccessibleName("Strokes to keep");
+        slider.addChangeListener(new ChangeListener() {
+
+            private boolean dragged;
+
+            public void stateChanged(ChangeEvent e) {
+                int step = AlcLayerLimit.step(slider.getValue());
+                dragged |= slider.getValueIsAdjusting();
+                if (dragged && slider.getValue() != step) {
+                    slider.setValue(step);   // (and here again with that)
+                    return;
+                }
+                if (!slider.getValueIsAdjusting()) {
+                    dragged = false;
+                    lim.setLimit(slider.getValue());
+                }
+                if (!number.getValue().equals(slider.getValue())) {
+                    number.setValue(slider.getValue());
+                }
+            }
+        });
+        number.addChangeListener(new ChangeListener() {
+
+            public void stateChanged(ChangeEvent e) {
+                if (!number.getValue().equals(slider.getValue())) {
+                    slider.setValue((Integer) number.getValue());
+                }
+            }
+        });
+        JPanel right = new JPanel(new BorderLayout(6, 0)), row = new JPanel(new BorderLayout(8, 0));
+        right.add(number, BorderLayout.CENTER);
+        right.add(new JLabel("strokes"), BorderLayout.EAST);
+        row.add(slider, BorderLayout.CENTER);
+        row.add(right, BorderLayout.EAST);
+        enable(row, lim.isEnabled());
+        return row;
+    }
+
+    private static void enable(java.awt.Container c, boolean on) {
+        for (java.awt.Component k : c.getComponents()) {
+            k.setEnabled(on);
+            if (k instanceof JPanel) {
+                enable((JPanel) k, on);
+            }
+        }
+    }
+
     AlcLayersPanel(java.awt.Frame owner) {
         super(owner, "Visual Performance", "layers");
         AlcWindowMemory.remember(this, "layers");
         final AlcLayerLimit lim = AlcLayerLimit.get();
 
         final JCheckBox on = new JCheckBox("Keep only the newest strokes", lim.isEnabled());
-        final JLabel value = new JLabel();
-        final JSlider slider = limitSlider(lim, value);
-        slider.setEnabled(lim.isEnabled());
+        final JPanel row = limitRow(lim);
         on.addActionListener(new ActionListener() {
 
             public void actionPerformed(ActionEvent e) {
                 lim.setEnabled(on.isSelected());
-                slider.setEnabled(on.isSelected());
+                enable(row, on.isSelected());
             }
         });
 
@@ -64,9 +132,6 @@ final class AlcLayersPanel extends AlcPanelDialog {
                 + "A stroke is everything one pen-down to pen-up made.</html>"));
         text.add(Box.createVerticalStrut(10));
         text.add(on);
-        JPanel row = new JPanel(new BorderLayout(8, 0));
-        row.add(slider, BorderLayout.CENTER);
-        row.add(value, BorderLayout.EAST);
         text.add(row);
         text.add(Box.createVerticalStrut(6));
         text.add(count);
@@ -315,26 +380,6 @@ final class AlcLayersPanel extends AlcPanelDialog {
         }).start();
         refresh();
         pack();
-    }
-
-    /** The stroke limit's slider, 50 strokes at a time. A limit saved between two steps stays until the slider is moved */
-    static JSlider limitSlider(final AlcLayerLimit lim, final JLabel value) {
-        final JSlider slider = new JSlider(AlcLayerLimit.STEP, AlcLayerLimit.MAX, Math.max(AlcLayerLimit.STEP, lim.getLimit()));
-        slider.setMajorTickSpacing(AlcLayerLimit.STEP);
-        slider.setSnapToTicks(true);
-        slider.setPaintTicks(true);
-        value.setText(lim.getLimit() + " strokes");
-        slider.addChangeListener(new ChangeListener() {
-
-            public void stateChanged(ChangeEvent e) {
-                int v = AlcLayerLimit.step(slider.getValue());
-                value.setText(v + " strokes");
-                if (!slider.getValueIsAdjusting() && v != lim.getLimit()) {
-                    lim.setLimit(v);
-                }
-            }
-        });
-        return slider;
     }
 
     private void refresh() {

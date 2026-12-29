@@ -65,7 +65,7 @@ final class AlcPuppetLayers extends JPanel {
         head.setToolTipText("Drag one to another place. Double-click: paint on it alone. What hangs on what stays as it is");
         add(head, BorderLayout.NORTH);
         list.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
-        list.setFixedCellHeight(26);
+        list.setFixedCellHeight(24);
         list.setToolTipText(head.getToolTipText());
         list.setCellRenderer(new DefaultListCellRenderer() {
 
@@ -148,10 +148,13 @@ final class AlcPuppetLayers extends JPanel {
         sp.setBorder(BorderFactory.createEmptyBorder());
         add(sp, BorderLayout.CENTER);
 
-        JPanel b = new JPanel(new GridLayout(0, 2, 4, 4));
+        JPanel b = new JPanel(new GridLayout(0, 2, 4, 4)), stack = new JPanel(new GridLayout(1, 4, 4, 0));
         String[] tips = {"In front of every other layer", "One place to the front", "One place to the back", "Behind every other layer"};
         for (int i = 0; i < 4; i++) {
-            b.add(button(i, tips[i]));
+            JButton q = button(i, tips[i]);
+            q.setFont(AlcTheme.font(Font.PLAIN, 11f));   // four in a row
+            q.setMargin(new java.awt.Insets(2, 0, 2, 0));
+            stack.add(q);
         }
         b.add(flip(true, "Turn the part over like a page, left to right, across its pivot. What hangs on it goes along"));
         b.add(flip(false, "Turn the part over, top to bottom, across its pivot"));
@@ -159,16 +162,17 @@ final class AlcPuppetLayers extends JPanel {
         b.add(button(6, "Make a mirror image of this part, with its strokes, on the same joint and moved by the same music"));
         JPanel south = new JPanel(new BorderLayout(0, 4));
         south.add(b, BorderLayout.CENTER);
-        south.add(button(4, "Only the strokes on this layer go, the others stay. Undo brings them back"), BorderLayout.SOUTH);
-        south.add(button(AlcPuppets.FLUTTER, "It beats like a wing, with whatever is on the same joint, and faster as the music gets more intense. "
+        south.add(stack, BorderLayout.NORTH);
+        b.add(button(4, "Only the strokes on this layer go, the others stay. Undo brings them back"));
+        b.add(button(AlcPuppets.FLUTTER, "It beats like a wing, with whatever is on the same joint, and faster as the music gets more intense. "
                 + "How far and how fast: Flutter and Flutter speed on its Joint. Again: off", new Runnable() {
 
             public void run() {
                 u.flutter(u.layer());
             }
-        }), BorderLayout.NORTH);
+        }));
         add(south, BorderLayout.SOUTH);
-        setPreferredSize(new Dimension(290, 200));
+        setPreferredSize(new Dimension(300, 290));
     }
 
     private JButton button(final int what, String tip) {
@@ -192,7 +196,7 @@ final class AlcPuppetLayers extends JPanel {
     private JButton button(String name, String tip, final Runnable does) {
         JButton b = new JButton(name);
         b.setToolTipText(tip + ". Right-click: learn a MIDI pad");
-        b.setMargin(new java.awt.Insets(2, 4, 2, 4));
+        b.setMargin(new java.awt.Insets(2, 2, 2, 2));
         b.addActionListener(new ActionListener() {
 
             public void actionPerformed(ActionEvent e) {

@@ -635,7 +635,7 @@ public final class AlcRecipes {
         File tmp = new File(dir, to.getName() + ".tmp");
         Files.write(tmp.toPath(), r.write().getBytes(StandardCharsets.UTF_8));
         Files.move(tmp.toPath(), to.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
-        other.delete();   // a brush has one file: this one replaces a brush of the other kind
+        AlcDeleted.away(other);   // a brush has one file: this one replaces a brush of the other kind
         if (r.graph != null) {
             // a version whose saved pins changed stands as saved, and its strokes follow; the rest are left as they stand
             for (String v : versions(r)) {
@@ -677,7 +677,7 @@ public final class AlcRecipes {
         boolean ok = false;
         for (String e : new String[]{LIST, NODES}) {
             File f = fileFor(name, e);
-            ok |= f.isFile() && f.delete();
+            ok |= AlcDeleted.away(f);
         }
         if (ok) {
             AlcBrushPictures.deleted(name, null);

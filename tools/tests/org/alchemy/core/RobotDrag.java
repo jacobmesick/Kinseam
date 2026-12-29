@@ -18,6 +18,15 @@ public final class RobotDrag {
             r.delay(200);
             return;
         }
+        if ("move".equals(a[0])) {
+            // "move <x> <y>": only the pointer
+            Robot r = new Robot();
+            r.mouseMove(Integer.parseInt(a[1]) + 1, Integer.parseInt(a[2]));
+            r.delay(40);
+            r.mouseMove(Integer.parseInt(a[1]), Integer.parseInt(a[2]));
+            r.delay(200);
+            return;
+        }
         if ("with".equals(a[0])) {
             // "with <keycode> <x1> <y1> <x2> <y2>": drag (or click, if both are one place) with a key held; "with <keycode> <keycode>": press the second with the first held
             Robot r = new Robot();

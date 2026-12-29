@@ -24,7 +24,7 @@ public final class NodeGuideCheck {
         for (String k : NodeGuide.SAYS.keySet()) {
             int i = k.indexOf('.');
             AlcNodes.Type t = AlcNodes.get(i < 0 ? k : k.substring(0, i));
-            need(t != null && (i < 0 || t.setting(k.substring(i + 1)) != null), "examples.txt says more about something there is: " + k);
+            need(t != null && (i < 0 || t.setting(k.substring(i + 1)) != null), "node-words.txt says more about something there is: " + k);
         }
         int pictures = 0;
         for (Matcher m = Pattern.compile("\\]\\((manual/[^)]+)\\)").matcher(now); m.find(); pictures++) {

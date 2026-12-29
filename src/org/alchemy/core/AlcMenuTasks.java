@@ -168,6 +168,9 @@ final class AlcMenuTasks {
                 ALIASES.put(e.getKey(), now);
             }
         }
+        for (String was : new String[]{"Session/Puppets...", "Show/Puppets..."}) {   // its name in .57
+            ALIASES.put(was, "Show/Puppet Layers...");
+        }
         for (int i = 0; i < menus.size(); i++) {
             bar.add(menus.get(i), firstMenu + i);
         }

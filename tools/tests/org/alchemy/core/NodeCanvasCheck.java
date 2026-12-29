@@ -255,8 +255,9 @@ public class NodeCanvasCheck {
 
         // ---- sliders
         d = new Desk(base);
-        d.drag(d.c.controlAt("r", "width", 0.2), d.c.controlAt("r", "width", 0.5));
-        need(Math.abs(d.num("r", "width") - 40) < 2 && d.e.undo() && !d.e.canUndo(), "a slider follows the pointer, one undo step");
+        d.drag(d.c.controlAt("w", "wave", 0.2), d.c.controlAt("w", "wave", 0.5));
+        AlcNodes.Setting wave = AlcNodes.get("wave").setting("wave");
+        need(Math.abs(d.num("w", "wave") - (wave.min + wave.max) / 2) < 3 && d.e.undo() && !d.e.canUndo(), "a slider follows the pointer, one undo step");
         d.press(d.c.controlAt("r", "width", 0.2));
         d.move(new Point(-400, 900));
         d.lift(new Point(-400, 900));
@@ -292,8 +293,14 @@ public class NodeCanvasCheck {
         d = new Desk(base);
         Point t = d.c.titleAt("w");
         z = d.c.zoom();
+        AlcNodeSkin.snaps(true);
         d.drag(t, new Point(t.x + 50, t.y + 30));
         AlcGraph.Node w = d.e.graph().node("w");
+        need(w.x % AlcNodeSkin.GRID == 0 && w.y % AlcNodeSkin.GRID == 0 && Math.abs(w.x - 200 - 50 / z) <= 10 && Math.abs(w.y - 200 - 30 / z) <= 10, "a node snaps to the grid: " + w.x + ", " + w.y);
+        d.e.undo();
+        AlcNodeSkin.snaps(false);   // the rest: to the pixel
+        d.drag(t, new Point(t.x + 50, t.y + 30));
+        w = d.e.graph().node("w");
         need(Math.abs(w.x - 200 - 50 / z) <= 1 && Math.abs(w.y - 200 - 30 / z) <= 1 && "w".equals(d.c.selected()) && d.e.undo() && !d.e.canUndo(), "a node follows the pointer, one undo step");
         d.press(t);
         d.move(new Point(4000, 300));
@@ -348,7 +355,7 @@ public class NodeCanvasCheck {
         need(words(m).contains("Delete (off)") && AlcGraphRules.BRUSH_STAYS.equals(find(m.getComponents(), "Delete").getToolTipText()), "the Brush's Delete is grey and says why");
         m = d.c.menu(d.c.titleAt("pen"));
         need(words(m).contains("Delete (off)") && AlcGraphRules.PEN_STAYS.equals(find(m.getComponents(), "Delete").getToolTipText()), "and the last Pen path's");
-        need(words(d.c.menu(space)).replace(" (off)", "").equals("Add node..., Paste, Select all, Fit to window, Show all previews, "), "the canvas's menu");
+        need(words(d.c.menu(space)).replace(" (off)", "").equals("Add node..., Paste, Select all, Tidy, Fit to window, Show all previews, Snap to grid, "), "the canvas's menu");
         Point on = d.c.wireAt(GraphEditCheck.wire(d.e, "k.o", "r.width"));
         m = d.c.menu(on);
         need(words(m).equals("Pin to properties, Disconnect, "), "a signal wire's menu: " + words(m) + d.c.hit(on));

@@ -190,7 +190,7 @@ public final class AlcScenes {
     public static boolean delete(String name) {
         AlcMidiMap.get().unbind(MIDI_PREFIX + safe(name));
         AlcMidiMap.get().unbind(DROP_PREFIX + safe(name));
-        return fileFor(name).delete();
+        return AlcDeleted.away(fileFor(name));
     }
 
     // ---------------------------------------------------------------- capture

@@ -537,6 +537,9 @@ final class AlcGraphEdit {
             } else {
                 n.open.remove(section);
             }
+            if (AlcNodes.MORE.equals(section)) {
+                n.touched.clear();
+            }
             end();
             version++;
             changed.run();   // it draws as it did
@@ -560,6 +563,10 @@ final class AlcGraphEdit {
         }
         begin();
         String was = n.set.get(key);
+        AlcNodes.Setting touch = n.unknown ? null : AlcNodes.get(n.type).setting(key);
+        if (touch != null && !n.touched.containsKey(key)) {
+            n.touched.put(key, AlcNodes.above(g, n, touch));
+        }
         boolean ok = g.put(n, key, value);
         if (ok && AlcNodes.isPin(n.type)) {
             if (AlcNodes.CPIN.equals(n.type) && "c".equals(key) && g.into(id, "a") != null && takeOver(n) == 0) {

@@ -385,7 +385,7 @@ The Alchemy API documentation can be found in the [javadocs folder](javadocs).
   (`Motion/Spin`, `Motion/Style`...): right-click it in the options to learn MIDI or let the music move it
   (Modulate...). A pad per style (*Motion/Together*, *Motion/Scatter*...) picks the style and starts Motion
 - **Spout / Syphon input** - right-click Spout (Syphon on the Mac) > Input: show another app's Spout or Syphon output (Resolume, Blender, VDMX...) behind the canvas
-- **Freeze** (Enter / MIDI) bakes live strokes; **Layers** keeps only the newest 50-1000 strokes
+- **Freeze** (Enter / MIDI) bakes live strokes; **Layers** keeps only the newest 35-1000 strokes
 
 The Spout bridge (`lib/spoutbridge.dll`) is built from `native/spoutbridge` with MinGW and the Spout2 SDK.
 

@@ -42,7 +42,7 @@ public final class NodeGuide {
         final Map<String, String> drawings = new HashMap<String, String>();
     }
 
-    static final Map<String, String> SAYS = new HashMap<String, String>();
+    static final Map<String, String> SAYS = AlcNodeWords.SAYS;
 
     static Map<String, Example> examples() throws Exception {
         Map<String, Example> all = new LinkedHashMap<String, Example>();
@@ -51,12 +51,9 @@ public final class NodeGuide {
             s = s.trim();
             if (s.length() == 0 || s.startsWith("#")) {
                 continue;
-            } else if (s.startsWith("% ")) {
-                SAYS.put(s.substring(2, s.indexOf(' ', 2)), s.substring(s.indexOf(' ', 2) + 1));
             } else if (s.startsWith("@ ")) {
                 all.put(s.substring(2), x = new Example());
-            } else if (x.tip.length() == 0) {
-                x.tip = s;
+                x.tip = AlcNodeWords.TRY.containsKey(s.substring(2)) ? AlcNodeWords.TRY.get(s.substring(2)) : "";
             } else if (s.startsWith("set ")) {
                 x.sets.put(s.substring(4, s.indexOf('=')).trim(), s.substring(s.indexOf('=') + 1).trim());
             } else if (s.startsWith("stroke = ")) {

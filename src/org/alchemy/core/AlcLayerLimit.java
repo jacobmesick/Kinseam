@@ -32,10 +32,10 @@ public final class AlcLayerLimit {
         return INSTANCE;
     }
 
-    /** MIN is what a limit saved by an older Kinseam may be; the slider goes from STEP to MAX, STEP at a time */
-    public static final int MIN = 35, MAX = 1000, STEP = 50;
+    public static final int MIN = 35, MAX = 1000;
+    /** the slider and the box's arrows stop at every so many; any number can be typed */
+    public static final int STEP = 50;
 
-    /** The nearest limit the slider stops at */
     static int step(int v) {
         return Math.max(STEP, Math.min(MAX, Math.round(v / (float) STEP) * STEP));
     }

@@ -10,7 +10,6 @@ package org.alchemy.core;
 
 import java.awt.BasicStroke;
 import java.awt.Color;
-import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.FontMetrics;
@@ -48,8 +47,13 @@ final class AlcPuppetNodes extends JComponent {
     private static final int WIDE = AlcPuppet.WIDE, HEAD = AlcPuppet.HEAD, ROW = AlcPuppet.ROW;
 
     /** the switches at the bottom of a part */
-    private static final String[] FLAGS = {"seen", "hold", "flipX", "flipY"},
-            FLAG_KEYS = {"Audience sees", "Strokes stay", AlcPuppets.FLIP_X, AlcPuppets.FLIP_Y};
+    static final String[] FLAGS = AlcPuppet.FLAGS, FLAG_KEYS = {"Audience sees", "Strokes stay", AlcPuppets.FLIP_X, AlcPuppets.FLIP_Y},
+            FLAG_LABELS = {"Audience sees it", "Strokes stay on it", "Flip across its pivot", "Flip up and down"},
+            FLAG_TIPS = {"Whether the audience sees the part itself, or only the strokes on it",
+                "On: strokes drawn on it stay on it. Off: they go to the part it hangs on",
+                "Turn it over like a page, left to right, across its pivot. What hangs on it goes along, and it moves the other way round",
+                "Turn it over, top to bottom, across its pivot. What hangs on it goes along, and it moves the other way round"};
+    static final String PAINT_TIP = "Paint on this layer alone: you see it large and still, the audience sees everything";
 
     private static int flag(String what) {
         return java.util.Arrays.asList(FLAGS).indexOf(what);
@@ -61,6 +65,18 @@ final class AlcPuppetNodes extends JComponent {
     /** the node, or the wire's end, chosen */
     private int node = -1;
     private AlcPuppet.Wire wire;
+    /** the part chosen in the layers or on the canvas, when last looked at */
+    private String chosen;
+
+    /** The pointer came to a setting or a switch */
+    interface Pointed {
+
+        void at(AlcPuppet.Node n, String key);
+    }
+
+    /** another node is selected; and each frame while it shows */
+    Runnable onSelect, onFrame;
+    Pointed onPoint;
 
     /** what a press landed on */
     private static final class Hit {
@@ -73,9 +89,17 @@ final class AlcPuppetNodes extends JComponent {
 
     private Hit held, over;
     private Point from;
-    private double wasX, wasY, atX, atY;
+    /** the view was moved along with the pointer */
+    private boolean moved;
+    private double wasX, wasY, atX, atY, shownY;
     /** a wire being drawn: from this node's output, to the pointer */
     private AlcPuppet.Node pulling;
+    /** opened by that wire */
+    private final List<AlcPuppet.Node> letIn = new java.util.ArrayList<AlcPuppet.Node>();
+    /** a node on its way in from the Add node list, where, and the wire it would go into */
+    private AlcNodeBrowser.Line ghost;
+    private Point ghostAt;
+    private AlcPuppet.Wire slot;
     private String note;
     private long noteTill;
 
@@ -84,6 +108,9 @@ final class AlcPuppetNodes extends JComponent {
         public void actionPerformed(ActionEvent e) {
             if (isShowing()) {
                 repaint();
+                if (onFrame != null) {
+                    onFrame.run();
+                }
             }
         }
     });
@@ -113,7 +140,17 @@ final class AlcPuppetNodes extends JComponent {
 
             @Override
             public void mouseMoved(MouseEvent e) {
+                Hit was = over;
                 over = hit(e.getX(), e.getY());
+                String key = pointed(over);
+                if (onPoint != null && key != null && !(was != null && was.n == over.n && key.equals(pointed(was)))) {
+                    onPoint.at(over.n, key);
+                }
+            }
+
+            @Override
+            public void mouseExited(MouseEvent e) {
+                over = null;
             }
 
             @Override
@@ -148,6 +185,44 @@ final class AlcPuppetNodes extends JComponent {
         super.removeNotify();
     }
 
+    /** the setting or switch a press there would change (null: none) */
+    private static String pointed(Hit h) {
+        return h == null ? null : flag(h.what) >= 0 || h.what.equals("paint") || h.what.equals("op") ? h.what : h.key != null && h.n.t.setting(h.key) != null ? h.key : null;
+    }
+
+    // ---------------------------------------------------------------- what is selected
+
+    /** The one node selected, or null */
+    AlcPuppet.Node one() {
+        return u.puppet().node(node);
+    }
+
+    void select(int id) {
+        AlcPuppet.Node n = u.puppet().node(id);
+        node = n == null ? -1 : id;
+        wire = null;
+        u.choose(n != null && n.isPart() ? n : null);
+        chosen = u.chosen() == null ? null : u.chosen().uid;
+        repaint();
+        if (onSelect != null) {
+            onSelect.run();
+        }
+    }
+
+    /** A part was chosen in the layers or with the pen: it is the one selected here too */
+    void follow() {
+        AlcPuppet.Node c = u.chosen();
+        String now = c == null ? null : c.uid;
+        if (now == null ? chosen != null : !now.equals(chosen)) {
+            chosen = now;
+            if (c != null) {
+                node = c.id;
+            } else if (one() != null && one().isPart()) {
+                node = -1;
+            }
+        }
+    }
+
     // ---------------------------------------------------------------- where things are
 
     private double wx(int x) {
@@ -169,8 +244,9 @@ final class AlcPuppetNodes extends JComponent {
     /** All of the puppet in view */
     void fit() {
         Rectangle2D b = null;
+        u.puppet().place();
         for (AlcPuppet.Node n : u.puppet().nodes) {
-            Rectangle2D r = new Rectangle2D.Float(n.x, n.y, WIDE, AlcPuppet.high(n));
+            Rectangle2D r = new Rectangle2D.Float(n.x, n.at, WIDE, n.high);
             b = b == null ? r : b.createUnion(r);
         }
         if (b == null || getWidth() < 10 || getHeight() < 10) {
@@ -190,58 +266,60 @@ final class AlcPuppetNodes extends JComponent {
         repaint();
     }
 
-    private static int inRow(AlcPuppet.Node n, String key) {
-        for (int i = 0; i < n.t.ins.length; i++) {
-            if (n.t.ins[i][0].equals(key)) {
-                return 1 + i;
+    /** The middle of the socket that takes this; key null: of the one it gives. The main ones stand on the title line */
+    private static double socketY(AlcPuppet.Node n, String key) {
+        return n.at + AlcPuppet.socket(n, key);
+    }
+
+    /** where a node's row is on the component: "more", a switch or a setting (for tests; null: not in sight) */
+    Point rowAt(AlcPuppet.Node n, String what) {
+        u.puppet().place();
+        for (int i = 0; i < n.rows.size(); i++) {
+            if (what.equals(n.rows.get(i).key) || what.equals(n.rows.get(i).what)) {
+                return new Point((int) Math.round((n.x + WIDE / 2.0) * zoom + panX), (int) Math.round(rowY(n, i) * zoom + panY));
             }
         }
-        for (int i = 0; i < n.t.set.length; i++) {
-            if (n.t.set[i].key.equals(key)) {
-                return 1 + n.t.ins.length + i;
-            }
-        }
-        return 0;
+        return null;
+    }
+
+    /** where a socket is on the component (for tests) */
+    Point socketAt(AlcPuppet.Node n, String key) {
+        u.puppet().place();
+        return new Point((int) Math.round((key == null ? n.x + WIDE : n.x) * zoom + panX), (int) Math.round(socketY(n, key) * zoom + panY));
     }
 
     private static double rowY(AlcPuppet.Node n, int row) {
-        return n.y + HEAD + ROW * row + ROW / 2.0;
+        return n.at + HEAD + ROW * row + ROW / 2.0;
     }
 
     /** What is at this point of the component; null: nothing */
     private Hit hit(int sx, int sy) {
         double x = wx(sx), y = wy(sy);
+        u.puppet().place();
         List<AlcPuppet.Node> all = u.puppet().nodes;
         for (int i = all.size() - 1; i >= 0; i--) {
             AlcPuppet.Node n = all.get(i);
-            if (x < n.x - 12 || x > n.x + WIDE + 12 || y < n.y || y > n.y + AlcPuppet.high(n)) {
+            if (x < n.x - 12 || x > n.x + WIDE + 12 || y < n.at || y > n.at + n.high) {
                 continue;
             }
             Hit h = new Hit();
             h.n = n;
-            if (y < n.y + HEAD) {
-                if (x < n.x || x > n.x + WIDE) {
+            if (y < n.at + HEAD) {
+                h.what = x > n.x + WIDE - 14 ? "out" : x < n.x + 12 && AlcPuppet.main(n) != null ? "in" : "head";
+                h.key = h.what.equals("in") ? AlcPuppet.main(n) : null;
+                if (x < n.x && !h.what.equals("in")) {
                     continue;
                 }
-                h.what = "head";
                 return h;
             }
-            int row = (int) ((y - n.y - HEAD) / ROW);
-            int ins = n.t.ins.length, set = n.t.set.length;
-            h.what = "body";
-            if (row == 0) {
-                h.what = x > n.x + WIDE - 26 ? "out" : n.isPart() && x > n.x + 8 && x < n.x + 82 ? "paint" : "body";
-            } else if (row <= ins) {
+            int row = (int) ((y - n.at - HEAD) / ROW);
+            AlcPuppet.Row r = row < n.rows.size() ? n.rows.get(row) : null;
+            h.what = r == null ? "body" : r.what;
+            h.key = r == null ? null : r.key;
+            if (h.what.equals("top")) {
+                h.what = n.isPart() && x > n.x + 8 && x < n.x + 82 ? "paint" : "body";
+            } else if (h.what.equals("slider") && x < n.x + 10 && n.t.wires) {
                 h.what = "in";
-                h.key = n.t.ins[row - 1][0];
-            } else if (row <= ins + set) {
-                AlcPuppet.Setting s = n.t.set[row - 1 - ins];
-                h.what = x < n.x + 10 && n.t.wires ? "in" : "slider";
-                h.key = s.key;
-            } else if (n.isPart() && row <= ins + set + 4) {
-                h.what = FLAGS[row - ins - set - 1];
-            } else if (n.t.id.equals("math") && row == ins + set + 1) {
-                h.what = "op";
             }
             if ((x < n.x || x > n.x + WIDE) && !h.what.equals("in") && !h.what.equals("out")) {
                 continue;
@@ -258,11 +336,12 @@ final class AlcPuppetNodes extends JComponent {
 
     private CubicCurve2D curve(AlcPuppet.Wire w) {
         AlcPuppet.Node a = u.puppet().node(w.from), b = u.puppet().node(w.to);
-        return a == null || b == null ? null : curve(a.x + WIDE, rowY(a, 0), b.x, rowY(b, inRow(b, w.in)));
+        return a == null || b == null ? null : curve(a.x + WIDE, socketY(a, null), b.x, socketY(b, w.in));
     }
 
     private AlcPuppet.Wire wireAt(int sx, int sy) {
         double r = 6 / zoom, x = wx(sx), y = wy(sy);
+        u.puppet().place();
         for (AlcPuppet.Wire w : u.puppet().wires) {
             CubicCurve2D c = curve(w);
             if (c != null && new BasicStroke((float) (2 * r)).createStrokedShape(c).contains(x, y)) {
@@ -276,6 +355,7 @@ final class AlcPuppetNodes extends JComponent {
 
     private void press(MouseEvent e) {
         from = e.getPoint();
+        moved = false;
         held = hit(e.getX(), e.getY());
         atX = wx(e.getX());
         atY = wy(e.getY());
@@ -290,18 +370,17 @@ final class AlcPuppetNodes extends JComponent {
             held = null;
         }
         wire = null;
-        node = held == null ? -1 : held.n.id;
-        if (held == null) {
+        if (held != null) {
+            select(held.n.id);
+        } else {
             wire = SwingUtilities.isMiddleMouseButton(e) ? null : wireAt(e.getX(), e.getY());
             repaint();
             return;
         }
         final AlcPuppet.Node n = held.n;
-        if (n.isPart()) {
-            u.choose(n);
-        }
         wasX = n.x;
         wasY = n.y;
+        shownY = n.at;
         if (held.what.equals("out")) {
             pulling = n;
         } else if (held.what.equals("in")) {
@@ -339,17 +418,25 @@ final class AlcPuppetNodes extends JComponent {
             return;
         }
         if (held == null) {
+            moved |= e.getX() != from.x || e.getY() != from.y;
             panX += e.getX() - from.x;
             panY += e.getY() - from.y;
             from = e.getPoint();
         } else if (pulling != null) {
             over = hit(e.getX(), e.getY());
+            if (over != null && over.what.equals("more") && !over.n.open && over.n != pulling) {
+                more(over.n);   // to let it in
+                letIn.add(over.n);
+            }
             from = e.getPoint();
         } else if (held.what.equals("slider")) {
             slide(e);
         } else if (held.what.equals("head") || held.what.equals("body")) {
-            held.n.x = (float) (wasX + wx(e.getX()) - atX);
-            held.n.y = (float) (wasY + wy(e.getY()) - atY);
+            if (moved || Math.hypot(wx(e.getX()) - atX, wy(e.getY()) - atY) * zoom >= 4) {   // a click with an unsteady hand moves nothing
+                moved = true;
+                held.n.x = (float) AlcNodeSkin.snap(wasX + wx(e.getX()) - atX, e.isAltDown());
+                held.n.y = (float) AlcNodeSkin.snap(shownY + wy(e.getY()) - atY, e.isAltDown());
+            }
         }
         repaint();
     }
@@ -366,6 +453,12 @@ final class AlcPuppetNodes extends JComponent {
         }
         boolean twice = AlcTap.doubleTap(e);
         Hit now = hit(e.getX(), e.getY());
+        for (AlcPuppet.Node n : letIn) {   // what it only passed over folds away again
+            if (n.open && (now == null || now.n != n || now.key != null && u.puppet().above(n, now.key))) {
+                more(n);
+            }
+        }
+        letIn.clear();
         if (pull != null) {
             if (now != null && now.n != pull && now.what.equals("out")) {
                 now = null;
@@ -378,6 +471,11 @@ final class AlcPuppetNodes extends JComponent {
                 plug(pull, now);
             }
         } else if (h == null) {
+            if (e.getPoint().distance(atX * zoom + panX, atY * zoom + panY) < 4 && !moved) {
+                AlcPuppet.Wire w = wire;
+                select(-1);
+                wire = w;
+            }
             if (twice && wire == null) {
                 addAt(null, e);
             }
@@ -386,7 +484,7 @@ final class AlcPuppetNodes extends JComponent {
                 AlcPuppet.Setting s = h.n.t.setting(h.key);
                 u.set(h.n, s, s.def);
             }
-        } else if (now != null && now.n == h.n && now.what.equals(h.what) && (flag(h.what) >= 0 || h.what.equals("op") || h.what.equals("paint"))) {
+        } else if (now != null && now.n == h.n && now.what.equals(h.what) && (flag(h.what) >= 0 || h.what.equals("op") || h.what.equals("paint") || h.what.equals("more"))) {
             click(h);
         } else if (h.n.x != (float) wasX || h.n.y != (float) wasY) {
             final AlcPuppet.Node n = h.n;
@@ -406,8 +504,18 @@ final class AlcPuppetNodes extends JComponent {
         repaint();
     }
 
+    /** Show all its settings, or fold away the ones used less */
+    private void more(AlcPuppet.Node n) {
+        n.open = !n.open;
+        n.touched.clear();
+        repaint();
+    }
+
     private void click(final Hit h) {
-        if (flag(h.what) >= 0) {
+        if (h.what.equals("more")) {
+            more(h.n);
+        } else if (flag(h.what) >= 0) {
+            u.puppet().touch(h.n, h.what);
             u.press(h.n.title() + ": " + FLAG_KEYS[flag(h.what)]);
         } else if (h.what.equals("paint")) {
             u.press("Paint on: " + h.n.title());
@@ -550,7 +658,7 @@ final class AlcPuppetNodes extends JComponent {
                     public void run() {
                         AlcPuppet.Node n = p.add(type, name, (float) x, (float) y);
                         p.free(n);
-                        node = n.id;
+                        select(n.id);
                         String in = pull == null ? null : socket(p, pull, n, null);
                         if (in != null) {
                             p.wire(pull, n, in);
@@ -599,13 +707,59 @@ final class AlcPuppetNodes extends JComponent {
                     AlcPuppetWindow.importSvg();
                 }
             }));
+            m.addSeparator();
+            m.add(AlcNodeSkin.snapItem());
         }
         return m;
     }
 
-    /** the middle of what is in view */
-    void addHere(Component near) {
-        addMenu(null, wx(getWidth() / 2) - WIDE / 2, wy(getHeight() / 3)).show(near, 0, near.getHeight());
+    // ---------------------------------------------------------------- from the Add node list
+
+    /** Can such a node go in the middle of this wire? */
+    private boolean fits(AlcNodeBrowser.Line l, AlcPuppet.Wire w) {
+        AlcPuppet.Type t = AlcPuppet.TYPES.get(l.id);
+        AlcPuppet.Node a = u.puppet().node(w.from);
+        return t != null && t.ins.length > 0 && a != null && t.ins[0][2].equals(a.t.out) && t.out.equals(a.t.out);
+    }
+
+    /** The pointer is over the canvas with this node (null: no more) */
+    void over(AlcNodeBrowser.Line l, Point p) {
+        ghost = l != null && contains(p) ? l : null;
+        ghostAt = p;
+        AlcPuppet.Wire w = ghost == null ? null : wireAt(p.x, p.y);
+        slot = w != null && fits(l, w) ? w : null;
+        repaint();
+    }
+
+    /** ...and lets it go: on a wire it goes between */
+    void drop(AlcNodeBrowser.Line l, Point p) {
+        over(l, p);
+        AlcPuppet.Wire w = slot;
+        over(null, p);
+        if (contains(p)) {
+            add(l, AlcNodeSkin.snap(wx(p.x) - WIDE / 2.0, false), AlcNodeSkin.snap(wy(p.y) - HEAD / 2.0, false), w);
+        }
+    }
+
+    /** in the middle of what is in view, clear of the others */
+    void add(AlcNodeBrowser.Line l) {
+        add(l, AlcNodeSkin.snap(wx(getWidth() / 2) - WIDE / 2.0, false), AlcNodeSkin.snap(wy(getHeight() / 3), false), null);
+    }
+
+    private void add(final AlcNodeBrowser.Line l, final double x, final double y, final AlcPuppet.Wire in) {
+        final AlcPuppet p = u.puppet();
+        u.edit("Add " + l.name, null, new Runnable() {
+
+            public void run() {
+                AlcPuppet.Node n = p.add(l.id, l.id.equals("signal") ? l.name : "", (float) x, (float) y);
+                p.free(n);
+                if (in != null) {
+                    p.wire(p.node(in.from), n, n.t.ins[0][0]);
+                    p.wire(n, p.node(in.to), in.in);
+                }
+                select(n.id);
+            }
+        });
     }
 
     /** where Symmetry puts the reverse of what is painted on this part */
@@ -670,11 +824,9 @@ final class AlcPuppetNodes extends JComponent {
             return;
         }
         final AlcPuppet.Node n = h.n;
-        node = n.id;
-        wire = null;
+        select(n.id);
         JPopupMenu m = new JPopupMenu();
         if (n.isPart()) {
-            u.choose(n);
             m.add(item(n.uid.equals(u.only()) ? "Back to the whole puppet" : "Paint on this layer alone", "You see it large and still. The audience keeps seeing everything", new Runnable() {
 
                 public void run() {
@@ -737,16 +889,14 @@ final class AlcPuppetNodes extends JComponent {
         }
         String key = keyOf(h);
         Integer midi = key == null ? null : AlcMidiMap.get().allBindings().get(key);
+        if (onPoint != null && pointed(h) != null) {
+            return null;   // the box at the side tells
+        }
         String more = key == null ? "" : midi == null ? ". Right-click: learn a MIDI control" : ". MIDI: " + AlcMidi.describe(midi.intValue());
-        if (h.what.equals("seen")) {
-            return "Whether the audience sees the part itself, or only the strokes on it" + more;
-        } else if (h.what.equals("hold")) {
-            return "On: strokes drawn on it stay on it. Off: they go to the part it hangs on" + more;
-        } else if (h.what.equals("flipX") || h.what.equals("flipY")) {
-            return (h.what.equals("flipX") ? "Turn it over like a page, left to right" : "Turn it over, top to bottom")
-                    + ", across its pivot. What hangs on it goes along, and it moves the other way round" + more;
+        if (flag(h.what) >= 0) {
+            return FLAG_TIPS[flag(h.what)] + more;
         } else if (h.what.equals("paint")) {
-            return "Paint on this layer alone: you see it large and still, the audience sees everything" + more;
+            return PAINT_TIP + more;
         } else if (h.key != null && h.n.t.setting(h.key) != null) {
             return h.n.t.setting(h.key).tip + ". Double-click: back to normal" + more;
         } else if (h.what.equals("out")) {
@@ -759,8 +909,19 @@ final class AlcPuppetNodes extends JComponent {
 
     // ---------------------------------------------------------------- drawing
 
+    /** The Brush Lab's look: what runs along these wires is drawn as one of its kinds, with that one's colour, socket and width */
+    static AlcNodes.Kind kind(String kind) {
+        return kind.equals(AlcPuppet.PART) ? AlcNodes.Kind.POINTS : kind.equals(AlcPuppet.JOINT) ? AlcNodes.Kind.PATH : AlcNodes.Kind.SIGNAL;
+    }
+
     private static Color colour(String kind) {
-        return kind.equals(AlcPuppet.PART) ? AlcTheme.JADE : kind.equals(AlcPuppet.JOINT) ? AlcTheme.SEAFOAM : AlcTheme.GOLD;
+        return AlcNodeSkin.of(kind(kind));
+    }
+
+    /** What a setting says: its value, and what it goes with when a wire has it */
+    static String words(AlcPuppet p, AlcPuppet.Node n, AlcPuppet.Setting s) {
+        AlcPuppet.Node by = p.source(n, s.key);
+        return n.get(s.key) + s.unit + (by == null ? "" : " \u00d7 " + by.title());
     }
 
     private static String cut(String s, FontMetrics f, int wide) {
@@ -780,43 +941,57 @@ final class AlcPuppetNodes extends JComponent {
         g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
         g.setRenderingHint(RenderingHints.KEY_FRACTIONALMETRICS, RenderingHints.VALUE_FRACTIONALMETRICS_ON);
         g.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
-        g.setColor(AlcTheme.WELL);
+        g.setColor(AlcNodeSkin.WELL);
         g.fillRect(0, 0, getWidth(), getHeight());
         AlcPuppet p = u.puppet();
         if (!fitted && getWidth() > 10) {
             fitted = true;
             fit();
         }
+        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_OFF);
+        AlcNodeSkin.grid(g, panX, panY, zoom, getWidth(), getHeight());
+        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
         if (p.nodes.isEmpty()) {
             empty(g);
+            ghost(g);
             g.dispose();
             return;
         }
+        p.place();
         AffineTransform screen = g.getTransform();
         g.translate(panX, panY);
         g.scale(zoom, zoom);
-        for (AlcPuppet.Wire w : p.wires) {
-            CubicCurve2D c = curve(w);
-            if (c == null) {
-                continue;
+        for (int road = 0; road < 2; road++) {   // the signals first: what holds the puppet together lies over them
+            for (AlcPuppet.Wire w : p.wires) {
+                AlcPuppet.Node a = p.node(w.from);
+                CubicCurve2D c = a == null || AlcNodeSkin.route(kind(a.t.out)) != (road == 1) ? null : curve(w);
+                if (c == null) {
+                    continue;
+                }
+                Color q = colour(a.t.out);
+                boolean on = wire == w || slot == w;
+                float wide = AlcNodeSkin.wide(kind(a.t.out));
+                int see = 235;
+                if (road == 0) {   // a signal shows what is in it: brighter as it gets louder
+                    float loud = Math.max(0, Math.min(1, Math.abs(u.rig.value(a.id))));
+                    wide += loud * 0.8f;
+                    see = 100 + (int) (loud * 155);
+                }
+                g.setStroke(new BasicStroke(on ? wide + 1.6f : wide, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+                g.setColor(on ? AlcTheme.BONE : new Color(q.getRed(), q.getGreen(), q.getBlue(), see));
+                g.draw(c);
             }
-            AlcPuppet.Node a = p.node(w.from);
-            Color q = colour(a.t.out);
-            float loud = a.t.out.equals(AlcPuppet.SIGNAL) ? Math.max(0, Math.min(1, Math.abs(u.rig.value(a.id)))) : 0.5f;
-            boolean on = wire == w;
-            g.setStroke(new BasicStroke(on ? 4 : 1.6f + loud * 1.6f));
-            g.setColor(on ? AlcTheme.BONE : new Color(q.getRed(), q.getGreen(), q.getBlue(), 110 + (int) (loud * 145)));
-            g.draw(c);
         }
         for (AlcPuppet.Node n : p.nodes) {
             draw(g, p, n);
         }
         if (pulling != null && from != null) {
             g.setColor(colour(pulling.t.out));
-            g.setStroke(new BasicStroke(2.4f));
-            g.draw(curve(pulling.x + WIDE, rowY(pulling, 0), wx(from.x), wy(from.y)));
+            g.setStroke(new BasicStroke(AlcNodeSkin.wide(kind(pulling.t.out))));
+            g.draw(curve(pulling.x + WIDE, socketY(pulling, null), wx(from.x), wy(from.y)));
         }
         g.setTransform(screen);
+        ghost(g);
         if (note != null && System.currentTimeMillis() < noteTill) {
             g.setFont(AlcTheme.font(Font.PLAIN, 13));
             int w = g.getFontMetrics().stringWidth(note);
@@ -826,6 +1001,18 @@ final class AlcPuppetNodes extends JComponent {
             g.drawString(note, 24, getHeight() - 24);
         }
         g.dispose();
+    }
+
+    /** the node being brought in, at the pointer */
+    private void ghost(Graphics2D g) {
+        if (ghost != null) {
+            g.setFont(AlcNodeSkin.BOLD);
+            int w = g.getFontMetrics().stringWidth(ghost.name) + 20;
+            g.setColor(ghost.colour);
+            g.fill(new RoundRectangle2D.Float(ghostAt.x + 10, ghostAt.y - 12, w, 24, 10, 10));
+            g.setColor(AlcNodeSkin.ON_TITLE);
+            g.drawString(ghost.name, ghostAt.x + 20, ghostAt.y + 4);
+        }
     }
 
     private void empty(Graphics2D g) {
@@ -838,40 +1025,48 @@ final class AlcPuppetNodes extends JComponent {
         g.drawString(s[1], (getWidth() - g.getFontMetrics().stringWidth(s[1])) / 2, getHeight() / 2 + 18);
     }
 
-    private static void socket(Graphics2D g, double x, double y, Color c, boolean full) {
-        Ellipse2D e = new Ellipse2D.Double(x - 5, y - 5, 10, 10);
-        g.setColor(full ? c : AlcTheme.LACQUER);
-        g.fill(e);
-        g.setColor(c);
-        g.setStroke(new BasicStroke(1.6f));
-        g.draw(e);
+    /** near: the pointer is on its node, or a wire is being pulled. Until then one with nothing in it is small */
+    private static void socket(Graphics2D g, double x, double y, String kind, boolean full, boolean near) {
+        if (full) {
+            AlcNodeSkin.socket(g, kind(kind), x, y, AlcNodeSkin.SOCKET, colour(kind));
+        } else if (near) {
+            AlcNodeSkin.socket(g, kind(kind), x, y, AlcNodeSkin.SOCKET, AlcNodeSkin.WELL);
+        } else {
+            AlcNodeSkin.hollow(g, kind(kind), x, y, colour(kind));
+        }
+    }
+
+    private boolean near(AlcPuppet.Node n) {
+        return pulling != null || over != null && over.n == n;
     }
 
     private void draw(Graphics2D g, AlcPuppet p, AlcPuppet.Node n) {
-        int h = AlcPuppet.high(n);
-        boolean on = node == n.id || n.isPart() && n == u.chosen();
-        RoundRectangle2D box = new RoundRectangle2D.Float(n.x, n.y, WIDE, h, 12, 12);
-        g.setColor(AlcTheme.WELL_LIGHT);
+        int h = n.high;
+        boolean on = node == n.id;
+        RoundRectangle2D box = new RoundRectangle2D.Float(n.x, n.at, WIDE, h, 12, 12);
+        g.setColor(AlcNodeSkin.BOX);
         g.fill(box);
         Color c = colour(n.t.out);
         java.awt.Shape clip = g.getClip();
-        g.clip(new Rectangle2D.Float(n.x, n.y, WIDE, HEAD));
-        g.setColor(new Color(c.getRed(), c.getGreen(), c.getBlue(), 46));
+        g.clip(new Rectangle2D.Float(n.x, n.at, WIDE, HEAD));
+        g.setColor(AlcNodeSkin.title(c, on));
         g.fill(box);
         g.setClip(clip);
-        g.setColor(on ? AlcTheme.BONE : AlcTheme.CELADON_GREEN);
-        g.setStroke(new BasicStroke(on ? 2 : 1.2f));
+        g.setColor(on ? AlcTheme.accent() : AlcNodeSkin.EDGE);
+        g.setStroke(new BasicStroke(on ? 2 : 1));
         g.draw(box);
 
         g.setFont(AlcTheme.font(Font.BOLD, 13));
-        g.setColor(AlcTheme.BONE);
-        g.drawString(cut(n.title(), g.getFontMetrics(), WIDE - 74), n.x + 11, n.y + 19);
-        g.setFont(AlcTheme.font(Font.PLAIN, 11));
-        g.setColor(c);
+        g.setColor(AlcNodeSkin.ON_TITLE);
+        FontMetrics big = g.getFontMetrics();
+        g.setFont(AlcNodeSkin.SMALL);
         FontMetrics small = g.getFontMetrics();
-        if (!n.title().equals(n.t.name)) {
-            g.drawString(n.t.name, n.x + WIDE - 11 - small.stringWidth(n.t.name), n.y + 18);
-        }
+        String type = n.title().equals(n.t.name) ? "" : n.t.name;
+        int tag = type.isEmpty() ? 0 : small.stringWidth(type) + 8;
+        g.drawString(type, n.x + WIDE - 12 - small.stringWidth(type), n.at + 18);
+        g.setFont(big.getFont());
+        g.drawString(cut(n.title(), big, WIDE - 26 - tag), n.x + 13, n.at + 19);
+        g.setFont(small.getFont());
 
         // what it gives
         double y = rowY(n, 0);
@@ -882,51 +1077,73 @@ final class AlcPuppetNodes extends JComponent {
         if (n.t.out.equals(AlcPuppet.SIGNAL)) {
             float v = u.rig.value(n.id);
             g.setColor(AlcTheme.LACQUER);
-            g.fill(new RoundRectangle2D.Double(n.x + 12, y - 4, WIDE - 40, 8, 8, 8));
+            g.fill(new RoundRectangle2D.Double(n.x + 12, y - 4, WIDE - 24, 8, 8, 8));
             g.setColor(v < 0 ? AlcTheme.COPPER : c);
-            g.fill(new RoundRectangle2D.Double(n.x + 12, y - 4, (WIDE - 40) * Math.min(1, Math.abs(v)), 8, 8, 8));
+            g.fill(new RoundRectangle2D.Double(n.x + 12, y - 4, (WIDE - 24) * Math.min(1, Math.abs(v)), 8, 8, 8));
         } else if (n.isPart()) {
             boolean alone = n.uid.equals(u.only());
-            g.setColor(alone ? AlcTheme.GOLD : AlcTheme.box());
+            g.setColor(alone ? AlcTheme.GOLD : AlcNodeSkin.CONTROL);
             g.fill(new RoundRectangle2D.Double(n.x + 10, y - 9, 70, 18, 9, 9));
             g.setColor(alone ? AlcTheme.LACQUER : AlcTheme.BONE);
             g.drawString("Paint on", n.x + 45 - small.stringWidth("Paint on") / 2f, (float) y + 4);
             badge(g, AlcPuppets.key("Paint on: " + n.title()), n.x + 86, y);
         }
-        if (!n.t.out.equals(AlcPuppet.SIGNAL)) {
-            String s = n.isPart() ? "Holds" : "To parts";
-            g.setColor(AlcTheme.MUTED);
-            g.drawString(s, n.x + WIDE - 14 - small.stringWidth(s), (float) y + 4);
+        String main = AlcPuppet.main(n);
+        if (!n.t.out.equals(AlcPuppet.SIGNAL)) {   // where it hangs, in words
+            AlcPuppet.Node by = n.isPart() ? p.parent(n) : p.source(n, main);
+            boolean midi = n.isPart() && AlcMidiMap.get().has(AlcPuppets.key("Paint on: " + n.title()));
+            String s = by == null ? n.isPart() ? "" : "Hangs on nothing yet" : (n.isPart() ? "on " : "Hangs on ") + by.title();
+            s = cut(s, small, n.isPart() ? midi ? 82 : 96 : WIDE - 24);
+            g.setColor(AlcTheme.textDim());
+            g.drawString(s, n.isPart() ? n.x + WIDE - 12 - small.stringWidth(s) : n.x + 12, (float) y + 4);
         }
-        socket(g, n.x + WIDE, y, c, out);
+        boolean near = near(n);
+        socket(g, n.x + WIDE, socketY(n, null), n.t.out, out, near);
+        if (main != null) {
+            socket(g, n.x, socketY(n, main), n.t.ins[0][2], p.source(n, main) != null, near);
+        }
 
-        int row = 1;
-        for (String[] i : n.t.ins) {
-            y = rowY(n, row++);
-            AlcPuppet.Node src = p.source(n, i[0]);
-            socket(g, n.x, y, colour(i[2]), src != null);
-            g.setColor(AlcTheme.MUTED);
-            String s = i[1];
-            if (n.isPart() && src != null && p.parent(n) != null) {
-                s = "On " + p.parent(n).title();
+        for (int k = 1; k < n.rows.size(); k++) {
+            AlcPuppet.Row r = n.rows.get(k);
+            y = rowY(n, k);
+            if (r.what.equals("slider")) {
+                slider(g, p, n, n.t.setting(r.key), y);
+            } else if (r.what.equals("in")) {
+                String[] i = n.t.ins[k - 1];
+                socket(g, n.x, y, i[2], p.source(n, i[0]) != null, near);
+                g.setColor(AlcTheme.textDim());
+                g.drawString(cut(i[1], small, WIDE - 28), n.x + 14, (float) y + 4);
+            } else if (r.what.equals("more")) {
+                g.setColor(AlcTheme.lineAlpha());
+                g.setStroke(new BasicStroke(1));
+                g.draw(new java.awt.geom.Line2D.Double(n.x + 1, y - ROW / 2.0, n.x + WIDE - 1, y - ROW / 2.0));
+                g.setColor(AlcTheme.textDim());
+                double a = n.x + 16;
+                java.awt.geom.Path2D t = new java.awt.geom.Path2D.Double();
+                if (n.open) {
+                    t.moveTo(a - 4, y - 2.5);
+                    t.lineTo(a + 4, y - 2.5);
+                    t.lineTo(a, y + 2.5);
+                } else {
+                    t.moveTo(a - 2.5, y - 4);
+                    t.lineTo(a - 2.5, y + 4);
+                    t.lineTo(a + 2.5, y);
+                }
+                t.closePath();
+                g.fill(t);
+                g.setColor(AlcTheme.text());
+                g.setFont(AlcNodeSkin.SMALL.deriveFont(Font.BOLD));
+                g.drawString(n.open ? "More settings" : r.n + " more settings", n.x + 26, (float) y + 4);
+                g.setFont(small.getFont());
+            } else if (r.what.equals("op")) {
+                g.setColor(AlcNodeSkin.CONTROL);
+                g.fill(new RoundRectangle2D.Double(n.x + 10, y - 9, WIDE - 20, 18, 9, 9));
+                g.setColor(AlcTheme.BONE);
+                g.drawString(n.op, n.x + WIDE / 2f - small.stringWidth(n.op) / 2f, (float) y + 4);
+            } else {
+                int i = flag(r.what);
+                flag(g, n, y, FLAG_LABELS[i], i == 0 ? n.seen : i == 1 ? n.hold : i == 2 ? n.flipX : n.flipY, ": " + FLAG_KEYS[i]);
             }
-            g.drawString(cut(s, small, WIDE - 28), n.x + 14, (float) y + 4);
-        }
-        for (AlcPuppet.Setting s : n.t.set) {
-            y = rowY(n, row++);
-            slider(g, p, n, s, y);
-        }
-        if (n.isPart()) {
-            flag(g, n, rowY(n, row++), "Audience sees it", n.seen, ": Audience sees");
-            flag(g, n, rowY(n, row++), "Strokes stay on it", n.hold, ": Strokes stay");
-            flag(g, n, rowY(n, row++), "Flip across its pivot", n.flipX, ": " + AlcPuppets.FLIP_X);
-            flag(g, n, rowY(n, row++), "Flip up and down", n.flipY, ": " + AlcPuppets.FLIP_Y);
-        } else if (n.t.id.equals("math")) {
-            y = rowY(n, row);
-            g.setColor(AlcTheme.box());
-            g.fill(new RoundRectangle2D.Double(n.x + 10, y - 9, WIDE - 20, 18, 9, 9));
-            g.setColor(AlcTheme.BONE);
-            g.drawString(n.op, n.x + WIDE / 2f - small.stringWidth(n.op) / 2f, (float) y + 4);
         }
     }
 
@@ -941,19 +1158,24 @@ final class AlcPuppetNodes extends JComponent {
         g.setColor(new Color(c.getRed(), c.getGreen(), c.getBlue(), 90));
         g.fill(new Rectangle2D.Double(x + w * Math.min(zero, at), y - 9, w * Math.abs(at - zero), 18));
         g.setColor(c);
-        g.fill(new Rectangle2D.Double(x + w * at - 1, y - 9, 2, 18));
-        if (wired) {   // where the music has it now
+        if (!wired) {
+            g.fill(new Rectangle2D.Double(x + w * at - 1, y - 9, 2, 18));
+        } else {   // where it stands (short: the words are there), and where the music has it now
+            g.fill(new Rectangle2D.Double(x + w * at - 1, y - 9, 2, 4));
             double now = Math.max(0, Math.min(1, (u.rig.live(n, s.key) - s.lo) / span));
             g.fill(new Rectangle2D.Double(x + w * Math.min(zero, now), y + 6, w * Math.abs(now - zero), 3));
         }
         FontMetrics f = g.getFontMetrics();
-        String t = v + s.unit;
-        g.setColor(AlcTheme.BONE);
+        String own = AlcPuppets.keyOf(n, s);
+        int badge = AlcMidiMap.get().has(own) || AlcModulation.get().isModulated(own) ? 16 : 0;
+        String t = cut(words(p, n, s), f, (int) w - 22 - f.stringWidth(s.label) - badge);
+        g.setColor(AlcTheme.text());
         g.drawString(s.label, (float) x + 7, (float) y + 4);
+        g.setColor(wired ? AlcNodeSkin.SIGNAL : AlcTheme.text());
         g.drawString(t, (float) (x + w - 7 - f.stringWidth(t)), (float) y + 4);
         badge(g, AlcPuppets.keyOf(n, s), x + 12 + f.stringWidth(s.label), y);
         if (n.t.wires) {
-            socket(g, n.x, y, AlcTheme.GOLD, wired);
+            socket(g, n.x, y, AlcPuppet.SIGNAL, wired, near(n));
         }
     }
 
@@ -969,7 +1191,7 @@ final class AlcPuppetNodes extends JComponent {
 
     /** a knob or pad works it: M */
     private static void badge(Graphics2D g, String key, double x, double y) {
-        boolean midi = AlcMidiMap.get().allBindings().containsKey(key);
+        boolean midi = AlcMidiMap.get().has(key);
         if (midi || AlcModulation.get().isModulated(key)) {
             g.setColor(midi ? AlcTheme.COPPER : AlcTheme.SEAFOAM);
             g.fill(new RoundRectangle2D.Double(x, y - 6, 13, 12, 5, 5));
