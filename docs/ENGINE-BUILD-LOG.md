@@ -260,3 +260,10 @@ Branch `claude/puppets`, on top of .56. Not merged, released or installed.
     a minute in the full part, 100 in the breakdown, 250 in the build. The puppet's first line has a second number, so
     puppets laid out before joints had more rows are moved apart when opened.
 11. **Not tested:** tablet, real Resolume, real music, a real MIDI controller. Jacob ran the first two rounds on Windows (RTX 5090, 60 FPS with the first).
+
+## Put together as 2026.12.21.57
+
+On December 29 Jacob asked for the flutter and said the puppets are otherwise right, then said this goes on to the other Claude chat.
+The update zip is .56's with `Kinseam.jar` replaced: the classes from this branch, the libraries as shipped in .56. It is in
+`C:\Users\jacob\Kinseam-release` with its `.sha256`; the text is `docs/RELEASE-NOTES-2026.12.21.57.md`. Not merged, released or installed.
+Left to do: `docs/Kinseam-Manual.pdf` with the Puppets chapter, screenshots of the Puppets window, the installer.
