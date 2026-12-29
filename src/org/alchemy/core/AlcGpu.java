@@ -215,6 +215,45 @@ public final class AlcGpu implements AlcConstants {
         }
     }
 
+    /**
+     * Kinseam puppets: these strokes, as they look right now, on a see-through picture of their own (the layer view).
+     * Planned here; the card draws it after the canvas's frame. Null: the card can't, the processor should.
+     */
+    static Future<Boolean> beside(final AlcCanvas canvas, List<AlcShape> shapes, final BufferedImage into) {
+        final int[] pixels = pixelsOf(into);
+        if (!isActive() || Engine.instance == null || pixels == null) {
+            return null;
+        }
+        for (AlcShape s : shapes) {
+            Paint p = s.getPaint();
+            if (!(p instanceof Color || p instanceof GradientPaint || p instanceof TexturePaint)
+                    || !AlcBlend.onCard(s.blend) || s.blend == AlcConstants.BLEND_MULTIPLY) {
+                return null;
+            }
+        }
+        try {
+            if (Engine.beside == null) {
+                Engine.beside = executor().submit(new Callable<Engine>() {
+
+                    public Engine call() {
+                        return new Engine(true);
+                    }
+                }).get();
+            }
+            final Engine e = Engine.beside;
+            final Engine.Plan plan = e.plan(canvas, shapes, into.getWidth(), into.getHeight(), true, 1f, null, Integer.MAX_VALUE);
+            return executor().submit(new Callable<Boolean>() {
+
+                public Boolean call() {
+                    return e.draw(plan, pixels, true);
+                }
+            });
+        } catch (Exception ex) {
+            System.err.println("Kinseam GPU: the layer view is drawn on the processor - " + ex);
+            return null;
+        }
+    }
+
     /** the one of the two that isn't showing, at this size */
     private static BufferedImage freeScreenPic(int w, int h) {
         int i = screenPics[0] != null && screenPics[0] == screenPic ? 1 : 0;
@@ -636,12 +675,21 @@ public final class AlcGpu implements AlcConstants {
 
         static Engine get() {
             if (instance == null) {
-                instance = new Engine();
+                instance = new Engine(false);
             }
             return instance;
         }
 
-        private Engine() {
+        /** draws the puppet's layer view beside the canvas: nothing of the canvas's (its kept base, its numbers) is touched */
+        private final boolean side;
+        private static volatile Engine beside;
+
+        private Engine(boolean side) {
+            this.side = side;
+            if (side) {
+                setUp();   // on the same card thread, in the same context
+                return;
+            }
             if (Alchemy.OS == OS_MAC) {
                 macContext();
             } else {
@@ -715,6 +763,9 @@ public final class AlcGpu implements AlcConstants {
             glBindBuffer(GL_ARRAY_BUFFER, vbo);
             glEnableVertexAttribArray(0);
             glVertexAttribPointer(0, 2, GL_FLOAT, false, 8, 0);
+            if (side) {
+                return;
+            }
             String r = glGetString(GL_RENDERER);
             rendererName = r == null ? "OpenGL" : r.replace("/PCIe/SSE2", "").trim();
             System.out.println("Kinseam GPU: " + glGetString(GL_RENDERER) + " / " + glGetString(GL_VERSION)
@@ -825,7 +876,9 @@ public final class AlcGpu implements AlcConstants {
             fbW = w;
             fbH = h;
             fbSamples = want;
-            samplesInUse = Math.max(1, want);
+            if (!side) {
+                samplesInUse = Math.max(1, want);
+            }
         }
 
         private static int renderbuffer(int samples, int format, int w, int h) {
@@ -921,7 +974,7 @@ public final class AlcGpu implements AlcConstants {
                 bgImage = canvas.getImage();
                 bgAt = canvas.getImageLocation();
             }
-            boolean cacheable = bgImage == null || fx != null;
+            boolean cacheable = !side && (bgImage == null || fx != null);
             Image layerImage = fx != null ? null : bgImage;   // with effects the image goes under them, at the end
 
             // 1. how much of the cached base is still right
@@ -1009,8 +1062,10 @@ public final class AlcGpu implements AlcConstants {
                     inked++;
                 }
             }
-            AlcGpuInk.inks = inked;
-            AlcGpuInk.outlines = nAll - from - inked;
+            if (!side) {
+                AlcGpuInk.inks = inked;
+                AlcGpuInk.outlines = nAll - from - inked;
+            }
             // shaded ink in the cached base: not drawn again, but its shading is
             int lit = 0;
             for (int i = 0; i < from; i++) {
@@ -1086,7 +1141,9 @@ public final class AlcGpu implements AlcConstants {
             p.rs = rs;
             p.fx = fx;
             tGeo = (tGeo * 7 + (System.nanoTime() - t0)) / 8;
-            cachedShapes = baseCount;
+            if (!side) {
+                cachedShapes = baseCount;
+            }
             return p;
         }
 
@@ -1206,6 +1263,9 @@ public final class AlcGpu implements AlcConstants {
             }
             glBindFramebuffer(GL_FRAMEBUFFER, 0);
             sweepTextures();
+            if (side) {
+                return true;
+            }
             long t3 = System.nanoTime();
             tDraw = (tDraw * 7 + (t2 - t1)) / 8;
             tRead = (tRead * 7 + (t3 - t2)) / 8;
@@ -1232,7 +1292,9 @@ public final class AlcGpu implements AlcConstants {
                     count++;
                 }
             }
-            shadedShapes = count;
+            if (!side) {
+                shadedShapes = count;
+            }
             if (count == 0) {
                 return;
             }
