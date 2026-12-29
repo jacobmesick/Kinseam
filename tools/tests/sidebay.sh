@@ -23,7 +23,7 @@ sleep 2
 KINSEAM_DIR="$KINSEAM_DIR" ROBOT="$JBIN/java -cp $D org.alchemy.core.RobotDrag" timeout 300 "$PY" - <<'PYEOF'
 import sys, os, json, time, subprocess
 sys.path.insert(0, 'tools/tests'); import kmcp
-from PIL import ImageGrab
+from PIL import ImageGrab, ImageChops
 fails = 0
 def need(ok, what):
     global fails
@@ -73,25 +73,26 @@ need(r['place']['open'] and r['query'] == 'glitt', 'typing in the search stays i
 robot('key', sb[0] + 20, sb[1] + sb[3] // 2, 27)
 
 # a drag that starts on a bay never reaches the canvas; the same drag started on the canvas does
-# (on this test display the canvas shows the pen's guide line while drawing: count its pixels)
-def canvas_ink(x0, x1, y0, y1):
-    im = ImageGrab.grab(xdisplay=os.environ.get('DISPLAY', ':99')).crop((x0, y0, x1, y1)).convert('RGB')
-    return sum(1 for (r, g, b) in im.getdata() if r + g + b > 150)
+# (on this test display the canvas shows the pen's guide line while drawing: count the pixels that changed)
+def look(x0, x1, y0, y1):
+    im = ImageGrab.grab(xdisplay=os.environ.get('DISPLAY', ':99')).crop((x0, y0, x1, y1)).convert('L')
+    return im
+def changed(a, b): return sum(ImageChops.difference(a, b).point(lambda v: 255 if v > 40 else 0).histogram()[255:])
 kmcp.text('select_brush', name='Kintsugi')
 kmcp.text('clear_canvas')
 time.sleep(0.8)
 mx = (lb[0] + lb[2] + rb[0]) // 2
 yb = rb[1] + rb[3] - 140
 box = (lb[0] + lb[2] + 10, rb[0] - 10, yb - 120, yb + 20)
-ink0 = canvas_ink(*box)
+ink0 = look(*box)
 robot(rb[0] + 40, yb, mx, yb - 100)
 time.sleep(0.5)
-ink1 = canvas_ink(*box)
-need(ink1 - ink0 < 20, 'a drag that starts on the Brushes panel leaves nothing on the canvas: %d -> %d' % (ink0, ink1))
+ink1 = look(*box)
+n = changed(ink0, ink1); need(n < 20, 'a drag that starts on the Brushes panel leaves nothing on the canvas: %d pixels' % n)
 robot(mx + 60, yb, mx - 60, yb - 100)
 time.sleep(0.5)
-ink2 = canvas_ink(*box)
-need(ink2 - ink1 >= 20, 'the same drag started on the canvas does: %d -> %d' % (ink1, ink2))
+ink2 = look(*box)
+n = changed(ink1, ink2); need(n >= 20, 'the same drag started on the canvas does: %d pixels' % n)
 kmcp.text('clear_canvas')
 time.sleep(0.5)
 

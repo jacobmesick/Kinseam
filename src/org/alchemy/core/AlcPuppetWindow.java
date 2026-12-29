@@ -23,7 +23,6 @@ import javax.swing.AbstractButton;
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
-import javax.swing.JFileChooser;
 import javax.swing.JLabel;
 import javax.swing.JMenuItem;
 import javax.swing.JOptionPane;
@@ -399,10 +398,13 @@ final class AlcPuppetWindow extends AlcPanelDialog {
     }
 
     private static File choose(String title, File in) {
-        JFileChooser fc = in == null ? new JFileChooser() : new JFileChooser(in);
+        if (!AlcFileChooser.ready()) {
+            return null;
+        }
+        AlcFileChooser fc = in == null ? new AlcFileChooser() : new AlcFileChooser(in);
         fc.setDialogTitle(title);
         fc.setFileFilter(new javax.swing.filechooser.FileNameExtensionFilter("SVG (*.svg)", "svg"));
-        return fc.showOpenDialog(window == null ? (Component) Alchemy.window : window) == JFileChooser.APPROVE_OPTION ? fc.getSelectedFile() : null;
+        return fc.showOpenDialog(window == null ? (Component) Alchemy.window : window) == AlcFileChooser.APPROVE_OPTION ? fc.getSelectedFile() : null;
     }
 
     private static File lastFolder;

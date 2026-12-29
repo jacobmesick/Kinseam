@@ -41,7 +41,14 @@ def pic(view='canvas'):
 def ink(m): return m.histogram()[255]
 def pose(v):
     for s in ('Kick', 'Bass', 'Snare', 'Wave 1 bar', 'Wave 4 bars'): P(action='play', name=s, value=v)
-    time.sleep(.6)
+    rest()
+def rest(most=8):
+    # the parts hang on springs: wait until they have stopped swinging, not a fixed time
+    end = time.time() + most; time.sleep(.5); old = None
+    while time.time() < end:
+        now = [v for p in P()['parts'] for v in p['matrix']]
+        if old is not None and max(abs(a - b) for a, b in zip(now, old)) < .3: return
+        old = now; time.sleep(.2)
 def parts(): return {p['name']: p for p in P()['parts']}
 def near(a, b, d=9): return a is not None and max(abs(p - q) for p, q in zip(a, b)) < d
 def draw(*pts): T('draw_stroke', points=[list(p) for p in pts], duration_ms=200); time.sleep(.3)
@@ -84,7 +91,7 @@ need(on['Body'] > 0 and on[W] == 1, 'the body has its own strokes')
 f = lambda n: os.path.join(OUT, n)
 T('canvas_file', action='save', path=f('a.kcanvas')); T('canvas_file', action='export_vector', path=f('a.svg')); P(action='save', path=f('p.svg'))
 def back(what):
-    time.sleep(.6); now = pic()
+    rest(); now = pic()
     need({k: v['shapes_on_it'] for k, v in parts().items()} == on and P(action='nodes') == nodes, what + ': the puppet, and its strokes on their parts')
     need(ink(ImageChops.difference(now, was)) < ink(was) * .25, what + ': the same picture')
 for what, how in (('canvas file', dict(action='open', path=f('a.kcanvas'))), ('living SVG', dict(action='open_living', path=f('a.svg'), way='finished')), ('living SVG, drawn again', dict(action='open_living', path=f('a.svg'), way='redraw'))):
