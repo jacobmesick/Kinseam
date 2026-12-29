@@ -348,3 +348,16 @@ After the retest above, December 29. Same branch (`claude/stroke-limit`), not pu
    work, on this Windows stand-in for the Linux harness; why was not looked into. Confetti there goes by chance (100 to 190 px, needs 150, both builds).
    `layerorder` can't run here (no `ImageGrab`). Not tested: tablet, real Resolume, real music.
 10. **Try-out copy:** `kinseam-dev/try-1000` has this build. Its settings, brushes and canvases were kept.
+
+## On top of .58
+
+December 29. Master (a91469dd, 2026.12.21.58) is merged into `claude/stroke-limit` (0367387a). Local only: not pushed, merged to master or released.
+
+1. **Stroke limit:** .58 had its own change to 1,000 with a box to type the number. That one is kept, 35 to 1,000. Added: the slider stops at every 50 when dragged,
+   and the box's arrows go to the next 50. Any number can still be typed. `StrokeLimitCheck` tests it; `LayerLimitCheck` and `limitSlider` from the first version are gone.
+2. **Checks:** 179 pass, the same 7 fail as before the merge, 8 that open windows or move the mouse were not run. All 103 pictures were compared again
+   (at most 0.54% of painted pixels differ clearly). Five brushes timed again: about as before the merge (Interference and Survey Map 60 at 100 strokes, Feather Wings at 350,
+   Contour Map at 450, Echo Tunnel at 100).
+3. `kinseam-dev/try-1000` has this build.
+4. **After a full run of the checks on Windows** delete what they leave in the working folder: `Kinseam.jar`, `modules/m.zip` and `update/`. 2b35273f committed them by mistake; they are out again.
+5. Draft PR 12 (Alchemy's old brushes removed) is not in this.
