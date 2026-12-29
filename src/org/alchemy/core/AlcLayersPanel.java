@@ -20,6 +20,8 @@ import javax.swing.JDialog;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JSlider;
+import javax.swing.JSpinner;
+import javax.swing.SpinnerNumberModel;
 import javax.swing.Timer;
 import javax.swing.event.ChangeEvent;
 import javax.swing.event.ChangeListener;
@@ -35,32 +37,64 @@ final class AlcLayersPanel extends AlcPanelDialog {
     private final javax.swing.JProgressBar roomBar = new javax.swing.JProgressBar(0, 100);
     private final JCheckBox letGo = new JCheckBox("When it is full, let the oldest strokes fade out");
 
+    /** The stroke limit: a slider, and the number to type */
+    static JPanel limitRow(final AlcLayerLimit lim) {
+        final JSlider slider = new JSlider(AlcLayerLimit.MIN, AlcLayerLimit.MAX, lim.getLimit());
+        slider.setMajorTickSpacing(193);
+        slider.setPaintTicks(true);
+        final JSpinner number = new JSpinner(new SpinnerNumberModel(lim.getLimit(), AlcLayerLimit.MIN, AlcLayerLimit.MAX, 5));
+        number.setEditor(new JSpinner.NumberEditor(number, "#"));
+        number.setToolTipText("Strokes to keep, " + AlcLayerLimit.MIN + " to " + AlcLayerLimit.MAX);
+        number.getAccessibleContext().setAccessibleName("Strokes to keep");
+        slider.addChangeListener(new ChangeListener() {
+
+            public void stateChanged(ChangeEvent e) {
+                if (!slider.getValueIsAdjusting()) {
+                    lim.setLimit(slider.getValue());
+                }
+                if (!number.getValue().equals(slider.getValue())) {
+                    number.setValue(slider.getValue());
+                }
+            }
+        });
+        number.addChangeListener(new ChangeListener() {
+
+            public void stateChanged(ChangeEvent e) {
+                if (!number.getValue().equals(slider.getValue())) {
+                    slider.setValue((Integer) number.getValue());
+                }
+            }
+        });
+        JPanel right = new JPanel(new BorderLayout(6, 0)), row = new JPanel(new BorderLayout(8, 0));
+        right.add(number, BorderLayout.CENTER);
+        right.add(new JLabel("strokes"), BorderLayout.EAST);
+        row.add(slider, BorderLayout.CENTER);
+        row.add(right, BorderLayout.EAST);
+        enable(row, lim.isEnabled());
+        return row;
+    }
+
+    private static void enable(java.awt.Container c, boolean on) {
+        for (java.awt.Component k : c.getComponents()) {
+            k.setEnabled(on);
+            if (k instanceof JPanel) {
+                enable((JPanel) k, on);
+            }
+        }
+    }
+
     AlcLayersPanel(java.awt.Frame owner) {
         super(owner, "Visual Performance", "layers");
         AlcWindowMemory.remember(this, "layers");
         final AlcLayerLimit lim = AlcLayerLimit.get();
 
         final JCheckBox on = new JCheckBox("Keep only the newest strokes", lim.isEnabled());
-        final JLabel value = new JLabel();
-        final JSlider slider = new JSlider(AlcLayerLimit.MIN, AlcLayerLimit.MAX, lim.getLimit());
-        slider.setMajorTickSpacing(35);
-        slider.setPaintTicks(true);
-        value.setText(lim.getLimit() + " strokes");
-        slider.setEnabled(lim.isEnabled());
-        slider.addChangeListener(new ChangeListener() {
-
-            public void stateChanged(ChangeEvent e) {
-                value.setText(slider.getValue() + " strokes");
-                if (!slider.getValueIsAdjusting()) {
-                    lim.setLimit(slider.getValue());
-                }
-            }
-        });
+        final JPanel row = limitRow(lim);
         on.addActionListener(new ActionListener() {
 
             public void actionPerformed(ActionEvent e) {
                 lim.setEnabled(on.isSelected());
-                slider.setEnabled(on.isSelected());
+                enable(row, on.isSelected());
             }
         });
 
@@ -76,9 +110,6 @@ final class AlcLayersPanel extends AlcPanelDialog {
                 + "A stroke is everything one pen-down to pen-up made.</html>"));
         text.add(Box.createVerticalStrut(10));
         text.add(on);
-        JPanel row = new JPanel(new BorderLayout(8, 0));
-        row.add(slider, BorderLayout.CENTER);
-        row.add(value, BorderLayout.EAST);
         text.add(row);
         text.add(Box.createVerticalStrut(6));
         text.add(count);

@@ -19,16 +19,16 @@ def click(b):
     p = where()['buttons'].get(b); need(p is not None, 'button ' + b); robot('click', *p)
 def screen(): return ImageGrab.grab(xdisplay=os.environ.get('DISPLAY', ':99')).convert('RGB')
 def lab(im):
-    """The Brush Lab's own part of the screen: from its first button to the end of its test stroke"""
+    """The Brush Lab's own part of the screen: from the Add node button to the end of its test stroke"""
     w = where(); k = im.width / 1600.0
-    x = w['canvas'][0] - 3 if w['canvas'][0] < 450 else w['search'][0] - 26   # the browser may be shut
-    y, r = w['buttons']['New...'][1] - 22, w['stroke'][0] + w['stroke'][2] + 6
+    x = w['canvas'][0] - 3
+    y, r = w['buttons']['Add node'][1] - 22, w['stroke'][0] + w['stroke'][2] + 6
     return im.crop([round(v * k) for v in (x, y, r, w['canvas'][1] + w['canvas'][3] + 24)])
 def shot(name, kick=False):
     im = lab(screen())
     if kick:   # the fullest test stroke of a beat or so
         w = where(); x, y, wide, high = w['stroke']; all = []
-        for i in range(16):
+        for i in range(30):
             s = screen(); q = s.width / 1600.0
             t = s.crop([round(v * q) for v in (x, y, x + wide, y + high)]).convert('L')
             all.append((sum(t.histogram()[:235]), i, s)); time.sleep(0.03)
@@ -36,8 +36,8 @@ def shot(name, kick=False):
     im.thumbnail((1800, 1800)); im.save(os.path.join(OUT, 'step-%s.png' % name), optimize=True)
 def nodes(w): return set(k.split('.')[0] for k in w['sockets'])
 def place(name, to):
-    """A node dragged in from the browser"""
-    w = where(); had = nodes(w)
+    """A node dragged in from the Add node list"""
+    click('Add node'); w = where(); had = nodes(w)
     robot('fill', w['search'][0], w['search'][1], name.lower()); w = where()
     need(name in w['browser'], 'searching finds ' + name)
     robot(*(w['browser'][name] + to)); w = where(); new = nodes(w) - had
@@ -78,15 +78,15 @@ number(a + '.spacing', 44); number(st + '.size', 34); time.sleep(3.5); shot('5-s
 k = place('Kick', at(0.10, 0.80)); wire(k + '.o', st + '.size'); fit()
 c = place('Curve', halfway(k + '.o', st + '.size')); fit(); number(c + '.lo', 0.4); number(c + '.hi', 1.4); time.sleep(0.6); shot('6-kick', kick=True)
 # 7: colours
-pa = place('Palette', at(0.60, 0.78)); click('Node browser'); fit(); wire(pa + '.o', l + '.c'); time.sleep(0.6); shot('7-colour', kick=True)
+pa = place('Palette', at(0.60, 0.78)); fit(); wire(pa + '.o', l + '.c'); click('Tidy'); time.sleep(0.8); shot('7-colour', kick=True)
 # 8: what doesn't fit
 said = wire(l + '.o', 'ribbon1.a'); shot('8-refused'); need('plugs only into the Brush' in said, said); time.sleep(5)
 # 9: a slider of its own
-x, y = halfway(c + '.o', st + '.size'); robot('rclick', x, y); shot('9-menu'); robot('click', x + 30, y + 14); time.sleep(0.6); fit(); shot('9-pin', kick=True)
+x, y = halfway(c + '.o', st + '.size'); robot('rclick', x, y); shot('9-menu'); robot('click', x + 30, y + 14); time.sleep(0.6); click('Tidy'); time.sleep(0.8); shot('9-pin', kick=True)
 need(any(n.startswith('pin') for n in nodes(where())), 'the wire is pinned: ' + where()['status'])
 # 10: previews
 for n in (a, st, l):
-    s = where()['sockets']; p = (s[n + '.o'][0] - 40, s[n + '.o'][1] - 10); robot('click', *p); robot('key', *p, 80)
+    s = where()['sockets']; p = (s[n + '.o'][0] - 40, s[n + '.o'][1]); robot('click', *p); robot('key', *p, 80)
 fit(); time.sleep(0.6); shot('10-previews', kick=True)
 print(text())
 

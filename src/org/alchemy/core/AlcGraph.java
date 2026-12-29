@@ -60,6 +60,8 @@ public final class AlcGraph {
         boolean preview;
         /** its foldaway sections that are open, in the Lab */
         final java.util.Set<String> open = new java.util.LinkedHashSet<String>();
+        /** settings changed since "more settings" was last opened or folded, and whether they were in sight then; not saved */
+        final Map<String, Boolean> touched = new java.util.HashMap<String, Boolean>();
         /** settings that aren't at their default, as written */
         final Map<String, String> set = new LinkedHashMap<String, String>();
         /** from Convert to Nodes: made just as a slider brush makes it, by the same chance. "2": its layer 2; "L2.size": what
@@ -87,6 +89,7 @@ public final class AlcGraph {
             n.preview = preview && as.equals(id);
             n.like = like;
             n.open.addAll(open);
+            n.touched.putAll(touched);
             return n;
         }
     }
@@ -375,16 +378,25 @@ public final class AlcGraph {
             return p.name;
         }
         for (Wire w : wires) {
-            Node to = w.from.equals(p.id) ? node(w.to) : null;
-            AlcNodes.Type t = to == null ? null : AlcNodes.get(to.type);
-            if (t != null) {
-                AlcNodes.Setting s = t.setting(w.in);
-                AlcNodes.Socket k = t.socket(w.in, false);
-                return AlcNodes.isPin(to.type) ? pinName(to) : t.name + (s != null ? " " + s.label.toLowerCase(Locale.ROOT)
-                        : k != null && t.in.size() > 1 ? " " + k.label.toLowerCase(Locale.ROOT) : "");
+            String s = w.from.equals(p.id) ? fed(w) : null;
+            if (s != null) {
+                return s;
             }
         }
         return "Pin " + p.pin;
+    }
+
+    /** What a wire goes into, in words: a pin on it is called that (null: nothing this version knows) */
+    String fed(Wire w) {
+        Node to = node(w.to);
+        AlcNodes.Type t = to == null ? null : AlcNodes.get(to.type);
+        if (t == null) {
+            return null;
+        }
+        AlcNodes.Setting s = t.setting(w.in);
+        AlcNodes.Socket k = t.socket(w.in, false);
+        return AlcNodes.isPin(to.type) ? pinName(to) : t.name + (s != null ? " " + s.label.toLowerCase(Locale.ROOT)
+                : k != null && t.in.size() > 1 ? " " + k.label.toLowerCase(Locale.ROOT) : "");
     }
 
     /** An id no node has yet */

@@ -378,7 +378,7 @@ public final class AlcControl {
         } else if (tool.equals("brush_presets")) {
             return text(presets(a));
         } else if (tool.equals("brush_lab")) {
-            return text(brushLab(a));
+            return text("help".equals(a.get("action")) ? AlcToolHelp.of(tool, a.get("topic") == null ? null : str(a, "topic", null)) : brushLab(a));
         } else if (tool.equals("list_menu")) {
             return text(menu(opt(a, "filter")));
         } else if (tool.equals("layout")) {
@@ -394,7 +394,7 @@ public final class AlcControl {
         } else if (tool.equals("motion")) {
             return text(motion(a));
         } else if (tool.equals("puppet")) {
-            return text(AlcPuppetControl.run(a));
+            return text("help".equals(a.get("action")) ? AlcToolHelp.of(tool, a.get("topic") == null ? null : str(a, "topic", null)) : AlcPuppetControl.run(a));
         } else if (tool.equals("scenes")) {
             return text(scenes(a));
         } else if (tool.equals("clips")) {
@@ -598,7 +598,7 @@ public final class AlcControl {
                 throw new Oops(name + " is built in and can't be deleted.");
             }
             AlcRecipes.delete(name);
-            return "Deleted " + name + (AlcRecipes.hasBuiltIn(name) ? " (the built-in " + name + " is back)." : ".");
+            return "Deleted " + name + (AlcRecipes.hasBuiltIn(name) ? " (the built-in " + name + " is back)." : ".") + BIN;
         } else if (action.equals("use")) {
             int i = find(Alchemy.plugins.creates, "Brush Lab", "brush");
             Alchemy.toolBar.selectCreate(i);
@@ -1245,7 +1245,7 @@ public final class AlcControl {
             String n = str(a, "name", null);
             boolean had = AlcClip.names().contains(AlcClip.safe(n));
             cl.delete(n);
-            return had ? "Deleted " + n : "No clip called " + n;
+            return had ? "Deleted " + n + "." + BIN : "No clip called " + n;
         }
         List<Object> list = new ArrayList<Object>();
         for (String n : AlcClip.names()) {
@@ -1289,7 +1289,7 @@ public final class AlcControl {
             return AlcAudioSections.get().status();
         } else if (act.equals("delete")) {
             String n = str(a, "name", null);
-            return AlcScenes.delete(n) ? "Deleted " + n : "No scene called " + n;
+            return AlcScenes.delete(n) ? "Deleted " + n + "." + BIN : "No scene called " + n;
         }
         List<Object> list = new ArrayList<Object>();
         for (String n : AlcScenes.names()) {
@@ -2756,6 +2756,9 @@ public final class AlcControl {
         return o;
     }
 
+    /** said after a file was deleted */
+    private static final String BIN = " Its file is kept in the Deleted folder beside the others: moved back up, it is there again.";
+
     static Object showPanel(String panel, boolean show) throws Exception {
         return showPanel(panel, show, null);
     }
@@ -2811,6 +2814,8 @@ public final class AlcControl {
             }
         } else if (panel.equals("clips")) {
             AlcClipsWindow.setShown(show);
+        } else if (panel.equals("puppets") && show) {
+            AlcPuppetWindow.open();
         } else if (panel.equals("player")) {
             if (show) {
                 AlcPlayerWindow.open();

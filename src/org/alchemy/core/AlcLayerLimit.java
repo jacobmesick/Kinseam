@@ -32,7 +32,7 @@ public final class AlcLayerLimit {
         return INSTANCE;
     }
 
-    public static final int MIN = 35, MAX = 350;
+    public static final int MIN = 35, MAX = 1000;
     private final Preferences prefs = Preferences.userRoot().node("org/alchemy/layers");
     private int limit;
     private boolean enabled;

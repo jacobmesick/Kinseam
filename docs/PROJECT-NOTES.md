@@ -1089,7 +1089,8 @@ The files, all in core:
   node does, `AlcGraphParts` the pen's points and the music it is given. `AlcGraphHeard` is the real music.
 - `AlcGraphPins`: the pins' values by brush name, shared by every stroke. `AlcGraphBrushes`: the five built in.
 - `AlcGraphEdit`: every change with undo. `AlcNodeCanvas` (with `AlcNodeBox`, `AlcNodeFinder`, `AlcNodeSkin`),
-  `AlcNodeBrowser` and `AlcNodeStroke` (the test stroke) make up `AlcNodeView`, which the Lab window shows.
+  `AlcNodeBrowser` (the Add node list), `AlcNodeSide` (the panel) and `AlcNodeStroke` (the test stroke) make up `AlcNodeView`, which
+  the Lab window shows. `AlcNodeTidy` lays out nodes here and in Puppet Layers.
 - `AlcGraphCost`: what each node costs.
 
 The My SVG node (2026-12-25, plan `docs/superpowers/plans/2026-12-25-node-svg.md`): `AlcSvg.doc` reads a file

@@ -145,6 +145,8 @@ public class NodeSelectCheck {
     }
 
     static void moving() {
+        snapped();
+        AlcNodeSkin.snaps(false);   // the rest: to the pixel
         NodeCanvasCheck.Desk d = desk(BASE);
         String was = d.text();
         double z = d.c.zoom();
@@ -219,6 +221,19 @@ public class NodeSelectCheck {
 
     static final String TALL = "nodebrush = 1\nnode pen pen 0 0\nnode a wave 235 0\nset a.preview = on\nnode b wave 235 130\nset b.preview = on\nnode c wave 235 260\nnode s smooth 470 0\nnode out brush 940 0\n"
             + "wire pen.o -> a.a\nwire a.o -> b.a\nwire b.o -> c.a\n";
+
+    static void snapped() {
+        AlcNodeSkin.snaps(true);
+        NodeCanvasCheck.Desk d = desk(BASE);
+        d.c.choose(Arrays.asList("w", "r", "l"));
+        AlcGraph g = d.e.graph();
+        float x = g.node("w").x - g.node("r").x, y = g.node("l").y - g.node("r").y;
+        Point t = at(d, "r", 60, 10);
+        d.drag(t, new Point(t.x + 43, t.y + 61));
+        g = d.e.graph();
+        need(g.node("r").x % AlcNodeSkin.GRID == 0 && g.node("r").y % AlcNodeSkin.GRID == 0, "of several, the one held snaps: " + g.node("r").x + ", " + g.node("r").y);
+        need(Math.abs(g.node("w").x - g.node("r").x - x) < 0.01 && Math.abs(g.node("l").y - g.node("r").y - y) < 0.01, "and the others stay as far from it as they were");
+    }
 
     static void previews() {
         NodeCanvasCheck.Desk d = desk(TALL);

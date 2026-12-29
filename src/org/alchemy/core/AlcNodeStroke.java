@@ -39,6 +39,8 @@ final class AlcNodeStroke extends JPanel {
     private List<AlcGraphRun.Piece> shown = new ArrayList<AlcGraphRun.Piece>();
     private long last;
     private boolean own, drawing;
+    /** what it is up to one node: that node's preview, as big as this (null: the whole brush is shown) */
+    private AlcNodePreview upTo;
     /** a stroke was drawn, or put back */
     Runnable onStroke;
 
@@ -118,6 +120,24 @@ final class AlcNodeStroke extends JPanel {
                 return;
             }
         }
+    }
+
+    /** Show what the brush has made up to this node (null: the whole brush) */
+    void upTo(String id) {
+        if (id == null ? upTo != null : upTo == null || !id.equals(upTo.id)) {
+            upTo = id == null ? null : new AlcNodePreview(id);
+            repaint();
+        }
+    }
+
+    String upTo() {
+        return upTo == null ? null : upTo.id;
+    }
+
+    /** the size it is on the screen, in the screen's own pixels */
+    private double sharp() {
+        java.awt.GraphicsConfiguration c = getGraphicsConfiguration();
+        return c == null ? 1 : c.getDefaultTransform().getScaleX();
     }
 
     private void restart() {
@@ -244,7 +264,13 @@ final class AlcNodeStroke extends JPanel {
         }
         run.advance(last == 0 ? 16 : Math.min(200, now - last), music, now, 100);
         last = now;
+        if (upTo != null) {
+            upTo.tick(run, now);
+        }
         if (!run.changed()) {
+            if (upTo != null && upTo.stale(run, view(), canvas(), (int) (getWidth() * sharp()), (int) (getHeight() * sharp()))) {
+                repaint();
+            }
             return false;
         }
         shown = run.layout(now);
@@ -255,6 +281,17 @@ final class AlcNodeStroke extends JPanel {
     @Override
     protected void paintComponent(Graphics g) {
         Graphics2D g2 = (Graphics2D) g.create();
+        if (upTo != null && getWidth() > 0 && getHeight() > 0) {
+            g2.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+            g2.drawImage(upTo.picture(run, view(), canvas(), (int) (getWidth() * sharp()), (int) (getHeight() * sharp()), AlcTime.ms()), 0, 0, getWidth(), getHeight(), null);
+            if (upTo.words().length() > 0) {
+                g2.setFont(AlcNodeSkin.TEXT);
+                g2.setColor(AlcTheme.textDim());
+                g2.drawString(upTo.words(), (getWidth() - g2.getFontMetrics().stringWidth(upTo.words())) / 2, getHeight() / 2);
+            }
+            g2.dispose();
+            return;
+        }
         g2.setColor(canvas());
         g2.fillRect(0, 0, getWidth(), getHeight());
         g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);

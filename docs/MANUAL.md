@@ -834,8 +834,8 @@ If one has the same name as a brush that comes with Kinseam, the built-in brush 
   smoothly.
 - **Save** keeps the brush as a small text file in the **Brushes** folder, next to Songs and
   Scenes. Send the file to a friend and it shows up in their brush list. Saving a built-in keeps
-  your version; **Delete** brings the original back.
-- **Update picture** draws the brush's picture in the brush list again, and one for each of its
+  your version; **More > Delete** brings the original back.
+- **More > Update picture** draws the brush's picture in the brush list again, and one for each of its
   variations, from the brush as saved, in your colours and palette strip as they are now: choose the
   colours you want it to have first. (A colour too dark to see there is drawn light, and what the
   music does doesn't show in a still picture.) A new brush gets its picture the first time you save it;
@@ -952,20 +952,42 @@ How a brush is put together, from left to right:
 
 Working with them:
 
-- **Drag** a node in from the browser on the left, or **double-click** the canvas and type its name.
+- **Add node**, the gold button at the top left, has every node, by kind, and a search. **Drag** one out of the list,
+  onto the canvas or right onto a wire, or click it. Or **double-click** the canvas and type its name.
+
+![The Add node list, open](manual/node-add.png)
+
 - **Drag from socket to socket** to connect. While you drag, the sockets it can go to stay bright.
   If two can't be joined, Kinseam says why and nothing changes. Let go on empty canvas to choose
   from the nodes that would fit.
 - **Right-click** a node to delete, copy, duplicate or disconnect it, a wire to pin or disconnect it, a
   setting to put it back. The Pen path and the Brush always stay.
-- **Pin to properties** (on a wire, a setting or a colour) puts a pink node in the wire. The signal goes
-  straight through it, and its slider or swatch shows in Properties and on the toolbar, where MIDI,
+- **Pin to properties** (on a wire, a setting or a colour) puts a small pink tag in the wire. The signal goes
+  straight through it, and its slider or swatch shows in the panel on the right and on the toolbar, where MIDI,
   Modulation and Scenes can move it. Pins move every stroke of this brush, the ones already drawn
   too; set the pin's **Affects** to *New strokes* to leave those alone.
 - **Move around** by dragging with **Space** or the **middle mouse button** held, and zoom with the wheel.
   **F** shows the whole brush. (Dragging the empty canvas on its own now selects, see below.)
 - The **test stroke** on the right shows the brush with the music that is playing. Draw on it to try
   your own line. The nodes that cost the most say so underneath.
+
+**The panel on the right** follows what you do.
+
+![One node clicked: the panel says what Grow does, what it is wired to, and what the setting under the pointer is for](manual/node-one.png)
+
+- **Click a node** and it says what the node does and what it is wired to, with all its settings. **Up to this node** shows the
+  test stroke as it is at that point; **Whole brush** the finished one.
+- **Point at a setting**, on a node or in the panel, and the box at the bottom says what it is for.
+- With **nothing selected**, or the **Brush** node, it shows the whole brush: the picture the brush list has (**Update picture**
+  draws it again) and everything you pinned.
+
+**Keeping it readable.**
+
+- A node shows the settings you need most. The rest are under one line, such as **3 more settings**: click it to open or fold
+  them. What you changed or wired is always in sight. A wire held over the line opens it.
+- **Tidy** lines the nodes up from left to right, with room for their wires. It only happens when you press it, and one
+  **Undo** puts everything back. With a group open, it tidies that group. The brushes that come with Kinseam are tidied already.
+- Nodes **snap to the grid** behind them. Hold **Alt** to place one freely, or right-click the empty canvas and untick **Snap to grid**.
 
 **What the pen can do.** Under **Signals > Pen**, besides Pressure, Speed, Tilt and Along:
 
@@ -1013,7 +1035,7 @@ signal does: put a **Curve** in between to keep some, for example from 0.3 to 1.
   **Esc**, to fold it.
 - **Right-click > Show on the front** picks which settings show on the folded box. With the group open you
   can also right-click a setting and tick it.
-- **Right-click > Save group** puts it in the browser under **My groups**. Drag it from there into any
+- **Right-click > Save group** puts it in the **Add node** list under **My groups**. Drag it from there into any
   brush. Each one is a **copy**: change one and no other brush changes. If My groups already has
   another one of that name, you choose: **Replace** it, or **Keep both**, and this one gets a number.
 - **Ctrl+Shift+G** takes a group apart; its nodes stay where they are. A group can't hold another group,
@@ -1299,9 +1321,11 @@ which is shown as a gold tick.
 - **Echo Brushes** (**Brushes > Echo Brushes...**): one gesture draws with your brush plus up to
   two more, live or a beat-synced delay behind (1/16 to 1/2 beat), shifted by an offset.
 
-### Puppets: strokes that live on moving parts
+### Puppet Layers: strokes that live on moving parts
 
-**Show > Puppets...** opens the puppet window. A puppet is made of **parts**: SVG shapes that carry whatever you
+![The Puppet Layers window with the Moth: its nodes, the panel and the list of layers](manual/puppet-layers.png)
+
+The **Puppet Layers** button in the bar at the top, or **Show > Puppet Layers...**, opens the window. A puppet is made of **parts**: SVG shapes that carry whatever you
 paint on them. Your strokes stay on their part and move with it, and still react to the music themselves. The audience
 sees only your strokes, unless you switch a part on.
 
@@ -1309,6 +1333,8 @@ sees only your strokes, unless you switch a part on.
 **Import SVG...** brings in your own drawing: each named group or shape as a part (big pieces carry the small ones), or the
 whole file as one. You can also drop SVG files on the window. **Draw a part** draws one on the canvas: a loop is a shape, an
 open line is a limb. Start on another part to hang it there.
+
+![The Moth with vines painted on its wings: both sides at once, and **Audience sees it** on for every part](manual/puppet-painted.png)
 
 **The pen** does one of four things:
 
@@ -1319,6 +1345,8 @@ open line is a limb. Start on another part to hang it there.
 
 **Paint on** picks one layer. You see it alone, large and still, while the audience keeps seeing the whole moving picture;
 the small picture in the corner shows what they see. **Background** is everything that is on no part.
+
+![Painting on the left upper wing alone, with the audience's picture in the corner](manual/puppet-one-layer.png)
 
 **Layers, front to back.** The list on the right of the window is the order things lie in: the top one covers the others. A layer
 is a part with everything painted on it; **Background** is a layer too. Drag a layer to another place, or use **To front**,
@@ -1344,8 +1372,10 @@ Press it again to stop. On the wing's **Joint** node, **Flutter** is how far it 
 **Hide layers** takes the outlines out of your own view, so only strokes are left. **Hold still** stops the puppet
 while the pen is down. **Movement** turns all of its movement up or down. **Surprise wiring** gives the same parts another dance.
 
-**The nodes.** Every part, joint and signal is a node, as in the Brush Lab. Pull a wire from the round socket on the right of a
-node to a socket on the left of another.
+**The nodes.** Every part, joint and signal is a node, and the window works as the Brush Lab does. The gold **Add node** button has
+them all: drag one out, or click it. Pull a wire from the round socket on the right of a node to a socket on the left of another.
+Settings used less are under a line such as **9 more settings**. Click a node and the panel on the right has all of them, with what
+the one under the pointer does. **Tidy** lines the nodes up, wings in one column; one Undo puts them back. They snap to the grid; **Alt** places one freely.
 
 | Node | What it does |
 |---|---|
@@ -1703,7 +1733,7 @@ on stage:
 ### Keeping it smooth
 
 - **Freeze** (**Enter**) often: frozen strokes are cached and cost almost nothing.
-- **Performance** (toolbar) shows where the time goes and sets the stroke limit, the render scale
+- **Performance** (toolbar) shows where the time goes and sets the stroke limit (*Keep only the newest strokes*, 35 to 1,000), the render scale
   and the mode (*Laptop*, *Standard* or *Beast*). On Windows with a graphics card, choose
   *Draw with: Graphics card*.
 - **The new engine** (*Draw with: Graphics card, new engine*; off until you choose it) lets many more

@@ -91,6 +91,6 @@ final class AlcNodeGroups {
 
     static boolean delete(String name) {
         version++;
-        return file(name).delete();
+        return AlcDeleted.away(file(name));
     }
 }

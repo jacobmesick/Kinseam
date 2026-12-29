@@ -115,7 +115,7 @@ final class AlcClip {
     }
 
     static void delete(String name) {
-        fileFor(name).delete();
+        AlcDeleted.away(fileFor(name));
     }
 
     static void save(AlcClip c) throws IOException {

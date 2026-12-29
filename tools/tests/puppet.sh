@@ -57,6 +57,8 @@ def moth(still=True):
     P(action='sample', name='Moth')
     if still: P(action='flutter', node=W, on=False)   # it would move between two pictures
 
+need(all('- %s: ' % t in T('puppet', action='help') for t in ('start', 'nodes', 'painting', 'layers')) and 'flutter' in T('puppet', action='help', topic='layers')
+     and '- flow: ' in T('brush_lab', action='help'), 'help: the topics, and one of them')
 T('clear_canvas'); P(action='clear'); moth(); P(action='hide_layers', on=True)
 T('select_brush', name='Line'); T('set_pen', line_width=6, style='stroke'); T('set_colors', color='#000000', background='#FFFFFF')
 pose(.9)
