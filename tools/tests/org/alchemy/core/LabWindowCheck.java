@@ -170,8 +170,8 @@ public class LabWindowCheck {
         // every top button is reachable in a narrow window (Update picture was cut off past the right edge)
         w.setSize(900, 640);
         w.validate();
-        need(w.topButtonFits("Update picture") && w.topButtonFits("Save") && w.topButtonFits("New..."),
-                "the top buttons all fit a 900 px window (they wrap to a second row)");
+        need(w.topButtonFits("More") && w.topButtonFits("Save") && w.topButtonFits("New..."), "the top buttons all fit a 900 px window");
+        need(w.moreHas("Duplicate...") && w.moreHas("Rename...") && w.moreHas("Delete") && w.moreHas("Update picture"), "More has the rest");
         // dot nibs: the nib editor on a Dots layer
         w.load("Dot Trail");
         w.selectItem("Layer 1");

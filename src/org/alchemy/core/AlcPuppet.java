@@ -154,6 +154,14 @@ final class AlcPuppet {
         final Map<String, Integer> s = new HashMap<String, Integer>();
         /** a Math node's sum */
         String op = OPS[0];
+        /** all its settings are shown, not only the main ones */
+        boolean open;
+        /** settings changed since that was last switched, and whether they were in sight then; not saved */
+        final Map<String, Boolean> touched = new HashMap<String, Boolean>();
+        /** as last placed (place()): its rows, how high it is, and where it is shown: lower than y while an open one above needs the room */
+        List<Row> rows;
+        int high;
+        float at;
 
         // ---- a part
         /** what its strokes remember it by: the same in every copy and file of this puppet */
@@ -216,6 +224,8 @@ final class AlcPuppet {
             n.y = y;
             n.s.putAll(s);
             n.op = op;
+            n.open = open;
+            n.touched.putAll(touched);
             n.uid = uid;
             n.art = art;
             n.px = px;
@@ -762,9 +772,119 @@ final class AlcPuppet {
 
     static final int WIDE = 196, HEAD = 28, ROW = 23;
 
+    /** The input on its title line, across from what it gives: the only one it has. Null: it has none, or two (Math) */
+    static String main(Node n) {
+        return n.t.ins.length == 1 ? n.t.ins[0][0] : null;
+    }
+
+    /** the switches at the bottom of a part */
+    static final String[] FLAGS = {"seen", "hold", "flipX", "flipY"};
+
+    /** One line of a node under its title */
+    static final class Row {
+
+        /** "top" (Paint on, or the meter), "in", "slider", "op", one of FLAGS, or "more": opens and folds away the rest */
+        final String what;
+        final String key;
+        /** of "more": how many there are */
+        int n;
+
+        Row(String what, String key) {
+            this.what = what;
+            this.key = key;
+        }
+    }
+
+    /** What is always in sight; a type that isn't here shows all it has */
+    private static boolean always(Node n, String key) {
+        return n.isPart() ? key.equals("turn") : !n.t.id.equals(JOINT) || key.equals("follow") || key.equals("swing");
+    }
+
+    private boolean changed(Node n, String key) {
+        Setting s = n.t.setting(key);
+        if (s != null) {
+            return n.get(key) != s.def || into(n.id, key) != null || AlcPuppets.driven(AlcPuppets.keyOf(n, s));
+        }
+        return key.equals("seen") ? n.seen : key.equals("hold") ? !n.hold : key.equals("flipX") ? n.flipX : n.flipY;
+    }
+
+    /** Is it in sight with the rest folded away: always, or because it was changed, has a wire or a knob? While it is worked on it stays where it is */
+    boolean above(Node n, String key) {
+        Boolean was = n.touched.get(key);
+        return always(n, key) || (was != null && (was || n.open) ? was : changed(n, key));
+    }
+
+    /** It is about to be changed */
+    void touch(Node n, String key) {
+        if (!n.touched.containsKey(key)) {
+            n.touched.put(key, above(n, key));
+        }
+    }
+
+    List<Row> rows(Node n) {
+        List<Row> l = new ArrayList<Row>(), rest = new ArrayList<Row>();
+        l.add(new Row("top", null));
+        for (int i = 0; main(n) == null && i < n.t.ins.length; i++) {
+            l.add(new Row("in", n.t.ins[i][0]));
+        }
+        for (Setting s : n.t.set) {
+            (above(n, s.key) ? l : rest).add(new Row("slider", s.key));
+        }
+        for (int i = 0; n.isPart() && i < FLAGS.length; i++) {
+            (above(n, FLAGS[i]) ? l : rest).add(new Row(FLAGS[i], null));
+        }
+        if (n.t.id.equals("math")) {
+            l.add(new Row("op", null));
+        }
+        if (rest.size() > 1 || n.open && rest.size() > 0) {   // one alone takes no more room than the line that hides it
+            Row r = new Row("more", null);
+            r.n = rest.size();
+            l.add(r);
+        }
+        if (n.open || rest.size() == 1) {
+            l.addAll(rest);
+        }
+        return l;
+    }
+
+    private static int high(int rows) {
+        return HEAD + ROW * rows + 8;
+    }
+
     /** How high a node stands */
-    static int high(Node n) {
-        return HEAD + ROW * (1 + n.t.ins.length + n.t.set.length + (n.isPart() ? 4 : 0) + (n.t.id.equals("math") ? 1 : 0)) + 8;
+    int high(Node n) {
+        return high(rows(n).size());
+    }
+
+    /** Where each node is shown: the ones below an open one make way, and are back when it is folded */
+    void place() {
+        List<Node> l = new ArrayList<Node>(nodes);
+        java.util.Collections.sort(l, new java.util.Comparator<Node>() {
+
+            public int compare(Node a, Node b) {
+                return Float.compare(a.y, b.y);
+            }
+        });
+        int[] bare = new int[l.size()];
+        for (int i = 0; i < l.size(); i++) {
+            Node n = l.get(i);
+            n.rows = rows(n);
+            n.high = high(n.rows.size());
+            n.at = n.y;
+            int more = 0;
+            for (Row r : n.rows) {
+                String k = r.key != null ? r.key : r.what;
+                more += (r.what.equals("slider") || java.util.Arrays.asList(FLAGS).contains(r.what)) && !always(n, k) ? 1 : 0;
+            }
+            bare[i] = high(n.rows.size() - more);
+            for (int k = 0; k < i; k++) {
+                Node a = l.get(k);
+                float gap = n.y - a.y - bare[k];
+                if (Math.abs(a.x - n.x) < WIDE) {
+                    n.at = Math.max(n.at, gap >= 0 ? a.at + a.high + Math.min(gap, 10) : a.at + n.y - a.y);
+                }
+            }
+        }
     }
 
     /** Move a node down until it lies on no other */
@@ -779,7 +899,7 @@ final class AlcPuppet {
             if (hit == null) {
                 return;
             }
-            q.y = hit.y + high(hit) + 18;
+            q.y = (float) Math.ceil((hit.y + high(hit) + 14) / AlcNodeSkin.GRID) * AlcNodeSkin.GRID;
         }
     }
 
@@ -804,55 +924,52 @@ final class AlcPuppet {
         }
     }
 
-    private int depth(Node n, Map<Integer, Integer> done) {
-        Integer had = done.get(Integer.valueOf(n.id));
-        if (had != null) {
-            return had.intValue();
-        }
-        done.put(Integer.valueOf(n.id), Integer.valueOf(0));
-        int d = 0;
-        for (Wire w : wires) {
-            if (w.to == n.id) {
-                d = Math.max(d, depth(node(w.from), done) + 1);
+    /** The middle of the socket that takes this, down from the node's top; key null: of the one it gives. The main ones stand on the title line */
+    static double socket(Node n, String key) {
+        if (key != null && !key.equals(main(n))) {
+            for (int i = 0; i < n.rows.size(); i++) {
+                if (key.equals(n.rows.get(i).key) || n.rows.get(i).what.equals("more") && !n.open) {   // folded away: the line that opens it
+                    return HEAD + ROW * i + ROW / 2.0;
+                }
             }
         }
-        done.put(Integer.valueOf(n.id), Integer.valueOf(d));
-        return d;
+        return HEAD / 2.0;
+    }
+
+    private Map<Node, AlcNodeTidy.Box> boxes(List<AlcNodeTidy.Wire> to) {
+        place();
+        Map<Node, AlcNodeTidy.Box> l = new java.util.LinkedHashMap<Node, AlcNodeTidy.Box>();
+        for (Node n : nodes) {
+            AlcNodeTidy.Box b = new AlcNodeTidy.Box(n, WIDE, n.high, 0);
+            b.x = n.x;
+            b.y = n.at;
+            l.put(n, b);
+        }
+        for (Wire w : wires) {
+            Node a = node(w.from), b = node(w.to);
+            if (a != null && b != null) {
+                to.add(new AlcNodeTidy.Wire(l.get(a), socket(a, null), l.get(b), socket(b, w.in), !a.t.out.equals(SIGNAL)));
+            }
+        }
+        return l;
     }
 
     /** Lay the nodes out from left to right, in the order things happen */
     void tidy() {
-        final Map<Integer, Integer> d = new HashMap<Integer, Integer>();
-        List<Node> l = new ArrayList<Node>(nodes);
-        for (Node n : l) {
-            depth(n, d);
+        List<AlcNodeTidy.Wire> l = new ArrayList<AlcNodeTidy.Wire>();
+        Map<Node, AlcNodeTidy.Box> b = boxes(l);
+        AlcNodeTidy.lay(new ArrayList<AlcNodeTidy.Box>(b.values()), l, true, 20, 20);
+        for (Map.Entry<Node, AlcNodeTidy.Box> e : b.entrySet()) {
+            e.getKey().x = (float) e.getValue().x;
+            e.getKey().y = (float) e.getValue().y;
         }
-        java.util.Collections.sort(l, new java.util.Comparator<Node>() {
+    }
 
-            public int compare(Node a, Node b) {
-                return d.get(Integer.valueOf(a.id)).compareTo(d.get(Integer.valueOf(b.id)));
-            }
-        });
-        float x = 30, y = 30;
-        int col = -1;
-        for (Node n : l) {
-            int c = d.get(Integer.valueOf(n.id)).intValue();
-            if (c != col) {
-                x += col < 0 ? 0 : WIDE + 70;
-                y = 30;
-                col = c;
-            } else if (y + high(n) > 830) {   // a tall column goes on beside itself
-                x += WIDE + 40;
-                y = 30;
-            }
-            Node over = n.t.id.equals(JOINT) ? source(n, "parent") : null;
-            if (over != null && y < over.y && over.y + high(n) < 830) {
-                y = over.y;
-            }
-            n.x = x;
-            n.y = y;
-            y += high(n) + 20;
-        }
+    /** Wires that run behind a node, and nodes that lie on another (for checks) */
+    int[] untidy() {
+        List<AlcNodeTidy.Wire> w = new ArrayList<AlcNodeTidy.Wire>();
+        List<AlcNodeTidy.Box> l = new ArrayList<AlcNodeTidy.Box>(boxes(w).values());
+        return new int[]{AlcNodeTidy.hidden(l, w), AlcNodeTidy.meeting(l)};
     }
 
     // ---------------------------------------------------------------- text
@@ -869,6 +986,9 @@ final class AlcPuppet {
             }
             if (n.t.id.equals("math")) {
                 b.append("op=").append(n.op).append('\n');
+            }
+            if (n.open) {
+                b.append("open=true\n");
             }
             if (n.isPart()) {
                 b.append("part=").append(n.uid).append('|').append(n.px).append('|').append(n.py).append('|').append(n.seen).append('|')
@@ -945,6 +1065,8 @@ final class AlcPuppet {
                     n.set(v[0], Integer.parseInt(v[1]));
                 } else if (k.equals("op")) {
                     n.op = java.util.Arrays.asList(OPS).contains(v[0]) ? v[0] : OPS[0];
+                } else if (k.equals("open")) {
+                    n.open = Boolean.parseBoolean(v[0]);
                 } else if (k.equals("part") && n.t.id.equals(PART)) {
                     float px = finite(v[1]), py = finite(v[2]);
                     n.uid = v[0].replaceAll("[^a-z0-9]", "");

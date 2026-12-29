@@ -124,7 +124,7 @@ public class GraphFoldCheck {
         e = edit(START);
         id = e.group(ids("w", "r"));
         e.addOnWire("repeat", GraphEditCheck.wire(e, "r.o", "l.a"), 300, 200, 300, 100);
-        need(e.graph().node("w").x == 200 && e.graph().node("r").x == 400 && e.graph().node("l").x == 700, "a group makes room whole or not at all");
+        need(e.graph().node("w").x == 200 && e.graph().node("r").x == 430 && e.graph().node("l").x == 740, "a group makes room whole or not at all");
     }
 
     static void file() {

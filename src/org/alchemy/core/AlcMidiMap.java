@@ -61,6 +61,10 @@ public final class AlcMidiMap {
     }
 
     /** Every mapping: key -> control id */
+    boolean has(String key) {
+        return bindings.containsKey(key);
+    }
+
     public Map<String, Integer> allBindings() {
         return new java.util.TreeMap<String, Integer>(bindings);
     }

@@ -36,6 +36,22 @@ final class AlcWrapLayout extends FlowLayout {
         return d;
     }
 
+    /** Ask for the height its rows need whenever this bar gets another width */
+    static void follow(final Container bar) {
+        bar.addComponentListener(new java.awt.event.ComponentAdapter() {
+
+            private int wide = -1;
+
+            @Override
+            public void componentResized(java.awt.event.ComponentEvent e) {
+                if (bar.getWidth() != wide) {   // what holds it still has the height its old width needed
+                    wide = bar.getWidth();
+                    ((javax.swing.JComponent) bar).revalidate();
+                }
+            }
+        });
+    }
+
     private Dimension size(Container target, boolean preferred) {
         synchronized (target.getTreeLock()) {
             // the width to fit: the container's, or (not laid out yet) its parent's

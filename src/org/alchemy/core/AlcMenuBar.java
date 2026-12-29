@@ -797,7 +797,7 @@ class AlcMenuBar extends JMenuBar implements AlcConstants {
                 AlcPuppetWindow.open();
             }
         });
-        puppetItem.setup("Puppets...");
+        puppetItem.setup("Puppet Layers...");
         sessionMenu.add(puppetItem);
         // Kinseam: Sets - the whole show in one file
         AlcMenuItem saveSetItem = new AlcMenuItem(new AbstractAction() {

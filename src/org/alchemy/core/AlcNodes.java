@@ -245,9 +245,35 @@ public final class AlcNodes {
     }
 
     /** The foldaway sections of a node: how they are saved, and what they are called */
-    static final String FLOW = "flow", LIFE = "life", LOOK = "look", MOVE = "move", MUSIC = "music";
+    static final String FLOW = "flow", LIFE = "life", LOOK = "look", MOVE = "move", MUSIC = "music", MORE = "more";
     private static final String[][] SECTIONS = {{FLOW, "Flow", "What moves the stroke after you let go"}, {LIFE, "Over time", "How strokes breathe, ripple the ink round them, age, wear, hush and dissolve"},
-        {LOOK, "Look", "Metal, glass or oil slick, and a texture"}, {MOVE, "Move", "Moves the layer off the stroke, and Pulse, which breathes the canvas fluid"}, {MUSIC, "With the music", "What the beat, the bass and the hi-hats do to it"}};
+        {LOOK, "Look", "Metal, glass or oil slick, and a texture"}, {MOVE, "Move", "Moves the layer off the stroke, and Pulse, which breathes the canvas fluid"}, {MUSIC, "With the music", "What the beat, the bass and the hi-hats do to it"},
+        {MORE, "More settings", "The settings used less often. One that is changed or has a wire is never folded away"}};
+
+    /** What a node shows with the rest folded away. A type that isn't here shows all it has */
+    private static final Map<String, String> MAIN = new java.util.HashMap<String, String>();
+
+    static {
+        for (String[] s : new String[][]{{"travel", "takes fades"}, {"spectrumalong", "low high"}, {"rows", "copies rowstep"}, {"orbit", "radius turn start"}, {"grow", "form length branches"},
+            {"spray", "radius density soft"}, {"area", "spacing angle scatter"}, {"nib", "width thickness angle"}, {"lines", "count gap width"}, {"rays", "spacing length width"},
+            {"weave", "join spacing width"}, {"stamps", "shape size turn"}, {"mysvg", "size turn"}, {"shape", "style width blend"}, {"hatch", "rows angle width"}, {"cells", "pattern style size"},
+            {"contours", "field spacing width"}, {"particles", "particle speed size"}, {"repeat", "kind copies speed"}, {"feedback", "echoes zoom turn"}, {"alternate", "c1 c2 every"},
+            {"ramp", "by colours c1 c2 c3 c4 c5 c6 c7 c8"}}) {
+            MAIN.put(s[0], s[1]);
+        }
+    }
+
+    /** Does the node always show it? */
+    static boolean main(Type t, Setting s) {
+        String m = MAIN.get(t.id);
+        return s.section == null && (m == null || one(s.key, m));
+    }
+
+    /** ...and as it is set now: one that was changed or has a wire is in sight too. While a setting is worked on it stays where it is */
+    static boolean above(AlcGraph g, AlcGraph.Node n, Setting s) {
+        Boolean was = n.touched.get(s.key);
+        return main(get(n.type), s) || (was != null && (was || n.open.contains(MORE)) ? was : n.set.containsKey(s.key) || g.into(n.id, s.key) != null);
+    }
 
     static String sectionName(String id) {
         for (String[] s : SECTIONS) {

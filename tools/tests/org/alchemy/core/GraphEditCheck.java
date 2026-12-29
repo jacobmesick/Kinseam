@@ -14,7 +14,7 @@ public class GraphEditCheck {
         }
     }
 
-    static final String START = "nodebrush = 1\nnode k src-kick 0 0\nnode pen pen 0 200\nnode w wave 200 200\nnode r ribbon 400 200\nnode l layer 600 200\nnode out brush 800 200\n"
+    static final String START = "nodebrush = 1\nnode k src-kick 0 0\nnode pen pen 0 200\nnode w wave 200 200\nnode r ribbon 430 200\nnode l layer 640 200\nnode out brush 850 200\n"
             + "wire pen.o -> w.a\nwire w.o -> r.a\nwire k.o -> r.width\nwire r.o -> l.a\nwire l.o -> out.1\n";
 
     static AlcGraphEdit edit(String text) {
@@ -66,7 +66,7 @@ public class GraphEditCheck {
         e.preview("r", true);
         need(e.graph().node("r").preview && told == 1 && e.version() > version && e.looks() == looks, "a preview opens: the brush changed, and draws the same");
         String open = text(e);
-        need(open.equals(start.replace("node r ribbon 400 200\n", "node r ribbon 400 200\nset r.preview = on\n")), "it is saved with the brush, and nothing else is");
+        need(open.equals(start.replace("node r ribbon 430 200\n", "node r ribbon 430 200\nset r.preview = on\n")), "it is saved with the brush, and nothing else is");
         e.preview("r", true);
         need(told == 1 && e.undo() && text(e).equals(start) && !e.canUndo(), "opening an open one is no step; undo closes it");
         need(e.redo() && text(e).equals(open), "redo opens it");
