@@ -67,7 +67,7 @@ need(ctl('Brush Lab/Size') == 110, '] makes a Brush Lab brush 10%% bigger (Size 
 key(91); key(91)   # [ [
 need(ctl('Brush Lab/Size') == 90, '[ makes it smaller (Size %s)' % ctl('Brush Lab/Size'))
 
-kmcp.text('select_brush', name='Shapes')
+kmcp.text('select_brush', name='Line')
 w0 = weight()
 drag(60)
 w1 = weight()

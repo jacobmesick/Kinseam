@@ -135,7 +135,7 @@ robot('key', sb[0] + 20, sb[1] + sb[3] // 2, 27)   # Escape clears and gives the
 r = lst()
 need(len(r['rows']) > 20, 'Escape clears the search: %d rows' % len(r['rows']))
 
-# folders: A to Z inside, and a click on a heading rolls it up (the brush in use stays), another opens it
+# folders: A to Z inside (Line, the brush Kinseam starts with, before the rest), and a click on a heading rolls it up (the brush in use stays), another opens it
 r = lst()
 if row(r, 'header LINE closed') >= 0:   # rolled up by an earlier run (it is kept)
     click_row('header LINE closed')
@@ -148,16 +148,17 @@ for t in r['rows'][start:]:
         break
     if t.startswith('brush '):
         names.append(t[6:].rsplit(' (', 1)[0])
-need(len(names) > 3 and names == sorted(names, key=lambda n: (n.lower(), n)), 'A to Z in the Line folder: %s' % names[:6])
-kmcp.text('select_brush', name=names[1])   # near the top of the folder, so its heading is on screen
+need(len(names) > 3 and names == sorted(names, key=lambda n: (n != 'Line', n.lower(), n)), 'Line, then A to Z in the Line folder: %s' % names[:6])
+pick = names[2]   # (not Brush Lab, whose presets can fill the list)
+kmcp.text('select_brush', name=pick)   # near the top of the folder, so its heading is on screen
 time.sleep(1.0)
 r = lst()
 before = len(r['rows'])
 need(click_row('header LINE'), 'the Line heading is on screen')
 r = lst()
-others = [n for n in names if n != names[1]]
+others = [n for n in names if n != pick]
 need(row(r, 'header LINE closed') >= 0 and len(r['rows']) < before and not any(t.startswith('brush ' + n + ' (') for t in r['rows'] for n in others)
-     and row(r, 'brush ' + names[1] + ' (') >= 0,
+     and row(r, 'brush ' + pick + ' (') >= 0,
      'clicking it rolls the folder up, the brush in use still showing (%d rows from %d)' % (len(r['rows']), before))
 need(click_row('header LINE closed'), 'and it is still there')
 r = lst()

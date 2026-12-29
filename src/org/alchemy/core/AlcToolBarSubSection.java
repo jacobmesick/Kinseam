@@ -204,7 +204,7 @@ public class AlcToolBarSubSection {
     public void add(Component comp) {
         // Kinseam: the shared Music settings live in the Audio panel (This Brush) - here they
         // stay hidden (MIDI, presets and songs still use them) and one button opens that panel.
-        // A brush's own music controls (Mic Shapes' Volume...) stay here too: the Audio panel
+        // A brush's own music controls (Oscilloscope Ribbon's Height...) stay here too: the Audio panel
         // shows copies that follow them.
         boolean shared = isSharedMusic(comp);
         if (shared || isAudioControl(comp)) {

@@ -94,6 +94,10 @@ public class BrushListCheck {
         az.add(b("Aurora", false));
         items = AlcBrushList.build(az, "", "Line", "Glitter", new HashSet<String>());
         need(show(items).equals("header LINE | brush Aurora (0) | brush ribbon lace (0) | brush Silk Ribbon (2) | "), "A to Z in a folder, any case: " + show(items));
+        List<AlcBrushList.Brush> first = new ArrayList<AlcBrushList.Brush>(az);
+        first.add(b("Line", false));
+        items = AlcBrushList.build(first, "", "Line", "Glitter", new HashSet<String>());
+        need(show(items).startsWith("header LINE | brush Line (0) | brush Aurora (0) | "), "the plain Line leads the list: " + show(items));
         HashSet<String> shut = new HashSet<String>(Arrays.asList("Line", "Mine"));
         items = AlcBrushList.build(az, "", "All", "Glitter", new HashSet<String>(), "", shut);
         need(show(items).equals("header LINE closed | header PARTICLES | brush Glitter (0) open current | save Glitter | header GROWTH | brush Vine (1) | "

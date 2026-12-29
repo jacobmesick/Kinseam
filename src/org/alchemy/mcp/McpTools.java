@@ -45,7 +45,7 @@ public final class McpTools {
                 "{\"name\":{\"type\":\"string\",\"description\":\"Brush name\"},"
                 + "\"variation\":{\"type\":\"string\",\"description\":\"A Brush Lab brush's variation (Base: its base)\"}}", "name");
         tool("set_affect", "Turn an affect on or off", false, false,
-                "Turn an affect (Mirror, Repeat, Displace, Gradient, Chromatic Aberration, Living Pulse...) on or off. Affects change the strokes of every brush.",
+                "Turn an affect (Mirror, Travel, Vector Glitch, Chromatic Aberration, Living Pulse...) on or off. Affects change the strokes of every brush.",
                 "{\"name\":{\"type\":\"string\"},\"on\":{\"type\":\"boolean\"}}", "name", "on");
         tool("list_controls", "List controls", true, false,
                 "Every setting Kinseam can change - brush sliders, toggles and lists, audio Reactions, screen Effects, toolbar and Songs pads - "

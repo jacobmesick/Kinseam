@@ -113,7 +113,7 @@ class AlcPlugins implements AlcConstants {
         File[] plugins = pluginsDir.listFiles(new FilenameFilter() {
 
             public boolean accept(File dir, String name) {
-                return name.toLowerCase().endsWith(".zip");
+                return name.toLowerCase().endsWith(".zip") && !isRetired(name);
             }
         });
 
@@ -182,13 +182,13 @@ class AlcPlugins implements AlcConstants {
         if (getNumberOfAffectModules() > 0) {
             // Initialise the on/off array for current affects
             currentAffects = new boolean[getNumberOfAffectModules()];
-            String[] affectsOrder = {"Displace", "Gradient", "Mirror", "Blindness", "Random"};
+            String[] affectsOrder = {"Mirror"};
             // Extension Point Name, Array Size, Module Type
             affects = addPlugins("Affect", getNumberOfAffectModules(), MODULE_AFFECT, affectsOrder);
         }
         // Load create - zero creates = exit!
         if (getNumberOfCreateModules() > 0) {
-            String[] createsOrder = {"Shapes", "Mic Shapes", "Speed Shapes"};
+            String[] createsOrder = {"Line"};
             // Extension Point Name, Array Size, Module Type
             creates = addPlugins("Create", getNumberOfCreateModules(), MODULE_CREATE, createsOrder);
         } else {
@@ -196,6 +196,30 @@ class AlcPlugins implements AlcConstants {
             AlcUtil.showConfirmDialogFromBundle("noCreateModulesDialogTitle", "noCreateModulesDialogMessage");
             System.exit(0);
         }
+    }
+
+    /**
+     * The original Alchemy brushes and affects Kinseam no longer has. An update from inside Kinseam
+     * adds and replaces modules but never deletes one, so an older Kinseam's are still in the
+     * folder: they are left there and not loaded. (Mirror stays: Kinseam has its own.)
+     */
+    private static final java.util.Set<String> RETIRED = new java.util.HashSet<String>(java.util.Arrays.asList(
+            "create.detachShapes", "create.micShapes", "create.pressureShapes", "create.ribbonShapes", "create.scrawlShapes",
+            "create.shapes", "create.speedShapes", "create.splatterShapes", "create.typeShapes", "create.xShapes",
+            "affect.blindness", "affect.colorSwitcher", "affect.displace", "affect.gradient", "affect.limit",
+            "affect.micExpand", "affect.random", "affect.repeat", "affect.shapeSwap", "affect.smooth"));
+
+    /** is this module file (org.alchemy.create.shapes-1.0.11.zip) one of those */
+    static boolean isRetired(String file) {
+        int dash = file.lastIndexOf('-');
+        return file.startsWith("org.alchemy.") && dash > 0 && RETIRED.contains(file.substring("org.alchemy.".length(), dash));
+    }
+
+    /** ... and the class of one (org.alchemy.create.SpeedShapes), as a saved canvas names it */
+    static boolean isRetiredClass(String cls) {
+        int dot = cls.lastIndexOf('.');
+        return cls.startsWith("org.alchemy.") && dot > 11 && dot + 1 < cls.length()
+                && RETIRED.contains(cls.substring(12, dot + 1) + Character.toLowerCase(cls.charAt(dot + 1)) + cls.substring(dot + 2));
     }
 
     void initialiseModules() {

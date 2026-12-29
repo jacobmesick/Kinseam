@@ -827,7 +827,7 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
             return;
         }
         // Kinseam: after the tablet pen was used, the mouse still moves the pen location
-        // (otherwise brushes that follow the pen, like Mic Shapes, stop at the last pen point)
+        // (otherwise brushes that follow the pen, like Pulse Shapes, stop at the last pen point)
         if (penType != PEN_CURSOR) {
             float dx = event.getX() - penLocation.x, dy = event.getY() - penLocation.y;
             if (penSense.mouse(dx, dy, System.nanoTime() / 1000000)) {
