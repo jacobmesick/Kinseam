@@ -1705,6 +1705,8 @@ on stage:
 - **Performance** (toolbar) shows where the time goes and sets the stroke limit, the render scale
   and the mode (*Laptop*, *Standard* or *Beast*). On Windows with a graphics card, choose
   *Draw with: Graphics card*.
+- **Keep only the newest strokes** (Performance > Stroke limit) takes the oldest strokes away once there are
+  more than the number you set, from 50 to 1000, 50 at a time.
 - **The new engine** (*Draw with: Graphics card, new engine*; off until you choose it) lets many more
   Brush Lab strokes move at full speed: the graphics card shapes lines, ribbons, dots, stamps and
   sparks itself, with their Metal, Glass, Oil slick and Travel shading. Everything else is drawn as with *Graphics card*, in the same order, and pictures,

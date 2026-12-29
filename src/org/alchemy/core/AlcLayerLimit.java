@@ -32,7 +32,14 @@ public final class AlcLayerLimit {
         return INSTANCE;
     }
 
-    public static final int MIN = 35, MAX = 350;
+    /** MIN is what a limit saved by an older Kinseam may be; the slider goes from STEP to MAX, STEP at a time */
+    public static final int MIN = 35, MAX = 1000, STEP = 50;
+
+    /** The nearest limit the slider stops at */
+    static int step(int v) {
+        return Math.max(STEP, Math.min(MAX, Math.round(v / (float) STEP) * STEP));
+    }
+
     private final Preferences prefs = Preferences.userRoot().node("org/alchemy/layers");
     private int limit;
     private boolean enabled;

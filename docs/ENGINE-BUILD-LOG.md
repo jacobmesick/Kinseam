@@ -268,3 +268,37 @@ On December 29 Jacob asked for the flutter and said the puppets are otherwise ri
 The update zip is .56's with `Kinseam.jar` replaced: the classes from this branch, the libraries as shipped in .56. It is in
 `C:\Users\jacob\Kinseam-release` with its `.sha256`; the text is `docs/RELEASE-NOTES-2026.12.21.57.md`. Not merged, released or installed.
 Left to do: `docs/Kinseam-Manual.pdf` with the Puppets chapter, screenshots of the Puppets window, the installer.
+
+## The stroke limit up to 1,000, and what still slows it down
+
+Jacob asked on December 29: what else slows Kinseam past 350 strokes, then "push the top end of the slider to 1000 and increment my
+limit by 50" and retest. Branch `claude/stroke-limit`, on .57 (707be980). Not pushed, merged or released.
+
+1. **The change:** `AlcLayerLimit.MAX` is 1000, the slider goes from 50 in steps of 50 (`AlcLayersPanel.limitSlider`). A limit saved
+   between two steps (175, or the old least, 35) stays until the slider is moved. `LayerLimitCheck` tests it.
+2. **Last night on Jacob's PC (.57, new engine on, limit 350):** at 3,900 to 5,400 shapes 25 to 50 FPS; single strokes added 96 to 112 shapes
+   (the log doesn't name the brush).
+3. **Retest** (hidden copy, 1920x1080, Spout dry run, made-up song, "let the oldest fade out" off, a step at a time until 60 FPS was lost):
+
+   | Brush | Shapes a stroke | Shaped by | 60 FPS up to |
+   |---|---|---|---|
+   | Garland, Neon Lines | 9, 5 | the card | 1,000 (62 to 70% busy) |
+   | Silk Strands | 7 | the card | 744, the most tried (92% busy) |
+   | Spider Silk | 9 | outlines | about 600 (it draws 30 times a second by itself) |
+   | Feather Wings | 17 | outlines | about 250 |
+   | Contour Map | 9 | outlines | about 200 |
+   | String Lattice | 8 | outlines | about 100 (55 at 150, 51 at 200) |
+   | Echo Tunnel | 17 | outlines | about 50 (50 at 100) |
+   | Interference, Survey Map | 2 | outlines | about 10 |
+
+   Without the new engine: Neon Lines 300, Garland over 450, Echo Tunnel 100.
+   So lines per stroke matter much less than whether the card can shape them: 9,000 shapes of Garland hold 60 FPS. Every node brush
+   (`AlcGraphBrushes`) and some layer kinds still go as outlines.
+4. **Puppets:** outlines of the butterfly's parts on the canvas take 280 ms of every second with no strokes at all (none: next to nothing
+   when still). Painting on one part alone (`AlcPuppetView.layer`) draws all strokes on the processor and has every outline built again: 138 Neon Lines
+   filled the thread (755 ms of painting a second, 204,880 outlines). Last night's log has the same figures.
+5. **The estimate** goes by time, not strokes, so heavy brushes count for more: within about a quarter for most. It never says less than 35,
+   which is too hopeful for Interference and Survey Map. With a limit of 1,000 it still lets the oldest fade when a frame is full.
+6. **Checks:** 168 pass with the new engine on; the 9 that fail also failed in earlier runs. The five that open windows or move the mouse were not run.
+   Not tested: tablet, real Resolume, real music. Built-in brushes outside the Brush Lab and Jacob's own weren't timed.
+7. **Try-out copy:** `kinseam-dev/try-1000`, with a copy of Jacob's settings and brushes. The installed Kinseam wasn't touched.

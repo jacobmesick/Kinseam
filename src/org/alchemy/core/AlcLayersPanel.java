@@ -42,20 +42,8 @@ final class AlcLayersPanel extends AlcPanelDialog {
 
         final JCheckBox on = new JCheckBox("Keep only the newest strokes", lim.isEnabled());
         final JLabel value = new JLabel();
-        final JSlider slider = new JSlider(AlcLayerLimit.MIN, AlcLayerLimit.MAX, lim.getLimit());
-        slider.setMajorTickSpacing(35);
-        slider.setPaintTicks(true);
-        value.setText(lim.getLimit() + " strokes");
+        final JSlider slider = limitSlider(lim, value);
         slider.setEnabled(lim.isEnabled());
-        slider.addChangeListener(new ChangeListener() {
-
-            public void stateChanged(ChangeEvent e) {
-                value.setText(slider.getValue() + " strokes");
-                if (!slider.getValueIsAdjusting()) {
-                    lim.setLimit(slider.getValue());
-                }
-            }
-        });
         on.addActionListener(new ActionListener() {
 
             public void actionPerformed(ActionEvent e) {
@@ -327,6 +315,26 @@ final class AlcLayersPanel extends AlcPanelDialog {
         }).start();
         refresh();
         pack();
+    }
+
+    /** The stroke limit's slider, 50 strokes at a time. A limit saved between two steps stays until the slider is moved */
+    static JSlider limitSlider(final AlcLayerLimit lim, final JLabel value) {
+        final JSlider slider = new JSlider(AlcLayerLimit.STEP, AlcLayerLimit.MAX, Math.max(AlcLayerLimit.STEP, lim.getLimit()));
+        slider.setMajorTickSpacing(AlcLayerLimit.STEP);
+        slider.setSnapToTicks(true);
+        slider.setPaintTicks(true);
+        value.setText(lim.getLimit() + " strokes");
+        slider.addChangeListener(new ChangeListener() {
+
+            public void stateChanged(ChangeEvent e) {
+                int v = AlcLayerLimit.step(slider.getValue());
+                value.setText(v + " strokes");
+                if (!slider.getValueIsAdjusting() && v != lim.getLimit()) {
+                    lim.setLimit(v);
+                }
+            }
+        });
+        return slider;
     }
 
     private void refresh() {
