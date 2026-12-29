@@ -832,7 +832,10 @@ claude/mac-port-ci after that run.
 - `tools/manual/shots.py <tag>`: the window and the Spout/Syphon options window, painted by Kinseam
   (MCP `screenshot` view `window`, and the new view `panel` with `title`). `manual-shots.yml` runs it
   on GitHub's Windows and Mac machines and puts `manual/*.png` on claude/mac-port-ci.
-- `tools/manual/make-pdf.sh`: `docs/Kinseam-Manual.pdf` from MANUAL.md + BRUSHES.md (pandoc, then
+- `tools/manual/node-guide.sh`: the node by node part of `docs/NODES.md` and `docs/manual/nodes/*.png`, from `AlcNodes` and
+  `tools/manual/nodes/examples.txt` (a small brush and a tip for each node). A new or changed node: add its example, run it.
+  `NodeGuideCheck` in the suite fails until you do. `node_steps.sh`: the pictures of the ten steps, made with the real mouse.
+- `tools/manual/make-pdf.sh`: `docs/Kinseam-Manual.pdf` from MANUAL.md + NODES.md + BRUSHES.md (pandoc, then
   Playwright's Chromium; style in `manual.css`). Re-run it after changing the manual.
 
 ## Render Video (2026-12-18)

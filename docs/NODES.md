@@ -1,0 +1,1573 @@
+# Kinseam nodes
+
+What every node in the Brush Lab does, what plugs into it and what it plugs into, and how to make a brush out of them.
+The [manual](MANUAL.md#brushes-made-of-nodes) has the rest about node brushes: groups, previews, variations, Convert to Nodes.
+
+- [Your first node brush](#your-first-node-brush): ten steps, with a picture of each
+- [How nodes connect](#how-nodes-connect): what fits where, and why some wires are refused
+- [What plugs into what](#what-plugs-into-what): all of it in one table
+- Every node: [Signals](#signals), [Paths](#paths), [Points](#points), [Marks](#marks), [Colours](#colours), [Layers](#layers)
+
+## Your first node brush
+
+This makes a ribbon that swells as you press, with stars along it that open on the kick. You need nothing but the mouse, and
+some music playing for the last part.
+
+![The finished brush on the canvas: tapering ribbons with coloured stars along them](manual/nodes/step-11-canvas.png)
+
+### Step 1: start a brush
+
+Open the **Brush Lab** and press **New...**. Type a name, choose **Nodes** and press **Create brush**.
+
+![The New window with Nodes chosen](manual/nodes/step-1-new.png)
+
+### Step 2: look at what you have
+
+A new brush is already a brush. Read it from left to right: the line you draw (**Pen path**) becomes a band (**Ribbon**), gets a colour
+(**Layer**) and ends in the **Brush**. On the left is the node browser. On the right is the test stroke: draw on it to try your own line.
+
+![Four nodes in a row: Pen path, Ribbon, Layer and Brush](manual/nodes/step-2-start.png)
+
+### Step 3: let the pen drive the width
+
+1. Type *pressure* in **Search nodes** and drag **Pressure** onto the canvas.
+2. Drag from the yellow dot on its right to the yellow dot beside the Ribbon's **Width**. While you drag, the places it fits stay bright.
+3. Double-click the slider of **Width**, type *40* and press Enter.
+
+Now 40 is how wide the ribbon gets when you press as hard as you can. Press lightly and it is thinner. With a mouse, which
+counts as full pressure, look at the sample stroke instead: it was drawn with a light start and end.
+
+![Pressure wired into the Ribbon's Width](manual/nodes/step-3-pressure.png)
+
+### Step 4: drop a node on a wire
+
+Drag **Taper** from the browser and let go **right on the wire** between Pen path and Ribbon. It slots itself in, and the ends
+of the line come to a point. Any node that gives out the same kind as it takes in can be dropped on a wire like this.
+
+![Taper sitting in the wire between Pen path and Ribbon](manual/nodes/step-4-taper.png)
+
+### Step 5: add a second layer
+
+A brush can have up to 16 layers, each with its own marks and colour. This one puts stars along the same line.
+
+1. Drag in **Points along**, **Stamps** and another **Layer**.
+2. Wire **Pen path** to **Points along**. One output can feed as many nodes as you like, so the ribbon keeps its wire.
+3. Wire **Points along** to **Stamps**, and **Stamps** to the new **Layer**'s Marks.
+4. Wire that Layer to **Next layer** on the Brush. It becomes layer 2, in front of the ribbon.
+5. Set **Spacing** to *44* and the Stamps' **Size** to *34*.
+
+![A second row of nodes: Points along, Stamps, Layer](manual/nodes/step-5-stamps.png)
+
+### Step 6: bring in the music
+
+1. Drag in **Kick** and wire it to the Stamps' **Size**. The stars jump on every kick, but in between they vanish: a kick that is
+   silent is 0, and 0 times 34 is nothing.
+2. Drop a **Curve** on that wire. Set **Lowest** to *0.4* and **Highest** to *1.4*. Now the stars rest at 0.4 of their size
+   and leap to 1.4.
+
+A Curve after a music signal is the most useful habit in node brushes.
+
+![Kick into Curve into the Stamps' Size](manual/nodes/step-6-kick.png)
+
+### Step 7: give the stars colours
+
+Drag in **Palette** and wire it to the second Layer's **Colour**. Each star takes one of its five colours. Click a swatch on the
+Palette to change it. Press **Node browser** to put the browser away when you want more room.
+
+![Palette wired into the second Layer's Colour](manual/nodes/step-7-colour.png)
+
+### Step 8: try something that doesn't fit
+
+Pull a wire from a **Layer** to the Ribbon's **Path**. Kinseam says why not, and nothing changes. You can't break a brush by trying,
+and **Undo** takes back anything you did.
+
+![A red note: Can't connect. A layer plugs only into the Brush](manual/nodes/step-8-refused.png)
+
+### Step 9: pin what you want to reach on stage
+
+Right-click the wire between **Curve** and **Stamps** and choose **Pin to properties**.
+
+![The menu on a wire: Pin to properties, Disconnect](manual/nodes/step-9-menu.png)
+
+A pink node sits in the wire, and its slider is on the right under **Properties**, and on the toolbar. That one slider now sets how
+far the stars jump, on the strokes you have drawn already too. MIDI, Modulation and Scenes can move it.
+
+![The pink pin node, and its slider in Properties](manual/nodes/step-9-pin.png)
+
+### Step 10: look inside, then save
+
+Click a node and press **P** for a tiny picture above it of what the brush has made up to there. When something looks wrong,
+previews show you which node it starts at.
+
+![Previews above Points along, Stamps and the second Layer](manual/nodes/step-10-previews.png)
+
+Press **Save**, and draw on the canvas.
+
+### Where to go from here
+
+Small changes that make it another brush:
+
+- Change the Stamps' **Shape**, or swap **Stamps** for **My SVG** and choose your own drawing.
+- Drop **Scatter** on the wire between Points along and Stamps, and plug **Snare** into the setting called Scatter: the stars burst off the line on the snare.
+- Drop **Mirror copies** on the wire between Pen path and Points along: the stars go round the canvas, the ribbon stays one.
+- Drop **Travel** on the wire after **Kick**: the kick runs down the line from star to star.
+- Drop **Feedback** on the wire between Stamps and its Layer: every star leaves a trail that spirals inwards.
+
+## How nodes connect
+
+**Drag from a socket on the right of one node to a socket on the left of another.** Dragging the other way round works too. The colour
+and the shape of a socket say what kind of thing goes through it, and a wire joins two of the same kind.
+
+| Kind | Socket | What goes through it |
+|---|---|---|
+| **Signal** | yellow, round | a number that changes: how hard you press, how loud the kick is |
+| **Path** | teal, square | a line, or several |
+| **Points** | green, diamond | places, each with a direction |
+| **Marks** | orange, arrow | shapes, not coloured yet |
+| **Colour** | purple, drop | a colour for each mark |
+| **Layer** | white, six-sided | coloured marks, ready for the Brush |
+
+Nearly every brush runs the same way:
+
+> **Pen path** → *Paths, as many as you like* → **Marks** → **Layer** → **Brush**
+
+or, with points in between:
+
+> **Pen path** → *Paths* → **Points** → *Scatter* → **Marks that sit on points** → **Layer** → **Brush**
+
+Signals and colours come in from the side.
+
+**Settings are sockets too.** A yellow socket beside a setting takes any signal.
+
+- **The slider is how much at full.** The signal multiplies it: Width 40 with a signal at 0.5 is 20. A Curve or Math can go above 1,
+  up to the setting's own limit.
+- **At 0 the setting is 0.** Put a **Curve** in between to keep some.
+- **On a list**, such as the Stamps' Shape, the signal picks: 0 is the first choice, 1 the last.
+- **A swatch** has a purple socket, and takes any colour node.
+- A setting with no socket is set by hand.
+
+**One output can feed many.** A socket on the left takes one wire. Drop another there and it takes the first one's place. To put two signals
+into one setting, join them with **Math**.
+
+**A Layer's Colour takes a signal as well.** It then blends between the Layer's two swatches: Pressure there goes from the first to the second as you press.
+
+**When a kind is missing, Kinseam puts it in.** These wires add the nodes between by themselves:
+
+| You pull | to | and get in between |
+|---|---|---|
+| a path | points | Points along |
+| a path | marks | Ribbon |
+| a path | the Brush | Ribbon and Layer |
+| points | marks | Stamps |
+| points | the Brush | Stamps and Layer |
+| marks | the Brush | Layer |
+| a signal | a swatch | Gradient |
+| a colour | a setting | Read colour |
+
+Let go on the **empty canvas** and you can choose from the nodes that fit there.
+
+**What is refused, and why.** Only what would break the brush:
+
+- *A layer plugs only into the Brush.* That is also why layers can never loop.
+- *That would make a loop: this node already feeds the other one.* For the look of a loop, use **Feedback**.
+- *A signal is a number, and that socket needs a path.* The same for points and marks. Plug it into one of that node's settings instead.
+- *A setting needs a number, and this is a path.* The same for points, marks and colours in the wrong place.
+- The last **Pen path** and the **Brush** can't be deleted. A brush has room for 200 nodes, 16 layers and 8 pins.
+
+**Reading the tables below.** *Starts at* is the value on a new node. *Wire* says what a wire can do there: **all along** means the
+setting can be different at every place on the line, **one value** that a signal moves it for the whole stroke at once, **colour** that it takes a colour
+node, and **by hand** that it has no socket. A setting marked ° shows on the node only when it matters: *Swap fade* appears
+once *Swap on* is on, *Follow* once the Brush has a **Flow**.
+
+The pictures show each node with its preview open and what plugs into it, then what the brush makes. The line in them is pressed lightly at both ends
+and hard in the middle.
+
+<!-- From here on this page is written by tools/manual/node-guide.sh. Change tools/manual/nodes/examples.txt, not this. -->
+
+## What plugs into what
+
+Every node, by what comes out of it and what goes into it.
+
+| | Comes out of | Goes into |
+|---|---|---|
+| **Signal** | every node under Pen, Music, Waves on the tempo, Song sections, and Time and chance, Pressure curve, Press attack, Dwell, Stroke direction, Lean direction, Curve, Math, Number, Fall, Travel, Spectrum along, Pin to properties, Read colour | Curve, Math, Fall, Travel, Pin to properties, Palette, Gradient, Spectrum, the Layer's **Colour**, and **any setting** that takes a wire |
+| **Path** | Pen path, Smooth, Jitter, Wave, Taper, Snap to grid, Scrawl, Scope, Comb, Glitch, Slice, Mirror copies, Rows, Turn, Overshoot, Orbit, Drips, Crawl, Grow | Smooth, Jitter, Wave, Taper, Snap to grid, Scrawl, Scope, Comb, Glitch, Slice, Mirror copies, Rows, Turn, Overshoot, Orbit, Drips, Crawl, Grow, Points along, Spray, Points in an area, Ribbon, Nib, Lines, Rays, Weave, Shape, Fill lines, Cells, Contours, Particles |
+| **Points** | Drips, Grow, Points along, Spray, Points in an area, Scatter | Scatter, Dots, Stamps, My SVG |
+| **Marks** | Grow, Ribbon, Nib, Lines, Rays, Weave, Dots, Stamps, My SVG, Shape, Fill lines, Cells, Contours, Particles, Repeat marks, Feedback | Repeat marks, Feedback, Layer |
+| **Colour** | Pin a colour, Colour, My colour, Palette, Alternate, Gradient, Ramp, Spectrum, Mix colours, Adjust colour | Pin a colour, Adjust colour, Read colour, Layer, and **any swatch** |
+| **Layer** | Layer | Brush, and nothing else |
+
+## Signals
+
+Numbers that change, from the pen or the music. Plug one into a setting and it turns that setting up and down.
+
+### Signals: Pen
+
+| Node | What it gives |
+|---|---|
+| **Pressure** | How hard you press, 0 to 1. A mouse counts as full. For thick and thin lines. |
+| **Speed** | How fast you drew that part of the line. For lines that thin out when you flick. |
+| **Tilt** | How far the pen leans, on tablets that report it. For shading with the side of the pen. |
+| **Along** | 0 where the line starts, 1 where it ends. For anything that should change from one end to the other: into a Gradient's Position, for instance. |
+
+These have no inputs. **Value** comes out, from 0 to 1, and belongs to the place on the line where the pen did it.
+
+**Pressure at work.** Plug it into a **Ribbon**'s Width for a line that swells as you press. Put a **Curve** in between to keep some width at the lightest touch.
+
+![Pressure at work](manual/nodes/src-pressure.png)
+
+*Wiring:* Pen path → Ribbon → Layer → Brush; Pressure → Ribbon (Width)
+
+#### Pressure curve
+
+Pressure, fitted to your hand. It hears the whole range of the pen, light touches too. A mouse counts as full.
+
+![Pressure curve at work](manual/nodes/pencurve.png)
+
+- **Goes in:** nothing
+- **Comes out:** **Value** (a signal)
+- **In the picture:** Pen path → Ribbon → Layer → Brush; Pressure curve → Ribbon (Width)
+- **Try:** Use it in place of Pressure when plain Pressure feels too hard or too light for your hand.
+
+| Setting | From, to | Starts at | Wire | What it does |
+|---|---|---|---|---|
+| Feel | soft, normal, firm | normal | by hand | Soft: a light touch goes far. Normal: half a press is half. Firm: it takes a real press |
+| Full at | 20 to 100 | 100 | by hand | How hard a press counts as all of it, in percent of what the pen can feel |
+
+#### Press attack
+
+How suddenly you press, like hitting a drum pad: a stab is full, a soft landing hardly anything. A mouse lands hard.
+
+![Press attack at work](manual/nodes/penattack.png)
+
+- **Goes in:** nothing
+- **Comes out:** **Value** (a signal)
+- **In the picture:** Pen path → Points along → Stamps → Layer → Brush; Press attack → Stamps (Size)
+- **Try:** Plug it into **Stamps** Size: stab the pen for a splash, or land softly for hardly any.
+
+| Setting | From, to | Starts at | Wire | What it does |
+|---|---|---|---|---|
+| Counts for | each press, the whole stroke | each press | by hand | Each press: around the spot where you pressed. The whole stroke: how the pen landed sets all of it |
+| Full at | 10 to 100 | 50 | by hand | How much sudden pressure counts as all of it, in percent. Lower: it takes less |
+| Fall time | 20 to 4000 | 300 | by hand | How long it takes to fall away along the stroke, in milliseconds |
+
+#### Dwell
+
+How long the pen rests in one place, like ink that spreads while you wait. It grows as you hold still, and stays.
+
+![Dwell at work](manual/nodes/dwell.png)
+
+- **Goes in:** nothing
+- **Comes out:** **Value** (a signal)
+- **In the picture:** Pen path → Ribbon → Layer → Brush; Dwell → Curve → Ribbon (Width)
+- **Try:** Plug it into a **Ribbon**'s Width and the line pools like ink wherever you stop.
+
+| Setting | From, to | Starts at | Wire | What it does |
+|---|---|---|---|---|
+| Full after | 100 to 8000 | 1000 | by hand | How long a rest counts as all of it, in milliseconds |
+| Spread | 1 to 300 | 24 | by hand | How far it reaches along the line, either side of the place, in pixels |
+
+#### Stroke direction
+
+Which way the line is heading: thick downstrokes and thin upstrokes. Works with a mouse too.
+
+![Stroke direction at work](manual/nodes/strokedirection.png)
+
+- **Goes in:** nothing, but its settings take wires
+- **Comes out:** **Value** (a signal)
+- **In the picture:** Pen path → Ribbon → Layer → Brush; Stroke direction → Curve → Ribbon (Width)
+- **Try:** Plug it into a **Ribbon**'s Width for thick downstrokes and thin upstrokes, as in calligraphy.
+
+| Setting | From, to | Starts at | Wire | What it does |
+|---|---|---|---|---|
+| Toward | 0 to 360 | 180 | one value | The way that counts as full, like a compass, in degrees: 0 up, 90 right, 180 down, 270 left |
+| Within | 10 to 180 | 180 | one value | How far off that way it still counts, in degrees. 180: it fades all the way round to the opposite. Less: only near it |
+| Counts | one way, both ways | one way | by hand | One way: the opposite way is the least. Both ways: the opposite counts the same, like a flat nib |
+
+#### Lean direction
+
+Which way the pen leans, on tablets that report tilt. A mouse, or a pen standing straight up, gives the middle.
+
+![Lean direction at work](manual/nodes/leandirection.png)
+
+- **Goes in:** nothing, but its settings take wires
+- **Comes out:** **Value** (a signal)
+- **In the picture:** Pen path → Ribbon → Layer → Brush; Lean direction → Gradient → Layer (Colour)
+- **Try:** Plug it into a **Gradient**'s Position, and rolling the pen round changes the colour.
+
+| Setting | From, to | Starts at | Wire | What it does |
+|---|---|---|---|---|
+| Toward | 0 to 360 | 90 | one value | The way that counts as full, like a compass, in degrees: 0 up, 90 right, 180 down, 270 left |
+| Within | 10 to 180 | 180 | one value | How far off that way it still counts, in degrees. 180: it fades all the way round to the opposite. Less: only near it |
+| Counts | one way, both ways | one way | by hand | One way: the opposite way is the least. Both ways: the opposite counts the same, like a flat nib |
+
+### Signals: Music
+
+| Node | What it gives |
+|---|---|
+| **Beat** | Bass and kicks together. The best first choice when you only want it to move with the music. |
+| **Level** | How loud the music is over all. Smooth: for swelling and breathing. |
+| **Bass** | The low notes, bass lines included. Rounder and longer than Kick. |
+| **Kick** | The kick drum: jumps on each hit and falls away fast. For anything that should punch. |
+| **Snare** | The snare and claps. Usually beats two and four, so it answers the kick. |
+| **Hat** | The hi-hats: small and quick. For shivers and sparkle. |
+| **Highs** | The top of the sound: cymbals, air and hiss. |
+| **Bright** | How bright the sound is: low when dark and muffled, high when crisp and airy |
+| **Change** | How fast the sound is changing: low on held notes, high when busy or glitchy |
+
+These have no inputs. **Value** comes out, from 0 to 1. **When** is *live* (it goes on moving after the pen lifts) or *drawn* (each part of the line keeps the value it had when you drew it).
+
+**Kick at work.** Plug it into **Size** and every stamp jumps on the kick. A **Curve** from 0.4 to 1.4 keeps them from vanishing in between.
+
+![Kick at work](manual/nodes/src-kick.png)
+
+*Wiring:* Pen path → Points along → Stamps → Layer → Brush; Kick → Curve → Stamps (Size)
+
+#### Spectrum along
+
+The whole sound laid out along the line: bass at one end, hats at the other, each place moving to its own notes.
+
+![Spectrum along at work](manual/nodes/spectrumalong.png)
+
+- **Goes in:** nothing, but its settings take wires
+- **Comes out:** **Value** (a signal)
+- **In the picture:** Pen path → Rays → Layer → Brush; Spectrum along → Rays (Length)
+- **Try:** Plug it into the **Length** of Rays and the stroke becomes a spectrum analyser.
+
+| Setting | From, to | Starts at | Wire | What it does |
+|---|---|---|---|---|
+| From | 0 to 100 | 0 | one value | The lowest notes it hears, in percent of the way up: 0 the deepest bass |
+| To | 0 to 100 | 100 | one value | The highest notes it hears, in percent of the way up: 100 the brightest hiss |
+| Way | up, down, there and back | up | all along | Up: from low to high along the line. Down: from high to low. There and back: low at both ends, high in the middle |
+| Later | 0 to 4 | 0 | all along | How much later the far end hears it, in seconds |
+
+### Signals: Waves on the tempo
+
+| Node | What it gives |
+|---|---|
+| **Wave 1 beat** | Rises and falls once every beat, on the tempo clock |
+| **Wave 1 bar** | Rises and falls once every bar, on the tempo clock |
+| **Wave 4 bars** | Rises and falls once every 4 bars, on the tempo clock |
+| **Wave 16 bars** | Rises and falls once every 16 bars, on the tempo clock |
+
+These have no inputs. **Value** comes out, from 0 to 1. **When** is *live* (it goes on moving after the pen lifts) or *drawn* (each part of the line keeps the value it had when you drew it).
+
+### Signals: Song sections
+
+| Node | What it gives |
+|---|---|
+| **Build** | Rises through a build-up in the song |
+| **Drop** | 1 while the song is in a drop |
+| **Breakdown** | 1 while the song is in a breakdown |
+
+These have no inputs. **Value** comes out, from 0 to 1. **When** is *live* (it goes on moving after the pen lifts) or *drawn* (each part of the line keeps the value it had when you drew it).
+
+### Signals: Time and chance
+
+| Node | What it gives |
+|---|---|
+| **Age** | Rises from 0 to 1 over the stroke's first 8 seconds |
+| **Random** | A different amount for every mark (Live: changes all the time) |
+| **Noise** | Drifts smoothly along the stroke (Live: and in time) |
+| **Kick random** | A new random amount for every mark on each kick drum |
+| **Beat random** | A new random amount for every mark on each beat of the tempo |
+| **Snare random** | A new random amount for every mark on each snare or clap |
+| **Hat random** | A new random amount for every mark on each hi-hat |
+| **Bar random** | A new random amount for every mark at the start of each bar |
+
+These have no inputs. **Value** comes out, from 0 to 1. **When** is *live* (it goes on moving after the pen lifts) or *drawn* (each part of the line keeps the value it had when you drew it).
+
+**Random at work.** Plug it into the **Size** of Dots or Stamps and no two are alike.
+
+![Random at work](manual/nodes/src-random.png)
+
+*Wiring:* Pen path → Points along → Dots → Layer → Brush; Random → Dots (Size)
+
+### Signals: Change a signal
+
+#### Curve
+
+Reshapes a signal and sets the range it covers. One Curve can feed as many settings as you like.
+
+![Curve at work](manual/nodes/curve.png)
+
+- **Goes in:** **Signal**
+- **Comes out:** **Value** (a signal)
+- **In the picture:** Pen path → Ribbon → Layer → Brush; Pressure → Curve → Ribbon (Width)
+- **Try:** Put one after any signal that goes all the way down to nothing. **Lowest** is what is left when the signal is silent.
+
+| Setting | From, to | Starts at | Wire | What it does |
+|---|---|---|---|---|
+| Shape | straight, ease in, ease out, smooth, step, invert | straight | all along | How it gets from the lowest to the highest |
+| Lowest | -4 to 8 | 0 | all along | What it gives when the signal is at 0 |
+| Highest | -4 to 8 | 1 | all along | What it gives when the signal is at 1 |
+
+#### Math
+
+Combines two signals: a kick that only counts when you press hard, for example.
+
+![Math at work](manual/nodes/math.png)
+
+- **Goes in:** **A** (a signal), **B** (a signal)
+- **Comes out:** **Value** (a signal)
+- **In the picture:** Pen path → Points along → Dots → Layer → Brush; Kick → Math → Dots (Size); Pressure → Math (B)
+- **Try:** *Multiply* Kick and Pressure, and the kick only shows where you pressed hard.
+
+| Setting | From, to | Starts at | Wire | What it does |
+|---|---|---|---|---|
+| Does | multiply, add, subtract, biggest, smallest | multiply | all along | What it does with the two |
+
+#### Number
+
+One number you set by hand. Plug it into several settings to move them together.
+
+![Number at work](manual/nodes/number.png)
+
+- **Goes in:** nothing, but its settings take wires
+- **Comes out:** **Value** (a signal)
+- **In the picture:** Pen path → Lines → Layer → Brush; Number → Lines (Width); Number → Lines (Gap)
+- **Try:** Feed one Number to several settings and turn them all together. Add a **Pin** and that one slider sits in Properties.
+
+| Setting | From, to | Starts at | Wire | What it does |
+|---|---|---|---|---|
+| Amount | 0 to 2 | 1 | all along | The number |
+
+#### Fall
+
+Jumps up with a signal and falls away slowly: a kick that rings on. One value for the whole stroke.
+
+![Fall at work](manual/nodes/fall.png)
+
+- **Goes in:** **Signal**
+- **Comes out:** **Value** (a signal)
+- **In the picture:** Pen path → Points along → Dots → Layer → Brush; Kick → Fall → Dots (Size)
+- **Try:** Put it after **Kick** when the kick feels too short: it jumps up, then rings on.
+
+| Setting | From, to | Starts at | Wire | What it does |
+|---|---|---|---|---|
+| Fall time | 0 to 4000 | 300 | one value | How long it takes to fall away, in milliseconds |
+
+#### Travel
+
+Sends the music along the line: a kick starts at one end and runs to the other. What the pen did is in its place already, so Pressure and the like go straight through.
+
+![Travel at work](manual/nodes/travel.png)
+
+- **Goes in:** **Signal**
+- **Comes out:** **Value** (a signal)
+- **In the picture:** Pen path → Ribbon → Layer → Brush; Kick → Travel → Curve → Ribbon (Width)
+- **Try:** Kick into Travel into a **Ribbon**'s Width: the kick runs down the line like a pulse.
+
+| Setting | From, to | Starts at | Wire | What it does |
+|---|---|---|---|---|
+| Takes | 0 to 4 | 0.8 | all along | How long it takes from one end to the other, in seconds. 0: everywhere at once |
+| Step | by the clock, on the beat | by the clock | by hand | By the clock: just as long as Takes. On the beat: the nearest part of a beat to it, from a sixteenth to eight |
+| From | start, end, middle | start | all along | Where it sets out |
+| Fades | 0 to 100 | 0 | all along | How much weaker it is at the far end, in percent |
+
+### Signals: Properties
+
+#### Pin to properties
+
+Puts a slider in Properties. The signal goes straight through at 100%, and the slider turns it down or up. With nothing plugged in, it is a plain slider for the setting it feeds.
+
+![Pin to properties at work](manual/nodes/pin.png)
+
+- **Goes in:** **In** (a signal)
+- **Comes out:** **Out** (a signal)
+- **In the picture:** Pen path → Ribbon → Layer → Brush; Pressure → Pin to properties → Ribbon (Width)
+- **Try:** Put one on the wires you will want to reach during a show. MIDI, Modulation and Scenes can all move it.
+
+| Setting | From, to | Starts at | Wire | What it does |
+|---|---|---|---|---|
+| Slider | 0 to 2 | 1 | all along | 1 lets the signal straight through |
+| Affects | all, new | all | all along | All strokes: moving it changes the strokes on the canvas too. New strokes: only the ones you draw next |
+
+#### Pin a colour
+
+Puts a swatch in Properties. The incoming colour goes straight through until you pick a swatch; the slider sets how much of the swatch takes over. With nothing plugged in, the swatch is the colour.
+
+![Pin a colour at work](manual/nodes/cpin.png)
+
+- **Goes in:** **In** (a colour)
+- **Comes out:** **Out** (a colour)
+- **In the picture:** Pen path → Ribbon → Layer → Brush; Colour → Pin a colour → Layer (Colour)
+- **Try:** Pin the colour you change most, and it sits in Properties as a swatch.
+
+| Setting | From, to | Starts at | Wire | What it does |
+|---|---|---|---|---|
+| Swatch | a colour |  | colour | The colour that takes over |
+| Take over | 0 to 1 | 0 | all along | 0: the incoming colour goes straight through. 1: all swatch |
+| Affects | all, new | all | all along | All strokes: moving it changes the strokes on the canvas too. New strokes: only the ones you draw next |
+
+## Paths
+
+The line you draw, and the nodes that bend it, cut it, copy it and grow from it.
+
+### Paths: Start here
+
+#### Pen path
+
+The line you draw. Every branch of the brush starts here.
+
+![Pen path at work](manual/nodes/pen.png)
+
+- **Goes in:** nothing
+- **Comes out:** **Path**
+- **In the picture:** Pen path → Ribbon → Layer → Brush
+- **Try:** It is always there. Wire it to as many nodes as you like: every wire is another branch of the brush.
+
+| Setting | From, to | Starts at | Wire | What it does |
+|---|---|---|---|---|
+| Pen | draw, close the loop, tap to fill | draw | by hand | Draw: the line you draw. Close the loop: it joins its ends when the pen lifts, for the nodes that fill an area. Tap to fill: tap inside lines already on the canvas, and the path is the edge of the area they enclose |
+| Gap ° | 0 to 20 | 4 | by hand | Tap to fill: gaps in the lines up to this many pixels wide count as closed |
+
+### Paths: Bend
+
+#### Smooth
+
+Irons out bumps in the path.
+
+![Smooth at work](manual/nodes/smooth.png)
+
+- **Goes in:** **Path**
+- **Comes out:** **Path**
+- **In the picture:** Pen path → Smooth → Ribbon → Layer → Brush
+- **Try:** Put it straight after **Pen path** to calm a shaky hand. Everything after it follows the smoother line.
+
+| Setting | From, to | Starts at | Wire | What it does |
+|---|---|---|---|---|
+| Smooth | 0 to 100 | 40 | one value | Rounds off the wobbles in your hand |
+
+#### Jitter
+
+Shakes the path so it looks hand drawn.
+
+![Jitter at work](manual/nodes/jitter.png)
+
+- **Goes in:** **Path**
+- **Comes out:** **Path**
+- **In the picture:** Pen path → Jitter → Ribbon → Layer → Brush
+- **Try:** A little makes clean lines look drawn by hand. Plug **Snare** in and the line shivers on the snare.
+
+| Setting | From, to | Starts at | Wire | What it does |
+|---|---|---|---|---|
+| Jitter | 0 to 40 | 8 | all along | Shakes the path off its line, in pixels |
+
+#### Wave
+
+Swings the path from side to side.
+
+![Wave at work](manual/nodes/wave.png)
+
+- **Goes in:** **Path**
+- **Comes out:** **Path**
+- **In the picture:** Pen path → Wave → Ribbon → Layer → Brush
+- **Try:** Plug **Bass** into the setting called Wave and the line swings wider with the bass.
+
+| Setting | From, to | Starts at | Wire | What it does |
+|---|---|---|---|---|
+| Wave | 0 to 60 | 16 | all along | A wave along the stroke: how far it swings, in pixels |
+| Wave length | 10 to 400 | 80 | one value | How long one wave is, in pixels |
+
+#### Taper
+
+Thins whatever is drawn along the path towards its ends.
+
+![Taper at work](manual/nodes/taper.png)
+
+- **Goes in:** **Path**
+- **Comes out:** **Path**
+- **In the picture:** Pen path → Taper → Ribbon → Layer → Brush
+- **Try:** Put it just before a **Ribbon** or **Lines** for brush-like ends.
+
+| Setting | From, to | Starts at | Wire | What it does |
+|---|---|---|---|---|
+| Taper | 0 to 100 | 70 | one value | Thins the start and the end of the stroke |
+
+#### Snap to grid
+
+Pulls the path onto a grid, and can run it in straight steps.
+
+![Snap to grid at work](manual/nodes/grid.png)
+
+- **Goes in:** **Path**
+- **Comes out:** **Path**
+- **In the picture:** Pen path → Snap to grid → Ribbon → Layer → Brush
+- **Try:** Set **Runs** to *45* or *90* for circuit boards and city maps.
+
+| Setting | From, to | Starts at | Wire | What it does |
+|---|---|---|---|---|
+| Grid | 0 to 100 | 40 | one value | Snaps the path's points to a grid this many pixels (0: off) |
+| Runs | free, 45, 90 | free | all along | Free: as drawn. 45 or 90: straight runs that turn by that many degrees |
+
+#### Scrawl
+
+Scribbles loops along the path.
+
+![Scrawl at work](manual/nodes/scrawl.png)
+
+- **Goes in:** **Path**
+- **Comes out:** **Path**
+- **In the picture:** Pen path → Scrawl → Ribbon → Layer → Brush
+- **Try:** Keep the marks after it thin: this node draws a lot of line.
+
+| Setting | From, to | Starts at | Wire | What it does |
+|---|---|---|---|---|
+| Scrawl | 0 to 80 | 20 | one value | Scribbles loops along the path, this many pixels round |
+
+#### Scope
+
+Puts the music's waveform in the path, like an oscilloscope.
+
+![Scope at work](manual/nodes/scope.png)
+
+- **Goes in:** **Path**
+- **Comes out:** **Path**
+- **In the picture:** Pen path → Scope → Ribbon → Layer → Brush
+- **Try:** Draw a long, slow line and let the music shake it.
+
+| Setting | From, to | Starts at | Wire | What it does |
+|---|---|---|---|---|
+| Scope | 0 to 100 | 40 | one value | The live waveform in the path, like an oscilloscope: how far it swings, in pixels |
+
+#### Comb
+
+Stands the music's spectrum up along the path like the teeth of a comb.
+
+![Comb at work](manual/nodes/comb.png)
+
+- **Goes in:** **Path**
+- **Comes out:** **Path**
+- **In the picture:** Pen path → Comb → Ribbon → Layer → Brush
+- **Try:** Follow it with a thin **Ribbon** or **Lines** for a comb of sound.
+
+| Setting | From, to | Starts at | Wire | What it does |
+|---|---|---|---|---|
+| Comb | 0 to 100 | 40 | one value | The spectrum as teeth along the path (low notes at the start): how tall at full, in pixels |
+
+#### Glitch
+
+Cuts the path into slices and shifts some sideways, new ones on each kick.
+
+![Glitch at work](manual/nodes/glitch.png)
+
+- **Goes in:** **Path**
+- **Comes out:** **Path**
+- **In the picture:** Pen path → Glitch → Ribbon → Layer → Brush
+- **Try:** Put it last among the Paths, so it cuts up everything before it.
+
+| Setting | From, to | Starts at | Wire | What it does |
+|---|---|---|---|---|
+| Glitch | 0 to 100 | 30 | one value | Cuts the path into slices and shifts some sideways, new ones on each kick: how far, in pixels |
+| Slice | 3 to 200 | 40 | one value | How long the slices are, in pixels |
+
+#### Orbit
+
+A point on a gear that rides along the path: loops, petals and lace. Plug Wave 1 bar into Start and the gear rolls.
+
+![Orbit at work](manual/nodes/orbit.png)
+
+- **Goes in:** **Path**
+- **Comes out:** **Path**
+- **In the picture:** Pen path → Orbit → Ribbon → Layer → Brush
+- **Try:** Plug **Wave 1 bar** into **Start** and the gear rolls along your line in time.
+
+| Setting | From, to | Starts at | Wire | What it does |
+|---|---|---|---|---|
+| Radius | 0 to 300 | 24 | all along | How far the point is from the path, in pixels |
+| Turn every | 4 to 400 | 40 | all along | How far the gear rides for each time round, in pixels |
+| Second arm | 0 to 100 | 50 | all along | A small arm at the end of the first, turning the other way, in percent of Radius. 0: plain loops |
+| Gear | 1 to 9 | 3 | one value | How many times the second arm turns while the first goes round once: more makes more petals |
+| Start | 0 to 360 | 0 | one value | Where on the gear the point starts, in degrees. With a signal it rolls |
+
+#### Crawl
+
+Shows only part of the path, which travels along it after you let go.
+
+![Crawl at work](manual/nodes/crawl.png)
+
+- **Goes in:** **Path**
+- **Comes out:** **Path**
+- **In the picture:** Pen path → Crawl → Ribbon → Layer → Brush
+- **Try:** Set **Moves** to *Inch* and the line steps forward on each kick.
+
+| Setting | From, to | Starts at | Wire | What it does |
+|---|---|---|---|---|
+| Crawl | 0 to 100 | 40 | one value | How much of the line shows, in percent. 0: all of it, standing still |
+| Moves | inch, glide, bounce, comet | inch | all along | Inch: a step on each kick. Glide: steadily, round and round. Bounce: there and back. Comet: a glide with a thin tail |
+| Inch | 1 to 100 | 15 | one value | How far it goes, in percent of the line: on each kick (inch), or on each beat (glide, bounce, comet) |
+
+### Paths: Copy and grow
+
+#### Slice
+
+Cuts the path into separate pieces with gaps between them.
+
+![Slice at work](manual/nodes/slice.png)
+
+- **Goes in:** **Path**
+- **Comes out:** **Path**
+- **In the picture:** Pen path → Slice → Ribbon → Layer → Brush
+- **Try:** Follow it with a wide **Ribbon** for dashes, or a **Taper** for grains of rice.
+
+| Setting | From, to | Starts at | Wire | What it does |
+|---|---|---|---|---|
+| Slice | 3 to 200 | 40 | one value | How long the slices are, in pixels |
+| Gap | 0 to 100 | 10 | one value | Space between the pieces, in pixels |
+
+#### Mirror copies
+
+Repeats the path around the middle of the canvas.
+
+![Mirror copies at work](manual/nodes/mirror.png)
+
+- **Goes in:** **Path**
+- **Comes out:** **Path**
+- **In the picture:** Pen path → Mirror copies → Ribbon → Layer → Brush
+- **Try:** Draw away from the middle of the canvas and five more hands draw with you.
+
+| Setting | From, to | Starts at | Wire | What it does |
+|---|---|---|---|---|
+| Kind | mirror, kaleido | kaleido | all along | Mirror: left to right, then up and down (3 at most). Kaleido: turned round the middle |
+| Copies | 0 to 12 | 3 | one value | How many more besides the one you draw. One value for the whole stroke |
+
+#### Rows
+
+Repeats the path in a row.
+
+![Rows at work](manual/nodes/rows.png)
+
+- **Goes in:** **Path**
+- **Comes out:** **Path**
+- **In the picture:** Pen path → Rows → Ribbon → Layer → Brush
+- **Try:** A big **Copies** and a small step fills the canvas with echoes of your line.
+
+| Setting | From, to | Starts at | Wire | What it does |
+|---|---|---|---|---|
+| Copies | 0 to 12 | 3 | one value | How many more besides the one you draw. One value for the whole stroke |
+| Row step | 0 to 400 | 40 | one value | How far each steps on from the one before, in pixels |
+| Row angle | 0 to 360 | 0 | one value | Which way they step, degrees (0 right, 90 down) |
+| Row scale | -50 to 50 | 0 | one value | Each this percent bigger (below 0 smaller) than the one before |
+
+#### Turn
+
+Turns the path round its own middle, with copies spread evenly. Plug Beat into By and it spins.
+
+![Turn at work](manual/nodes/turn.png)
+
+- **Goes in:** **Path**
+- **Comes out:** **Path**
+- **In the picture:** Pen path → Turn → Ribbon → Layer → Brush
+- **Try:** Plug **Wave 1 bar** into **By** and the copies fan open and closed once a bar.
+
+| Setting | From, to | Starts at | Wire | What it does |
+|---|---|---|---|---|
+| Copies | 0 to 12 | 3 | one value | How many more besides the one you draw. One value for the whole stroke |
+| Turn | 0 to 360 | 360 | one value | How far it turns, in degrees |
+| By | 0 to 1 | 1 | one value | How much of the turn: 0 none, 1 all of it |
+
+#### Overshoot
+
+Flings copies of the path off itself, the way you were going and further where you drew faster: shells, wings, folded paper. Plug Bass into Throw and it breathes.
+
+![Overshoot at work](manual/nodes/overshoot.png)
+
+- **Goes in:** **Path**
+- **Comes out:** **Path**
+- **In the picture:** Pen path → Overshoot → Ribbon → Layer → Brush
+- **Try:** Draw fast. The faster you go, the further the copies fly.
+
+| Setting | From, to | Starts at | Wire | What it does |
+|---|---|---|---|---|
+| Throw | 0 to 300 | 60 | all along | How far the last copy flies where you drew at full speed, in pixels |
+| Sideways | -100 to 100 | 0 | all along | 0: straight on, the way you were going. 100: square off to one side, -100 to the other |
+| Copies | 0 to 24 | 8 | one value | How many copies, evenly spread from the line out to the furthest. 0: just the line |
+| Detail | 10 to 100 | 100 | all along | Fewer of them, each wider, so it looks as full and moves more lightly: 50 is half as many. Plug a signal in and it fills up with the music |
+
+#### Drips
+
+Paint that runs down: a little anywhere, and most where the pen was slow or waited. It runs for a moment after you draw, then it is dry. Tips are the ends, for a drop on each.
+
+![Drips at work](manual/nodes/drips.png)
+
+- **Goes in:** **Path**
+- **Comes out:** **Drips** (a path), **Tips** (points)
+- **In the picture:** Pen path → Ribbon → Layer → Brush; Pen path → Drips → Ribbon → Layer → Brush; Drips (Tips) → Dots → Layer → Brush
+- **Try:** Draw slowly, or stop for a moment, to get more of them. Put **Dots** on the **Tips** for a drop at each end.
+
+| Setting | From, to | Starts at | Wire | What it does |
+|---|---|---|---|---|
+| Length | 0 to 600 | 90 | all along | How far the longest run, in pixels |
+| Amount | 0 to 100 | 40 | all along | How many there are: 0 none |
+| Runs for | 0 to 10 | 1.5 | one value | How long each takes to run down, in seconds. 0: at once |
+
+#### Grow
+
+Grows branches out of a path. The branches are paths themselves, every tip is a point you can put a mark on, and Marks are the branches ready to colour. Give it a Speed and it grows with the music.
+
+![Grow at work](manual/nodes/grow.png)
+
+- **Goes in:** **Path**
+- **Comes out:** **Branches** (a path), **Tips** (points), **Marks**
+- **In the picture:** Pen path → Ribbon → Layer → Brush; Pen path → Grow → Ribbon → Layer → Brush; Grow (Tips) → Stamps → Layer → Brush
+- **Try:** Three outputs: **Branches** is a path for a Ribbon, **Tips** are points for Stamps, and **Marks** go straight into a Layer.
+
+| Setting | From, to | Starts at | Wire | What it does |
+|---|---|---|---|---|
+| Form | needles, roots, threads, bolts, traces, cracks | roots | all along | What it grows like |
+| Towards | out, down, up, along, any | out | all along | Which way it grows |
+| Seeds | 1 to 20 | 4 | one value | How many branches start from the stroke, per 100 px of it |
+| Length | 10 to 400 | 120 | one value | How long the longest branch is, in pixels |
+| Branches | 0 to 4 | 2 | one value | Levels of branching. 0: no side branches; each level costs more |
+| Spread | 5 to 90 | 40 | one value | The angle side branches leave at, in degrees |
+| Wander | 0 to 100 | 30 | one value | How much a branch meanders |
+| Tips | 0 to 100 | 85 | one value | How fine the branches get towards their tips. 0 keeps the width, 100 ends in a point |
+| Seek ° | 0 to 400 | 0 | one value | How far a tip senses another stroke, in pixels; it bends to it and joins it with a node. 0: off |
+| Width ° | 0.5 to 80 | 3 | all along | On the Marks output: how wide the branches are, in pixels |
+| Colours run ° | along, branch | along | all along | On the Marks output. Along: the colours change as it grows out. Branch: each branch has one colour |
+| ***With the music*** | | | | *What the beat, the bass and the hi-hats do to it* |
+| Speed | 0 to 2000 | 0 | one value | How fast it grows, in pixels a second. 0: it appears all at once |
+| Spurts ° | 0 to 100 | 40 | one value | How much faster it grows with the bass |
+| Still ° | 0 to 100 | 50 | one value | How fast it keeps growing in silence, % of Speed. 0 waits for the music |
+| Glow | 0 to 100 | 0 | one value | On each kick a bright band runs out along the branches (sap, a pulse, a flash): how bright. 0 off |
+
+## Points
+
+Places along a path, or inside it. Nothing shows until you put a mark on them.
+
+### Points: Place
+
+#### Points along
+
+Places points along a path.
+
+![Points along at work](manual/nodes/along.png)
+
+- **Goes in:** **Path**
+- **Comes out:** **Points**
+- **In the picture:** Pen path → Points along → Dots → Layer → Brush
+- **Try:** The usual step between a path and **Dots**, **Stamps** or **My SVG**. **Spacing** is how close together they sit.
+
+| Setting | From, to | Starts at | Wire | What it does |
+|---|---|---|---|---|
+| Spacing | 2 to 200 | 14 | all along | Space between marks along the stroke, in pixels |
+| Follow ° | 0 to 100 | 100 | one value | How much this layer flows with the stroke's Flow, in percent: 0 stays where you drew it, 100 flows fully. A ribbon that stays while its dots drift, or the other way round |
+
+#### Spray
+
+Paint from a can: points thrown all round the path, more of them where the pen waits. Give them Dots, Stamps or your own SVG.
+
+![Spray at work](manual/nodes/spray.png)
+
+- **Goes in:** **Path**
+- **Comes out:** **Points**
+- **In the picture:** Pen path → Spray → Dots → Layer → Brush
+- **Try:** Hold the pen still and paint builds up in one place. **Pattern** makes flowers or rings of it.
+
+| Setting | From, to | Starts at | Wire | What it does |
+|---|---|---|---|---|
+| Radius | 1 to 300 | 24 | all along | How far from the line they land, in pixels |
+| Density | 0 to 400 | 40 | all along | How many there are to every 100 pixels of line |
+| Pattern | loose, sunflower, rings | loose | by hand | Loose: anywhere, like paint. Sunflower: one flower of seeds after another. Rings: circles in circles |
+| Soft edge | 0 to 100 | 30 | all along | How much they thin out towards the edge, in percent |
+| Builds up | 0 to 200 | 50 | all along | How fast more comes while you hold the pen still, in percent, for up to 4 seconds |
+| Detail | 10 to 100 | 100 | all along | Fewer of them, each bigger, so it looks as full and moves more lightly: 50 is half as many. Plug a signal in and it fills up with the music |
+| Follow ° | 0 to 100 | 100 | one value | How much this layer flows with the stroke's Flow, in percent: 0 stays where you drew it, 100 flows fully. A ribbon that stays while its dots drift, or the other way round |
+
+#### Points in an area
+
+Fills the area a path goes round with points, in rows.
+
+![Points in an area at work](manual/nodes/area.png)
+
+- **Goes in:** **Path**
+- **Comes out:** **Points**
+- **In the picture:** Pen path → Points in an area → Stamps → Layer → Brush
+- **Try:** Set **Pen path** to *close the loop*, then draw a shape: it fills with rows of whatever you plug in after.
+
+| Setting | From, to | Starts at | Wire | What it does |
+|---|---|---|---|---|
+| Spacing | 2 to 200 | 14 | one value | Space between the points along a row, in pixels |
+| Angle | 0 to 180 | 0 | one value | Which way the rows run, in degrees |
+| Scatter | 0 to 300 | 0 | all along | Throws the points off their places, in pixels |
+| Follow ° | 0 to 100 | 100 | one value | How much this layer flows with the stroke's Flow, in percent: 0 stays where you drew it, 100 flows fully. A ribbon that stays while its dots drift, or the other way round |
+| Rows | 0 to 120 | 0 | one value | How far apart the rows are, in pixels. 0: as far as the points in them |
+| At the edge | whole, trimmed | whole | by hand | Whole: marks may reach over the edge. Trimmed: they are cut off at it |
+
+### Points: Move
+
+#### Scatter
+
+Throws points off their places.
+
+![Scatter at work](manual/nodes/scatter.png)
+
+- **Goes in:** **Points**
+- **Comes out:** **Points**
+- **In the picture:** Pen path → Points along → Scatter → Dots → Layer → Brush
+- **Try:** Plug **Kick** into the setting called Scatter and the marks burst off the line.
+
+| Setting | From, to | Starts at | Wire | What it does |
+|---|---|---|---|---|
+| Scatter | 0 to 300 | 24 | all along | Throws marks off the line, in pixels |
+| Throw | any way, along, across | any way | by hand | Any way: all round. Along: forwards, the way you draw, like flicked paint. Across: off to both sides |
+
+## Marks
+
+What is really drawn: bands, lines, dots, stamps and fills.
+
+### Marks: Along a path
+
+#### Ribbon
+
+A filled band along a path.
+
+![Ribbon at work](manual/nodes/ribbon.png)
+
+- **Goes in:** **Path**
+- **Comes out:** **Marks**
+- **In the picture:** Pen path → Ribbon → Layer → Brush
+- **Try:** The plainest way to draw a line, and the best place to start.
+
+| Setting | From, to | Starts at | Wire | What it does |
+|---|---|---|---|---|
+| Width | 0.5 to 80 | 10 | all along | How wide the ribbon is, in pixels |
+| Follow ° | 0 to 100 | 100 | one value | How much this layer flows with the stroke's Flow, in percent: 0 stays where you drew it, 100 flows fully. A ribbon that stays while its dots drift, or the other way round |
+
+#### Nib
+
+A flat pen tip, as in calligraphy: thick one way, thin the other. Where the line turns past the tip's own angle the ribbon turns over: give it Alternate for a back in another colour.
+
+![Nib at work](manual/nodes/nib.png)
+
+- **Goes in:** **Path**
+- **Comes out:** **Marks**
+- **In the picture:** Pen path → Nib → Layer → Brush; Alternate → Layer (Colour)
+- **Try:** Plug **Alternate** into the Layer's Colour and the back of the ribbon gets a colour of its own.
+
+| Setting | From, to | Starts at | Wire | What it does |
+|---|---|---|---|---|
+| Width | 0.5 to 80 | 24 | all along | How wide the tip is, in pixels |
+| Thickness | 0 to 100 | 10 | all along | How thick the tip is, in percent of its width. 0: a blade. 100: round |
+| Angle | 0 to 360 | 45 | all along | How the tip is held, in degrees: 0 flat, 45 the slant of a right-handed pen, 90 upright |
+| Held | still, with the pen | still | by hand | Still: always at Angle. With the pen: it turns as the pen leans round, on tablets that report tilt |
+| Sides | two, one | two | by hand | Two: front and back can have different colours, with Alternate. One: the same all over |
+| Follow ° | 0 to 100 | 100 | one value | How much this layer flows with the stroke's Flow, in percent: 0 stays where you drew it, 100 flows fully. A ribbon that stays while its dots drift, or the other way round |
+
+#### Lines
+
+Several thin lines running side by side along a path.
+
+![Lines at work](manual/nodes/lines.png)
+
+- **Goes in:** **Path**
+- **Comes out:** **Marks**
+- **In the picture:** Pen path → Lines → Layer → Brush
+- **Try:** Turn **Fray** up for bristles, or **Lines** up for a wide band of threads.
+
+| Setting | From, to | Starts at | Wire | What it does |
+|---|---|---|---|---|
+| Lines | 1 to 8 | 3 | one value | How many lines there are, side by side |
+| Gap | 1 to 40 | 6 | all along | Space between the lines, in pixels |
+| Width | 0.5 to 80 | 2 | all along | How wide each line is, in pixels |
+| Fray | 0 to 100 | 0 | one value | The strands drift apart and sway with the music like silk, up to this many pixels at the outside |
+| Follow ° | 0 to 100 | 100 | one value | How much this layer flows with the stroke's Flow, in percent: 0 stays where you drew it, 100 flows fully. A ribbon that stays while its dots drift, or the other way round |
+
+#### Rays
+
+A straight stroke at every step along a path: needles, hatching, bars. Plug Speed or Bass into Length.
+
+![Rays at work](manual/nodes/rays.png)
+
+- **Goes in:** **Path**
+- **Comes out:** **Marks**
+- **In the picture:** Pen path → Rays → Layer → Brush
+- **Try:** Make them very long, set **Way** to *along*, and they become string art.
+
+| Setting | From, to | Starts at | Wire | What it does |
+|---|---|---|---|---|
+| Spacing | 2 to 200 | 8 | all along | How far apart they are, in pixels |
+| Length | 0 to 600 | 60 | all along | How long each one is, in pixels |
+| Width | 0.5 to 80 | 1.5 | all along | How wide each ray is, in pixels |
+| Way | along, across, mirrored | across | all along | Along: the way the line goes. Across: square to it. Mirrored: tipped over, so they cross as the line turns |
+| Detail | 10 to 100 | 100 | all along | Fewer of them, each wider, so it looks as full and moves more lightly: 50 is half as many. Plug a signal in and it fills up with the music |
+| Follow ° | 0 to 100 | 100 | one value | How much this layer flows with the stroke's Flow, in percent: 0 stays where you drew it, 100 flows fully. A ribbon that stays while its dots drift, or the other way round |
+
+#### Weave
+
+Threads sewn from place to place: string art, spider silk, wings. With nothing in With a path is sewn to itself, or several paths each to the next.
+
+![Weave at work](manual/nodes/weave.png)
+
+- **Goes in:** **Path**, **With** (a path)
+- **Comes out:** **Marks**
+- **In the picture:** Pen path → Wave → Weave → Layer → Brush; Pen path → Weave (With)
+- **Try:** Plug two different paths into **Path** and **With** to sew them together, or leave With empty and sew the line to itself.
+
+| Setting | From, to | Starts at | Wire | What it does |
+|---|---|---|---|---|
+| Join | in step, times, near | in step | all along | In step: the same place on both. Times: each place to the one so many times further along. Near: places close to each other, wherever the line crosses or comes back |
+| Spacing | 2 to 200 | 8 | all along | How far apart the threads start, in pixels |
+| Times ° | 0 to 9 | 2 | all along | For times: how many times further along. Between whole numbers the pattern turns into the next one |
+| Reach ° | 5 to 300 | 48 | all along | For near: how long a thread may be, in pixels |
+| Bow | -100 to 100 | 0 | all along | Bends every thread, in percent of its length. Below 0 the other way |
+| Width | 0.5 to 80 | 1 | all along | How wide each thread is, in pixels |
+| Detail | 10 to 100 | 100 | all along | Fewer of them, each wider, so it looks as full and moves more lightly: 50 is half as many. Plug a signal in and it fills up with the music |
+| Follow ° | 0 to 100 | 100 | one value | How much this layer flows with the stroke's Flow, in percent: 0 stays where you drew it, 100 flows fully. A ribbon that stays while its dots drift, or the other way round |
+
+#### Particles
+
+Throws dots, sparks, stamps or puffs off the path: on a hit, while you draw, or all the time. They fly, fade and can settle.
+
+![Particles at work](manual/nodes/particles.png)
+
+- **Goes in:** **Path**
+- **Comes out:** **Marks**
+- **In the picture:** Pen path → Ribbon → Layer → Brush; Pen path → Particles → Layer → Brush
+- **Try:** Set **Thrown on** to *kick* for a burst on every kick, or *steady* for smoke and fireflies.
+
+| Setting | From, to | Starts at | Wire | What it does |
+|---|---|---|---|---|
+| Thrown on | kick, snare, hats, beat, drawing, steady | steady | all along | What throws them |
+| Particle | dots, sparks, stamps, puffs | dots | all along | What they are |
+| Shape ° | star, circle, triangle, diamond, spark, bar, square | star | all along | What is stamped |
+| Aim | out, up, down, along, any | out | all along | Which way they head |
+| Rate | 0 to 200 | 60 | one value | Drawing and steady: how many a second (steady: more when the music is loud) |
+| Amount ° | 1 to 200 | 12 | one value | Particles thrown on each hit |
+| Speed | 0 to 2000 | 200 | one value | How fast they are thrown, in pixels a second |
+| Fan | 0 to 360 | 40 | one value | How wide the particles spread around their aim, in degrees |
+| Gravity | -100 to 100 | 0 | one value | Pulls the particles down (below 0: they float up) |
+| Drag | 0 to 100 | 20 | one value | Slows the particles down |
+| Swirl | 0 to 100 | 0 | one value | A turbulent drift, like smoke |
+| Life | 100 to 20000 | 1200 | one value | How long a particle flies, in milliseconds |
+| Size | 0.5 to 300 | 6 | all along | How big each mark is, in pixels |
+| Size vary | 0 to 100 | 50 | one value | How much the particles' sizes differ |
+| Grow | -100 to 400 | 0 | one value | How much the particles grow (below 0: shrink) over their life |
+| Stretch ° | 0.2 to 6 | 1 | all along | How long each spark is, times its size (1: as long as wide) |
+| Spin ° | 0 to 360 | 0 | one value | Turns each mark by up to this many degrees |
+| Fade | 0 to 100 | 60 | one value | How the particles fade out over their life (0: they shrink away instead) |
+| Colours run | place, age | place | all along | Place: by where on the path each was thrown. Age: as they get older |
+| Settle | 0 to 100 | 0 | one value | How many of the particles stay where they stop, as marks of the stroke |
+| ***With the music*** | | | | *What the beat, the bass and the hi-hats do to it* |
+| Twinkle | 0 to 100 | 0 | one value | The hi-hats flash some of the particles bright |
+
+### Marks: On points
+
+#### Dots
+
+A dot on every point.
+
+![Dots at work](manual/nodes/dots.png)
+
+- **Goes in:** **Points**
+- **Comes out:** **Marks**
+- **In the picture:** Pen path → Points along → Dots → Layer → Brush
+- **Try:** Give it points from **Points along**, **Spray**, **Scatter** or the Tips of Grow.
+
+| Setting | From, to | Starts at | Wire | What it does |
+|---|---|---|---|---|
+| Size | 0.5 to 300 | 16 | all along | How big each mark is, in pixels |
+| Stretch | 0.2 to 6 | 1 | all along | How long each mark is along the stroke, times its size (1: as long as wide) |
+| Rough | 0 to 100 | 0 | all along | A ragged edge on each mark, different every time |
+
+#### Stamps
+
+Puts a shape on every point. Plug Random into Shape for a mix.
+
+![Stamps at work](manual/nodes/stamps.png)
+
+- **Goes in:** **Points**
+- **Comes out:** **Marks**
+- **In the picture:** Pen path → Points along → Stamps → Layer → Brush
+- **Try:** Plug **Random** into **Shape** for a mix of shapes, or into **Turn** so they face every way.
+
+| Setting | From, to | Starts at | Wire | What it does |
+|---|---|---|---|---|
+| Shape | star, circle, triangle, diamond, spark, bar, square | star | all along | What is stamped |
+| Size | 0.5 to 300 | 16 | all along | How big each mark is, in pixels |
+| Turn | 0 to 360 | 0 | all along | Turns every mark, in degrees |
+| Spin | 0 to 360 | 0 | all along | Turns each mark by up to this many degrees |
+| Stretch | 0.2 to 6 | 1 | all along | How long each mark is along the stroke, times its size (1: as long as wide) |
+| Rough | 0 to 100 | 0 | all along | A ragged edge on each mark, different every time |
+
+#### My SVG
+
+Puts your own drawing on every point. Choose an SVG file, or drop one on it.
+
+![My SVG at work](manual/nodes/mysvg.png)
+
+- **Goes in:** **Points**
+- **Comes out:** **Marks**
+- **In the picture:** Pen path → Points along → My SVG → Layer → Brush
+- **Try:** Click *Choose SVG file...* on the node, or drop an SVG on it. Your logo can walk along the line.
+
+| Setting | From, to | Starts at | Wire | What it does |
+|---|---|---|---|---|
+| Size | 0.5 to 300 | 40 | all along | How big each mark is, in pixels |
+| Turn | 0 to 360 | 0 | all along | Turns every drawing, in degrees |
+| Angle | follow the line, upright | follow the line | all along | Follow the line: turned the way you draw. Upright: as it is in the file |
+| Colours | file, layer | file | all along | File: the colours it was made in. Layer: one shape, in the Layer's colour |
+
+### Marks: Fill an area
+
+#### Shape
+
+The shape a path goes round, closed straight and filled or outlined.
+
+![Shape at work](manual/nodes/shape.png)
+
+- **Goes in:** **Path**
+- **Comes out:** **Marks**
+- **In the picture:** Pen path → Shape → Layer → Brush
+- **Try:** Set **Pen path** to *close the loop* and draw round the area you want painted.
+
+| Setting | From, to | Starts at | Wire | What it does |
+|---|---|---|---|---|
+| Style | fill, outline, both | fill | all along | Filled, outlined, or both |
+| Width | 0.5 to 80 | 3 | all along | How wide the outline is, in pixels |
+| Follow ° | 0 to 100 | 100 | one value | How much this layer flows with the stroke's Flow, in percent: 0 stays where you drew it, 100 flows fully. A ribbon that stays while its dots drift, or the other way round |
+| Blend | one colour, across it | one colour | by hand | One colour: a Ramp gives the shape one of its colours. Across it: the Ramp's colours run across the shape, in steps |
+| Angle ° | 0 to 180 | 0 | one value | Which way the colours run, in degrees (0: left to right) |
+| Steps ° | 0 to 32 | 0 | one value | How many steps the colours take. 0: as many as the toolbar's Steps, or a smooth blend of two colours |
+| While drawing | the shape, a line | the shape | by hand | What shows until the pen lifts: the shape so far, or a line as wide as Width that fills when you let go |
+
+#### Fill lines
+
+Fills the area a path goes round with lines from edge to edge. Plug Bass into Wave and they bend with it.
+
+![Fill lines at work](manual/nodes/hatch.png)
+
+- **Goes in:** **Path**
+- **Comes out:** **Marks**
+- **In the picture:** Pen path → Fill lines → Layer → Brush
+- **Try:** Plug **Bass** into the setting called Wave and the hatching bends with it.
+
+| Setting | From, to | Starts at | Wire | What it does |
+|---|---|---|---|---|
+| Rows | 4 to 120 | 12 | one value | How far apart the lines are, in pixels |
+| Angle | 0 to 180 | 0 | one value | Which way they run, in degrees (0: left to right) |
+| Width | 0.5 to 80 | 2 | all along | How wide each line is, in pixels |
+| Wave | 0 to 60 | 0 | one value | How far the lines swing from side to side, in pixels |
+| Wave length ° | 10 to 400 | 80 | one value | How long one wave is, in pixels |
+| Lines | 1 to 8 | 1 | one value | How many lines side by side in each row |
+| Gap ° | 1 to 40 | 6 | one value | Space between the lines, in pixels |
+| Follow ° | 0 to 100 | 100 | one value | How much this layer flows with the stroke's Flow, in percent: 0 stays where you drew it, 100 flows fully. A ribbon that stays while its dots drift, or the other way round |
+
+#### Cells
+
+Cuts a band along the path, or the area it goes round, into a mosaic. The music can burst it, flip it and make it sparkle.
+
+![Cells at work](manual/nodes/cells.png)
+
+- **Goes in:** **Path**
+- **Comes out:** **Marks**
+- **In the picture:** Pen path → Cells → Layer → Brush; Ramp → Layer (Colour)
+- **Try:** Open **With the music** on the node and turn up Burst: the kick shakes the mosaic apart.
+
+| Setting | From, to | Starts at | Wire | What it does |
+|---|---|---|---|---|
+| Pattern | voronoi, triangles, squares, hexagons, diamonds, bricks, basketweave, herringbone, octagons, trihex, snub, cairo, kites | voronoi | all along | What the cells are |
+| Style | fill, mesh, strings | fill | all along | Filled, a mesh of outlines, or strings that swing |
+| Fills | along the path, inside | along the path | all along | A band along the path, or the area the path goes round |
+| Band | 10 to 500 | 80 | one value | How wide the band along the path is, in pixels |
+| Size | 0.5 to 300 | 30 | all along | How big the cells are, in pixels |
+| Gap | 0 to 20 | 2 | all along | The space between the cells, in pixels |
+| Angle ° | 0 to 180 | 0 | one value | Turns the pattern, in degrees |
+| Focus | 0 to 100 | 0 | one value | Smaller cells towards the middle |
+| Vary | 0 to 100 | 30 | one value | How much the cells' shades differ (solid colours) |
+| Width ° | 0.5 to 80 | 2 | all along | How wide the lines are, in pixels |
+| ***With the music*** | | | | *What the beat, the bass and the hi-hats do to it* |
+| Burst | 0 to 100 | 0 | one value | A kick throws the cells out from the middle, spinning, and they spring back |
+| Return ° | 1 to 100 | 40 | one value | How fast the cells spring back after a burst |
+| Flip | 0 to 100 | 0 | one value | A kick sends a wave along the stroke that turns cells over like cards: how many turn |
+| Swell | 0 to 100 | 0 | one value | The bass swells the cells into the gaps |
+| Sparkle | 0 to 100 | 0 | one value | The hi-hats make a few cells flash |
+| Wobble | 0 to 100 | 0 | one value | The cells' corners sway with the music. Strings: how far the strings swing (the note picks the harmonic) |
+
+#### Contours
+
+Lines like a map's, in a band along the path or the area it goes round. The music can push them out, roll them and make them shimmer.
+
+![Contours at work](manual/nodes/contours.png)
+
+- **Goes in:** **Path**
+- **Comes out:** **Marks**
+- **In the picture:** Pen path → Contours → Layer → Brush
+- **Try:** Set **Fills** to *inside* and draw a loop: it becomes an island on a map.
+
+| Setting | From, to | Starts at | Wire | What it does |
+|---|---|---|---|---|
+| Lines | lines, rings, follow, ridge | lines | all along | Straight lines, rings round the middle, lines that follow the path, or a ridge along it |
+| Fills | along the path, inside | along the path | all along | A band along the path, or the area the path goes round |
+| Band | 10 to 500 | 80 | one value | How wide the band along the path is, in pixels |
+| Spacing | 2 to 200 | 8 | all along | Space between the lines, in pixels |
+| Angle | 0 to 180 | 0 | one value | Turns the lines, in degrees |
+| Rough | 0 to 100 | 0 | one value | How uneven the lines are, like real ground |
+| Width | 0.5 to 80 | 1 | all along | How wide each line is, in pixels |
+| Index | 0 to 10 | 0 | one value | Every this many lines a heavier one, like a survey map (0: none) |
+| Colours run | along, inward, line by line, by chance | along | all along | How the layer's colours are shared out: along the path, inwards, line by line, or by chance |
+| Moire | 0 to 100 | 0 | one value | A second set of lines on top, turned and stretched this much: where the sets cross, big interference waves |
+| ***With the music*** | | | | *What the beat, the bass and the hi-hats do to it* |
+| Sway ° | 0 to 100 | 0 | one value | The bass turns the top set, so the waves sweep |
+| Snap ° | 0 to 100 | 0 | one value | A kick stretches the top set, and it eases back |
+| Drift ° | 0 to 100 | 0 | one value | The top set turns slowly on its own |
+| Push | 0 to 100 | 0 | one value | A kick pushes the lines out a step (rings outward, follow and ridge lines away from the stroke) |
+| Roll | 0 to 100 | 0 | one value | The lines roll out steadily, faster when the music is loud |
+| Swell | 0 to 100 | 0 | one value | The bass swells the lines |
+
+### Marks: Copy
+
+#### Repeat marks
+
+Draws finished marks again: mirrored, round the canvas, spinning round the stroke, or in a row. Mirror copies and Rows repeat the path instead, so each copy can look different.
+
+![Repeat marks at work](manual/nodes/repeat.png)
+
+- **Goes in:** **Marks**
+- **Comes out:** **Marks**
+- **In the picture:** Pen path → Ribbon → Repeat marks → Layer → Brush
+- **Try:** It copies finished marks, so every copy is the same. To give each copy its own look, use **Mirror copies** instead.
+
+| Setting | From, to | Starts at | Wire | What it does |
+|---|---|---|---|---|
+| Kind | mirror, kaleido, spin, row | kaleido | all along | Mirror: left to right, then up and down (3 at most). Kaleido: turned round the middle of the canvas. Spin: round the stroke, turning. Row: one after another |
+| Copies | 0 to 12 | 3 | one value | How many more besides the one you draw. One value for the whole stroke |
+| Turning ° | -720 to 720 | 30 | one value | How fast they turn, in degrees a second. Below 0 the other way |
+| Kick turn ° | 0 to 180 | 0 | one value | Copies spin: how far each kick turns them, degrees |
+| Row step ° | 0 to 400 | 40 | one value | How far each steps on from the one before, in pixels |
+| Row angle ° | 0 to 360 | 0 | one value | Which way they step, degrees (0 right, 90 down) |
+| Row scale ° | -50 to 50 | 0 | one value | Each this percent bigger (below 0 smaller) than the one before |
+
+#### Feedback
+
+Draws what was there a moment ago again, a little smaller, turned and fainter, over and over: tunnels, trails and spirals. A kick runs down the echoes one after another.
+
+![Feedback at work](manual/nodes/feedback.png)
+
+- **Goes in:** **Marks**
+- **Comes out:** **Marks**
+- **In the picture:** Pen path → Ribbon → Feedback → Layer → Brush
+- **Try:** Set **Zoom** below 0 and draw a loop: it falls away into a tunnel.
+
+| Setting | From, to | Starts at | Wire | What it does |
+|---|---|---|---|---|
+| Echoes | 0 to 40 | 12 | one value | How many times it comes round again |
+| Every | 0.02 to 2 | 0.07 | all along | How much later each echo is, in seconds |
+| Step | by the clock, on the beat | by the clock | by hand | By the clock: just as long as Every. On the beat: the nearest part of a beat to it, from a sixteenth to four |
+| Zoom | -50 to 50 | -6 | all along | How much bigger each echo is, in percent. Below 0 smaller, into the middle |
+| Turn | -180 to 180 | 3 | all along | How far each echo turns, in degrees. Below 0 the other way |
+| Drift across | -100 to 100 | 0 | all along | How far right each echo moves, in pixels. Below 0 left |
+| Drift down | -100 to 100 | 0 | all along | How far down each echo moves, in pixels. Below 0 up |
+| Fade | 0 to 90 | 10 | all along | How much fainter each echo is, in percent |
+| Hue | -180 to 180 | 0 | all along | Moves each echo's colour round the rainbow, in degrees |
+| Middle | canvas, stroke | canvas | all along | What they shrink into and turn round: the middle of the canvas, or of the stroke |
+
+## Colours
+
+What marks are painted with. They go into a Layer's **Colour**, or into any swatch.
+
+### Colours: Pick
+
+#### Colour
+
+One colour you choose. Feed it to several layers and change them all in one place.
+
+![Colour at work](manual/nodes/colour.png)
+
+- **Goes in:** nothing, but its settings take wires
+- **Comes out:** **Colour**
+- **In the picture:** Pen path → Ribbon → Layer → Brush; Colour → Layer (Colour)
+- **Try:** Wire one Colour to several Layers and change them all in one place.
+
+| Setting | From, to | Starts at | Wire | What it does |
+|---|---|---|---|---|
+| Colour | a colour |  | colour | A colour you choose. Plug in a colour node to replace it |
+
+#### My colour
+
+The Primary or Secondary colour picked in Kinseam when the stroke starts, so the brush follows you.
+
+![My colour at work](manual/nodes/mine.png)
+
+- **Goes in:** nothing, but its settings take wires
+- **Comes out:** **Colour**
+- **In the picture:** Pen path → Ribbon → Layer → Brush; My colour → Layer (Colour)
+- **Try:** Use it when the brush should follow the colours you pick in the main window.
+
+| Setting | From, to | Starts at | Wire | What it does |
+|---|---|---|---|---|
+| Which | Primary, Secondary | Primary | all along | Primary: left click on a colour. Secondary: right click |
+
+#### Palette
+
+Five colours, or the palette strip. With nothing in Pick, each mark takes one by chance. Plug in Along, Beat or Kick random to choose another way.
+
+![Palette at work](manual/nodes/palette.png)
+
+- **Goes in:** **Pick** (a signal)
+- **Comes out:** **Colour**
+- **In the picture:** Pen path → Points along → Stamps → Layer → Brush; Palette → Layer (Colour)
+- **Try:** With nothing in **Pick**, every mark takes a colour by chance. Plug in **Kick random** and they all change on the kick.
+
+| Setting | From, to | Starts at | Wire | What it does |
+|---|---|---|---|---|
+| From | own, strip | own | all along | Own: the five here. Strip: Kinseam's palette strip as the stroke starts |
+| First | a colour |  | colour | A colour you choose. Plug in a colour node to replace it |
+| Second | a colour |  | colour | A colour you choose. Plug in a colour node to replace it |
+| Third | a colour |  | colour | A colour you choose. Plug in a colour node to replace it |
+| Fourth | a colour |  | colour | A colour you choose. Plug in a colour node to replace it |
+| Fifth | a colour |  | colour | A colour you choose. Plug in a colour node to replace it |
+
+#### Alternate
+
+Two colours in turn, mark by mark. Swap on makes them change places with the music.
+
+![Alternate at work](manual/nodes/alternate.png)
+
+- **Goes in:** nothing, but its settings take wires
+- **Comes out:** **Colour**
+- **In the picture:** Pen path → Points along → Dots → Layer → Brush; Alternate → Layer (Colour)
+- **Try:** Set **Swap on** to *beat* and the two colours change places with the music.
+
+| Setting | From, to | Starts at | Wire | What it does |
+|---|---|---|---|---|
+| First | a colour |  | colour | A colour you choose. Plug in a colour node to replace it |
+| Second | a colour |  | colour | A colour you choose. Plug in a colour node to replace it |
+| Every | 0 to 20 | 1 | all along | How many marks before it changes. 0: all of them have the same colour, for a Swap that changes the whole layer |
+| Swap on | off, beat, bar, kick, snare | off | by hand | The two colours change places on every beat, bar, kick or snare, on finished strokes too |
+| Swap fade ° | 0 to 1000 | 0 | one value | How long the colours take to fade into each other when they swap, in milliseconds. 0: at once, which a roll of kicks or snares can turn into a strobe |
+
+### Colours: Blend
+
+#### Gradient
+
+Runs through three colours. Position says where: Pressure, Kick or any signal. With nothing plugged in, it runs along the line.
+
+![Gradient at work](manual/nodes/gradient.png)
+
+- **Goes in:** **Position** (a signal)
+- **Comes out:** **Colour**
+- **In the picture:** Pen path → Ribbon → Layer → Brush; Pressure → Gradient → Layer (Colour)
+- **Try:** Plug **Pressure** into **Position**: a light touch is the first colour, a hard press the last.
+
+| Setting | From, to | Starts at | Wire | What it does |
+|---|---|---|---|---|
+| Start | a colour |  | colour | A colour you choose. Plug in a colour node to replace it |
+| Middle | a colour |  | colour | A colour you choose. Plug in a colour node to replace it |
+| End | a colour |  | colour | A colour you choose. Plug in a colour node to replace it |
+
+#### Ramp
+
+Two to eight colours, or the rainbow, laid over the marks: along them, inward in rings, by chance, in turn, or wherever a signal says.
+
+![Ramp at work](manual/nodes/ramp.png)
+
+- **Goes in:** nothing, but its settings take wires
+- **Comes out:** **Colour**
+- **In the picture:** Pen path → Ribbon → Layer → Brush; Ramp → Layer (Colour)
+- **Try:** **Colours run** lays the colours along, across, inward, by chance or in turn. **Ping pong** runs them there and back.
+
+| Setting | From, to | Starts at | Wire | What it does |
+|---|---|---|---|---|
+| From | my two, own, strip, rainbow | own | all along | My two: Primary and Secondary. Own: the colours here. Strip: Kinseam's palette strip. Rainbow: starting somewhere else each stroke |
+| Colours run | along, across, inward, by chance, one by chance, in turn, by place | along | all along | Along or across the marks, inward from the edge, by chance, one after another, or where Place says |
+| Ping pong | off, once, twice, three times, four times | off | all along | The colours run there and back: first, last, first again, as many times as you say. More Steps make it smoother |
+| Slide ° | off, time, beat, bass, kick | off | by hand | The ping pong travels along the marks, on finished strokes too: steadily with time, a step on every beat, or pushed by the bass or the kick |
+| Slide way ° | one way, back and forth | one way | by hand | One way: like light running along the line. Back and forth: it turns round after each there-and-back |
+| Slide sync ° | each its own, in step | each its own | by hand | In step: every stroke that slides this way at this speed shows the same place at the same time. Each its own: it starts when you draw it |
+| Slide speed ° | -200 to 200 | 25 | all along | How much of one there-and-back it travels, in percent, each second or on each beat (a full Bass or Kick pushes it four times as far). Below 0 it runs towards the start. It never does more than two a second |
+| Swap on | off, beat, bar, kick, snare | off | by hand | The colours run from the other end, and back, on every beat, bar, kick or snare, on finished strokes too |
+| Swap fade ° | 0 to 1000 | 0 | one value | How long the colours take to fade into each other when they swap, in milliseconds. 0: at once, which a roll of kicks or snares can turn into a strobe |
+| Place ° | 0 to 100 | 50 | all along | Where in the colours each mark sits: 0 the first, 100 the last. Plug a signal in |
+| Start | 0 to 100 | 0 | all along | How far along the first colour holds before the blending starts, in percent |
+| Colours | 2 to 8 | 3 | one value | How many of the colours below it uses |
+| First | a colour |  | colour | A colour you choose. Plug in a colour node to replace it |
+| Second | a colour |  | colour | A colour you choose. Plug in a colour node to replace it |
+| Third | a colour |  | colour | A colour you choose. Plug in a colour node to replace it |
+| Fourth ° | a colour |  | colour | A colour you choose. Plug in a colour node to replace it |
+| Fifth ° | a colour |  | colour | A colour you choose. Plug in a colour node to replace it |
+| Sixth ° | a colour |  | colour | A colour you choose. Plug in a colour node to replace it |
+| Seventh ° | a colour |  | colour | A colour you choose. Plug in a colour node to replace it |
+| Eighth ° | a colour |  | colour | A colour you choose. Plug in a colour node to replace it |
+
+#### Spectrum
+
+The rainbow. Position moves through it; Start and Spread pick which part.
+
+![Spectrum at work](manual/nodes/spectrum.png)
+
+- **Goes in:** **Position** (a signal)
+- **Comes out:** **Colour**
+- **In the picture:** Pen path → Ribbon → Layer → Brush; Along → Spectrum → Layer (Colour)
+- **Try:** Plug **Along** into **Position** for a rainbow line, or **Kick** to jump through the rainbow.
+
+| Setting | From, to | Starts at | Wire | What it does |
+|---|---|---|---|---|
+| Start | 0 to 360 | 0 | all along | Where in the rainbow it starts, in degrees |
+| Spread | 0 to 360 | 300 | all along | How much of the rainbow it covers, in degrees |
+| Strength | 0 to 100 | 75 | all along | 0 is grey, 100 the purest colour |
+| Lightness | 0 to 100 | 62 | all along | 0 is black, 100 white |
+
+#### Mix colours
+
+Blends two colours. Plug Kick into Amount to flash from one to the other.
+
+![Mix colours at work](manual/nodes/mix.png)
+
+- **Goes in:** nothing, but its settings take wires
+- **Comes out:** **Colour**
+- **In the picture:** Pen path → Ribbon → Layer → Brush; Mix colours → Layer (Colour); Kick → Mix colours (Amount)
+- **Try:** Plug **Kick** into **Amount** to flash from one colour to the other.
+
+| Setting | From, to | Starts at | Wire | What it does |
+|---|---|---|---|---|
+| A | a colour |  | colour | A colour you choose. Plug in a colour node to replace it |
+| B | a colour |  | colour | A colour you choose. Plug in a colour node to replace it |
+| Amount | 0 to 100 | 50 | all along | 0 is all A, 100 all B |
+
+### Colours: Change
+
+#### Adjust colour
+
+Shifts the hue, strength or brightness of any colour on its way through. In the middle, nothing changes.
+
+![Adjust colour at work](manual/nodes/adjust.png)
+
+- **Goes in:** **Colour**
+- **Comes out:** **Colour**
+- **In the picture:** Pen path → Ribbon → Layer → Brush; Gradient → Adjust colour → Layer (Colour)
+- **Try:** Put it between a colour and the Layer, and plug **Bass** into **Hue shift** to slide the colour round the rainbow.
+
+| Setting | From, to | Starts at | Wire | What it does |
+|---|---|---|---|---|
+| Hue shift | -180 to 180 | 0 | all along | Turns the colour round the rainbow, in degrees |
+| Strength | 0 to 200 | 100 | all along | Below 100 greyer, above it purer |
+| Brightness | 0 to 200 | 100 | all along | Below 100 darker, above it lighter |
+
+#### Read colour
+
+Turns a colour back into a number: how bright it is, how strong, or its place in the rainbow.
+
+![Read colour at work](manual/nodes/readcolour.png)
+
+- **Goes in:** **Colour**
+- **Comes out:** **Value** (a signal)
+- **In the picture:** Pen path → Ribbon → Layer → Brush; Gradient → Read colour → Curve → Ribbon (Width); Gradient → Layer (Colour)
+- **Try:** A light colour gives a big number and a dark one a small number: here the bright end of the gradient draws wider.
+
+| Setting | From, to | Starts at | Wire | What it does |
+|---|---|---|---|---|
+| Read | brightness, strength, hue | brightness | all along | What it measures |
+
+## Layers
+
+The last two steps of every brush.
+
+### Layers: Finish
+
+#### Layer
+
+Gives marks their colour and turns them into a layer. Colour takes a colour node, or a signal that blends from the first swatch to the second. A layer plugs only into the Brush, so layers can never loop.
+
+![Layer at work](manual/nodes/layer.png)
+
+- **Goes in:** **Marks**, **Colour**
+- **Comes out:** **Layer**
+- **In the picture:** Pen path → Ribbon → Layer → Brush; Along → Layer (Colour)
+- **Try:** Give every kind of mark its own Layer, so each can have its own colour, opacity and look.
+
+| Setting | From, to | Starts at | Wire | What it does |
+|---|---|---|---|---|
+| Swatch | a colour |  | colour | The layer's colour, when nothing is plugged into Colour |
+| Blends to | a colour |  | colour | A signal in Colour blends from the swatch to this |
+| Opacity | 0 to 255 | 255 | all along | How solid the layer is |
+| ***Look*** | | | | *Metal, glass or oil slick, and a texture* |
+| Shading | flat, metal, glass, oil | flat | by hand | Metal, glass or an oil slick. Shows with Draw with: Graphics card |
+| Depth ° | 0 to 100 | 50 | one value | Metal and Glass: how wide the rounded bevel is (0 a thin rim, 100 the whole stroke rounded) |
+| Travel | 0 to 100 | 0 | one value | A bright pulse runs along the strokes on the beat: how bright (0 off). Shows with Draw with: Graphics card |
+| Texture | none | none | by hand | A greyscale grain the layer is painted through, pinned to the canvas |
+| Strength ° | 0 to 100 | 100 | one value | How much the grain shows: 0 none, 100 its dark parts fully clear |
+| Grain size ° | 10 to 400 | 100 | one value | How big the texture's grain is, in percent (100: it repeats every 256 px) |
+| Grain X ° | -400 to 400 | 0 | one value | Slides the texture right (left if negative) inside the layer, in pixels; the layer stays put. Wire it Live to make the grain drift |
+| Grain Y ° | -400 to 400 | 0 | one value | Slides the texture down (up if negative) inside the layer, in pixels; the layer stays put. Wire it Live to make the grain drift |
+| ***Move*** | | | | *Moves the layer off the stroke, and Pulse, which breathes the canvas fluid* |
+| Move X | -400 to 400 | 0 | one value | Moves the layer right (left if negative) of the stroke, in pixels. Wire it Live (say Wave 1 bar, -1 .. 1) and it sways with the music |
+| Move Y | -400 to 400 | 0 | one value | Moves the layer down (up if negative) from the stroke, in pixels. Wire it Live and it bounces with the music |
+| Pulse | -100 to 100 | 0 | one value | The stroke breathes the canvas fluid: above 0 it pushes the fluid (and the ink floating in it) away, below 0 it pulls it in, faster the closer the ink is. Wire it Live to the Kick with a decay to thump on the beat. Moves only ink in the Canvas fluid (Drift Ink); the stroke itself never changes |
+| Reach ° | 0 to 800 | 0 | one value | How far the Pulse reaches, in pixels: the fluid it breathes out is taken back that far away, so the wave stays round it. 0: the whole canvas |
+
+### Layers: The end
+
+#### Brush
+
+The finished brush, where every layer ends. Layers number themselves in the order you connect them. Order says whether the first sits at the back or in front, or lets you arrange them by hand. Flow and Over time are what the whole stroke does after you let go.
+
+![Brush at work](manual/nodes/brush.png)
+
+- **Goes in:** **1**, **2**, **3** and so on, one for each Layer
+- **Comes out:** nothing: this is the end
+- **In the picture:** Pen path → Ribbon → Layer → Brush; Pen path → Points along → Stamps → Layer → Brush
+- **Try:** There is one, and it always stays. Plug in the last Layer and a free socket appears for the next.
+
+| Setting | From, to | Starts at | Wire | What it does |
+|---|---|---|---|---|
+| ***Flow*** | | | | *What moves the stroke after you let go* |
+| Source | off, turbulence, whirlpool, rise, fluid, driftwood, flag | off | by hand | After the pen lifts the stroke drifts, then eases to a stop. Turbulence: swirls. Whirlpool: one spinning eddy. Rise: lifts like smoke. Fluid: a fluid the whole canvas shares, which your pen stirs. Driftwood: floats as one solid piece. Flag: held at one end, it waves |
+| Walls ° | off, edge, shapes, both | edge | by hand | Edge: it can't leave the canvas. Shapes: what is already drawn is a wall |
+| Pinned at ° | start, end, both | start | by hand | Which end the flag is held at |
+| Weight ° | 0 to 100 | 40 | one value | Driftwood: light pieces (0) follow the current at once, heavy logs (100) are slow to get going and coast on |
+| Spin ° | 0 to 100 | 50 | one value | Driftwood: how much the fluid's swirls turn the piece. 0 never turns, 100 turns with every eddy |
+| Wind ° | 0 to 400 | 120 | one value | Flag: the flag's own wind, in pixels a second. Wire it to Bass and it snaps out on every kick |
+| Wind angle ° | -180 to 180 | 0 | one value | Flag: which way the wind blows, in degrees: 0 along the line away from where it's pinned, 90 turned clockwise |
+| Flutter ° | 0 to 100 | 40 | one value | Flag: the quick ripple that runs down it from the pin to the free end. 0 none, 100 snapping in a gale |
+| Stiffness ° | 0 to 100 | 30 | one value | Flag: 0 silk (bends anywhere, small ripples) .. 100 a sail (keeps the bend you drew, long slow waves) |
+| Droop ° | 0 to 100 | 20 | one value | Flag: how much it hangs down when the wind drops. 0 floats where it is |
+| Strength ° | 0 to 400 | 60 | one value | How fast the flow moves the stroke, in pixels a second. Canvas fluid: how hard the fluid keeps swirling round the stroke while it flows. Wire it Live to the bass and it surges (gusts) with the music |
+| Swirl size ° | 10 to 600 | 120 | one value | How big the swirls are, in pixels (a whirlpool's reach). A stroke never drifts more than 1.5 swirls from where you drew it |
+| Detail ° | 1 to 4 | 2 | one value | Layers of smaller swirls inside the big ones (Turbulence). Each one adds cost: 1 is the cheapest |
+| Change ° | 0 to 100 | 30 | one value | How fast the swirls themselves change: 0 a steady current, 100 always shifting |
+| Curl ° | 0 to 100 | 40 | one value | Canvas fluid: how much of the fluid's small swirling is kept. 0 smooth and lazy, 100 full of little curls |
+| Thickness ° | 0 to 100 | 20 | one value | Canvas fluid: thin like smoke (0, coasts for a long time) .. thick like honey (100, slows and stops quickly) |
+| Stir ° | 0 to 200 | 100 | one value | Canvas fluid: how hard your pen pushes the fluid while you draw, in percent. 0 draws without stirring |
+| Flow time ° | 0 to 60 | 3 | one value | Seconds the stroke flows at full strength after the pen lifts, then it eases out. 60: it never stops (and keeps costing every frame) |
+| Ease out ° | 0 to 30 | 2 | one value | Seconds it takes to slow to a stop after Flow time, smoothly. 0 stops dead. A stopped stroke costs almost nothing |
+| Bounce ° | 0 to 100 | 30 | one value | At a wall (the canvas edge): 0 slides along it, 100 bounces straight back off it |
+| Gap ° | -20 to 100 | 0 | one value | How far the ink keeps from walls and the canvas edge, px, from the ink's outer edge: 0 just touches, more keeps it further in, below 0 lets it overlap |
+| Push ° | 0 to 200 | 100 | one value | Walls: Shapes - how hard moving walls (shapes Motion carries, or Live wires pulse) push the fluid and the stroke, in percent. 0: moving shapes aren't walls, as before |
+| ***Over time*** | | | | *How strokes breathe, ripple the ink round them, age, wear, hush and dissolve* |
+| Keep | 0 to 24 | 0 | one value | How many strokes of this brush stay on the canvas: drawing one more dissolves its oldest. 0 keeps them all; otherwise 3 to 24. Strokes of other brushes are never touched |
+| Dissolve ° | 100 to 8000 | 1500 | one value | How long a stroke over Keep takes to fade away, in ms |
+| Dissolves ° | now, beat, bar | now | by hand | When a stroke over Keep starts to dissolve: now, or on the next beat or bar |
+| Hush grey | 0 to 100 | 0 | one value | Hush: how much colour this brush's strokes lose when the music thins, %. 0 with Hush dim 0: they don't hush |
+| Hush dim | 0 to 100 | 0 | one value | Hush: how much this brush's strokes fade when the music thins, % |
+| Hush hold | off, on | off | by hand | On: while the music is hushed its strokes hold still |
+| Hush hears ° | quiet, breakdowns, both | both | by hand | Quiet: quieter parts. Breakdowns: when the drop detector finds one. Both: either |
+| Hush when ° | 0 to 100 | 50 | one value | Hush: how quiet counts as quiet. Higher hushes sooner |
+| Hush ease ° | 1 to 80 | 20 | one value | Hush: how slowly the strokes hush and come back, in tenths of a second |
+| Swell | 0 to 100 | 0 | one value | Breathe: how much this brush's strokes grow with the bass, round their own centre, % |
+| Kick | 0 to 100 | 0 | one value | Breathe: how far they jump on each kick, and settle back, % |
+| Wobble | 0 to 45 | 0 | one value | Breathe: how far they turn to and fro with the music's level, in degrees |
+| Flicker | 0 to 100 | 0 | one value | Breathe: how much they dim, at random, with the hi-hats, % |
+| Stagger ° | 0 to 100 | 30 | one value | Breathe: how out of step the strokes are with each other. 0: all breathe together |
+| Ripple bass | -100 to 100 | 0 | one value | Ripple: how hard this brush's strokes push the ink floating in the canvas fluid with the bass, %. It swells away, swings back and rejoins the flow. Below 0 pulls it in |
+| Ripple kick | -100 to 100 | 0 | one value | Ripple: how hard each kick knocks the floating ink away before it swings back, %. Below 0 pulls it in |
+| Ripple pen | 0 to 100 | 0 | one value | Ripple: your pen makes ripples in the ink already floating, as you draw with this brush, %. Press harder for bigger ones. 0: off |
+| Ripple return ° | 0 to 100 | 50 | one value | Ripple: how the ink comes home. Low drifts back slowly, high snaps back |
+| Ripple rings ° | 0 to 100 | 75 | one value | Ripple: 0 oozes back like honey, high rings on like water |
+| Ripple spread ° | 0 to 600 | 300 | one value | Ripple: how fast, and so how far, the rings run out, in pixels a second |
+| Ripple stir ° | 0 to 100 | 5 | one value | Ripple: how much of the music's push stays in the fluid and changes the flow for good, %. 0: the ink comes back completely |
+| Age trail | 0 to 60 | 0 | one value | Age colour: after this many newer strokes of this brush, a stroke has gone all the way to its end colour (the Secondary colour it was drawn with). 0: strokes keep their colour; otherwise 3 to 60 |
+| Age fade ° | 0 to 100 | 0 | one value | Age colour: how much a stroke fades as it ages, % at the end of the trail |
+| Age clock ° | off, beat, bar | off | by hand | Off: strokes age as you draw more. Beat or bar: they also age on every one |
+| Age path ° | straight, wheel | straight | by hand | How the colour gets to the end colour: straight across, or round the colour wheel |
+| Ghost split | 0 to 150 | 0 | one value | Ghosts: how far two coloured copies of each shape pull apart with the music, px. 0: no ghosts |
+| Ghost snap ° | 0 to 100 | 50 | one value | Ghosts: how much further they jump on each snare, and settle back |
+| Ghost turn ° | 0 to 100 | 20 | one value | Ghosts: how fast the direction they pull apart in turns. 0: always the same way |
+| Ghost fringe ° | 5 to 100 | 60 | one value | Ghosts: how strong the copies are, % of their shape's own opacity |
+| Ghost pitch ° | on, off | on | by hand | On: the ghosts take their colours from the music's pitch. Off: red and cyan |
+| Wear life | 0 to 32 | 0 | one value | Wear: how many bars this brush's strokes last, crumbling and thinning, before they are gone. 0: they don't wear |
+| Wear crumble ° | 0 to 100 | 60 | one value | Wear: how big the bites get. 0 wears a stroke smoothly, 100 breaks it into crumbs |
+| Wear thin ° | 0 to 100 | 50 | one value | Wear: how much the edges wear in and lines get thinner |
+| Wear chip ° | 0 to 100 | 30 | one value | Wear: how much each kick chips off |
+
