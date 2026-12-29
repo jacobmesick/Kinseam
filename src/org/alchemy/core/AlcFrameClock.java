@@ -217,6 +217,16 @@ public final class AlcFrameClock {
         if (log) {
             AlcFrameLog.part("audio reactions", System.nanoTime() - r0);
         }
+        // 1c. Kinseam puppets: the parts move, and their strokes with them
+        long u0 = log ? System.nanoTime() : 0;
+        try {
+            AlcPuppets.get().frame(now);
+        } catch (RuntimeException e) {
+            e.printStackTrace();
+        }
+        if (log) {
+            AlcFrameLog.part("puppet", System.nanoTime() - u0);
+        }
         // 2. drawing
         canvasWaiting = false;
         long d0 = System.nanoTime();

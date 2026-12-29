@@ -3475,7 +3475,7 @@ public class BrushLab extends AlcModule implements AlcConstants {
             int used = 1;
             GradientPaint grad = null;
             boolean tex = hasGrain(l);
-            boolean ink = inks(s, l, pre, n / 2, now, tex);   // the new engine: points and marks, not outlines, where it can
+            boolean ink = inks(s, tex);   // the new engine: points and marks, not outlines, where it can
             AlcInk[] inks = new AlcInk[s.slots];
             GeneralPath edge = null;
             Extra glow = null;
@@ -4140,7 +4140,7 @@ public class BrushLab extends AlcModule implements AlcConstants {
         int hatKey = emitHat;
         AlcInk.Marks[] ms = null;
         AlcInk.Marks brightMs = null;
-        if (inks(s, l, pre, s.n / 2, now, hasGrain(l))) {
+        if (inks(s, hasGrain(l))) {
             ms = new AlcInk.Marks[used];
             for (int k = 0; k < used && ms != null; k++) {
                 ms[k] = AlcInk.particles(l.particle, unit, (sw.live.size() + sw.keptN) / used + 8);
@@ -4360,10 +4360,8 @@ public class BrushLab extends AlcModule implements AlcConstants {
     }
 
     /** The new engine is on and can take this layer's lines and marks as they are; if not, they are outlines as always */
-    private static boolean inks(Stroke s, AlcRecipe.Layer l, String pre, int i, long now, boolean tex) {
-        return AlcInk.wanted() && !tex && s.rest == null && s.run == null && AlcRecipe.copies(s.recipe) == 0
-                && !"metal".equals(l.shading) && !"glass".equals(l.shading) && !"oil".equals(l.shading)
-                && s.value(pre, "travel", i, 0, 0.5f, now) <= 0;   // (Travel is shading too)
+    private static boolean inks(Stroke s, boolean tex) {
+        return AlcInk.wanted() && !tex && s.rest == null && s.run == null && AlcRecipe.copies(s.recipe) == 0;
     }
 
     /** The points as ink keeps them (its own, where they could still change) */

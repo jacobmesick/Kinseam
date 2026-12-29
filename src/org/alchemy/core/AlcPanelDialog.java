@@ -44,7 +44,7 @@ class AlcPanelDialog extends JDialog {
     /** the panels that can dock: key and title, in menu order */
     static final String[][] PANELS = {
         {"scenes", "Scenes"}, {"echoes", "Echo Brushes"}, {"palette", "Colour Palette"}, {"clips", "Gesture Clips"},
-        {"songs", "Songs"}, {"player", "Player"}, {"spout", "Spout"}, {"layers", "Visual Performance"}, {"effects", "Effects"}};
+        {"songs", "Songs"}, {"player", "Player"}, {"spout", "Spout"}, {"layers", "Visual Performance"}, {"effects", "Effects"}, {"puppets", "Puppets"}};
 
     /** set where a panel lives, whether or not it has been made yet */
     static void setWhere(String key, String w) {

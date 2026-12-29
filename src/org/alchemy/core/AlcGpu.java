@@ -192,12 +192,10 @@ public final class AlcGpu implements AlcConstants {
     }
 
     /** The canvas image was replaced by one with these finished strokes added: the screen's picture gets them too */
-    static void screenLifted(java.awt.Image was, java.awt.Image now, AlcCanvas canvas, List<AlcShape> a, List<AlcShape> b) {
+    static void screenLifted(java.awt.Image was, java.awt.Image now, AlcCanvas canvas, List<AlcShape> all) {
         if (screenFor == null || screenFor != was) {
             return;
         }
-        List<AlcShape> all = new java.util.ArrayList<AlcShape>(a);
-        all.addAll(b);
         drawOnto(screenPic, canvas, all, screenPic.getWidth() / (double) Math.max(1, canvas.getVisibleRect().width));
         screenFor = now;
     }
@@ -251,13 +249,14 @@ public final class AlcGpu implements AlcConstants {
             AlcGpuFx.startClock();   // keeps frames coming while the effects move (started once, here: never during start up)
         }
         // with effects on, the strokes being drawn go through them too (the screen then skips them)
-        final boolean withLive = fx != null && !transparent && !canvas.createShapes.isEmpty() || fx != null && !transparent && !canvas.affectShapes.isEmpty();
+        // (Kinseam puppets: a stroke that lies under others is among the canvas's already)
+        final List<AlcShape> over = fx != null && !transparent ? canvas.liveOver() : java.util.Collections.<AlcShape>emptyList();
+        final boolean withLive = !over.isEmpty();
         List<AlcShape> shapes;
         if (withLive) {
-            shapes = new java.util.ArrayList<AlcShape>(canvas.shapes.size() + canvas.createShapes.size() + canvas.affectShapes.size());
+            shapes = new java.util.ArrayList<AlcShape>(canvas.shapes.size() + over.size());
             shapes.addAll(canvas.shapes);
-            shapes.addAll(canvas.createShapes);
-            shapes.addAll(canvas.affectShapes);
+            shapes.addAll(over);
         } else {
             shapes = canvas.shapes;
         }
@@ -892,6 +891,8 @@ public final class AlcGpu implements AlcConstants {
             float[] shDepth, shTravel;
             Paint[] shPaint;
             AffineTransform[][] shMirror;
+            int[] shInk, shInkN;    // glass kept as ink: its draws in ink (shInkN 0: an outline)
+            int inkMaskAt, inkMaskN, inkTravelAt, inkTravelN;   // all the ink's draws for the mask and the pulse
             int[] trOff, trCount;   // the Travel pulse's strips, in travVerts (x, y, along)
             FloatBuffer travVerts;
             AlcGpuFx.ShadeFrame shade;
@@ -1010,8 +1011,22 @@ public final class AlcGpu implements AlcConstants {
             }
             AlcGpuInk.inks = inked;
             AlcGpuInk.outlines = nAll - from - inked;
-            if (inked > 0) {
+            // shaded ink in the cached base: not drawn again, but its shading is
+            int lit = 0;
+            for (int i = 0; i < from; i++) {
+                AlcShape s = shapes.get(i);
+                if (s.isShaded() && !s.isHidden()) {
+                    inks[i] = AlcGpuInk.inkOf(s);
+                    lit += inks[i] != null ? 1 : 0;
+                }
+            }
+            if (inked + lit > 0) {
                 p.ink = inkCard.begin(nAll);
+            }
+            for (int i = 0; i < from && lit > 0; i++) {   // (first, so what is under others stays under them)
+                if (inks[i] != null) {
+                    inkCard.add(p.ink, i, shapes.get(i), inks[i]);
+                }
             }
             prepare(shapes, from, nAll, frameGeo, inks);
             for (int i = from; i < nAll; i++) {
@@ -1020,6 +1035,7 @@ public final class AlcGpu implements AlcConstants {
                     AlcShape s = shapes.get(i);
                     inkCard.add(p.ink, i, s, inks[i]);
                     p.blend[i] = s.blend;
+                    p.flags[i] = s.getShading() == AlcShape.SHADE_GLASS ? F_GLASS : 0;
                 }
                 p.offs[i] = at;
                 if (g != null) {
@@ -1043,13 +1059,13 @@ public final class AlcGpu implements AlcConstants {
                     }
                 }
             }
-            if (p.ink != null) {
-                inkCard.end(p.ink);
-            }
             p.quadAt = at;
             put(QUAD, 12);
             at += 6;
-            planShade(p, shapes, from, n, frameGeo, at);
+            planShade(p, shapes, from, n, frameGeo, inks, at);
+            if (p.ink != null) {
+                inkCard.end(p.ink);
+            }
             verts.flip();
             vertsPool[slot] = verts;   // (put may have grown it)
             p.verts = verts;
@@ -1209,7 +1225,7 @@ public final class AlcGpu implements AlcConstants {
         private int travSlot;
 
         /** Plan step (Swing thread): the shaded strokes' outlines after the quad, and their Travel strips */
-        private void planShade(Plan p, List<AlcShape> shapes, int from, int n, Geo[] frameGeo, int at) {
+        private void planShade(Plan p, List<AlcShape> shapes, int from, int n, Geo[] frameGeo, AlcInk[] inks, int at) {
             int count = 0;
             for (int i = 0; i < n; i++) {
                 if (shapes.get(i).isShaded()) {
@@ -1232,6 +1248,9 @@ public final class AlcGpu implements AlcConstants {
             p.shMirror = new AffineTransform[count][];
             p.trOff = new int[count];
             p.trCount = new int[count];
+            p.shInk = new int[count];
+            p.shInkN = new int[count];
+            int[] inkAt = new int[count];   // the shape each one kept as ink is
             int slot = travSlot;
             travSlot ^= 1;
             FloatBuffer tv = travPool[slot];
@@ -1239,7 +1258,22 @@ public final class AlcGpu implements AlcConstants {
             int tat = 0, k = 0;
             for (int i = 0; i < n && k < count; i++) {
                 AlcShape s = shapes.get(i);
-                if (!s.isShaded() || !s.hasPath() || s.isHidden()) {
+                if (!s.isShaded() || s.isHidden()) {
+                    continue;
+                }
+                if (inks[i] != null) {
+                    if (p.ink.count[i] == 0) {
+                        continue;
+                    }
+                    inkAt[k] = i;
+                    p.shInkN[k] = p.ink.count[i];
+                    p.shKind[k] = s.getShading();
+                    p.shDepth[k] = s.getShadeDepth();
+                    p.shTravel[k] = s.getTravel();
+                    k++;
+                    continue;
+                }
+                if (!s.hasPath()) {
                     continue;
                 }
                 Geo g = i >= from ? frameGeo[i] : geos.get(s);
@@ -1266,7 +1300,7 @@ public final class AlcGpu implements AlcConstants {
                 if (s.getTravel() > 0) {
                     java.awt.geom.GeneralPath dp = s.drawPath();
                     if (g.trav == null || g.travChanges != s.changes || g.travPath != dp) {
-                        g.trav = AlcGpuShade.travelTriangles(dp, s.style == STYLE_STROKE, s.lineWidth, FLATNESS);
+                        g.trav = AlcGpuShade.travelTriangles(dp, s.style == STYLE_STROKE, s.drawWidth(), FLATNESS);
                         g.travChanges = s.changes;
                         g.travPath = dp;
                     }
@@ -1279,6 +1313,22 @@ public final class AlcGpu implements AlcConstants {
                     tat += p.trCount[k];
                 }
                 k++;
+            }
+            if (p.ink != null) {
+                p.inkMaskAt = AlcGpuInk.next(p.ink);
+                for (int j = 0; j < k; j++) {
+                    p.inkMaskN += p.shInkN[j] > 0 && p.shKind[j] != AlcShape.SHADE_FLAT ? inkCard.again(p.ink, inkAt[j]) : 0;
+                }
+                p.inkTravelAt = AlcGpuInk.next(p.ink);
+                for (int j = 0; j < k; j++) {
+                    p.inkTravelN += p.shInkN[j] > 0 && p.shTravel[j] > 0 ? inkCard.again(p.ink, inkAt[j]) : 0;
+                }
+                for (int j = 0; j < k; j++) {
+                    p.shInk[j] = AlcGpuInk.next(p.ink);
+                    if (p.shInkN[j] > 0 && p.shKind[j] == AlcShape.SHADE_GLASS) {
+                        inkCard.again(p.ink, inkAt[j]);
+                    }
+                }
             }
             tv.flip();
             travPool[slot] = tv;
@@ -1400,6 +1450,17 @@ public final class AlcGpu implements AlcConstants {
             }
         }
 
+        /** Some of the ink's draws for a shading pass; the main program is back in place after */
+        private void shInk(Plan p, int pass, int first, int n, int w, int h, float rs) {
+            if (p.ink != null && n > 0) {
+                inkCard.draw(p.ink, pass, first, n, rs, w, h, p.shade.travelPhase, p.shade.travelWidth);
+                glUseProgram(program);
+                glBindVertexArray(vao);
+                glBindBuffer(GL_ARRAY_BUFFER, vbo);
+                lastMatrixValid = false;
+            }
+        }
+
         private void travelMatrix(AffineTransform t) {
             float[] m = {(float) t.getScaleX(), (float) t.getShearY(), 0, (float) t.getShearX(), (float) t.getScaleY(), 0,
                 (float) t.getTranslateX(), (float) t.getTranslateY(), 1};
@@ -1482,7 +1543,7 @@ public final class AlcGpu implements AlcConstants {
                 int kind = p.shKind[k];
                 anyGlass |= kind == AlcShape.SHADE_GLASS;
                 anyTravel |= p.shTravel[k] > 0;
-                if (kind == AlcShape.SHADE_FLAT) {
+                if (kind == AlcShape.SHADE_FLAT || p.shInkN[k] > 0) {
                     continue;
                 }
                 // R: 1 Metal, 2 Oil slick (where they overlap the higher wins); G: Glass; B: depth
@@ -1490,6 +1551,8 @@ public final class AlcGpu implements AlcConstants {
                         kind == AlcShape.SHADE_GLASS ? 1 : 0, p.shDepth[k], 1);
                 shGeo(p, k, rs);
             }
+            glColorMask(true, true, true, false);
+            shInk(p, AlcGpuInk.MASK, p.inkMaskAt, p.inkMaskN, w, h, rs);
             writeAlpha = true;
             glColorMask(true, true, true, true);
             shStamp(1);
@@ -1497,10 +1560,23 @@ public final class AlcGpu implements AlcConstants {
             glBlendEquation(GL_FUNC_ADD);
             glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
             glBindFramebuffer(GL_FRAMEBUFFER, shGlass[1]);
-            glClear(GL_COLOR_BUFFER_BIT | GL_STENCIL_BUFFER_BIT);
+            glDepthMask(true);
+            glClear(GL_COLOR_BUFFER_BIT | GL_STENCIL_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
             if (anyGlass) {
-                for (int k = 0; k < p.shadeN; k++) {
-                    if (p.shKind[k] == AlcShape.SHADE_GLASS && setPaint(p.shPaint[k])) {
+                int inkFrom = 0, inkN = 0;   // the run of ink waiting to be drawn
+                for (int k = 0; k <= p.shadeN; k++) {
+                    if (k < p.shadeN && p.shKind[k] != AlcShape.SHADE_GLASS) {
+                        continue;
+                    }
+                    if (k < p.shadeN && p.shInkN[k] > 0) {
+                        inkFrom = inkN == 0 ? p.shInk[k] : inkFrom;
+                        inkN += p.shInkN[k];
+                        continue;
+                    }
+                    shInk(p, AlcGpuInk.PICTURE, inkFrom, inkN, w, h, rs);
+                    glColorMask(true, true, true, true);
+                    inkN = 0;
+                    if (k < p.shadeN && p.shKind[k] == AlcShape.SHADE_GLASS && setPaint(p.shPaint[k])) {
                         shGeo(p, k, rs);
                     }
                 }
@@ -1508,8 +1584,13 @@ public final class AlcGpu implements AlcConstants {
             glDisable(GL_STENCIL_TEST);
             shStamp(2);
             // the Travel pulse, into the mask's alpha
-            if (anyTravel && p.travVerts.limit() > 0) {
+            if (anyTravel) {
                 glBindFramebuffer(GL_FRAMEBUFFER, shMask[1]);
+                glColorMask(false, false, false, true);
+                glBlendEquation(GL_MAX);
+                glBlendFunc(GL_ONE, GL_ONE);
+                shInk(p, AlcGpuInk.TRAVEL, p.inkTravelAt, p.inkTravelN, w, h, rs);
+                glDisable(GL_STENCIL_TEST);
                 glUseProgram(progTravel);
                 glBindVertexArray(trVao);
                 glBindBuffer(GL_ARRAY_BUFFER, trVbo);
@@ -1517,9 +1598,6 @@ public final class AlcGpu implements AlcConstants {
                 glUniform2f(trSize, w, h);
                 glUniform1f(trPhase, sf.travelPhase);
                 glUniform1f(trWidth, sf.travelWidth);
-                glColorMask(false, false, false, true);
-                glBlendEquation(GL_MAX);
-                glBlendFunc(GL_ONE, GL_ONE);
                 for (int k = 0; k < p.shadeN; k++) {
                     if (p.shTravel[k] <= 0 || p.trCount[k] == 0) {
                         continue;
@@ -2260,6 +2338,11 @@ public final class AlcGpu implements AlcConstants {
             for (int i = from; i < to; i++) {
                 int f = p.flags[i];
                 if (p.ink != null && p.ink.first[i] >= 0) {
+                    if ((f & F_GLASS) != 0) {
+                        inkFlush(p, inkFrom, inkN);   // (glass: the shading draws it)
+                        inkN = 0;
+                        continue;
+                    }
                     if (p.ink.count[i] == 0) {
                         continue;
                     }
@@ -2470,13 +2553,13 @@ public final class AlcGpu implements AlcConstants {
                 float cx = cur == null ? Float.NaN : (float) cur.getX();
                 float cy = cur == null ? Float.NaN : (float) cur.getY();
                 if (g.changes == s.changes && g.path == dp && g.style == s.style
-                        && g.lineWidth == s.lineWidth && same(g.cx, cx) && same(g.cy, cy)) {
+                        && g.lineWidth == s.drawWidth() && same(g.cx, cx) && same(g.cy, cy)) {
                     continue;
                 }
                 g.changes = s.changes;
                 g.path = dp;
                 g.style = s.style;
-                g.lineWidth = s.lineWidth;
+                g.lineWidth = s.drawWidth();
                 g.cx = cx;
                 g.cy = cy;
                 stale.add(g);

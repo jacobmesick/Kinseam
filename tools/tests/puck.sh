@@ -7,7 +7,7 @@ cp dist/Kinseam.jar "$KINSEAM_DIR/"
 JBIN=$(dirname "$JAVA")
 D=$(mktemp -d); "$JBIN/javac" -d "$D" tools/tests/org/alchemy/core/RobotDrag.java || { echo "FAIL compile RobotDrag"; exit 1; }
 # the puck shown, at a known place
-P=/root/.java/.userPrefs/org/alchemy/pucks; mkdir -p $P
+P="$HOME/.java/.userPrefs/org/alchemy/pucks"; mkdir -p $P
 cat > $P/prefs.xml <<'XML'
 <?xml version="1.0" encoding="UTF-8" standalone="no"?>
 <!DOCTYPE map SYSTEM "http://java.sun.com/dtd/preferences.dtd">

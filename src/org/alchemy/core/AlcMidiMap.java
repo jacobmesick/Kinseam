@@ -276,7 +276,7 @@ public final class AlcMidiMap {
         }
     }
 
-    private void showMenu(final String key, final Component c, MouseEvent e) {
+    void showMenu(final String key, final Component c, MouseEvent e) {
         JPopupMenu menu = new JPopupMenu();
         Integer id = bindings.get(key);
         JMenuItem learn = new JMenuItem(id == null ? "Learn MIDI..." : "Learn MIDI again... (now " + AlcMidi.describe(id) + ")");
@@ -539,6 +539,13 @@ public final class AlcMidiMap {
             }
             int v = isCC ? Math.round(s.getMin() + (s.getMax() - s.getMin()) * (value / 127f))
                     : Math.round(s.getMin() + (s.getMax() - s.getMin()) * (value / 127f));
+            if (isCC && s.getClientProperty(AlcMidiPickup.PROPERTY) != null) {
+                int now = AlcModulation.get().homeValue(INSTANCE.keyOf(s), s);
+                if (!AlcMidiPickup.takes(s, id, v, now)) {
+                    AlcFlash.show(AlcFlash.sliderText(s.getTitle(), now) + (v < now ? "  (turn up to take it)" : "  (turn down to take it)"));
+                    return;
+                }
+            }
             if (v != s.getValue()) {
                 s.setValue(v);
                 AlcFlash.show(AlcFlash.sliderText(s.getTitle(), v));   // the knob answers at once

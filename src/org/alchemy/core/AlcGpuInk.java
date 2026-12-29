@@ -68,7 +68,7 @@ public final class AlcGpuInk {
     // PLANNING A FRAME (Swing thread)
     //////////////////////////////////////////////////////////////
     /** fours of floats that describe one drawn shape */
-    private static final int RECORD = 9;
+    private static final int RECORD = 10;
 
     /** What one frame draws from ink: every number the card needs, copied, so brushes can move on */
     static final class Frame {
@@ -106,7 +106,7 @@ public final class AlcGpuInk {
     /** This shape can be drawn from its ink just as its outline would be */
     static AlcInk inkOf(AlcShape s) {
         AlcInk k = s.getInk();
-        if (k == null || s.style != AlcConstants.STYLE_FILL || s.isShaded() || !on()) {
+        if (k == null || s.style != AlcConstants.STYLE_FILL || !on()) {
             return null;
         }
         Paint p = s.getPaint();
@@ -123,22 +123,41 @@ public final class AlcGpuInk {
         if (corners == 0) {
             return;
         }
-        int room = k.room(f.number);
+        boolean travels = s.getTravel() > 0;
+        int room = k.room(f.number, travels);
         if (f.data.remaining() < room) {
             f.data = MemoryUtil.memRealloc(f.data, Math.max(f.data.capacity() * 2, f.data.position() + room + 4096));
         }
-        int at = k.put(f.data, f.number);
+        int at = k.put(f.data, f.number, travels);
         AffineTransform[] mirror = s.mirror;
         int copies = 1 + (mirror == null ? 0 : mirror.length);
         for (int c = 0; c < copies && f.records < MOST; c++) {
             record(f, s, k, at, c == 0 ? null : mirror[c - 1]);
-            if (f.cmds.remaining() < 4) {
-                f.cmds = MemoryUtil.memRealloc(f.cmds, f.cmds.capacity() * 2);
-            }
-            f.cmds.put(corners).put(1).put(0).put(f.records);
+            command(f, corners, f.records);
             f.records++;
             f.count[i]++;
         }
+    }
+
+    private static void command(Frame f, int corners, int record) {
+        if (f.cmds.remaining() < 4) {
+            f.cmds = MemoryUtil.memRealloc(f.cmds, f.cmds.capacity() * 2);
+        }
+        f.cmds.put(corners).put(1).put(0).put(record);
+    }
+
+    /** Shape i (already in the frame) is drawn once more, for its shading; how many draws that adds */
+    int again(Frame f, int i) {
+        for (int c = 0; c < f.count[i]; c++) {
+            int r = f.first[i] + c;
+            command(f, f.cmds.get(r * 4), r);
+        }
+        return f.count[i];
+    }
+
+    /** The number the next draw added will have */
+    static int next(Frame f) {
+        return f.cmds.position() / 4;
     }
 
     private static void record(Frame f, AlcShape s, AlcInk k, int at, AffineTransform mirror) {
@@ -173,6 +192,10 @@ public final class AlcGpuInk {
         r[o + 10] = r[o + 11] = 0;
         matrix(r, o + 20, s.getCarry());
         matrix(r, o + 28, mirror);
+        r[o + 36] = s.getShading();
+        r[o + 37] = s.getShadeDepth();
+        r[o + 38] = s.getTravel();
+        r[o + 39] = k.line != null ? 0 : k.count;
     }
 
     private static void colour(float[] r, int o, Color c) {
@@ -206,10 +229,13 @@ public final class AlcGpuInk {
     //////////////////////////////////////////////////////////////
     // DRAWING (AlcGpu's thread)
     //////////////////////////////////////////////////////////////
+    /** what a draw is for: the picture (and the glass's own colour), the shading's mask, the Travel pulse */
+    static final int PICTURE = 0, MASK = 1, TRAVEL = 2;
     private static final String VS = "#version 330 core\n"
             + "layout(location = 0) in int aRec;\n"
-            + "uniform samplerBuffer uData; uniform int uRecords, uOne; uniform float uScale; uniform vec2 uSize;\n"
+            + "uniform samplerBuffer uData; uniform int uRecords, uOne, uPass; uniform float uScale; uniform vec2 uSize;\n"
             + "flat out vec4 vC1, vC2; flat out int vMode; noperspective out float vT;\n"
+            + "flat out vec4 vShade; noperspective out float vAlong;\n"
             + "int F, N; float side;\n"
             + "vec4 pt(int i) { return texelFetch(uData, F + clamp(i, 0, N - 1)); }\n"
             // the same way to the side as AlcLab.ribbon: across the points either side, straight down where they meet
@@ -218,17 +244,21 @@ public final class AlcGpuInk {
             + "void main() {\n"
             + "  int R = uRecords + (aRec + uOne) * " + RECORD + ";\n"
             + "  vec4 a = texelFetch(uData, R), b = texelFetch(uData, R + 1), g = texelFetch(uData, R + 2);\n"
-            + "  F = int(a.y); vec2 p;\n"
+            + "  vec4 h = texelFetch(uData, R + 9);\n"
+            + "  F = int(a.y); vec2 p; vAlong = 0.0;\n"
+            // the shading's mask, as AlcGpu's: R 1 Metal or 2 Oil slick, G Glass, B depth. A: how bright its Travel pulse is
+            + "  vShade = vec4(h.x == 1.0 ? 1.0 : h.x == 3.0 ? 2.0 : 0.0, h.x == 2.0 ? 1.0 : 0.0, h.y, h.z);\n"
             + "  if (a.x == 0.0) {\n"
             + "    N = int(a.z); side = a.w;\n"
             + "    int c = gl_VertexID % 6, i = gl_VertexID / 6 + (c == 2 || c >= 4 ? 1 : 0);\n"
             + "    float s = c == 0 || c == 2 || c == 4 ? 1.0 : -1.0;\n"   // 0+ 0- 1+   0- 1+ 1-
-            + "    p = mid(i) + across(mid(i + 1) - mid(i - 1)) * pt(i).z * s;\n"
+            + "    p = mid(i) + across(mid(i + 1) - mid(i - 1)) * pt(i).z * s; vAlong = pt(i).w;\n"
             + "  } else {\n"
             + "    int n = int(a.z), m = gl_VertexID / n;\n"
             + "    vec3 u = texelFetch(uData, int(a.w) + gl_VertexID % n).xyz;\n"
             + "    vec4 q = texelFetch(uData, F + m * 2), e = texelFetch(uData, F + m * 2 + 1);\n"
             + "    p = q.xy + q.zw * (u.x + e.z * u.z) + e.xy * u.y;\n"
+            + "    vAlong = h.w > 1.0 ? float(m) / (h.w - 1.0) : 0.5 - 0.5 * u.x;\n"   // mark after mark; a mark alone: across it
             + "  }\n"
             + "  vec4 m = texelFetch(uData, R + 5); vec2 t = texelFetch(uData, R + 6).xy;\n"
             + "  p = mat2(m.xy, m.zw) * p + t;\n"
@@ -240,7 +270,13 @@ public final class AlcGpuInk {
             + "}\n";
     private static final String FS = "#version 330 core\n"
             + "flat in vec4 vC1, vC2; flat in int vMode; noperspective in float vT; out vec4 o;\n"
+            + "flat in vec4 vShade; noperspective in float vAlong; uniform int uPass; uniform float uPhase, uWidth;\n"
             + "void main() {\n"
+            + "  if (uPass == " + MASK + ") { o = vec4(vShade.rgb, 1.0); return; }\n"
+            + "  if (uPass == " + TRAVEL + ") {\n"   // (as AlcGpuShade.TRAVEL_FS)
+            + "    float d = abs(vAlong - uPhase); d = min(d, 1.0 - d);\n"
+            + "    o = vec4(0.0, 0.0, 0.0, (1.0 - smoothstep(0.0, uWidth * 0.5, d)) * vShade.a); return;\n"
+            + "  }\n"
             + "  vec4 c = vC1;\n"
             + "  if (vMode > 0) {\n"
             + "    float t = vT;\n"
@@ -250,7 +286,7 @@ public final class AlcGpuInk {
             + "  o = vec4(c.rgb * c.a, c.a);\n"
             + "}\n";
 
-    private int prog, uRecords, uOne, uScale, uSize;
+    private int prog, uRecords, uOne, uScale, uSize, uPass, uPhase, uWidth;
     private int vao, ids, idRoom, buf, tex, cmdBuf;
     private boolean together;
     private int mostTexels;
@@ -264,6 +300,9 @@ public final class AlcGpuInk {
         uOne = glGetUniformLocation(prog, "uOne");
         uScale = glGetUniformLocation(prog, "uScale");
         uSize = glGetUniformLocation(prog, "uSize");
+        uPass = glGetUniformLocation(prog, "uPass");
+        uPhase = glGetUniformLocation(prog, "uPhase");
+        uWidth = glGetUniformLocation(prog, "uWidth");
         glUseProgram(prog);
         glUniform1i(glGetUniformLocation(prog, "uData"), 0);
         vao = glGenVertexArrays();
@@ -321,6 +360,11 @@ public final class AlcGpuInk {
 
     /** Draw n of the frame's drawn shapes, from first on (the caller's blend mode and target are set) */
     void draw(Frame f, int first, int n, float scale, int w, int h) {
+        draw(f, PICTURE, first, n, scale, w, h, 0, 1);
+    }
+
+    /** The same for one of the shading's passes (PICTURE, MASK or TRAVEL with where the pulse is and how wide) */
+    void draw(Frame f, int pass, int first, int n, float scale, int w, int h, float phase, float width) {
         if (n <= 0) {
             return;
         }
@@ -331,8 +375,13 @@ public final class AlcGpuInk {
         glUniform1i(uRecords, f.recordsAt);
         glUniform1f(uScale, scale);
         glUniform2f(uSize, w, h);
+        glUniform1i(uPass, pass);
+        glUniform1f(uPhase, phase);
+        glUniform1f(uWidth, width);
         glDisable(GL_STENCIL_TEST);
-        glEnable(GL_DEPTH_TEST);
+        if (pass == PICTURE) {
+            glEnable(GL_DEPTH_TEST);   // (the others keep the highest value, however often a spot is drawn)
+        }
         glDepthMask(true);
         glDepthFunc(GL_LESS);
         if (together) {
@@ -342,7 +391,7 @@ public final class AlcGpuInk {
             glBindBuffer(GL43C.GL_DRAW_INDIRECT_BUFFER, 0);
         } else {
             for (int i = first; i < first + n; i++) {
-                glUniform1i(uOne, i);
+                glUniform1i(uOne, f.cmds.get(i * 4 + 3));
                 glDrawArrays(GL_TRIANGLES, 0, f.cmds.get(i * 4));
             }
         }

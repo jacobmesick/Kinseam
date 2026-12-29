@@ -790,6 +790,15 @@ class AlcMenuBar extends JMenuBar implements AlcConstants {
         });
         labItem.setup("Brush Lab...");
         sessionMenu.add(labItem);
+        // Kinseam: Puppets - SVG parts that carry the strokes drawn on them
+        AlcMenuItem puppetItem = new AlcMenuItem(new AbstractAction() {
+
+            public void actionPerformed(ActionEvent e) {
+                AlcPuppetWindow.open();
+            }
+        });
+        puppetItem.setup("Puppets...");
+        sessionMenu.add(puppetItem);
         // Kinseam: Sets - the whole show in one file
         AlcMenuItem saveSetItem = new AlcMenuItem(new AbstractAction() {
 

@@ -1782,7 +1782,9 @@ public class AlcToolBar extends AlcAbstractToolBar implements AlcConstants{
         AbstractAction clearAction = new AbstractAction() {
 
             public void actionPerformed(ActionEvent e) {
-                Alchemy.canvas.clear();
+                if (!AlcPuppets.get().clearOne()) {   // Kinseam puppets: one layer painted on alone is cleared alone
+                    Alchemy.canvas.clear();
+                }
                 if (clearRef[0] != null) {
                     AlcToolHighlight.flash(clearRef[0]);
                 }
