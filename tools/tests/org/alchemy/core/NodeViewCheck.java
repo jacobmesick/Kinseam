@@ -71,7 +71,7 @@ public class NodeViewCheck {
     static int line(AlcNodeBrowser b, String name) {
         for (int i = 0; i < b.model.size(); i++) {
             AlcNodeBrowser.Line l = b.model.get(i);
-            if (name.equals(l.type != null ? l.type.name : l.sub != null ? l.sub : l.group)) {
+            if (name.equals(l.name() != null ? l.name() : l.sub != null ? l.sub : l.group)) {
                 return i;
             }
         }
@@ -224,11 +224,26 @@ public class NodeViewCheck {
             Thread.sleep(50);   // (the screen may still be telling us the size it opened at)
         }
         need(w.getWidth() >= 1000 && w.getHeight() >= 600, "a small window grows for the nodes: " + w.getSize());
-        need(v.browser.isShowing() && Math.abs(v.browser.getWidth() - 200) < 8 && v.stroke.getWidth() > 250, "browser " + v.browser.getWidth()
-                + ", canvas " + v.canvas.getWidth() + ", test stroke " + v.stroke.getWidth() + " wide");
+        need(!v.browser.isShowing() && v.canvas.getX() < 20 && v.canvas.getWidth() > w.getWidth() * 0.6 && v.stroke.getWidth() > 250, "no list in the way: canvas "
+                + v.canvas.getWidth() + ", test stroke " + v.stroke.getWidth() + " wide");
+        need(v.add.isShowing() && v.add.getX() < 10 && AlcTheme.accent().equals(v.add.getBackground()), "Add node is gold, and first in the bar");
 
-        // the browser
+        need(SwingUtilities.convertPoint(v.add, 0, v.add.getHeight(), w).y + 40 > SwingUtilities.convertPoint(v, 0, 0, w).y, "and the canvas begins right under the bar");
+
+        // the list that drops down from Add node
         AlcNodeBrowser b = v.browser;
+        v.add.doClick();
+        need(v.add.isOpen() && b.isShowing() && b.getHeight() > 300, "a click drops the list down: " + b.getSize());
+        v.add.doClick();
+        need(!v.add.isOpen() && !b.isShowing(), "another puts it away");
+        v.add.open();
+        mouse(v.canvas, MouseEvent.MOUSE_PRESSED, new Point(v.canvas.getWidth() - 30, v.canvas.getHeight() / 2), 1);
+        mouse(v.canvas, MouseEvent.MOUSE_RELEASED, new Point(v.canvas.getWidth() - 30, v.canvas.getHeight() / 2), 1);
+        need(!v.add.isOpen(), "so does a press elsewhere");
+        v.add.open();
+        key(b.seek, KeyEvent.VK_ESCAPE);
+        need(!v.add.isOpen(), "and Esc");
+        v.add.open();
         String groups = "";
         for (int i = 0; i < b.model.size(); i++) {
             if (b.model.get(i).sub == null) {
@@ -275,15 +290,23 @@ public class NodeViewCheck {
         }
         drag(b.list, at(b, "Taper"), SwingUtilities.convertPoint(c, wire, b.list));
         AlcGraph.Wire in = g.into("ribbon1", "a");
+        need(!v.add.isOpen(), "the list is gone when a node was dragged out");
+        v.add.open();
         need(g.nodes.size() == n + 1 && "taper".equals(g.node(in.from).type) && "pen".equals(g.into(in.from, "a").from), "Taper dropped on a wire is wired in");
         drag(b.list, at(b, "Kick"), SwingUtilities.convertPoint(c, new Point(60, c.getHeight() - 60), b.list));
         need(g.nodes.size() == n + 2 && g.has("src-kick"), "Kick dropped on empty canvas is there");
-        drag(b.list, at(b, "Snare"), at(b, "Beat"));
-        need(g.nodes.size() == n + 2, "let go over the browser: nothing added");
+        AlcGraph.Node kick = g.nodes.get(n + 1);
+        need(kick.x % AlcNodeSkin.GRID == 0 && kick.y % AlcNodeSkin.GRID == 0, "on the grid: " + kick.x + ", " + kick.y);
+        v.add.open();
+        drag(b.list, at(b, "Snare"), SwingUtilities.convertPoint(c, new Point(c.getWidth() + 60, 50), b.list));
+        need(g.nodes.size() == n + 2, "let go outside the canvas: nothing added");
+        v.add.open();
         Point click = at(b, "Stamps");
         mouse(b.list, MouseEvent.MOUSE_PRESSED, click, 1);
         mouse(b.list, MouseEvent.MOUSE_RELEASED, click, 1);
         need(g.nodes.size() == n + 3 && g.has("stamps"), "a click adds a node");
+        need(!v.add.isOpen(), "and puts the list away");
+        v.add.open();
         b.seek.setText("scatter");
         key(b.seek, KeyEvent.VK_ENTER);
         need(g.nodes.size() == n + 4 && g.has("scatter"), "Enter adds the best match");
@@ -367,11 +390,12 @@ public class NodeViewCheck {
         need(first.x > 0 && first.x < c.getWidth() / 7 && last.x > c.getWidth() * 3 / 4 && last.x < c.getWidth(), "a brush opens fitted to the canvas");
         w.load("My Nodes");
         c.setSelected(null);
-        v.browse.doClick();
-        need(!v.browser.isVisible() && c.getX() < 20, "the browser can be put away");
-        v.browse.doClick();
+        v.add.open();
+        w.load("Ribbon");
+        need(!v.add.isOpen() && !v.add.isShowing(), "a slider brush has no Add node");
+        w.load("My Nodes");
         w.validate();
-        need(v.browser.isShowing() && Math.abs(v.browser.getWidth() - 200) < 8, "and brought back");
+        need(v.add.isShowing(), "a node brush has it again");
         // the window closes while a pin is being dragged
         row = v.rows().get(0);
         row.slider.setValueIsAdjusting(true);

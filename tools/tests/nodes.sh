@@ -119,13 +119,15 @@ if os.environ['PART'] == 'make':
     w = where()
     need('canvas' in w and any(k.startswith('ribbon') for k in w.get('sockets', {})), 'New... > Nodes opens the node view with a brush to start from: %s' % sorted(w.get('sockets', {}))[:6])
     def add(name, search, fx, fy):
-        w = where(); had = set(k.split('.')[0] for k in w['sockets'])
+        click('Add node'); time.sleep(0.4); w = where(); had = set(k.split('.')[0] for k in w['sockets'])
+        need('search' in w, 'Add node drops the list down')
         robot('fill', w['search'][0], w['search'][1], search); time.sleep(0.5)
         w = where(); p = w['browser'].get(name)
         need(p is not None, 'searching "%s" finds %s' % (search, name))
         c = w['canvas']
         drag(p, (c[0] + int(c[2] * fx), c[1] + int(c[3] * fy))); time.sleep(0.5)
         w = where(); new = set(k.split('.')[0] for k in w['sockets']) - had
+        need(w['browser'] == {}, 'and the list is gone')
         need(len(new) == 1, 'dragging %s in adds it: %s' % (name, new))
         return new.pop() if new else '?'
     grow = add('Grow', 'grow', 0.30, 0.68)
@@ -208,7 +210,9 @@ elif os.environ['PART'] == 'select':
     robot('key', c[0] + 30, c[1] + c[3] - 40, 70); w = still(); s = w['sockets']; n = w['selected']   # F
     k = [i for i in n if i.startswith('srckick')][0]; a = s[k + '.o']
     robot(a[0] - 20, a[1], a[0] - 20, a[1] + 40); s2 = where()['sockets']
-    need(all(abs(s2[q][1] - s[q][1] - (40 if q.split('.')[0] in n else 0)) <= 2 and abs(s2[q][0] - s[q][0]) <= 2 for q in s), 'dragging one of them moves them all, and only them')
+    m = [s2[k + '.o'][0] - a[0], s2[k + '.o'][1] - a[1]]
+    need(abs(m[0]) <= 12 and abs(m[1] - 40) <= 12, 'a dragged node follows the mouse, to the nearest line of the grid: %s' % m)
+    need(all(abs(s2[q][1] - s[q][1] - (m[1] if q.split('.')[0] in n else 0)) <= 2 and abs(s2[q][0] - s[q][0] - (m[0] if q.split('.')[0] in n else 0)) <= 2 for q in s), 'dragging one of them moves them all, and only them')
     if os.environ.get('SHOT'): screen().save(os.environ['SHOT'] + '.select.png')
     keys(90); s2 = where()['sockets']   # Ctrl+Z
     need(all(abs(s2[q][1] - s[q][1]) <= 2 for q in s) and picked() == sorted(n), 'one undo puts them back')
@@ -278,7 +282,7 @@ elif os.environ['PART'] == 'groups':
     need('group g1.nodes = w r' in t, 'the brush is saved with its group')
     clear(); draw(0.5); now = ink(canvas()); need(strokes() == shapes, 'and draws as many shapes as before: %d and %d' % (strokes(), shapes))
     kmcp.text('brush_lab', action='use', name='Night Vine'); kmcp.text('brush_lab', action='open'); time.sleep(1.5)
-    q = where()['search']; robot('fill', q[0], q[1], 'swing'); time.sleep(0.6); w = where()
+    click('Add node'); time.sleep(0.4); q = where()['search']; robot('fill', q[0], q[1], 'swing'); time.sleep(0.6); w = where()
     mine = [k for k in w['browser'] if k.lower() == 'swing']; need(len(mine) == 1, 'My groups has it, in another brush: %s' % sorted(w['browser']))
     if mine:
         c = w['canvas']; b = w['browser'][mine[0]]; robot(b[0], b[1], c[0] + c[2] // 2, c[1] + c[3] - 60); time.sleep(0.8); w = where()

@@ -62,6 +62,12 @@ Agreed order: .57 ships the puppets as they are, .58 has the new look in both, a
 - Right side built December 29, one panel for both windows (`AlcNodeSide`; what it says: `AlcNodeBrushSide`, `AlcPuppetSide`). Checks: `NodeSideCheck`, `PuppetSideCheck`.
   The words are in `src/org/alchemy/data/node-words.txt`, for the program and the guide. In the Brush Lab the test stroke shows the whole brush or what it is
   "Up to this node". The brush-list picture is drawn again a moment after a change; one that takes over 80 ms waits for a click.
+- Add node built December 29: the list on the left is gone. A gold button at the left end of both bars (`AlcNodeAdd`) drops the same searchable list
+  (`AlcNodeBrowser`, filled by a `Stock`: `Lab` or `Puppet`) over the canvas; it goes when a node is picked or dragged out, with Esc, or a press elsewhere.
+  Save is gold only while there is something to save, so two golds don't compete.
+- Grid: a faint one behind the nodes of both windows (`AlcNodeSkin.grid`, 20 units, every fifth line stronger). Moved, dropped and new nodes snap to it;
+  Alt places freely; "Snap to grid" in the canvas's right-click menu turns it off in both. Saved places are left as they are.
+- The window is called Puppet Layers and has an icon in the main bar. Its keys (`puppets`), folder and file format keep their names; the old menu path still works.
 - Must not change: puppet files, saved places, MIDI on every control, how a puppet moves.
 
 ## Words

@@ -1942,6 +1942,28 @@ public class AlcToolBar extends AlcAbstractToolBar implements AlcConstants{
         labButton.setup("Brush Lab", "Brush Lab: edit the brush in use (settings, music wires, presets) or make a brush of your own",
                 AlcUtil.getUrlPath("lab.png"));
         toolBar.add(labButton);
+        // Kinseam: the Puppet Layers window
+        final AlcButton puppetsButton = new AlcButton(new AbstractAction() {
+
+            public void actionPerformed(ActionEvent e) {
+                AlcPuppetWindow.open();
+            }
+        });
+        puppetsButton.setup("Puppet Layers", "Puppet Layers: SVG parts to draw on that hang together and dance to the music",
+                AlcUtil.getUrlPath("puppets.png"));
+        toolBar.add(puppetsButton);
+        AlcToolHighlight.watch(labButton, new AlcToolHighlight.Test() {
+
+            public boolean get() {
+                return AlcBrushLabWindow.isOpen();
+            }
+        }, null);
+        AlcToolHighlight.watch(puppetsButton, new AlcToolHighlight.Test() {
+
+            public boolean get() {
+                return AlcPuppetWindow.isOpen();
+            }
+        }, null);
         // Kinseam: GPU effects
         final AlcButton effectsButton = new AlcButton(new AbstractAction() {
 

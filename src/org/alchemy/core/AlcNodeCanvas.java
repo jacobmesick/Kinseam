@@ -933,6 +933,7 @@ final class AlcNodeCanvas extends JComponent {
         Graphics2D g2 = (Graphics2D) g1.create();
         g2.setColor(AlcNodeSkin.WELL);
         g2.fillRect(0, 0, getWidth(), getHeight());
+        AlcNodeSkin.grid(g2, px, py, zoom, getWidth(), getHeight());
         g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
         g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
         g2.setRenderingHint(RenderingHints.KEY_FRACTIONALMETRICS, RenderingHints.VALUE_FRACTIONALMETRICS_ON);
@@ -1711,16 +1712,18 @@ final class AlcNodeCanvas extends JComponent {
                     repaint();
                 }
             } else if (drag == NODE && selected != null) {
-                if (!moved && chosen.size() > 1 && p.distance(pressed) < SHAKE) {
-                    return;   // a click on one of several: just that one
+                if (!moved && p.distance(pressed) < SHAKE) {
+                    return;   // a click: on one of several, just that one
                 }
                 // a node can't be dragged out of sight
                 moved = true;
                 double x = Math.max(0, Math.min(getWidth(), p.x)), y = Math.max(0, Math.min(getHeight(), p.y));
-                if (chosen.size() > 1) {
-                    further((x - pressed.x) / zoom, (y - pressed.y) / zoom, 2);
+                x = AlcNodeSkin.snap(startX + (x - pressed.x) / zoom, e.isAltDown());
+                y = AlcNodeSkin.snap(startY + (y - pressed.y) / zoom, e.isAltDown());
+                if (chosen.size() > 1) {   // the one held snaps, the others stay as far from it as they were
+                    further(x - startX, y - startY, 2);
                 } else {
-                    edit.move(selected, (float) (startX + (x - pressed.x) / zoom), (float) (startY + (y - pressed.y) / zoom));
+                    edit.move(selected, (float) x, (float) y);
                 }
             } else if (drag == SLIDE) {
                 slide(p);
@@ -1907,7 +1910,7 @@ final class AlcNodeCanvas extends JComponent {
         settle();
         int w = wireNear(p, type, 18);
         over(null, p);
-        float x = (float) wx(p.x) - AlcNodeBox.WIDTH / 2, y = (float) wy(p.y);
+        float x = (float) AlcNodeSkin.snap(wx(p.x) - AlcNodeBox.WIDTH / 2, false), y = (float) AlcNodeSkin.snap(wy(p.y) - 12, false) + 12;
         edit.begin();
         return added(housed(w >= 0 ? onWire(type, w, x, y - 40) : edit.add(type, x, put(null, x, AlcNodeBox.WIDTH, y - 12))));
     }
@@ -1967,10 +1970,12 @@ final class AlcNodeCanvas extends JComponent {
     /** where to put a node of this type so that it is shown near here and covers no other */
     private float[] free(String type, float x, float y) {
         int high = new AlcNodeBox(g(), new AlcGraph.Node("new", type, 0, 0)).h;
+        x = (float) AlcNodeSkin.snap(x, false);
+        y = (float) AlcNodeSkin.snap(y, false);
         for (int k = 0; k < boxes().size(); k++) {
             AlcNodeBox b = boxes().get(k);
             if (x < b.n.x + b.w + 10 && x + AlcNodeBox.WIDTH + 10 > b.n.x && y < b.y + b.h + 10 && y + high + 10 > b.top()) {
-                y = (float) (b.y + b.h + 16);
+                y = (float) AlcNodeSkin.snap(b.y + b.h + 16 + AlcNodeSkin.GRID / 2, false);
                 k = -1;
             }
         }
@@ -2607,7 +2612,7 @@ final class AlcNodeCanvas extends JComponent {
         } else if (s != null) {
             try {
                 AlcNodeGroups.save(q.name, s);
-                edit.say(q.name + " is in My groups. Drag it from the node browser into any brush.");
+                edit.say(q.name + " is in My groups. Add node has it, for any brush.");
             } catch (IOException ex) {
                 edit.no("Couldn't save the group: " + ex.getMessage() + ".");
             }
@@ -2804,6 +2809,7 @@ final class AlcNodeCanvas extends JComponent {
                 fit();
             }
         }));
+        m.add(AlcNodeSkin.snapItem());
         return m;
     }
 

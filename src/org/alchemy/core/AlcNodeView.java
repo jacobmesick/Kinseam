@@ -31,7 +31,6 @@ import javax.swing.BorderFactory;
 import javax.swing.BoxLayout;
 import javax.swing.Icon;
 import javax.swing.JButton;
-import javax.swing.JCheckBoxMenuItem;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
@@ -52,7 +51,7 @@ import javax.swing.event.ChangeListener;
 final class AlcNodeView extends JPanel {
 
     static final int TICK_MS = 1000 / 15, SLOW_MS = 25, HELD_MS = 1000;
-    static final String HELP = "Drag nodes in from the left, or double-click the canvas. Drag from socket to socket to connect.";
+    static final String HELP = "Add node has every node, or double-click the canvas. Drag from socket to socket to connect.";
 
     final AlcNodeCanvas canvas;
     final AlcNodeBrowser browser;
@@ -67,11 +66,12 @@ final class AlcNodeView extends JPanel {
     final JToggleButton all = new Tab("Whole brush", true), upTo = new Tab("Up to this node", false);
     private final JLabel tryIt = new JLabel("Draw on it to try your own");
     private String pointed;
-    final JButton undo, redo, sample;
-    /** in the window's top bar: Undo and Redo as buttons, this under More */
-    final JCheckBoxMenuItem browse;
+    final JButton sample;
+    /** in the window's top bar */
+    final AlcNodeAdd add;
+    final JButton undo, redo;
     final Timer timer;
-    private final JSplitPane leftSplit, rightSplit;
+    private final JSplitPane rightSplit;
     private final List<PinRow> rows = new ArrayList<PinRow>();
     private String rowsFor = "";
     private AlcGraphPins pins = new AlcGraphPins();
@@ -161,15 +161,7 @@ final class AlcNodeView extends JPanel {
             }
         };
         sample.setEnabled(false);
-        browse = new JCheckBoxMenuItem("Node browser", AlcNodeBrowser.PREFS.getBoolean("browser", true));
-        browse.setToolTipText("Show or hide the list of nodes at the left");
-        browse.addActionListener(new ActionListener() {
-
-            public void actionPerformed(ActionEvent e) {
-                AlcNodeBrowser.PREFS.putBoolean("browser", browse.isSelected());
-                place();
-            }
-        });
+        add = new AlcNodeAdd(browser, canvas, "Every node there is: click one to add it, or drag it onto the canvas or a wire. You can also double-click the canvas");
 
         about = new AlcNodeBrushSide(canvas, new Runnable() {
 
@@ -234,17 +226,14 @@ final class AlcNodeView extends JPanel {
         whole.add(properties, BorderLayout.CENTER);
         right.add(side, BorderLayout.CENTER);
         right.setMinimumSize(new Dimension(160, 100));
-        browser.setMinimumSize(new Dimension(120, 100));
 
         rightSplit = split(canvas, right, 1);
-        leftSplit = split(browser, rightSplit, 0);
-        add(leftSplit, BorderLayout.CENTER);
+        add(rightSplit, BorderLayout.CENTER);
         status.setFont(AlcNodeSkin.TEXT);
         status.setBorder(BorderFactory.createEmptyBorder(1, 4, 1, 4));
         status.setMinimumSize(new Dimension(10, 10));
         add(status, BorderLayout.SOUTH);
-        remember(leftSplit, "browserWidth");
-        remember(rightSplit, "rightWidth");
+        remember();
 
         key("ctrl Z", false);
         key("ctrl Y", true);
@@ -265,7 +254,7 @@ final class AlcNodeView extends JPanel {
                     timer.start();
                 } else {
                     timer.stop();
-                    browser.cancel();
+                    add.shut();
                     for (PinRow r : rows) {
                         r.letGo();
                     }
@@ -335,7 +324,7 @@ final class AlcNodeView extends JPanel {
         });
     }
 
-    // ---------------------------------------------------------------- the three parts' widths
+    // ---------------------------------------------------------------- how wide the side is
 
     private static JSplitPane split(Component a, Component b, double grows) {
         JSplitPane s = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, true, a, b);
@@ -345,13 +334,12 @@ final class AlcNodeView extends JPanel {
         return s;
     }
 
-    private void remember(final JSplitPane s, final String name) {
-        s.addPropertyChangeListener(JSplitPane.DIVIDER_LOCATION_PROPERTY, new PropertyChangeListener() {
+    private void remember() {
+        rightSplit.addPropertyChangeListener(JSplitPane.DIVIDER_LOCATION_PROPERTY, new PropertyChangeListener() {
 
             public void propertyChange(PropertyChangeEvent e) {
-                if (!placing && isShowing() && browse.isSelected() | s == rightSplit) {
-                    AlcNodeBrowser.PREFS.putInt(name, s == leftSplit ? s.getDividerLocation()
-                            : s.getWidth() - s.getDividerSize() - s.getDividerLocation());
+                if (!placing && isShowing()) {
+                    AlcNodeBrowser.PREFS.putInt("rightWidth", rightSplit.getWidth() - rightSplit.getDividerSize() - rightSplit.getDividerLocation());
                 }
             }
         });
@@ -360,12 +348,6 @@ final class AlcNodeView extends JPanel {
     private void place() {
         placing = true;
         try {
-            browser.setVisible(browse.isSelected());
-            leftSplit.setDividerSize(browse.isSelected() ? 6 : 0);
-            if (browse.isSelected()) {
-                leftSplit.setDividerLocation(Math.max(120, Math.min(getWidth() / 2, AlcNodeBrowser.PREFS.getInt("browserWidth", 200))));
-            }
-            leftSplit.doLayout();
             int w = rightSplit.getWidth(), want = Math.max(160, Math.min(w / 2, AlcNodeBrowser.PREFS.getInt("rightWidth", 320)));
             rightSplit.setDividerLocation(w - rightSplit.getDividerSize() - want);
             rightSplit.doLayout();
@@ -428,10 +410,10 @@ final class AlcNodeView extends JPanel {
     /** The Lab went on to a slider brush */
     void shut() {
         canvas.cancel();
-        browser.cancel();
+        add.shut();
     }
 
-    /** for the live tests: sockets as "node.port", the browser's nodes in sight, and the status line */
+    /** for the live tests: sockets as "node.port", the dropped down list's nodes in sight, and the status line */
     void where(java.util.Map<String, Object> m) {
         java.util.Map<String, Object> s = new java.util.LinkedHashMap<String, Object>(), l = new java.util.LinkedHashMap<String, Object>();
         for (AlcGraph.Node n : canvas.edit().graph().nodes) {
@@ -442,7 +424,7 @@ final class AlcNodeView extends JPanel {
                 }
             }
         }
-        for (int i = 0; i < browser.model.size(); i++) {
+        for (int i = 0; add.isOpen() && i < browser.model.size(); i++) {
             java.awt.Rectangle b = browser.list.getCellBounds(i, i);
             if (browser.model.get(i).name() != null && browser.list.getVisibleRect().contains(b)) {
                 l.put(browser.model.get(i).name(), AlcBrushLabWindow.onScreen(browser.list, new Point(b.x + 40, b.y + b.height / 2)));
@@ -476,7 +458,9 @@ final class AlcNodeView extends JPanel {
         m.put("stroke", t);
         m.put("sockets", s);
         m.put("browser", l);
-        m.put("search", AlcBrushLabWindow.onScreen(browser.seek, new Point(20, 8)));
+        if (add.isOpen()) {
+            m.put("search", AlcBrushLabWindow.onScreen(browser.seek, new Point(20, 8)));
+        }
         List<Object> c = AlcBrushLabWindow.onScreen(canvas, new Point());
         c.add(canvas.getWidth());
         c.add(canvas.getHeight());

@@ -10,7 +10,6 @@ package org.alchemy.core;
 
 import java.awt.BasicStroke;
 import java.awt.Color;
-import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.FontMetrics;
@@ -96,6 +95,10 @@ final class AlcPuppetNodes extends JComponent {
     private double wasX, wasY, atX, atY;
     /** a wire being drawn: from this node's output, to the pointer */
     private AlcPuppet.Node pulling;
+    /** a node on its way in from the Add node list, where, and the wire it would go into */
+    private AlcNodeBrowser.Line ghost;
+    private Point ghostAt;
+    private AlcPuppet.Wire slot;
     private String note;
     private long noteTill;
 
@@ -428,8 +431,11 @@ final class AlcPuppetNodes extends JComponent {
         } else if (held.what.equals("slider")) {
             slide(e);
         } else if (held.what.equals("head") || held.what.equals("body")) {
-            held.n.x = (float) (wasX + wx(e.getX()) - atX);
-            held.n.y = (float) (wasY + wy(e.getY()) - atY);
+            if (moved || Math.hypot(wx(e.getX()) - atX, wy(e.getY()) - atY) * zoom >= 4) {   // a click with an unsteady hand moves nothing
+                moved = true;
+                held.n.x = (float) AlcNodeSkin.snap(wasX + wx(e.getX()) - atX, e.isAltDown());
+                held.n.y = (float) AlcNodeSkin.snap(wasY + wy(e.getY()) - atY, e.isAltDown());
+            }
         }
         repaint();
     }
@@ -684,13 +690,59 @@ final class AlcPuppetNodes extends JComponent {
                     AlcPuppetWindow.importSvg();
                 }
             }));
+            m.addSeparator();
+            m.add(AlcNodeSkin.snapItem());
         }
         return m;
     }
 
-    /** the middle of what is in view */
-    void addHere(Component near) {
-        addMenu(null, wx(getWidth() / 2) - WIDE / 2, wy(getHeight() / 3)).show(near, 0, near.getHeight());
+    // ---------------------------------------------------------------- from the Add node list
+
+    /** Can such a node go in the middle of this wire? */
+    private boolean fits(AlcNodeBrowser.Line l, AlcPuppet.Wire w) {
+        AlcPuppet.Type t = AlcPuppet.TYPES.get(l.id);
+        AlcPuppet.Node a = u.puppet().node(w.from);
+        return t != null && t.ins.length > 0 && a != null && t.ins[0][2].equals(a.t.out) && t.out.equals(a.t.out);
+    }
+
+    /** The pointer is over the canvas with this node (null: no more) */
+    void over(AlcNodeBrowser.Line l, Point p) {
+        ghost = l != null && contains(p) ? l : null;
+        ghostAt = p;
+        AlcPuppet.Wire w = ghost == null ? null : wireAt(p.x, p.y);
+        slot = w != null && fits(l, w) ? w : null;
+        repaint();
+    }
+
+    /** ...and lets it go: on a wire it goes between */
+    void drop(AlcNodeBrowser.Line l, Point p) {
+        over(l, p);
+        AlcPuppet.Wire w = slot;
+        over(null, p);
+        if (contains(p)) {
+            add(l, AlcNodeSkin.snap(wx(p.x) - WIDE / 2.0, false), AlcNodeSkin.snap(wy(p.y) - HEAD / 2.0, false), w);
+        }
+    }
+
+    /** in the middle of what is in view, clear of the others */
+    void add(AlcNodeBrowser.Line l) {
+        add(l, AlcNodeSkin.snap(wx(getWidth() / 2) - WIDE / 2.0, false), AlcNodeSkin.snap(wy(getHeight() / 3), false), null);
+    }
+
+    private void add(final AlcNodeBrowser.Line l, final double x, final double y, final AlcPuppet.Wire in) {
+        final AlcPuppet p = u.puppet();
+        u.edit("Add " + l.name, null, new Runnable() {
+
+            public void run() {
+                AlcPuppet.Node n = p.add(l.id, l.id.equals("signal") ? l.name : "", (float) x, (float) y);
+                p.free(n);
+                if (in != null) {
+                    p.wire(p.node(in.from), n, n.t.ins[0][0]);
+                    p.wire(n, p.node(in.to), in.in);
+                }
+                select(n.id);
+            }
+        });
     }
 
     /** where Symmetry puts the reverse of what is painted on this part */
@@ -879,8 +931,12 @@ final class AlcPuppetNodes extends JComponent {
             fitted = true;
             fit();
         }
+        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_OFF);
+        AlcNodeSkin.grid(g, panX, panY, zoom, getWidth(), getHeight());
+        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
         if (p.nodes.isEmpty()) {
             empty(g);
+            ghost(g);
             g.dispose();
             return;
         }
@@ -895,7 +951,7 @@ final class AlcPuppetNodes extends JComponent {
                     continue;
                 }
                 Color q = colour(a.t.out);
-                boolean on = wire == w;
+                boolean on = wire == w || slot == w;
                 float wide = AlcNodeSkin.wide(kind(a.t.out));
                 int see = 235;
                 if (road == 0) {   // a signal shows what is in it: brighter as it gets louder
@@ -917,6 +973,7 @@ final class AlcPuppetNodes extends JComponent {
             g.draw(curve(pulling.x + WIDE, socketY(pulling, null), wx(from.x), wy(from.y)));
         }
         g.setTransform(screen);
+        ghost(g);
         if (note != null && System.currentTimeMillis() < noteTill) {
             g.setFont(AlcTheme.font(Font.PLAIN, 13));
             int w = g.getFontMetrics().stringWidth(note);
@@ -926,6 +983,18 @@ final class AlcPuppetNodes extends JComponent {
             g.drawString(note, 24, getHeight() - 24);
         }
         g.dispose();
+    }
+
+    /** the node being brought in, at the pointer */
+    private void ghost(Graphics2D g) {
+        if (ghost != null) {
+            g.setFont(AlcNodeSkin.BOLD);
+            int w = g.getFontMetrics().stringWidth(ghost.name) + 20;
+            g.setColor(ghost.colour);
+            g.fill(new RoundRectangle2D.Float(ghostAt.x + 10, ghostAt.y - 12, w, 24, 10, 10));
+            g.setColor(AlcNodeSkin.ON_TITLE);
+            g.drawString(ghost.name, ghostAt.x + 20, ghostAt.y + 4);
+        }
     }
 
     private void empty(Graphics2D g) {

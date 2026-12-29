@@ -34,7 +34,7 @@ import javax.swing.TransferHandler;
 import javax.swing.event.ChangeEvent;
 import javax.swing.event.ChangeListener;
 
-/** Session > Puppets...: SVG parts to draw on, how they hang together, and what the music does with them */
+/** Session > Puppet Layers...: SVG parts to draw on, how they hang together, and what the music does with them */
 final class AlcPuppetWindow extends AlcPanelDialog {
 
     private static AlcPuppetWindow window;
@@ -48,7 +48,13 @@ final class AlcPuppetWindow extends AlcPanelDialog {
     private final AlcPuppetSide about = new AlcPuppetSide(nodes, side);
     private AlcSubSlider movement;
     private AlcPuppet shown;
+    /** the list of nodes, at the left end of the bar */
+    private final AlcNodeAdd add;
     private boolean filling;
+
+    static boolean isOpen() {
+        return window != null && window.isPresent();
+    }
 
     static void open() {
         if (window == null) {
@@ -60,8 +66,34 @@ final class AlcPuppetWindow extends AlcPanelDialog {
     }
 
     private AlcPuppetWindow() {
-        super(Alchemy.window, "Puppets", "puppets");
+        super(Alchemy.window, "Puppet Layers", "puppets");
         JPanel bar = new JPanel(new AlcWrapLayout(FlowLayout.LEFT, 5, 4));
+        add = new AlcNodeAdd(new AlcNodeBrowser(new AlcNodeBrowser.To() {
+
+            public void over(AlcNodeBrowser.Line l, Component from, java.awt.Point p) {
+                nodes.over(l, SwingUtilities.convertPoint(from, p, nodes));
+            }
+
+            public void drop(AlcNodeBrowser.Line l, Component from, java.awt.Point p) {
+                nodes.drop(l, SwingUtilities.convertPoint(from, p, nodes));
+            }
+
+            public void add(AlcNodeBrowser.Line l) {
+                nodes.add(l);
+            }
+        }, new AlcNodeBrowser.Puppet(new Runnable() {
+
+            public void run() {
+                u.setMode(AlcPuppets.DRAW);
+            }
+        }, new Runnable() {
+
+            public void run() {
+                importSvg();
+            }
+        })), nodes, "Signals, what is done to them, joints and parts: click one to add it, or drag it onto the canvas or a wire. Or double-click an empty spot");
+        AlcWrapLayout.follow(bar);
+        bar.add(add);
         final JButton menu = new JButton("Puppet...");
         menu.setToolTipText("Ready-made puppets, your own, and files");
         menu.addActionListener(new ActionListener() {
@@ -160,14 +192,6 @@ final class AlcPuppetWindow extends AlcPanelDialog {
         });
         midi(surprise, "Surprise wiring");
         bar.add(surprise);
-        final JButton[] add = {null};
-        add[0] = button("Add node...", "Signals, curves, joints. Or double-click an empty spot", new Runnable() {
-
-            public void run() {
-                nodes.addHere(add[0]);
-            }
-        });
-        bar.add(add[0]);
         bar.add(button("Tidy", "Lay the nodes out again", new Runnable() {
 
             public void run() {
@@ -431,7 +455,7 @@ final class AlcPuppetWindow extends AlcPanelDialog {
     }
 
     private static void say(String s) {
-        JOptionPane.showMessageDialog(window == null ? (Component) Alchemy.window : window, s, "Puppets", JOptionPane.WARNING_MESSAGE);
+        JOptionPane.showMessageDialog(window == null ? (Component) Alchemy.window : window, s, "Puppet Layers", JOptionPane.WARNING_MESSAGE);
     }
 
     private static File choose(String title, File in) {

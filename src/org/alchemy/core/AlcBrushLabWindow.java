@@ -83,6 +83,10 @@ public final class AlcBrushLabWindow extends JDialog {
     private String layerPrefix = "";
     static final String NEW_VARIATION = "New variation...", RENAME_VARIATION = "Rename variation...", DELETE_VARIATION = "Delete variation";
 
+    static boolean isOpen() {
+        return window != null && window.isVisible();
+    }
+
     /** Open (or bring forward) the window, on the brush's current recipe */
     public static void open() {
         if (window == null) {
@@ -308,6 +312,7 @@ public final class AlcBrushLabWindow extends JDialog {
         // top: the recipe and what to do with it
         JPanel top = new JPanel(new AlcWrapLayout(FlowLayout.LEFT, 4, 2));   // wraps in a narrow window
         topBar = top;
+        AlcWrapLayout.follow(top);
         top.add(new JLabel("Brush"));
         recipeBox.setToolTipText("The Brush Lab brush you are changing (it is also the one you draw with)");
         recipeBox.addActionListener(new ActionListener() {
@@ -440,14 +445,13 @@ public final class AlcBrushLabWindow extends JDialog {
             }
         });
         top.add(moreButton);
-        JButton save = button("Save", "Keep the changes in the Brushes folder (a changed built-in keeps your version)", new Runnable() {
+        save = button("Save", "Keep the changes in the Brushes folder (a changed built-in keeps your version)", new Runnable() {
 
             public void run() {
                 save();
             }
         });
-        save.setBackground(AlcTheme.accent());
-        save.setForeground(AlcNodeSkin.ON_TITLE);
+        plain = new java.awt.Color[]{save.getBackground(), save.getForeground()};
         save.setFont(save.getFont().deriveFont(java.awt.Font.BOLD));
         top.add(save);
 
@@ -819,7 +823,7 @@ public final class AlcBrushLabWindow extends JDialog {
                 int at = topBar.getComponentZOrder(convert);
                 topBar.add(nodeView.redo, at);
                 topBar.add(nodeView.undo, at);
-                moreMenu.add(nodeView.browse);
+                topBar.add(nodeView.add, 0);
                 kind.add(nodeView, NODES);
             }
             final AlcRecipe r = w;
@@ -838,7 +842,7 @@ public final class AlcBrushLabWindow extends JDialog {
         if (nodeView != null) {   // a slider brush has no undo of its own
             nodeView.undo.setVisible(nodes);
             nodeView.redo.setVisible(nodes);
-            nodeView.browse.setVisible(nodes);
+            nodeView.add.setVisible(nodes);
         }
         pinsRow.setVisible(!nodes);
         hint.setVisible(!nodes);
@@ -1211,6 +1215,9 @@ public final class AlcBrushLabWindow extends JDialog {
 
     private AlcNibEditor nibEditor;
     private JPanel topBar;
+    /** gold while there is something to save */
+    private JButton save;
+    private java.awt.Color[] plain;
 
     /** open the nib editor on a Dots layer (one at a time); returns it */
     AlcNibEditor openNib(final int li) {
@@ -1414,6 +1421,8 @@ public final class AlcBrushLabWindow extends JDialog {
             return;
         }
         setTitle("Brush Lab: " + (w == null ? "" : w.name) + (dirty ? " *" : ""));
+        save.setBackground(dirty ? AlcTheme.accent() : plain[0]);
+        save.setForeground(dirty ? AlcNodeSkin.ON_TITLE : plain[1]);
     }
 
     private void fillRecipes() {
