@@ -86,6 +86,20 @@ public class NodeMoreCheck {
         d.move(d.c.socketAt("s", "spin"));
         d.lift(d.c.socketAt("s", "spin"));
         need(d.e.graph().into("s", "spin") != null, "and can be plugged in there");
+        need(d.e.graph().node("s").open.contains("more"), "where it went in stays open");
+
+        // one it only passed over folds away again, and it is all one Undo
+        d = new NodeCanvasCheck.Desk(ONE);
+        String was = d.text();
+        d.press(d.c.socketAt("k", "o"));
+        d.move(d.c.sectionAt("s", "more"));
+        need(d.e.graph().node("s").open.contains("more"), "passing over it opens it");
+        d.move(d.c.socketAt("s", "turn"));
+        d.lift(d.c.socketAt("s", "turn"));
+        need(d.e.graph().into("s", "turn") != null, "plugged in above it");
+        need(!d.e.graph().node("s").open.contains("more"), "what it only passed over folds away again");
+        d.e.undo();
+        need(d.text().equals(was), "one Undo");
 
         // nothing a built-in brush uses is out of sight
         for (String name : AlcGraphBrushes.BUILT_IN.keySet()) {

@@ -85,6 +85,18 @@ public class PuppetMoreCheck {
         click(v, v.rowAt(w, "more"));
         need(rows("Left upper wing").equals("top turn up more 8"), "then it is in sight: " + rows("Left upper wing"));
 
+        // one it only passed over folds away again
+        w = node("Right upper wing");
+        a = v.socketAt(node("Bass"), null);
+        PuppetAddCheck.mouse(v, java.awt.event.MouseEvent.MOUSE_PRESSED, a, 0);
+        PuppetAddCheck.mouse(v, java.awt.event.MouseEvent.MOUSE_DRAGGED, v.rowAt(w, "more"), 0);
+        need(w.open, "passing over it opens it");
+        to = v.socketAt(w, "turn");
+        PuppetAddCheck.mouse(v, java.awt.event.MouseEvent.MOUSE_DRAGGED, to, 0);
+        PuppetAddCheck.mouse(v, java.awt.event.MouseEvent.MOUSE_RELEASED, to, 0);
+        w = node("Right upper wing");
+        need(u.puppet().source(w, "turn").title().equals("Bass") && !w.open, "what it only passed over folds away again");
+
         // every sample: nothing lies on anything
         for (String s : new String[]{"Moth"}) {
             for (AlcPuppet.Node q : u.puppet().nodes) {

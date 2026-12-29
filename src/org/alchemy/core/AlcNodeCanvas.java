@@ -1518,6 +1518,9 @@ final class AlcNodeCanvas extends JComponent {
         repaint();
     }
 
+    /** node and section, opened by the wire being dragged */
+    private final List<String[]> letIn = new ArrayList<String[]>();
+
     private void pull(String id, String port, boolean fromOut, Point p) {
         pullNode = id;
         pullPort = port;
@@ -1526,8 +1529,19 @@ final class AlcNodeCanvas extends JComponent {
         AlcNodes.Type t = AlcNodes.get(g().node(id).type);
         pullKind = t == null ? AlcNodes.Kind.SIGNAL : fromOut ? t.socket(port, true).kind : t.takes(port);
         drag = WIRE;
+        letIn.clear();
         fitting();
         repaint();
+    }
+
+    /** The sections a wire opened in passing fold away again, but for the one it went into */
+    private void foldBack(String id, AlcNodes.Setting in) {
+        for (String[] l : letIn) {
+            if (!l[0].equals(id) || in == null || !l[1].equals(in.section == null ? AlcNodes.MORE : in.section)) {
+                edit.fold(l[0], l[1], false);
+            }
+        }
+        letIn.clear();
     }
 
     /** which sockets the wire being dragged fits */
@@ -1581,6 +1595,7 @@ final class AlcNodeCanvas extends JComponent {
                 edit.cancel();
                 return;
             }
+            foldBack(h.id(), h.row.setting != null && h.row.setting.section == null && AlcNodes.above(g(), g().node(h.id()), h.row.setting) ? null : h.row.setting);
             boolean ok = fromOut ? edit.connect(node, port, h.id(), h.row.port) : edit.connect(h.id(), h.row.port, node, port);
             edit.end();
             if (!ok) {
@@ -1589,8 +1604,10 @@ final class AlcNodeCanvas extends JComponent {
             said();
             return;
         }
+        boolean space = under(p).box == null;
+        foldBack(null, null);
         edit.end();
-        if (!off && under(p).box == null) {
+        if (!off && space) {
             find(p, node, port, fromOut);
         }
         said();
@@ -1796,6 +1813,7 @@ final class AlcNodeCanvas extends JComponent {
                 Hit over = pullOut ? under(p) : null;
                 if (over != null && over.is("section") && !over.box.n.open.contains(over.row.section)) {
                     edit.fold(over.box.n.id, over.row.section, true);   // to let it in
+                    letIn.add(new String[]{over.box.n.id, over.row.section});
                     fitting();
                 }
                 Hit h = target(p);

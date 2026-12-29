@@ -94,6 +94,8 @@ final class AlcPuppetNodes extends JComponent {
     private double wasX, wasY, atX, atY, shownY;
     /** a wire being drawn: from this node's output, to the pointer */
     private AlcPuppet.Node pulling;
+    /** opened by that wire */
+    private final List<AlcPuppet.Node> letIn = new java.util.ArrayList<AlcPuppet.Node>();
     /** a node on its way in from the Add node list, where, and the wire it would go into */
     private AlcNodeBrowser.Line ghost;
     private Point ghostAt;
@@ -424,6 +426,7 @@ final class AlcPuppetNodes extends JComponent {
             over = hit(e.getX(), e.getY());
             if (over != null && over.what.equals("more") && !over.n.open && over.n != pulling) {
                 more(over.n);   // to let it in
+                letIn.add(over.n);
             }
             from = e.getPoint();
         } else if (held.what.equals("slider")) {
@@ -450,6 +453,12 @@ final class AlcPuppetNodes extends JComponent {
         }
         boolean twice = AlcTap.doubleTap(e);
         Hit now = hit(e.getX(), e.getY());
+        for (AlcPuppet.Node n : letIn) {   // what it only passed over folds away again
+            if (n.open && (now == null || now.n != n || now.key != null && u.puppet().above(n, now.key))) {
+                more(n);
+            }
+        }
+        letIn.clear();
         if (pull != null) {
             if (now != null && now.n != pull && now.what.equals("out")) {
                 now = null;

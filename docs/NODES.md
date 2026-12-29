@@ -24,13 +24,14 @@ Open the **Brush Lab** and press **New...**. Type a name, choose **Nodes** and p
 ### Step 2: look at what you have
 
 A new brush is already a brush. Read it from left to right: the line you draw (**Pen path**) becomes a band (**Ribbon**), gets a colour
-(**Layer**) and ends in the **Brush**. On the left is the node browser. On the right is the test stroke: draw on it to try your own line.
+(**Layer**) and ends in the **Brush**. The gold **Add node** button at the top left has every node. On the right is the test stroke: draw on
+it to try your own line. The panel under it tells you about the node you click, and at the bottom what the setting under the pointer does.
 
 ![Four nodes in a row: Pen path, Ribbon, Layer and Brush](manual/nodes/step-2-start.png)
 
 ### Step 3: let the pen drive the width
 
-1. Type *pressure* in **Search nodes** and drag **Pressure** onto the canvas.
+1. Press **Add node**, type *pressure* and drag **Pressure** out of the list onto the canvas.
 2. Drag from the yellow dot on its right to the yellow dot beside the Ribbon's **Width**. While you drag, the places it fits stay bright.
 3. Double-click the slider of **Width**, type *40* and press Enter.
 
@@ -41,7 +42,7 @@ counts as full pressure, look at the sample stroke instead: it was drawn with a 
 
 ### Step 4: drop a node on a wire
 
-Drag **Taper** from the browser and let go **right on the wire** between Pen path and Ribbon. It slots itself in, and the ends
+Drag **Taper** out of the **Add node** list and let go **right on the wire** between Pen path and Ribbon. It slots itself in, and the ends
 of the line come to a point. Any node that gives out the same kind as it takes in can be dropped on a wire like this.
 
 ![Taper sitting in the wire between Pen path and Ribbon](manual/nodes/step-4-taper.png)
@@ -72,7 +73,10 @@ A Curve after a music signal is the most useful habit in node brushes.
 ### Step 7: give the stars colours
 
 Drag in **Palette** and wire it to the second Layer's **Colour**. Each star takes one of its five colours. Click a swatch on the
-Palette to change it. Untick **More > Node browser** to put the browser away when you want more room.
+Palette to change it.
+
+The canvas is getting full. Press **Tidy** at the top: every node lines up on the grid, from left to right, with room for its wires. If you
+liked it better before, press **Undo**.
 
 ![Palette wired into the second Layer's Colour](manual/nodes/step-7-colour.png)
 
@@ -89,10 +93,10 @@ Right-click the wire between **Curve** and **Stamps** and choose **Pin to proper
 
 ![The menu on a wire: Pin to properties, Disconnect](manual/nodes/step-9-menu.png)
 
-A pink node sits in the wire, and its slider is on the right under **Properties**, and on the toolbar. That one slider now sets how
+A small pink tag sits in the wire. Its slider is in the panel on the right, under **Pinned**, and on the toolbar. That one slider now sets how
 far the stars jump, on the strokes you have drawn already too. MIDI, Modulation and Scenes can move it.
 
-![The pink pin node, and its slider in Properties](manual/nodes/step-9-pin.png)
+![The pink tag of the pin in its wire, and its slider in the panel on the right](manual/nodes/step-9-pin.png)
 
 ### Step 10: look inside, then save
 
@@ -137,7 +141,8 @@ or, with points in between:
 
 Signals and colours come in from the side.
 
-**Settings are sockets too.** A yellow socket beside a setting takes any signal.
+**Settings are sockets too.** A yellow socket beside a setting takes any signal. A setting used less often is folded away under a line such as
+**3 more settings**: click the line, or hold your wire over it, and it opens.
 
 - **The slider is how much at full.** The signal multiplies it: Width 40 with a signal at 0.5 is 20. A Curve or Math can go above 1,
   up to the setting's own limit.
