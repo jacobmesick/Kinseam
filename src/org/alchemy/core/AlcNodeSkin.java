@@ -71,7 +71,10 @@ final class AlcNodeSkin {
 
     /** ...as it is painted: a shade deeper, so the wires stand in front of it, until the node is selected */
     static Color title(AlcNodes.Type t, boolean chosen) {
-        Color c = of(t);
+        return title(of(t), chosen);
+    }
+
+    static Color title(Color c, boolean chosen) {
         return chosen ? c : new Color(mix(c.getRed(), WELL.getRed()), mix(c.getGreen(), WELL.getGreen()), mix(c.getBlue(), WELL.getBlue()));
     }
 

@@ -762,9 +762,19 @@ final class AlcPuppet {
 
     static final int WIDE = 196, HEAD = 28, ROW = 23;
 
+    /** The input on its title line, across from what it gives: the only one it has. Null: it has none, or two (Math) */
+    static String main(Node n) {
+        return n.t.ins.length == 1 ? n.t.ins[0][0] : null;
+    }
+
+    /** the inputs with a row of their own */
+    static int inRows(Node n) {
+        return main(n) == null ? n.t.ins.length : 0;
+    }
+
     /** How high a node stands */
     static int high(Node n) {
-        return HEAD + ROW * (1 + n.t.ins.length + n.t.set.length + (n.isPart() ? 4 : 0) + (n.t.id.equals("math") ? 1 : 0)) + 8;
+        return HEAD + ROW * (1 + inRows(n) + n.t.set.length + (n.isPart() ? 4 : 0) + (n.t.id.equals("math") ? 1 : 0)) + 8;
     }
 
     /** Move a node down until it lies on no other */

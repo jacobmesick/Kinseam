@@ -56,6 +56,9 @@ Agreed order: .57 ships the puppets as they are, .58 has the new look in both, a
 - **Wired settings in words** ("17 x Bass"), small empty sockets, the main in and out on the title line.
 - **Right side** (step 2): the selected node and the box describing the setting under the pointer. The list of layers stays. Nothing or several selected: the whole puppet.
 - **From Puppets to the Brush Lab:** a signal's wire gets brighter with the music in it. Only if it costs no more to draw.
+- Built December 29: `AlcPuppetNodes` draws with `AlcNodeSkin` (parts as Points, joints as Path, signals as Signal), `PuppetLookCheck`.
+- Still to do with step 2: parts side by side look wired to each other, since the road from a joint passes behind the nearer ones. With unused
+  settings folded away the nodes are short enough to stand in one column each step along the road; Tidy lays them out so.
 - Must not change: puppet files, saved places, MIDI on every control, how a puppet moves.
 
 ## Words
