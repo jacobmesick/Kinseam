@@ -3,3 +3,6 @@ dist/
 *.class
 dist/Kinseam-Setup-*.exe
 __pycache__/
+
+# a check keeps its clips where it runs
+/Clips/
