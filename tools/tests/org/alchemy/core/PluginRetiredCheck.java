@@ -21,6 +21,10 @@ public class PluginRetiredCheck {
             "org.alchemy.create.spinShapes-1.0.0.zip", "org.alchemy.create.gradientTrail-1.0.0.zip", "mine.zip"}) {
             need(!AlcPlugins.isRetired(f), f + " is loaded");
         }
+        need(AlcPlugins.isRetiredClass("org.alchemy.create.SpeedShapes") && AlcPlugins.isRetiredClass("org.alchemy.create.Shapes"),
+                "a saved canvas's Speed Shapes and Shapes are known");
+        need(!AlcPlugins.isRetiredClass("org.alchemy.create.Line") && !AlcPlugins.isRetiredClass("org.alchemy.create.SpinShapes")
+                && !AlcPlugins.isRetiredClass("org.alchemy.affect.Mirror") && !AlcPlugins.isRetiredClass("Mine"), "and nothing else is taken for one");
         System.exit(bad == 0 ? 0 : 1);
     }
 }

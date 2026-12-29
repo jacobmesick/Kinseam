@@ -215,6 +215,13 @@ class AlcPlugins implements AlcConstants {
         return file.startsWith("org.alchemy.") && dash > 0 && RETIRED.contains(file.substring("org.alchemy.".length(), dash));
     }
 
+    /** ... and the class of one (org.alchemy.create.SpeedShapes), as a saved canvas names it */
+    static boolean isRetiredClass(String cls) {
+        int dot = cls.lastIndexOf('.');
+        return cls.startsWith("org.alchemy.") && dot > 11 && dot + 1 < cls.length()
+                && RETIRED.contains(cls.substring(12, dot + 1) + Character.toLowerCase(cls.charAt(dot + 1)) + cls.substring(dot + 2));
+    }
+
     void initialiseModules() {
         // Set the global access to root, canvas, and toolBar for each module
         for (int i = 0; i < creates.length; i++) {

@@ -23,7 +23,8 @@ import org.alchemy.core.AlcToolBarSubSection;
  */
 public class Line extends AlcModule implements AlcConstants {
 
-    /** Music and React, as every brush has (off until switched on) */
+    /** Music and React: finished lines move with the music, as with every brush (Music off: they stay still).
+     *  Strokes of the original Alchemy brushes in saved canvases move with this too (AlcCanvasStore) */
     private final AlcMusic music = new AlcMusic(this);
     private AlcToolBarSubSection section;
 
