@@ -68,7 +68,7 @@ public class StrokeRoomCheck {
         grad.setGradientPaint(new java.awt.GradientPaint(0, 0, Color.RED, 9, 9, new Color(0, 0, 255, 100)));
         need(!AlcStrokeRoom.solid(grad), "a gradient to see-through isn't");
 
-        need(Math.abs(AlcStrokeRoom.fits(100, 5, 4, 1, 0, 16.667f) - 203) < 3, "100 strokes in 5 ms, 4 ms of the rest: about 203 fit");
+        need(Math.abs(AlcStrokeRoom.fits(100, 5, 4, 1, 0, 16.667f) - 182) < 3, "100 strokes in 5 ms, 4 ms of the rest: about 182 fit (each costs a little more when there are more)");
         need(AlcStrokeRoom.fits(100, .1f, 4, 10, 0, 16.667f) < 145, "the card can be the slow one");
         need(AlcStrokeRoom.fits(500, 5, 4, 1, 200, 16.667f) == 300, "strokes waiting their turn don't fit");
         need(AlcStrokeRoom.fits(40, 50, 40, 1, 0, 16.667f) == AlcStrokeRoom.LEAST, "never fewer than the least");

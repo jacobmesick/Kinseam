@@ -10,6 +10,7 @@ package org.alchemy.core;
 
 import java.awt.geom.AffineTransform;
 import java.awt.geom.GeneralPath;
+import java.awt.geom.Point2D;
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.StringReader;
@@ -64,6 +65,44 @@ final class AlcLivingDrawing {
         AffineTransform place = new AffineTransform();
         /** Mirror's copies, on the canvas it stands on (null: none) */
         AffineTransform[] mirror;
+        /** the puppet's part it is drawn on (AlcPuppet.Node.uid), or null; its points are where they are with the part at rest */
+        String part;
+        /** from where it was drawn to its place on its part, when that is the reverse of it on another part (null: the same) */
+        transient AffineTransform turn;
+        /** Symmetry: the part on the other side, which has the reverse of it, and from its place on this part to the one there */
+        transient String twin;
+        transient AffineTransform twinBy;
+        transient AffineTransform twinCarry, twinOn;
+        transient float twinShow = 1, twinInk;
+        /** where its part puts it now, how much it shows, and what that was worked out from (AlcPuppets) */
+        transient AffineTransform carry, on;
+        transient float show = 1, ink;
+        transient long carryFrame = -1;
+        private transient Point2D.Float middle;
+        private transient int middleOf = -1;
+
+        /** the middle of the stroke as drawn, or null if that isn't known */
+        Point2D.Float middle() {
+            if (middleOf != n && n > 0) {
+                float x0 = Float.MAX_VALUE, y0 = x0, x1 = -x0, y1 = -x0;
+                for (int i = 0; i < n; i++) {
+                    x0 = Math.min(x0, at(i, 0));
+                    x1 = Math.max(x1, at(i, 0));
+                    y0 = Math.min(y0, at(i, 1));
+                    y1 = Math.max(y1, at(i, 1));
+                }
+                middle = new Point2D.Float((x0 + x1) / 2, (y0 + y1) / 2);
+                place.transform(middle, middle);
+                middleOf = n;
+            }
+            return middle;
+        }
+
+        /** a stroke whose drawing isn't known: this shape's middle */
+        void middle(java.awt.geom.Rectangle2D b) {
+            middle = new Point2D.Float((float) b.getCenterX(), (float) b.getCenterY());
+        }
+
         /** its shapes as saved, for a Kinseam without this brush */
         final List<Still> stills = new ArrayList<Still>();
 
@@ -117,12 +156,16 @@ final class AlcLivingDrawing {
         int g1, g2;
         boolean cyclic;
         AffineTransform[] mirror;
+        /** the puppet's part it is on, or null */
+        String part;
     }
 
     /** shape files and grain pictures the brushes use, by name: another computer may not have them */
     final Map<String, List<GeneralPath>> stamps = new LinkedHashMap<String, List<GeneralPath>>();
     final Map<String, float[]> grains = new LinkedHashMap<String, float[]>();
     int w, h, background = 0xffffffff;
+    /** the puppet its strokes are drawn on, as AlcPuppet writes it, or null */
+    String puppet;
     final List<Item> items = new ArrayList<Item>();
 
     List<Stroke> strokes() {
@@ -145,6 +188,9 @@ final class AlcLivingDrawing {
         StringBuilder b = new StringBuilder();
         line(b, "version", String.valueOf(VERSION));
         line(b, "canvas", w + " " + h + " " + Integer.toHexString(background));
+        if (puppet != null) {
+            line(b, "puppet", AlcClip.esc(puppet));
+        }
         for (Map.Entry<String, List<GeneralPath>> e : stamps.entrySet()) {
             for (GeneralPath p : e.getValue()) {
                 line(b, "stamp", AlcClip.esc(e.getKey()) + "|" + AlcClip.pathText(p));
@@ -168,6 +214,9 @@ final class AlcLivingDrawing {
             line(b, "ink", Integer.toHexString(s.color) + " " + Integer.toHexString(s.color2) + " " + s.alpha + " " + s.style + " " + s.blend
                     + " " + s.lineWidth);
             line(b, "on", s.w + " " + s.h + " " + (s.start - first));
+            if (s.part != null) {
+                line(b, "part", s.part);
+            }
             if (s.gone >= 0) {
                 line(b, "gone", String.valueOf(Math.max(0, s.gone - first)));
             }
@@ -226,6 +275,9 @@ final class AlcLivingDrawing {
                     + " " + s.cyclic);
         }
         mirrors(b, "stillmirror", s.mirror);
+        if (s.part != null) {
+            line(b, "part", s.part);
+        }
     }
 
     private static void line(StringBuilder b, String key, String value) {
@@ -249,7 +301,7 @@ final class AlcLivingDrawing {
         return b.toString();
     }
 
-    private static String matrix(AffineTransform a) {
+    static String matrix(AffineTransform a) {
         double[] m = new double[6];
         a.getMatrix(m);
         StringBuilder b = new StringBuilder();
@@ -259,7 +311,7 @@ final class AlcLivingDrawing {
         return b.toString();
     }
 
-    private static AffineTransform matrix(String s) {
+    static AffineTransform matrix(String s) {
         String[] p = s.trim().split(" ");
         double[] m = new double[6];
         for (int i = 0; i < 6; i++) {
@@ -314,6 +366,10 @@ final class AlcLivingDrawing {
                     d.w = size(p[0]);
                     d.h = size(p[1]);
                     d.background = hex(p[2]);
+                } else if (k.equals("puppet")) {
+                    d.puppet = AlcClip.unesc(v);
+                } else if (k.equals("part") && still != null) {
+                    still.part = v;
                 } else if (k.equals("stamp") || k.equals("grain")) {
                     int bar = v.lastIndexOf('|');
                     String name = AlcClip.unesc(v.substring(0, bar));
@@ -381,6 +437,8 @@ final class AlcLivingDrawing {
                     s.start = Math.max(0, Long.parseLong(p[2]));
                 } else if (k.equals("gone")) {
                     s.gone = Math.max(0, Long.parseLong(v.trim()));
+                } else if (k.equals("part")) {
+                    s.part = v;
                 } else if (k.equals("place")) {
                     s.place = matrix(v);
                 } else if (k.equals("mirror")) {

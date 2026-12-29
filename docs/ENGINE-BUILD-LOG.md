@@ -162,8 +162,108 @@ Jacob, 2026-12-28 03:07Z: "Can we hand .55 to the other claude code ?" So the so
    `docs/Kinseam-Manual.pdf` is still .54's while `docs/MANUAL.md` has the new section.
    Release text: `docs/RELEASE-NOTES-2026.12.21.55.md`.
 2. Run the whole test suite on Linux. On Jacob's PC many live tests could not run (steps 17 to 19).
-3. Move shaded strokes onto the engine (Travel, Metal, Glass, Oil). They are the slowest left: Pulse Lines
-   holds about 85 at 60 FPS. After that, the rest of the list in step 5 of "new engine started".
+3. Shaded strokes: done by the first chat, see "Shaded strokes on the engine" below. Still to move: the rest of
+   the list in step 5 of "new engine started".
 4. Songs and Clips still don't store the brush recipe, seed or tilt. The living SVG code could give them all three.
 
 **Not tested by Claude:** tablet, real Resolume, real music, Mac.
+
+## Shaded strokes on the engine
+
+Jacob asked for this on December 28 (03:08Z: "once that is done then move on to two"). Branch
+`claude/engine-shading`, on top of `claude/new-engine-55`. Not in .55.
+
+1. **Where the time went.** Pulse Lines at 100 strokes took 10.9 ms a frame on "shapes" on the main thread: outlines
+   and the pulse's strips were built on the processor. The card's own shading work was small.
+2. **What changed.** Shaded strokes are kept as ink like the rest (`BrushLab.inks` no longer leaves them out). The card
+   draws them again from the same points for the mask, the glass's own colour and the Travel pulse. How far along the
+   stroke each point is travels with the points. Nothing else about the shading changed. Files: `AlcGpu.planShade` and
+   `shade`, `AlcGpuInk` (`again`, `uPass`), `AlcInk` (`put` with `measure`).
+3. **Fixed on the way:** the old-strokes rule could hide a shaded stroke under solid ones, although its light shows on
+   top of them. Shaded strokes are now always drawn (`AlcStrokeRoom.cover`).
+4. **Pictures** (`inkpics.sh`, now 40 kinds, light and pulse held still): lines in Metal, Glass and Oil match the outlines
+   exactly. The pulse differs on up to about 5% of painted pixels, for the better: from outlines it spills past sharp
+   corners and into the gaps of star stamps, from ink it stays inside the stroke. The test allows 6% there.
+5. **Timings** (`tools/fps-shade.sh`), Spout really sending as KinseamTest, 1920x1080, 2x smoothing:
+
+   | Brush | Engine off | Engine on |
+   |---|---|---|
+   | Pulse Lines | 60: 60 FPS, 80% busy; 100: 47 FPS; 300: 18 FPS | 300: 60 FPS, 41%; 1,000: 60 FPS, 72%; 1,400: 58 FPS, 100% |
+   | Chrome Ribbon (Metal) | 600: 60 FPS, 60% busy | 800: 48%; 1,600: 60 FPS, 63% |
+   | Glass Ink | 600: 60 FPS, 77% busy | 800: 50%; 1,600: 60 FPS, 56% |
+   | Oil Ribbon | 600: 60 FPS, 68% busy | 800: 57%; 1,600: 60 FPS, 70% |
+
+   Metal, Glass and Oil held 60 FPS everywhere measured, so their limits were not found.
+6. **Mistake to avoid:** SvgEditCheck and EdgeWatchCheck move the real mouse, and those two, HideAllCheck, NodeViewCheck
+   and PanelDockCheck can open real windows. They were run on Jacob's PC while Jacob was using it. `check.sh` now
+   skips them unless `SCREEN=yes`. Ask Jacob first.
+7. **Rechecked.** All Java checks: 171 pass with the engine off, 168 with it on. NodeConvert, PenLift, Replay, Recipe,
+   UpdaterScript and OnAir fail as they do on the untouched .54. DriftCores, UpdateMenu, UpdateMinors and SvgEdit failed
+   in the big run and passed when repeated (the update ones trip over leftovers of UpdateFeedCheck in the repo folder).
+   `room.py` and `features.py` pass. Live tests, engine off against on: the same result, apart from brushlab and shapetex,
+   which fail by chance with the engine off as well (repeated three times). `living` step "drawn again: stroke by stroke"
+   waits only 6 s and sometimes fails, on .55 too.
+8. **The estimate** ("about how many fit") was too hopeful with few strokes drawn. Timed on Pulse Lines, Neon Lines, Spark Burst
+   and Chrome Ribbon, each stroke costs a little more the more there are, so `AlcStrokeRoom.fits` now counts that
+   (`GROWS`) and keeps 18% of a frame free instead of 15%. Pulse Lines: 60 FPS ended anywhere from 1,200 to 1,900 strokes
+   from run to run; the window now says 1,280 at 300 strokes and about 1,600 at 1,700.
+9. **Not tested:** tablet, real Resolume, real music, Mac.
+
+## Put together as 2026.12.21.56
+
+Jacob said yes on December 28 (04:15Z) to .56 going in the update folder once built and checked. Nothing was pushed, merged or released.
+
+1. Built with `KINSEAM_VERSION=2026.12.21.56 bash kinseam-dev/build.sh all`. The update zip is .55's with `Kinseam.jar` and the
+   brushLab module replaced. It is in `C:\Users\jacob\Kinseam-release` with its `.sha256`; the text is `docs/RELEASE-NOTES-2026.12.21.56.md`.
+2. Tested from the unzipped package in a clean folder (`kinseam-dev/release-56/all.sh`): engine off at first start, the old-strokes and
+   features tests, StrokeRoomCheck, LivingSvgCheck, UpdateFeedCheck and UpdateMenuCheck pass. The full checks and live tests were
+   run on the same code just before the estimate changed. The install step itself was not run.
+3. The two files and `notes.txt` were put in the update folder of the installed Kinseam (.55) on December 27, local time.
+
+## Puppets
+
+Jacob asked for this on December 28, after a live show: SVG parts that brushes are drawn on, strokes that stay with their part, parts and
+their parent-child links moved by the music, all of it as nodes like the Brush Lab. A web prototype came first; Jacob then said to build it.
+Branch `claude/puppets`, on top of .56. Not merged, released or installed.
+
+1. **The puppet:** `AlcPuppet` (parts, joints, signals, wires, as text), `AlcPuppetRig` (where each part is, once a frame),
+   `AlcPuppetMaker` (from an SVG, from the pen, the ready-made ones, Surprise wiring).
+2. **Strokes on parts.** `AlcLivingDrawing.Stroke.part` says which part a stroke is on. Its points are kept at rest: `AlcPuppets.toPart`
+   takes the pen back through the part's place, and the stroke is drawn with Motion's carry (`AlcShape.carryOn`). So brushes and
+   their reactions don't know about the puppet, and the new engine moves a stroke with one matrix. Motion leaves these strokes alone.
+3. **Views.** The outlines and the one-layer view (`AlcPuppetView`) are only drawn on the artist's screen. Spout gets the strokes, and the parts switched on.
+4. **MIDI and Modulate.** Every setting has a hidden slider under `Puppet/<node>: <setting>`; the window's own controls stand in for them.
+   Renaming a node moves its mappings. `AlcMidiPickup`: a knob takes over only at the value (puppet sliders only).
+5. **Files.** `AlcPuppetFiles` (puppet SVGs), a `puppet=` line and `part=` lines in the living SVG, version 7 of `.kcanvas`, written only
+   when there is a puppet: other canvases still open in an older Kinseam.
+6. **Songs, Clips and the MCP pen** draw on whichever part is under the pen when they play, not on the one-layer view.
+7. **Tests:** `PuppetCheck` and `tools/tests/puppet.sh` (processor, then graphics card with the new engine). All 47 brushes were
+   tried with strokes on two moving parts.
+8. **The rest of the suite** was run on Linux from a clean run folder (`ndi` and `installer_close` were not). `selftest` (needs NDI_LIB), `puck` and
+   `penlift` fail the same way on untouched .56 there; everything else passes. A run folder whose kept canvas has a puppet
+   makes other tests fail (areafill, shapetex, outline): start from a clean one.
+9. **Second round (December 29), asked for by Jacob after trying it:** clear one layer, choose the order, mirror from the pivot,
+   paint the reverse on the other side.
+   - *Order.* The parts' order in `AlcPuppet` is the order they lie in; `ground` says how many lie under the background's strokes.
+     Before, strokes lay in the order they were painted, over every picture. `AlcPuppets.arranged` sorts the canvas's lists for
+     drawing only: the undo history and the files keep the order of painting. A stroke in progress is lifted into the
+     picture when something lies over it (`AlcCanvas.liveUnder`).
+   - *Flip.* `AlcPuppetRig` mirrors the matrix across the pivot; what hangs on the part goes along.
+   - *Symmetry.* One stroke, drawn twice: `AlcShape.reverse` follows the original's look every frame, and `Stroke.twin` says which
+     part the reverse is on. So brushes run once. When one side is cleared the other stays. Files store a pair as two strokes.
+   - *Suite on Linux:* passes, but for the three above and `drawrate`, which fails the same way alone in a clean folder without these changes.
+   - *Tests:* `PuppetCheck`, `puppet.sh`, and all 47 brushes painted with symmetry on the processor and on the new engine.
+10. **Third round (December 29): wings that beat faster as the music gets more intense.** `AlcIntensity` (hits a second and loudness,
+    smoothed over a second) is a signal for puppets only. A joint has Flutter and Flutter speed; `AlcPuppetRig.flutter` moves the
+    joint on in its beat by speed times time, so a new speed goes on from where the wing is, and it is added after the swing, which
+    is too loose to follow it. `FlutterCheck` plays a made-up track (full, breakdown, build, drop) through the audio engine: about 340 beats
+    a minute in the full part, 100 in the breakdown, 250 in the build. The puppet's first line has a second number, so
+    puppets laid out before joints had more rows are moved apart when opened.
+11. **Not tested:** tablet, real Resolume, real music, a real MIDI controller. Jacob ran the first two rounds on Windows (RTX 5090, 60 FPS with the first).
+
+## Put together as 2026.12.21.57
+
+On December 29 Jacob asked for the flutter and said the puppets are otherwise right, then said this goes on to the other Claude chat.
+The update zip is .56's with `Kinseam.jar` replaced: the classes from this branch, the libraries as shipped in .56. It is in
+`C:\Users\jacob\Kinseam-release` with its `.sha256`; the text is `docs/RELEASE-NOTES-2026.12.21.57.md`. Not merged, released or installed.
+Left to do: `docs/Kinseam-Manual.pdf` with the Puppets chapter, screenshots of the Puppets window, the installer.

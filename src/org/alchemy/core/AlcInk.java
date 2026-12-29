@@ -36,6 +36,7 @@ public final class AlcInk {
         /** where they went in the frame being planned (Swing thread) */
         long frame;
         int at;
+        private boolean measured;
 
         /** The arrays are kept, not copied */
         public Line(float[] x, float[] y, float[] half, int n) {
@@ -43,6 +44,27 @@ public final class AlcInk {
             this.y = y;
             this.half = half;
             this.n = n;
+        }
+
+        boolean isIn(long now, boolean measure) {
+            return frame == now && (measured || !measure);
+        }
+
+        /** Its points: x, y, half width, and (measure) how far along the line, 0..1, for the Travel pulse */
+        void put(FloatBuffer b, long now, boolean measure) {
+            frame = now;
+            at = b.position() / 4;
+            measured = measure;
+            double len = 0, so = 0;
+            for (int i = 1; measure && i < n; i++) {
+                len += Math.hypot(x[i] - x[i - 1], y[i] - y[i - 1]);
+            }
+            for (int i = 0; i < n; i++) {
+                if (len > 0 && i > 0) {
+                    so += Math.hypot(x[i] - x[i - 1], y[i] - y[i - 1]);
+                }
+                b.put(x[i]).put(y[i]).put(Math.max(0, half[i])).put(len > 0 ? (float) (so / len) : 0);
+            }
         }
     }
 
@@ -401,19 +423,15 @@ public final class AlcInk {
     }
 
     /** floats its points or marks and its triangles take, unless they are in this frame already */
-    int room(long frame) {
-        return line != null ? (line.frame == frame ? 0 : line.n * 4) : count * MARK + (mesh.frame == frame ? 0 : mesh.corners * 4);
+    int room(long frame, boolean measure) {
+        return line != null ? (line.isIn(frame, measure) ? 0 : line.n * 4) : count * MARK + (mesh.frame == frame ? 0 : mesh.corners * 4);
     }
 
     /** Put its points or marks in the frame's data (once a frame); where they start, in fours */
-    int put(FloatBuffer b, long frame) {
+    int put(FloatBuffer b, long frame, boolean measure) {
         if (line != null) {
-            if (line.frame != frame) {
-                line.frame = frame;
-                line.at = b.position() / 4;
-                for (int i = 0; i < line.n; i++) {
-                    b.put(line.x[i]).put(line.y[i]).put(Math.max(0, line.half[i])).put(0);
-                }
+            if (!line.isIn(frame, measure)) {
+                line.put(b, frame, measure);
             }
             return line.at;
         }

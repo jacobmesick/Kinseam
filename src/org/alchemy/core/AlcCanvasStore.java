@@ -43,7 +43,8 @@ import java.util.zip.GZIPOutputStream;
 public final class AlcCanvasStore {
 
     private static final int MAGIC = 0x4B43564E; // "KCVN"
-    private static final int VERSION = 6;
+    /** 7: it has a puppet (a canvas without one is still written as 6, for an older Kinseam) */
+    private static final int VERSION = 7;
     private static final Preferences PREFS = Preferences.userRoot().node("org/alchemy/canvasstore");
     private static final File DIR = new File(System.getProperty("user.dir", "."));
     public static final File LAST = new File(DIR, "canvas-last.kcanvas");
@@ -144,6 +145,7 @@ public final class AlcCanvasStore {
         if (isKeepBetweenRestarts()) {
             keepNow(LAST, true);
         }
+        AlcPuppetFiles.keepNow();
         GUARD.cleanExit();   // closed properly: nothing to offer next time
     }
 
@@ -194,7 +196,7 @@ public final class AlcCanvasStore {
     /** Cheap fingerprint of the canvas: which shapes and how often each changed */
     private static long signature() {
         List<AlcShape> shapes = Alchemy.canvas.shapes;
-        long h = shapes.size();
+        long h = shapes.size() + 1000003L * AlcPuppets.get().edits;
         for (int i = 0; i < shapes.size(); i++) {
             AlcShape s = shapes.get(i);
             h = h * 31 + System.identityHashCode(s);
@@ -253,12 +255,15 @@ public final class AlcCanvasStore {
         String[] brush;
         byte[] blend;
         byte[] brushes;
+        /** the puppet, and the part each stroke is on (null: none of it) */
+        String puppet;
+        String[] part;
 
         byte[] bytes() throws IOException {
             ByteArrayOutputStream bytes = new ByteArrayOutputStream(1 << 20);
             DataOutputStream out = new DataOutputStream(bytes);
             out.writeInt(MAGIC);
-            out.writeInt(VERSION);
+            out.writeInt(puppet == null ? 6 : VERSION);
             out.writeInt(bg);
             int n = path.length;
             out.writeInt(n);
@@ -320,6 +325,14 @@ public final class AlcCanvasStore {
             }
             // version 6: Motion's carry (the brush's own outline is saved; the carry moves it)
             writeCarryArray(out, carry);
+            if (puppet != null) {
+                byte[] t = puppet.getBytes("UTF-8");
+                out.writeInt(t.length);
+                out.write(t);
+                for (int i = 0; i < n; i++) {
+                    out.writeUTF(part[i] == null ? "" : part[i]);
+                }
+            }
             out.close();
             return bytes.toByteArray();
         }
@@ -402,6 +415,9 @@ public final class AlcCanvasStore {
         sn.carry = new java.awt.geom.AffineTransform[n];
         sn.brush = new String[n];
         sn.blend = new byte[n];
+        AlcPuppet puppet = AlcPuppets.get().active() ? AlcPuppets.get().snap() : null;
+        sn.puppet = puppet == null ? null : puppet.write();
+        sn.part = new String[n];
         for (int i = 0; i < n; i++) {
             AlcShape s = shapes.get(i);
             Integer st = strokeOf.get(s);
@@ -416,6 +432,7 @@ public final class AlcCanvasStore {
             sn.path[i] = savedPath(s);
             sn.carry[i] = s.getCarry();
             sn.brush[i] = s.brush;
+            sn.part[i] = s.drawn == null || puppet == null || puppet.part(s.drawn.part) == null ? null : AlcPuppets.onPart(s.drawn);
             sn.blend[i] = (byte) s.blend;
             java.awt.geom.AffineTransform[] m = s.mirror;
             if (m != null) {
@@ -768,6 +785,20 @@ public final class AlcCanvasStore {
             }
             if (version >= 6) {
                 readCarries(in, byIndex);
+            }
+            if (version >= 7) {
+                byte[] t = new byte[in.readInt()];
+                in.readFully(t);
+                for (int i = 0; i < n; i++) {
+                    String part = in.readUTF();
+                    if (part.length() > 0 && byIndex[i] != null) {
+                        byIndex[i].drawn = AlcPuppets.standing(part, byIndex[i].getPath());
+                    }
+                }
+                AlcPuppet q = AlcPuppet.read(new String(t, "UTF-8"));
+                if (q.hasParts()) {
+                    AlcPuppets.get().bringIn(q, f.getName());
+                }
             }
             AlcLayerLimit.get().restored(strokes);
             c.redraw(true);

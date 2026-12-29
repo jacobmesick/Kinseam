@@ -41,6 +41,12 @@ public class PenLiftLive {
         for (int i = 0; i < 80 && (Alchemy.canvas == null || Alchemy.window == null || !Alchemy.window.isShowing()); i++) {
             Thread.sleep(250);
         }
+        // room for the strokes further down, whatever size the window was left at
+        drawingThread(() -> {
+            Alchemy.window.setLocation(0, 0);
+            Alchemy.window.setSize(1560, 980);
+            Alchemy.window.validate();
+        });
         Thread.sleep(5000);
         final AlcCanvas c = Alchemy.canvas;
         final boolean was = AlcSpout.get().isTransparent();   // the setting is kept between runs: put back at the end

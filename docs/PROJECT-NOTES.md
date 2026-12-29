@@ -1360,3 +1360,8 @@ Pulse is unchanged. Tests: `RippleCheck`, `tools/tests/ripple.sh`.
 - Changing a shape's path drops its ink, so a brush or affect that knows nothing of ink stays correct.
 - `AlcStrokeRoom` works out how many strokes fit, leaves out covered ones and fades out the oldest.
 - What is on the engine, what isn't, timings and tests: `docs/ENGINE-BUILD-LOG.md`.
+- Shading works from ink too: `AlcGpu.planShade` adds each shaded ink's draws again after the picture's (`AlcGpuInk.again`),
+  one run for the mask, one for the Travel pulse, and the glass's own colour in stroke order. The same shader does all of it
+  (`uPass`: PICTURE, MASK, TRAVEL). How far along a line each point is goes in its fourth number. Shaded ink in the cached
+  base is put in the frame first, for its shading only. The pulse stays inside the stroke; from outlines it still spills a
+  little past sharp corners and into the gaps of stamps. `AlcStrokeRoom.cover` never hides a shaded stroke.

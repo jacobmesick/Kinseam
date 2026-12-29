@@ -509,7 +509,7 @@ public final class AlcSongs {
         }
         AlcCanvas c = Alchemy.canvas;
         float w = Math.max(1, c.getWidth()), h = Math.max(1, c.getHeight());
-        java.awt.geom.Point2D.Float p = c.getPenLocation();
+        java.awt.geom.Point2D.Float p = c.penOnShow();
         float x = p != null ? p.x : e.getX(), y = p != null ? p.y : e.getY();
         float nx = x / w, ny = y / h;
         Song o = overdubSong;

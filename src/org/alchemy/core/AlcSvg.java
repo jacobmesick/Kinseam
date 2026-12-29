@@ -257,6 +257,8 @@ public final class AlcSvg {
         final Color colour;
         /** 1..255 */
         final int alpha;
+        /** which of the file's own pieces it is part of: a place in Doc.names */
+        int piece;
 
         Item(GeneralPath path, Color colour, int alpha) {
             this.path = path;
@@ -271,7 +273,9 @@ public final class AlcSvg {
         final List<Item> items = new ArrayList<Item>();
         /** what was left out: text, pictures, linked shapes, clipping, gradients */
         final Set<String> left = new LinkedHashSet<String>();
-        private int points;
+        /** the file's pieces: what lies side by side at its top, by the names the drawing app gave them ("": none) */
+        final List<String> names = new ArrayList<String>();
+        private int points, piece;
 
         private void add(GeneralPath p, Color colour, float alpha) throws Refused {
             int a = Math.round(Math.min(1, alpha) * 255), n = 0;
@@ -294,7 +298,9 @@ public final class AlcSvg {
             if (items.size() >= MAX_SHAPES) {
                 throw new Refused("This drawing has more than 600 shapes.");
             }
-            items.add(new Item(p, colour, a));
+            Item it = new Item(p, colour, a);
+            it.piece = piece;
+            items.add(it);
         }
     }
 
@@ -305,8 +311,10 @@ public final class AlcSvg {
         final AffineTransform t;
         final Map<String, String> group;
         final float opacity;
+        final int piece;
 
-        Todo(Element e, AffineTransform t, Map<String, String> group, float opacity) {
+        Todo(Element e, AffineTransform t, Map<String, String> group, float opacity, int piece) {
+            this.piece = piece;
             this.e = e;
             this.t = t;
             this.group = group;
@@ -348,10 +356,24 @@ public final class AlcSvg {
         float[] box = numbers(root.getAttribute("viewBox"));
         float across = box.length == 4 ? box[2] : number(root.getAttribute("width"), 100), down = box.length == 4 ? box[3] : number(root.getAttribute("height"), 100);
         Doc d = new Doc();
+        Element top = root;
+        for (List<Element> k = drawn(top); k.size() == 1 && local(k.get(0).getTagName()).equals("g") && !drawn(k.get(0)).isEmpty(); k = drawn(top)) {
+            top = k.get(0);   // groups round everything
+        }
+        List<Element> pieces = drawn(top);
+        for (Element e : pieces) {
+            String n = e.getAttribute("inkscape:label");
+            n = n.length() > 0 ? n : e.getAttribute("data-name").length() > 0 ? e.getAttribute("data-name") : e.getAttribute("id");
+            d.names.add(n.replaceAll("[_\\-]+", " ").trim());
+        }
+        if (d.names.isEmpty()) {
+            d.names.add("");
+        }
         Deque<Todo> todo = new ArrayDeque<Todo>();
-        todo.push(new Todo(root, new AffineTransform(), new HashMap<String, String>(), 1));
+        todo.push(new Todo(root, new AffineTransform(), new HashMap<String, String>(), 1, 0));
         while (!todo.isEmpty()) {
             Todo q = todo.pop();
+            d.piece = q.piece;
             String tag = local(q.e.getTagName());
             if (HIDDEN.contains(tag)) {
                 continue;
@@ -381,7 +403,7 @@ public final class AlcSvg {
             }
             for (Node n = q.e.getLastChild(); n != null; n = n.getPreviousSibling()) {
                 if (n instanceof Element) {
-                    todo.push(new Todo((Element) n, t, look, opacity));
+                    todo.push(new Todo((Element) n, t, look, opacity, q.e == top ? Math.max(0, pieces.indexOf(n)) : q.piece));
                 }
             }
         }
@@ -393,6 +415,18 @@ public final class AlcSvg {
             throw new Refused(b.toString());
         }
         return d;
+    }
+
+    /** The elements in this one that can be drawn */
+    private static List<Element> drawn(Element e) {
+        List<Element> l = new ArrayList<Element>();
+        for (Node n = e.getFirstChild(); n != null; n = n.getNextSibling()) {
+            if (n instanceof Element && !HIDDEN.contains(local(((Element) n).getTagName())) && !local(((Element) n).getTagName()).equals("namedview")
+                    && !"none".equals(((Element) n).getAttribute("display"))) {
+                l.add((Element) n);
+            }
+        }
+        return l;
     }
 
     /** "text, pictures and clipping" */

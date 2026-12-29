@@ -206,9 +206,106 @@ public class AlcShape implements AlcConstants, Cloneable, Serializable {
         }
         if (t != carry) {
             carry = t;
+            widen = 0;
             changes++;
             motionChanges++;
         }
+    }
+
+    /** Kinseam puppets: how much the carry widens the lines (Motion's doesn't) */
+    private transient volatile float widen;
+
+    /** Kinseam puppets: this stroke's part is there now, and shows so much of it. True if that is new. Keep t: don't change it later */
+    boolean carryOn(AffineTransform t, float show) {
+        if (t != null && t.isIdentity()) {
+            t = null;
+        }
+        if (t == carry && show == fade) {
+            return false;
+        }
+        if (t != carry) {
+            carry = t;
+            widen = t == null ? 0 : (float) Math.sqrt(Math.abs(t.getDeterminant()));
+        }
+        fade = show;
+        changes++;
+        motionChanges++;
+        return true;
+    }
+
+    /** Kinseam puppets, Symmetry: the reverse of this stroke on the part on the other side. It is on no list of the canvas:
+     *  it is there when the canvas is drawn, made of what this shape is made of (AlcPuppets.reverse) */
+    transient AlcShape reverse;
+    /** ... and on such a one, the shape it is the reverse of */
+    transient AlcShape reverseOf;
+    private transient int reverseSeen = Integer.MIN_VALUE;
+
+    AlcShape reverse() {
+        AlcShape r = reverse;
+        if (r == null) {
+            AlcLivingDrawing.Stroke was = newDrawn;
+            newDrawn = null;
+            r = new AlcShape();
+            newDrawn = was;
+            r.reverseOf = this;
+            r.mirrorChecked = true;
+            r.born = born;
+            reverse = r;
+        }
+        int now = ownChanges();
+        if (r.reverseSeen != now || r.path != path || r.ink != ink || r.dots != dots || r.mirror != mirror) {
+            r.reverseSeen = now;
+            r.path = path;
+            r.ink = ink;
+            r.dots = dots;
+            r.mirror = mirror;
+            r.color = color;
+            r.alpha = alpha;
+            r.blend = blend;
+            r.shading = shading;
+            r.shadeDepth = shadeDepth;
+            r.travel = travel;
+            r.style = style;
+            r.gradientPaint = gradientPaint;
+            r.texturePaint = texturePaint;
+            r.grain = grain;
+            r.grainStrength = grainStrength;
+            r.grainSize = grainSize;
+            r.grainX = grainX;
+            r.grainY = grainY;
+            r.grainMade = null;
+            r.faded = null;
+            r.lineWidth = lineWidth;
+            r.pathClosed = pathClosed;
+            r.penShape = penShape;
+            r.changes++;
+        }
+        r.brush = brush;
+        r.costName = costName;
+        r.setLeave(leave);
+        return r;
+    }
+
+    /** Kinseam puppets: look at it from somewhere else for a moment, without anyone noticing; what() puts it back */
+    Object[] lookFrom(AffineTransform t) {
+        Object[] was = {carry, Float.valueOf(widen), Float.valueOf(fade), carried};
+        carry = t.isIdentity() ? null : t;
+        widen = (float) Math.sqrt(Math.abs(t.getDeterminant()));
+        fade = 1;
+        return was;
+    }
+
+    void lookBack(Object[] was) {
+        carry = (AffineTransform) was[0];
+        widen = ((Float) was[1]).floatValue();
+        fade = ((Float) was[2]).floatValue();
+        carried = (Carried) was[3];
+    }
+
+    /** Kinseam puppets: the line width as it is drawn */
+    float drawWidth() {
+        float w = widen;
+        return w == 0 ? lineWidth : lineWidth * w;
     }
 
     /** Kinseam Motion: the outline as drawn - the path, moved by the carry if there is one */
@@ -334,7 +431,7 @@ public class AlcShape implements AlcConstants, Cloneable, Serializable {
     /** Kinseam: the area this stroke paints, line width and any mirrored copies included */
     Rectangle2D drawBounds() {
         Rectangle2D b = drawPath().getBounds2D();
-        double pad = (style == STYLE_STROKE ? lineWidth : 0) + 2;
+        double pad = (style == STYLE_STROKE ? drawWidth() : 0) + 2;
         b = new Rectangle2D.Double(b.getX() - pad, b.getY() - pad, b.getWidth() + 2 * pad, b.getHeight() + 2 * pad);
         AffineTransform[] m = mirror;
         if (m != null) {
@@ -355,6 +452,12 @@ public class AlcShape implements AlcConstants, Cloneable, Serializable {
     int blend = newBlend;
     /** Kinseam living SVG: how the stroke this shape belongs to was drawn (null: not known) */
     transient AlcLivingDrawing.Stroke drawn = newDrawn;
+    {
+        // Kinseam puppets: a stroke on a part stands where the part is from its first moment
+        if (drawn != null && drawn.part != null && AlcPreviewSandbox.current == null) {
+            carryOn(drawn.carry, drawn.show);
+        }
+    }
     /** Kinseam: it came with an opened living drawing, whose own brushes move it: no other brush takes it for one of its strokes */
     transient boolean opened;
     /** the stroke being drawn (or grown) now: shapes made meanwhile are its. Swing thread */
@@ -1357,6 +1460,9 @@ public class AlcShape implements AlcConstants, Cloneable, Serializable {
     /** Clone other attributes of this shape */
     private void cloneAttributes(AlcShape tempShape) {
         tempShape.drawn = this.drawn;
+        if (drawn != null && drawn.part != null) {
+            tempShape.carryOn(carry, fade);
+        }
         tempShape.opened = opened;
         tempShape.setAlpha(this.alpha);
         tempShape.setBlend(this.blend);
