@@ -37,7 +37,7 @@ final class AlcBrushFamilies {
         family("Topography", "Survey Map", "Contour Map", "Ripple Rings");
         family("Moire", "Interference");
         family("Silk Ribbon", "Silk Strands");
-        family("Flow Field", "Perlin Flow");
+        family("Flow Field", "Flow Field nodes", "Perlin Flow");
         family("Frequency Comb", "Comb Edge", "Sound Skyline");
         family("Oscilloscope Ribbon", "Oscilloscope Line");
         family("Christmas Lights", "Fairy Lights", "Beat Beads");

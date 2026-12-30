@@ -264,6 +264,16 @@ final class AlcGraphBrushes {
                 + "wire p1.o -> ro.depth\nwire p2.o -> ro.density\nwire p3.o -> ro.branches\nwire p5.o -> ro.wiggle\n"
                 + "wire p6.o -> ro.grow\nwire p7.o -> ro.bass\nwire p8.o -> ro.sap\nwire ro.base -> l1.a\nwire ro.o -> l2.a\nwire gr.o -> l2.c\n"
                 + "wire ro.sap -> l3.a\nwire gs.o -> l3.c\nwire l1.o -> out.1\nwire l2.o -> out.2\nwire l3.o -> out.3\n");
+        add("Flow Field nodes", "node pen pen 0 0\nnode p1 pin 0 180\nset p1.pin = 1\nset p1.affects = new\nset p1.name = Density\nnode p2 pin 0 350\n"
+                + "set p2.pin = 2\nset p2.affects = new\nset p2.name = Length\nnode p3 pin 0 520\nset p3.pin = 3\nset p3.affects = new\n"
+                + "set p3.name = Swirls\nnode p4 pin 0 690\nset p4.pin = 4\nset p4.affects = new\nset p4.name = Turbulence\nnode p5 pin 0 860\n"
+                + "set p5.pin = 5\nset p5.affects = new\nset p5.name = Spread\nnode p6 pin 0 1030\nset p6.pin = 6\nset p6.affects = new\n"
+                + "set p6.name = Spacing\nnode p7 pin 0 1200\nset p7.pin = 7\nset p7.affects = new\nset p7.name = Field\nnode p8 pin 0 1370\n"
+                + "set p8.pin = 8\nset p8.affects = all\nset p8.name = Music\nnode f fieldlines 235 0\nnode d dance 470 0\nnode ln lines 705 0\n"
+                + "set ln.count = 1\nset ln.width = 1\nnode mi mine 705 300\nnode l1 layer 940 0\nnode out brush 1175 0\nwire pen.o -> f.a\n"
+                + "wire f.o -> d.a\nwire d.o -> ln.a\nwire ln.o -> l1.a\nwire mi.o -> l1.c\nwire l1.o -> out.1\nwire p1.o -> f.density\n"
+                + "wire p2.o -> f.length\nwire p3.o -> f.scale\nwire p4.o -> f.twist\nwire p5.o -> f.spread\nwire p6.o -> f.spacing\n"
+                + "wire p7.o -> f.field\nwire p8.o -> d.swell\nwire p8.o -> d.ripple\n");
     }
 
     private AlcGraphBrushes() {

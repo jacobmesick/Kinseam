@@ -192,6 +192,17 @@ pen > crawl > ribbon > layer > brush
 set crawl.crawl = 45
 set crawl.mode = comet
 set ribbon.width = 20
+@ dance
+pen > dance > ribbon > layer > brush
+set dance.swell = 100
+set dance.ripple = 100
+set ribbon.width = 12
+@ fieldlines
+stroke = wave
+pen > fieldlines > lines > layer > brush
+src-along > layer.c
+set lines.count = 1
+set lines.width = 1.2
 @ grow
 pen > ribbon1 > layer1 > brush
 pen > grow > ribbon2 > layer2 > brush

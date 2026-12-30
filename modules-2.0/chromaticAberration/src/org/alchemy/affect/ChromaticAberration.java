@@ -37,7 +37,7 @@ public class ChromaticAberration extends AlcModule implements AlcConstants {
     private int turn = 20;          // how fast the split angle turns
     private int fringe = 60;        // ghost opacity (% of the stroke's)
     private boolean pitch = true;
-    private static final int MAX = 300;
+    private static final int MAX = 100000;   // every stroke keeps its ghosts moving; this only stops a runaway
 
     // -------------------------------------------------------------- State
     private static class Ghost {
@@ -53,6 +53,24 @@ public class ChromaticAberration extends AlcModule implements AlcConstants {
         }
     }
     private final List<Ghost> ghosts = new ArrayList<Ghost>();
+    /** undone or cleared strokes: an Undo or a Redo brings every one back moving */
+    private final AlcUndone<Ghost> undone = new AlcUndone<Ghost>() {
+
+        @Override
+        protected AlcShape anchor(Ghost g) {
+            return g.source;
+        }
+
+        /** its two ghosts go behind it again, if they went with it */
+        @Override
+        protected void back(Ghost g) {
+            int at = canvas.shapes.indexOf(g.source);
+            if (at >= 0 && !canvas.shapes.contains(g.a)) {
+                canvas.shapes.add(at, g.b);
+                canvas.shapes.add(at, g.a);
+            }
+        }
+    };
     private IdentityHashMap<AlcShape, Boolean> known = new IdentityHashMap<AlcShape, Boolean>();
     private boolean penDown = false;
     /** the music, smoothed, and the ghosts' maths (shared with Brush Lab's Ghosts) */
@@ -76,6 +94,7 @@ public class ChromaticAberration extends AlcModule implements AlcConstants {
 
             public void freeze() {
                 ghosts.clear();
+                undone.clear();
             }
         });
         timer = new AlcClockTimer(33, new ActionListener() {
@@ -96,7 +115,7 @@ public class ChromaticAberration extends AlcModule implements AlcConstants {
 
     @Override
     protected void cleared() {
-        ghosts.clear();
+        undone.cleared(ghosts);
     }
 
     private void createSubToolBarSection() {
@@ -212,7 +231,7 @@ public class ChromaticAberration extends AlcModule implements AlcConstants {
         }
         maths.hear(dt, audio.getLevel(), audio.getSnareCount(), audio.getPitchConfidence(), audio.getPitchNormalized());
         angle = AlcGhosts.turn(angle, dt, turn);
-        if (ghosts.isEmpty()) {
+        if (undone.none(ghosts)) {
             return;
         }
         float d = maths.distance(split, snap);
@@ -225,6 +244,7 @@ public class ChromaticAberration extends AlcModule implements AlcConstants {
         while (it.hasNext()) {
             Ghost g = it.next();
             if (!on.containsKey(g.source)) {
+                undone.keep(g);
                 gone.add(g.a);
                 gone.add(g.b);
                 it.remove();

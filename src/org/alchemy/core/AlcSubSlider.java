@@ -170,6 +170,29 @@ public class AlcSubSlider extends JPanel implements AlcConstants {
     }
     
     /**
+     * Kinseam: this slider's range was narrowed. Saved presets, songs, scenes and drawings may hold any value
+     * of the range it had, and keep their look; a drag, a knob or the wheel stays in the new one.
+     */
+    public void setSavedRange(int min, int max) {
+        slider.setSavedRange(min, max);
+    }
+
+    /** a saved value, kept within what the slider can hold */
+    int fit(int val) {
+        return Math.max(slider.lowest(), Math.min(slider.highest(), val));
+    }
+
+    /** the value within the range shown (for sliders that mirror this one) */
+    int shown() {
+        return Math.max(getMin(), Math.min(getMax(), slider.trueValue));
+    }
+
+    /** how far it can go in all: a modulation's depth is a share of this */
+    int span() {
+        return slider.highest() - slider.lowest();
+    }
+
+    /**
      * Set the value of the slider.
      * 
      * @param val The value.

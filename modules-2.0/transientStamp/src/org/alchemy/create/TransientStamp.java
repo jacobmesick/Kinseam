@@ -83,6 +83,14 @@ public class TransientStamp extends AlcModule implements AlcConstants {
         }
     }
     private final List<Live> live = new ArrayList<Live>();
+    /** undone or cleared strokes: an Undo or a Redo brings every one back moving */
+    private final AlcUndone<Live> undone = new AlcUndone<Live>() {
+
+        @Override
+        protected AlcShape anchor(Live l) {
+            return l.shape;
+        }
+    };
     /** Kinseam: the shared music settings - stamps swell and ripple with the audio (React, Swell, Ripple) */
     private final AlcMusic music = new AlcMusic(this);
 
@@ -118,6 +126,7 @@ public class TransientStamp extends AlcModule implements AlcConstants {
 
             public void freeze() {
                 live.clear();
+                undone.clear();
             }
         });
         timer = new AlcClockTimer(16, new ActionListener() {
@@ -150,7 +159,7 @@ public class TransientStamp extends AlcModule implements AlcConstants {
         active = false;
         audio.removeTransientListener(listener);
         // keep fading what is on screen, but stop stamping
-        if (live.isEmpty()) {
+        if (live.isEmpty() && undone.isEmpty()) {
             timer.stop();
         }
         pen = null;
@@ -158,7 +167,7 @@ public class TransientStamp extends AlcModule implements AlcConstants {
 
     @Override
     protected void cleared() {
-        live.clear();
+        undone.cleared(live);
         path.clear();
     }
 
@@ -438,9 +447,9 @@ public class TransientStamp extends AlcModule implements AlcConstants {
             }
         }
 
-        if (!live.isEmpty()) {
+        if (!undone.none(live)) {
             changed |= fadeLive(dt);
-        } else if (!active) {
+        } else if (!active && undone.isEmpty()) {
             timer.stop();
         }
         if (changed) {
@@ -527,6 +536,7 @@ public class TransientStamp extends AlcModule implements AlcConstants {
         while (it.hasNext()) {
             Live l = it.next();
             if (!onCanvas.containsKey(l.shape)) {
+                undone.keep(l);
                 it.remove();
                 continue;
             }

@@ -49,7 +49,6 @@ public class Frost extends AlcModule implements AlcConstants {
     private static final float SAMPLE = 3f;
     private static final int MAX_NEEDLES = 800;   // per stroke
     private static final int POOL = 24;           // glints per stroke
-    private static final int PARKED = 32;
     private static final float QUIET = 0.33f;     // frost forms in stillness: a third of the speed
     private static final long GLINT_MS = 350;
 
@@ -91,7 +90,14 @@ public class Frost extends AlcModule implements AlcConstants {
 
     private Crystal drawing;
     private final List<Crystal> live = new ArrayList<Crystal>();
-    private final List<Crystal> parked = new ArrayList<Crystal>();
+    /** undone or cleared strokes: an Undo or a Redo brings every one back moving */
+    private final AlcUndone<Crystal> undone = new AlcUndone<Crystal>() {
+
+        @Override
+        protected AlcShape anchor(Crystal c) {
+            return c.shapes.isEmpty() ? null : c.shapes.get(0);
+        }
+    };
     private long lastFrame;
     private float kickEnv, bassEnv, changeEnv, quiet = 1f;
     private int lastKick, lastHat;
@@ -116,7 +122,7 @@ public class Frost extends AlcModule implements AlcConstants {
 
             public void freeze() {
                 live.clear();
-                parked.clear();
+                undone.clear();
             }
         });
         AlcPalettes.addListener(new Runnable() {
@@ -149,11 +155,8 @@ public class Frost extends AlcModule implements AlcConstants {
     private void park(List<Crystal> cs) {
         for (Crystal c : cs) {
             if (!c.shapes.isEmpty() && c != drawing) {
-                parked.add(c);
+                undone.keep(c);
             }
-        }
-        while (parked.size() > PARKED) {
-            parked.remove(0);
         }
     }
 
@@ -182,7 +185,8 @@ public class Frost extends AlcModule implements AlcConstants {
         });
         subToolBarSection.add(colourBox);
         final AlcSubSlider re = slider("Reach", 20, 200, reach, "How far the needles grow (new strokes)");
-        final AlcSubSlider de = slider("Density", 0, 100, density, "How many crystals start along the stroke (new strokes)");
+        final AlcSubSlider de = slider("Density", 0, 50, density, "How many crystals start along the stroke (new strokes)");
+        de.setSavedRange(0, 100);   // (it went to 100: crystals so small and many cost a lot and hardly show)
         final AlcSubSlider br = slider("Branches", 0, 3, branches, "How many times the needles branch (new strokes)");
         final AlcSubSlider gr = slider("Grow", 0, 100, grow, "How fast the frost grows");
         final AlcSubSlider ba = slider("Bass", 0, 100, bass, "The bass and busy music make it grow in spurts");
@@ -357,17 +361,10 @@ public class Frost extends AlcModule implements AlcConstants {
         double dt = Math.min(0.1, (now - lastFrame) / 1000.0);
         lastFrame = now;
         boolean kicked = listen(now, (float) dt);
-        if (live.isEmpty() && parked.isEmpty()) {
+        if (undone.none(live)) {
             return;
         }
         IdentityHashMap<AlcShape, Boolean> on = AlcStrokeRecorder.onCanvas();
-        for (Iterator<Crystal> pi = parked.iterator(); pi.hasNext();) {
-            Crystal c = pi.next();
-            if (on.containsKey(c.shapes.get(0))) {
-                pi.remove();
-                live.add(c);
-            }
-        }
         double speed = (2 + grow / 100.0 * 16) * (1 + 1.5 * bass / 100.0 * bassEnv + bass / 100.0 * changeEnv) * quiet;
         boolean any = false;
         for (Iterator<Crystal> it = live.iterator(); it.hasNext();) {

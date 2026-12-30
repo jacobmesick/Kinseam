@@ -222,6 +222,7 @@ final class AlcHistory {
                 c.shapes.addAll(start, e.removed);
                 c.shapeGroups.add(start);
                 c.shapeGroupsSize.add(size);
+                AlcLayerLimit.get().undone(java.util.Collections.<java.util.List<AlcShape>>singletonList(e.removed));
                 c.redraw(true);
             }
             e.removed = null;
@@ -389,6 +390,7 @@ final class AlcHistory {
         final ArrayList<AlcShape> shapes = new ArrayList<AlcShape>(c.shapes);
         final ArrayList<Integer> groups = new ArrayList<Integer>(c.shapeGroups);
         final ArrayList<Integer> sizes = new ArrayList<Integer>(c.shapeGroupsSize);
+        final java.util.List<java.util.List<AlcShape>> strokes = AlcLayerLimit.get().snapshot();
         record("Clear", null, new Runnable() {
 
             public void run() {
@@ -399,6 +401,7 @@ final class AlcHistory {
                 c.shapeGroups.addAll(groups);
                 c.shapeGroupsSize.clear();
                 c.shapeGroupsSize.addAll(sizes);
+                AlcLayerLimit.get().undone(strokes);
                 c.redraw(true);
             }
         }, new Runnable() {

@@ -1,5 +1,24 @@
 # The Kinseam Manual
 
+## Before you begin
+
+A Kinseam drawing is never quite finished.
+
+When you save one, you save how it was made: the path of your hand, how hard you pressed, the brush
+you chose. You don't save the song. Open it tomorrow with different music and it will dance
+differently. Give it to a friend and it will dance to theirs.
+
+There is an old Japanese idea called wabi-sabi, which finds beauty in things that are imperfect,
+impermanent and incomplete. That is how a drawing lives here. Lines wander. Moments pass. No two
+playings are the same.
+
+The name comes from another idea, kintsugi, the art of mending broken pottery with gold so the seam
+shows. In Kinseam, the seam is where the artist, the music and the performer meet.
+
+So don't wait until it's perfect. Put on a song and draw a line.
+
+---
+
 *For people who have never used Kinseam (or Alchemy) before.*
 
 Kinseam is a drawing instrument for live visuals. You draw with a pen or mouse, and the strokes
@@ -290,7 +309,7 @@ The [README](../README.md#what-kinseam-adds-to-alchemy) describes every one, and
   your controller and from then on that pad picks the brush, in its Base (a variation's own menu
   has both too). The small arrow opens another brush's presets
   without changing brush. Typing in the search box never sets off a shortcut; **Escape** clears
-  it and **Enter** keeps it, and both give the keys back to the canvas. Your Brush Lab brushes
+  it, as does the **X** right of the box, and **Enter** keeps it, and both give the keys back to the canvas. Your Brush Lab brushes
   also list their **variations** (a small diamond; gold on the one drawing) and offer **+ Save as
   variation...** instead of Save as preset (see *Pins and variations* below).
 - **Hold** (the **Hold** button at the top of the brush list, or **Shift+H**): while it is on,
@@ -1532,6 +1551,11 @@ named after the day and time:
 the **Replay Buffer** on, it saves the last seconds as a video too. Marks within five seconds of a
 replay share that replay.
 
+A mark also keeps **the drawing itself**, as a living SVG beside its picture (*Mark 3  22.14.05.svg*), with the
+puppet if there is one. Open it later with **File > Open Living SVG...** and it dances again, to whatever is
+playing then. It is saved the moment you press, so a **Clear** right after it does no harm. The music isn't in
+it, and neither are moves you made on a puppet by hand.
+
 **Show > Open the Show's Folder** opens the newest one. Untick **Show > Show Log** to stop keeping it;
 ticking it starts a new show. Mark This still works then, and only your marks are kept. The log stays on your computer. Kinseam
 never deletes a show, so throw away the folders you don't want.
@@ -1733,7 +1757,7 @@ on stage:
 ### Keeping it smooth
 
 - **Freeze** (**Enter**) often: frozen strokes are cached and cost almost nothing.
-- **Performance** (toolbar) shows where the time goes and sets the stroke limit (*Keep only the newest strokes*, 35 to 1,000), the render scale
+- **Performance** (toolbar) shows where the time goes and sets the stroke limit (*Keep only the newest strokes*, 35 to 1,000: drag in steps of 50, or type any number), the render scale
   and the mode (*Laptop*, *Standard* or *Beast*). On Windows with a graphics card, choose
   *Draw with: Graphics card*.
 - **The new engine** (*Draw with: Graphics card, new engine*; off until you choose it) lets many more

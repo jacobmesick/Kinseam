@@ -40,12 +40,21 @@ public final class AlcMusic {
     /** Shapes already on the canvas that are not to be adopted again */
     private final IdentityHashMap<AlcShape, Boolean> known = new IdentityHashMap<AlcShape, Boolean>();
     private boolean wasActive;
+    private IdentityHashMap<AlcShape, Boolean> seen;
     /** Finished strokes that dance, with their original outline */
     private final ArrayList<Live> live = new ArrayList<Live>();
+    /** undone or cleared strokes: an Undo or a Redo brings every one back moving */
+    private final AlcUndone<Live> undone = new AlcUndone<Live>() {
+
+        @Override
+        protected AlcShape anchor(Live l) {
+            return l.shape;
+        }
+    };
     private Timer timer;
     private boolean restored = true;
     private float phase;
-    private static final int MAX_LIVE = 1500;
+    private static final int MAX_LIVE = 100000;   // every stroke stays alive to the music; this only stops a runaway
 
     private static final class Live {
 
@@ -208,6 +217,8 @@ public final class AlcMusic {
             public void freeze() {
                 // Freeze: strokes keep their current look and stop moving
                 live.clear();
+                undone.clear();
+                seen = null;
                 known.clear();
                 wasActive = false;
             }
@@ -245,16 +256,19 @@ public final class AlcMusic {
         // 1. Every shape that appears while this brush is in use is one of its strokes.
         //    Shapes still being drawn wait in createShapes; once committed they start moving.
         boolean active = ownerActive();
-        IdentityHashMap<AlcShape, Boolean> onCanvas = new IdentityHashMap<AlcShape, Boolean>(c.shapes.size() * 2 + 16);
-        for (AlcShape s : c.shapes) {
-            onCanvas.put(s, Boolean.TRUE);
+        if (undone.none(live) && !active) {
+            wasActive = false;   // another brush is in use, and this one has nothing on the canvas
+            return;
         }
+        IdentityHashMap<AlcShape, Boolean> onCanvas = c.sandbox ? new AlcStrokeRecorder.Listed().of(c.shapes) : AlcStrokeRecorder.settled(c);
         if (active && !wasActive) {
+            seen = null;
             known.clear();   // what was already there belongs to other brushes
             known.putAll(onCanvas);
         }
         wasActive = active;
-        if (active) {
+        if (active && seen != onCanvas) {
+            seen = onCanvas;   // (the same set: nothing new since the last look)
             for (AlcShape s : c.shapes) {
                 if (known.put(s, Boolean.TRUE) == null && s.getPath() != null && !s.opened) {
                     live.add(new Live(s, (float) Math.random() * 6.283f));
@@ -273,7 +287,7 @@ public final class AlcMusic {
         // 2. Forget strokes that were cleared or undone
         for (int i = live.size() - 1; i >= 0; i--) {
             if (!onCanvas.containsKey(live.get(i).shape)) {
-                live.remove(i);
+                undone.keep(live.remove(i));
             }
         }
         float r = amount();

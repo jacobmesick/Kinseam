@@ -274,6 +274,8 @@ final class AlcReactions {
     }
     private final IdentityHashMap<AlcShape, St> states = new IdentityHashMap<AlcShape, St>();
     private final IdentityHashMap<AlcShape, Boolean> known = new IdentityHashMap<AlcShape, Boolean>();
+    /** the canvas's set at the last look: the same one again means nothing new */
+    private IdentityHashMap<AlcShape, Boolean> seen;
     private final IdentityHashMap<AlcShape, Boolean> frozen = new IdentityHashMap<AlcShape, Boolean>();
     /** Strokes that appeared while the pen is down: still being drawn, left alone until it lifts */
     private final IdentityHashMap<AlcShape, Boolean> drawing = new IdentityHashMap<AlcShape, Boolean>();
@@ -332,6 +334,7 @@ final class AlcReactions {
         }
         Settings current = of(brush);
         if (!anyOn && states.isEmpty() && !current.keep) {
+            seen = null;
             if (known.size() > c.shapes.size() * 2 + 500) {
                 known.clear();
             }
@@ -347,13 +350,12 @@ final class AlcReactions {
             AlcAudio.get().use();
             listening = true;
         }
-        IdentityHashMap<AlcShape, Boolean> onCanvas = new IdentityHashMap<AlcShape, Boolean>(c.shapes.size() * 2 + 16);
+        IdentityHashMap<AlcShape, Boolean> onCanvas = AlcStrokeRecorder.settled(c);
         boolean penDown = c.isPenDown();
         if (!penDown) {
             drawing.clear();
         }
-        for (AlcShape s : c.shapes) {
-            onCanvas.put(s, Boolean.TRUE);
+        for (AlcShape s : onCanvas == seen ? java.util.Collections.<AlcShape>emptyList() : c.shapes) {
             if (known.put(s, Boolean.TRUE) == null) {
                 if (s.brush == null) {
                     s.brush = brush;
@@ -363,6 +365,7 @@ final class AlcReactions {
                 }
             }
         }
+        seen = onCanvas;
         if (known.size() > onCanvas.size() * 2 + 500) {
             known.keySet().retainAll(onCanvas.keySet());
             frozen.keySet().retainAll(onCanvas.keySet());

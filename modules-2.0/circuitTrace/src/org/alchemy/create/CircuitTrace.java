@@ -66,8 +66,15 @@ public class CircuitTrace extends AlcModule implements AlcConstants {
     }
     private Trace drawing;
     /** how many of the newest traces react to the music */
-    private static final int MAX_LIVE = 60;
     private final List<Trace> live = new ArrayList<Trace>();
+    /** undone or cleared strokes: an Undo or a Redo brings every one back moving */
+    private final AlcUndone<Trace> undone = new AlcUndone<Trace>() {
+
+        @Override
+        protected AlcShape anchor(Trace t) {
+            return t.shapes.isEmpty() ? null : t.shapes.get(0);
+        }
+    };
     private Timer timer;
     private int lastKick, lastHat;
     private float kickEnv, hatEnv;
@@ -108,7 +115,7 @@ public class CircuitTrace extends AlcModule implements AlcConstants {
 
     @Override
     protected void cleared() {
-        live.clear();
+        undone.cleared(live);
     }
 
     @Override
@@ -345,11 +352,6 @@ public class CircuitTrace extends AlcModule implements AlcConstants {
         build(drawing, 1, 0, 0, 0);
         live.add(drawing);
         drawing = null;
-        // only the newest traces dance, so a busy canvas stays smooth; older ones come to rest
-        while (live.size() > MAX_LIVE) {
-            Trace old = live.remove(0);
-            build(old, 1, 0, 0, 0);
-        }
         canvas.commitShapes();
         canvas.redraw();
     }
@@ -424,7 +426,7 @@ public class CircuitTrace extends AlcModule implements AlcConstants {
         }
         kickEnv *= (float) Math.exp(-dt * 7);
         hatEnv *= (float) Math.exp(-dt * 14);
-        if (live.isEmpty()) {
+        if (undone.none(live)) {
             return;
         }
         float bass = audio.getBass(), high = audio.getHigh();
@@ -433,10 +435,13 @@ public class CircuitTrace extends AlcModule implements AlcConstants {
         float amp = (shake / 100f) * (14f * kickEnv + 6f * hatEnv + 3f * high);
         IdentityHashMap<AlcShape, Boolean> on = AlcStrokeRecorder.onCanvas();
         boolean changed = false;
+        final List<Trace> todo = new ArrayList<Trace>();
+        final List<double[]> shakes = new ArrayList<double[]>();
         Iterator<Trace> it = live.iterator();
         while (it.hasNext()) {
             Trace t = it.next();
             if (t.shapes.isEmpty() || !on.containsKey(t.shapes.get(0))) {
+                undone.keep(t);
                 it.remove();   // erased, undone or pushed out by the layer limit
                 continue;
             }
@@ -447,11 +452,20 @@ public class CircuitTrace extends AlcModule implements AlcConstants {
             Random r = t.shakeRng;
             double dx = (r.nextFloat() * 2 - 1) * amp, dy = (r.nextFloat() * 2 - 1) * amp;
             double side = (r.nextFloat() * 2 - 1) * amp * 0.6;
-            build(t, mul, dx, dy, side);
+            todo.add(t);
+            shakes.add(new double[]{mul, dx, dy, side});
             t.lastMul = mul;
             t.lastShake = amp;
             changed = true;
         }
+        // Kinseam: every stroke stays alive, however many there are, so they are worked out side by side on all cores
+        AlcParallel.forEach(todo.size(), new java.util.function.IntConsumer() {
+
+            public void accept(int i) {
+                double[] s = shakes.get(i);
+                build(todo.get(i), s[0], s[1], s[2], s[3]);
+            }
+        });
         if (changed) {
             canvas.requestRedraw();
         }
@@ -463,6 +477,7 @@ public class CircuitTrace extends AlcModule implements AlcConstants {
             build(t, 1, 0, 0, 0);
         }
         live.clear();
+        undone.clear();
         canvas.requestRedraw();
     }
 }

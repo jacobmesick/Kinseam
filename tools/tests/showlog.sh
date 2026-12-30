@@ -63,6 +63,18 @@ need(wait('=== MARK 1 ==='), 'a mark')
 time.sleep(1)
 m = glob.glob(shows()[-1] + '/Mark 1 *.jpg')
 need(len(m) == 1 and len(set(Image.open(m[0]).convert('L').resize((200, 120)).getdata())) > 3, 'with a picture of the drawing')
+need(wait(', drawing Mark 1 '), 'and the drawing itself, named in the log')
+def svg(k):
+    end = time.time() + 8
+    while time.time() < end:
+        f = glob.glob(shows()[-1] + '/Mark %d *.svg' % k)
+        if f: return f[0]
+        time.sleep(.2)
+f = svg(1); kmcp.text('clear_canvas')
+need(f and '1' in kmcp.text('canvas_file', action='open_living', path=f, way='finished') and kmcp.obj('kinseam_status')['strokes'] > 0, 'cleared, it comes back from the mark')
+im = Image.open(__import__('io').BytesIO(__import__('base64').b64decode(open(f).read().split('base64,')[1].split('"')[0])))
+need(im.size[0] >= 640, 'other apps see a photo of it: %dx%d' % im.size)
+need(not glob.glob(shows()[-1] + '/*.part'), 'nothing half written')
 robot = os.environ['ROBOT'].split()
 subprocess.run(robot + ['click', '700', '12'], check=False)   # the empty right of the menu bar: Kinseam has the keys
 subprocess.run(robot + ['key', '700', '12', '77'], check=False)

@@ -56,7 +56,6 @@ public class LightPainting extends AlcModule implements AlcConstants {
     private static final double BANDS = 1.2;      // palette cycles along a trail
     private static final int POOL = 40;           // sparks per trail
     private static final double GRAVITY = 520;    // px/s^2
-    private static final int PARKED = 32;
     private static final float QUIET = 0.06f;
     // the layers, outer halo first (drawn underneath) to the core
     private static final double[] LAYER_W = {0.5, 0.33, 0.2, 0.09, 0.025};    // half width, x Width
@@ -94,7 +93,14 @@ public class LightPainting extends AlcModule implements AlcConstants {
 
     private Trail drawing;
     private final List<Trail> live = new ArrayList<Trail>();
-    private final List<Trail> parked = new ArrayList<Trail>();
+    /** undone or cleared strokes: an Undo or a Redo brings every one back moving */
+    private final AlcUndone<Trail> undone = new AlcUndone<Trail>() {
+
+        @Override
+        protected AlcShape anchor(Trail t) {
+            return t.pieceCount == 0 ? null : t.pieces[0][0];
+        }
+    };
     private double swayT, flowPos;
     private long lastFrame;
     private float kickEnv, bassEnv, changeEnv, quiet = 1f;
@@ -120,7 +126,7 @@ public class LightPainting extends AlcModule implements AlcConstants {
 
             public void freeze() {
                 live.clear();
-                parked.clear();
+                undone.clear();
             }
         });
         AlcPalettes.addListener(new Runnable() {
@@ -153,11 +159,8 @@ public class LightPainting extends AlcModule implements AlcConstants {
     private void park(List<Trail> ts) {
         for (Trail t : ts) {
             if (t.pieceCount > 0 && t != drawing) {
-                parked.add(t);
+                undone.keep(t);
             }
-        }
-        while (parked.size() > PARKED) {
-            parked.remove(0);
         }
     }
 
@@ -308,17 +311,10 @@ public class LightPainting extends AlcModule implements AlcConstants {
         listen(now, (float) dt);
         swayT += dt * quiet;
         flowPos += dt * flow / 100.0 * 0.5 * quiet;
-        if (live.isEmpty() && parked.isEmpty()) {
+        if (undone.none(live)) {
             return;
         }
         IdentityHashMap<AlcShape, Boolean> on = AlcStrokeRecorder.onCanvas();
-        for (Iterator<Trail> pi = parked.iterator(); pi.hasNext();) {
-            Trail t = pi.next();
-            if (on.containsKey(t.pieces[0][0])) {
-                pi.remove();
-                live.add(t);
-            }
-        }
         boolean any = false;
         for (Iterator<Trail> it = live.iterator(); it.hasNext();) {
             Trail t = it.next();

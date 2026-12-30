@@ -65,9 +65,17 @@ public class LivingPulse extends AlcModule implements AlcConstants {
         }
     }
     private final List<Pulse> pulses = new ArrayList<Pulse>();
+    /** undone or cleared strokes: an Undo or a Redo brings every one back moving */
+    private final AlcUndone<Pulse> undone = new AlcUndone<Pulse>() {
+
+        @Override
+        protected AlcShape anchor(Pulse p) {
+            return p.shape;
+        }
+    };
     private IdentityHashMap<AlcShape, Boolean> before;
     private final Random random = new Random();
-    private static final int MAX_PULSES = 400;
+    private static final int MAX_PULSES = 100000;   // every stroke stays alive; this only stops a runaway
 
     /** the music, smoothed, and the breathing maths (shared with the Brush Lab's Breathe) */
     private final AlcBreathe breathe = new AlcBreathe();
@@ -90,6 +98,7 @@ public class LivingPulse extends AlcModule implements AlcConstants {
 
             public void freeze() {
                 pulses.clear();
+                undone.clear();
             }
         });
         timer = new AlcClockTimer(33, new ActionListener() {
@@ -110,7 +119,7 @@ public class LivingPulse extends AlcModule implements AlcConstants {
 
     @Override
     protected void cleared() {
-        pulses.clear();
+        undone.cleared(pulses);
     }
 
     // ----------------------------------------------------------------- UI
@@ -237,7 +246,7 @@ public class LivingPulse extends AlcModule implements AlcConstants {
         if (!penDown) {
             refreshKnown();
         }
-        if (pulses.isEmpty()) {
+        if (undone.none(pulses)) {
             return;
         }
         IdentityHashMap<AlcShape, Boolean> onCanvas = AlcStrokeRecorder.onCanvas();
@@ -246,6 +255,9 @@ public class LivingPulse extends AlcModule implements AlcConstants {
             Pulse p = it.next();
             // Gone (undo/clear), or another live brush is moving it: let go
             if (!onCanvas.containsKey(p.shape) || p.shape.getPath() != p.lastSet) {
+                if (!onCanvas.containsKey(p.shape)) {
+                    undone.keep(p);
+                }
                 it.remove();
                 continue;
             }

@@ -37,19 +37,41 @@ final class AlcLayersPanel extends AlcPanelDialog {
     private final javax.swing.JProgressBar roomBar = new javax.swing.JProgressBar(0, 100);
     private final JCheckBox letGo = new JCheckBox("When it is full, let the oldest strokes fade out");
 
-    /** The stroke limit: a slider, and the number to type */
+    /** The stroke limit: a slider that stops at every 50 when dragged, and the number to type */
     static JPanel limitRow(final AlcLayerLimit lim) {
         final JSlider slider = new JSlider(AlcLayerLimit.MIN, AlcLayerLimit.MAX, lim.getLimit());
         slider.setMajorTickSpacing(193);
         slider.setPaintTicks(true);
-        final JSpinner number = new JSpinner(new SpinnerNumberModel(lim.getLimit(), AlcLayerLimit.MIN, AlcLayerLimit.MAX, 5));
+        final JSpinner number = new JSpinner(new SpinnerNumberModel(lim.getLimit(), AlcLayerLimit.MIN, AlcLayerLimit.MAX, 5) {
+
+            @Override
+            public Object getNextValue() {
+                int v = getNumber().intValue();
+                return v >= AlcLayerLimit.MAX ? null : (Object) Math.min(AlcLayerLimit.MAX, (v / AlcLayerLimit.STEP + 1) * AlcLayerLimit.STEP);
+            }
+
+            @Override
+            public Object getPreviousValue() {
+                int v = getNumber().intValue();
+                return v <= AlcLayerLimit.MIN ? null : (Object) Math.max(AlcLayerLimit.MIN, (v - 1) / AlcLayerLimit.STEP * AlcLayerLimit.STEP);
+            }
+        });
         number.setEditor(new JSpinner.NumberEditor(number, "#"));
         number.setToolTipText("Strokes to keep, " + AlcLayerLimit.MIN + " to " + AlcLayerLimit.MAX);
         number.getAccessibleContext().setAccessibleName("Strokes to keep");
         slider.addChangeListener(new ChangeListener() {
 
+            private boolean dragged;
+
             public void stateChanged(ChangeEvent e) {
+                int step = AlcLayerLimit.step(slider.getValue());
+                dragged |= slider.getValueIsAdjusting();
+                if (dragged && slider.getValue() != step) {
+                    slider.setValue(step);   // (and here again with that)
+                    return;
+                }
                 if (!slider.getValueIsAdjusting()) {
+                    dragged = false;
                     lim.setLimit(slider.getValue());
                 }
                 if (!number.getValue().equals(slider.getValue())) {

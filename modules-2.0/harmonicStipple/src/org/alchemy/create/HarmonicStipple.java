@@ -42,7 +42,6 @@ public class HarmonicStipple extends AlcModule implements AlcConstants {
     private int dot = 30;           // overall dot size
     private int grain = 30;
     private boolean instant = false;
-    private static final int MAX_LIVE = 10;
 
     // -------------------------------------------------------------- State
     private static class Patch {
@@ -61,6 +60,14 @@ public class HarmonicStipple extends AlcModule implements AlcConstants {
         int settledN;
     }
     private final List<Patch> patches = new ArrayList<Patch>();
+    /** undone or cleared strokes: an Undo or a Redo brings every one back moving */
+    private final AlcUndone<Patch> undone = new AlcUndone<Patch>() {
+
+        @Override
+        protected AlcShape anchor(Patch p) {
+            return p.settledShape;
+        }
+    };
     private final AlcStrokeRecorder recorder = new AlcStrokeRecorder(3);
     private final Random random = new Random();
     private long lastFrame;
@@ -79,6 +86,7 @@ public class HarmonicStipple extends AlcModule implements AlcConstants {
 
             public void freeze() {
                 patches.clear();
+                undone.clear();
             }
         });
         timer = new AlcClockTimer(33, new ActionListener() {
@@ -98,7 +106,7 @@ public class HarmonicStipple extends AlcModule implements AlcConstants {
 
     @Override
     protected void cleared() {
-        patches.clear();
+        undone.cleared(patches);
     }
 
     private void createSubToolBarSection() {
@@ -194,9 +202,6 @@ public class HarmonicStipple extends AlcModule implements AlcConstants {
             settledDots(p);
         }
         patches.add(p);
-        while (patches.size() > MAX_LIVE) {
-            patches.remove(0);
-        }
         canvas.requestRedraw();
     }
 
@@ -265,7 +270,7 @@ public class HarmonicStipple extends AlcModule implements AlcConstants {
         long now = AlcTime.ms();
         float dt = Math.min(0.1f, (now - lastFrame) / 1000f);
         lastFrame = now;
-        if (patches.isEmpty()) {
+        if (undone.none(patches)) {
             return;
         }
         float level = audio.getLevel();
@@ -277,6 +282,7 @@ public class HarmonicStipple extends AlcModule implements AlcConstants {
         while (it.hasNext()) {
             Patch p = it.next();
             if (!on.containsKey(p.settledShape)) {
+                undone.keep(p);
                 it.remove();
                 continue;
             }
