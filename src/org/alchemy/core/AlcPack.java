@@ -37,7 +37,7 @@ final class AlcPack {
     private static final float BREAK = 1e30f;
 
     /** fours: a strip's point and the one across from it (BREAK: the next strip starts); or a piece of line, end to end */
-    float[] t = new float[256];
+    float[] t = new float[32];   // (small: a canvas can hold 60,000 of these)
     /** how many fours; 0: it couldn't be packed */
     int n;
     boolean lines;

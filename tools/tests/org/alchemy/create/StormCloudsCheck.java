@@ -52,6 +52,26 @@ public class StormCloudsCheck {
         Constructor<?> newCloud = cloudType.getDeclaredConstructor(), newRun = runType.getDeclaredConstructor(int.class, int.class, int.class);
         newCloud.setAccessible(true);
         newRun.setAccessible(true);
+        // an edge's kept noise is the noise itself, as time slides on and when its number of corners changes
+        Class<?> edgeType = Class.forName("org.alchemy.create.StormClouds$Edge");
+        Constructor<?> newEdge = edgeType.getDeclaredConstructor();
+        newEdge.setAccessible(true);
+        Method at = edgeType.getDeclaredMethod("at", int.class, float.class, float.class);
+        at.setAccessible(true);
+        Object edge = newEdge.newInstance();
+        float most = 0;
+        for (int i = 0; i < 4000; i++) {
+            int sides = i % 700 < 300 ? 10 : i % 700 < 500 ? 16 : 22;
+            float z = i * 0.004f, seed = 37.25f;
+            float[] got = (float[]) at.invoke(edge, sides, seed, z);
+            for (int k = 0; k < sides; k++) {
+                float ca = (float) Math.cos(k * Math.PI * 2 / sides), sa = (float) Math.sin(k * Math.PI * 2 / sides);
+                float want = StormClouds.noise(ca * 1.7f + seed, sa * 1.7f + seed * 0.37f, 0.5f + z) + 0.5f * StormClouds.noise(ca * 4f + seed, sa * 4f, 2.5f + z * 1.6f);
+                most = Math.max(most, Math.abs(got[k] - want));
+            }
+        }
+        System.out.println((most < 1e-4f ? "ok   " : "FAIL ") + "kept edges are the noise itself (at most " + most + " off)");
+        bad += most < 1e-4f ? 0 : 1;
         for (int puffs : new int[]{1, 12, 80}) {
             Object cloud = newCloud.newInstance();
             for (int i = 0; i < puffs; i++) {
@@ -64,6 +84,9 @@ public class StormCloudsCheck {
             int n = ((List<?>) get(cloud, "billows")).size();
             Object shared = ((Object[]) method("compute", List.class).invoke(storm, Collections.singletonList(cloud)))[0];
             Object whole = newRun.newInstance(0, 0, n);
+            Field rooms = runType.getDeclaredField("p");
+            rooms.setAccessible(true);
+            rooms.set(whole, java.lang.reflect.Array.newInstance(rooms.getType().getComponentType(), ((GeneralPath[]) get(shared, "p")).length));
             method("billows", cloudType, runType).invoke(storm, cloud, whole);
             List<Object> one = new ArrayList<Object>();
             one.add(whole);
