@@ -322,7 +322,7 @@ public final class AlcGraphParts {
             return c;
         }
 
-        /** mark i blends into the next one's colour, from x, y to x, y (null: one colour all over) */
+        /** mark i blends into the next one's colour, from x, y to x, y (null: one colour all over). A fifth number: into that slot's colour */
         float[] blend(int i) {
             return null;
         }

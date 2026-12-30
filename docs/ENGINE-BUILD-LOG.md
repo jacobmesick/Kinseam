@@ -462,6 +462,12 @@ December 29, evening. Jacob said yes to packaging the 1,000-stroke copy as the n
    As the old brush does, it leaves out the faintest halo when there are more than eight strokes and draws each in fewer, longer stretches.
    On the canvas a gradient now is as solid as its layer's Opacity says; before, a Shape with a Ramp ignored it (slider brushes keep their look).
    Checked: `GlowNodeCheck`; both brushes side by side in Line and Fill; 90 strokes with no pause, all move, 51 frames a second beside the module's 55.
+15. **Inchworm nodes.** One new node, **Rolling copies** (`AlcGraphInch`), with the copies outside, the stroke, the copies inside and the copies as paths each on their own output.
+   A closed shape's copies go round it or shrink into it; a line's lie to its left or right. The old brush drew nothing but a thin guide until the pen lifted; this one draws as you go.
+   The old brush's tempo choices from a sixteenth to four bars are kick, snare, beat and bar here.
+   Checked: `InchNodeCheck`; both side by side in Line and Fill; 90 strokes with no pause, 58 frames a second beside the module's 30.
+16. **Boxes laid out.** `TidyCheck` found nodes and wires behind others in every new brush as it opened. They are laid out now, by Tidy and then node by node until nothing is hidden, for .62 too.
+   `RecipeCheck` allowed a built-in node brush four pins; it allows eight now, as many as a brush can have and the dashboard shows.
 
 ## Saved canvases come back moving
 

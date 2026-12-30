@@ -485,3 +485,15 @@ set ramp.from = own
 set ramp.colours = 2
 set ramp.c1 = #ff4f8b
 set ramp.c2 = #3fc8ff
+@ rolling
+pen > rolling > layer > brush
+rolling.main > layer2.a
+layer2 > brush
+ramp > layer.c
+ramp > layer2.c
+set rolling.gap = 22
+set rolling.thin = 100
+set ramp.from = own
+set ramp.colours = 2
+set ramp.c1 = #ff4f8b
+set ramp.c2 = #3fc8ff

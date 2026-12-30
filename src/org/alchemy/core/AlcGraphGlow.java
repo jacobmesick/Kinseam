@@ -146,6 +146,7 @@ final class AlcGraphGlow {
                     l.path.at(l.from[(l.at(j, of) + l.at(j + 1, of)) / 2], p);
                     p.slot = j;
                     p.slots = of + 1;
+                    p.u = j / (float) of;
                     p.k = j;
                     p.id = l.path.id * 31 + i;
                 }

@@ -2344,7 +2344,8 @@ final class AlcGraphNodes {
                     int alpha = Math.round(like ? Math.round(Math.max(0, Math.min(255, opacity.at(mid)))) * m.alpha(i) : opacity.at(p) * m.alpha(i));
                     slot = slot(keys, k, alpha, last, like ? p.of > 0 ? p.line + 1 : ramp != null ? ramp.last + 1 : shades > 1 ? AlcGraphLife.slot(p.shade, shades) + 1 : 0 : to != null ? i + 1 : 0);
                     if (to != null && !plain) {
-                        p.slot++;
+                        p.slot = to.length > 4 ? (int) to[4] : p.slot + 1;
+                        p.u = p.slots > 1 ? p.slot / (p.slots - 1f) : p.u;
                         Color e = m.tint(i, colour(col, sig, steps, p));
                         if (!e.equals(k)) {
                             pieces.get(slot).gradient = new java.awt.GradientPaint(to[0], to[1], k, to[2], to[3], e);
@@ -2555,6 +2556,7 @@ final class AlcGraphNodes {
         put("drumhits", AlcGraphStamp.Drums.class);
         put("filestamps", AlcGraphStamp.Shapes.class);
         put("glow", AlcGraphGlow.Glow.class);
+        put("rolling", AlcGraphInch.Rolling.class);
         put("drawnline", AlcGraphTrail.Drawn.class);
         put("cells", AlcGraphLife.Cells.class);
         put("contours", AlcGraphLife.Contours.class);

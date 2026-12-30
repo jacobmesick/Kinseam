@@ -196,9 +196,9 @@ Every node, by what comes out of it and what goes into it.
 | | Comes out of | Goes into |
 |---|---|---|
 | **Signal** | every node under Pen, Music, Waves on the tempo, Song sections, and Time and chance, Pressure curve, Press attack, Dwell, Stroke direction, Lean direction, Strokes back, Curve, Math, Number, Fall, Travel, Spectrum along, Pin to properties, Read colour | Curve, Math, Fall, Travel, Pin to properties, Palette, Gradient, Spectrum, the Layer's **Colour**, and **any setting** that takes a wire |
-| **Path** | Pen path, Smooth, Jitter, Wave, Speed stretch, Taper, Snap to grid, Straight runs, Scrawl, Scope, Comb, Glitch, Slice, Mirror copies, Rows, Turn, Overshoot, Orbit, Drips, Turntable, Dance, Field lines, Crawl, Grow | Smooth, Jitter, Wave, Speed stretch, Taper, Snap to grid, Straight runs, Scrawl, Scope, Comb, Glitch, Slice, Mirror copies, Rows, Turn, Overshoot, Orbit, Drips, Turntable, Dance, Field lines, Crawl, Grow, Points along, Marching points, Drum hits, Spray, Points in an area, Line or shape, Ribbon, Glow, Nib, Lines, Rays, Weave, Shape, Fill lines, Cells, Contours, Particles, Vine, Roots, Topography, Harmonic lattice |
+| **Path** | Pen path, Smooth, Jitter, Wave, Speed stretch, Taper, Snap to grid, Straight runs, Scrawl, Scope, Comb, Glitch, Slice, Mirror copies, Rows, Turn, Overshoot, Orbit, Drips, Turntable, Dance, Field lines, Crawl, Grow, Rolling copies | Smooth, Jitter, Wave, Speed stretch, Taper, Snap to grid, Straight runs, Scrawl, Scope, Comb, Glitch, Slice, Mirror copies, Rows, Turn, Overshoot, Orbit, Drips, Turntable, Dance, Field lines, Crawl, Grow, Points along, Marching points, Drum hits, Spray, Points in an area, Line or shape, Ribbon, Glow, Rolling copies, Nib, Lines, Rays, Weave, Shape, Fill lines, Cells, Contours, Particles, Vine, Roots, Topography, Harmonic lattice |
 | **Points** | Drips, Grow, Points along, Marching points, Drum hits, Spray, Points in an area, Scatter, Vine, Roots, Harmonic lattice | Scatter, Dots, Small shapes, Stamps, Shapes from a file, My SVG |
-| **Marks** | Grow, Line or shape, Ribbon, Glow, Nib, Lines, Rays, Weave, Dots, Small shapes, Stamps, Shapes from a file, My SVG, Shape, Fill lines, Cells, Contours, Particles, Vine, Roots, Topography, Harmonic lattice, Cutter, Repeat marks, Feedback | Cutter, Repeat marks, Feedback, Layer |
+| **Marks** | Grow, Line or shape, Ribbon, Glow, Rolling copies, Nib, Lines, Rays, Weave, Dots, Small shapes, Stamps, Shapes from a file, My SVG, Shape, Fill lines, Cells, Contours, Particles, Vine, Roots, Topography, Harmonic lattice, Cutter, Repeat marks, Feedback | Cutter, Repeat marks, Feedback, Layer |
 | **Colour** | Pin a colour, Colour, My colour, Palette, Alternate, Gradient, Ramp, Spectrum, Mix colours, Adjust colour | Pin a colour, Adjust colour, Read colour, Layer, and **any swatch** |
 | **Layer** | Layer | Brush, and nothing else |
 
@@ -1138,6 +1138,35 @@ A line of light, as a lamp leaves it on a long exposure: a thin white-hot core i
 | Bloom | 0 to 100 | 0 | all along | The bass makes the halos wider and stronger, in percent |
 | Strobe | 0 to 100 | 0 | all along | A kick breaks the line into dashes for a moment, in percent. 100: every other piece goes dark |
 | Flicker | 0 to 100 | 0 | all along | Busy music makes the halos flicker, in percent |
+
+#### Rolling copies
+
+Copies of the line beside it, or of a closed shape around it or inside it. Each beat rolls them out from the stroke and lets them back in. The copies outside go behind the stroke, those inside in front of it.
+
+![Rolling copies at work](manual/nodes/rolling.png)
+
+- **Goes in:** **Path**
+- **Comes out:** **Copies outside** (marks), **The stroke** (marks), **Copies inside** (marks), **The copies, as paths** (a path)
+- **In the picture:** Pen path → Rolling copies → Layer → Brush; Rolling copies (The stroke) → Layer (Marks); Layer → Brush; Ramp → Layer (Colour); Ramp → Layer (Colour)
+- **Try:** Give all three outputs a layer of their own and the same **Ramp**. **The copies, as paths** lets you put anything on the copies: stamps, dashes, a glow.
+
+| Setting | From, to | Starts at | Wire | What it does |
+|---|---|---|---|---|
+| Copies | 1 to 24 | 3 | one value | How many on a side |
+| Gap | 3 to 80 | 16 | all along | Space between them, in pixels |
+| Side | outside, inside, both | outside | by hand | Outside: around a shape, on the left of a line. Inside: into a shape, on the right of a line |
+| Draw | as the toolbar says, a line, filled | as the toolbar says | by hand | Toolbar: Line or Fill, as it was set when you drew the stroke. Or always the one |
+| Thin | 10 to 100 | 50 | all along | Copies drawn as lines: how thick, in percent of the stroke's line |
+| Rest | 0 to 100 | 100 | all along | Copies drawn as lines: how far apart they sit between beats, in percent of the Gap. 0: tucked into the stroke. Filled ones always go back in |
+| Fade | 0 to 100 | 40 | all along | How much fainter the furthest copies are, in percent |
+| Colours run | copy by copy, along each, both | copy by copy | by hand | Copy by copy: the stroke has the first colour, the last copy the last. Along each: every line and shape blends from the first into the last. Both: along each, a step further on every copy. Give the layers a Ramp |
+| Colour angle ° | 0 to 360 | 90 | all along | Along each: which way the colours cross a closed shape, in degrees. 90: from top to bottom |
+| ***With the music*** | | | | *What the beat, the bass and the hi-hats do to it* |
+| Reach | 0 to 100 | 60 | all along | How far a beat pushes them out |
+| Rolls on | kick, snare, beat, bar | kick | by hand | What sends a wave through them |
+| Motion | roll, inchworm, breathe | roll | by hand | Roll: a wave rolls out from the stroke. Inchworm: the far copy reaches out first and the rest catch up. Breathe: all at once |
+| Stagger | 0 to 100 | 50 | all along | How far behind each other they move. 0: all at once |
+| Swell | 0 to 100 | 20 | all along | How far apart loud music pushes them |
 
 #### Nib
 

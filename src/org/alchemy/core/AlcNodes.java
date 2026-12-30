@@ -306,6 +306,8 @@ public final class AlcNodes {
             return "depth".equals(k) ? !"flat".equals(g.choice(n, "shading")) : !one(k, "strength grain grainx grainy") || !"none".equals(g.choice(n, "texture"));
         } else if ("weave".equals(n.type)) {
             return "reach".equals(k) ? "near".equals(g.choice(n, "join")) : !"times".equals(k) || "times".equals(g.choice(n, "join"));
+        } else if ("rolling".equals(n.type)) {
+            return "angle".equals(k) ? !"copy by copy".equals(g.choice(n, "colours")) : !one(k, "thin rest") || !"filled".equals(g.choice(n, "as"));
         } else if ("reach".equals(k)) {
             return on(g, n, "pulse");
         } else if (PEN.equals(n.type)) {
@@ -637,6 +639,18 @@ public final class AlcNodes {
                         n("breathe", "Breathe", 0, 50, 15, "How much the halos come and go by themselves, slowly, in percent. In silence they nearly hold still"),
                         n("bloom", "Bloom", 0, 100, 0, "The bass makes the halos wider and stronger, in percent").in(MUSIC), n("strobe", "Strobe", 0, 100, 0, "A kick breaks the line into dashes for a moment, in percent. 100: every other piece goes dark").in(MUSIC),
                         n("flicker", "Flicker", 0, 100, 0, "Busy music makes the halos flicker, in percent").in(MUSIC));
+        add(new Type("rolling", "Rolling copies", ma, "Along a path", "Copies of the line beside it, or of a closed shape around it or inside it. Each beat rolls them out from the stroke and lets them back in. The copies outside go behind the stroke, those inside in front of it"))
+                .in("a", "Path", Kind.PATH).out("o", "Copies outside", Kind.MARKS).out("main", "The stroke", Kind.MARKS).out("in", "Copies inside", Kind.MARKS).out("paths", "The copies, as paths", Kind.PATH)
+                .set(n("copies", "Copies", 1, 24, 3, "How many on a side").counts(), n("gap", "Gap", 3, 80, 16, "Space between them, in pixels").px(),
+                        list("way", "Side", "Outside: around a shape, on the left of a line. Inside: into a shape, on the right of a line", "outside", "outside", "inside", "both").fixed(),
+                        list("as", "Draw", "Toolbar: Line or Fill, as it was set when you drew the stroke. Or always the one", "as the toolbar says", "as the toolbar says", "a line", "filled").fixed(),
+                        n("thin", "Thin", 10, 100, 50, "Copies drawn as lines: how thick, in percent of the stroke's line"), n("rest", "Rest", 0, 100, 100, "Copies drawn as lines: how far apart they sit between beats, in percent of the Gap. 0: tucked into the stroke. Filled ones always go back in"),
+                        n("fade", "Fade", 0, 100, 40, "How much fainter the furthest copies are, in percent"),
+                        list("colours", "Colours run", "Copy by copy: the stroke has the first colour, the last copy the last. Along each: every line and shape blends from the first into the last. Both: along each, a step further on every copy. Give the layers a Ramp", "copy by copy", "copy by copy", "along each", "both").fixed(),
+                        n("angle", "Colour angle", 0, 360, 90, "Along each: which way the colours cross a closed shape, in degrees. 90: from top to bottom"),
+                        n("reach", "Reach", 0, 100, 60, "How far a beat pushes them out").in(MUSIC), list("on", "Rolls on", "What sends a wave through them", "kick", "kick", "snare", "beat", "bar").fixed().in(MUSIC),
+                        list("motion", "Motion", "Roll: a wave rolls out from the stroke. Inchworm: the far copy reaches out first and the rest catch up. Breathe: all at once", "roll", "roll", "inchworm", "breathe").fixed().in(MUSIC),
+                        n("stagger", "Stagger", 0, 100, 50, "How far behind each other they move. 0: all at once").in(MUSIC), n("swell", "Swell", 0, 100, 20, "How far apart loud music pushes them").in(MUSIC));
         add(new Type("nib", "Nib", ma, "Along a path", "A flat pen tip, as in calligraphy: thick one way, thin the other. Where the line turns past the tip's own angle the ribbon turns over: give it Alternate for a back in another colour"))
                 .in("a", "Path", Kind.PATH).out("o", "Marks", Kind.MARKS)
                 .set(r("width", 24).px(), n("thickness", "Thickness", 0, 100, 10, "How thick the tip is, in percent of its width. 0: a blade. 100: round"),

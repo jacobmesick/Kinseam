@@ -205,3 +205,5 @@ Put **Stamps**, **My SVG** or **Shapes from a file** on the points. To colour th
 Fill one PDF or SVG with small drawings of your own, add it with **Add shapes...**, and every point takes one of them.
 @ glow
 Give its layer a **Ramp** with **Ping pong** once and **Slide** on time, and the colours run along the light. A second layer of **Particles** thrown on hats makes sparks.
+@ rolling
+Give all three outputs a layer of their own and the same **Ramp**. **The copies, as paths** lets you put anything on the copies: stamps, dashes, a glow.
