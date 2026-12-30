@@ -280,6 +280,13 @@ public class BrushLab extends AlcModule implements AlcConstants {
                         return seekTargets(me);
                     }
                 };
+                ink.ground = ground;
+                ink.here = new AlcGraphLand.Here() {
+
+                    public boolean here() {
+                        return me == drawing || me.first() != null && AlcStrokeRecorder.onCanvas().containsKey(me.first());
+                    }
+                };
                 run = new AlcGraphRun(r.graph, ink, r.pinsNow());
                 given = new AlcGraphRun.Piece[shapes.length];
             } else {
@@ -657,6 +664,37 @@ public class BrushLab extends AlcModule implements AlcConstants {
 
     private AlcGraphParts.Music heard = new AlcGraphHeard();
     private Stroke drawing;
+    /** the land of the Topography strokes, and those of them that were frozen */
+    private final IdentityHashMap<AlcShape, Boolean> landed = new IdentityHashMap<AlcShape, Boolean>();
+    private final AlcGraphLand.Ground ground = new AlcGraphLand.Ground() {
+
+        @Override
+        protected java.util.Collection<AlcShape> others() {
+            IdentityHashMap<AlcShape, Boolean> own = new IdentityHashMap<AlcShape, Boolean>(landed);
+            own.putAll(ghostSet);
+            for (Stroke s : live) {
+                land(s, own);
+            }
+            List<AlcShape> l = new ArrayList<AlcShape>();
+            for (AlcShape a : canvas.shapes) {
+                if (!own.containsKey(a)) {
+                    l.add(a);
+                }
+            }
+            return l;
+        }
+    };
+
+    private static void land(Stroke s, java.util.Map<AlcShape, Boolean> into) {
+        if (s.run != null && s.run.lands()) {
+            for (AlcShape a : s.shapes) {
+                if (a != null) {
+                    into.put(a, Boolean.TRUE);
+                }
+            }
+        }
+    }
+
     private final List<Stroke> live = new ArrayList<Stroke>();
     /** undone or cleared strokes: an Undo or a Redo brings every one back moving */
     private final AlcUndone<Stroke> undone = new AlcUndone<Stroke>() {
@@ -3152,6 +3190,9 @@ public class BrushLab extends AlcModule implements AlcConstants {
     /** Freeze: they stay as they are now for good */
     private void bake() {
         whole.run();   // with all of their lines
+        for (Stroke s : live) {
+            land(s, landed);
+        }
         live.clear();
         undone.clear();
     }

@@ -33,8 +33,8 @@ final class AlcBrushFamilies {
         family("Voronoi Cellular Weave", "Cell Weave", "Stained Glass");
         family("Voronoi Shatter", "Shatter Pane");
         family("Tessellation", "Tile Run", "Mosaic Ribbon");
-        family("Harmonic Lattice", "String Lattice");
-        family("Topography", "Survey Map", "Contour Map", "Ripple Rings");
+        family("Harmonic Lattice", "Harmonic Lattice nodes", "String Lattice");
+        family("Topography", "Topography nodes", "Survey Map", "Contour Map", "Ripple Rings");
         family("Moire", "Interference");
         family("Silk Ribbon", "Silk Strands");
         family("Flow Field", "Flow Field nodes", "Perlin Flow");

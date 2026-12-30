@@ -448,12 +448,21 @@ variations of one. Branch `claude/brushes-into-nodes`. Nothing is folded, remove
    brushes will need it). New: Stir sways the lines, off by default. `AlcFieldNoise` is `AlcMath.noise` without the cosine table made at every call, and
    its field is the same every time Kinseam starts. The module picks a new field each start and `AlcMusic` stops moving all but its newest 1500
    lines. 4 wide strokes, software drawing: 25 frames a second for both. `FieldNodeCheck`.
-10. **Not tested:** Windows, tablet, Resolume, the new engine, saved canvases and living SVGs with the new brushes, the slower live tests.
-
-8. **A node can say when each output last changed** (`Op.stamp(output)`), so the layers of the others rest. Roots needed it: with sap running, 24 long
-   strokes took 24 to 30 ms a frame, as grown roots were drawn again each time. Now up to 9 ms, against up to 4 for the module.
-9. **Not tested:** Windows, tablet, Resolume, the new engine, saved canvases and living SVGs with the new brushes, the slower live tests.
-10. **Families** (branch `claude/brush-families`): `AlcBrushFamilies` names a lead and the brushes that stand under it in the brush list. Only the
+10. **Topography** (`AlcGraphLand`): a node works on one stroke, but these strokes are one land. BrushLab gives them all one `Ground` (`Ink.ground`, and
+   `Ink.here`: is this stroke on the canvas), which steps the shared clock once a frame and tells the neighbours when a hill comes, goes or grows. The land
+   changes only under its lock, since strokes are laid out side by side. Neighbours' colours are mixed when a Layer asks for a colour (`Marks.tint`), so any
+   colour node works, and "along" is the height. The lines are joined up (`Chains`); the module draws a piece for each cell. 10 overlapping strokes:
+   55 to 60 frames a second for both, for about the same processor time (an earlier entry said half: it missed work, see 12). Ridges come out a little higher than the module's when the
+   pen moves fast: it left gaps between its samples. `LandNodeCheck`; 45 and 90 strokes all move, 45 with the new engine too.
+11. **Harmonic Lattice** (`AlcGraphLattice`): strings, points, sparkles and the places of the points are outputs of their own. New: squares as well as
+   triangles, Drift, and a width that can change along the stroke. The module's Notes colours aren't in "Harmonic Lattice nodes": wire a signal into the
+   layer's colour for them. 6 wide strokes: 60 frames a second for both. 10 strokes: 31 to 35 against 45 to 47 for the module, in the same drawing time a
+   frame; that is about 13 ms, just past where `AlcCanvas.frameTick` starts to skip frames, which is probably why (not proven).
+   `LatticeNodeCheck`; 90 short strokes drawn with no pause all move, with the new engine too.
+12. **Drawing threads were started again every frame** whenever a Brush Lab or node brush moved: `AlcParallel.paint` asked for a pool of one thread fewer
+   than `forEach` did, and each call threw the other's away. They share one now. It also hid that work from the processor times measured before this.
+13. **Families** (branch `claude/brush-families`): `AlcBrushFamilies` names a lead and the brushes that stand under it in the brush list. Only the
     list changes: every brush keeps its name, file, presets, MIDI pads and place on the Show List. Jacob went over the 37 groups on 2026-12-30 and
     chose the leads. A family stands in its lead's folder, or its old brush's when an example leads it (Hoarfrost stands under Particles, with Frost
     under it). The search shows brushes on their own, and so does a chip whose folder the family isn't in. `BrushListCheck`, `brushlist.sh`.
+14. **Not tested:** Windows, tablet, Resolume, the new engine, saved canvases and living SVGs with the new brushes, the slower live tests.
