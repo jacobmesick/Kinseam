@@ -196,9 +196,9 @@ Every node, by what comes out of it and what goes into it.
 | | Comes out of | Goes into |
 |---|---|---|
 | **Signal** | every node under Pen, Music, Waves on the tempo, Song sections, and Time and chance, Pressure curve, Press attack, Dwell, Stroke direction, Lean direction, Curve, Math, Number, Fall, Travel, Spectrum along, Pin to properties, Read colour | Curve, Math, Fall, Travel, Pin to properties, Palette, Gradient, Spectrum, the Layer's **Colour**, and **any setting** that takes a wire |
-| **Path** | Pen path, Smooth, Jitter, Wave, Taper, Snap to grid, Scrawl, Scope, Comb, Glitch, Slice, Mirror copies, Rows, Turn, Overshoot, Orbit, Drips, Dance, Field lines, Crawl, Grow | Smooth, Jitter, Wave, Taper, Snap to grid, Scrawl, Scope, Comb, Glitch, Slice, Mirror copies, Rows, Turn, Overshoot, Orbit, Drips, Dance, Field lines, Crawl, Grow, Points along, Spray, Points in an area, Ribbon, Nib, Lines, Rays, Weave, Shape, Fill lines, Cells, Contours, Particles, Vine, Roots, Topography |
-| **Points** | Drips, Grow, Points along, Spray, Points in an area, Scatter, Vine, Roots | Scatter, Dots, Stamps, My SVG |
-| **Marks** | Grow, Ribbon, Nib, Lines, Rays, Weave, Dots, Stamps, My SVG, Shape, Fill lines, Cells, Contours, Particles, Vine, Roots, Topography, Repeat marks, Feedback | Repeat marks, Feedback, Layer |
+| **Path** | Pen path, Smooth, Jitter, Wave, Taper, Snap to grid, Scrawl, Scope, Comb, Glitch, Slice, Mirror copies, Rows, Turn, Overshoot, Orbit, Drips, Dance, Field lines, Crawl, Grow | Smooth, Jitter, Wave, Taper, Snap to grid, Scrawl, Scope, Comb, Glitch, Slice, Mirror copies, Rows, Turn, Overshoot, Orbit, Drips, Dance, Field lines, Crawl, Grow, Points along, Spray, Points in an area, Ribbon, Nib, Lines, Rays, Weave, Shape, Fill lines, Cells, Contours, Particles, Vine, Roots, Topography, Harmonic lattice |
+| **Points** | Drips, Grow, Points along, Spray, Points in an area, Scatter, Vine, Roots, Harmonic lattice | Scatter, Dots, Stamps, My SVG |
+| **Marks** | Grow, Ribbon, Nib, Lines, Rays, Weave, Dots, Stamps, My SVG, Shape, Fill lines, Cells, Contours, Particles, Vine, Roots, Topography, Harmonic lattice, Repeat marks, Feedback | Repeat marks, Feedback, Layer |
 | **Colour** | Pin a colour, Colour, My colour, Palette, Alternate, Gradient, Ramp, Spectrum, Mix colours, Adjust colour | Pin a colour, Adjust colour, Read colour, Layer, and **any swatch** |
 | **Layer** | Layer | Brush, and nothing else |
 
@@ -1172,6 +1172,32 @@ Contour lines, as on a map: the path is a ridge. All its strokes make one land. 
 | Terrain | 0 to 100 | 50 | one value | How much other brushes' strokes lift the land they cross |
 | Blend | 0 to 100 | 60 | one value | Where strokes of different colours meet, how wide the fade is. 0: a hard edge |
 | Detail | 1 to 10 | 6 | one value | How finely the lines are traced. Fine costs more |
+| Follow ° | 0 to 100 | 100 | one value | How much this layer flows with the stroke's Flow, in percent: 0 stays where you drew it, 100 flows fully. A ribbon that stays while its dots drift, or the other way round |
+
+#### Harmonic lattice
+
+A band of lattice points along the path, joined by strings that swing like a guitar's. High notes make more waves on each string. A kick plucks the strings along the grid, a snare the ones across, and the hats make the points sparkle.
+
+![Harmonic lattice at work](manual/nodes/lattice.png)
+
+- **Goes in:** **Path**
+- **Comes out:** **Strings** (marks), **Points** (marks), **Sparkles** (marks), **Where the points are** (points)
+- **In the picture:** Pen path → Harmonic lattice → Layer → Brush; Along → Layer (Colour); Harmonic lattice (Points) → Layer → Brush; Harmonic lattice (Sparkles) → Layer → Brush
+- **Try:** Put **Stamps** where the points are for a net of stars, or plug **Pressure** into **Width** for a band that swells as you press.
+
+| Setting | From, to | Starts at | Wire | What it does |
+|---|---|---|---|---|
+| Grid | triangles, squares | triangles | all along | Triangles: strings run three ways. Squares: two ways |
+| Size | 12 to 80 | 28 | one value | How far apart the points are, in pixels |
+| Width | 20 to 300 | 120 | one value | How wide the band is, in pixels. Plug Pressure in and it swells as you press |
+| Thickness | 0.5 to 8 | 2 | all along | How thick the strings are |
+| Points | 0 to 100 | 50 | one value | How big the points are. They swell with the bass. 0: none |
+| ***With the music*** | | | | *What the beat, the bass and the hi-hats do to it* |
+| Harmonics | 1 to 8 | 5 | one value | How many waves the highest note makes on each string. 1: always one bow |
+| React | 0 to 100 | 70 | one value | How far the music swings the strings |
+| Pluck | 0 to 100 | 70 | one value | How hard kicks and snares pluck them |
+| Hum | 0 to 100 | 40 | one value | How fast the strings vibrate |
+| Drift | 0 to 100 | 20 | one value | How fast the colours drift along it, when they run along |
 | Follow ° | 0 to 100 | 100 | one value | How much this layer flows with the stroke's Flow, in percent: 0 stays where you drew it, 100 flows fully. A ribbon that stays while its dots drift, or the other way round |
 
 ### Marks: On points

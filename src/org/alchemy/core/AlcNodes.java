@@ -258,7 +258,7 @@ public final class AlcNodes {
             {"spray", "radius density soft"}, {"area", "spacing angle scatter"}, {"nib", "width thickness angle"}, {"lines", "count gap width"}, {"rays", "spacing length width"},
             {"weave", "join spacing width"}, {"stamps", "shape size turn"}, {"mysvg", "size turn"}, {"shape", "style width blend"}, {"hatch", "rows angle width"}, {"cells", "pattern style size"},
             {"contours", "field spacing width"}, {"particles", "particle speed size"}, {"repeat", "kind copies speed"}, {"feedback", "echoes zoom turn"}, {"alternate", "c1 c2 every"},
-            {"vine", "size gap flowers grow shed wilt"}, {"roots", "depth density branches"}, {"topography", "lines spread width"}, {"fieldlines", "density length twist"}, {"ramp", "by colours c1 c2 c3 c4 c5 c6 c7 c8"}}) {
+            {"vine", "size gap flowers grow shed wilt"}, {"roots", "depth density branches"}, {"topography", "lines spread width"}, {"lattice", "size width thickness"}, {"fieldlines", "density length twist"}, {"ramp", "by colours c1 c2 c3 c4 c5 c6 c7 c8"}}) {
             MAIN.put(s[0], s[1]);
         }
     }
@@ -686,6 +686,14 @@ public final class AlcNodes {
                         n("terrain", "Terrain", 0, 100, 50, "How much other brushes' strokes lift the land they cross").whole(),
                         n("blend", "Blend", 0, 100, 60, "Where strokes of different colours meet, how wide the fade is. 0: a hard edge").whole(),
                         n("fine", "Detail", 1, 10, 6, "How finely the lines are traced. Fine costs more").whole(), r("follow").whole());
+        add(new Type("lattice", "Harmonic lattice", ma, "Along a path", "A band of lattice points along the path, joined by strings that swing like a guitar's. High notes make more waves on each string. A kick plucks the strings along the grid, a snare the ones across, and the hats make the points sparkle"))
+                .in("a", "Path", Kind.PATH).out("o", "Strings", Kind.MARKS).out("dots", "Points", Kind.MARKS).out("sparks", "Sparkles", Kind.MARKS).out("places", "Where the points are", Kind.POINTS)
+                .set(list("grid", "Grid", "Triangles: strings run three ways. Squares: two ways", "triangles", "triangles", "squares"),
+                        n("size", "Size", 12, 80, 28, "How far apart the points are, in pixels").px().whole(), n("width", "Width", 20, 300, 120, "How wide the band is, in pixels. Plug Pressure in and it swells as you press").px().whole(),
+                        n("thickness", "Thickness", 0.5f, 8, 2, "How thick the strings are").px(), n("points", "Points", 0, 100, 50, "How big the points are. They swell with the bass. 0: none").whole(),
+                        n("harmonics", "Harmonics", 1, 8, 5, "How many waves the highest note makes on each string. 1: always one bow").whole().in(MUSIC),
+                        n("react", "React", 0, 100, 70, "How far the music swings the strings").whole().in(MUSIC), n("pluck", "Pluck", 0, 100, 70, "How hard kicks and snares pluck them").whole().in(MUSIC),
+                        n("hum", "Hum", 0, 100, 40, "How fast the strings vibrate").whole().in(MUSIC), n("drift", "Drift", 0, 100, 20, "How fast the colours drift along it, when they run along").whole().in(MUSIC), r("follow").whole());
         add(new Type("repeat", "Repeat marks", ma, "Copy", "Draws finished marks again: mirrored, round the canvas, spinning round the stroke, or in a row. Mirror copies and Rows repeat the path instead, so each copy can look different"))
                 .in("a", "Marks", Kind.MARKS).out("o", "Marks", Kind.MARKS)
                 .set(list("kind", "Kind", "Mirror: left to right, then up and down (3 at most). Kaleido: turned round the middle of the canvas. Spin: round the stroke, turning. Row: one after another", "kaleido",

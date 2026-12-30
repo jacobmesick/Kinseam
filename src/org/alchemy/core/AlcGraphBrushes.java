@@ -286,6 +286,20 @@ final class AlcGraphBrushes {
                 + "wire l2.o -> out.2\nwire p1.o -> t.lines\nwire p2.o -> t.spread\nwire p3.o -> t.rise\nwire p4.o -> t.roll\n"
                 + "wire p5.o -> t.push\nwire p6.o -> t.rough\nwire p7.o -> t.terrain\nwire p8.o -> t.fine\nwire p9.o -> t.width\n"
                 + "wire p10.o -> t.blend\n");
+        add("Harmonic Lattice nodes", "node pp src-pressure 0 120\nnode n2 number 0 340\nset n2.v = 0.2\nnode mx math 235 200\nset mx.op = biggest\n"
+                + "node p1 pin 470 200\nset p1.pin = 1\nset p1.affects = new\nset p1.name = Size\nnode p2 pin 470 370\nset p2.pin = 2\n"
+                + "set p2.affects = new\nset p2.name = Width\nnode p3 pin 470 540\nset p3.pin = 3\nset p3.affects = all\n"
+                + "set p3.name = Thickness\nnode p4 pin 470 710\nset p4.pin = 4\nset p4.affects = all\nset p4.name = Harmonics\n"
+                + "node p5 pin 470 880\nset p5.pin = 5\nset p5.affects = all\nset p5.name = React\nnode p6 pin 470 1050\nset p6.pin = 6\n"
+                + "set p6.affects = all\nset p6.name = Pluck\nnode p7 pin 470 1220\nset p7.pin = 7\nset p7.affects = all\nset p7.name = Hum\n"
+                + "node p8 pin 470 1390\nset p8.pin = 8\nset p8.affects = all\nset p8.name = Points\nnode pen pen 470 0\n"
+                + "node mt math 705 370\nnode la lattice 940 100\nnode ra ramp 1175 -200\nset ra.from = my two\nnode wh mix 1410 200\n"
+                + "set wh.c2 = #ffffff\nset wh.m = 45\nnode l1 layer 1645 0\nnode l2 layer 1645 220\nnode l3 layer 1645 440\n"
+                + "set l3.c1 = #ffffff\nnode out brush 1880 0\nwire pp.o -> mx.a\nwire n2.o -> mx.b\nwire mx.o -> mt.a\nwire p2.o -> mt.b\n"
+                + "wire mt.o -> la.width\nwire pen.o -> la.a\nwire p1.o -> la.size\nwire p3.o -> la.thickness\nwire p4.o -> la.harmonics\n"
+                + "wire p5.o -> la.react\nwire p6.o -> la.pluck\nwire p7.o -> la.hum\nwire p8.o -> la.points\nwire la.o -> l1.a\n"
+                + "wire ra.o -> l1.c\nwire la.dots -> l2.a\nwire ra.o -> wh.c1\nwire wh.o -> l2.c\nwire la.sparks -> l3.a\n"
+                + "wire l1.o -> out.1\nwire l2.o -> out.2\nwire l3.o -> out.3\n");
     }
 
     private AlcGraphBrushes() {
