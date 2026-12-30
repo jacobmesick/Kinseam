@@ -423,3 +423,14 @@ December 29, evening. Jacob said yes to packaging the 1,000-stroke copy as the n
 3. **It is in the installed Kinseam's update folder.** Jacob installs it with Help > Install update and restart. To go back to .59, put the contents of
    `Kinseam-update-2026.12.21.59.zip` in that folder and install again. The installer also keeps the files it replaces in `update\backups`.
 4. Pull requests 13 (nodes) and 14 (brush groups) are not in it. The next version number is .61.
+
+## Put together as 2026.12.21.61
+
+December 30. Branch `claude/ship-61`, from `claude/stroke-limit` (94c5ef8b). Not merged to master, not released.
+
+1. **Fixed:** once the last stroke had left the canvas, the Brush Lab stopped before the step that empties the canvas fluid and lets it sleep, so its
+   currents were kept and moved the next stroke. It runs one frame more now (`rested` in `BrushLab.animate`). The live tests `pulse` and `drift` found it.
+   Anything else that must be put to rest when a brush has no strokes left has to come before `if (undone.none(live)) return`, or get that extra frame.
+2. **Made:** the PDF manual, the installer and the update zip.
+3. **Tests:** `showlog.sh` sets its own colours. When running tests by hand, don't run the same live test in two folders at once: each stops the other's Kinseam.
+4. **Not in it:** pull requests 13 (nodes) and 14 (brush groups).

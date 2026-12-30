@@ -2943,15 +2943,19 @@ public class BrushLab extends AlcModule implements AlcConstants {
         return false;
     }
 
+    private boolean rested = true;
+
     private void animate() {
         long now = AlcTime.ms();
         double dt = Math.min(100, now - lastFrame);
         lastFrame = now;
         stepKeep(now);
         stepGhosts((float) dt / 1000f, now);
-        if (undone.none(live)) {
+        boolean none = undone.none(live);
+        if (none && rested) {
             return;
         }
+        rested = none;   // the last stroke has gone: one frame more, for the fluid to be emptied and go to sleep
         IdentityHashMap<AlcShape, Boolean> on = AlcStrokeRecorder.onCanvas();
         stepHush((float) dt / 1000f);
         stepGrow((float) dt / 1000f, now);
