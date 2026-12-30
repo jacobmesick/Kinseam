@@ -279,13 +279,11 @@ final class AlcGraphBrushes {
                 + "set p3.name = Rise\nnode p4 pin 0 690\nset p4.pin = 4\nset p4.affects = all\nset p4.name = Flow\nnode p5 pin 0 860\n"
                 + "set p5.pin = 5\nset p5.affects = all\nset p5.name = Pulse\nnode p6 pin 0 1030\nset p6.pin = 6\nset p6.affects = all\n"
                 + "set p6.name = Rough\nnode p7 pin 0 1200\nset p7.pin = 7\nset p7.affects = all\nset p7.name = Terrain\nnode p8 pin 0 1370\n"
-                + "set p8.pin = 8\nset p8.affects = all\nset p8.name = Detail\nnode p9 pin 0 1540\nset p9.pin = 9\nset p9.affects = all\n"
-                + "set p9.name = Width\nnode p10 pin 0 1710\nset p10.pin = 10\nset p10.affects = all\nset p10.name = Blend\n"
-                + "node t topography 235 0\nnode mi mine 470 300\nnode l1 layer 705 0\nnode l2 layer 705 300\nnode out brush 940 0\n"
-                + "wire pen.o -> t.a\nwire t.o -> l1.a\nwire mi.o -> l1.c\nwire t.index -> l2.a\nwire mi.o -> l2.c\nwire l1.o -> out.1\n"
-                + "wire l2.o -> out.2\nwire p1.o -> t.lines\nwire p2.o -> t.spread\nwire p3.o -> t.rise\nwire p4.o -> t.roll\n"
-                + "wire p5.o -> t.push\nwire p6.o -> t.rough\nwire p7.o -> t.terrain\nwire p8.o -> t.fine\nwire p9.o -> t.width\n"
-                + "wire p10.o -> t.blend\n");
+                + "set p8.pin = 8\nset p8.affects = all\nset p8.name = Detail\nnode t topography 235 0\nnode mi mine 470 300\n"
+                + "node l1 layer 705 0\nnode l2 layer 705 300\nnode out brush 940 0\nwire pen.o -> t.a\nwire t.o -> l1.a\nwire mi.o -> l1.c\n"
+                + "wire t.index -> l2.a\nwire mi.o -> l2.c\nwire l1.o -> out.1\nwire l2.o -> out.2\nwire p1.o -> t.lines\n"
+                + "wire p2.o -> t.spread\nwire p3.o -> t.rise\nwire p4.o -> t.roll\nwire p5.o -> t.push\nwire p6.o -> t.rough\n"
+                + "wire p7.o -> t.terrain\nwire p8.o -> t.fine\n");
         add("Harmonic Lattice nodes", "node pp src-pressure 0 120\nnode n2 number 0 340\nset n2.v = 0.2\nnode mx math 235 200\nset mx.op = biggest\n"
                 + "node p1 pin 470 200\nset p1.pin = 1\nset p1.affects = new\nset p1.name = Size\nnode p2 pin 470 370\nset p2.pin = 2\n"
                 + "set p2.affects = new\nset p2.name = Width\nnode p3 pin 470 540\nset p3.pin = 3\nset p3.affects = all\n"
