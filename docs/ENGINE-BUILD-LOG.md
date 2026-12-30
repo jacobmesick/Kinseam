@@ -499,6 +499,14 @@ December 29, evening. Jacob said yes to packaging the 1,000-stroke copy as the n
     90 strokes with no pause, frames a second, old and new: Particle Burst 56 and 57, Voronoi Shatter 51 and 50, Voronoi Cellular Weave 28 and 57; all 90 move.
     Ink Bleed 0.7 and 9: paint that has dried rests in both, so none move after that. A wash dries by the clock: counted in frames, many wet strokes
     slowed each other down and stayed wet. `ShatterNodeCheck`.
+23. **Mycelium, Kintsugi, Christmas Lights, Moire, Frost** (`AlcGraphThreads`, `AlcGraphCrack`, `AlcGraphLights`, `AlcGraphMoire`, `AlcGraphFrost`), each with a node of
+    its own: Mycelium, Crack, Fairy lights, Moire, Frost. Their pulse, shadow, light, sockets, second set of lines and glints are outputs, so each can have its own layer.
+    Mycelium threads find each other through `Ground.webs`; without that they circle their own stroke, never join up, and there are half as many again.
+    They find the lines of Brush Lab and node strokes, not those of the other old brushes, as the old one did.
+    Moire's straight lines and rings are worked out whole and cut at the band, not square by square. Its turn starts at rest with each stroke, not when Kinseam started.
+    90 strokes with no pause, frames a second, old and new: Mycelium 18 and 27 (after 18 s), Kintsugi 29 and 57, Christmas Lights 4 and 8, Moire 16 and 56, Frost 55 and 53.
+    All move, but for Moire: in 22 of the 90 short strokes the picture changed enough to count within 2 seconds (58 for the old one). On the nodes, not the sliders: Kintsugi's Grow, Moire's Pattern.
+    `FrostNodeCheck`.
 
 ## Saved canvases come back moving
 

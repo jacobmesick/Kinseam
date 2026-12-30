@@ -2601,6 +2601,11 @@ final class AlcGraphNodes {
         put("shards", AlcGraphShatter.Shards.class);
         put("livingcells", AlcGraphShatter.Tissue.class);
         put("wash", AlcGraphWash.Wash.class);
+        put("mycelium", AlcGraphThreads.class);
+        put("crack", AlcGraphCrack.class);
+        put("fairylights", AlcGraphLights.class);
+        put("moire", AlcGraphMoire.class);
+        put("frost", AlcGraphFrost.class);
         put("rolling", AlcGraphInch.Rolling.class);
         put("flowers", AlcGraphBloom.Flowers.class);
         put("drawnline", AlcGraphTrail.Drawn.class);

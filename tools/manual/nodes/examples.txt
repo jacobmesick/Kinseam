@@ -579,3 +579,55 @@ set livingcells.width = 100
 set livingcells.size = 24
 set dots.size = 5
 set colour.c = #ffb03f
+@ mycelium
+pen > mycelium > layer > brush
+mycelium.spores > dots.a
+dots > layer2 > brush
+colour > layer2.c
+set mycelium.grow = 100
+set mycelium.spread = 60
+set dots.size = 6
+set colour.c = #ffb03f
+@ crack
+pen > crack > layer2
+crack.shadow > layer.a
+layer > brush
+layer2 > brush
+colour > layer2.c
+colour2 > layer.c
+set crack.grows = at once
+set crack.width = 14
+set colour.c = #e8c45a
+set colour2.c = #5a4a1a
+@ fairylights
+pen > fairylights > layer2
+fairylights.glow > layer.a
+layer > brush
+layer2 > brush
+ramp > layer2.c
+ramp > layer.c
+set fairylights.size = 16
+set fairylights.spacing = 40
+set ramp.by = in turn
+set ramp.colours = 5
+@ moire
+pen > moire > layer > brush
+moire.top > layer2.a
+layer2 > brush
+colour > layer2.c
+set moire.pattern = follow
+set moire.size = 110
+set moire.spacing = 9
+set moire.angle = 60
+set colour.c = #ffb03f
+@ frost
+pen > frost > layer > brush
+ramp > layer.c
+set frost.grow = 100
+set frost.density = 80
+set frost.long = 90
+set ramp.colours = 4
+set ramp.c1 = #ffffff
+set ramp.c2 = #bff4ff
+set ramp.c3 = #7fd8ff
+set ramp.c4 = #d2c4ff

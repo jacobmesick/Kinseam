@@ -231,3 +231,13 @@ Give **Edge** a layer of its own under the glazes, in a darker colour, for the r
 Draw round something and it breaks. A **Ramp** in the layer's Colour runs across the shards. With **Then** on drift on, every kick takes it further apart.
 @ livingcells
 Put **Dots**, **Flowers** or a **Glow** of its own on **Hearts**. Filled cells under a web in another colour look like stained glass.
+@ mycelium
+Draw several strokes near each other and they join up. Give **Spores and knots** to **Dots** or **Flowers**, and **Pulse** a layer in a brighter colour.
+@ crack
+Give **Shadow** a dark layer underneath. A **Palette** in gold colours makes each seam its own gold; any other colour works too.
+@ fairylights
+A thin **Ribbon** makes the wire. Put **Light round them** underneath the bulbs, with the same **Ramp** set to in turn. For sequence, give both as many **Colours**.
+@ moire
+Put both outputs on layers of their own, and try two colours. Keep **Angle** small: the wider the turn, the finer the waves.
+@ frost
+Give **Glints** a white layer. A **Ramp** in ice colours runs from the big needles to the finest ones.

@@ -196,9 +196,9 @@ Every node, by what comes out of it and what goes into it.
 | | Comes out of | Goes into |
 |---|---|---|
 | **Signal** | every node under Pen, Music, Waves on the tempo, Song sections, and Time and chance, Pressure curve, Press attack, Dwell, Stroke direction, Lean direction, Strokes back, Curve, Math, Number, Fall, Travel, Spectrum along, Pin to properties, Read colour | Curve, Math, Fall, Travel, Pin to properties, Palette, Gradient, Spectrum, the Layer's **Colour**, and **any setting** that takes a wire |
-| **Path** | Pen path, Smooth, Jitter, Wave, Speed stretch, Taper, Snap to grid, Straight runs, Scrawl, Scope, Comb, Glitch, Slice, Mirror copies, Rows, Turn, Overshoot, Orbit, Drips, Turntable, Dance, Field lines, Crawl, Grow, Rolling copies, Sound wave | Smooth, Jitter, Wave, Speed stretch, Taper, Snap to grid, Straight runs, Scrawl, Scope, Comb, Glitch, Slice, Mirror copies, Rows, Turn, Overshoot, Orbit, Drips, Turntable, Dance, Field lines, Crawl, Grow, Points along, Marching points, Drum hits, Spray, Points in an area, Line or shape, Ribbon, Glow, Rolling copies, Nib, Calligraphy, Lines, Glitter, Music stipple, Smoke puffs, Smoke wisps, Wash, Spectrum teeth, Sound wave, Rays, Weave, Shape, Fill lines, Cells, Shards, Living cells, Contours, Particles, Vine, Roots, Topography, Harmonic lattice |
-| **Points** | Drips, Grow, Points along, Marching points, Drum hits, Spray, Points in an area, Scatter, Burst apart, Living cells, Vine, Roots, Harmonic lattice | Scatter, Burst apart, Dots, Small shapes, Flowers, Stamps, Shapes from a file, My SVG |
-| **Marks** | Grow, Line or shape, Ribbon, Glow, Rolling copies, Nib, Calligraphy, Lines, Glitter, Music stipple, Smoke puffs, Smoke wisps, Wash, Spectrum teeth, Sound wave, Rays, Weave, Dots, Small shapes, Flowers, Stamps, Shapes from a file, My SVG, Shape, Fill lines, Cells, Shards, Living cells, Contours, Particles, Vine, Roots, Topography, Harmonic lattice, Cutter, Repeat marks, Feedback | Cutter, Repeat marks, Feedback, Layer |
+| **Path** | Pen path, Smooth, Jitter, Wave, Speed stretch, Taper, Snap to grid, Straight runs, Scrawl, Scope, Comb, Glitch, Slice, Mirror copies, Rows, Turn, Overshoot, Orbit, Drips, Turntable, Dance, Field lines, Crawl, Grow, Rolling copies, Sound wave | Smooth, Jitter, Wave, Speed stretch, Taper, Snap to grid, Straight runs, Scrawl, Scope, Comb, Glitch, Slice, Mirror copies, Rows, Turn, Overshoot, Orbit, Drips, Turntable, Dance, Field lines, Crawl, Grow, Points along, Marching points, Drum hits, Spray, Points in an area, Line or shape, Ribbon, Glow, Rolling copies, Nib, Calligraphy, Lines, Glitter, Music stipple, Smoke puffs, Smoke wisps, Wash, Spectrum teeth, Sound wave, Rays, Weave, Shape, Fill lines, Cells, Shards, Living cells, Contours, Particles, Vine, Roots, Mycelium, Crack, Fairy lights, Moire, Frost, Topography, Harmonic lattice |
+| **Points** | Drips, Grow, Points along, Marching points, Drum hits, Spray, Points in an area, Scatter, Burst apart, Living cells, Vine, Roots, Mycelium, Harmonic lattice | Scatter, Burst apart, Dots, Small shapes, Flowers, Stamps, Shapes from a file, My SVG |
+| **Marks** | Grow, Line or shape, Ribbon, Glow, Rolling copies, Nib, Calligraphy, Lines, Glitter, Music stipple, Smoke puffs, Smoke wisps, Wash, Spectrum teeth, Sound wave, Rays, Weave, Dots, Small shapes, Flowers, Stamps, Shapes from a file, My SVG, Shape, Fill lines, Cells, Shards, Living cells, Contours, Particles, Vine, Roots, Mycelium, Crack, Fairy lights, Moire, Frost, Topography, Harmonic lattice, Cutter, Repeat marks, Feedback | Cutter, Repeat marks, Feedback, Layer |
 | **Colour** | Pin a colour, Colour, My colour, Palette, Alternate, Gradient, Ramp, Spectrum, Mix colours, Adjust colour | Pin a colour, Adjust colour, Read colour, Layer, and **any swatch** |
 | **Layer** | Layer | Brush, and nothing else |
 
@@ -1530,6 +1530,95 @@ Roots that start along the path, wander off and branch. Bass makes them grow in 
 | Sap | 0 to 100 | 60 | one value | Kicks send glowing sap along them. In silence it beats slowly. 0: none |
 | Follow ° | 0 to 100 | 100 | one value | How much this layer flows with the stroke's Flow, in percent: 0 stays where you drew it, 100 flows fully. A ribbon that stays while its dots drift, or the other way round |
 
+#### Mycelium
+
+Fine threads that grow off the line once you let go, fork, and turn towards your other strokes near them. The bass drives them on, hats loosen spores and a kick sends a pulse out along them.
+
+![Mycelium at work](manual/nodes/mycelium.png)
+
+- **Goes in:** **Path**
+- **Comes out:** **Threads** (marks), **Pulse** (marks), **Spores and knots** (points)
+- **In the picture:** Pen path → Mycelium → Layer → Brush; Mycelium (Spores and knots) → Dots (Points); Dots → Layer → Brush; Colour → Layer (Colour)
+- **Try:** Draw several strokes near each other and they join up. Give **Spores and knots** to **Dots** or **Flowers**, and **Pulse** a layer in a brighter colour.
+
+| Setting | From, to | Starts at | Wire | What it does |
+|---|---|---|---|---|
+| ***With the music*** | | | | *What the beat, the bass and the hi-hats do to it* |
+| Growth | 0 to 100 | 50 | one value | How fast they grow |
+| Branching | 0 to 100 | 40 | one value | How often a thread forks. Busy music forks more |
+| Seek | 0 to 300 | 120 | one value | How far a tip can sense another stroke and turn towards it, in pixels. Where it gets there it ties a knot |
+| Spread | 1 to 100 | 40 | one value | How much one stroke can grow before it rests |
+| Width | 0.5 to 12 | 1 | all along | How thick the threads are |
+| Spores | 0 to 100 | 40 | one value | Specks that hats loosen from the newest growth. 0: none |
+| Pulse | 0 to 100 | 60 | one value | A kick sends a pulse out along the threads: how fast and how long it is. 0: none |
+
+#### Crack
+
+A jagged crack with side cracks, filled as a kintsugi bowl is with gold. It spreads once you let go, and light runs over it. Shadow is a wider copy, a little lower, to go underneath.
+
+![Crack at work](manual/nodes/crack.png)
+
+- **Goes in:** **Path**
+- **Comes out:** **Seams** (marks), **Shadow** (marks)
+- **In the picture:** Pen path → Crack → Layer; Crack (Shadow) → Layer (Marks); Layer → Brush; Layer → Brush; Colour → Layer (Colour); Colour → Layer (Colour)
+- **Try:** Give **Shadow** a dark layer underneath. A **Palette** in gold colours makes each seam its own gold; any other colour works too.
+
+| Setting | From, to | Starts at | Wire | What it does |
+|---|---|---|---|---|
+| Width | 1 to 60 | 6 | all along | The widest part of the seam, in pixels |
+| Jagged | 0 to 100 | 14 | all along | How sharply it zigzags, in pixels |
+| Side cracks | 0 to 100 | 50 | one value | How many smaller cracks split off |
+| Appears | bit by bit, at once | bit by bit | by hand | Bit by bit: it spreads out from where you began. At once: it is there when you let go |
+| ***With the music*** | | | | *What the beat, the bass and the hi-hats do to it* |
+| Speed | 0 to 100 | 30 | one value | Bit by bit: how fast it spreads |
+| Jumps | 0 to 100 | 100 | one value | Bit by bit: how far it leaps on every kick and snare |
+| Shine | 0 to 100 | 50 | one value | Light running over the seams; high notes brighten them all. 0: none |
+
+#### Fairy lights
+
+Bulbs in sockets along a wire, blinking in time with the beat. Ramp, in turn, gives them their colours. Those that are off are dark in the same colour.
+
+![Fairy lights at work](manual/nodes/fairylights.png)
+
+- **Goes in:** **Path**
+- **Comes out:** **Bulbs** (marks), **Light round them** (marks), **Sockets** (marks)
+- **In the picture:** Pen path → Fairy lights → Layer; Fairy lights (Light round them) → Layer (Marks); Layer → Brush; Layer → Brush; Ramp → Layer (Colour); Ramp → Layer (Colour)
+- **Try:** A thin **Ribbon** makes the wire. Put **Light round them** underneath the bulbs, with the same **Ramp** set to in turn. For sequence, give both as many **Colours**.
+
+| Setting | From, to | Starts at | Wire | What it does |
+|---|---|---|---|---|
+| Pattern | steady, alternate, chase, sequence, random, strobe, pulse | chase | all along | How they blink. Steady twinkles a little; strobe flashes on every beat; pulse follows how loud it is |
+| ***With the music*** | | | | *What the beat, the bass and the hi-hats do to it* |
+| Speed | 1 to 8 | 2 | one value | Steps to the beat |
+| Spacing | 6 to 200 | 34 | all along | How far apart they are, in pixels |
+| Size | 1 to 60 | 9 | all along | How big a bulb is, in pixels |
+| Light | 0 to 100 | 60 | one value | How strong the light round a lit bulb is. It is an output of its own |
+| Press | 0 to 100 | 100 | one value | Press harder for bigger bulbs, with a pen: how much. 0: all the same size |
+| Aim | hang, pen, lean | pen | all along | Hang: they hang down. Pen: each points the way your pen points as you draw it. Lean: the way the pen leans |
+| Colours | 2 to 8 | 5 | one value | Sequence: how many colours take turns. As many as the Ramp has |
+
+#### Frost
+
+Ice needles that grow off the line and branch at sixty degrees, like frost on a window. The quiet slows them, the bass drives them on, and hats and kicks make their tips glint. Tap for a snowflake.
+
+![Frost at work](manual/nodes/frost.png)
+
+- **Goes in:** **Path**
+- **Comes out:** **Needles** (marks), **Glints** (marks)
+- **In the picture:** Pen path → Frost → Layer → Brush; Ramp → Layer (Colour)
+- **Try:** Give **Glints** a white layer. A **Ramp** in ice colours runs from the big needles to the finest ones.
+
+| Setting | From, to | Starts at | Wire | What it does |
+|---|---|---|---|---|
+| Reach | 10 to 400 | 70 | all along | How long the longest needles are, in pixels. Read where each one starts |
+| Density | 0 to 100 | 50 | one value | How many crystals start along the line |
+| Branches | 0 to 3 | 2 | one value | How many times they branch |
+| ***With the music*** | | | | *What the beat, the bass and the hi-hats do to it* |
+| Growth | 0 to 100 | 50 | one value | How fast they grow |
+| Bass | 0 to 100 | 50 | one value | The bass and busy music make them grow in spurts |
+| Glint | 0 to 100 | 50 | one value | Hats twinkle on the tips. 0: none |
+| Shimmer | 0 to 100 | 50 | one value | A kick flashes many glints at once. 0: none |
+
 #### Topography
 
 Contour lines, as on a map: the path is a ridge. All its strokes make one land. Where they cross, the hills add up and their colours fade into each other, and what other brushes drew lifts it. A Ramp colours it by height.
@@ -1865,6 +1954,30 @@ Lines like a map's, in a band along the path or the area it goes round. The musi
 | Push | 0 to 100 | 0 | one value | A kick pushes the lines out a step (rings outward, follow and ridge lines away from the stroke) |
 | Roll | 0 to 100 | 0 | one value | The lines roll out steadily, faster when the music is loud |
 | Swell | 0 to 100 | 0 | one value | The bass swells the lines |
+
+#### Moire
+
+Two sets of fine lines on top of each other in a band along the path. One moves with the music, and wide waves sweep through them both. Give each a layer.
+
+![Moire at work](manual/nodes/moire.png)
+
+- **Goes in:** **Path**
+- **Comes out:** **Lines that stay** (marks), **Lines that move** (marks)
+- **In the picture:** Pen path → Moire → Layer → Brush; Moire (Lines that move) → Layer (Marks); Layer → Brush; Colour → Layer (Colour)
+- **Try:** Put both outputs on layers of their own, and try two colours. Keep **Angle** small: the wider the turn, the finer the waves.
+
+| Setting | From, to | Starts at | Wire | What it does |
+|---|---|---|---|---|
+| Pattern | lines, rings, follow | lines | all along | Lines: straight ones, the way you drew. Rings: round the middle of the stroke. Follow: lines that trace it |
+| Size | 8 to 600 | 140 | all along | How wide the band is, in pixels |
+| Spacing | 3 to 40 | 6 | all along | How far apart the lines are, in pixels. Finer ones make bigger waves |
+| Weight | 10 to 80 | 40 | all along | How thick the lines are, in percent of the spacing. About half gives the strongest waves |
+| Angle | 0 to 100 | 25 | all along | How far the moving set is turned at rest: a little makes wide slow waves |
+| ***With the music*** | | | | *What the beat, the bass and the hi-hats do to it* |
+| Drift | 0 to 100 | 20 | all along | The moving set turns by itself, so the waves sweep |
+| Bass | 0 to 100 | 50 | all along | The bass turns it |
+| Kick | 0 to 100 | 50 | all along | A kick snaps it bigger, and the waves jump |
+| Shimmer | 0 to 100 | 30 | all along | Busy music shakes it |
 
 ### Marks: Copy
 

@@ -817,6 +817,40 @@ public final class AlcNodes {
                         n("direction", "Direction", -180, 180, 0, "Which way they are pulled, in degrees. 0: down. 180: up, like trees. Wire a slow signal in and they sway").whole(),
                         n("grow", "Grow", 0, 100, 50, "How fast they grow").whole().in(MUSIC), n("bass", "Bass", 0, 100, 50, "The bass and busy music make them grow in spurts").whole().in(MUSIC),
                         n("sap", "Sap", 0, 100, 60, "Kicks send glowing sap along them. In silence it beats slowly. 0: none").whole().in(MUSIC), r("follow").whole());
+        add(new Type("mycelium", "Mycelium", ma, "Along a path", "Fine threads that grow off the line once you let go, fork, and turn towards your other strokes near them. The bass drives them on, hats loosen spores and a kick sends a pulse out along them"))
+                .in("a", "Path", Kind.PATH).out("o", "Threads", Kind.MARKS).out("pulse", "Pulse", Kind.MARKS).out("spores", "Spores and knots", Kind.POINTS)
+                .set(n("grow", "Growth", 0, 100, 50, "How fast they grow").whole().in(MUSIC), n("branching", "Branching", 0, 100, 40, "How often a thread forks. Busy music forks more").whole().in(MUSIC),
+                        n("seek", "Seek", 0, 300, 120, "How far a tip can sense another stroke and turn towards it, in pixels. Where it gets there it ties a knot").px().whole(),
+                        n("spread", "Spread", 1, 100, 40, "How much one stroke can grow before it rests").whole(), n("width", "Width", 0.5f, 12, 1, "How thick the threads are").px(),
+                        n("spores", "Spores", 0, 100, 40, "Specks that hats loosen from the newest growth. 0: none").whole().in(MUSIC),
+                        n("pulse", "Pulse", 0, 100, 60, "A kick sends a pulse out along the threads: how fast and how long it is. 0: none").whole().in(MUSIC));
+        add(new Type("crack", "Crack", ma, "Along a path", "A jagged crack with side cracks, filled as a kintsugi bowl is with gold. It spreads once you let go, and light runs over it. Shadow is a wider copy, a little lower, to go underneath"))
+                .in("a", "Path", Kind.PATH).out("o", "Seams", Kind.MARKS).out("shadow", "Shadow", Kind.MARKS)
+                .set(n("width", "Width", 1, 60, 6, "The widest part of the seam, in pixels").px(), n("jag", "Jagged", 0, 100, 14, "How sharply it zigzags, in pixels").px(), n("branches", "Side cracks", 0, 100, 50, "How many smaller cracks split off").whole(),
+                        list("grows", "Appears", "Bit by bit: it spreads out from where you began. At once: it is there when you let go", "bit by bit", "bit by bit", "at once").fixed(),
+                        n("speed", "Speed", 0, 100, 30, "Bit by bit: how fast it spreads").whole().in(MUSIC), n("hits", "Jumps", 0, 100, 100, "Bit by bit: how far it leaps on every kick and snare").whole().in(MUSIC),
+                        n("shine", "Shine", 0, 100, 50, "Light running over the seams; high notes brighten them all. 0: none").whole().in(MUSIC));
+        add(new Type("fairylights", "Fairy lights", ma, "Along a path", "Bulbs in sockets along a wire, blinking in time with the beat. Ramp, in turn, gives them their colours. Those that are off are dark in the same colour"))
+                .in("a", "Path", Kind.PATH).out("o", "Bulbs", Kind.MARKS).out("glow", "Light round them", Kind.MARKS).out("sockets", "Sockets", Kind.MARKS)
+                .set(list("pattern", "Pattern", "How they blink. Steady twinkles a little; strobe flashes on every beat; pulse follows how loud it is", "chase", AlcGraphLights.PATTERNS),
+                        n("speed", "Speed", 1, 8, 2, "Steps to the beat").whole().in(MUSIC), n("spacing", "Spacing", 6, 200, 34, "How far apart they are, in pixels").px(), n("size", "Size", 1, 60, 9, "How big a bulb is, in pixels").px(),
+                        n("glow", "Light", 0, 100, 60, "How strong the light round a lit bulb is. It is an output of its own").whole().in(MUSIC),
+                        n("press", "Press", 0, 100, 100, "Press harder for bigger bulbs, with a pen: how much. 0: all the same size").whole(),
+                        list("aim", "Aim", "Hang: they hang down. Pen: each points the way your pen points as you draw it. Lean: the way the pen leans", "pen", "hang", "pen", "lean"),
+                        n("colours", "Colours", 2, 8, 5, "Sequence: how many colours take turns. As many as the Ramp has").counts());
+        add(new Type("moire", "Moire", ma, "Fill an area", "Two sets of fine lines on top of each other in a band along the path. One moves with the music, and wide waves sweep through them both. Give each a layer"))
+                .in("a", "Path", Kind.PATH).out("o", "Lines that stay", Kind.MARKS).out("top", "Lines that move", Kind.MARKS)
+                .set(list("pattern", "Pattern", "Lines: straight ones, the way you drew. Rings: round the middle of the stroke. Follow: lines that trace it", "lines", AlcGraphMoire.PATTERNS),
+                        n("size", "Size", 8, 600, 140, "How wide the band is, in pixels").px(), n("spacing", "Spacing", 3, 40, 6, "How far apart the lines are, in pixels. Finer ones make bigger waves").px(),
+                        n("weight", "Weight", 10, 80, 40, "How thick the lines are, in percent of the spacing. About half gives the strongest waves"), n("angle", "Angle", 0, 100, 25, "How far the moving set is turned at rest: a little makes wide slow waves"),
+                        n("drift", "Drift", 0, 100, 20, "The moving set turns by itself, so the waves sweep").in(MUSIC), n("bass", "Bass", 0, 100, 50, "The bass turns it").in(MUSIC),
+                        n("kick", "Kick", 0, 100, 50, "A kick snaps it bigger, and the waves jump").in(MUSIC), n("shimmer", "Shimmer", 0, 100, 30, "Busy music shakes it").in(MUSIC));
+        add(new Type("frost", "Frost", ma, "Along a path", "Ice needles that grow off the line and branch at sixty degrees, like frost on a window. The quiet slows them, the bass drives them on, and hats and kicks make their tips glint. Tap for a snowflake"))
+                .in("a", "Path", Kind.PATH).out("o", "Needles", Kind.MARKS).out("glints", "Glints", Kind.MARKS)
+                .set(n("long", "Reach", 10, 400, 70, "How long the longest needles are, in pixels. Read where each one starts").px(), n("density", "Density", 0, 100, 50, "How many crystals start along the line").whole(),
+                        n("branches", "Branches", 0, 3, 2, "How many times they branch").whole(), n("grow", "Growth", 0, 100, 50, "How fast they grow").whole().in(MUSIC),
+                        n("bass", "Bass", 0, 100, 50, "The bass and busy music make them grow in spurts").whole().in(MUSIC), n("glint", "Glint", 0, 100, 50, "Hats twinkle on the tips. 0: none").whole().in(MUSIC),
+                        n("shimmer", "Shimmer", 0, 100, 50, "A kick flashes many glints at once. 0: none").whole().in(MUSIC));
         add(new Type("topography", "Topography", ma, "Along a path", "Contour lines, as on a map: the path is a ridge. All its strokes make one land. Where they cross, the hills add up and their colours fade into each other, and what other brushes drew lifts it. A Ramp colours it by height"))
                 .in("a", "Path", Kind.PATH).out("o", "Lines", Kind.MARKS).out("index", "Every fifth line", Kind.MARKS)
                 .set(n("lines", "Lines", 3, 20, 8, "How many lines one ridge has").whole(), n("spread", "Spread", 12, 150, 45, "How wide the slopes are, in pixels").px().whole(),
