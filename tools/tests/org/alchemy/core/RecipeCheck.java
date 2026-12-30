@@ -38,7 +38,7 @@ public class RecipeCheck {
                 for (AlcGraph.Node p : r.graph.nodes) {
                     pins += AlcNodes.isPin(p.type) ? 1 : 0;
                 }
-                need(pins <= 4 && r.graph.problems().isEmpty(), n + " comes with at most 4 pin nodes, and nothing wrong: " + pins + " " + r.graph.problems());
+                need(pins <= AlcRecipe.MAX_PINS && r.graph.problems().isEmpty(), n + " comes with at most 8 pin nodes, as many as the dashboard shows, and nothing wrong: " + pins + " " + r.graph.problems());
                 continue;
             }
             boolean all = r.pins.size() >= 2 && r.pins.size() <= 4;
