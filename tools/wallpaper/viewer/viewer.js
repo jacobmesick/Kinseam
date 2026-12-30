@@ -2,6 +2,7 @@
 // bass, mids, highs and kicks. It holds no brushes and can't edit anything. GPL v3, like Kinseam.
 'use strict';
 (async function () {
+  if (!window.KINSEAM) throw new Error('the drawing is missing: unzip the whole folder first');
   const K = window.KINSEAM, cv = document.getElementById('c'), g = cv.getContext('2d', { alpha: false });
   const BLEND = ['source-over', 'lighter', 'screen', 'multiply', 'lighten', 'darken', 'difference'];
   const set = { sensitivity: 1, movement: 1, brightness: 1, zoom: 1, fps: 60 };
@@ -173,6 +174,9 @@
     if (set.fps && now < due - 1) return;
     due = Math.max(now, due + 1000 / (set.fps || 60));
     const dt = Math.min(0.1, (now - last) / 1000); last = now;
+    const r = Math.min(2, window.devicePixelRatio || 1);   // some hosts give the size late, and without telling
+    if (cv.width !== Math.round(innerWidth * r) || cv.height !== Math.round(innerHeight * r)) size();
+    if (!W || !H) return;
     step(now, dt);
   }
 
@@ -232,4 +236,9 @@
   }
   window.kinseamTest = { mu, step, set, draw };   // for the checks
   requestAnimationFrame(loop);
-})();
+})().catch((e) => {   // never just a black screen
+  const d = document.createElement('div');
+  d.style.cssText = 'position:fixed;inset:0;display:flex;align-items:center;justify-content:center;font:20px system-ui,sans-serif;color:#f6e3b4;text-align:center;padding:10vw';
+  d.textContent = 'Kinseam wallpaper: ' + (e && e.message || e);
+  document.body.appendChild(d);
+});
