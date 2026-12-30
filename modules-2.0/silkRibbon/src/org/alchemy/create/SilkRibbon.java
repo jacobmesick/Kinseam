@@ -266,7 +266,7 @@ public class SilkRibbon extends AlcModule implements AlcConstants {
 
     @Override
     public void mousePressed(MouseEvent e) {
-        drawing = new Ribbon(System.nanoTime());
+        drawing = new Ribbon(org.alchemy.core.AlcLiving.seed());
         live.add(drawing);
         drawing.pts.add(new float[]{e.getX(), e.getY(), pressure()});
     }

@@ -62,6 +62,9 @@ public class AlcClockTimer extends Timer {
             stop();
             return;
         }
+        if (sandbox.resting) {
+            return;
+        }
         sandbox.enter();
         try {
             super.fireActionPerformed(e);

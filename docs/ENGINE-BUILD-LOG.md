@@ -424,6 +424,26 @@ December 29, evening. Jacob said yes to packaging the 1,000-stroke copy as the n
    `Kinseam-update-2026.12.21.59.zip` in that folder and install again. The installer also keeps the files it replaces in `update\backups`.
 4. Pull requests 13 (nodes) and 14 (brush groups) are not in it. The next version number is .61.
 
+## Saved canvases come back moving
+
+Jacob, 2026-12-29: every stroke stays alive to the music. Until now only 21 old brushes did after Save Canvas and Open Canvas; Brush Lab and
+node strokes, Roots, Vine and others came back still. Branch `claude/canvas-stays-alive`, on `claude/stroke-limit` (.60).
+
+1. **The file.** After the end of the `.kcanvas` comes `KLIV`, the living SVG's recording (`AlcLivingDrawing`, strokes only) and each shape's stroke.
+   Older Kinseams never read that far: .59 opens the new files as before. Files without it, or with a damaged one, open as they did.
+2. **Opening** (`AlcCanvasStore.wake`, `AlcLiving.wake`, `AlcLivingRun.replace`). The saved shapes stand there at once. Strokes no brush keeps by itself
+   (`AlcKeep`, `AlcMusic`) are drawn again out of sight, and take their shapes' place, at the same depth and in the stroke limit's own list, once they
+   are as big as they were (12 s at most). They pass through `AlcLayerLimit.restored` as before.
+3. **The same drawing, not another one.** Frost and Roots came back as other crystals and other roots. `AlcLiving.seed()` gives a stroke its seed and
+   remembers it. Roots, Vine, Frost, Silk Ribbon, Tessellation, Frequency Bloom, Harmonic Lattice,
+   Light Painting and Waveform Calligraphy ask it. A brush that leaves things to chance and doesn't ask comes back still, looking right.
+4. **Clear, then Undo:** opened drawings and canvases (living SVGs too) hold still while they are off the canvas and go on when Undo brings them
+   back; the last six Clears are kept (`AlcLivingRun.rest`).
+5. **Stays still:** strokes drawn with an affect on, taps that fill, MIDI Brush, Mycelium (its growth depends on what was near), pieces that floated away.
+6. **Measured** (4 cores, no graphics card): 150 strokes of five brushes: 11 fps before and after opening, all moving after about 8 s, saved in 0.3 s,
+   file 2.7 MB, about 6% of it the recording. A small canvas: 50 KB, 57 KB with it.
+7. **Tests:** `tools/tests/canvasalive.sh`, `living.sh`, `puppet.sh`. **Not tested:** Windows, tablet, Resolume.
+
 ## Old brushes into nodes: Vine first
 
 Jacob, 2026-12-29: everything goes in the node system, and the old menu goes once all brushes are in. Brushes that repeat a motif become
@@ -465,4 +485,4 @@ variations of one. Branch `claude/brushes-into-nodes`. Nothing is folded, remove
     list changes: every brush keeps its name, file, presets, MIDI pads and place on the Show List. Jacob went over the 37 groups on 2026-12-30 and
     chose the leads. A family stands in its lead's folder, or its old brush's when an example leads it (Hoarfrost stands under Particles, with Frost
     under it). The search shows brushes on their own, and so does a chip whose folder the family isn't in. `BrushListCheck`, `brushlist.sh`.
-14. **Not tested:** Windows, tablet, Resolume, the new engine, saved canvases and living SVGs with the new brushes, the slower live tests.
+14. **Not tested:** Windows, tablet, Resolume, living SVGs with the new brushes, the slower live tests.
