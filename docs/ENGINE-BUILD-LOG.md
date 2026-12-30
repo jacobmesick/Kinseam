@@ -279,7 +279,7 @@ first brush. Branch `claude/remove-alchemy-leftovers`, pull request 12, on top o
 2. **Line** (`modules-2.0/line`): the brush at start and first in the list. A tap makes a dot.
 3. **Updating:** an in-app update never deletes modules, so `AlcPlugins.RETIRED` skips the old zips.
 4. **Mistake to avoid:** strokes of a removed brush first came back frozen in the middle of a swell. In a saved canvas the music's hold on
-   a stroke is kept under its brush's class, so `AlcCanvasStore` now hands those strokes to Line's Music settings.
+   a stroke is kept under its brush's class, so `AlcCanvasStore` hands those strokes to `AlcMusic.retired()`, which is always on: Line itself starts with Music off (Jacob, 2026-12-29).
    Jacob's Dragon canvas then came back the same as in .57, path for path.
 5. **Building:** `tools/build-core-module.sh` replaces `build-classic-modules.sh`. The update zip and the installer need the
    new Line module. The manual's PDF and brush pictures have not been made again.

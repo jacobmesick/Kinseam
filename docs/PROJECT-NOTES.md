@@ -235,7 +235,7 @@ on both systems it can also send NDI. Design: `docs/superpowers/specs/2026-12-12
   module is built by `tools/build-core-module.sh`.
 - **The original Alchemy brushes and affects are gone** (December 2026, Jacob's choice), except Mirror, which is
   Kinseam's own. An in-app update never deletes modules, so `AlcPlugins.RETIRED` skips the old zips. Strokes drawn
-  with them open from a saved canvas and go on moving with the music, on the Line brush's Music settings (`AlcCanvasStore.readBrushes`). The brush at start, and first in the list, is `modules-2.0/line`.
+  with them open from a saved canvas and go on moving with the music, moved by `AlcMusic.retired()`, whatever Line is set to (`AlcCanvasStore.readBrushes`). The brush at start, and first in the list, is `modules-2.0/line`.
 - **Mac start-up:** system look (no Quaqua), the old `AlcNative` menu-bar helper only if present,
   JPen guarded (mouse still draws), OpenGL through a bare CGL context (`AlcGpu.Engine.macContext`;
   GLFW would need the main thread). `-Dkinseam.gpu=true|false` overrides the switch for tests.

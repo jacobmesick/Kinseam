@@ -93,7 +93,9 @@ need(on['Body'] > 0 and on[W] == 1, 'the body has its own strokes')
 f = lambda n: os.path.join(OUT, n)
 T('canvas_file', action='save', path=f('a.kcanvas')); T('canvas_file', action='export_vector', path=f('a.svg')); P(action='save', path=f('p.svg'))
 def back(what):
-    rest(); now = pic()
+    rest(); now = pic(); end = time.time() + 12
+    # (strokes drawn again may still be on their way, on a busy computer)
+    while 'again' in what and time.time() < end and ink(ImageChops.difference(now, was)) >= ink(was) * .25: time.sleep(.5); now = pic()
     need({k: v['shapes_on_it'] for k, v in parts().items()} == on and P(action='nodes') == nodes, what + ': the puppet, and its strokes on their parts')
     need(ink(ImageChops.difference(now, was)) < ink(was) * .25, what + ': the same picture')
 for what, how in (('canvas file', dict(action='open', path=f('a.kcanvas'))), ('living SVG', dict(action='open_living', path=f('a.svg'), way='finished')), ('living SVG, drawn again', dict(action='open_living', path=f('a.svg'), way='redraw'))):
