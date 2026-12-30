@@ -616,14 +616,7 @@ public final class AlcLiving {
     }
 
     AlcLivingRun play(AlcLivingDrawing d, boolean finished, String name) {
-        for (Map.Entry<String, List<GeneralPath>> e : d.stamps.entrySet()) {
-            lentStamps.put(e.getKey(), e.getValue());
-            AlcStamps.lend(e.getKey(), e.getValue());
-        }
-        for (Map.Entry<String, float[]> e : d.grains.entrySet()) {
-            lentGrains.put(e.getKey(), e.getValue());
-            AlcGrain.lend(e.getKey(), e.getValue());
-        }
+        lend(d);
         AlcLivingRun run = new AlcLivingRun(d, finished, name);
         runs.add(run);
         run.tick();
@@ -639,6 +632,11 @@ public final class AlcLiving {
                 System.err.println("Kinseam living SVG: its puppet can't be read - " + e.getMessage());
             }
         }
+        startTimer();
+        return run;
+    }
+
+    private void startTimer() {
         if (timer == null) {
             timer = new AlcClockTimer(16, new ActionListener() {
 
@@ -648,7 +646,116 @@ public final class AlcLiving {
             });
         }
         timer.start();
-        return run;
+    }
+
+    private static void lend(AlcLivingDrawing d) {
+        for (Map.Entry<String, List<GeneralPath>> e : d.stamps.entrySet()) {
+            lentStamps.put(e.getKey(), e.getValue());
+            AlcStamps.lend(e.getKey(), e.getValue());
+        }
+        for (Map.Entry<String, float[]> e : d.grains.entrySet()) {
+            lentGrains.put(e.getKey(), e.getValue());
+            AlcGrain.lend(e.getKey(), e.getValue());
+        }
+    }
+
+    // ---------------------------------------------------------------- a saved canvas
+
+    /**
+     * How these shapes were drawn, to keep beside a saved canvas; which: for each shape, its stroke's place in it, or -1.
+     * Null: none of them could be drawn again. Quick (Swing thread): the pen's points are shared, not copied
+     */
+    static AlcLivingDrawing recording(List<AlcShape> shapes, int[] which) {
+        AlcCanvas c = Alchemy.canvas;
+        AlcLivingDrawing d = new AlcLivingDrawing();
+        d.w = Math.max(1, c.getWidth());
+        d.h = Math.max(1, c.getHeight());
+        Map<String, Boolean> plays = new HashMap<String, Boolean>();
+        IdentityHashMap<AlcLivingDrawing.Stroke, Integer> made = new IdentityHashMap<AlcLivingDrawing.Stroke, Integer>();
+        for (int i = 0; i < which.length; i++) {
+            AlcLivingDrawing.Stroke s = shapes.get(i).drawn;
+            which[i] = -1;
+            if (s == null || s.stillOnly || s.n == 0 || !plays(s.brush, plays)) {
+                continue;
+            }
+            Integer at = made.get(s);
+            if (at == null) {
+                AlcLivingDrawing.Stroke o = copy(s);
+                o.part = null;   // the canvas file says that, with its turn and its reverse
+                o.gone = -1;
+                at = d.items.size();
+                made.put(s, at);
+                d.items.add(o);
+            }
+            which[i] = at;
+        }
+        if (d.items.isEmpty()) {
+            return null;
+        }
+        pack(d);
+        return d;
+    }
+
+    /**
+     * A canvas was opened: byIndex are its shapes, which says whose stroke each is, moving those a brush moves by itself
+     * already. The other strokes are drawn again, and take their shapes' places (in groups too: the stroke limit's lists)
+     */
+    void wake(AlcLivingDrawing d, AlcShape[] byIndex, int[] which, java.util.BitSet moving, List<List<AlcShape>> groups, String name) {
+        lend(d);
+        List<AlcLivingDrawing.Stroke> strokes = d.strokes();
+        long last = 0;
+        for (AlcLivingDrawing.Stroke s : strokes) {
+            last = Math.max(last, s.start + s.length());
+        }
+        for (AlcLivingDrawing.Stroke s : strokes) {
+            s.start += AlcTime.ms() - last;   // on this run's clock, before anything drawn from here on
+        }
+        java.util.BitSet alive = new java.util.BitSet();
+        Map<AlcLivingDrawing.Stroke, List<AlcShape>> old = new java.util.LinkedHashMap<AlcLivingDrawing.Stroke, List<AlcShape>>();
+        for (int i = 0; i < which.length; i++) {
+            AlcShape sh = byIndex[i];
+            if (sh == null || which[i] < 0 || which[i] >= strokes.size()) {
+                continue;
+            }
+            AlcLivingDrawing.Stroke s = strokes.get(which[i]), on = sh.drawn;
+            if (on != null) {   // where it is on the puppet (AlcPuppets.standing)
+                s.part = on.part;
+                s.turn = on.turn;
+                s.twin = on.twin;
+                s.twinBy = on.twinBy;
+            }
+            sh.drawn = s;   // saved again, as a canvas or a living SVG, it is still known how it was drawn
+            if (moving.get(i)) {
+                alive.set(which[i]);
+            }
+            List<AlcShape> l = old.get(s);
+            if (l == null) {
+                old.put(s, l = new ArrayList<AlcShape>());
+            }
+            l.add(sh);
+        }
+        IdentityHashMap<AlcShape, List<AlcShape>> groupOf = new IdentityHashMap<AlcShape, List<AlcShape>>();
+        for (List<AlcShape> g : groups) {
+            for (AlcShape s : g) {
+                groupOf.put(s, g);
+            }
+        }
+        AlcLivingRun run = new AlcLivingRun(name);
+        for (Map.Entry<AlcLivingDrawing.Stroke, List<AlcShape>> e : old.entrySet()) {
+            AlcLivingDrawing.Stroke s = e.getKey();
+            // (drawn again it would lack what an affect did to it: that one stays as it is)
+            if (!alive.get(strokes.indexOf(s)) && s.affects.length() == 0) {
+                AlcShape first = e.getValue().get(0);
+                AlcLivingDrawing.Stroke w = asItStands(s, first);
+                w.twin = s.twin;
+                w.twinBy = s.twinBy;
+                run.replace(w, e.getValue(), groupOf.get(first));
+            }
+        }
+        if (run.total() > 0) {
+            runs.add(run);
+            startTimer();
+        }
     }
 
     private void tickAll() {
