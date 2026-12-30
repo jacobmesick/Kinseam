@@ -521,6 +521,7 @@ December 29, evening. Jacob said yes to packaging the 1,000-stroke copy as the n
       Silk's and Tessellation's colours run there and back instead of jumping from last to first. A tessellation stroke that is undone leaves its places to the later strokes.
     - Speed, new engine, no pause between strokes, old and new (frames a second, software drawing on Linux): 90 strokes of Tessellation 54.6 and 56.6, Lightning 44 to 49 and 57 to 60, Silk Ribbon 55.7 and 55.4,
       Storm Clouds 9.8 to 11.8 and 10.4 to 11.5, Circuit Trace 56 and 58; 60 circles of Texture Fill 28 and 55 (the old one's own clock runs at 30). All strokes kept moving; Storm Clouds churn slowly, 73 of 90 had changed within two seconds.
+    - All 37 in the running program: drawn, saved as a canvas, opened, saved and opened again. Every one came back, and those that move went on moving. A Spin Shapes stroke can swing out of the picture for a while, as the old one does.
     - Checks: `TilesNodeCheck`, new. Not tried: a tablet, Windows, Resolume, Jacob's own two texture files.
 
 ## Saved canvases come back moving
@@ -585,4 +586,3 @@ variations of one. Branch `claude/brushes-into-nodes`. Nothing is folded, remove
     chose the leads. A family stands in its lead's folder, or its old brush's when an example leads it (Hoarfrost stands under Particles, with Frost
     under it). The search shows brushes on their own, and so does a chip whose folder the family isn't in. `BrushListCheck`, `brushlist.sh`.
 14. **Not tested:** Windows, tablet, Resolume, living SVGs with the new brushes, the slower live tests.
-    - All 37 in the running program: drawn, saved as a canvas, opened, saved and opened again. Every one came back, and those that move went on moving. A Spin Shapes stroke can swing out of the picture for a while, as the old one does.
