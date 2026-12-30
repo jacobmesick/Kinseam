@@ -2318,7 +2318,7 @@ final class AlcGraphNodes {
             int shades = plain && m.vary() > 0 ? m.shades() : 1;   // one colour, varied: shades of it
             if (!plain) {
                 m = like && ramp != null && m instanceof Bands ? m : m.cut(steps);
-            } else if (shades < 2 && !m.fades() && m.sheet(m.count() - 1) == 0) {
+            } else if (shades < 2 && !m.fades() && (m.count() == 0 || m.sheet(m.count() - 1) == 0)) {
                 shown = m;
             } else {
                 plain = false;
@@ -2556,6 +2556,7 @@ final class AlcGraphNodes {
         put("drumhits", AlcGraphStamp.Drums.class);
         put("filestamps", AlcGraphStamp.Shapes.class);
         put("glow", AlcGraphGlow.Glow.class);
+        put("calligraphy", AlcGraphScript.Calligraphy.class);
         put("rolling", AlcGraphInch.Rolling.class);
         put("flowers", AlcGraphBloom.Flowers.class);
         put("drawnline", AlcGraphTrail.Drawn.class);

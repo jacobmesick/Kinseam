@@ -209,3 +209,5 @@ Give its layer a **Ramp** with **Ping pong** once and **Slide** on time, and the
 Give all three outputs a layer of their own and the same **Ramp**. **The copies, as paths** lets you put anything on the copies: stamps, dashes, a glow.
 @ flowers
 A **Palette** in the layer's Colour gives each ring its own colour, or each flower with **Colours run** on flower by flower. Put them on **Drum hits** and they come up where the drums hit.
+@ calligraphy
+Write with the music on: the sound goes into the edges as you go. A **Ramp** in the layer's Colour runs along the ink. Give **Droplets** a layer and a colour of their own, or leave them out.

@@ -283,6 +283,9 @@ public final class AlcGraphRun {
             for (int d = 0; "drumhits".equals(n.type) && d < 3; d++) {
                 l.add(AlcGraphStamp.HITS[d]);
             }
+            for (String e : "calligraphy".equals(n.type) ? AlcGraphScript.EDGES : new String[0]) {
+                l.add(e);
+            }
         }
         return l;
     }

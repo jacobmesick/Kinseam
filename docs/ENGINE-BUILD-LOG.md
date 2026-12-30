@@ -472,6 +472,11 @@ December 29, evening. Jacob said yes to packaging the 1,000-stroke copy as the n
    `Marks.sheet` keeps the rings apart: gold edges in one colour would otherwise become one shape, under all the petals.
    Edges go when there are many petals on the canvas, as in the old brush. For that a node has to be counted (`AlcGraphTrail.count`, then `many` in `step`); Glow wasn't, and is now.
    Checked: `BloomNodeCheck`; both side by side; 90 strokes with no pause, 55 frames a second beside the module's 52 (Light Painting nodes now 54 beside 54).
+18. **Waveform Calligraphy nodes.** One new node, **Calligraphy** (`AlcGraphScript`): the nib, the wet ink, and its droplets as an output of their own.
+   The sound at both edges is kept for each point as it is written (`Wave left`, `Wave right` in `Ink.drawn`, from `AlcGraphScript.Recorder`), as "when drawn" signals are.
+   Sway is a setting now. Dry is on the node: eight sliders is the most a brush has, and the old one had nine.
+   Fixed on the way: a Layer asked Flowers with no points yet for the sheet of its last mark, and divided by zero (found by `GraphChanceCheck`).
+   Checked: `ScriptNodeCheck`; both side by side; 90 strokes with no pause, 57 frames a second beside the module's 59.
 
 ## Saved canvases come back moving
 

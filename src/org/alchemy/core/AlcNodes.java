@@ -657,6 +657,14 @@ public final class AlcNodes {
                         n("angle", "Angle", 0, 360, 45, "How the tip is held, in degrees: 0 flat, 45 the slant of a right-handed pen, 90 upright"),
                         list("held", "Held", "Still: always at Angle. With the pen: it turns as the pen leans round, on tablets that report tilt", "still", "still", "with the pen").fixed(),
                         list("sides", "Sides", "Two: front and back can have different colours, with Alternate. One: the same all over", "two", "two", "one").fixed(), follow);
+        add(new Type("calligraphy", "Calligraphy", ma, "Along a path", "A broad nib and wet ink. What you hear while you write goes into the ink's edges for good; the ink stays wet and the music goes on moving it. Droplets are flicked off it on the hats"))
+                .in("a", "Path", Kind.PATH).out("o", "Ink", Kind.MARKS).out("drops", "Droplets", Kind.MARKS)
+                .set(r("width", 18).px(), n("hair", "Hairline", 2, 100, 12, "How thin the thinnest part is, in percent of the width. 100: an even line"),
+                        n("angle", "Angle", 0, 180, 35, "How the nib is held, in degrees: strokes across it are thick, along it thin"),
+                        n("ink", "Ink", 0, 100, 50, "How much the sound playing while you write roughens the ink's edges"),
+                        n("wave", "Wave", 0, 100, 40, "How much the sound pulses along the wet ink").in(MUSIC), n("swell", "Swell", 0, 100, 50, "How much kicks and the bass swell the wet ink").in(MUSIC),
+                        n("tilt", "Tilt", 0, 100, 40, "How far the note turns the nib, which moves the thick and the thin parts").in(MUSIC), n("sway", "Sway", 0, 100, 40, "How far the nib sways by itself, so that the ink breathes in silence too").in(MUSIC),
+                        n("splash", "Splash", 0, 100, 40, "Hats flick droplets off the wet ink").in(MUSIC), n("dry", "Dry", 0, 60, 0, "Seconds from pen down until the ink dries and holds still. 0: it stays wet").in(MUSIC));
         add(new Type("lines", "Lines", ma, "Along a path", "Several thin lines running side by side along a path")).in("a", "Path", Kind.PATH).out("o", "Marks", Kind.MARKS)
                 .set(r("count").counts(), r("gap").px(), r("width", 2).px(), r("fray").px().whole(), follow);
         add(new Type("rays", "Rays", ma, "Along a path", "A straight stroke at every step along a path: needles, hatching, bars. Plug Speed or Bass into Length")).in("a", "Path", Kind.PATH).out("o", "Marks", Kind.MARKS)

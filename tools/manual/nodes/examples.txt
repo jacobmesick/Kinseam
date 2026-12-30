@@ -507,3 +507,12 @@ set ramp.from = own
 set ramp.colours = 2
 set ramp.c1 = #ff4f8b
 set ramp.c2 = #3fc8ff
+@ calligraphy
+pen > calligraphy > layer > brush
+calligraphy.drops > layer2.a
+layer2 > brush
+colour > layer2.c
+set calligraphy.width = 46
+set calligraphy.ink = 80
+set calligraphy.splash = 100
+set colour.c = #ffb03f

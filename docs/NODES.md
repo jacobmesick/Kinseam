@@ -196,9 +196,9 @@ Every node, by what comes out of it and what goes into it.
 | | Comes out of | Goes into |
 |---|---|---|
 | **Signal** | every node under Pen, Music, Waves on the tempo, Song sections, and Time and chance, Pressure curve, Press attack, Dwell, Stroke direction, Lean direction, Strokes back, Curve, Math, Number, Fall, Travel, Spectrum along, Pin to properties, Read colour | Curve, Math, Fall, Travel, Pin to properties, Palette, Gradient, Spectrum, the Layer's **Colour**, and **any setting** that takes a wire |
-| **Path** | Pen path, Smooth, Jitter, Wave, Speed stretch, Taper, Snap to grid, Straight runs, Scrawl, Scope, Comb, Glitch, Slice, Mirror copies, Rows, Turn, Overshoot, Orbit, Drips, Turntable, Dance, Field lines, Crawl, Grow, Rolling copies | Smooth, Jitter, Wave, Speed stretch, Taper, Snap to grid, Straight runs, Scrawl, Scope, Comb, Glitch, Slice, Mirror copies, Rows, Turn, Overshoot, Orbit, Drips, Turntable, Dance, Field lines, Crawl, Grow, Points along, Marching points, Drum hits, Spray, Points in an area, Line or shape, Ribbon, Glow, Rolling copies, Nib, Lines, Rays, Weave, Shape, Fill lines, Cells, Contours, Particles, Vine, Roots, Topography, Harmonic lattice |
+| **Path** | Pen path, Smooth, Jitter, Wave, Speed stretch, Taper, Snap to grid, Straight runs, Scrawl, Scope, Comb, Glitch, Slice, Mirror copies, Rows, Turn, Overshoot, Orbit, Drips, Turntable, Dance, Field lines, Crawl, Grow, Rolling copies | Smooth, Jitter, Wave, Speed stretch, Taper, Snap to grid, Straight runs, Scrawl, Scope, Comb, Glitch, Slice, Mirror copies, Rows, Turn, Overshoot, Orbit, Drips, Turntable, Dance, Field lines, Crawl, Grow, Points along, Marching points, Drum hits, Spray, Points in an area, Line or shape, Ribbon, Glow, Rolling copies, Nib, Calligraphy, Lines, Rays, Weave, Shape, Fill lines, Cells, Contours, Particles, Vine, Roots, Topography, Harmonic lattice |
 | **Points** | Drips, Grow, Points along, Marching points, Drum hits, Spray, Points in an area, Scatter, Vine, Roots, Harmonic lattice | Scatter, Dots, Small shapes, Flowers, Stamps, Shapes from a file, My SVG |
-| **Marks** | Grow, Line or shape, Ribbon, Glow, Rolling copies, Nib, Lines, Rays, Weave, Dots, Small shapes, Flowers, Stamps, Shapes from a file, My SVG, Shape, Fill lines, Cells, Contours, Particles, Vine, Roots, Topography, Harmonic lattice, Cutter, Repeat marks, Feedback | Cutter, Repeat marks, Feedback, Layer |
+| **Marks** | Grow, Line or shape, Ribbon, Glow, Rolling copies, Nib, Calligraphy, Lines, Rays, Weave, Dots, Small shapes, Flowers, Stamps, Shapes from a file, My SVG, Shape, Fill lines, Cells, Contours, Particles, Vine, Roots, Topography, Harmonic lattice, Cutter, Repeat marks, Feedback | Cutter, Repeat marks, Feedback, Layer |
 | **Colour** | Pin a colour, Colour, My colour, Palette, Alternate, Gradient, Ramp, Spectrum, Mix colours, Adjust colour | Pin a colour, Adjust colour, Read colour, Layer, and **any swatch** |
 | **Layer** | Layer | Brush, and nothing else |
 
@@ -1187,6 +1187,31 @@ A flat pen tip, as in calligraphy: thick one way, thin the other. Where the line
 | Held | still, with the pen | still | by hand | Still: always at Angle. With the pen: it turns as the pen leans round, on tablets that report tilt |
 | Sides | two, one | two | by hand | Two: front and back can have different colours, with Alternate. One: the same all over |
 | Follow ° | 0 to 100 | 100 | one value | How much this layer flows with the stroke's Flow, in percent: 0 stays where you drew it, 100 flows fully. A ribbon that stays while its dots drift, or the other way round |
+
+#### Calligraphy
+
+A broad nib and wet ink. What you hear while you write goes into the ink's edges for good; the ink stays wet and the music goes on moving it. Droplets are flicked off it on the hats.
+
+![Calligraphy at work](manual/nodes/calligraphy.png)
+
+- **Goes in:** **Path**
+- **Comes out:** **Ink** (marks), **Droplets** (marks)
+- **In the picture:** Pen path → Calligraphy → Layer → Brush; Calligraphy (Droplets) → Layer (Marks); Layer → Brush; Colour → Layer (Colour)
+- **Try:** Write with the music on: the sound goes into the edges as you go. A **Ramp** in the layer's Colour runs along the ink. Give **Droplets** a layer and a colour of their own, or leave them out.
+
+| Setting | From, to | Starts at | Wire | What it does |
+|---|---|---|---|---|
+| Width | 0.5 to 80 | 18 | all along | How wide the ribbon or each line is, in pixels |
+| Hairline | 2 to 100 | 12 | all along | How thin the thinnest part is, in percent of the width. 100: an even line |
+| Angle | 0 to 180 | 35 | all along | How the nib is held, in degrees: strokes across it are thick, along it thin |
+| Ink | 0 to 100 | 50 | all along | How much the sound playing while you write roughens the ink's edges |
+| ***With the music*** | | | | *What the beat, the bass and the hi-hats do to it* |
+| Wave | 0 to 100 | 40 | all along | How much the sound pulses along the wet ink |
+| Swell | 0 to 100 | 50 | all along | How much kicks and the bass swell the wet ink |
+| Tilt | 0 to 100 | 40 | all along | How far the note turns the nib, which moves the thick and the thin parts |
+| Sway | 0 to 100 | 40 | all along | How far the nib sways by itself, so that the ink breathes in silence too |
+| Splash | 0 to 100 | 40 | all along | Hats flick droplets off the wet ink |
+| Dry | 0 to 60 | 0 | all along | Seconds from pen down until the ink dries and holds still. 0: it stays wet |
 
 #### Lines
 

@@ -423,6 +423,17 @@ final class AlcGraphBrushes {
                 + "wire pen.o -> al.a\nwire p2.o -> al.spacing\nwire al.o -> fl.a\nwire pr.o -> wi.a\nwire p1.o -> wi.b\n"
                 + "wire wi.o -> fl.size\nwire p3.o -> fl.petals\nwire p4.o -> fl.rest\nwire p5.o -> fl.react\nwire p6.o -> fl.spin\n"
                 + "wire p7.o -> fl.spiral\nwire p8.o -> fl.edge\nwire fl.o -> la.a\nwire ra.o -> la.c\nwire la.o -> out.1\n");
+        add("Waveform Calligraphy nodes", "node p1 pin 0 80\nset p1.pin = 1\nset p1.affects = all\nset p1.name = Width\nnode p2 pin 280 300\nset p2.pin = 2\n"
+                + "set p2.affects = all\nset p2.name = Angle\nnode p3 pin 280 240\nset p3.pin = 3\nset p3.affects = all\n"
+                + "set p3.name = Hairline\nnode p4 pin 280 420\nset p4.pin = 4\nset p4.affects = all\nset p4.name = Ink\n"
+                + "node p5 pin 280 360\nset p5.pin = 5\nset p5.affects = all\nset p5.name = Wave\nnode p6 pin 280 600\nset p6.pin = 6\n"
+                + "set p6.affects = all\nset p6.name = Swell\nnode p7 pin 280 540\nset p7.pin = 7\nset p7.affects = all\nset p7.name = Tilt\n"
+                + "node p8 pin 280 480\nset p8.pin = 8\nset p8.affects = all\nset p8.name = Splash\nnode pen pen 280 140\n"
+                + "node pr src-pressure 0 0\nnode wi math 280 0\nnode ca calligraphy 560 180\nnode my mine 560 400\n"
+                + "set my.which = Secondary\nnode mp mine 560 700\nnode la layer 840 180\nnode lb layer 840 340\nnode out brush 1120 140\nwire pen.o -> ca.a\n"
+                + "wire pr.o -> wi.a\nwire p1.o -> wi.b\nwire wi.o -> ca.width\nwire p2.o -> ca.angle\nwire p3.o -> ca.hair\n"
+                + "wire p4.o -> ca.ink\nwire p5.o -> ca.wave\nwire p6.o -> ca.swell\nwire p7.o -> ca.tilt\nwire p8.o -> ca.splash\n"
+                + "wire ca.o -> la.a\nwire ca.drops -> lb.a\nwire mp.o -> la.c\nwire my.o -> lb.c\nwire la.o -> out.1\nwire lb.o -> out.2\n");
     }
 
     private AlcGraphBrushes() {
