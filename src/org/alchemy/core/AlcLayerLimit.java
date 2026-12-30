@@ -119,10 +119,11 @@ public final class AlcLayerLimit {
                 }
                 for (AlcShape s : AlcStrokeRecorder.onCanvas().keySet()) {
                     // (what came after the next pen down is the next stroke's: quick strokes count one by one)
-                    if (!snap.containsKey(s) && !taken.containsKey(s) && (next[0] == null || ((java.util.Map<?, ?>) next[0]).containsKey(s))) {
+                    if (!snap.containsKey(s) && !taken.containsKey(s) && !late.containsKey(s) && (next[0] == null || ((java.util.Map<?, ?>) next[0]).containsKey(s))) {
                         added.add(s);
                     }
                 }
+                collectLate(added);
                 if (!added.isEmpty()) {
                     strokes.add(added);
                 }
@@ -169,7 +170,42 @@ public final class AlcLayerLimit {
         }
     }
 
+    /** shapes that joined a stroke before it was counted: the shape, and the one it was put beside */
+    private final IdentityHashMap<AlcShape, AlcShape> late = new IdentityHashMap<AlcShape, AlcShape>();
+
+    /** A shape a brush adds to a stroke later on (a layer that had nothing to show yet) belongs to that stroke and goes with it */
+    void joined(AlcShape near, AlcShape s) {
+        for (int i = strokes.size() - 1; i >= 0; i--) {
+            for (AlcShape o : strokes.get(i)) {
+                if (o == near) {
+                    strokes.get(i).add(s);
+                    return;
+                }
+            }
+        }
+        // its stroke isn't counted yet: without this, a quick next stroke would get the shape
+        late.put(s, near);
+    }
+
+    /** the shapes that joined these while they weren't counted yet, and those that joined them in turn */
+    private void collectLate(List<AlcShape> added) {
+        if (late.isEmpty()) {
+            return;
+        }
+        for (int i = 0; i < added.size(); i++) {
+            for (java.util.Iterator<java.util.Map.Entry<AlcShape, AlcShape>> it = late.entrySet().iterator(); it.hasNext();) {
+                java.util.Map.Entry<AlcShape, AlcShape> e = it.next();
+                if (e.getValue() == added.get(i)) {
+                    added.add(e.getKey());
+                    it.remove();
+                }
+            }
+        }
+        late.keySet().retainAll(AlcStrokeRecorder.onCanvas().keySet());
+    }
+
     void cleared() {
+        late.clear();
         AlcStrokeRoom.get().cleared(strokes);
         strokes.clear();
         before = null;

@@ -1353,6 +1353,9 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
             s.setCarry(near.getCarry());
         }
         addWithShape(i, s);
+        if (!sandbox) {
+            AlcLayerLimit.get().joined(near, s);
+        }
         if (above) {
             shapes.set(i, near);
             shapes.set(i + 1, s);
