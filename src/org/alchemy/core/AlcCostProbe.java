@@ -77,6 +77,8 @@ final class AlcCostProbe {
         int shapes;
         /** work units per frame while the stroke moves (the dearest frame seen) */
         float units;
+        /** the most units in one frame of shapes the new engine gets as outlines, not as the pen's points */
+        float outlined;
         /** units by AlcCost.PARTS */
         float[] parts = new float[AlcCost.PARTS.length];
         /** seconds after letting go until it stops changing; infinite: it never does */
@@ -97,7 +99,7 @@ final class AlcCostProbe {
 
         /** drawing one stroke, ms a frame */
         float drawMs() {
-            return work >= 0 ? AlcCost.inkMs(units, shapes) : units * AlcCost.msPerUnit();
+            return work >= 0 ? AlcCost.inkMs(outlined, shapes) : units * AlcCost.msPerUnit();
         }
 
         float msPerStroke() {
@@ -241,10 +243,11 @@ final class AlcCostProbe {
         }
     }
 
-    /** time the brush's own work with several strokes on its canvas, for one of them */
+    /** time the brush's own work with one stroke on its canvas and with several: what each more adds */
     private static void timeWork(final AlcPreviewSandbox box, final AlcRecipe r, final Result res, final Runnable then) {
         final int[] drawn = {1};
-        final long[] from = {0, 0};   // when timing began, and the work done until then
+        final long[] from = {System.currentTimeMillis(), box.workNanos};   // when timing began, and the work done until then
+        final float[] one = {-1};   // a frame's work with the one stroke, ms
         final javax.swing.Timer t = new javax.swing.Timer((int) SAMPLE_MS, null);
         t.addActionListener(new ActionListener() {
 
@@ -254,6 +257,10 @@ final class AlcCostProbe {
                 try {
                     if (over) {
                         res.work = 0;
+                    } else if (one[0] < 0) {
+                        if (now - from[0] >= TIME_MS / 2) {
+                            one[0] = (box.workNanos - from[1]) / 1e6f / ((now - from[0]) * 60 / 1000f);
+                        }
                     } else if (drawn[0] < TOGETHER) {
                         stroke(box, r, (drawn[0] - TOGETHER / 2) * 25);
                         drawn[0]++;
@@ -264,7 +271,7 @@ final class AlcCostProbe {
                         from[1] = box.workNanos;
                     } else if (from[1] >= 0 && now - from[0] >= TIME_MS) {
                         float frames = (now - from[0]) * 60 / 1000f;
-                        res.work = (box.workNanos - from[1]) / 1e6f / frames / TOGETHER;
+                        res.work = Math.max(0, (box.workNanos - from[1]) / 1e6f / frames - one[0]) / (TOGETHER - 1);
                         over = true;
                     }
                 } catch (Throwable ex) {
@@ -363,14 +370,16 @@ final class AlcCostProbe {
 
     /** keep the dearest frame seen */
     private static void measure(Result res, List<AlcShape> shapes, boolean fxOrClear) {
-        float u = 0;
+        float u = 0, lined = 0;
         float[] parts = new float[AlcCost.PARTS.length];
         for (AlcShape s : shapes) {
             float[] b = AlcCost.breakdown(s);
+            float was = u;
             for (int i = 0; i < b.length; i++) {
                 parts[i] += b[i];
                 u += b[i];
             }
+            lined += s.getInk() == null ? u - was : 0;
             if (AlcCost.leavesCard(s.blend, fxOrClear)) {
                 res.leavesCard = true;
                 res.blendName = blendName(s.blend);
@@ -379,6 +388,7 @@ final class AlcCostProbe {
         if (u >= res.units) {
             res.units = u;
             res.parts = parts;
+            res.outlined = lined;
             res.shapes = shapes.size();
         }
     }

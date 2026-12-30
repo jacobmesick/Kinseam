@@ -127,14 +127,15 @@ final class AlcCost {
     }
 
     /**
-     * Drawing on the new engine: so much for every shape, and so much for a unit of work. ESTIMATES, checked against one real
-     * canvas only: 500 Wisp strokes (1500 shapes, about 597,000 units) took 0.95 ms on an RTX 5090, these say 1.02. The split between
-     * shapes and units is a guess until brushes of few and of many shapes are timed. The brush's own work comes on top: the probe times it.
+     * Drawing on the new engine, ms: so much for every shape, and so much for a unit of the shapes it gets as outlines (a line it draws
+     * from the pen's points costs next to nothing more, however long). Fitted by hand to 60 strokes each of Wisp, Frost, Silk Ribbon, Moire,
+     * Tessellation and Neon Lines at 1920x1080 on an RTX 5090 with an i7-14700KF (kinseam-dev/release-61/inkcost.py): within a third
+     * of each. The brush's own work comes on top: the probe times it.
      */
-    static final float INK_SHAPE_MS = 0.00012f, INK_UNIT_MS = 0.0000014f;
+    static final float INK_SHAPE_MS = 0.00016f, INK_UNIT_MS = 0.000002f;
 
-    static float inkMs(float units, int shapes) {
-        return units * INK_UNIT_MS + shapes * INK_SHAPE_MS;
+    static float inkMs(float outlineUnits, int shapes) {
+        return outlineUnits * INK_UNIT_MS + shapes * INK_SHAPE_MS;
     }
 
     /** how many moving strokes like this fill a 60 FPS frame */

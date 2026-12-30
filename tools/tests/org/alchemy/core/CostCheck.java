@@ -41,11 +41,16 @@ public class CostCheck {
         float known = AlcCost.msPerUnit();
         need(Math.abs(AlcCost.msPerUnitNow(100000, 1f) * 100000 - 1f) < 1e-4f, "costing now: never more than the picture took to draw");
         need(AlcCost.msPerUnitNow(10, 5f) == known && AlcCost.msPerUnitNow(0, 5f) == known && AlcCost.msPerUnitNow(10, 0) == known, "and the learnt cost otherwise");
-        float wisps = AlcCost.inkMs(597000, 1500);
-        need(wisps > 0.7f && wisps < 1.3f, "the new engine: 500 Wisps drawn in about a millisecond, as measured (" + wisps + ")");
+        // (60 strokes of each at 1920x1080 on an RTX 5090, less the 0.55 ms any frame takes: units as outlines, shapes, ms measured)
+        Object[][] timed = {{"Moire", 1630000f, 120, 3.84f}, {"Frost", 140000f, 30828, 5.26f}, {"Silk Ribbon", 450000f, 5760, 1.45f}, {"Tessellation", 70000f, 1702, 0.49f}};
+        for (Object[] m : timed) {
+            float says = AlcCost.inkMs((Float) m[1], (Integer) m[2]), took = (Float) m[3];
+            need(says > took * 0.66f && says < took * 1.5f, "the new engine draws " + m[0] + " in about what was measured: " + says + ", " + took);
+        }
         AlcCostProbe.Result pr = new AlcCostProbe.Result();
         pr.measured = true;
         pr.units = 1194;
+        pr.outlined = 1194;
         pr.shapes = 3;
         pr.flowMs = 5;
         float usual = pr.msPerStroke();

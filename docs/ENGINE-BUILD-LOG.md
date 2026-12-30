@@ -546,4 +546,10 @@ variations of one. Branch `claude/brushes-into-nodes`. Nothing is folded, remove
    `RecipeCheck` (the new node brushes come with 6 to 8 pin nodes, it allows 4) and `TidyCheck` (nodes lie behind others when they are opened). 8 open windows: not run.
 6. **Not tested:** the pen, Resolume, real music, Jacob's MIDI pads.
 7. **Try-out copy:** `kinseam-dev/try-62`, "Try Kinseam .62.cmd", with a fresh copy of Jacob's settings, brushes, puppets, canvases and last drawing. Test scripts: `release-61/`.
-8. **Still to do:** the brush cost timings ("After .60", item 6).
+8. **The brush cost list, set from real timings** (this replaces "ESTIMATES" and "not calibrated" in "After .60", item 6). 60 strokes each of six brushes at
+   1920x1080 on the RTX 5090, new engine (`release-61/inkcost.py`). Lines drawn from the pen's points cost next to nothing for their length; shapes that come
+   as outlines cost 0.000002 ms a unit; every shape 0.00016 ms. The brush's own work is what each further stroke adds, not a share of everything.
+   ms a stroke, list / measured: Wisp 0.076 / 0.032, Frost 0.142 / 0.094, Silk Ribbon 0.105 / 0.045, Moire 0.185 / 0.116, Tessellation 0.043 / 0.014,
+   Neon Lines 0.037 / 0.015. The list's test stroke is about 1.4 times as long as the ones timed; the rest of the difference is the list being careful, up to twice.
+   Trust the Performance meter for what is on the canvas; the list compares brushes. Other graphics cards: not timed.
+9. **`claude/next-61` 22af6b06 merged:** the five node brushes open with nothing hidden, and `RecipeCheck` allows 8 pins (see item 5).
