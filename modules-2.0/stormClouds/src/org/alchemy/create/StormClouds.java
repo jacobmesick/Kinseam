@@ -390,16 +390,10 @@ public class StormClouds extends AlcModule implements AlcConstants {
                 changed = true;
             }
         }
-        // Kinseam: every cloud's billows are worked out at once, one cloud per core,
+        // Kinseam: the billows of every cloud are worked out at once, shared between the cores,
         // then handed to the canvas here on the Swing thread
         if (!todo.isEmpty()) {
-            final Built[] built = new Built[todo.size()];
-            AlcParallel.forEach(todo.size(), new java.util.function.IntConsumer() {
-
-                public void accept(int i) {
-                    built[i] = compute(todo.get(i));
-                }
-            });
+            Built[] built = compute(todo);
             for (int i = 0; i < built.length; i++) {
                 apply(todo.get(i), built[i]);
             }
@@ -467,22 +461,131 @@ public class StormClouds extends AlcModule implements AlcConstants {
     }
 
     private void rebuild(Cloud c) {
-        apply(c, compute(c));
+        apply(c, compute(java.util.Collections.singletonList(c))[0]);
     }
 
-    /** Work out a cloud's outlines (safe on any thread: touches only this cloud's data) */
-    private Built compute(Cloud c) {
+    /** billows worked out in one go by one core */
+    private static final int RUN = 48;
+
+    /** One layer's outlines from one run of billows: x, y pairs, and how many corners each blob has */
+    private static final class Blobs {
+
+        float[] xy = new float[2048];
+        int[] sides = new int[64];
+        int n, count;
+
+        void room(int corners) {
+            if (n + corners * 2 > xy.length) {
+                xy = java.util.Arrays.copyOf(xy, Math.max(xy.length * 2, n + corners * 2));
+            }
+            if (count == sides.length) {
+                sides = java.util.Arrays.copyOf(sides, count * 2);
+            }
+        }
+    }
+
+    /** A run of one cloud's billows */
+    private static final class Run {
+
+        final int cloud, from, to;
+        final Blobs[] p = new Blobs[BOLT];
+        float top = Float.MAX_VALUE, bottom = -Float.MAX_VALUE;
+
+        Run(int cloud, int from, int to) {
+            this.cloud = cloud;
+            this.from = from;
+            this.to = to;
+        }
+    }
+
+    /**
+     * Work out clouds' outlines. Kinseam: a cloud used to be one core's work, so a single big cloud
+     * held up the frame. Its billows are now shared out in runs, and the runs put back in their
+     * order, so the outlines are exactly the same.
+     */
+    private Built[] compute(final List<Cloud> clouds) {
+        final List<Run> runs = new ArrayList<Run>();
+        final int[] first = new int[clouds.size() + 1];
+        for (int i = 0; i < clouds.size(); i++) {
+            first[i] = runs.size();
+            int n = clouds.get(i).billows.size();
+            for (int from = 0; from < n; from += RUN) {
+                runs.add(new Run(i, from, Math.min(n, from + RUN)));
+            }
+        }
+        first[clouds.size()] = runs.size();
+        AlcParallel.forEach(runs.size(), new java.util.function.IntConsumer() {
+
+            public void accept(int i) {
+                billows(clouds.get(runs.get(i).cloud), runs.get(i));
+            }
+        });
+        final Built[] out = new Built[clouds.size()];
+        for (int i = 0; i < out.length; i++) {
+            Built b = new Built();
+            b.p = new GeneralPath[LAYERS];
+            b.top = Float.MAX_VALUE;
+            b.bottom = -Float.MAX_VALUE;
+            for (int k = first[i]; k < first[i + 1]; k++) {
+                b.top = Math.min(b.top, runs.get(k).top);
+                b.bottom = Math.max(b.bottom, runs.get(k).bottom);
+            }
+            if (b.top > b.bottom) {
+                b.top = b.bottom - 1;
+            }
+            b.env = envelope(clouds.get(i).flashT) * clouds.get(i).flashStrength;
+            out[i] = b;
+        }
+        AlcParallel.forEach(out.length * BOLT, new java.util.function.IntConsumer() {
+
+            public void accept(int i) {
+                int c = i / BOLT, k = i % BOLT;
+                out[c].p[k] = join(runs, first[c], first[c + 1], k);
+            }
+        });
+        return out;
+    }
+
+    /** One layer of a cloud from its runs, in their order */
+    private static GeneralPath join(List<Run> runs, int from, int to, int layer) {
+        int segments = 0;
+        for (int i = from; i < to; i++) {
+            Blobs b = runs.get(i).p[layer];
+            segments += b == null ? 0 : b.n / 2 + b.count;
+        }
+        GeneralPath p = new GeneralPath(GeneralPath.WIND_NON_ZERO, Math.max(1, segments));
+        for (int i = from; i < to; i++) {
+            Blobs b = runs.get(i).p[layer];
+            if (b == null) {
+                continue;
+            }
+            int at = 0;
+            for (int s = 0; s < b.count; s++) {
+                p.moveTo(b.xy[at], b.xy[at + 1]);
+                at += 2;
+                for (int k = 1; k < b.sides[s]; k++, at += 2) {
+                    p.lineTo(b.xy[at], b.xy[at + 1]);
+                }
+                p.closePath();
+            }
+        }
+        return p;
+    }
+
+    /** Work out one run of a cloud's billows (safe on any thread: only reads the cloud) */
+    private void billows(Cloud c, Run run) {
         Memo memo = MEMO_TL.get();
         float boilAmt = boil / 100f;
-        GeneralPath[] p = new GeneralPath[LAYERS];
+        Blobs[] p = run.p;
         for (int k = 0; k < BOLT; k++) {
-            p[k] = new GeneralPath(GeneralPath.WIND_NON_ZERO, c.billows.size() * 6);
+            p[k] = new Blobs();
         }
         float env = envelope(c.flashT) * c.flashStrength;
         float[] fp = c.flashPuff >= 0 && c.flashPuff < c.puffs.size() ? c.puffs.get(c.flashPuff) : null;
         float top = Float.MAX_VALUE, bottom = -Float.MAX_VALUE;
         float rg = rough / 100f * 0.22f, t = c.time;
-        for (Billow b : c.billows) {
+        for (int n = run.from; n < run.to; n++) {
+            Billow b = c.billows.get(n);
             // billows breathe in and out and drift a little, each on its own slow noise
             float breathe = 1 + boilAmt * 0.16f * noise(t * 0.35f, b.seed, 1.7f);
             float bx = b.x + boilAmt * 5 * noise(t * 0.3f, b.seed + 40, 3.1f);
@@ -515,15 +618,8 @@ public class StormClouds extends AlcModule implements AlcConstants {
                 }
             }
         }
-        if (top > bottom) {
-            top = bottom - 1;
-        }
-        Built out = new Built();
-        out.p = p;
-        out.top = top;
-        out.bottom = bottom;
-        out.env = env;
-        return out;
+        run.top = top;
+        run.bottom = bottom;
     }
 
     /** Hand a cloud's outlines and colours to its shapes (Swing thread) */
@@ -568,24 +664,22 @@ public class StormClouds extends AlcModule implements AlcConstants {
      * A lumpy billow: a circle whose edge is pushed in and out by noise, flattened
      * underneath at the cloud's base. All wound the same way so overlaps merge.
      */
-    private static void blob(Memo memo, GeneralPath p, float x, float y, float r, float rough, float seed, float base, float z) {
+    private static void blob(Memo memo, Blobs p, float x, float y, float r, float rough, float seed, float base, float z) {
         if (y - r > base) {
             return;
         }
         int sides = r < 8 ? 10 : r < 30 ? 16 : 22;
         float[] cs = COS[sides], sn = SIN[sides];
         float[] nz = edgeNoise(memo, sides, seed, z);
+        p.room(sides);
         for (int k = 0; k < sides; k++) {
             float ca = cs[k], sa = sn[k];
             float rr = r * (1 + rough * nz[k]);
             float px = x + rr * ca, py = Math.min(base, y + rr * sa);
-            if (k == 0) {
-                p.moveTo(px, py);
-            } else {
-                p.lineTo(px, py);
-            }
+            p.xy[p.n++] = px;
+            p.xy[p.n++] = py;
         }
-        p.closePath();
+        p.sides[p.count++] = sides;
     }
 
     // Kinseam: the angles are always the same few, so their cos/sin are worked out once
