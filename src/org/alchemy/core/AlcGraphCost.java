@@ -267,6 +267,8 @@ final class AlcGraphCost {
             return "bigger cells, or a narrower Band";
         } else if ("contours".equals(n.type)) {
             return "a wider Spacing, or a narrower Band";
+        } else if ("topography".equals(n.type)) {
+            return "a lower Detail, or a narrower Spread";
         } else if ("particles".equals(n.type)) {
             return "fewer particles, or a shorter Life";
         } else if ("mirror".equals(n.type) || "rows".equals(n.type) || "repeat".equals(n.type) || "turn".equals(n.type)) {

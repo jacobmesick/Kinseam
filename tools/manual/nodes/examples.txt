@@ -326,6 +326,12 @@ set stamps.size = 14
 set layer.c1 = #8a5a3b
 set layer2.c1 = #c08a5b
 set layer3.c1 = #ff5a8a
+@ topography
+stroke = wave
+pen > topography > layer > brush
+src-along > layer.c
+topography.index > layer2 > brush
+set topography.spread = 32
 @ repeat
 stroke = petal
 pen > ribbon > repeat > layer > brush

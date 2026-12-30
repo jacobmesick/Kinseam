@@ -258,7 +258,7 @@ public final class AlcNodes {
             {"spray", "radius density soft"}, {"area", "spacing angle scatter"}, {"nib", "width thickness angle"}, {"lines", "count gap width"}, {"rays", "spacing length width"},
             {"weave", "join spacing width"}, {"stamps", "shape size turn"}, {"mysvg", "size turn"}, {"shape", "style width blend"}, {"hatch", "rows angle width"}, {"cells", "pattern style size"},
             {"contours", "field spacing width"}, {"particles", "particle speed size"}, {"repeat", "kind copies speed"}, {"feedback", "echoes zoom turn"}, {"alternate", "c1 c2 every"},
-            {"vine", "size gap flowers grow shed wilt"}, {"roots", "depth density branches"}, {"fieldlines", "density length twist"}, {"ramp", "by colours c1 c2 c3 c4 c5 c6 c7 c8"}}) {
+            {"vine", "size gap flowers grow shed wilt"}, {"roots", "depth density branches"}, {"topography", "lines spread width"}, {"fieldlines", "density length twist"}, {"ramp", "by colours c1 c2 c3 c4 c5 c6 c7 c8"}}) {
             MAIN.put(s[0], s[1]);
         }
     }
@@ -675,6 +675,17 @@ public final class AlcNodes {
                         n("direction", "Direction", -180, 180, 0, "Which way they are pulled, in degrees. 0: down. 180: up, like trees. Wire a slow signal in and they sway").whole(),
                         n("grow", "Grow", 0, 100, 50, "How fast they grow").whole().in(MUSIC), n("bass", "Bass", 0, 100, 50, "The bass and busy music make them grow in spurts").whole().in(MUSIC),
                         n("sap", "Sap", 0, 100, 60, "Kicks send glowing sap along them. In silence it beats slowly. 0: none").whole().in(MUSIC), r("follow").whole());
+        add(new Type("topography", "Topography", ma, "Along a path", "Contour lines, as on a map: the path is a ridge. All its strokes make one land. Where they cross, the hills add up and their colours fade into each other, and what other brushes drew lifts it. A Ramp colours it by height"))
+                .in("a", "Path", Kind.PATH).out("o", "Lines", Kind.MARKS).out("index", "Every fifth line", Kind.MARKS)
+                .set(n("lines", "Lines", 3, 20, 8, "How many lines one ridge has").whole(), n("spread", "Spread", 12, 150, 45, "How wide the slopes are, in pixels").px().whole(),
+                        n("width", "Width", 0.5f, 6, 1, "How thick the lines are. Every fifth is one thicker").px(), n("height", "Height", 0, 200, 100, "How high the ridge is, in percent. Plug the pen's pressure in, and pressing hard makes a mountain").whole(),
+                        n("rough", "Rough", 0, 100, 30, "Rough ground: the lines wander. Busy music adds more").whole().in(MUSIC),
+                        n("rise", "Rise", 0, 100, 50, "The bass swells the hills, and the rings spread out").whole().in(MUSIC),
+                        n("roll", "Roll", 0, 100, 20, "New rings rise at the ridge and roll downhill").whole().in(MUSIC),
+                        n("push", "Push", 0, 100, 50, "A kick pushes the rings out a step").whole().in(MUSIC),
+                        n("terrain", "Terrain", 0, 100, 50, "How much other brushes' strokes lift the land they cross").whole(),
+                        n("blend", "Blend", 0, 100, 60, "Where strokes of different colours meet, how wide the fade is. 0: a hard edge").whole(),
+                        n("fine", "Detail", 1, 10, 6, "How finely the lines are traced. Fine costs more").whole(), r("follow").whole());
         add(new Type("repeat", "Repeat marks", ma, "Copy", "Draws finished marks again: mirrored, round the canvas, spinning round the stroke, or in a row. Mirror copies and Rows repeat the path instead, so each copy can look different"))
                 .in("a", "Marks", Kind.MARKS).out("o", "Marks", Kind.MARKS)
                 .set(list("kind", "Kind", "Mirror: left to right, then up and down (3 at most). Kaleido: turned round the middle of the canvas. Spin: round the stroke, turning. Row: one after another", "kaleido",

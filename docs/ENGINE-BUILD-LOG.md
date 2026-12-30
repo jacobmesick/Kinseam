@@ -448,4 +448,10 @@ variations of one. Branch `claude/brushes-into-nodes`. Nothing is folded, remove
    brushes will need it). New: Stir sways the lines, off by default. `AlcFieldNoise` is `AlcMath.noise` without the cosine table made at every call, and
    its field is the same every time Kinseam starts. The module picks a new field each start and `AlcMusic` stops moving all but its newest 1500
    lines. 4 wide strokes, software drawing: 25 frames a second for both. `FieldNodeCheck`.
-10. **Not tested:** Windows, tablet, Resolume, the new engine, saved canvases and living SVGs with the new brushes, the slower live tests.
+10. **Topography** (`AlcGraphLand`): a node works on one stroke, but these strokes are one land. BrushLab gives them all one `Ground` (`Ink.ground`, and
+   `Ink.here`: is this stroke on the canvas), which steps the shared clock once a frame and tells the neighbours when a hill comes, goes or grows. The land
+   changes only under its lock, since strokes are laid out side by side. Neighbours' colours are mixed when a Layer asks for a colour (`Marks.tint`), so any
+   colour node works, and "along" is the height. The lines are joined up (`Chains`); the module draws a piece for each cell. 10 overlapping strokes:
+   60 frames a second for both, with half the processor time (610 against 1,120 ms a second). Ridges come out a little higher than the module's when the
+   pen moves fast: it left gaps between its samples. `LandNodeCheck`; 45 and 90 strokes all move, 45 with the new engine too.
+11. **Not tested:** Windows, tablet, Resolume, the new engine, saved canvases and living SVGs with the new brushes, the slower live tests.

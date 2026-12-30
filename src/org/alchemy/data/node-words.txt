@@ -132,6 +132,16 @@ A light colour gives a big number and a dark one a small number: here the bright
 Give every kind of mark its own Layer, so each can have its own colour, opacity and look.
 @ brush
 There is one, and it always stays. Plug in the last Layer and a free socket appears for the next.
+@ topography
+Give its **Layer** a **Ramp** with **Along** in it, and the map is coloured by height: green valleys, brown slopes, snow on top. Plug **Pressure** into **Height** and pressing hard raises a mountain.
+@ roots
+Set **Direction** to 180 and they are trees; put **Stamps** on the **Tips** for blossom.
+@ vine
+Put **Stamps** or **My SVG** on the **Flower places** for flowers of your own.
+@ fieldlines
+Turn up **Stir** and the lines sway with the music like grass.
+@ dance
+Put it after any path, a **Scrawl** or **Field lines**, to make it dance.
 % src-pressure How hard you press, 0 to 1. A mouse counts as full. For thick and thin lines.
 % src-speed How fast you drew that part of the line. For lines that thin out when you flick.
 % src-tilt How far the pen leans, on tablets that report it. For shading with the side of the pen.

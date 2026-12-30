@@ -2528,6 +2528,7 @@ final class AlcGraphNodes {
         put("roots", AlcGraphRoots.class);
         put("fieldlines", AlcGraphField.FieldLines.class);
         put("dance", AlcGraphField.Dance.class);
+        put("topography", AlcGraphLand.class);
         put("cells", AlcGraphLife.Cells.class);
         put("contours", AlcGraphLife.Contours.class);
         put("particles", AlcGraphLife.Particles.class);

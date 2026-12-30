@@ -196,9 +196,9 @@ Every node, by what comes out of it and what goes into it.
 | | Comes out of | Goes into |
 |---|---|---|
 | **Signal** | every node under Pen, Music, Waves on the tempo, Song sections, and Time and chance, Pressure curve, Press attack, Dwell, Stroke direction, Lean direction, Curve, Math, Number, Fall, Travel, Spectrum along, Pin to properties, Read colour | Curve, Math, Fall, Travel, Pin to properties, Palette, Gradient, Spectrum, the Layer's **Colour**, and **any setting** that takes a wire |
-| **Path** | Pen path, Smooth, Jitter, Wave, Taper, Snap to grid, Scrawl, Scope, Comb, Glitch, Slice, Mirror copies, Rows, Turn, Overshoot, Orbit, Drips, Dance, Field lines, Crawl, Grow | Smooth, Jitter, Wave, Taper, Snap to grid, Scrawl, Scope, Comb, Glitch, Slice, Mirror copies, Rows, Turn, Overshoot, Orbit, Drips, Dance, Field lines, Crawl, Grow, Points along, Spray, Points in an area, Ribbon, Nib, Lines, Rays, Weave, Shape, Fill lines, Cells, Contours, Particles, Vine, Roots |
+| **Path** | Pen path, Smooth, Jitter, Wave, Taper, Snap to grid, Scrawl, Scope, Comb, Glitch, Slice, Mirror copies, Rows, Turn, Overshoot, Orbit, Drips, Dance, Field lines, Crawl, Grow | Smooth, Jitter, Wave, Taper, Snap to grid, Scrawl, Scope, Comb, Glitch, Slice, Mirror copies, Rows, Turn, Overshoot, Orbit, Drips, Dance, Field lines, Crawl, Grow, Points along, Spray, Points in an area, Ribbon, Nib, Lines, Rays, Weave, Shape, Fill lines, Cells, Contours, Particles, Vine, Roots, Topography |
 | **Points** | Drips, Grow, Points along, Spray, Points in an area, Scatter, Vine, Roots | Scatter, Dots, Stamps, My SVG |
-| **Marks** | Grow, Ribbon, Nib, Lines, Rays, Weave, Dots, Stamps, My SVG, Shape, Fill lines, Cells, Contours, Particles, Vine, Roots, Repeat marks, Feedback | Repeat marks, Feedback, Layer |
+| **Marks** | Grow, Ribbon, Nib, Lines, Rays, Weave, Dots, Stamps, My SVG, Shape, Fill lines, Cells, Contours, Particles, Vine, Roots, Topography, Repeat marks, Feedback | Repeat marks, Feedback, Layer |
 | **Colour** | Pin a colour, Colour, My colour, Palette, Alternate, Gradient, Ramp, Spectrum, Mix colours, Adjust colour | Pin a colour, Adjust colour, Read colour, Layer, and **any swatch** |
 | **Layer** | Layer | Brush, and nothing else |
 
@@ -695,7 +695,7 @@ The path swells with the beat and the sound wave ripples along it, each line abo
 - **Goes in:** **Path**
 - **Comes out:** **Path**
 - **In the picture:** Pen path → Dance → Ribbon → Layer → Brush
-- **Try:** 
+- **Try:** Put it after any path, a **Scrawl** or **Field lines**, to make it dance.
 
 | Setting | From, to | Starts at | Wire | What it does |
 |---|---|---|---|---|
@@ -833,7 +833,7 @@ Many lines that start round the path and wander side by side through an unseen f
 - **Goes in:** **Path**
 - **Comes out:** **Path**
 - **In the picture:** Pen path → Field lines → Lines → Layer → Brush; Along → Layer (Colour)
-- **Try:** 
+- **Try:** Turn up **Stir** and the lines sway with the music like grass.
 
 | Setting | From, to | Starts at | Wire | What it does |
 |---|---|---|---|---|
@@ -1108,7 +1108,7 @@ A vine that grows along the path. Leaves unfurl as it passes, buds open as the m
 - **Goes in:** **Path**
 - **Comes out:** **Stem** (marks), **Tendrils** (marks), **Leaves** (marks), **Flowers** (marks), **Hearts** (marks), **Flower places** (points)
 - **In the picture:** Pen path → Vine → Layer → Brush; Vine (Leaves) → Layer → Brush; Vine (Flowers) → Layer → Brush
-- **Try:** 
+- **Try:** Put **Stamps** or **My SVG** on the **Flower places** for flowers of your own.
 
 | Setting | From, to | Starts at | Wire | What it does |
 |---|---|---|---|---|
@@ -1130,7 +1130,7 @@ Roots that start along the path, wander off and branch. Bass makes them grow in 
 - **Goes in:** **Path**
 - **Comes out:** **Roots** (marks), **Line along the path** (marks), **Sap** (marks), **Tips** (points)
 - **In the picture:** Roots (Line along the path) → Layer → Brush; Pen path → Roots → Layer → Brush; Roots (Tips) → Stamps → Layer → Brush
-- **Try:** 
+- **Try:** Set **Direction** to 180 and they are trees; put **Stamps** on the **Tips** for blossom.
 
 | Setting | From, to | Starts at | Wire | What it does |
 |---|---|---|---|---|
@@ -1145,6 +1145,33 @@ Roots that start along the path, wander off and branch. Bass makes them grow in 
 | Grow | 0 to 100 | 50 | one value | How fast they grow |
 | Bass | 0 to 100 | 50 | one value | The bass and busy music make them grow in spurts |
 | Sap | 0 to 100 | 60 | one value | Kicks send glowing sap along them. In silence it beats slowly. 0: none |
+| Follow ° | 0 to 100 | 100 | one value | How much this layer flows with the stroke's Flow, in percent: 0 stays where you drew it, 100 flows fully. A ribbon that stays while its dots drift, or the other way round |
+
+#### Topography
+
+Contour lines, as on a map: the path is a ridge. All its strokes make one land. Where they cross, the hills add up and their colours fade into each other, and what other brushes drew lifts it. A Ramp colours it by height.
+
+![Topography at work](manual/nodes/topography.png)
+
+- **Goes in:** **Path**
+- **Comes out:** **Lines** (marks), **Every fifth line** (marks)
+- **In the picture:** Pen path → Topography → Layer → Brush; Along → Layer (Colour); Topography (Every fifth line) → Layer → Brush
+- **Try:** Give its **Layer** a **Ramp** with **Along** in it, and the map is coloured by height: green valleys, brown slopes, snow on top. Plug **Pressure** into **Height** and pressing hard raises a mountain.
+
+| Setting | From, to | Starts at | Wire | What it does |
+|---|---|---|---|---|
+| Lines | 3 to 20 | 8 | one value | How many lines one ridge has |
+| Spread | 12 to 150 | 45 | one value | How wide the slopes are, in pixels |
+| Width | 0.5 to 6 | 1 | all along | How thick the lines are. Every fifth is one thicker |
+| Height | 0 to 200 | 100 | one value | How high the ridge is, in percent. Plug the pen's pressure in, and pressing hard makes a mountain |
+| ***With the music*** | | | | *What the beat, the bass and the hi-hats do to it* |
+| Rough | 0 to 100 | 30 | one value | Rough ground: the lines wander. Busy music adds more |
+| Rise | 0 to 100 | 50 | one value | The bass swells the hills, and the rings spread out |
+| Roll | 0 to 100 | 20 | one value | New rings rise at the ridge and roll downhill |
+| Push | 0 to 100 | 50 | one value | A kick pushes the rings out a step |
+| Terrain | 0 to 100 | 50 | one value | How much other brushes' strokes lift the land they cross |
+| Blend | 0 to 100 | 60 | one value | Where strokes of different colours meet, how wide the fade is. 0: a hard edge |
+| Detail | 1 to 10 | 6 | one value | How finely the lines are traced. Fine costs more |
 | Follow ° | 0 to 100 | 100 | one value | How much this layer flows with the stroke's Flow, in percent: 0 stays where you drew it, 100 flows fully. A ribbon that stays while its dots drift, or the other way round |
 
 ### Marks: On points
