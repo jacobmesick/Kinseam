@@ -191,6 +191,16 @@ public final class AlcGraphRun {
         return Float.isNaN(f) ? 0 : f;
     }
 
+    /** Is it part of the land that Topography strokes share? */
+    public boolean lands() {
+        for (AlcGraphNodes.Op o : ops) {
+            if (o instanceof AlcGraphLand) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /** Does a layer breathe the canvas fluid? */
     public boolean pulses() {
         for (AlcGraphNodes.Op o : layers) {

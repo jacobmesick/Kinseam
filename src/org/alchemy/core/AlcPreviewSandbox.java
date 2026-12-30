@@ -38,6 +38,8 @@ final class AlcPreviewSandbox {
     final AlcModule real;
     private final AlcAbstractToolBar bar = new AlcAbstractToolBar() {
     };
+    /** its brush holds still: the canvas it is for was cleared, and an Undo may bring that back (AlcLivingRun) */
+    boolean resting;
     final List<AlcClockTimer> timers = new ArrayList<AlcClockTimer>();
     final List<Object> audioListeners = new ArrayList<Object>();
     /** what takes this copy off the lists it signed up to (brushes changed, palettes changed) */
@@ -292,6 +294,9 @@ final class AlcPreviewSandbox {
     }
 
     private int savedBlend;
+
+    /** time the brush copy has spent moving its strokes, and in how many goes (Swing thread) */
+    long workNanos, workRuns;
 
     void enter() {
         if (depth++ > 0) {

@@ -252,7 +252,7 @@ public class Frost extends AlcModule implements AlcConstants {
 
     @Override
     public void mousePressed(MouseEvent e) {
-        drawing = new Crystal(System.nanoTime());
+        drawing = new Crystal(org.alchemy.core.AlcLiving.seed());
         live.add(drawing);
         drawing.pts.add(new float[]{e.getX(), e.getY(), pressure()});
         canvas.redraw();

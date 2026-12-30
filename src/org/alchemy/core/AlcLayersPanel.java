@@ -440,6 +440,7 @@ final class AlcLayersPanel extends AlcPanelDialog {
             total += e.getValue()[0];
             settled += (int) e.getValue()[2];
         }
+        float each = AlcCost.msPerUnitNow(total, AlcPerf.getMsPerRender());
         StringBuilder b = new StringBuilder("<html><small>");
         int n = 0;
         for (java.util.Map.Entry<String, float[]> e : by) {
@@ -450,8 +451,8 @@ final class AlcLayersPanel extends AlcPanelDialog {
             if (n++ == 4) {
                 break;
             }
-            b.append(String.format("%s: %d%% (about %.1f ms a frame), %d moving", esc(e.getKey()), total > 0 ? Math.round(v[0] / total * 100) : 0,
-                    v[0] * AlcCost.msPerUnit(), (int) v[1]));
+            b.append(String.format("%s: %d%% (about %.1f ms a frame to draw), %d moving", esc(e.getKey()), total > 0 ? Math.round(v[0] / total * 100) : 0,
+                    v[0] * each, (int) v[1]));
             if (v[3] > 0) {
                 b.append(" - <b>its blend mode sends the frame to the processor</b>");
             }
@@ -463,7 +464,7 @@ final class AlcLayersPanel extends AlcPanelDialog {
         b.append(settled).append(" settled strokes are cached (almost free)<br>");
         long now = System.currentTimeMillis();
         String fx = AlcFxCost.summary(now);
-        float rest = AlcFxCost.restMs(AlcPerf.getMsPerRender(), total * AlcCost.msPerUnit(), now);
+        float rest = AlcFxCost.restMs(AlcPerf.getMsPerRender(), total * each, now);
         if (fx.length() > 0) {
             int cut = fx.indexOf(" (");
             b.append(esc(cut > 0 ? fx.substring(0, cut) : fx)).append(" on the graphics card");

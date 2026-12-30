@@ -1564,6 +1564,8 @@ never deletes a show, so throw away the folders you don't want.
 
 - **File > Save Canvas (editable strokes)...** / **Open Canvas...** keep the strokes so you can
   carry on later. **Keep Canvas Between Restarts** reopens your last picture by itself.
+  The picture is there at once; over the next seconds its strokes start moving to the music again. Strokes
+  drawn with an affect on, and Driftwood pieces that floated away, stay still, and so do canvases saved before this version.
 - **File > Export...** (**Ctrl+E**) saves the picture as an image, PDF or SVG. If a sleeping or network
   drive keeps Windows waiting, a small window says so while the drawing and your outputs keep running; if the
   drive stays slow, the file window opens without the list of drives.
@@ -1737,7 +1739,7 @@ on stage:
   shared, so it doesn't grow with the number of strokes. Fix: Flat, or a smaller Depth. Until a
   shaded stroke has been drawn on the card it says *measured once it's drawn on the graphics card*.
 - **Performance: What is costing now** splits the frame by the brush that drew each stroke, while
-  you draw: *"Ink Bleed: 90% (about 38 ms a frame), 75 moving"*. This is the troubleshooting view:
+  you draw: *"Ink Bleed: 90% (about 38 ms a frame to draw), 75 moving"*. This is the troubleshooting view:
   when the show slows down, it names the brush.
 - **Screen effects** are timed by the graphics card itself, stage by stage: Trails, Glow, Blur,
   putting the picture together, and one stage for Kaleido, Split, Pixel, Edges and Strobe. They

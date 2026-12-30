@@ -45,6 +45,8 @@ public final class AlcCanvasStore {
     private static final int MAGIC = 0x4B43564E; // "KCVN"
     /** 7: it has a puppet (a canvas without one is still written as 6, for an older Kinseam) */
     private static final int VERSION = 7;
+    /** 'KLIV': the strokes as they were drawn, after the end of the canvas */
+    private static final int LIVING = 0x4b4c4956;
     private static final Preferences PREFS = Preferences.userRoot().node("org/alchemy/canvasstore");
     private static final File DIR = new File(System.getProperty("user.dir", "."));
     public static final File LAST = new File(DIR, "canvas-last.kcanvas");
@@ -255,6 +257,9 @@ public final class AlcCanvasStore {
         String[] brush;
         byte[] blend;
         byte[] brushes;
+        /** how it was drawn (null: nothing in it could be drawn again), and which of its strokes each shape is of (-1: none) */
+        AlcLivingDrawing drawing;
+        int[] drawn;
         /** the puppet, and the part each stroke is on (null: none of it) */
         String puppet;
         String[] part;
@@ -331,6 +336,16 @@ public final class AlcCanvasStore {
                 out.write(t);
                 for (int i = 0; i < n; i++) {
                     out.writeUTF(part[i] == null ? "" : part[i]);
+                }
+            }
+            // after the end, where a Kinseam that doesn't know it never looks: the strokes as they were drawn
+            if (drawing != null) {
+                byte[] t = drawing.write().getBytes("UTF-8");
+                out.writeInt(LIVING);
+                out.writeInt(t.length);
+                out.write(t);
+                for (int i = 0; i < n; i++) {
+                    out.writeInt(drawn[i]);
                 }
             }
             out.close();
@@ -447,6 +462,12 @@ public final class AlcCanvasStore {
         writeBrushes(bo, shapes);
         bo.close();
         sn.brushes = bb.toByteArray();
+        sn.drawn = new int[n];
+        try {
+            sn.drawing = AlcLiving.recording(shapes, sn.drawn);
+        } catch (RuntimeException e) {
+            System.err.println("Kinseam: the canvas is kept without how it was drawn - " + e);
+        }
         return sn;
     }
 
@@ -570,8 +591,9 @@ public final class AlcCanvasStore {
         return path;
     }
 
-    /** Version 2: give each animated brush its strokes back (Swing thread) */
-    private static void readBrushes(DataInputStream in, AlcShape[] byIndex, List<AlcShape> added) throws IOException {
+    /** Version 2: give each animated brush its strokes back (Swing thread). Which shapes a brush moves again */
+    private static java.util.BitSet readBrushes(DataInputStream in, AlcShape[] byIndex, List<AlcShape> added) throws IOException {
+        java.util.BitSet moving = new java.util.BitSet();
         AlcPlugins pl = Alchemy.plugins;
         int count = in.readInt();
         boolean setUp = false;
@@ -610,6 +632,9 @@ public final class AlcCanvasStore {
                 for (int i = 0; i < nf; i++) {
                     AlcKeep.putField(m, names[i], values[i]);
                 }
+                if (!isAffect(pl, m)) {
+                    moving.or(r.found);
+                }
             } catch (Throwable t) {
                 System.err.println("Kinseam: " + cls + " strokes come back still - " + t);
             }
@@ -640,9 +665,11 @@ public final class AlcCanvasStore {
                 float seed = in.readFloat();
                 if (target != null && idx >= 0 && idx < byIndex.length && byIndex[idx] != null) {
                     target.restoreLive(byIndex[idx], base, seed);
+                    moving.set(idx);
                 }
             }
         }
+        return moving;
     }
 
     private static AlcModule find(AlcPlugins pl, String cls) {
@@ -750,8 +777,9 @@ public final class AlcCanvasStore {
             for (AlcMusic mu : AlcMusic.all()) {
                 mu.keepOut(added);
             }
+            java.util.BitSet moving = new java.util.BitSet();
             if (version >= 2) {
-                readBrushes(in, byIndex, added);
+                moving = readBrushes(in, byIndex, added);
             }
             if (version >= 3) {
                 int nm = in.readInt();
@@ -805,6 +833,11 @@ public final class AlcCanvasStore {
                 }
             }
             AlcLayerLimit.get().restored(strokes);
+            try {
+                wake(in, byIndex, moving, strokes, f.getName());
+            } catch (Exception e) {
+                System.err.println("Kinseam: some strokes come back still - " + e);
+            }
             c.redraw(true);
             c.requestRedraw();
             lastSavedSignature = signature();
@@ -812,6 +845,30 @@ public final class AlcCanvasStore {
         } finally {
             in.close();
         }
+    }
+
+    /**
+     * What follows the canvas in the file: how its strokes were drawn. Those no brush moves by itself are drawn again
+     * by a copy of their brush, out of sight, and take the place of the saved shapes once they look like them.
+     */
+    private static void wake(DataInputStream in, AlcShape[] byIndex, java.util.BitSet moving, List<List<AlcShape>> groups, String name)
+            throws IOException {
+        int mark;
+        try {
+            mark = in.readInt();
+        } catch (java.io.EOFException e) {
+            return;   // saved before this was kept
+        }
+        if (mark != LIVING) {
+            return;
+        }
+        byte[] t = new byte[in.readInt()];
+        in.readFully(t);
+        int[] drawn = new int[byIndex.length];
+        for (int i = 0; i < drawn.length; i++) {
+            drawn[i] = in.readInt();
+        }
+        AlcLiving.get().wake(AlcLivingDrawing.read(new String(t, "UTF-8")), byIndex, drawn, moving, groups, name);
     }
 
     //////////////////////////////////////////////////////////////

@@ -38,6 +38,25 @@ public class CostCheck {
 
     public static void main(String[] args) throws Exception {
         java.util.prefs.Preferences.userRoot().node("org/alchemy/cost").clear();
+        float known = AlcCost.msPerUnit();
+        need(Math.abs(AlcCost.msPerUnitNow(100000, 1f) * 100000 - 1f) < 1e-4f, "costing now: never more than the picture took to draw");
+        need(AlcCost.msPerUnitNow(10, 5f) == known && AlcCost.msPerUnitNow(0, 5f) == known && AlcCost.msPerUnitNow(10, 0) == known, "and the learnt cost otherwise");
+        // (60 strokes of each at 1920x1080 on an RTX 5090, less the 0.55 ms any frame takes: units as outlines, shapes, ms measured)
+        Object[][] timed = {{"Moire", 1630000f, 120, 3.84f}, {"Frost", 140000f, 30828, 5.26f}, {"Silk Ribbon", 450000f, 5760, 1.45f}, {"Tessellation", 70000f, 1702, 0.49f}};
+        for (Object[] m : timed) {
+            float says = AlcCost.inkMs((Float) m[1], (Integer) m[2]), took = (Float) m[3];
+            need(says > took * 0.66f && says < took * 1.5f, "the new engine draws " + m[0] + " in about what was measured: " + says + ", " + took);
+        }
+        AlcCostProbe.Result pr = new AlcCostProbe.Result();
+        pr.measured = true;
+        pr.units = 1194;
+        pr.outlined = 1194;
+        pr.shapes = 3;
+        pr.flowMs = 5;
+        float usual = pr.msPerStroke();
+        pr.work = 0.0067f;
+        need(usual > 5 && Math.abs(pr.msPerStroke() - AlcCost.inkMs(1194, 3) - 0.0067f) < 1e-6f, "the new engine: drawing and the brush's own timed work, Flow not counted twice");
+        need(pr.strokes() > 300, "and many more strokes fit (" + pr.strokes() + ")");
         need(AlcCost.units(poly(100, 50, 255, AlcConstants.STYLE_FILL)) > AlcCost.units(poly(10, 50, 255, AlcConstants.STYLE_FILL)),
                 "more segments cost more");
         need(AlcCost.units(poly(20, 400, 255, AlcConstants.STYLE_FILL)) > AlcCost.units(poly(20, 40, 255, AlcConstants.STYLE_FILL)),

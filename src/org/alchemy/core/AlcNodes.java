@@ -258,7 +258,7 @@ public final class AlcNodes {
             {"spray", "radius density soft"}, {"area", "spacing angle scatter"}, {"nib", "width thickness angle"}, {"lines", "count gap width"}, {"rays", "spacing length width"},
             {"weave", "join spacing width"}, {"stamps", "shape size turn"}, {"mysvg", "size turn"}, {"shape", "style width blend"}, {"hatch", "rows angle width"}, {"cells", "pattern style size"},
             {"contours", "field spacing width"}, {"particles", "particle speed size"}, {"repeat", "kind copies speed"}, {"feedback", "echoes zoom turn"}, {"alternate", "c1 c2 every"},
-            {"ramp", "by colours c1 c2 c3 c4 c5 c6 c7 c8"}}) {
+            {"vine", "size gap flowers grow shed wilt"}, {"roots", "depth density branches"}, {"topography", "lines spread width"}, {"lattice", "size width thickness"}, {"fieldlines", "density length twist"}, {"ramp", "by colours c1 c2 c3 c4 c5 c6 c7 c8"}}) {
             MAIN.put(s[0], s[1]);
         }
     }
@@ -567,6 +567,15 @@ public final class AlcNodes {
                 .out("t", "Tips", Kind.POINTS)
                 .set(n("length", "Length", 0, 600, 90, "How far the longest run, in pixels").px(), n("amount", "Amount", 0, 100, 40, "How many there are: 0 none"),
                         n("runs", "Runs for", 0, 10, 1.5f, "How long each takes to run down, in seconds. 0: at once").whole());
+        path("dance", "Dance", "Bend", "The path swells with the beat and the sound wave ripples along it, each line about its own middle. It waits for the pen to lift")
+                .set(n("swell", "Swell", 0, 200, 50, "How much the bass and the kicks swell it, in percent").whole().in(MUSIC), n("ripple", "Ripple", 0, 200, 50, "How far the sound wave pushes it from side to side, in percent").whole().in(MUSIC));
+        path("fieldlines", "Field lines", "Copy and grow", "Many lines that start round the path and wander side by side through an unseen field, like combed hair or iron filings")
+                .set(n("density", "Density", 1, 30, 6, "How many lines start at each place").counts(), n("length", "Length", 10, 600, 120, "How long each line is, in pixels").px().whole(),
+                        n("twist", "Turbulence", 1, 10, 3, "How twisty the field is"), n("scale", "Swirls", 1, 100, 25, "How big the swirls in the field are").whole(),
+                        n("spread", "Spread", 0, 150, 20, "How far from the path they start, in pixels").px().whole(), n("spacing", "Spacing", 1, 80, 12, "How far apart the places are where they start, in pixels").px().whole(),
+                        n("field", "Field", 0, 100, 20, "Another number is another field"), n("drift", "Drift", 0, 100, 20, "How much the field changes along the path").whole(),
+                        n("beat", "Longer on the beat", 0, 200, 50, "Lines you draw on a beat come out longer, in percent").whole().in(MUSIC),
+                        n("stir", "Stir", 0, 100, 0, "The music stirs the field, and the lines sway like grass in the wind. It costs more: every line is worked out again").whole().in(MUSIC));
         path("crawl", "Crawl", "Bend", "Shows only part of the path, which travels along it after you let go")
                 .set(r("crawl", 40).whole(), list("mode", "Moves", "Inch: a step on each kick. Glide: steadily, round and round. Bounce: there and back. Comet: a glide with a thin tail", "inch", AlcCopies.CRAWL_MODES),
                         r("inch").whole());
@@ -649,6 +658,42 @@ public final class AlcNodes {
                         r("size").px(), r("sizevar").whole(), r("growth").whole(), r("stretch"), r("spin").whole(), r("fade").whole(),
                         list("by", "Colours run", "Place: by where on the path each was thrown. Age: as they get older", "place", "place", "age"), r("settle").whole(), r("twinkle").whole().in(MUSIC));
 
+        add(new Type("vine", "Vine", ma, "Along a path", "A vine that grows along the path. Leaves unfurl as it passes, buds open as the music builds, a drop shakes petals off, and it wilts in silence. Its parts come out one by one: give each its own Layer"))
+                .in("a", "Path", Kind.PATH).out("o", "Stem", Kind.MARKS).out("tendrils", "Tendrils", Kind.MARKS).out("leaves", "Leaves", Kind.MARKS).out("flowers", "Flowers", Kind.MARKS)
+                .out("hearts", "Hearts", Kind.MARKS).out("places", "Flower places", Kind.POINTS)
+                .set(n("size", "Size", 4, 40, 14, "How big the stem, leaves and flowers are. A signal is read where the stroke starts").px().whole(),
+                        n("gap", "Leaves apart", 12, 120, 34, "How far apart the leaves are along the vine").px().whole(), n("flowers", "Flowers", 0, 100, 35, "How many leaves have a flower. 0: just leaves and tendrils").whole(),
+                        n("grow", "Grow", 0, 100, 55, "How fast it grows along the path; loud music speeds it up. 100: at once").whole().in(MUSIC),
+                        n("shed", "Shed", 0, 100, 60, "How much falls on a drop: petals first, then leaves. They grow back. 0: nothing falls").whole().in(MUSIC),
+                        n("wilt", "Wilt", 0, 100, 70, "How far it wilts in silence: leaves hang and turn brown, flowers close. 0: never").whole().in(MUSIC), r("follow").whole());
+        add(new Type("roots", "Roots", ma, "Along a path", "Roots that start along the path, wander off and branch. Bass makes them grow in spurts, and a kick sends sap along them. Turn Direction up and they are trees. Something can sit on their tips"))
+                .in("a", "Path", Kind.PATH).out("o", "Roots", Kind.MARKS).out("base", "Line along the path", Kind.MARKS).out("sap", "Sap", Kind.MARKS).out("tips", "Tips", Kind.POINTS)
+                .set(n("depth", "Depth", 40, 400, 160, "How far they reach. A signal is read where each one starts").px().whole(), n("density", "Density", 0, 100, 50, "How many start along the path").whole(),
+                        n("branches", "Branches", 0, 3, 2, "How many times they branch").whole(), n("thickness", "Thickness", 1, 20, 6, "How thick they are where they start").px().whole(),
+                        n("line", "Line", 1, 20, 3.6f, "How thick the line they start from is. It is an output of its own").px(),
+                        n("wiggle", "Wiggle", 0, 100, 50, "How much they wander").whole(),
+                        n("direction", "Direction", -180, 180, 0, "Which way they are pulled, in degrees. 0: down. 180: up, like trees. Wire a slow signal in and they sway").whole(),
+                        n("grow", "Grow", 0, 100, 50, "How fast they grow").whole().in(MUSIC), n("bass", "Bass", 0, 100, 50, "The bass and busy music make them grow in spurts").whole().in(MUSIC),
+                        n("sap", "Sap", 0, 100, 60, "Kicks send glowing sap along them. In silence it beats slowly. 0: none").whole().in(MUSIC), r("follow").whole());
+        add(new Type("topography", "Topography", ma, "Along a path", "Contour lines, as on a map: the path is a ridge. All its strokes make one land. Where they cross, the hills add up and their colours fade into each other, and what other brushes drew lifts it. A Ramp colours it by height"))
+                .in("a", "Path", Kind.PATH).out("o", "Lines", Kind.MARKS).out("index", "Every fifth line", Kind.MARKS)
+                .set(n("lines", "Lines", 3, 20, 8, "How many lines one ridge has").whole(), n("spread", "Spread", 12, 150, 45, "How wide the slopes are, in pixels").px().whole(),
+                        n("width", "Width", 0.5f, 6, 1, "How thick the lines are. Every fifth is one thicker").px(), n("height", "Height", 0, 200, 100, "How high the ridge is, in percent. Plug the pen's pressure in, and pressing hard makes a mountain").whole(),
+                        n("rough", "Rough", 0, 100, 30, "Rough ground: the lines wander. Busy music adds more").whole().in(MUSIC),
+                        n("rise", "Rise", 0, 100, 50, "The bass swells the hills, and the rings spread out").whole().in(MUSIC),
+                        n("roll", "Roll", 0, 100, 20, "New rings rise at the ridge and roll downhill").whole().in(MUSIC),
+                        n("push", "Push", 0, 100, 50, "A kick pushes the rings out a step").whole().in(MUSIC),
+                        n("terrain", "Terrain", 0, 100, 50, "How much other brushes' strokes lift the land they cross").whole(),
+                        n("blend", "Blend", 0, 100, 60, "Where strokes of different colours meet, how wide the fade is. 0: a hard edge").whole(),
+                        n("fine", "Detail", 1, 10, 6, "How finely the lines are traced. Fine costs more").whole(), r("follow").whole());
+        add(new Type("lattice", "Harmonic lattice", ma, "Along a path", "A band of lattice points along the path, joined by strings that swing like a guitar's. High notes make more waves on each string. A kick plucks the strings along the grid, a snare the ones across, and the hats make the points sparkle"))
+                .in("a", "Path", Kind.PATH).out("o", "Strings", Kind.MARKS).out("dots", "Points", Kind.MARKS).out("sparks", "Sparkles", Kind.MARKS).out("places", "Where the points are", Kind.POINTS)
+                .set(list("grid", "Grid", "Triangles: strings run three ways. Squares: two ways", "triangles", "triangles", "squares"),
+                        n("size", "Size", 12, 80, 28, "How far apart the points are, in pixels").px().whole(), n("width", "Width", 20, 300, 120, "How wide the band is, in pixels. Plug Pressure in and it swells as you press").px().whole(),
+                        n("thickness", "Thickness", 0.5f, 8, 2, "How thick the strings are").px(), n("points", "Points", 0, 100, 50, "How big the points are. They swell with the bass. 0: none").whole(),
+                        n("harmonics", "Harmonics", 1, 8, 5, "How many waves the highest note makes on each string. 1: always one bow").whole().in(MUSIC),
+                        n("react", "React", 0, 100, 70, "How far the music swings the strings").whole().in(MUSIC), n("pluck", "Pluck", 0, 100, 70, "How hard kicks and snares pluck them").whole().in(MUSIC),
+                        n("hum", "Hum", 0, 100, 40, "How fast the strings vibrate").whole().in(MUSIC), n("drift", "Drift", 0, 100, 20, "How fast the colours drift along it, when they run along").whole().in(MUSIC), r("follow").whole());
         add(new Type("repeat", "Repeat marks", ma, "Copy", "Draws finished marks again: mirrored, round the canvas, spinning round the stroke, or in a row. Mirror copies and Rows repeat the path instead, so each copy can look different"))
                 .in("a", "Marks", Kind.MARKS).out("o", "Marks", Kind.MARKS)
                 .set(list("kind", "Kind", "Mirror: left to right, then up and down (3 at most). Kaleido: turned round the middle of the canvas. Spin: round the stroke, turning. Row: one after another", "kaleido",
@@ -682,7 +727,7 @@ public final class AlcNodes {
         Type ramp = add(new Type("ramp", "Ramp", co, "Blend", "Two to eight colours, or the rainbow, laid over the marks: along them, inward in rings, by chance, in turn, or wherever a signal says"))
                 .out("o", "Colour", Kind.COLOUR)
                 .set(list("from", "From", "My two: Primary and Secondary. Own: the colours here. Strip: Kinseam's palette strip. Rainbow: starting somewhere else each stroke", "own", AlcGraphRamp.FROM),
-                        list("by", "Colours run", "Along or across the marks, inward from the edge, by chance, one after another, or where Place says", "along", AlcGraphRamp.BY),
+                        list("by", "Colours run", "Along or across the marks, inward from the edge, by chance, one after another, where Place says, or one of them for the whole stroke, by chance", "along", AlcGraphRamp.BY),
                         list("pingpong", "Ping pong", "The colours run there and back: first, last, first again, as many times as you say. More Steps make it smoother", "off", AlcRecipe.PONGS).late(),
                         list("slide", "Slide", "The ping pong travels along the marks, on finished strokes too: steadily with time, a step on every beat, or pushed by the bass or the kick", "off", AlcLab.SLIDES).fixed().late(),
                         list("slideway", "Slide way", "One way: like light running along the line. Back and forth: it turns round after each there-and-back", "one way", AlcLab.SLIDE_WAYS).fixed().late(),

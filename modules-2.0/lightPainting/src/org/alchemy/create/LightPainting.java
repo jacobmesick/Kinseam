@@ -251,7 +251,7 @@ public class LightPainting extends AlcModule implements AlcConstants {
 
     @Override
     public void mousePressed(MouseEvent e) {
-        drawing = new Trail(System.nanoTime());
+        drawing = new Trail(org.alchemy.core.AlcLiving.seed());
         live.add(drawing);
         drawing.pts.add(new float[]{e.getX(), e.getY(), pressure()});
         // the spark pool is made with the stroke, so it undoes with it

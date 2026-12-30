@@ -26,6 +26,7 @@ import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.zip.GZIPInputStream;
@@ -161,6 +162,31 @@ public final class AlcLiving {
         if (s != null) {
             s.seed = seed;
         }
+    }
+
+    /**
+     * The number everything a brush does by chance in the stroke it begins now follows from. Drawn again (a living SVG,
+     * a saved canvas) the stroke gets the same one, so it comes out the same. Ask once a stroke
+     */
+    public static long seed() {
+        AlcPreviewSandbox copy = AlcPreviewSandbox.current;
+        if (copy != null && copy.seed != null) {
+            return copy.seed;
+        }
+        long seed = System.nanoTime();
+        if (copy == null) {
+            seeded(seed);
+        }
+        return seed;
+    }
+
+    /** Brushes that leave nothing to chance: their strokes come out the same without a seed */
+    private static final java.util.Set<String> SURE = new java.util.HashSet<String>(java.util.Arrays.asList(
+            "Topography", "Inchworm", "Frequency Comb", "Oscilloscope Ribbon", "Line", "Moire"));
+
+    /** Drawn again, does it look as it did? */
+    private static boolean same(AlcLivingDrawing.Stroke s) {
+        return s.recipe != null || s.seed != null || SURE.contains(AlcRenames.current(s.brush));
     }
 
     /** A brush asked how suddenly the pen was pressed (it can be asked once) */
@@ -616,14 +642,7 @@ public final class AlcLiving {
     }
 
     AlcLivingRun play(AlcLivingDrawing d, boolean finished, String name) {
-        for (Map.Entry<String, List<GeneralPath>> e : d.stamps.entrySet()) {
-            lentStamps.put(e.getKey(), e.getValue());
-            AlcStamps.lend(e.getKey(), e.getValue());
-        }
-        for (Map.Entry<String, float[]> e : d.grains.entrySet()) {
-            lentGrains.put(e.getKey(), e.getValue());
-            AlcGrain.lend(e.getKey(), e.getValue());
-        }
+        lend(d);
         AlcLivingRun run = new AlcLivingRun(d, finished, name);
         runs.add(run);
         run.tick();
@@ -639,6 +658,11 @@ public final class AlcLiving {
                 System.err.println("Kinseam living SVG: its puppet can't be read - " + e.getMessage());
             }
         }
+        startTimer();
+        return run;
+    }
+
+    private void startTimer() {
         if (timer == null) {
             timer = new AlcClockTimer(16, new ActionListener() {
 
@@ -648,10 +672,138 @@ public final class AlcLiving {
             });
         }
         timer.start();
-        return run;
+    }
+
+    private static void lend(AlcLivingDrawing d) {
+        for (Map.Entry<String, List<GeneralPath>> e : d.stamps.entrySet()) {
+            lentStamps.put(e.getKey(), e.getValue());
+            AlcStamps.lend(e.getKey(), e.getValue());
+        }
+        for (Map.Entry<String, float[]> e : d.grains.entrySet()) {
+            lentGrains.put(e.getKey(), e.getValue());
+            AlcGrain.lend(e.getKey(), e.getValue());
+        }
+    }
+
+    // ---------------------------------------------------------------- a saved canvas
+
+    /**
+     * How these shapes were drawn, to keep beside a saved canvas; which: for each shape, its stroke's place in it, or -1.
+     * Null: none of them could be drawn again. Quick (Swing thread): the pen's points are shared, not copied
+     */
+    static AlcLivingDrawing recording(List<AlcShape> shapes, int[] which) {
+        AlcCanvas c = Alchemy.canvas;
+        AlcLivingDrawing d = new AlcLivingDrawing();
+        d.w = Math.max(1, c.getWidth());
+        d.h = Math.max(1, c.getHeight());
+        Map<String, Boolean> plays = new HashMap<String, Boolean>();
+        IdentityHashMap<AlcLivingDrawing.Stroke, Integer> made = new IdentityHashMap<AlcLivingDrawing.Stroke, Integer>();
+        for (int i = 0; i < which.length; i++) {
+            AlcLivingDrawing.Stroke s = shapes.get(i).drawn;
+            which[i] = -1;
+            if (s == null || s.stillOnly || s.held || s.n == 0 || !plays(s.brush, plays)) {
+                continue;
+            }
+            Integer at = made.get(s);
+            if (at == null) {
+                AlcLivingDrawing.Stroke o = copy(s);
+                o.part = null;   // the canvas file says that, with its turn and its reverse
+                o.gone = -1;
+                at = d.items.size();
+                made.put(s, at);
+                d.items.add(o);
+            }
+            which[i] = at;
+        }
+        if (d.items.isEmpty()) {
+            return null;
+        }
+        pack(d);
+        return d;
+    }
+
+    /**
+     * A canvas was opened: byIndex are its shapes, which says whose stroke each is, moving those a brush moves by itself
+     * already. The other strokes are drawn again, and take their shapes' places (in groups too: the stroke limit's lists)
+     */
+    void wake(AlcLivingDrawing d, AlcShape[] byIndex, int[] which, java.util.BitSet moving, List<List<AlcShape>> groups, String name) {
+        lend(d);
+        List<AlcLivingDrawing.Stroke> strokes = d.strokes();
+        long last = 0;
+        for (AlcLivingDrawing.Stroke s : strokes) {
+            last = Math.max(last, s.start + s.length());
+        }
+        for (AlcLivingDrawing.Stroke s : strokes) {
+            s.start += AlcTime.ms() - last;   // on this run's clock, before anything drawn from here on
+        }
+        java.util.BitSet alive = new java.util.BitSet();
+        Map<AlcLivingDrawing.Stroke, List<AlcShape>> old = new java.util.LinkedHashMap<AlcLivingDrawing.Stroke, List<AlcShape>>();
+        for (int i = 0; i < which.length; i++) {
+            AlcShape sh = byIndex[i];
+            if (sh == null || which[i] < 0 || which[i] >= strokes.size()) {
+                continue;
+            }
+            AlcLivingDrawing.Stroke s = strokes.get(which[i]), on = sh.drawn;
+            if (on != null) {   // where it is on the puppet (AlcPuppets.standing)
+                s.part = on.part;
+                s.turn = on.turn;
+                s.twin = on.twin;
+                s.twinBy = on.twinBy;
+            }
+            sh.drawn = s;   // saved again, as a canvas or a living SVG, it is still known how it was drawn
+            if (moving.get(i)) {
+                alive.set(which[i]);
+            }
+            List<AlcShape> l = old.get(s);
+            if (l == null) {
+                old.put(s, l = new ArrayList<AlcShape>());
+            }
+            l.add(sh);
+        }
+        IdentityHashMap<AlcShape, List<AlcShape>> groupOf = new IdentityHashMap<AlcShape, List<AlcShape>>();
+        for (List<AlcShape> g : groups) {
+            for (AlcShape s : g) {
+                groupOf.put(s, g);
+            }
+        }
+        AlcLivingRun run = new AlcLivingRun(name);
+        for (Map.Entry<AlcLivingDrawing.Stroke, List<AlcShape>> e : old.entrySet()) {
+            AlcLivingDrawing.Stroke s = e.getKey();
+            // (drawn again it would lack what an affect did to it, or look different: that one stays as it is)
+            if (!alive.get(strokes.indexOf(s)) && s.affects.length() == 0 && same(s)) {
+                AlcShape first = e.getValue().get(0);
+                AlcLivingDrawing.Stroke w = asItStands(s, first);
+                w.twin = s.twin;
+                w.twinBy = s.twinBy;
+                run.replace(w, e.getValue(), groupOf.get(first));
+            }
+        }
+        run.around(byIndex);
+        if (run.total() > 0) {
+            runs.add(run);
+            startTimer();
+        }
+    }
+
+    /** drawings a Clear took off, oldest first: Undo brings them back moving, as it does any other stroke */
+    private final List<AlcLivingRun> resting = new ArrayList<AlcLivingRun>();
+    private static final int RESTING = 6;
+
+    private void lookForBack() {
+        IdentityHashMap<AlcShape, Boolean> on = AlcStrokeRecorder.onCanvas();
+        for (Iterator<AlcLivingRun> it = resting.iterator(); it.hasNext();) {
+            AlcLivingRun r = it.next();
+            if (r.wakes(on)) {
+                it.remove();
+                runs.add(r);
+            }
+        }
     }
 
     private void tickAll() {
+        if (!resting.isEmpty()) {
+            lookForBack();
+        }
         for (int i = runs.size() - 1; i >= 0; i--) {
             AlcLivingRun r = runs.get(i);
             try {
@@ -665,21 +817,42 @@ public final class AlcLiving {
                 runs.remove(i);
             }
         }
-        if (runs.isEmpty() && timer != null) {
+        if (runs.isEmpty() && resting.isEmpty() && timer != null) {
             timer.stop();
+        }
+    }
+
+    /** Freeze: the strokes on the canvas stay as they are, in a canvas saved from now on too */
+    void frozen() {
+        for (AlcShape s : AlcStrokeRecorder.onCanvas().keySet()) {
+            if (s.drawn != null) {
+                s.drawn.held = true;
+            }
+        }
+        for (AlcLivingRun r : runs) {
+            if (r.ofCanvas) {
+                r.freeze();   // (what hasn't been drawn again yet stays as it was saved)
+            }
         }
     }
 
     /** The canvas was cleared: every drawing stops */
     void cleared() {
         for (AlcLivingRun r : runs) {
-            r.freeze();
+            if (r.rest()) {
+                resting.add(r);
+            } else {
+                r.freeze();
+            }
         }
         runs.clear();
+        while (resting.size() > RESTING) {
+            resting.remove(0).freeze();
+        }
         past.clear();
         pastPoints = 0;
         open.clear();
-        if (timer != null) {
+        if (timer != null && resting.isEmpty()) {
             timer.stop();
         }
     }
@@ -694,7 +867,7 @@ public final class AlcLiving {
                 java.awt.geom.Rectangle2D b = s.getPath().getBounds2D();
                 sig += b.getX() * 3 + b.getY() * 7 + b.getWidth() * 11 + b.getHeight() * 13 + s.getAlpha();
             }
-            out.add(org.alchemy.mcp.Json.obj("name", r.name, "strokes", r.drawn(), "of", r.total(), "shapes", sh.size(),
+            out.add(org.alchemy.mcp.Json.obj("name", r.name, "strokes", r.drawn(), "of", r.total(), "shapes", sh.size(), "waiting", r.waiting(),
                     "fingerprint", Math.round(sig)));
         }
         return out;

@@ -196,9 +196,9 @@ Every node, by what comes out of it and what goes into it.
 | | Comes out of | Goes into |
 |---|---|---|
 | **Signal** | every node under Pen, Music, Waves on the tempo, Song sections, and Time and chance, Pressure curve, Press attack, Dwell, Stroke direction, Lean direction, Curve, Math, Number, Fall, Travel, Spectrum along, Pin to properties, Read colour | Curve, Math, Fall, Travel, Pin to properties, Palette, Gradient, Spectrum, the Layer's **Colour**, and **any setting** that takes a wire |
-| **Path** | Pen path, Smooth, Jitter, Wave, Taper, Snap to grid, Scrawl, Scope, Comb, Glitch, Slice, Mirror copies, Rows, Turn, Overshoot, Orbit, Drips, Crawl, Grow | Smooth, Jitter, Wave, Taper, Snap to grid, Scrawl, Scope, Comb, Glitch, Slice, Mirror copies, Rows, Turn, Overshoot, Orbit, Drips, Crawl, Grow, Points along, Spray, Points in an area, Ribbon, Nib, Lines, Rays, Weave, Shape, Fill lines, Cells, Contours, Particles |
-| **Points** | Drips, Grow, Points along, Spray, Points in an area, Scatter | Scatter, Dots, Stamps, My SVG |
-| **Marks** | Grow, Ribbon, Nib, Lines, Rays, Weave, Dots, Stamps, My SVG, Shape, Fill lines, Cells, Contours, Particles, Repeat marks, Feedback | Repeat marks, Feedback, Layer |
+| **Path** | Pen path, Smooth, Jitter, Wave, Taper, Snap to grid, Scrawl, Scope, Comb, Glitch, Slice, Mirror copies, Rows, Turn, Overshoot, Orbit, Drips, Dance, Field lines, Crawl, Grow | Smooth, Jitter, Wave, Taper, Snap to grid, Scrawl, Scope, Comb, Glitch, Slice, Mirror copies, Rows, Turn, Overshoot, Orbit, Drips, Dance, Field lines, Crawl, Grow, Points along, Spray, Points in an area, Ribbon, Nib, Lines, Rays, Weave, Shape, Fill lines, Cells, Contours, Particles, Vine, Roots, Topography, Harmonic lattice |
+| **Points** | Drips, Grow, Points along, Spray, Points in an area, Scatter, Vine, Roots, Harmonic lattice | Scatter, Dots, Stamps, My SVG |
+| **Marks** | Grow, Ribbon, Nib, Lines, Rays, Weave, Dots, Stamps, My SVG, Shape, Fill lines, Cells, Contours, Particles, Vine, Roots, Topography, Harmonic lattice, Repeat marks, Feedback | Repeat marks, Feedback, Layer |
 | **Colour** | Pin a colour, Colour, My colour, Palette, Alternate, Gradient, Ramp, Spectrum, Mix colours, Adjust colour | Pin a colour, Adjust colour, Read colour, Layer, and **any swatch** |
 | **Layer** | Layer | Brush, and nothing else |
 
@@ -686,6 +686,23 @@ A point on a gear that rides along the path: loops, petals and lace. Plug Wave 1
 | Gear | 1 to 9 | 3 | one value | How many times the second arm turns while the first goes round once: more makes more petals |
 | Start | 0 to 360 | 0 | one value | Where on the gear the point starts, in degrees. With a signal it rolls |
 
+#### Dance
+
+The path swells with the beat and the sound wave ripples along it, each line about its own middle. It waits for the pen to lift.
+
+![Dance at work](manual/nodes/dance.png)
+
+- **Goes in:** **Path**
+- **Comes out:** **Path**
+- **In the picture:** Pen path → Dance → Ribbon → Layer → Brush
+- **Try:** Put it after any path, a **Scrawl** or **Field lines**, to make it dance.
+
+| Setting | From, to | Starts at | Wire | What it does |
+|---|---|---|---|---|
+| ***With the music*** | | | | *What the beat, the bass and the hi-hats do to it* |
+| Swell | 0 to 200 | 50 | one value | How much the bass and the kicks swell it, in percent |
+| Ripple | 0 to 200 | 50 | one value | How far the sound wave pushes it from side to side, in percent |
+
 #### Crawl
 
 Shows only part of the path, which travels along it after you let go.
@@ -806,6 +823,31 @@ Paint that runs down: a little anywhere, and most where the pen was slow or wait
 | Length | 0 to 600 | 90 | all along | How far the longest run, in pixels |
 | Amount | 0 to 100 | 40 | all along | How many there are: 0 none |
 | Runs for | 0 to 10 | 1.5 | one value | How long each takes to run down, in seconds. 0: at once |
+
+#### Field lines
+
+Many lines that start round the path and wander side by side through an unseen field, like combed hair or iron filings.
+
+![Field lines at work](manual/nodes/fieldlines.png)
+
+- **Goes in:** **Path**
+- **Comes out:** **Path**
+- **In the picture:** Pen path → Field lines → Lines → Layer → Brush; Along → Layer (Colour)
+- **Try:** Turn up **Stir** and the lines sway with the music like grass.
+
+| Setting | From, to | Starts at | Wire | What it does |
+|---|---|---|---|---|
+| Density | 1 to 30 | 6 | one value | How many lines start at each place |
+| Length | 10 to 600 | 120 | one value | How long each line is, in pixels |
+| Turbulence | 1 to 10 | 3 | all along | How twisty the field is |
+| Swirls | 1 to 100 | 25 | one value | How big the swirls in the field are |
+| Spread | 0 to 150 | 20 | one value | How far from the path they start, in pixels |
+| Spacing | 1 to 80 | 12 | one value | How far apart the places are where they start, in pixels |
+| Field | 0 to 100 | 20 | all along | Another number is another field |
+| Drift | 0 to 100 | 20 | one value | How much the field changes along the path |
+| ***With the music*** | | | | *What the beat, the bass and the hi-hats do to it* |
+| Longer on the beat | 0 to 200 | 50 | one value | Lines you draw on a beat come out longer, in percent |
+| Stir | 0 to 100 | 0 | one value | The music stirs the field, and the lines sway like grass in the wind. It costs more: every line is worked out again |
 
 #### Grow
 
@@ -1056,6 +1098,107 @@ Throws dots, sparks, stamps or puffs off the path: on a hit, while you draw, or 
 | Settle | 0 to 100 | 0 | one value | How many of the particles stay where they stop, as marks of the stroke |
 | ***With the music*** | | | | *What the beat, the bass and the hi-hats do to it* |
 | Twinkle | 0 to 100 | 0 | one value | The hi-hats flash some of the particles bright |
+
+#### Vine
+
+A vine that grows along the path. Leaves unfurl as it passes, buds open as the music builds, a drop shakes petals off, and it wilts in silence. Its parts come out one by one: give each its own Layer.
+
+![Vine at work](manual/nodes/vine.png)
+
+- **Goes in:** **Path**
+- **Comes out:** **Stem** (marks), **Tendrils** (marks), **Leaves** (marks), **Flowers** (marks), **Hearts** (marks), **Flower places** (points)
+- **In the picture:** Pen path → Vine → Layer → Brush; Vine (Leaves) → Layer → Brush; Vine (Flowers) → Layer → Brush
+- **Try:** Put **Stamps** or **My SVG** on the **Flower places** for flowers of your own.
+
+| Setting | From, to | Starts at | Wire | What it does |
+|---|---|---|---|---|
+| Size | 4 to 40 | 14 | one value | How big the stem, leaves and flowers are. A signal is read where the stroke starts |
+| Leaves apart | 12 to 120 | 34 | one value | How far apart the leaves are along the vine |
+| Flowers | 0 to 100 | 35 | one value | How many leaves have a flower. 0: just leaves and tendrils |
+| ***With the music*** | | | | *What the beat, the bass and the hi-hats do to it* |
+| Grow | 0 to 100 | 55 | one value | How fast it grows along the path; loud music speeds it up. 100: at once |
+| Shed | 0 to 100 | 60 | one value | How much falls on a drop: petals first, then leaves. They grow back. 0: nothing falls |
+| Wilt | 0 to 100 | 70 | one value | How far it wilts in silence: leaves hang and turn brown, flowers close. 0: never |
+| Follow ° | 0 to 100 | 100 | one value | How much this layer flows with the stroke's Flow, in percent: 0 stays where you drew it, 100 flows fully. A ribbon that stays while its dots drift, or the other way round |
+
+#### Roots
+
+Roots that start along the path, wander off and branch. Bass makes them grow in spurts, and a kick sends sap along them. Turn Direction up and they are trees. Something can sit on their tips.
+
+![Roots at work](manual/nodes/roots.png)
+
+- **Goes in:** **Path**
+- **Comes out:** **Roots** (marks), **Line along the path** (marks), **Sap** (marks), **Tips** (points)
+- **In the picture:** Roots (Line along the path) → Layer → Brush; Pen path → Roots → Layer → Brush; Roots (Tips) → Stamps → Layer → Brush
+- **Try:** Set **Direction** to 180 and they are trees; put **Stamps** on the **Tips** for blossom.
+
+| Setting | From, to | Starts at | Wire | What it does |
+|---|---|---|---|---|
+| Depth | 40 to 400 | 160 | one value | How far they reach. A signal is read where each one starts |
+| Density | 0 to 100 | 50 | one value | How many start along the path |
+| Branches | 0 to 3 | 2 | one value | How many times they branch |
+| Thickness | 1 to 20 | 6 | one value | How thick they are where they start |
+| Line | 1 to 20 | 3.6 | all along | How thick the line they start from is. It is an output of its own |
+| Wiggle | 0 to 100 | 50 | one value | How much they wander |
+| Direction | -180 to 180 | 0 | one value | Which way they are pulled, in degrees. 0: down. 180: up, like trees. Wire a slow signal in and they sway |
+| ***With the music*** | | | | *What the beat, the bass and the hi-hats do to it* |
+| Grow | 0 to 100 | 50 | one value | How fast they grow |
+| Bass | 0 to 100 | 50 | one value | The bass and busy music make them grow in spurts |
+| Sap | 0 to 100 | 60 | one value | Kicks send glowing sap along them. In silence it beats slowly. 0: none |
+| Follow ° | 0 to 100 | 100 | one value | How much this layer flows with the stroke's Flow, in percent: 0 stays where you drew it, 100 flows fully. A ribbon that stays while its dots drift, or the other way round |
+
+#### Topography
+
+Contour lines, as on a map: the path is a ridge. All its strokes make one land. Where they cross, the hills add up and their colours fade into each other, and what other brushes drew lifts it. A Ramp colours it by height.
+
+![Topography at work](manual/nodes/topography.png)
+
+- **Goes in:** **Path**
+- **Comes out:** **Lines** (marks), **Every fifth line** (marks)
+- **In the picture:** Pen path → Topography → Layer → Brush; Along → Layer (Colour); Topography (Every fifth line) → Layer → Brush
+- **Try:** Give its **Layer** a **Ramp** with **Along** in it, and the map is coloured by height: green valleys, brown slopes, snow on top. Plug **Pressure** into **Height** and pressing hard raises a mountain.
+
+| Setting | From, to | Starts at | Wire | What it does |
+|---|---|---|---|---|
+| Lines | 3 to 20 | 8 | one value | How many lines one ridge has |
+| Spread | 12 to 150 | 45 | one value | How wide the slopes are, in pixels |
+| Width | 0.5 to 6 | 1 | all along | How thick the lines are. Every fifth is one thicker |
+| Height | 0 to 200 | 100 | one value | How high the ridge is, in percent. Plug the pen's pressure in, and pressing hard makes a mountain |
+| ***With the music*** | | | | *What the beat, the bass and the hi-hats do to it* |
+| Rough | 0 to 100 | 30 | one value | Rough ground: the lines wander. Busy music adds more |
+| Rise | 0 to 100 | 50 | one value | The bass swells the hills, and the rings spread out |
+| Roll | 0 to 100 | 20 | one value | New rings rise at the ridge and roll downhill |
+| Push | 0 to 100 | 50 | one value | A kick pushes the rings out a step |
+| Terrain | 0 to 100 | 50 | one value | How much other brushes' strokes lift the land they cross |
+| Blend | 0 to 100 | 60 | one value | Where strokes of different colours meet, how wide the fade is. 0: a hard edge |
+| Detail | 1 to 10 | 6 | one value | How finely the lines are traced. Fine costs more |
+| Follow ° | 0 to 100 | 100 | one value | How much this layer flows with the stroke's Flow, in percent: 0 stays where you drew it, 100 flows fully. A ribbon that stays while its dots drift, or the other way round |
+
+#### Harmonic lattice
+
+A band of lattice points along the path, joined by strings that swing like a guitar's. High notes make more waves on each string. A kick plucks the strings along the grid, a snare the ones across, and the hats make the points sparkle.
+
+![Harmonic lattice at work](manual/nodes/lattice.png)
+
+- **Goes in:** **Path**
+- **Comes out:** **Strings** (marks), **Points** (marks), **Sparkles** (marks), **Where the points are** (points)
+- **In the picture:** Pen path → Harmonic lattice → Layer → Brush; Along → Layer (Colour); Harmonic lattice (Points) → Layer → Brush; Harmonic lattice (Sparkles) → Layer → Brush
+- **Try:** Put **Stamps** where the points are for a net of stars, or plug **Pressure** into **Width** for a band that swells as you press.
+
+| Setting | From, to | Starts at | Wire | What it does |
+|---|---|---|---|---|
+| Grid | triangles, squares | triangles | all along | Triangles: strings run three ways. Squares: two ways |
+| Size | 12 to 80 | 28 | one value | How far apart the points are, in pixels |
+| Width | 20 to 300 | 120 | one value | How wide the band is, in pixels. Plug Pressure in and it swells as you press |
+| Thickness | 0.5 to 8 | 2 | all along | How thick the strings are |
+| Points | 0 to 100 | 50 | one value | How big the points are. They swell with the bass. 0: none |
+| ***With the music*** | | | | *What the beat, the bass and the hi-hats do to it* |
+| Harmonics | 1 to 8 | 5 | one value | How many waves the highest note makes on each string. 1: always one bow |
+| React | 0 to 100 | 70 | one value | How far the music swings the strings |
+| Pluck | 0 to 100 | 70 | one value | How hard kicks and snares pluck them |
+| Hum | 0 to 100 | 40 | one value | How fast the strings vibrate |
+| Drift | 0 to 100 | 20 | one value | How fast the colours drift along it, when they run along |
+| Follow ° | 0 to 100 | 100 | one value | How much this layer flows with the stroke's Flow, in percent: 0 stays where you drew it, 100 flows fully. A ribbon that stays while its dots drift, or the other way round |
 
 ### Marks: On points
 
@@ -1376,7 +1519,7 @@ Two to eight colours, or the rainbow, laid over the marks: along them, inward in
 | Setting | From, to | Starts at | Wire | What it does |
 |---|---|---|---|---|
 | From | my two, own, strip, rainbow | own | all along | My two: Primary and Secondary. Own: the colours here. Strip: Kinseam's palette strip. Rainbow: starting somewhere else each stroke |
-| Colours run | along, across, inward, by chance, one by chance, in turn, by place | along | all along | Along or across the marks, inward from the edge, by chance, one after another, or where Place says |
+| Colours run | along, across, inward, by chance, one by chance, in turn, by place, one a stroke | along | all along | Along or across the marks, inward from the edge, by chance, one after another, where Place says, or one of them for the whole stroke, by chance |
 | Ping pong | off, once, twice, three times, four times | off | all along | The colours run there and back: first, last, first again, as many times as you say. More Steps make it smoother |
 | Slide ° | off, time, beat, bass, kick | off | by hand | The ping pong travels along the marks, on finished strokes too: steadily with time, a step on every beat, or pushed by the bass or the kick |
 | Slide way ° | one way, back and forth | one way | by hand | One way: like light running along the line. Back and forth: it turns round after each there-and-back |

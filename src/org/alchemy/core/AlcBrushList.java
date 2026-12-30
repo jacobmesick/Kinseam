@@ -166,8 +166,10 @@ final class AlcBrushList extends JPanel implements AlcConstants {
             this.current = current;
         }
 
-        /** a heading's brushes; a Show List row's place in the list */
+        /** a heading's brushes; a Show List row's place in the list; a lead's: how many stand under it */
         int count;
+        /** a brush under its family's lead */
+        boolean under;
         /** a Show List row: how it stands */
         AlcShowList.State state;
 
@@ -186,7 +188,7 @@ final class AlcBrushList extends JPanel implements AlcConstants {
         public String toString() {
             switch (type) {
                 case BRUSH:
-                    return "brush " + brush.name + " (" + brush.presets.length + ")" + (open ? " open" : "") + (current ? " current" : "");
+                    return "brush " + brush.name + " (" + brush.presets.length + ")" + (open ? " open" : "") + (current ? " current" : "") + (under ? " under " + AlcBrushFamilies.leadOf(brush.name) : "");
                 case PRESET:
                     return "preset " + brush.name + "/" + preset;
                 case SAVE:
@@ -202,12 +204,24 @@ final class AlcBrushList extends JPanel implements AlcConstants {
         }
     }
 
+    /** the folder a brush stands in: its kind's, or for an example that leads an old brush, that one's */
+    private static String folder(Brush b, List<Brush> family) {
+        for (Brush f : family) {
+            if (!b.mine && EXAMPLE.equals(b.kind) && !EXAMPLE.equals(f.kind)) {
+                return f.kind;
+            }
+        }
+        return b.mine ? "Mine" : b.kind;
+    }
+
     /**
      * The rows: a folder for each kind (Line, Shape, Particles, Growth, Music), then
      * the Brush Lab's examples, then the artist's own, each A to Z (the plain Line first). A chip keeps one
      * folder; the search keeps brushes whose name or a preset's name holds it (a preset
      * match opens its brush to just those presets) and opens every folder to them.
      * The brush in use and any opened by hand show their presets and Save as preset.
+     * Brushes of a family (AlcBrushFamilies) stand under their lead, in its folder, when it is open; the search, and a
+     * chip that is not that folder's, show them on their own.
      */
     static List<Item> build(List<Brush> brushes, String query, String chip, String current, Set<String> opened) {
         return build(brushes, query, chip, current, opened, "");
@@ -239,8 +253,33 @@ final class AlcBrushList extends JPanel implements AlcConstants {
         for (int c = 1; c < CHIPS.length; c++) {
             folders.put(CHIPS[c], new ArrayList<Item>());
         }
+        java.util.Map<String, List<Brush>> families = new java.util.HashMap<String, List<Brush>>();
+        if (q.length() == 0) {
+            for (Brush b : sorted) {
+                String lead = b.mine ? null : AlcBrushFamilies.leadOf(b.name);
+                for (Brush l : sorted) {
+                    if (lead != null && !l.mine && l.name.equals(lead)) {
+                        if (!families.containsKey(lead)) {
+                            families.put(lead, new ArrayList<Brush>());
+                        }
+                        families.get(lead).add(b);
+                    }
+                }
+            }
+        }
+        // under a chip a family stands together only when its folder is that chip's: else its brushes stand on their own
+        for (Brush l : sorted) {
+            List<Brush> f = l.mine ? null : families.get(l.name);
+            if (f != null && chip != null && !"All".equals(chip) && !chip.equals(folder(l, f))) {
+                families.remove(l.name);
+            }
+        }
         for (Brush b : sorted) {
-            String folder = b.mine ? "Mine" : b.kind;
+            if (!b.mine && families.containsKey(AlcBrushFamilies.leadOf(b.name))) {
+                continue;   // (comes with its lead)
+            }
+            List<Brush> family = b.mine || !families.containsKey(b.name) ? java.util.Collections.<Brush>emptyList() : families.get(b.name);
+            String folder = folder(b, family);
             if (chip != null && !"All".equals(chip) && !folder.equals(chip)) {
                 continue;
             }
@@ -279,20 +318,20 @@ final class AlcBrushList extends JPanel implements AlcConstants {
                 counts.put(folder, (counts.containsKey(folder) ? counts.get(folder) : 0) + 1);
                 continue;
             }
-            counts.put(folder, (counts.containsKey(folder) ? counts.get(folder) : 0) + 1);
-            if (shut.contains(folder) && !isCurrent) {
+            counts.put(folder, (counts.containsKey(folder) ? counts.get(folder) : 0) + 1 + family.size());
+            boolean inside = false;
+            for (Brush f : family) {
+                inside |= !f.mine && f.name.equals(current);
+            }
+            if (shut.contains(folder) && !isCurrent && !inside) {
                 continue;
             }
-            boolean open = isCurrent || opened.contains(b.name);
-            to.add(new Item(BRUSH, b, null, open, isCurrent));
-            if (open) {
-                for (String p : b.presets) {
-                    to.add(new Item(PRESET, b, p, false, false));
+            Item row = brushRows(b, isCurrent, opened, variation, inside, to);
+            row.count = family.size();
+            if (row.open) {
+                for (Brush f : family) {
+                    brushRows(f, f.name.equals(current), opened, variation, false, to).under = true;
                 }
-                for (String v : b.variations) {
-                    to.add(new Item(VARIATION, b, v, false, isCurrent && v.equals(variation)));
-                }
-                to.add(new Item(SAVE, b, null, false, false));
             }
         }
         List<Item> out = new ArrayList<Item>();
@@ -307,6 +346,23 @@ final class AlcBrushList extends JPanel implements AlcConstants {
             out.addAll(f.getValue());
         }
         return out;
+    }
+
+    /** a brush's row and, if it is open, what it keeps; inside: a brush under it is in use, which opens it to those */
+    private static Item brushRows(Brush b, boolean isCurrent, Set<String> opened, String variation, boolean inside, List<Item> to) {
+        boolean open = isCurrent || opened.contains(b.name);
+        Item row = new Item(BRUSH, b, null, open || inside, isCurrent);
+        to.add(row);
+        if (open) {
+            for (String p : b.presets) {
+                to.add(new Item(PRESET, b, p, false, false));
+            }
+            for (String v : b.variations) {
+                to.add(new Item(VARIATION, b, v, false, isCurrent && v.equals(variation)));
+            }
+            to.add(new Item(SAVE, b, null, false, false));
+        }
+        return row;
     }
 
     /** The Show tab: the list in its order, numbered; a search keeps the ones whose name holds it */
@@ -385,7 +441,7 @@ final class AlcBrushList extends JPanel implements AlcConstants {
 
     // ---------------------------------------------------------------- the panel
 
-    private static final int BRUSH_H = 40, PRESET_H = 26, HEADER_H = 30, STILL_W = 120, STILL_H = 40;
+    private static final int UNDER = 22, BRUSH_H = 40, PRESET_H = 26, HEADER_H = 30, STILL_W = 120, STILL_H = 40;
     private final JTextField search = new JTextField() {
 
         /** typing here must not also fire Kinseam's single-key shortcuts (L would close the list) */
@@ -975,7 +1031,7 @@ final class AlcBrushList extends JPanel implements AlcConstants {
         }
         Brush b = i.brush;
         if (i.type == BRUSH) {
-            if (x < 20 && !i.current) {
+            if (x < (i.under ? 20 + UNDER : 20) && !i.current) {
                 // the arrow: open or close without changing brush
                 if (!opened.remove(b.name)) {
                     opened.add(b.name);
@@ -1966,7 +2022,8 @@ final class AlcBrushList extends JPanel implements AlcConstants {
                     }
                 } else if (i.type == BRUSH) {
                     Brush b = i.brush;
-                    if (b.presets.length + b.variations.length > 0 || i.open) {
+                    int kept = b.presets.length + b.variations.length + i.count, in = i.under ? UNDER : 0;
+                    if (kept > 0 || i.open) {
                         g.setColor(dim);
                         GeneralPath tri = new GeneralPath();
                         if (i.open) {
@@ -1979,13 +2036,13 @@ final class AlcBrushList extends JPanel implements AlcConstants {
                             tri.lineTo(8, mid + 3);
                         }
                         tri.closePath();
+                        tri.transform(java.awt.geom.AffineTransform.getTranslateInstance(in, 0));
                         g.fill(tri);
                     }
                     Color ic = i.current ? gold : blend(dim, text, 0.5f);
-                    icon(g, b.look != null ? b.look : b.mine ? "Mine" : b.kind, 30, mid, ic);
-                    int tx = 46;
+                    icon(g, b.look != null ? b.look : b.mine ? "Mine" : b.kind, 30 + in, mid, ic);
+                    int tx = 46 + in;
                     g.setFont(i.current ? bold : name);
-                    int kept = b.presets.length + b.variations.length;
                     String count = kept > 0 ? String.valueOf(kept) : "";
                     int cw = (count.length() > 0 ? g.getFontMetrics(small).stringWidth(count) + 8 : 0) + 22;
                     shadowed(g, fit(g, b.name, w - tx - cw), tx, mid + 4, i.current ? gold : text);
