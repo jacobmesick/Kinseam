@@ -14,7 +14,9 @@ import java.awt.event.MouseEvent;
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Kinseam live preview: a second copy of a brush drawing on a private canvas.
@@ -47,6 +49,8 @@ final class AlcPreviewSandbox {
     /** a living SVG's stroke: its recipe, seed, second colour and palettes, and the stroke itself (null: the artist's own) */
     AlcRecipe recipe;
     Long seed;
+    /** sliders that were turned while the stroke was drawn: where they stand at the event it is at */
+    final Map<String, Float> turned = new HashMap<String, Float>();
     Color second;
     java.util.Map<String, String> palettes;
     AlcLivingDrawing.Stroke drawn;
@@ -264,6 +268,7 @@ final class AlcPreviewSandbox {
         }
         recipe = r;
         seed = s.seed;
+        turned.clear();
         second = new Color(s.color2);
         palettes = s.palettes;
         drawn = s;

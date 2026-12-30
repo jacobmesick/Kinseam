@@ -161,6 +161,9 @@ public class BrushLab extends AlcModule implements AlcConstants {
         /** Follow shape rings per layer, the outline they were cut from, and when */
         GeneralPath[][] rings;
         long[] ringKey, ringAt;
+        /** pins that change the line as it is drawn, and where the brush has them */
+        private Map<String, Float> drawnPins = java.util.Collections.emptyMap();
+        private AlcGraphPins pinned;
         /** Ink wires on music: the value as each point was drawn */
         final Map<AlcRecipe.Wire, float[]> inked = new IdentityHashMap<AlcRecipe.Wire, float[]>();
         /** Live wires on music: their decaying value now */
@@ -271,6 +274,11 @@ public class BrushLab extends AlcModule implements AlcConstants {
                 }
                 for (String src : AlcGraphRun.drawnSources(r.graph)) {
                     ink.drawn.put(src, new float[64]);
+                }
+                drawnPins = AlcGraphRun.drawnPins(r.graph);
+                pinned = r.pinsNow();
+                for (String pin : drawnPins.keySet()) {
+                    ink.drawn.put(pin, new float[64]);
                 }
                 shareInk();
                 final Stroke me = this;
@@ -433,6 +441,10 @@ public class BrushLab extends AlcModule implements AlcConstants {
             }
             if (ink != null) {
                 for (Map.Entry<String, float[]> e : ink.drawn.entrySet()) {
+                    if (drawnPins.containsKey(e.getKey())) {
+                        e.getValue()[n] = AlcGraphRun.drawnPin(pinned, drawnPins, e.getKey(), n > 0 ? e.getValue()[n - 1] : Float.NaN);
+                        continue;
+                    }
                     e.getValue()[n] = AlcLab.isHit(e.getKey()) ? heard.hits(e.getKey()) : heard.now(e.getKey());
                 }
             }
@@ -1509,7 +1521,8 @@ public class BrushLab extends AlcModule implements AlcConstants {
 
     private void nodePinTip(int i) {
         AlcGraph.Node p = pinGraph.pin(i + 1);
-        String who = "all".equals(pinGraph.choice(p, "affects")) ? "It moves every stroke of this brush" : "It changes the strokes you draw next";
+        String how = pinGraph.choice(p, "affects");
+        String who = "all".equals(how) ? "It moves every stroke of this brush" : "drawn".equals(how) ? "Turn it while you draw, and the line changes from there on" : "It changes the strokes you draw next";
         String name = pinGraph.pinName(p);
         pinSwatches[i].setToolTipText(name + ". " + who);
         pinSliders[i].setToolTipText(AlcNodes.PIN.equals(p.type) ? name + ": " + pinSliders[i].getValue() * 2 + "% (the middle, 100%, is straight through). " + who

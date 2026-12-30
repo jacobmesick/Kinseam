@@ -477,6 +477,13 @@ December 29, evening. Jacob said yes to packaging the 1,000-stroke copy as the n
    Sway is a setting now. Dry is on the node: eight sliders is the most a brush has, and the old one had nine.
    Fixed on the way: a Layer asked Flowers with no points yet for the sheet of its last mark, and divided by zero (found by `GraphChanceCheck`).
    Checked: `ScriptNodeCheck`; both side by side; 90 strokes with no pause, 57 frames a second beside the module's 59.
+19. **MIDI Brush nodes.** No new node, but three that can do more:
+   **Pin to properties** has a third choice under Affects, **As drawn**: turn the slider (or its MIDI knob) while you draw, and the line changes from there on, over a few points rather than in a step. Where it stood is kept for each point (`AlcGraphRun.drawnPins`, `Ink.drawn`).
+   Living SVGs and saved canvases keep those turns: a `turn=` line before the pen event it came with (`AlcLivingDrawing.Stroke.turns`). Older versions skip the line. Songs and Clips don't keep them.
+   **Line or shape** has Size in pixels, which a signal can make swell along the way (round pen, `AlcGraphPaint.round`). **Jitter** has Bumps apart and Loops.
+   The old brush had its own MIDI learn. This one's knobs are learned like any pin's, so an old mapping has to be learned again.
+   Symmetry goes to 13 copies in all, not 16 (`AlcCopies.MAX`).
+   Checked: `PinDrawnCheck`, `GraphStrokeCheck`, `LivingSvgCheck`; both side by side; 90 strokes with no pause, 57 frames a second beside the module's 29. Not with a real controller.
 
 ## Saved canvases come back moving
 

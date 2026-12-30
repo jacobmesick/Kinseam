@@ -18,6 +18,7 @@ import java.awt.geom.Rectangle2D;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import javax.swing.JPanel;
 
@@ -219,6 +220,15 @@ final class AlcNodeStroke extends JPanel {
         float speed = n == 0 ? 0 : Math.min(1, (float) (Math.hypot(x - ink.xs[n - 1], y - ink.ys[n - 1]) / Math.max(4, ink.ts[n] - ink.ts[n - 1]) / 2));
         ink.sp[n] = n == 0 ? 0 : ink.sp[n - 1] * 0.7f + speed * 0.3f;
         ink.ps[n] = Math.min(1, 0.25f + n / 12f) * (1 - 0.6f * ink.sp[n]);
+        if (graph != null) {
+            Map<String, Float> l = AlcGraphRun.drawnPins(graph);
+            for (String pin : l.keySet()) {
+                if (!ink.drawn.containsKey(pin)) {
+                    ink.drawn.put(pin, new float[MAX]);
+                }
+                ink.drawn.get(pin)[n] = pins.value(pin.substring(AlcGraphRun.PIN.length()), l.get(pin));
+            }
+        }
         if (heardAsDrawn != null) {
             for (String s : heardAsDrawn) {
                 if (!ink.drawn.containsKey(s)) {

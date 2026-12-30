@@ -434,6 +434,23 @@ final class AlcGraphBrushes {
                 + "wire pr.o -> wi.a\nwire p1.o -> wi.b\nwire wi.o -> ca.width\nwire p2.o -> ca.angle\nwire p3.o -> ca.hair\n"
                 + "wire p4.o -> ca.ink\nwire p5.o -> ca.wave\nwire p6.o -> ca.swell\nwire p7.o -> ca.tilt\nwire p8.o -> ca.splash\n"
                 + "wire ca.o -> la.a\nwire ca.drops -> lb.a\nwire mp.o -> la.c\nwire my.o -> lb.c\nwire la.o -> out.1\nwire lb.o -> out.2\n");
+        add("MIDI Brush nodes", "node p1 pin 1680 120\nset p1.pin = 1\nset p1.affects = drawn\nset p1.name = Size\nset p1.v = 0.1\nnode p2 pin 560 180\n"
+                + "set p2.pin = 2\nset p2.affects = drawn\nset p2.name = Jitter\nset p2.v = 0\nnode p3 pin 280 160\nset p3.pin = 3\n"
+                + "set p3.affects = drawn\nset p3.name = Music jitter\nset p3.v = 0.5\nnode p4 pin 1400 260\nset p4.pin = 4\n"
+                + "set p4.affects = drawn\nset p4.name = Hue\nnode p5 pin 1960 180\nset p5.pin = 5\nset p5.affects = drawn\n"
+                + "set p5.name = Opacity\nnode p6 pin 1120 160\nset p6.pin = 6\nset p6.affects = new\nset p6.name = Symmetry\nset p6.v = 0\n"
+                + "node p7 pin 1400 140\nset p7.pin = 7\nset p7.affects = all\nset p7.name = Swell\nset p7.v = 0.5\nnode p8 pin 1400 200\n"
+                + "set p8.pin = 8\nset p8.affects = all\nset p8.name = Ripple\nset p8.v = 0.5\nnode da dance 1680 20\nset da.swell = 100\n"
+                + "set da.ripple = 100\nnode pen pen 840 20\nnode le src-level 0 20\nset le.when = drawn\nnode ki src-kick 0 120\n"
+                + "set ki.when = drawn\nnode su math 280 20\nset su.op = add\nnode jm math 560 40\nnode ja math 840 120\nset ja.op = add\n"
+                + "node ji jitter 1120 20\nset ji.jitter = 40\nset ji.bumps = 5\nset ji.loops = 100\nnode mi mirror 1400 20\n"
+                + "set mi.kind = kaleido\nset mi.copies = 6\nnode ri drawnline 1960 20\nset ri.size = 30\nnode my mine 1680 180\n"
+                + "node one number 1400 320\nnode hu math 1680 280\nset hu.op = subtract\nnode ad adjust 1960 240\nset ad.hue = 180\n"
+                + "node la layer 2240 40\nset la.opacity = 255\nnode out brush 2520 0\nwire le.o -> su.a\nwire ki.o -> su.b\n"
+                + "wire su.o -> jm.a\nwire p3.o -> jm.b\nwire jm.o -> ja.a\nwire p2.o -> ja.b\nwire ja.o -> ji.jitter\nwire pen.o -> ji.a\n"
+                + "wire ji.o -> mi.a\nwire p6.o -> mi.copies\nwire mi.o -> da.a\nwire da.o -> ri.a\nwire p7.o -> da.swell\n"
+                + "wire p8.o -> da.ripple\nwire p1.o -> ri.size\nwire ri.o -> la.a\nwire my.o -> ad.a\nwire p4.o -> hu.a\n"
+                + "wire one.o -> hu.b\nwire hu.o -> ad.hue\nwire ad.o -> la.c\nwire p5.o -> la.opacity\nwire la.o -> out.1\n");
     }
 
     private AlcGraphBrushes() {

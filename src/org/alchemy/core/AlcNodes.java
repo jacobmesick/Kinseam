@@ -533,7 +533,8 @@ public final class AlcNodes {
         Setting af = list("affects", "Affects", "All strokes: moving it changes the strokes on the canvas too. New strokes: only the ones you draw next", "all", "all", "new");
         add(new Type(PIN, "Pin to properties", sig, "Properties", "Puts a slider in Properties. The signal goes straight through at 100%, and the slider turns it down or up. "
                 + "With nothing plugged in, it is a plain slider for the setting it feeds"))
-                .in("a", "In", Kind.SIGNAL).out("o", "Out", Kind.SIGNAL).set(n("v", "Slider", 0, 2, 1, "1 lets the signal straight through"), af);
+                .in("a", "In", Kind.SIGNAL).out("o", "Out", Kind.SIGNAL).set(n("v", "Slider", 0, 2, 1, "1 lets the signal straight through"),
+                        list("affects", "Affects", "All strokes: moving it changes the strokes on the canvas too. New strokes: only the ones you draw next. As drawn: turn it while you draw, and the line changes from there on", "all", "all", "new", "drawn"));
         add(new Type(CPIN, "Pin a colour", sig, "Properties", "Puts a swatch in Properties. The incoming colour goes straight through until you pick a swatch; the slider sets how much "
                 + "of the swatch takes over. With nothing plugged in, the swatch is the colour"))
                 .in("a", "In", Kind.COLOUR).out("o", "Out", Kind.COLOUR)
@@ -544,7 +545,8 @@ public final class AlcNodes {
                         + "already on the canvas, and the path is the edge of the area they enclose", "draw", "draw", LOOP, TAP).fixed().late(),
                         n("gap", "Gap", 0, 20, 4, "Tap to fill: gaps in the lines up to this many pixels wide count as closed").fixed().late());
         path("smooth", "Smooth", "Bend", "Irons out bumps in the path").set(r("smooth", 40).whole());
-        path("jitter", "Jitter", "Bend", "Shakes the path so it looks hand drawn").set(r("jitter", 8).px());
+        path("jitter", "Jitter", "Bend", "Shakes the path so it looks hand drawn").set(r("jitter", 8).px(),
+                n("bumps", "Bumps apart", 4, 100, 24, "How far apart the shakes are, in pixels: near each other it trembles, far apart it wanders").px(), n("loops", "Loops", 0, 100, 0, "Shakes it back and forth along the path too, so it loops over itself like a scribble"));
         path("wave", "Wave", "Bend", "Swings the path from side to side").set(r("wave", 16).px(), r("wavelength").px().whole());
         path("stretch", "Speed stretch", "Bend", "Fast moves throw the line ahead of the pen, so it swings wide and loops").set(n("amount", "Amount", 0, 35, 15, "How far fast moves throw it. Plug a signal in and the music throws it"));
         path("taper", "Taper", "Bend", "Thins whatever is drawn along the path towards its ends").set(r("taper", 70).whole());
@@ -631,7 +633,8 @@ public final class AlcNodes {
         Setting follow = r("follow").whole();
         add(new Type("drawnline", "Line or shape", ma, "Along a path", "The path as Kinseam's toolbar draws a stroke: a line of its weight, or a filled shape"))
                 .in("a", "Path", Kind.PATH).out("o", "Marks", Kind.MARKS).set(list("as", "Draw", "Toolbar: Line or Fill, as it was set when you drew the stroke. Or always the one", "as the toolbar says", "as the toolbar says", "a line", "filled").fixed(),
-                        n("weight", "Weight", 10, 500, 100, "In percent of the toolbar's line weight").whole(), list("corners", "Corners", "Smooth: curves through the pen's points. Straight: from point to point", "smooth", "smooth", "straight").fixed());
+                        n("weight", "Weight", 10, 500, 100, "In percent of the toolbar's line weight").whole(),
+                        n("size", "Size", 0, 80, 0, "How thick the line is in pixels, whatever the toolbar says. A signal can make it swell and thin along the way. 0: the toolbar's weight").px(), list("corners", "Corners", "Smooth: curves through the pen's points. Straight: from point to point", "smooth", "smooth", "straight").fixed());
         add(new Type("ribbon", "Ribbon", ma, "Along a path", "A filled band along a path")).in("a", "Path", Kind.PATH).out("o", "Marks", Kind.MARKS).set(r("width").px(), follow);
         add(new Type("glow", "Glow", ma, "Along a path", "A line of light, as a lamp leaves it on a long exposure: a thin white-hot core in halos that get wider and fainter. Give it a Ramp whose colours slide"))
                 .in("a", "Path", Kind.PATH).out("o", "Marks", Kind.MARKS)

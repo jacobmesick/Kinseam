@@ -290,6 +290,27 @@ public final class AlcGraphRun {
         return l;
     }
 
+    /** before a pin's id: where its slider stood, in Ink.drawn */
+    static final String PIN = "pin ";
+
+    /** The pins a brush needs kept as each point is drawn, by their place in Ink.drawn, and where the brush has them */
+    public static Map<String, Float> drawnPins(AlcGraph g) {
+        Map<String, Float> l = new java.util.TreeMap<String, Float>();
+        for (AlcGraph.Node n : g.nodes) {
+            if (AlcNodes.PIN.equals(n.type) && "drawn".equals(g.choice(n, "affects"))) {
+                l.put(PIN + n.id, g.num(n, "v"));
+            }
+        }
+        return l;
+    }
+
+    /** Where one of them stands now. was: the point before's (NaN: none). It gets there over a few points, so the line has no step in it */
+    public static float drawnPin(AlcGraphPins pins, Map<String, Float> l, String pin, float was) {
+        String id = pin.substring(PIN.length());
+        float to = AlcLiving.turned(id, pins.value(id, l.get(pin)));
+        return Float.isNaN(was) || Math.abs(to - was) < 0.002f ? to : was + (to - was) * 0.15f;
+    }
+
     long change() {
         return ++clock;
     }

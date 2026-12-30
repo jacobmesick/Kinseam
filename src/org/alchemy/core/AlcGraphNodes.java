@@ -529,6 +529,8 @@ final class AlcGraphNodes {
         private Val v;
         private float saved;
         private boolean all;
+        /** where the slider stood as each point was drawn (null: one place for the whole stroke) */
+        private boolean drawnAt;
 
         @Override
         void begin(AlcGraph g, AlcGraph.Node n) {
@@ -536,7 +538,8 @@ final class AlcGraphNodes {
             v = set("v");
             saved = g.num(n, "v");
             all = "all".equals(g.choice(n, "affects"));
-            uniform = plain();
+            drawnAt = v.op == null && run.ink.drawn.containsKey(AlcGraphRun.PIN + id);
+            uniform = !drawnAt && plain();
             v.start(v.s.clamp(run.pins.value(id, saved)));
         }
 
@@ -554,7 +557,9 @@ final class AlcGraphNodes {
 
         @Override
         float calc(At p) {
-            return v.at(p) * (a == null ? 1 : a.at(p));
+            float[] d = drawnAt ? run.ink.drawn.get(AlcGraphRun.PIN + id) : null;
+            int i = Math.max(0, Math.min(run.ink.n - 1, p.ink));
+            return (d == null || i >= d.length ? v.at(p) : v.s.clamp(d[i])) * (a == null ? 1 : a.at(p));
         }
     }
 
@@ -1015,11 +1020,35 @@ final class AlcGraphNodes {
         @Override
         Path bend(Path a) {
             float[] off = along(set("jitter"), a);
-            Path to = moved(a, AlcLab.modifyPath(a.xs, a.ys, a.n, 0, off, new float[a.n], 80, seed(a.id)));
+            float bumps = set("bumps").at(mid), loops = set("loops").at(mid) / 100;
+            Path to = moved(a, bumps == 24 * run.ink.scale && loops == 0 ? AlcLab.modifyPath(a.xs, a.ys, a.n, 0, off, new float[a.n], 80, seed(a.id)) : shaken(a, off, bumps, loops, seed(a.id)));
             to.base = like ? a : null;
             to.off = like ? off : null;
             return to;
         }
+    }
+
+    /** a line shaken sideways, and by a share of that along itself, every so many px */
+    private static float[][] shaken(Path a, float[] off, float bumps, float loops, long seed) {
+        float[] x = a.xs.clone(), y = a.ys.clone();
+        for (int i = 0; i < a.n; i++) {
+            int j = Math.min(i + 1, a.n - 1), k = Math.max(0, i - 1);
+            float dx = a.xs[j] - a.xs[k], dy = a.ys[j] - a.ys[k], d = (float) Math.sqrt(dx * dx + dy * dy);
+            if (off[i] == 0 || d == 0) {
+                continue;
+            }
+            double at = a.u[i] * a.len / Math.max(1, bumps), side = off[i] * round(seed, at), on = loops > 0 ? off[i] * loops * round(seed + 7919, at) : 0;
+            x[i] += (float) ((dx * on - dy * side) / d);
+            y[i] += (float) ((dy * on + dx * side) / d);
+        }
+        return new float[][]{x, y};
+    }
+
+    /** -1..1, by chance, in round bends: what a curve through a random place at every whole number does */
+    private static double round(long seed, double x) {
+        long k = (long) Math.floor(x);
+        double t = x - k;
+        return 0.5 * (1 - t) * (1 - t) * AlcLab.hash(seed, k) + (0.5 + t * (1 - t)) * AlcLab.hash(seed, k + 1) + 0.5 * t * t * AlcLab.hash(seed, k + 2);
     }
 
     static final class Taper extends Bend {

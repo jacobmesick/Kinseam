@@ -112,6 +112,21 @@ final class AlcLivingDrawing {
         int[] t = new int[32];
         float[] v = new float[32 * WIDE];
 
+        /** sliders turned while it was drawn: after which event, the pin's id, where to */
+        final List<Object[]> turns = new ArrayList<Object[]>();
+        private transient Map<String, Float> stood;
+
+        /** a slider that this stroke follows as it is drawn stands here now */
+        void turned(String pin, float v) {
+            if (stood == null) {
+                stood = new java.util.HashMap<String, Float>();
+            }
+            Float was = stood.put(pin, v);
+            if (was != null && was != v && n > 0) {   // (where it stood first is in the recipe)
+                turns.add(new Object[]{n - 1, pin, v});
+            }
+        }
+
         void add(char k, long at, float x, float y, float p, int penType, float tiltX, float tiltY, float attack) {
             if (n == kind.length) {
                 int m = n * 2;
@@ -252,7 +267,10 @@ final class AlcLivingDrawing {
             if (s.affects.length() > 0) {
                 line(b, "affects", AlcClip.esc(s.affects));
             }
-            for (int i = 0; i < s.n; i++) {
+            for (int i = 0, q = 0; i < s.n; i++) {
+                for (; q < s.turns.size() && (Integer) s.turns.get(q)[0] <= i; q++) {
+                    line(b, "turn", s.turns.get(q)[2] + " " + AlcClip.esc((String) s.turns.get(q)[1]));   // before the event it came with
+                }
                 b.append("pen=").append(s.kind[i]).append(' ').append(s.t[i]).append(' ').append(num(s.at(i, 0))).append(' ')
                         .append(num(s.at(i, 1))).append(' ').append(s.at(i, 2)).append(' ').append(s.type[i]);
                 if (s.at(i, 3) != 0 || s.at(i, 4) != 0 || s.at(i, 5) >= 0) {
@@ -464,6 +482,12 @@ final class AlcLivingDrawing {
                     }
                 } else if (k.equals("affects")) {
                     s.affects = AlcClip.unesc(v);
+                } else if (k.equals("turn")) {
+                    int e = v.indexOf(' ');
+                    float to = Float.parseFloat(v.substring(0, e));
+                    if (s.turns.size() < MAX_POINTS && !Float.isNaN(to)) {
+                        s.turns.add(new Object[]{s.n, AlcClip.unesc(v.substring(e + 1)), to});
+                    }
                 } else if (k.equals("pen")) {
                     if (++points > MAX_POINTS) {
                         throw new IOException("too many pen points");

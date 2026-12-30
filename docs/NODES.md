@@ -506,7 +506,7 @@ Puts a slider in Properties. The signal goes straight through at 100%, and the s
 | Setting | From, to | Starts at | Wire | What it does |
 |---|---|---|---|---|
 | Slider | 0 to 2 | 1 | all along | 1 lets the signal straight through |
-| Affects | all, new | all | all along | All strokes: moving it changes the strokes on the canvas too. New strokes: only the ones you draw next |
+| Affects | all, new, drawn | all | all along | All strokes: moving it changes the strokes on the canvas too. New strokes: only the ones you draw next. As drawn: turn it while you draw, and the line changes from there on |
 
 #### Pin a colour
 
@@ -578,6 +578,8 @@ Shakes the path so it looks hand drawn.
 | Setting | From, to | Starts at | Wire | What it does |
 |---|---|---|---|---|
 | Jitter | 0 to 40 | 8 | all along | Shakes the path off its line, in pixels |
+| Bumps apart | 4 to 100 | 24 | all along | How far apart the shakes are, in pixels: near each other it trembles, far apart it wanders |
+| Loops | 0 to 100 | 0 | all along | Shakes it back and forth along the path too, so it loops over itself like a scribble |
 
 #### Wave
 
@@ -1099,6 +1101,7 @@ The path as Kinseam's toolbar draws a stroke: a line of its weight, or a filled 
 |---|---|---|---|---|
 | Draw | as the toolbar says, a line, filled | as the toolbar says | by hand | Toolbar: Line or Fill, as it was set when you drew the stroke. Or always the one |
 | Weight | 10 to 500 | 100 | one value | In percent of the toolbar's line weight |
+| Size | 0 to 80 | 0 | all along | How thick the line is in pixels, whatever the toolbar says. A signal can make it swell and thin along the way. 0: the toolbar's weight |
 | Corners | smooth, straight | smooth | by hand | Smooth: curves through the pen's points. Straight: from point to point |
 
 #### Ribbon

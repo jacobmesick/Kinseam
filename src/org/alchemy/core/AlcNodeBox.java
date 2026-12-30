@@ -160,7 +160,7 @@ final class AlcNodeBox {
     }
 
     private String affects(AlcGraph.Node n) {
-        return "new".equals(g.choice(n, "affects")) ? ", new" : "";
+        return "new".equals(g.choice(n, "affects")) ? ", new" : "drawn".equals(g.choice(n, "affects")) ? ", drawn" : "";
     }
 
     /** its only output, and the input that is worked on, go on the title line, so a chain of nodes runs straight */

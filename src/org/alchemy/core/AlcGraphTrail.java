@@ -215,7 +215,10 @@ public final class AlcGraphTrail {
             final Path[] in = pathsIn();
             int as = set("as").index(run.mid);
             boolean fill = as == 2 || as == 0 && run.ink.filled;
-            marks = new Lines(in, fill ? Float.NaN : Math.max(0.1f, run.ink.weight * set("weight").at(run.mid) / 100), set("corners").index(run.mid) == 0, 1);
+            AlcGraphNodes.Val size = set("size");
+            float px = size.uniform ? size.at(run.mid) : 0;
+            marks = !fill && !size.uniform ? AlcGraphPaint.round(in, size, 3 * run.ink.scale)
+                    : new Lines(in, fill ? Float.NaN : px > 0 ? px : Math.max(0.1f, run.ink.weight * set("weight").at(run.mid) / 100), set("corners").index(run.mid) == 0, 1);
             int n = 0;
             for (Path a : in) {
                 n += a.n;

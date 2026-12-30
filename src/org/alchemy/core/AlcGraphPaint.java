@@ -83,6 +83,22 @@ final class AlcGraphPaint {
         }
     }
 
+    /** Lines as a round pen draws them, as thick at each point as a setting says */
+    static Marks round(Path[] from, AlcGraphNodes.Val size, float reach) {
+        Tip[] tips = new Tip[from.length];
+        At p = new At();
+        for (int l = 0; l < from.length; l++) {
+            Path a = from[l];
+            float[] w = new float[a.n];
+            for (int i = 0; i < a.n; i++) {
+                a.at(i, p);
+                w[i] = Math.max(0.25f, size.at(p) / 2 * a.thin(i));
+            }
+            tips[l] = new Tip(a, w, w, new float[a.n], false, reach);
+        }
+        return new Swept(tips, 1);
+    }
+
     /** One line and the tip that goes along it */
     private static final class Tip {
 
