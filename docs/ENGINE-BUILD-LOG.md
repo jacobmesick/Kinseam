@@ -447,3 +447,6 @@ December 29, evening. Jacob said yes to packaging the 1,000-stroke copy as the n
    "strokes per frame" with the Performance meter. The timing path itself has only run in checks without the new engine, so it is untested there.
 7. **Agreed by Jacob for after .61:** simple motion on the graphics card first, then the show on its own thread, in steps, behind a switch that is off at first.
    Jacob's readings with 500 Wisps: graphics card 13% busy, processor 12 to 14%.
+8. **Thread pool fix, from the nodes branch (PR 13, ffeb1097), not in this branch:** `AlcParallel.paint` asked for a pool of another size than `forEach`, so
+   threads were started anew every frame while a Brush Lab or node brush moved. Don't fix it here again: it comes with PR 13. The timings of item 6 and the
+   late-layers test must run on this branch combined with PR 13 (ffeb1097 or later), or they measure the old behaviour.
