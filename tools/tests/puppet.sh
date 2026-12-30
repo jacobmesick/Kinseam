@@ -97,7 +97,10 @@ def back(what):
     # (strokes drawn again may still be on their way, on a busy computer)
     while 'again' in what and time.time() < end and ink(ImageChops.difference(now, was)) >= ink(was) * .25: time.sleep(.5); now = pic()
     need({k: v['shapes_on_it'] for k, v in parts().items()} == on and P(action='nodes') == nodes, what + ': the puppet, and its strokes on their parts')
-    need(ink(ImageChops.difference(now, was)) < ink(was) * .25, what + ': the same picture')
+    off = ink(ImageChops.difference(now, was)); same = off < ink(was) * .25
+    if not same:   # what it looked like, to find out why
+        for n, m in (('was', was), ('now', now)): m.save(os.path.join(os.environ['KINSEAM_DIR'], 'puppet-%s.png' % n))
+    need(same, what + ': the same picture' + ('' if same else ' (%d of %d differ, now %d)' % (off, ink(was), ink(now))))
 for what, how in (('canvas file', dict(action='open', path=f('a.kcanvas'))), ('living SVG', dict(action='open_living', path=f('a.svg'), way='finished')), ('living SVG, drawn again', dict(action='open_living', path=f('a.svg'), way='redraw'))):
     P(action='clear'); T('clear_canvas'); T('canvas_file', **how); time.sleep(3 if 'again' in what else .3); back(what)
 P(action='clear'); T('clear_canvas'); P(action='open', path=f('p.svg')); need(P(action='nodes') == nodes, 'puppet file')

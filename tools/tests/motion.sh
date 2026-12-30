@@ -36,7 +36,13 @@ def shot():
     r = kmcp.call('screenshot')
     return [c for c in r['content'] if c['type'] == 'image'][0]['data']
 time.sleep(1.0)
-a = shot(); time.sleep(1.0); a2 = shot()
+# (a busy computer draws the picture softer for a while, Auto resolution: compare two at full resolution)
+def sharp():
+    end = time.time() + 20
+    while time.time() < end and kmcp.obj('performance')['render_scale'] < 1: time.sleep(.3)
+for i in range(5):
+    sharp(); a = shot(); time.sleep(1.0); a2 = shot()
+    if a == a2 or kmcp.obj('performance')['render_scale'] == 1 and i > 2: break
 need(a == a2, 'the circle keeps still while Motion is off')
 kmcp.obj('motion', on=True)
 time.sleep(1.5)

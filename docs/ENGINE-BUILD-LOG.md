@@ -568,3 +568,15 @@ December 30, morning. Jacob said yes to merging .62, making its install package 
 2. **Tested** on a separate copy of .61 (`kinseam-dev/live/pkg62`): the updater sees 47 files to install and none once they are copied in; the new engine is off at first
    start; the features test and the saved-canvas test pass. The install and restart step itself was not run.
 3. The setup program needs NSIS, which is not on this PC.
+
+## The full test suite on .62 (branch `claude/ship-64`)
+
+December 30, on Linux, no graphics card. 99 of 102 live test runs and 204 of 207 unit checks passed. No bug in .62 was found.
+
+1. **`motion`** compared two pictures while Auto resolution (`AlcPerfGuard`) made one softer. Mended: it compares at full resolution. .62 draws as fast as .61.
+2. **AreaFillCheck, DrawingCheck, FileWindowCheck** have time limits this machine misses now and then, with .61's code too. Not changed.
+3. **`puppet`, not explained:** "living SVG, drawn again: the same picture" fails now and then in the graphics card pass, on .61's code as well. Not the
+   resolution (36 of 1163 at 85%). It now prints how much differs and leaves `puppet-was.png` and `puppet-now.png` in the Kinseam folder. "The wings beat
+   faster" failed once too (3, then 4 times).
+4. **`canvasalive`** was missing from `run-all.sh`'s ORDER, so the suite never ran it. Added; it passes.
+5. **The .62 release has no Setup program.** One was built from the released update zip's own files.
