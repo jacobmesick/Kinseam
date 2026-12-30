@@ -150,7 +150,7 @@ public class GraphStrokeCheck {
         List<AlcShape> undone = new ArrayList<AlcShape>(b.shapes());
         b.shapes().clear();
         b.frame();
-        need(b.strokes("live").isEmpty() && !((AlcUndone<?>) b.field(b.box.module, "undone").get(b.box.module)).isEmpty(), "undone: it stops, and waits for a Redo");
+        need(b.strokes("live").isEmpty() && !((AlcUndone<?>) field(b.box.module, "undone").get(b.box.module)).isEmpty(), "undone: it stops, and waits for a Redo");
         b.music.set("Kick", 0);
         b.shapes().addAll(undone);
         b.frames(20);

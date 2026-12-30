@@ -380,3 +380,29 @@ December 29. Master (a91469dd, 2026.12.21.58) is merged into `claude/stroke-limi
 5. **Pull request 12** (Alchemy's old brushes out, Line in; master b9417360) was merged in afterwards (59b99196). Built from an empty modules folder:
    46 modules and the core. Checks: 180 pass, the same 7 fail, 8 not run. Pictures: 103 compared, at most 0.41% differ clearly. Feather Wings and Contour Map hold
    60 at 350 strokes, Interference at 100. `try-1000` has this build; it was closed when its files were replaced.
+
+## Every stroke stays alive
+
+December 29, evening. Jacob: at about 244 strokes the ones at the back stopped moving. Local branch `claude/stroke-limit`, not pushed,
+merged to master or released. `kinseam-dev/try-1000` has this build, with Jacob's settings and last canvas.
+
+1. **Cause:** 19 brushes and three effects each kept only their newest strokes alive (24 to 300). The caps are gone (100,000 stops a runaway), and the work per stroke
+   is shared between the cores with `AlcParallel`. **No brush may stop or drop its oldest strokes.**
+2. **Undo:** about 25 brushes forgot a stroke once it left the canvas, and ten kept only 32, so Clear then Undo, or Undo then Redo, brought strokes back still.
+   Now `AlcUndone`: a stroke that leaves is held by its own anchor shape, so it lasts as long as the undo history holds the shape. A brush calls `keep`, `cleared`
+   and `none`, and `clear` on Freeze. New brushes and effects that keep strokes should use it. Strokes that come back also count towards the stroke limit again.
+3. **Engine:** a shape's place on the card is kept on the shape (`geo`), not in a map. Changed outlines are found on all cores and packed outlines copied in parallel.
+   30,850 shapes: 6.7 ms a frame before, 3.0 after. `AlcStrokeRecorder.onCanvas()` makes its set again only when the canvas changes. `AlcPack` starts small.
+4. **Storm Clouds:** each billow keeps the parts of its edge noise. 30 clouds: 24.3 ms before, 5.1 after, the same outlines within 0.01 px.
+5. **Sliders:** Tessellation Size 28 to 80, Frost Density 0 to 50. `setSavedRange` keeps the old range for saved canvases, presets and living SVGs.
+6. **Brush search:** an X on the right clears it.
+7. **Merged in:** master .59, `claude/marks-and-wallpapers`, `claude/manual-opening-and-plan`.
+8. **Checks:** 183 pass. Seven fail as before (DriftCores, NodeConvert, PenLift, Recipe, Replay, UpdaterScript, OnAir). NodeGrowthCheck fails now and then,
+   2 of 12 runs before the undo change too. GraphStrokeCheck read a field that is gone; it is updated and passes. New: SavedRangeCheck, SearchClearCheck, UndoneCheck. Eight that open
+   windows or move the mouse were not run.
+9. **Moving, on the card, out of sight:** all 19 with 45 strokes. Clear then Undo, and Undo then Redo: 37 brushes with 5 strokes, 13 with 60 (Clear then Undo).
+   Gradient Trail doesn't move at its usual settings, before or after. `kinseam-dev/tools/alive.py` does this (`BACK=clear` or `undo`, `AFFECT`, `CONTROL`, `PACE`).
+10. **Speed, 1920x1080, nothing fading out, 200 strokes:** Frost 57 (68,722 shapes; 18 earlier that evening), Silk Ribbon 59, Moire 29. Storm Clouds about 35 with
+    130 strokes; the test's time limit ended it there. Engine off, 40 strokes: 7 brushes at 50 to 60.
+11. **Not tested:** Resolume, a tablet, real music, a Mac. The 103 pictures were not compared again on this build.
+12. **Waiting for Jacob:** which other slider ranges to trim, and a yes to package it.
