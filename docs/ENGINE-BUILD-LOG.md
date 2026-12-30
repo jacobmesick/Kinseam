@@ -484,6 +484,10 @@ December 29, evening. Jacob said yes to packaging the 1,000-stroke copy as the n
    The old brush had its own MIDI learn. This one's knobs are learned like any pin's, so an old mapping has to be learned again.
    Symmetry goes to 13 copies in all, not 16 (`AlcCopies.MAX`).
    Checked: `PinDrawnCheck`, `GraphStrokeCheck`, `LivingSvgCheck`; both side by side; 90 strokes with no pause, 57 frames a second beside the module's 29. Not with a real controller.
+20. **Frequency Comb nodes** and **Oscilloscope Ribbon nodes.** Two new nodes on any path (`AlcGraphSound`): **Spectrum teeth**, and **Sound wave**, which gives the wave as a path too. Both show while the pen is down; the old ones waited for it to lift.
+   `Music.range` gives how loud the tones between two pitches are; music that has only bands works it out from those.
+   The old Feedback is the Feedback node. Its slider starts at 0 echoes, as the old button started off. The old buttons that change how it looks are sliders here (Side, Skyline, Ribbon: below a half is off), so MIDI reaches them. Flip is Side; Sync is Hold still, on the node.
+   Checked: `SoundNodeCheck`; side by side; 90 strokes with no pause, 58 frames a second each, where the modules move 30 times a second.
 
 ## Saved canvases come back moving
 

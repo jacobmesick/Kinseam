@@ -93,6 +93,25 @@ public final class AlcGraphParts {
         /** the spectrum, 0..1, low notes first (null: silence) */
         float[] bands();
 
+        /** how loud the tones between two pitches are, 0..1, in hertz */
+        default float range(float low, float high) {
+            float[] b = bands();
+            if (b == null || b.length == 0) {
+                return 0;
+            }
+            int from = place(low, b.length), to = Math.max(from, place(high, b.length));
+            float sum = 0;
+            for (int i = from; i <= to; i++) {
+                sum += b[i];
+            }
+            return sum / (to - from + 1);
+        }
+
+        /** which of so many bands, from 20 to 20,000 Hz, a pitch is in */
+        static int place(float hz, int of) {
+            return Math.max(0, Math.min(of - 1, (int) (Math.log(Math.max(20, hz) / 20) / Math.log(1000) * of)));
+        }
+
         /** how loud it is and how much bass there is, as they come, 0..1; and how high the note is, 0..1 (how bright the sound, with no clear note) */
         float level();
 

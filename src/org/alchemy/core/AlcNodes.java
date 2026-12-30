@@ -670,6 +670,20 @@ public final class AlcNodes {
                         n("splash", "Splash", 0, 100, 40, "Hats flick droplets off the wet ink").in(MUSIC), n("dry", "Dry", 0, 60, 0, "Seconds from pen down until the ink dries and holds still. 0: it stays wet").in(MUSIC));
         add(new Type("lines", "Lines", ma, "Along a path", "Several thin lines running side by side along a path")).in("a", "Path", Kind.PATH).out("o", "Marks", Kind.MARKS)
                 .set(r("count").counts(), r("gap").px(), r("width", 2).px(), r("fray").px().whole(), follow);
+        add(new Type("teeth", "Spectrum teeth", ma, "Along a path", "The whole sound laid out along the path, low notes at its start and high ones at its end. Each place stands up as loud as its tone is"))
+                .in("a", "Path", Kind.PATH).out("o", "Marks", Kind.MARKS)
+                .set(n("height", "Height", 10, 500, 120, "How tall the tallest gets, in pixels").px(), n("spacing", "Spacing", 3, 60, 8, "Space between teeth, in pixels").px(),
+                        list("as", "Draw", "Teeth: a line for each tone. Skyline: one filled shape", "teeth", "teeth", "skyline"),
+                        list("side", "Side", "Which side of the path they stand on", "one side", "one side", "the other", "both"),
+                        n("low", "Low", 20, 1000, 30, "The tone at the start of the path, in hertz").whole(), n("high", "High", 1000, 20000, 16000, "The tone at its end, in hertz").whole(),
+                        n("tilt", "Tilt", 0, 100, 40, "Lifts the high notes, which are quieter by nature"), n("release", "Release", 0, 100, 50, "How slowly they fall back"),
+                        n("width", "Width", 0, 20, 0, "How thick the teeth are, in pixels. 0: the toolbar's line weight").px());
+        add(new Type("soundwave", "Sound wave", ma, "Along a path", "The sound itself along the path, as an oscilloscope shows it: a line, or a filled band"))
+                .in("a", "Path", Kind.PATH).out("o", "Marks", Kind.MARKS).out("paths", "The wave, as a path", Kind.PATH)
+                .set(n("height", "Height", 5, 400, 80, "How far a full wave swings, in pixels").px(), n("window", "Window", 64, 1024, 512, "How much sound fits along the path. Little: a smooth wave. Much: a busy one").whole(),
+                        n("smooth", "Smooth", 0, 95, 20, "Calms the wave from one moment to the next"), list("as", "Draw", "A line, or a band as wide as the wave is high", "a line", "a line", "a band"),
+                        list("still", "Hold still", "On: each picture starts where the wave rises, so that it stands. Off: it runs", "on", "on", "off").fixed(),
+                        n("width", "Width", 0, 20, 0, "How thick the line is, in pixels. 0: the toolbar's line weight").px());
         add(new Type("rays", "Rays", ma, "Along a path", "A straight stroke at every step along a path: needles, hatching, bars. Plug Speed or Bass into Length")).in("a", "Path", Kind.PATH).out("o", "Marks", Kind.MARKS)
                 .set(n("spacing", "Spacing", 2, 200, 8, "How far apart they are, in pixels").px(), n("length", "Length", 0, 600, 60, "How long each one is, in pixels").px(), r("width", 1.5f).px(),
                         list("way", "Way", "Along: the way the line goes. Across: square to it. Mirrored: tipped over, so they cross as the line turns", "across", "along", "across", "mirrored"), n("detail", "Detail", 10, 100, 100, "Fewer of them, each wider, so it looks as full and moves more lightly: 50 is half as many. Plug a signal in and it fills up with the music"), follow);

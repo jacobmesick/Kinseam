@@ -516,3 +516,14 @@ set calligraphy.width = 46
 set calligraphy.ink = 80
 set calligraphy.splash = 100
 set colour.c = #ffb03f
+@ teeth
+pen > teeth > layer > brush
+src-along > layer.c
+set teeth.height = 170
+set teeth.spacing = 9
+set teeth.width = 4
+@ soundwave
+pen > soundwave > layer > brush
+set soundwave.height = 90
+set soundwave.window = 256
+set soundwave.width = 4

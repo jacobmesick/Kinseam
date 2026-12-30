@@ -451,6 +451,24 @@ final class AlcGraphBrushes {
                 + "wire ji.o -> mi.a\nwire p6.o -> mi.copies\nwire mi.o -> da.a\nwire da.o -> ri.a\nwire p7.o -> da.swell\n"
                 + "wire p8.o -> da.ripple\nwire p1.o -> ri.size\nwire ri.o -> la.a\nwire my.o -> ad.a\nwire p4.o -> hu.a\n"
                 + "wire one.o -> hu.b\nwire hu.o -> ad.hue\nwire ad.o -> la.c\nwire p5.o -> la.opacity\nwire la.o -> out.1\n");
+        add("Frequency Comb nodes", "node p1 pin 0 100\nset p1.pin = 1\nset p1.affects = all\nset p1.name = Height\nnode p2 pin 0 160\nset p2.pin = 2\n"
+                + "set p2.affects = new\nset p2.name = Spacing\nnode p3 pin 0 520\nset p3.pin = 3\nset p3.affects = all\nset p3.name = Low\n"
+                + "node p4 pin 0 400\nset p4.pin = 4\nset p4.affects = all\nset p4.name = High\nnode p5 pin 0 460\nset p5.pin = 5\n"
+                + "set p5.affects = all\nset p5.name = Tilt\nnode p6 pin 0 340\nset p6.pin = 6\nset p6.affects = all\nset p6.name = Release\n"
+                + "node p7 pin 0 280\nset p7.pin = 7\nset p7.affects = new\nset p7.name = Side\nset p7.v = 0\nnode p8 pin 0 220\n"
+                + "set p8.pin = 8\nset p8.affects = new\nset p8.name = Skyline\nset p8.v = 0\nnode pen pen 0 0\nnode te teeth 280 140\n"
+                + "node my mine 280 40\nnode la layer 560 140\nnode out brush 840 80\nwire my.o -> la.c\nwire la.o -> out.1\n"
+                + "wire pen.o -> te.a\nwire te.o -> la.a\nwire p1.o -> te.height\nwire p2.o -> te.spacing\nwire p3.o -> te.low\n"
+                + "wire p4.o -> te.high\nwire p5.o -> te.tilt\nwire p6.o -> te.release\nwire p7.o -> te.side\nwire p8.o -> te.as\n");
+        add("Oscilloscope Ribbon nodes", "node p1 pin 0 280\nset p1.pin = 1\nset p1.affects = all\nset p1.name = Height\nnode p2 pin 0 100\nset p2.pin = 2\n"
+                + "set p2.affects = all\nset p2.name = Window\nnode p3 pin 0 220\nset p3.pin = 3\nset p3.affects = all\n"
+                + "set p3.name = Smooth\nnode p4 pin 0 160\nset p4.pin = 4\nset p4.affects = new\nset p4.name = Ribbon\nset p4.v = 0\n"
+                + "node p5 pin 280 320\nset p5.pin = 5\nset p5.affects = all\nset p5.name = Echoes\nset p5.v = 0\nnode p6 pin 280 260\n"
+                + "set p6.pin = 6\nset p6.affects = all\nset p6.name = Drift\nnode pen pen 0 0\nnode so soundwave 280 0\n"
+                + "node fe feedback 560 100\nset fe.echoes = 20\nset fe.every = 0.033\nset fe.zoom = 1.8\nset fe.turn = 0\n"
+                + "set fe.middle = stroke\nnode my mine 560 0\nnode la layer 840 100\nnode out brush 1120 40\nwire my.o -> la.c\n"
+                + "wire la.o -> out.1\nwire pen.o -> so.a\nwire so.o -> fe.a\nwire fe.o -> la.a\nwire p1.o -> so.height\n"
+                + "wire p2.o -> so.window\nwire p3.o -> so.smooth\nwire p4.o -> so.as\nwire p5.o -> fe.echoes\nwire p6.o -> fe.zoom\n");
     }
 
     private AlcGraphBrushes() {

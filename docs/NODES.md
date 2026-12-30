@@ -196,9 +196,9 @@ Every node, by what comes out of it and what goes into it.
 | | Comes out of | Goes into |
 |---|---|---|
 | **Signal** | every node under Pen, Music, Waves on the tempo, Song sections, and Time and chance, Pressure curve, Press attack, Dwell, Stroke direction, Lean direction, Strokes back, Curve, Math, Number, Fall, Travel, Spectrum along, Pin to properties, Read colour | Curve, Math, Fall, Travel, Pin to properties, Palette, Gradient, Spectrum, the Layer's **Colour**, and **any setting** that takes a wire |
-| **Path** | Pen path, Smooth, Jitter, Wave, Speed stretch, Taper, Snap to grid, Straight runs, Scrawl, Scope, Comb, Glitch, Slice, Mirror copies, Rows, Turn, Overshoot, Orbit, Drips, Turntable, Dance, Field lines, Crawl, Grow, Rolling copies | Smooth, Jitter, Wave, Speed stretch, Taper, Snap to grid, Straight runs, Scrawl, Scope, Comb, Glitch, Slice, Mirror copies, Rows, Turn, Overshoot, Orbit, Drips, Turntable, Dance, Field lines, Crawl, Grow, Points along, Marching points, Drum hits, Spray, Points in an area, Line or shape, Ribbon, Glow, Rolling copies, Nib, Calligraphy, Lines, Rays, Weave, Shape, Fill lines, Cells, Contours, Particles, Vine, Roots, Topography, Harmonic lattice |
+| **Path** | Pen path, Smooth, Jitter, Wave, Speed stretch, Taper, Snap to grid, Straight runs, Scrawl, Scope, Comb, Glitch, Slice, Mirror copies, Rows, Turn, Overshoot, Orbit, Drips, Turntable, Dance, Field lines, Crawl, Grow, Rolling copies, Sound wave | Smooth, Jitter, Wave, Speed stretch, Taper, Snap to grid, Straight runs, Scrawl, Scope, Comb, Glitch, Slice, Mirror copies, Rows, Turn, Overshoot, Orbit, Drips, Turntable, Dance, Field lines, Crawl, Grow, Points along, Marching points, Drum hits, Spray, Points in an area, Line or shape, Ribbon, Glow, Rolling copies, Nib, Calligraphy, Lines, Spectrum teeth, Sound wave, Rays, Weave, Shape, Fill lines, Cells, Contours, Particles, Vine, Roots, Topography, Harmonic lattice |
 | **Points** | Drips, Grow, Points along, Marching points, Drum hits, Spray, Points in an area, Scatter, Vine, Roots, Harmonic lattice | Scatter, Dots, Small shapes, Flowers, Stamps, Shapes from a file, My SVG |
-| **Marks** | Grow, Line or shape, Ribbon, Glow, Rolling copies, Nib, Calligraphy, Lines, Rays, Weave, Dots, Small shapes, Flowers, Stamps, Shapes from a file, My SVG, Shape, Fill lines, Cells, Contours, Particles, Vine, Roots, Topography, Harmonic lattice, Cutter, Repeat marks, Feedback | Cutter, Repeat marks, Feedback, Layer |
+| **Marks** | Grow, Line or shape, Ribbon, Glow, Rolling copies, Nib, Calligraphy, Lines, Spectrum teeth, Sound wave, Rays, Weave, Dots, Small shapes, Flowers, Stamps, Shapes from a file, My SVG, Shape, Fill lines, Cells, Contours, Particles, Vine, Roots, Topography, Harmonic lattice, Cutter, Repeat marks, Feedback | Cutter, Repeat marks, Feedback, Layer |
 | **Colour** | Pin a colour, Colour, My colour, Palette, Alternate, Gradient, Ramp, Spectrum, Mix colours, Adjust colour | Pin a colour, Adjust colour, Read colour, Layer, and **any swatch** |
 | **Layer** | Layer | Brush, and nothing else |
 
@@ -1234,6 +1234,49 @@ Several thin lines running side by side along a path.
 | Width | 0.5 to 80 | 2 | all along | How wide each line is, in pixels |
 | Fray | 0 to 100 | 0 | one value | The strands drift apart and sway with the music like silk, up to this many pixels at the outside |
 | Follow ° | 0 to 100 | 100 | one value | How much this layer flows with the stroke's Flow, in percent: 0 stays where you drew it, 100 flows fully. A ribbon that stays while its dots drift, or the other way round |
+
+#### Spectrum teeth
+
+The whole sound laid out along the path, low notes at its start and high ones at its end. Each place stands up as loud as its tone is.
+
+![Spectrum teeth at work](manual/nodes/teeth.png)
+
+- **Goes in:** **Path**
+- **Comes out:** **Marks**
+- **In the picture:** Pen path → Spectrum teeth → Layer → Brush; Along → Layer (Colour)
+- **Try:** A **Ramp** in the layer's Colour gives bass one colour and hats another. Two layers with the same teeth, one a **Skyline** at low Opacity, make a glow behind the comb.
+
+| Setting | From, to | Starts at | Wire | What it does |
+|---|---|---|---|---|
+| Height | 10 to 500 | 120 | all along | How tall the tallest gets, in pixels |
+| Spacing | 3 to 60 | 8 | all along | Space between teeth, in pixels |
+| Draw | teeth, skyline | teeth | all along | Teeth: a line for each tone. Skyline: one filled shape |
+| Side | one side, the other, both | one side | all along | Which side of the path they stand on |
+| Low | 20 to 1000 | 30 | one value | The tone at the start of the path, in hertz |
+| High | 1000 to 20000 | 16000 | one value | The tone at its end, in hertz |
+| Tilt | 0 to 100 | 40 | all along | Lifts the high notes, which are quieter by nature |
+| Release | 0 to 100 | 50 | all along | How slowly they fall back |
+| Width | 0 to 20 | 0 | all along | How thick the teeth are, in pixels. 0: the toolbar's line weight |
+
+#### Sound wave
+
+The sound itself along the path, as an oscilloscope shows it: a line, or a filled band.
+
+![Sound wave at work](manual/nodes/soundwave.png)
+
+- **Goes in:** **Path**
+- **Comes out:** **Marks**, **The wave, as a path** (a path)
+- **In the picture:** Pen path → Sound wave → Layer → Brush
+- **Try:** Send **The wave, as a path** into a **Glow** for a lamp on a scope, or into **Mirror copies**. **Feedback** after it leaves waves that drift off.
+
+| Setting | From, to | Starts at | Wire | What it does |
+|---|---|---|---|---|
+| Height | 5 to 400 | 80 | all along | How far a full wave swings, in pixels |
+| Window | 64 to 1024 | 512 | one value | How much sound fits along the path. Little: a smooth wave. Much: a busy one |
+| Smooth | 0 to 95 | 20 | all along | Calms the wave from one moment to the next |
+| Draw | a line, a band | a line | all along | A line, or a band as wide as the wave is high |
+| Hold still | on, off | on | by hand | On: each picture starts where the wave rises, so that it stands. Off: it runs |
+| Width | 0 to 20 | 0 | all along | How thick the line is, in pixels. 0: the toolbar's line weight |
 
 #### Rays
 

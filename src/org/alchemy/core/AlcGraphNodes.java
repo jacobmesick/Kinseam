@@ -2586,6 +2586,8 @@ final class AlcGraphNodes {
         put("filestamps", AlcGraphStamp.Shapes.class);
         put("glow", AlcGraphGlow.Glow.class);
         put("calligraphy", AlcGraphScript.Calligraphy.class);
+        put("teeth", AlcGraphSound.Teeth.class);
+        put("soundwave", AlcGraphSound.Wave.class);
         put("rolling", AlcGraphInch.Rolling.class);
         put("flowers", AlcGraphBloom.Flowers.class);
         put("drawnline", AlcGraphTrail.Drawn.class);

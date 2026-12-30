@@ -211,3 +211,7 @@ Give all three outputs a layer of their own and the same **Ramp**. **The copies,
 A **Palette** in the layer's Colour gives each ring its own colour, or each flower with **Colours run** on flower by flower. Put them on **Drum hits** and they come up where the drums hit.
 @ calligraphy
 Write with the music on: the sound goes into the edges as you go. A **Ramp** in the layer's Colour runs along the ink. Give **Droplets** a layer and a colour of their own, or leave them out.
+@ teeth
+A **Ramp** in the layer's Colour gives bass one colour and hats another. Two layers with the same teeth, one a **Skyline** at low Opacity, make a glow behind the comb.
+@ soundwave
+Send **The wave, as a path** into a **Glow** for a lamp on a scope, or into **Mirror copies**. **Feedback** after it leaves waves that drift off.

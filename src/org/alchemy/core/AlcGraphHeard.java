@@ -72,6 +72,11 @@ public final class AlcGraphHeard implements AlcGraphParts.Music {
         return wave;
     }
 
+    @Override
+    public float range(float low, float high) {
+        return silent() ? 0 : AlcAudio.get().getRange(low, high);
+    }
+
     public float[] bands() {
         if (AlcTime.ms() != bandsAt) {
             bandsAt = AlcTime.ms();
