@@ -191,7 +191,7 @@ public class WaveformCalligraphy extends AlcModule implements AlcConstants {
 
     @Override
     public void mousePressed(MouseEvent e) {
-        Stroke s = new Stroke(System.nanoTime());
+        Stroke s = new Stroke(org.alchemy.core.AlcLiving.seed());
         drawing = s;
         live.add(s);
         s.pts.add(new float[]{e.getX(), e.getY(), pressure(), 0, 0, 0});

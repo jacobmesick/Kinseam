@@ -1564,6 +1564,8 @@ never deletes a show, so throw away the folders you don't want.
 
 - **File > Save Canvas (editable strokes)...** / **Open Canvas...** keep the strokes so you can
   carry on later. **Keep Canvas Between Restarts** reopens your last picture by itself.
+  The picture is there at once; over the next seconds its strokes start moving to the music again. Strokes
+  drawn with an affect on, and Driftwood pieces that floated away, stay still, and so do canvases saved before this version.
 - **File > Export...** (**Ctrl+E**) saves the picture as an image, PDF or SVG. If a sleeping or network
   drive keeps Windows waiting, a small window says so while the drawing and your outputs keep running; if the
   drive stays slow, the file window opens without the list of drives.

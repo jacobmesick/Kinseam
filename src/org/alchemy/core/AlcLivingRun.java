@@ -41,11 +41,11 @@ final class AlcLivingRun {
     private final float fitScale;
     private final List<AlcLivingDrawing.Item> items;
     /** when each item starts, ms from the beginning (drawing it again) */
-    private final long[] starts;
+    private long[] starts;
     /** when each stroke leaves the canvas again (Long.MAX_VALUE: never) */
-    private final long[] leaves;
-    private final int[] fed;
-    private final boolean[] over;
+    private long[] leaves;
+    private int[] fed;
+    private boolean[] over;
     private final long began = AlcTime.ms();
     private int next, strokes, drawn;
     private boolean fedAll, frozen;
@@ -90,6 +90,168 @@ final class AlcLivingRun {
                 ((AlcLivingDrawing.Stroke) items.get(i)).start = began + starts[i];
                 ((AlcLivingDrawing.Stroke) items.get(i)).gone = -1;
             }
+        }
+    }
+
+    /** For the strokes of a saved canvas (replace()): each takes the place of the shapes it was saved as */
+    AlcLivingRun(String name) {
+        this.name = name;
+        finished = true;
+        fitScale = 1;
+        fit = new AffineTransform();
+        items = new ArrayList<AlcLivingDrawing.Item>();
+        starts = leaves = new long[0];
+        fed = new int[0];
+        over = new boolean[0];
+    }
+
+    /** as big as the saved shapes, near enough, or this long after it was drawn again: then it takes their place */
+    private static final float LIKE = 0.92f;
+    private static final long LONGEST = 12000, LOOK = 200;
+
+    /** Where a stroke of a saved canvas goes */
+    private static final class Spot {
+
+        /** the shapes it was saved as: they stand there until the stroke, drawn again, looks like them */
+        final List<AlcShape> old;
+        /** the stroke limit's list of its shapes, kept true (null: none) */
+        final List<AlcShape> group;
+        /** the copy's shapes so far, out of sight */
+        final List<AlcShape> made = new ArrayList<AlcShape>();
+        long fed = -1, look;
+        boolean open, gone;
+        /** its topmost shape on the canvas: the next goes on top of it */
+        AlcShape top;
+
+        Spot(List<AlcShape> old, List<AlcShape> group) {
+            this.old = old;
+            this.group = group;
+        }
+    }
+
+    private final IdentityHashMap<AlcLivingDrawing.Stroke, Spot> spots = new IdentityHashMap<AlcLivingDrawing.Stroke, Spot>();
+    private int waiting;
+
+    /** what else is on a saved canvas, for a brush that draws by it */
+    private final IdentityHashMap<AlcShape, Boolean> around = new IdentityHashMap<AlcShape, Boolean>();
+
+    void around(AlcShape[] shapes) {
+        int last = shapes.length;
+        while (last > 0 && (shapes[last - 1] == null || !LAND.equals(shapes[last - 1].brush))) {
+            last--;
+        }
+        for (int i = 0; i < last; i++) {   // (what was drawn after its last stroke never lifted it)
+            if (shapes[i] != null && !LAND.equals(shapes[i].brush)) {
+                around.put(shapes[i], Boolean.TRUE);
+            }
+        }
+    }
+
+    private static final String LAND = "Topography";
+
+    /** Other brushes' strokes lift the land (as saved, so the land stays as it was) */
+    private void scenery(String brush, AlcPreviewSandbox box) {
+        if (brush.equals(LAND)) {
+            box.canvas.shapes.addAll(around.keySet());
+        }
+    }
+
+    void replace(AlcLivingDrawing.Stroke s, List<AlcShape> old, List<AlcShape> group) {
+        items.add(s);
+        strokes++;
+        spots.put(s, new Spot(old, group));
+        waiting++;
+    }
+
+    /** It can't be drawn again here: its saved shapes stay */
+    private void stay(AlcLivingDrawing.Stroke s) {
+        Spot p = spots.get(s);
+        if (p != null && !p.open) {
+            spots.remove(s);
+            waiting--;
+        }
+    }
+
+    /** Which of the strokes out of sight can come out now */
+    private List<Spot> comeOut(IdentityHashMap<AlcShape, Boolean> onReal) {
+        List<Spot> out = new ArrayList<Spot>();
+        long now = AlcTime.ms();
+        if (waiting == 0) {
+            return out;
+        }
+        for (AlcLivingDrawing.Stroke s : new ArrayList<AlcLivingDrawing.Stroke>(spots.keySet())) {
+            Spot p = spots.get(s);
+            if (p.open || p.gone || p.fed < 0 || now < p.look) {
+                continue;
+            }
+            p.look = now + LOOK;
+            boolean there = false;
+            for (AlcShape o : p.old) {
+                there |= onReal.containsKey(o);
+            }
+            boolean late = now - p.fed > LONGEST;
+            if (!there) {   // undone, or the stroke limit took it: nothing to stand in for
+                p.gone = true;
+                waiting--;
+                continue;
+            }
+            java.awt.geom.Rectangle2D a = bounds(p.made), b = bounds(p.old);
+            a = a == null ? null : s.place.createTransformedShape(a).getBounds2D();
+            if (a == null || b == null || !sameSpot(a, b)) {
+                if (late) {
+                    stay(s);   // nothing came, or it had floated off since it was drawn (Driftwood): it stays where it was
+                }
+            } else if (late || a.getWidth() + a.getHeight() >= LIKE * (b.getWidth() + b.getHeight())) {
+                p.open = true;
+                waiting--;
+                out.add(p);
+            }
+        }
+        return out;
+    }
+
+    /** Do they share at least half of the smaller one? */
+    private static boolean sameSpot(java.awt.geom.Rectangle2D a, java.awt.geom.Rectangle2D b) {
+        double w = Math.min(a.getMaxX(), b.getMaxX()) - Math.max(a.getX(), b.getX()) + 8;
+        double h = Math.min(a.getMaxY(), b.getMaxY()) - Math.max(a.getY(), b.getY()) + 8;
+        return w > 0 && h > 0 && w * h >= 0.5 * Math.min((a.getWidth() + 8) * (a.getHeight() + 8), (b.getWidth() + 8) * (b.getHeight() + 8));
+    }
+
+    /** where they are on the canvas */
+    private static java.awt.geom.Rectangle2D bounds(List<AlcShape> l) {
+        java.awt.geom.Rectangle2D all = null;
+        for (AlcShape s : l) {
+            GeneralPath p = s.getPath();
+            if (p != null && p.getCurrentPoint() != null) {
+                java.awt.geom.Rectangle2D b = p.getBounds2D();
+                if (s.getCarry() != null) {
+                    b = s.getCarry().createTransformedShape(b).getBounds2D();
+                }
+                all = all == null ? b : all.createUnion(b);
+            }
+        }
+        return all;
+    }
+
+    /** A new shape of a stroke of a saved canvas: right on top of the stroke's others, or where the saved ones are */
+    private static void place(Spot p, AlcShape s) {
+        AlcCanvas c = Alchemy.canvas;
+        s.mirrorChecked = true;
+        int at = -1;
+        for (int i = c.shapes.size() - 1; i >= 0 && at < 0; i--) {
+            AlcShape o = c.shapes.get(i);
+            if (o == p.top || p.top == null && p.old.contains(o)) {
+                at = i + 1;
+            }
+        }
+        if (at < 0) {
+            c.addOutsideStroke(s);
+        } else {
+            c.addWithShape(at, s);
+        }
+        p.top = s;
+        if (p.group != null) {
+            p.group.add(s);
         }
     }
 
@@ -201,13 +363,18 @@ final class AlcLivingRun {
         return strokes;
     }
 
+    /** strokes of a saved canvas still standing as they were saved */
+    int waiting() {
+        return waiting;
+    }
+
     boolean isFedAll() {
         return fedAll;
     }
 
     /** Everything drawn, and nothing left that could still react */
     boolean done() {
-        return frozen || fedAll && standIns.isEmpty();
+        return frozen || fedAll && standIns.isEmpty() && waiting == 0;
     }
 
     List<AlcShape> shapes() {
@@ -250,6 +417,10 @@ final class AlcLivingRun {
             feed(s, k, from + s.t[k]);
         }
         drawn++;
+        Spot p = spots.get(s);
+        if (p != null) {
+            p.fed = AlcTime.ms();
+        }
     }
 
     /** Every pen event due by now, in the order they happened */
@@ -315,6 +486,7 @@ final class AlcLivingRun {
         if (box == null) {
             if (k == 0) {
                 still.add(brush);
+                stay(s);
                 for (AlcLivingDrawing.Still st : s.stills) {
                     put(st, s);
                 }
@@ -338,6 +510,7 @@ final class AlcLivingRun {
             box.dispose();
             boxes.put(key(brush, s), null);
             still.add(brush);
+            stay(s);
             for (AlcLivingDrawing.Still st : s.stills) {
                 put(st, s);
             }
@@ -360,6 +533,7 @@ final class AlcLivingRun {
         if (real != null && AlcPreviewSandbox.canPreview(real)) {
             try {
                 box = AlcPreviewSandbox.createFrom(real, s.fields, s.w, s.h);
+                scenery(brush, box);
             } catch (Exception ex) {
                 System.err.println("Kinseam living SVG: " + brush + " stands still - " + ex.getMessage());
             }
@@ -395,6 +569,10 @@ final class AlcLivingRun {
         IdentityHashMap<AlcShape, Boolean> onReal = AlcStrokeRecorder.onCanvas();
         IdentityHashMap<AlcShape, Boolean> seen = new IdentityHashMap<AlcShape, Boolean>();
         boolean changed = false;
+        List<Spot> out = comeOut(onReal);
+        for (Spot p : spots.values()) {
+            p.made.clear();
+        }
         for (AlcPreviewSandbox box : boxes.values()) {
             if (box == null || box.isDisposed()) {
                 continue;
@@ -403,7 +581,19 @@ final class AlcLivingRun {
             for (List<AlcShape> list : new List[]{b.shapes, b.createShapes, b.affectShapes}) {
                 for (Iterator<AlcShape> it = list.iterator(); it.hasNext();) {
                     AlcShape src = it.next();
+                    if (around.containsKey(src)) {
+                        continue;
+                    }
                     AlcLivingDrawing.Stroke from = src.drawn;
+                    Spot spot = from == null ? null : spots.get(from);
+                    if (spot != null && spot.gone) {
+                        it.remove();
+                        continue;
+                    }
+                    if (spot != null && !spot.open) {
+                        spot.made.add(src);
+                        continue;
+                    }
                     AffineTransform at = from == null ? fit : from.place;
                     float scale = (float) Math.sqrt(Math.abs(at.getDeterminant()));
                     AlcShape s = standIns.get(src);
@@ -416,7 +606,11 @@ final class AlcLivingRun {
                         AlcClipStandIn.follow(src, s, at, scale);
                         s.takePaint(src, scale);
                         standIns.put(src, s);
-                        c.addOutsideStroke(s);
+                        if (spot != null) {
+                            place(spot, s);
+                        } else {
+                            c.addOutsideStroke(s);
+                        }
                         changed = true;
                     } else if (!onReal.containsKey(s)) {
                         it.remove();   // Undo or the stroke limit took it off the canvas: the copy lets it go too
@@ -435,14 +629,59 @@ final class AlcLivingRun {
                 Map.Entry<AlcShape, AlcShape> e = it.next();
                 if (!seen.containsKey(e.getKey())) {
                     c.removeOutsideStroke(e.getValue());
+                    Spot p = e.getValue().drawn == null ? null : spots.get(e.getValue().drawn);
+                    if (p != null && p.group != null) {
+                        p.group.remove(e.getValue());
+                    }
                     it.remove();
                     changed = true;
                 }
             }
         }
+        for (Spot p : out) {   // the stroke is there: its saved shapes go
+            for (AlcShape o : p.old) {
+                c.removeOutsideStroke(o);
+            }
+            if (p.group != null) {
+                p.group.removeAll(p.old);
+            }
+        }
         if (changed) {
             c.requestRedraw();
         }
+    }
+
+    /** The canvas was cleared: hold still, if an Undo could bring all of it back. False: it is at an end */
+    boolean rest() {
+        if (frozen || !fedAll || done()) {
+            return false;
+        }
+        rested(true);
+        return true;
+    }
+
+    private void rested(boolean on) {
+        for (AlcPreviewSandbox box : boxes.values()) {
+            if (box != null) {
+                box.resting = on;
+            }
+        }
+    }
+
+    /** Are its shapes on the canvas again? Then it goes on */
+    boolean wakes(IdentityHashMap<AlcShape, Boolean> onReal) {
+        boolean back = false;
+        for (Iterator<AlcShape> it = standIns.values().iterator(); !back && it.hasNext();) {
+            back = onReal.containsKey(it.next());
+        }
+        for (Iterator<Spot> it = spots.values().iterator(); !back && it.hasNext();) {
+            Spot p = it.next();
+            back = !p.open && onReal.containsKey(p.old.get(0));
+        }
+        if (back) {
+            rested(false);
+        }
+        return back;
     }
 
     /** Stop reacting: the copies go, the shapes stay on the canvas as they are */

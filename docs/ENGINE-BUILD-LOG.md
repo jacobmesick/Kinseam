@@ -450,3 +450,69 @@ December 29, evening. Jacob said yes to packaging the 1,000-stroke copy as the n
 8. **Thread pool fix, from the nodes branch (PR 13, ffeb1097), not in this branch:** `AlcParallel.paint` asked for a pool of another size than `forEach`, so
    threads were started anew every frame while a Brush Lab or node brush moved. Don't fix it here again: it comes with PR 13. The timings of item 6 and the
    late-layers test must run on this branch combined with PR 13 (ffeb1097 or later), or they measure the old behaviour.
+9. **`claude/next-61` (1b1f9e03) merged into this local branch:** 37 brush groups, five node brushes, saved canvases that reopen moving, the thread pool
+   fix. It had been checked on Linux only. The one code conflict was in `AlcClockTimer` (both additions kept). The version number is still .60's.
+   Not run yet on this merge: the full checks, the late-layers test, the engine on Windows. A try-out copy for Jacob comes after those; .61 is packaged only on Jacob's yes.
+
+## Saved canvases come back moving
+
+Jacob, 2026-12-29: every stroke stays alive to the music. Until now only 21 old brushes did after Save Canvas and Open Canvas; Brush Lab and
+node strokes, Roots, Vine and others came back still. Branch `claude/canvas-stays-alive`, on `claude/stroke-limit` (.60).
+
+1. **The file.** After the end of the `.kcanvas` comes `KLIV`, the living SVG's recording (`AlcLivingDrawing`, strokes only) and each shape's stroke.
+   Older Kinseams never read that far: .59 opens the new files as before. Files without it, or with a damaged one, open as they did.
+2. **Opening** (`AlcCanvasStore.wake`, `AlcLiving.wake`, `AlcLivingRun.replace`). The saved shapes stand there at once. Strokes no brush keeps by itself
+   (`AlcKeep`, `AlcMusic`) are drawn again out of sight, and take their shapes' place, at the same depth and in the stroke limit's own list, once they
+   are as big as they were (12 s at most). They pass through `AlcLayerLimit.restored` as before.
+3. **The same drawing, not another one.** Frost and Roots came back as other crystals and other roots. `AlcLiving.seed()` gives a stroke its seed and
+   remembers it. Roots, Vine, Frost, Silk Ribbon, Tessellation, Frequency Bloom, Harmonic Lattice,
+   Light Painting and Waveform Calligraphy ask it. A brush that leaves things to chance and doesn't ask comes back still, looking right.
+4. **Clear, then Undo:** opened drawings and canvases (living SVGs too) hold still while they are off the canvas and go on when Undo brings them
+   back; the last six Clears are kept (`AlcLivingRun.rest`).
+5. **Stays still:** strokes drawn with an affect on, taps that fill, MIDI Brush, Mycelium (its growth depends on what was near), pieces that floated away.
+6. **Measured** (4 cores, no graphics card): 150 strokes of five brushes: 11 fps before and after opening, all moving after about 8 s, saved in 0.3 s,
+   file 2.7 MB, about 6% of it the recording. A small canvas: 50 KB, 57 KB with it.
+7. **Tests:** `tools/tests/canvasalive.sh`, `living.sh`, `puppet.sh`. **Not tested:** Windows, tablet, Resolume.
+
+## Old brushes into nodes: Vine first
+
+Jacob, 2026-12-29: everything goes in the node system, and the old menu goes once all brushes are in. Brushes that repeat a motif become
+variations of one. Branch `claude/brushes-into-nodes`. Nothing is folded, removed, merged, released or installed yet.
+
+1. **How a brush module becomes a node:** the same maths, each of its parts an output of its own, its settings as sockets, and a ready-made
+   node brush with its sliders as pins. `AlcGraphVine` is the first; `AlcVine` is the module's `VineMath`, and `VineNodeCheck` fails if they differ.
+2. **"Vine nodes"** is that brush. It can't be called Vine while the module is there: `AlcBrushEntries.list` hides a recipe with a module's name.
+3. **Pen feel:** use the Pressure node (`src-pressure`), as the modules read the same squared pressure. Pressure curve reads the tablet itself, and
+   takes strokes drawn by Claude or a test for a mouse. At 50, 75 and 100% pressure the painted area is within 3% of the module's.
+4. **Speed**, 24 long strokes, software drawing on Linux: 10.2 to 10.9 ms a frame for the module, 11.1 to 11.5 for the nodes.
+5. **Ramp** has "one a stroke": one of its colours for the whole stroke, by chance.
+6. **Differs from the module:** flowers open by loudness until Kinseam knows the song's sections, where the module has them two fifths open.
+   The Colours list (two colours, spectrum, a palette) is not in it: change the colours on its layers.
+7. **Roots** came second: `AlcGraphRoots`, `AlcRoot` (the module's `RootMath`, held to it by `RootsNodeCheck`) and "Roots nodes". New in it: Direction,
+   so 180 makes trees, and the tips are points for something to sit on. Its painted area is within 3% of the module's at 50, 75 and 100% pressure.
+8. **A node can say when each output last changed** (`Op.stamp(output)`), so the layers of the others rest. Roots needed it: with sap running,
+   grown roots were drawn again every frame. Measured after that, 24 long strokes, software drawing on Linux: 41 to 45 frames a second, against
+   46 to 51 for the module. (`brush_cost`'s ms_per_frame is an estimate from the shapes' size: don't compare brushes by it.) What is left is
+   in the drawing: a layer's marks of one colour are one outline as wide as the stroke, which doesn't share out over the cores. Not timed on the new engine.
+9. **Flow Field** is two nodes: Field lines (the wandering lines) and Dance (what the old brushes' Music button does to finished strokes; other old
+   brushes will need it). New: Stir sways the lines, off by default. `AlcFieldNoise` is `AlcMath.noise` without the cosine table made at every call, and
+   its field is the same every time Kinseam starts. The module picks a new field each start and `AlcMusic` stops moving all but its newest 1500
+   lines. 4 wide strokes, software drawing: 25 frames a second for both. `FieldNodeCheck`.
+10. **Topography** (`AlcGraphLand`): a node works on one stroke, but these strokes are one land. BrushLab gives them all one `Ground` (`Ink.ground`, and
+   `Ink.here`: is this stroke on the canvas), which steps the shared clock once a frame and tells the neighbours when a hill comes, goes or grows. The land
+   changes only under its lock, since strokes are laid out side by side. Neighbours' colours are mixed when a Layer asks for a colour (`Marks.tint`), so any
+   colour node works, and "along" is the height. The lines are joined up (`Chains`); the module draws a piece for each cell. 10 overlapping strokes:
+   55 to 60 frames a second for both, for about the same processor time (an earlier entry said half: it missed work, see 12). Ridges come out a little higher than the module's when the
+   pen moves fast: it left gaps between its samples. `LandNodeCheck`; 45 and 90 strokes all move, 45 with the new engine too.
+11. **Harmonic Lattice** (`AlcGraphLattice`): strings, points, sparkles and the places of the points are outputs of their own. New: squares as well as
+   triangles, Drift, and a width that can change along the stroke. The module's Notes colours aren't in "Harmonic Lattice nodes": wire a signal into the
+   layer's colour for them. 6 wide strokes: 60 frames a second for both. 10 strokes: 31 to 35 against 45 to 47 for the module, in the same drawing time a
+   frame; that is about 13 ms, just past where `AlcCanvas.frameTick` starts to skip frames, which is probably why (not proven).
+   `LatticeNodeCheck`; 90 short strokes drawn with no pause all move, with the new engine too.
+12. **Drawing threads were started again every frame** whenever a Brush Lab or node brush moved: `AlcParallel.paint` asked for a pool of one thread fewer
+   than `forEach` did, and each call threw the other's away. They share one now. It also hid that work from the processor times measured before this.
+13. **Families** (branch `claude/brush-families`): `AlcBrushFamilies` names a lead and the brushes that stand under it in the brush list. Only the
+    list changes: every brush keeps its name, file, presets, MIDI pads and place on the Show List. Jacob went over the 37 groups on 2026-12-30 and
+    chose the leads. A family stands in its lead's folder, or its old brush's when an example leads it (Hoarfrost stands under Particles, with Frost
+    under it). The search shows brushes on their own, and so does a chip whose folder the family isn't in. `BrushListCheck`, `brushlist.sh`.
+14. **Not tested:** Windows, tablet, Resolume, living SVGs with the new brushes, the slower live tests.

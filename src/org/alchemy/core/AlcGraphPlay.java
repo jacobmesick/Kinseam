@@ -998,7 +998,7 @@ final class AlcGraphPlay {
         void make() {
             AlcGraphNodes.Plug a = in.get("a");
             marks = null;
-            if (a == null || a.op.marks == null) {
+            if (a == null || a.op.marks(a.out) == null) {
                 moments.clear();
                 shown = new Moment[0];
                 return;
@@ -1054,7 +1054,7 @@ final class AlcGraphPlay {
                 last.marks = null;   // only the newest is drawn from its marks: don't keep what they were made from
             }
             Moment m = new Moment();
-            m.marks = a.op.marks;
+            m.marks = a.op.marks(a.out);
             m.copies = new ArrayList<AlcCopies.Set>();
             for (AlcGraphNodes.Plug p = a; p != null && p.op instanceof AlcGraphLife.Repeat; p = p.op.in.get("a")) {
                 AlcCopies.Set c = ((AlcGraphLife.Repeat) p.op).copies();

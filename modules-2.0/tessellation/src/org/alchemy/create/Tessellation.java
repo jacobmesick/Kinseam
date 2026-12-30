@@ -318,7 +318,7 @@ public class Tessellation extends AlcModule implements AlcConstants {
     @Override
     public void mousePressed(MouseEvent e) {
         penPressure.start();
-        drawing = new Band(System.nanoTime(), e.getX(), e.getY());
+        drawing = new Band(org.alchemy.core.AlcLiving.seed(), e.getX(), e.getY());
         live.add(drawing);
         float p = pressure();
         drawing.pts.add(new float[]{e.getX(), e.getY(), p});

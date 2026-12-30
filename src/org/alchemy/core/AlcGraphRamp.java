@@ -28,8 +28,8 @@ import org.alchemy.core.AlcGraphParts.Path;
  */
 final class AlcGraphRamp extends AlcGraphNodes.Col {
 
-    static final String[] FROM = {"my two", "own", "strip", "rainbow"}, BY = {"along", "across", "inward", "by chance", "one by chance", "in turn", "by place"};
-    private static final int ALONG = 0, ACROSS = 1, INWARD = 2, CHANCE = 3, ONE = 4, TURN = 5, PLACE = 6;
+    static final String[] FROM = {"my two", "own", "strip", "rainbow"}, BY = {"along", "across", "inward", "by chance", "one by chance", "in turn", "by place", "one a stroke"};
+    private static final int ALONG = 0, ACROSS = 1, INWARD = 2, CHANCE = 3, ONE = 4, TURN = 5, PLACE = 6, STROKE = 7;
     /** an outline that keeps moving is cut into rings again at most this often, ms */
     private static final long RINGS_MS = 150;
 
@@ -141,6 +141,9 @@ final class AlcGraphRamp extends AlcGraphNodes.Col {
                 last = p.of > 0 ? p.line : p.m;
                 last = !like || p.of > 0 ? last : k == 2 && !strip() ? last % 2 : last % many;   // (its marks take turns at its few shapes)
                 return rainbow() ? blend(gs, last % 6 / 6f) : gs.get(last % k);
+            case STROKE:   // the same for all its marks
+                at = AlcGraphParts.chance(seed(0), 211);
+                return rainbow() ? blend(gs, 0) : gs.get(Math.min(k - 1, (int) (at * k)));
             case ONE:
                 if (!rainbow()) {   // never a colour in between
                     boolean whole = p.of > 0;

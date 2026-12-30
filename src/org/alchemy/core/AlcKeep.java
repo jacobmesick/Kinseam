@@ -430,6 +430,8 @@ final class AlcKeep {
         private final List<Object> seen = new ArrayList<Object>();
         private final Object module;
         private final ClassLoader loader;
+        /** the shapes the brush has back in hand, by their place in the canvas list */
+        final java.util.BitSet found = new java.util.BitSet();
 
         Reader(byte[] data, Object module, AlcShape[] shapes) {
             this.in = new DataInputStream(new ByteArrayInputStream(data));
@@ -445,7 +447,11 @@ final class AlcKeep {
                     return null;
                 case SHAPE: {
                     int i = in.readInt();
-                    return i >= 0 && i < shapes.length ? shapes[i] : null;
+                    if (i < 0 || i >= shapes.length) {
+                        return null;
+                    }
+                    found.set(i);
+                    return shapes[i];
                 }
                 case MODULE:
                     return module;

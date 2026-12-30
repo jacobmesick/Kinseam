@@ -128,10 +128,15 @@ final class AlcGraphNodes {
                 s = v.s.aside ? s : Math.max(s, v.stamp);
             }
             for (Plug p : plugs) {
-                s = Math.max(s, p.op.stamp);
+                s = Math.max(s, p.op.stamp(p.out));
             }
             s = detail == null ? s : Math.max(s, run.easeStamp);
             stamp = follow == null ? s : Math.max(s, run.flowStamp);
+        }
+
+        /** when one of its outputs last changed. A node whose parts change apart says so here, and the layers of the others rest */
+        long stamp(String out) {
+            return stamp;
         }
 
         /** work it out again, if something changed */
@@ -162,6 +167,11 @@ final class AlcGraphNodes {
         }
 
         void make() {
+        }
+
+        /** the marks on one of its outputs (most nodes have one) */
+        Marks marks(String out) {
+            return marks;
         }
 
         final Val set(String key) {
@@ -2271,7 +2281,7 @@ final class AlcGraphNodes {
 
         private void fill() {
             Plug a = in.get("a"), c = in.get("c");
-            Marks m = a == null ? null : a.op.marks;
+            Marks m = a == null ? null : a.op.marks(a.out);
             Marks was = shown;
             List<AlcGraphRun.Piece> had = pieces;
             GeneralPath kept = pieces.size() == 1 ? pieces.get(0).base : null;
@@ -2514,6 +2524,12 @@ final class AlcGraphNodes {
         }
         put("wave", Wave.class);
         put("grow", AlcGraphLife.Grow.class);
+        put("vine", AlcGraphVine.class);
+        put("roots", AlcGraphRoots.class);
+        put("fieldlines", AlcGraphField.FieldLines.class);
+        put("dance", AlcGraphField.Dance.class);
+        put("topography", AlcGraphLand.class);
+        put("lattice", AlcGraphLattice.class);
         put("cells", AlcGraphLife.Cells.class);
         put("contours", AlcGraphLife.Contours.class);
         put("particles", AlcGraphLife.Particles.class);

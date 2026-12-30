@@ -215,7 +215,7 @@ public final class AlcParallel implements AlcConstants {
         strips = cut.length - 1;
         long t0 = System.nanoTime();
         List<Future<?>> jobs = new ArrayList<Future<?>>(strips);
-        ExecutorService ex = pool(Math.max(1, cores - 1));
+        ExecutorService ex = workers();   // the one pool forEach has too: asking for another size would start new threads every frame
         for (int k = 1; k < strips; k++) {
             final int y0 = cut[k], y1 = cut[k + 1];
             jobs.add(ex.submit(new Runnable() {

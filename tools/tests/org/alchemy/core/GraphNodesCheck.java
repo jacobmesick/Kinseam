@@ -132,7 +132,7 @@ public class GraphNodesCheck {
             }
             AlcGraphRun made = GraphRunCheck.run(shows(t), inked(90), new AlcGraphPins());
             List<AlcGraphRun.Piece> l = GraphRunCheck.frame(made, music(), 100);
-            for (int k = 0; k < 10 && t.id.equals("particles"); k++) {   // nothing has been thrown yet
+            for (int k = 0; k < 10 && (t.id.equals("particles") || t.id.equals("vine") || t.id.equals("roots")); k++) {   // nothing has been thrown, or has grown, yet
                 l = GraphRunCheck.frame(made, music(), 100);
             }
             String w = wrong(shows(t), inked(90));

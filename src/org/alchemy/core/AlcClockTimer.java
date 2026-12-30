@@ -62,6 +62,9 @@ public class AlcClockTimer extends Timer {
             stop();
             return;
         }
+        if (sandbox.resting) {
+            return;
+        }
         long t0 = System.nanoTime();
         sandbox.enter();
         try {

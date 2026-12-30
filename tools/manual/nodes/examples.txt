@@ -192,6 +192,17 @@ pen > crawl > ribbon > layer > brush
 set crawl.crawl = 45
 set crawl.mode = comet
 set ribbon.width = 20
+@ dance
+pen > dance > ribbon > layer > brush
+set dance.swell = 100
+set dance.ripple = 100
+set ribbon.width = 12
+@ fieldlines
+stroke = wave
+pen > fieldlines > lines > layer > brush
+src-along > layer.c
+set lines.count = 1
+set lines.width = 1.2
 @ grow
 pen > ribbon1 > layer1 > brush
 pen > grow > ribbon2 > layer2 > brush
@@ -293,6 +304,44 @@ set ribbon.width = 3
 set particles.rate = 160
 set particles.size = 8
 set layer2.c1 = #f7c65c
+@ vine
+stroke = wave
+pen > vine > layer > brush
+vine.leaves > layer2 > brush
+vine.flowers > layer3 > brush
+set vine.flowers = 60
+set vine.grow = 100
+set layer.c1 = #3a6830
+set layer2.c1 = #489640
+set layer3.c1 = #ff5a8a
+@ roots
+stroke = wave
+roots.base > layer > brush
+pen > roots > layer2 > brush
+roots.tips > stamps > layer3 > brush
+set roots.grow = 100
+set roots.direction = 180
+set roots.depth = 120
+set stamps.size = 14
+set layer.c1 = #8a5a3b
+set layer2.c1 = #c08a5b
+set layer3.c1 = #ff5a8a
+@ topography
+stroke = wave
+pen > topography > layer > brush
+src-along > layer.c
+topography.index > layer2 > brush
+set topography.spread = 32
+@ lattice
+at = both
+pen > lattice > layer > brush
+src-along > layer.c
+lattice.dots > layer2 > brush
+lattice.sparks > layer3 > brush
+set lattice.width = 100
+set lattice.react = 100
+set lattice.pluck = 100
+set layer3.c1 = #ffffff
 @ repeat
 stroke = petal
 pen > ribbon > repeat > layer > brush
