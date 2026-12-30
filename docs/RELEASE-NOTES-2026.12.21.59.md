@@ -1,7 +1,7 @@
 ## Kinseam 2026.12.21.59
 
 ### New
-- **Line**: a plain line that follows your pen, as thick as the line weight. It is first in the brush list, and Kinseam starts with it. It moves with the music; for a still line, click *Music settings...* and turn **Music** off.
+- **Line**: a plain line that follows your pen, as thick as the line weight. It is first in the brush list, and Kinseam starts with it. It stays still until you turn **Music** on, under *Music settings...*.
 
 ### Removed
 - **The original Alchemy brushes:** Shapes, Mic, Speed, Pressure, Scrawl, Detach, Type, Splatter, Ribbon and X Shapes.
