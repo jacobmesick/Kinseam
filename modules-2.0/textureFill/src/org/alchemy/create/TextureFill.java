@@ -53,7 +53,6 @@ extends AlcModule
 implements AlcConstants {
     private static final int T = 512;
     private static final int MASK = 511;
-    private static final int MAX_LIVE = 16;
     private static final String NONE = "(none)";
     private static final String ADD = "Add texture...";
     private static final Preferences PREFS = Preferences.userRoot().node("org/alchemy/textureFill");
