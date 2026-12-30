@@ -585,3 +585,4 @@ variations of one. Branch `claude/brushes-into-nodes`. Nothing is folded, remove
     chose the leads. A family stands in its lead's folder, or its old brush's when an example leads it (Hoarfrost stands under Particles, with Frost
     under it). The search shows brushes on their own, and so does a chip whose folder the family isn't in. `BrushListCheck`, `brushlist.sh`.
 14. **Not tested:** Windows, tablet, Resolume, living SVGs with the new brushes, the slower live tests.
+    - All 37 in the running program: drawn, saved as a canvas, opened, saved and opened again. Every one came back, and those that move went on moving. A Spin Shapes stroke can swing out of the picture for a while, as the old one does.
