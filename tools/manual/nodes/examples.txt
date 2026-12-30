@@ -449,3 +449,21 @@ set along.spacing = 42
 set smallshapes.shape = mixed
 set smallshapes.size = 32
 set smallshapes.as = filled
+@ runs
+pen > runs > drawnline > layer > brush
+set drawnline.weight = 400
+set drawnline.corners = straight
+set runs.corner = 30
+@ turntable
+pen > turntable > drawnline > layer > brush
+set drawnline.weight = 400
+set turntable.about = its own middle
+set turntable.fast = 90
+set turntable.slow = 90
+@ cutter
+stroke = loop
+pen > drawnline > cutter > layer > brush
+cutter.edge > layer2.a
+layer2 > brush
+set drawnline.as = filled
+set layer2.c1 = #ffffff

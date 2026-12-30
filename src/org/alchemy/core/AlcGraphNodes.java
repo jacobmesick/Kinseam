@@ -2534,6 +2534,9 @@ final class AlcGraphNodes {
         put("stretch", AlcGraphTrail.Stretch.class);
         put("march", AlcGraphPulse.March.class);
         put("smallshapes", AlcGraphPulse.Small.class);
+        put("turntable", AlcGraphSpin.Turntable.class);
+        put("runs", AlcGraphSpin.Runs.class);
+        put("cutter", AlcGraphSpin.Cutter.class);
         put("drawnline", AlcGraphTrail.Drawn.class);
         put("cells", AlcGraphLife.Cells.class);
         put("contours", AlcGraphLife.Contours.class);

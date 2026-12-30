@@ -196,9 +196,9 @@ Every node, by what comes out of it and what goes into it.
 | | Comes out of | Goes into |
 |---|---|---|
 | **Signal** | every node under Pen, Music, Waves on the tempo, Song sections, and Time and chance, Pressure curve, Press attack, Dwell, Stroke direction, Lean direction, Strokes back, Curve, Math, Number, Fall, Travel, Spectrum along, Pin to properties, Read colour | Curve, Math, Fall, Travel, Pin to properties, Palette, Gradient, Spectrum, the Layer's **Colour**, and **any setting** that takes a wire |
-| **Path** | Pen path, Smooth, Jitter, Wave, Speed stretch, Taper, Snap to grid, Scrawl, Scope, Comb, Glitch, Slice, Mirror copies, Rows, Turn, Overshoot, Orbit, Drips, Dance, Field lines, Crawl, Grow | Smooth, Jitter, Wave, Speed stretch, Taper, Snap to grid, Scrawl, Scope, Comb, Glitch, Slice, Mirror copies, Rows, Turn, Overshoot, Orbit, Drips, Dance, Field lines, Crawl, Grow, Points along, Marching points, Spray, Points in an area, Line or shape, Ribbon, Nib, Lines, Rays, Weave, Shape, Fill lines, Cells, Contours, Particles, Vine, Roots, Topography, Harmonic lattice |
+| **Path** | Pen path, Smooth, Jitter, Wave, Speed stretch, Taper, Snap to grid, Straight runs, Scrawl, Scope, Comb, Glitch, Slice, Mirror copies, Rows, Turn, Overshoot, Orbit, Drips, Turntable, Dance, Field lines, Crawl, Grow | Smooth, Jitter, Wave, Speed stretch, Taper, Snap to grid, Straight runs, Scrawl, Scope, Comb, Glitch, Slice, Mirror copies, Rows, Turn, Overshoot, Orbit, Drips, Turntable, Dance, Field lines, Crawl, Grow, Points along, Marching points, Spray, Points in an area, Line or shape, Ribbon, Nib, Lines, Rays, Weave, Shape, Fill lines, Cells, Contours, Particles, Vine, Roots, Topography, Harmonic lattice |
 | **Points** | Drips, Grow, Points along, Marching points, Spray, Points in an area, Scatter, Vine, Roots, Harmonic lattice | Scatter, Dots, Small shapes, Stamps, My SVG |
-| **Marks** | Grow, Line or shape, Ribbon, Nib, Lines, Rays, Weave, Dots, Small shapes, Stamps, My SVG, Shape, Fill lines, Cells, Contours, Particles, Vine, Roots, Topography, Harmonic lattice, Repeat marks, Feedback | Repeat marks, Feedback, Layer |
+| **Marks** | Grow, Line or shape, Ribbon, Nib, Lines, Rays, Weave, Dots, Small shapes, Stamps, My SVG, Shape, Fill lines, Cells, Contours, Particles, Vine, Roots, Topography, Harmonic lattice, Cutter, Repeat marks, Feedback | Cutter, Repeat marks, Feedback, Layer |
 | **Colour** | Pin a colour, Colour, My colour, Palette, Alternate, Gradient, Ramp, Spectrum, Mix colours, Adjust colour | Pin a colour, Adjust colour, Read colour, Layer, and **any swatch** |
 | **Layer** | Layer | Brush, and nothing else |
 
@@ -641,6 +641,22 @@ Pulls the path onto a grid, and can run it in straight steps.
 | Grid | 0 to 100 | 40 | one value | Snaps the path's points to a grid this many pixels (0: off) |
 | Runs | free, 45, 90 | free | all along | Free: as drawn. 45 or 90: straight runs that turn by that many degrees |
 
+#### Straight runs
+
+Turns the line into straight runs along, across and slantwise, with sharp corners, like a circuit or a letter.
+
+![Straight runs at work](manual/nodes/runs.png)
+
+- **Goes in:** **Path**
+- **Comes out:** **Path**
+- **In the picture:** Pen path → Straight runs → Line or shape → Layer → Brush
+- **Try:** A low **Corner** keeps small letters readable; a high one makes long, clean lines. Give it to **Line or shape** with **Corners** on straight.
+
+| Setting | From, to | Starts at | Wire | What it does |
+|---|---|---|---|---|
+| Amount | 0 to 100 | 100 | one value | 0: your line as drawn. 100: all straight. In between: a blend |
+| Corner | 6 to 100 | 24 | one value | How far your hand strays before a run turns. Low: many short runs. High: long clean ones |
+
 #### Scrawl
 
 Scribbles loops along the path.
@@ -720,6 +736,28 @@ A point on a gear that rides along the path: loops, petals and lace. Plug Wave 1
 | Second arm | 0 to 100 | 50 | all along | A small arm at the end of the first, turning the other way, in percent of Radius. 0: plain loops |
 | Gear | 1 to 9 | 3 | one value | How many times the second arm turns while the first goes round once: more makes more petals |
 | Start | 0 to 360 | 0 | one value | Where on the gear the point starts, in degrees. With a signal it rolls |
+
+#### Turntable
+
+The path turns about the middle of the canvas, or about its own, each stroke at a speed of its own. It waits for the pen to lift.
+
+![Turntable at work](manual/nodes/turntable.png)
+
+- **Goes in:** **Path**
+- **Comes out:** **Path**
+- **In the picture:** Pen path → Turntable → Line or shape → Layer → Brush
+- **Try:** Set **Slowest** and **Fastest** the same and all your strokes turn together, like one drawing on a record player.
+
+| Setting | From, to | Starts at | Wire | What it does |
+|---|---|---|---|---|
+| About | a point of the canvas, its own middle | a point of the canvas | by hand | What it turns about. A point of the canvas: where Across and Down put it |
+| Slowest | 0 to 720 | 0 | one value | The slowest a stroke turns, in degrees a second |
+| Fastest | 0 to 720 | 120 | one value | The fastest a stroke turns, in degrees a second |
+| Ways | both ways, clockwise | both ways | by hand | Both: each stroke goes one way or the other, by chance |
+| Across | -50 to 150 | 50 | all along | The point it turns about, in percent of the canvas's width. 50: the middle |
+| Down | -50 to 150 | 50 | all along | The point it turns about, in percent of the canvas's height. 50: the middle |
+| ***With the music*** | | | | *What the beat, the bass and the hi-hats do to it* |
+| React | 0 to 100 | 50 | one value | 0: it turns steadily. 100: only the music turns it, in bursts, and it stops when it is quiet |
 
 #### Dance
 
@@ -1459,6 +1497,22 @@ Lines like a map's, in a band along the path or the area it goes round. The musi
 | Swell | 0 to 100 | 0 | one value | The bass swells the lines |
 
 ### Marks: Copy
+
+#### Cutter
+
+A stroke that cuts its shape out of the strokes drawn before it, like a biscuit cutter, and the holes move as it moves. Every stroke with a Cutter in it can be cut.
+
+![Cutter at work](manual/nodes/cutter.png)
+
+- **Goes in:** **Marks**
+- **Comes out:** **What is left** (marks), **A line round it** (marks)
+- **In the picture:** Pen path → Line or shape → Cutter → Layer → Brush; Cutter (A line round it) → Layer (Marks); Layer → Brush
+- **Try:** Put a pin on **Cuts** that only changes new strokes: at 0 you paint, at 100 you cut. Draw a few filled shapes, then cut into them.
+
+| Setting | From, to | Starts at | Wire | What it does |
+|---|---|---|---|---|
+| Cuts | 0 to 100 | 0 | one value | 50 or more: this stroke is a hole in the ones before it. Less: it is paint, and later strokes can cut it |
+| Edge | 0 to 40 | 3 | all along | How thick the line round it is, in pixels. 0: none |
 
 #### Repeat marks
 

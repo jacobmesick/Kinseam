@@ -54,6 +54,8 @@ public final class AlcGraphParts {
         public AlcGraphLand.Here here;
         /** the strokes it counts itself among, for Strokes back (null: it is alone) */
         public AlcGraphTrail.Row row;
+        /** where strokes with a Cutter find each other (null: it is alone) */
+        public AlcGraphSpin.Table cuts;
         /** the toolbar's line weight when it was drawn, and whether it fills shapes */
         public float weight = 1;
         public boolean filled;

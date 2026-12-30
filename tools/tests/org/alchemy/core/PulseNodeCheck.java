@@ -20,6 +20,15 @@ public final class PulseNodeCheck {
             VineNodeCheck.play(r, loud, 200);
             need(!r.shown().isEmpty(), "and draws (" + r.shown().size() + ")");
         }
+        for (java.util.Map.Entry<String, String> e : AlcGraphBrushes.BUILT_IN.entrySet()) {
+            int n = 0;
+            for (AlcGraph.Node k : AlcGraph.read(e.getValue()).nodes) {
+                n += AlcNodes.isPin(k.type) ? 1 : 0;
+            }
+            if (n > AlcRecipe.MAX_PINS) {
+                need(false, e.getKey() + " has " + n + " sliders");
+            }
+        }
         AlcGraphRun r = run("");
         VineNodeCheck.play(r, quiet, 32);
         AlcGraphParts.Points a = r.op("m").points;

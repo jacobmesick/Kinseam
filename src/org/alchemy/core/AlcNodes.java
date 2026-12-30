@@ -548,6 +548,8 @@ public final class AlcNodes {
         path("taper", "Taper", "Bend", "Thins whatever is drawn along the path towards its ends").set(r("taper", 70).whole());
         path("grid", "Snap to grid", "Bend", "Pulls the path onto a grid, and can run it in straight steps")
                 .set(r("grid", 40).px().whole(), list("route", "Runs", "Free: as drawn. 45 or 90: straight runs that turn by that many degrees", "free", AlcPathShape.ROUTES));
+        path("runs", "Straight runs", "Bend", "Turns the line into straight runs along, across and slantwise, with sharp corners, like a circuit or a letter")
+                .set(n("amount", "Amount", 0, 100, 100, "0: your line as drawn. 100: all straight. In between: a blend").whole(), n("corner", "Corner", 6, 100, 24, "How far your hand strays before a run turns. Low: many short runs. High: long clean ones").px().whole());
         path("scrawl", "Scrawl", "Bend", "Scribbles loops along the path").set(r("scrawl", 20).px().whole());
         path("scope", "Scope", "Bend", "Puts the music's waveform in the path, like an oscilloscope").set(r("scope", 40).px().whole());
         path("comb", "Comb", "Bend", "Stands the music's spectrum up along the path like the teeth of a comb").set(r("comb", 40).px().whole());
@@ -573,6 +575,12 @@ public final class AlcNodes {
                 .out("t", "Tips", Kind.POINTS)
                 .set(n("length", "Length", 0, 600, 90, "How far the longest run, in pixels").px(), n("amount", "Amount", 0, 100, 40, "How many there are: 0 none"),
                         n("runs", "Runs for", 0, 10, 1.5f, "How long each takes to run down, in seconds. 0: at once").whole());
+        path("turntable", "Turntable", "Bend", "The path turns about the middle of the canvas, or about its own, each stroke at a speed of its own. It waits for the pen to lift")
+                .set(list("about", "About", "What it turns about. A point of the canvas: where Across and Down put it", "a point of the canvas", "a point of the canvas", "its own middle").fixed(),
+                        n("slow", "Slowest", 0, 720, 0, "The slowest a stroke turns, in degrees a second").whole(), n("fast", "Fastest", 0, 720, 120, "The fastest a stroke turns, in degrees a second").whole(),
+                        list("ways", "Ways", "Both: each stroke goes one way or the other, by chance", "both ways", "both ways", "clockwise").fixed(),
+                        n("across", "Across", -50, 150, 50, "The point it turns about, in percent of the canvas's width. 50: the middle"), n("down", "Down", -50, 150, 50, "The point it turns about, in percent of the canvas's height. 50: the middle"),
+                        n("react", "React", 0, 100, 50, "0: it turns steadily. 100: only the music turns it, in bursts, and it stops when it is quiet").whole().in(MUSIC));
         path("dance", "Dance", "Bend", "The path swells with the beat and the sound wave ripples along it, each line about its own middle. It waits for the pen to lift")
                 .set(n("swell", "Swell", 0, 200, 50, "How much the bass and the kicks swell it, in percent").whole().in(MUSIC), n("ripple", "Ripple", 0, 200, 50, "How far the sound wave pushes it from side to side, in percent").whole().in(MUSIC));
         path("fieldlines", "Field lines", "Copy and grow", "Many lines that start round the path and wander side by side through an unseen field, like combed hair or iron filings")
@@ -713,6 +721,10 @@ public final class AlcNodes {
                         n("harmonics", "Harmonics", 1, 8, 5, "How many waves the highest note makes on each string. 1: always one bow").whole().in(MUSIC),
                         n("react", "React", 0, 100, 70, "How far the music swings the strings").whole().in(MUSIC), n("pluck", "Pluck", 0, 100, 70, "How hard kicks and snares pluck them").whole().in(MUSIC),
                         n("hum", "Hum", 0, 100, 40, "How fast the strings vibrate").whole().in(MUSIC), n("drift", "Drift", 0, 100, 20, "How fast the colours drift along it, when they run along").whole().in(MUSIC), r("follow").whole());
+        add(new Type("cutter", "Cutter", ma, "Copy", "A stroke that cuts its shape out of the strokes drawn before it, like a biscuit cutter, and the holes move as it moves. Every stroke with a Cutter in it can be cut"))
+                .in("a", "Marks", Kind.MARKS).out("o", "What is left", Kind.MARKS).out("edge", "A line round it", Kind.MARKS)
+                .set(n("cuts", "Cuts", 0, 100, 0, "50 or more: this stroke is a hole in the ones before it. Less: it is paint, and later strokes can cut it").whole(),
+                        n("edge", "Edge", 0, 40, 3, "How thick the line round it is, in pixels. 0: none").px());
         add(new Type("repeat", "Repeat marks", ma, "Copy", "Draws finished marks again: mirrored, round the canvas, spinning round the stroke, or in a row. Mirror copies and Rows repeat the path instead, so each copy can look different"))
                 .in("a", "Marks", Kind.MARKS).out("o", "Marks", Kind.MARKS)
                 .set(list("kind", "Kind", "Mirror: left to right, then up and down (3 at most). Kaleido: turned round the middle of the canvas. Spin: round the stroke, turning. Row: one after another", "kaleido",

@@ -437,8 +437,17 @@ December 29, evening. Jacob said yes to packaging the 1,000-stroke copy as the n
 4. **Checked:** `TrailNodeCheck`, colours, fading and undo beside the module. **Not tested:** a real tablet, which Speed stretch above all needs.
 5. **Pulse Shapes** (`AlcGraphPulse`), "Pulse Shapes nodes", from two new nodes. **Marching points**: points along a path that glide with the loudness and
    jump on the beat. **Small shapes**: the module's seventeen shapes, filled or outlined by the toolbar's Style. Trail, Fade and the colours come from
-   Strokes back. Glide and Jump are sliders where the module had buttons; Rainbow is not a slider (use a Ramp).
+   Strokes back. Glide and Jump (the module's Flow and Beat) and Fade are on the nodes, as a brush has eight sliders at most; Rainbow: use a Ramp.
 6. **Checked:** `PulseNodeCheck`; 90 strokes drawn with no pause all move, at 57 frames a second beside the module's 29 (1920x1080, software drawing).
+7. **Spin Shapes** (`AlcGraphSpin`), "Spin Shapes nodes", from three new nodes. **Turntable**: each stroke turns at a speed of its own, about a point of the
+   canvas or its own middle. **Straight runs**: the module's Straighten. **Cutter**: a stroke that cuts holes in the ones drawn before it, whatever brush made
+   them, as long as it has a Cutter; BrushLab gives them one `Table` to find each other in (`Ink.cuts`). It cuts with where the cutters were a frame ago, so
+   it doesn't matter which stroke is worked out first.
+8. **Differs from the module:** the point it turns about is set by Across and Down on the Turntable, not by a click, so it can be wired or learned, and the
+   gold cross is not drawn. Moving Spin changes the strokes that are there already. Step and Rainbow are not sliders.
+9. **Checked:** `SpinNodeCheck`; filled, line and cut strokes beside the module; 90 strokes with no pause at 57 frames a second, as the module.
+10. **Fixed:** a brush has eight sliders at most, and Gradient Trail nodes had nine and Topography nodes ten, so the last ones did nothing. Fade, Width and
+   Blend are on the nodes now. `PulseNodeCheck` counts the sliders of every brush that comes with Kinseam.
 
 ## Saved canvases come back moving
 

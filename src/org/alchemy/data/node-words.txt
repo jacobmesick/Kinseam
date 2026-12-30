@@ -193,3 +193,9 @@ Put it after any path, a **Scrawl** or **Field lines**, to make it dance.
 For anything that should run along a stroke: put **Small shapes**, **Dots**, **Stamps** or your own SVG on the points. The points keep their colour and shape as they go.
 @ smallshapes
 **Mixed** gives every point its own shape. For shapes that swell with the bass, plug **Bass** into **Size**.
+@ runs
+A low **Corner** keeps small letters readable; a high one makes long, clean lines. Give it to **Line or shape** with **Corners** on straight.
+@ turntable
+Set **Slowest** and **Fastest** the same and all your strokes turn together, like one drawing on a record player.
+@ cutter
+Put a pin on **Cuts** that only changes new strokes: at 0 you paint, at 100 you cut. Draw a few filled shapes, then cut into them.
