@@ -1351,16 +1351,21 @@ public final class AlcSongs {
 
     /** Brushes (and scenes) a song uses that this Kinseam doesn't have */
     public static List<String> missing(Song s) {
+        return missing(s, Alchemy.plugins.creates, Alchemy.plugins.affects);
+    }
+
+    static List<String> missing(Song s, AlcModule[] creates, AlcModule[] affects) {
         List<String> out = new ArrayList<String>();
         Map<String, Boolean> have = new LinkedHashMap<String, Boolean>();
-        for (AlcModule m : Alchemy.plugins.creates) {
+        for (AlcModule m : creates) {
             have.put(m.getName(), Boolean.TRUE);
         }
-        for (AlcModule m : Alchemy.plugins.affects) {
+        for (AlcModule m : affects) {
             have.put(m.getName(), Boolean.TRUE);
         }
         for (Act a : s.acts) {
-            if ((a.kind == 'B' || a.kind == 'A') && !have.containsKey(AlcRenames.current(a.a)) && !out.contains(a.a)) {
+            // (a song starts by writing down every affect, on or off: only one it turns on is needed)
+            if ((a.kind == 'B' || (a.kind == 'A' && a.p > 0.5f)) && !have.containsKey(AlcRenames.current(a.a)) && !out.contains(a.a)) {
                 out.add(a.a);
             }
             if (a.kind == 'N' && !AlcScenes.fileFor(a.a).isFile() && !out.contains("scene " + a.a)) {

@@ -43,14 +43,15 @@ stop_kinseam() {
         [ "$(readlink "/proc/$p/cwd" 2>/dev/null)" = "$KINSEAM_DIR" ] && kill -9 "$p" 2>/dev/null
     done
     rm -f "$KINSEAM_DIR/mcp/port.txt"
+    # the canvas (or puppet) it was stopped with would come back under the next test
+    [ -f "$KINSEAM_DIR/canvas-last.kcanvas" ] && mv -f "$KINSEAM_DIR/canvas-last.kcanvas" "$KINSEAM_DIR/canvas-before-tests.kcanvas"
+    return 0
 }
 
 # what earlier runs leave behind that later runs trip on: test brushes, a closed brush-list folder,
 # the colour a test picked
 reset_state() {
     stop_kinseam
-    # a canvas (or puppet) an earlier run was stopped with would be under every test
-    [ -f "$KINSEAM_DIR/canvas-last.kcanvas" ] && mv -f "$KINSEAM_DIR/canvas-last.kcanvas" "$KINSEAM_DIR/canvas-before-tests.kcanvas"
     local b
     for b in Pick Verify Speed Keep Hush Breathe Age Ghost Wear Dbg Grow Cells Contours Emit Path Copies List; do
         rm -f "$KINSEAM_DIR/Brushes/$b"*.brush
@@ -118,7 +119,7 @@ fi
 
 # In this order (some leave a canvas or settings the next expects to replace, not to share).
 ORDER="erode still react_late motion motion_controls update_posix update_feed output ndi mac_fallback selftest
-mac_launcher launch_flags render outline vine shapes brushlab labedit nodes lab_speed keep hush_lab breathe_lab
+mac_launcher launch_flags render outline vine shapes line brushlab labedit nodes lab_speed keep hush_lab breathe_lab
 age_lab ghost_lab wear_lab grow_lab cells_lab contours_lab emit_lab path_lab copies_lab fillwide areafill
 shapetex tessellation topography clips living puppet brushlist sidebay dockrestart pressurestart dashboard strokelength drawrate
 layerbulb brushpictures nibdots replay layerorder labcolours pinsvariations palette_right puck blend shade

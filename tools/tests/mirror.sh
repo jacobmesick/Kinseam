@@ -43,6 +43,7 @@ def mirrored(what, centre=0.5):
     off = (b[0] + b[2]) / 2 - centre * w
     need(abs(off) <= 4 and 0.3 * w < b[2] - b[0] < 0.9 * w, '%s: the reflection is opposite (canvas %d wide, off by %.0f px)' % (what, w, off))
 def menu(p, wait=1.5): kmcp.text('run_menu', path=p); time.sleep(wait)
+kmcp.text('set_colors', color='#000000', background='#ffffff')   # (an earlier test may have left ink the colour of the paper)
 kmcp.text('select_brush', name='Ribbon')
 kmcp.text('set_affect', name='Mirror', on=True)
 mirrored('switched on')

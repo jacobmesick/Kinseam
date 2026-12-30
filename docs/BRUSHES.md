@@ -2,57 +2,57 @@
 
 Every brush drawing the same three strokes (a wave, a circle and a spiral) in the same two colours, a moment after drawing, with music playing. Animated brushes keep moving, so yours will not look exactly like this. The [README](../README.md#what-kinseam-adds-to-alchemy) says what each one does. Made by `tools/manual/brush_gallery.py`.
 
-| Pulse Shapes | Kintsugi | Flow Field |
+| Line | Pulse Shapes | Kintsugi |
 |---|---|---|
-| ![Pulse Shapes](manual/brushes/pulse-shapes.jpg) | ![Kintsugi](manual/brushes/kintsugi.jpg) | ![Flow Field](manual/brushes/flow-field.jpg) |
+| ![Line](manual/brushes/line.jpg) | ![Pulse Shapes](manual/brushes/pulse-shapes.jpg) | ![Kintsugi](manual/brushes/kintsugi.jpg) |
 
-| Topography | Glitter | Voronoi Cellular Weave |
+| Flow Field | Topography | Glitter |
 |---|---|---|
-| ![Topography](manual/brushes/topography.jpg) | ![Glitter](manual/brushes/glitter.jpg) | ![Voronoi Cellular Weave](manual/brushes/voronoi-cellular-weave.jpg) |
+| ![Flow Field](manual/brushes/flow-field.jpg) | ![Topography](manual/brushes/topography.jpg) | ![Glitter](manual/brushes/glitter.jpg) |
 
-| Roots | Tessellation | Transient Stamp |
+| Voronoi Cellular Weave | Roots | Tessellation |
 |---|---|---|
-| ![Roots](manual/brushes/roots.jpg) | ![Tessellation](manual/brushes/tessellation.jpg) | ![Transient Stamp](manual/brushes/transient-stamp.jpg) |
+| ![Voronoi Cellular Weave](manual/brushes/voronoi-cellular-weave.jpg) | ![Roots](manual/brushes/roots.jpg) | ![Tessellation](manual/brushes/tessellation.jpg) |
 
-| Inchworm | Brush Lab | Moire |
+| Transient Stamp | Inchworm | Brush Lab |
 |---|---|---|
-| ![Inchworm](manual/brushes/inchworm.jpg) | ![Brush Lab](manual/brushes/brush-lab.jpg) | ![Moire](manual/brushes/moire.jpg) |
+| ![Transient Stamp](manual/brushes/transient-stamp.jpg) | ![Inchworm](manual/brushes/inchworm.jpg) | ![Brush Lab](manual/brushes/brush-lab.jpg) |
 
-| Oscilloscope Ribbon | Waveform Calligraphy | Particle Burst |
+| Moire | Oscilloscope Ribbon | Waveform Calligraphy |
 |---|---|---|
-| ![Oscilloscope Ribbon](manual/brushes/oscilloscope-ribbon.jpg) | ![Waveform Calligraphy](manual/brushes/waveform-calligraphy.jpg) | ![Particle Burst](manual/brushes/particle-burst.jpg) |
+| ![Moire](manual/brushes/moire.jpg) | ![Oscilloscope Ribbon](manual/brushes/oscilloscope-ribbon.jpg) | ![Waveform Calligraphy](manual/brushes/waveform-calligraphy.jpg) |
 
-| Christmas Lights | MIDI Brush | Harmonic Smoke |
+| Particle Burst | Christmas Lights | MIDI Brush |
 |---|---|---|
-| ![Christmas Lights](manual/brushes/christmas-lights.jpg) | ![MIDI Brush](manual/brushes/midi-brush.jpg) | ![Harmonic Smoke](manual/brushes/harmonic-smoke.jpg) |
+| ![Particle Burst](manual/brushes/particle-burst.jpg) | ![Christmas Lights](manual/brushes/christmas-lights.jpg) | ![MIDI Brush](manual/brushes/midi-brush.jpg) |
 
-| Voronoi Shatter | Perlin Flow | Frequency Comb |
+| Harmonic Smoke | Voronoi Shatter | Perlin Flow |
 |---|---|---|
-| ![Voronoi Shatter](manual/brushes/voronoi-shatter.jpg) | ![Perlin Flow](manual/brushes/perlin-flow.jpg) | ![Frequency Comb](manual/brushes/frequency-comb.jpg) |
+| ![Harmonic Smoke](manual/brushes/harmonic-smoke.jpg) | ![Voronoi Shatter](manual/brushes/voronoi-shatter.jpg) | ![Perlin Flow](manual/brushes/perlin-flow.jpg) |
 
-| Smoke Drift | Texture Fill | Circuit Trace |
+| Frequency Comb | Smoke Drift | Texture Fill |
 |---|---|---|
-| ![Smoke Drift](manual/brushes/smoke-drift.jpg) | ![Texture Fill](manual/brushes/texture-fill.jpg) | ![Circuit Trace](manual/brushes/circuit-trace.jpg) |
+| ![Frequency Comb](manual/brushes/frequency-comb.jpg) | ![Smoke Drift](manual/brushes/smoke-drift.jpg) | ![Texture Fill](manual/brushes/texture-fill.jpg) |
 
-| Light Painting | Stipple and Grain | Gradient Trail |
+| Circuit Trace | Light Painting | Stipple and Grain |
 |---|---|---|
-| ![Light Painting](manual/brushes/light-painting.jpg) | ![Stipple and Grain](manual/brushes/stipple-and-grain.jpg) | ![Gradient Trail](manual/brushes/gradient-trail.jpg) |
+| ![Circuit Trace](manual/brushes/circuit-trace.jpg) | ![Light Painting](manual/brushes/light-painting.jpg) | ![Stipple and Grain](manual/brushes/stipple-and-grain.jpg) |
 
-| Ink Bleed | Silk Ribbon | Harmonic Lattice |
+| Gradient Trail | Ink Bleed | Silk Ribbon |
 |---|---|---|
-| ![Ink Bleed](manual/brushes/ink-bleed.jpg) | ![Silk Ribbon](manual/brushes/silk-ribbon.jpg) | ![Harmonic Lattice](manual/brushes/harmonic-lattice.jpg) |
+| ![Gradient Trail](manual/brushes/gradient-trail.jpg) | ![Ink Bleed](manual/brushes/ink-bleed.jpg) | ![Silk Ribbon](manual/brushes/silk-ribbon.jpg) |
 
-| Lightning | Frequency Bloom | Spin Shapes |
+| Harmonic Lattice | Lightning | Frequency Bloom |
 |---|---|---|
-| ![Lightning](manual/brushes/lightning.jpg) | ![Frequency Bloom](manual/brushes/frequency-bloom.jpg) | ![Spin Shapes](manual/brushes/spin-shapes.jpg) |
+| ![Harmonic Lattice](manual/brushes/harmonic-lattice.jpg) | ![Lightning](manual/brushes/lightning.jpg) | ![Frequency Bloom](manual/brushes/frequency-bloom.jpg) |
 
-| Vine | Frost | Mycelium |
+| Spin Shapes | Vine | Frost |
 |---|---|---|
-| ![Vine](manual/brushes/vine.jpg) | ![Frost](manual/brushes/frost.jpg) | ![Mycelium](manual/brushes/mycelium.jpg) |
+| ![Spin Shapes](manual/brushes/spin-shapes.jpg) | ![Vine](manual/brushes/vine.jpg) | ![Frost](manual/brushes/frost.jpg) |
 
-| Storm Clouds |
-|---|
-| ![Storm Clouds](manual/brushes/storm-clouds.jpg) |
+| Mycelium | Storm Clouds |
+|---|---|
+| ![Mycelium](manual/brushes/mycelium.jpg) | ![Storm Clouds](manual/brushes/storm-clouds.jpg) |
 
 ## Brush Lab recipes
 
