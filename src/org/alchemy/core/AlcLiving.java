@@ -701,7 +701,7 @@ public final class AlcLiving {
         for (int i = 0; i < which.length; i++) {
             AlcLivingDrawing.Stroke s = shapes.get(i).drawn;
             which[i] = -1;
-            if (s == null || s.stillOnly || s.n == 0 || !plays(s.brush, plays)) {
+            if (s == null || s.stillOnly || s.held || s.n == 0 || !plays(s.brush, plays)) {
                 continue;
             }
             Integer at = made.get(s);
@@ -819,6 +819,20 @@ public final class AlcLiving {
         }
         if (runs.isEmpty() && resting.isEmpty() && timer != null) {
             timer.stop();
+        }
+    }
+
+    /** Freeze: the strokes on the canvas stay as they are, in a canvas saved from now on too */
+    void frozen() {
+        for (AlcShape s : AlcStrokeRecorder.onCanvas().keySet()) {
+            if (s.drawn != null) {
+                s.drawn.held = true;
+            }
+        }
+        for (AlcLivingRun r : runs) {
+            if (r.ofCanvas) {
+                r.freeze();   // (what hasn't been drawn again yet stays as it was saved)
+            }
         }
     }
 

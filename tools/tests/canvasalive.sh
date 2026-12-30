@@ -88,6 +88,13 @@ old = os.path.join(OUT, 'old.kcanvas'); open(old, 'wb').write(gzip.compress(d[:i
 need(strokes() == a and not playing(), 'a canvas saved before this opens as it did: %s shapes, still' % strokes())
 bad = os.path.join(OUT, 'bad.kcanvas'); open(bad, 'wb').write(gzip.compress(d[:i + 900])); again(bad)
 need(strokes() == a and not playing(), 'a damaged one opens, still')
+def look():   # where every shape is, saved or drawn again
+    p = os.path.join(OUT, 'look.svg'); kmcp.text('canvas_file', action='export_vector', path=p); t = ET.parse(p).getroot()
+    return [e.get('d') for e in t.iter() if e.tag.endswith('}path')]
+again(f); wait(); time.sleep(.5); x = look(); time.sleep(.7); need(look() != x, 'opened, it moves')
+kmcp.text('freeze'); time.sleep(1); x = look(); time.sleep(1.2); need(look() == x and strokes() == a, 'Freeze holds an opened canvas still')
+z = keep('frozen.kcanvas'); again(z); time.sleep(3); y = look(); time.sleep(1)
+need(not playing() and look() == y and len(y) == len(x), 'a frozen canvas, saved and opened, stays frozen: %d, %d shapes' % (len(x), len(y)))
 print('size: %d bytes, %d without' % (os.path.getsize(f), os.path.getsize(old)))
 kmcp.text('clear_canvas')
 print('CANVAS ALIVE ' + ('OK' if not fails else 'FAILED: %d' % fails))
