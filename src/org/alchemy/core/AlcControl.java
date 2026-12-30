@@ -2101,11 +2101,12 @@ public final class AlcControl {
         for (java.util.Map.Entry<String, float[]> e : by) {
             total += e.getValue()[0];
         }
+        float each = AlcCost.msPerUnitNow(total, AlcPerf.getMsPerRender());
         for (java.util.Map.Entry<String, float[]> e : by) {
             float[] v = e.getValue();
             Map<String, Object> r = new java.util.LinkedHashMap<String, Object>();
             r.put("brush", e.getKey());
-            r.put("ms_per_frame", Math.round(v[0] * AlcCost.msPerUnit() * 100) / 100.0);
+            r.put("ms_per_frame", Math.round(v[0] * each * 100) / 100.0);
             r.put("share_pct", total > 0 ? Math.round(v[0] / total * 100) : 0);
             r.put("moving_pieces", (int) v[1]);
             r.put("settled_pieces", (int) v[2]);
@@ -2116,7 +2117,7 @@ public final class AlcControl {
         }
         Map<String, Object> o = new java.util.LinkedHashMap<String, Object>();
         o.put("frame_ms_measured", Math.round(AlcPerf.getMsPerRender() * 10) / 10.0);
-        o.put("frame_ms_estimated", Math.round(total * AlcCost.msPerUnit() * 10) / 10.0);
+        o.put("frame_ms_estimated", Math.round(total * each * 10) / 10.0);
         o.put("by_brush", rows);
         long now = System.currentTimeMillis();
         if (AlcFxCost.measured(now)) {
@@ -2129,7 +2130,7 @@ public final class AlcControl {
         } else {
             o.put("effects_ms", AlcGpuFx.active() ? "not timed (needs Draw with: Graphics card)" : (Object) 0);
         }
-        o.put("everything_else_ms", Math.round(AlcFxCost.restMs(AlcPerf.getMsPerRender(), total * AlcCost.msPerUnit(), now) * 10) / 10.0);
+        o.put("everything_else_ms", Math.round(AlcFxCost.restMs(AlcPerf.getMsPerRender(), total * each, now) * 10) / 10.0);
         // Flow's shared parts, not any one brush's: the canvas fluid, and the wall map (built when the canvas changes)
         o.put("canvas_fluid", AlcFluid.awake && AlcFluid.current != null
                 ? String.format(java.util.Locale.ROOT, "%.2f ms a frame", AlcFluid.frameMs) : "asleep");

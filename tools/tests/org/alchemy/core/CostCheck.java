@@ -38,6 +38,9 @@ public class CostCheck {
 
     public static void main(String[] args) throws Exception {
         java.util.prefs.Preferences.userRoot().node("org/alchemy/cost").clear();
+        float known = AlcCost.msPerUnit();
+        need(Math.abs(AlcCost.msPerUnitNow(100000, 1f) * 100000 - 1f) < 1e-4f, "costing now: never more than the picture took to draw");
+        need(AlcCost.msPerUnitNow(10, 5f) == known && AlcCost.msPerUnitNow(0, 5f) == known && AlcCost.msPerUnitNow(10, 0) == known, "and the learnt cost otherwise");
         need(AlcCost.units(poly(100, 50, 255, AlcConstants.STYLE_FILL)) > AlcCost.units(poly(10, 50, 255, AlcConstants.STYLE_FILL)),
                 "more segments cost more");
         need(AlcCost.units(poly(20, 400, 255, AlcConstants.STYLE_FILL)) > AlcCost.units(poly(20, 40, 255, AlcConstants.STYLE_FILL)),

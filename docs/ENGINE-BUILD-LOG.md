@@ -432,3 +432,10 @@ December 29, evening. Jacob said yes to packaging the 1,000-stroke copy as the n
    First version from the nodes work; the quick-stroke case and `LateLayerCheck` were added here.
    With the first version, on nodes 8fe34832: 45 strokes drawn a third of a second apart all moved (Roots nodes and Vine nodes); drawn at once, 26 and 21 of 45.
    **Still to do:** the same test with the final version and without any fix, and all the checks. Stopped because Kinseam was in use.
+3. **Jacob's first report on .60:** 500 Wisp strokes, limit 500, 58 to 60 FPS, all moving; the meter said about 920 fit.
+4. **Jacob's new brush cost list** showed two brushes far dearer than the list from before .60. Neither got slower:
+   Moire draws the same lines in .59 and .60 (36,200 units at Spacing 6, 5,060 at 20), and the old figure fits a Spacing near 20.
+   Transient Stamp was measured in silence then (18 stamps, settled at once) and with music now (63, never settles). The list measures brushes as they are set, with what is playing.
+5. **"What is costing now"** said 35 ms a frame for those Wisps while the picture took 1 ms: it used a cost per line learnt from slower drawing. It is now
+   never more than the measured drawing time (`AlcCost.msPerUnitNow`). **Still open:** the brush cost list and Brush Lab's cost use the learnt figure too,
+   so they say far too few strokes fit on the new engine.

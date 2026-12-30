@@ -151,6 +151,14 @@ final class AlcCost {
         return msPerUnit;
     }
 
+    /**
+     * ms per unit for the frames drawn now: the moving strokes can't have taken longer than the whole picture did.
+     * (The new engine draws many lines far quicker than the learnt factor says.)
+     */
+    static float msPerUnitNow(float totalUnits, float msPerRender) {
+        return totalUnits > 0 && msPerRender > 0 ? Math.min(msPerUnit, msPerRender / totalUnits) : msPerUnit;
+    }
+
     /** the last frame learnt from: units moving and its time */
     private static float lastUnits = -1, lastMs;
 
