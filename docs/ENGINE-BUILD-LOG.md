@@ -301,6 +301,8 @@ variations of one. Branch `claude/brushes-into-nodes`. Nothing is folded, remove
    The Colours list (two colours, spectrum, a palette) is not in it: change the colours on its layers.
 7. **Roots** came second: `AlcGraphRoots`, `AlcRoot` (the module's `RootMath`, held to it by `RootsNodeCheck`) and "Roots nodes". New in it: Direction,
    so 180 makes trees, and the tips are points for something to sit on. Its painted area is within 3% of the module's at 50, 75 and 100% pressure.
-8. **A node can say when each output last changed** (`Op.stamp(output)`), so the layers of the others rest. Roots needed it: with sap running, 24 long
-   strokes took 24 to 30 ms a frame, as grown roots were drawn again each time. Now up to 9 ms, against up to 4 for the module.
+8. **A node can say when each output last changed** (`Op.stamp(output)`), so the layers of the others rest. Roots needed it: with sap running,
+   grown roots were drawn again every frame. Measured after that, 24 long strokes, software drawing on Linux: 41 to 45 frames a second, against
+   46 to 51 for the module. (`brush_cost`'s ms_per_frame is an estimate from the shapes' size: don't compare brushes by it.) What is left is
+   in the drawing: a layer's marks of one colour are one outline as wide as the stroke, which doesn't share out over the cores. Not timed on the new engine.
 9. **Not tested:** Windows, tablet, Resolume, the new engine, saved canvases and living SVGs with the new brushes, the slower live tests.
