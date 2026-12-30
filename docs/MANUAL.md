@@ -1532,6 +1532,11 @@ named after the day and time:
 the **Replay Buffer** on, it saves the last seconds as a video too. Marks within five seconds of a
 replay share that replay.
 
+A mark also keeps **the drawing itself**, as a living SVG beside its picture (*Mark 3  22.14.05.svg*), with the
+puppet if there is one. Open it later with **File > Open Living SVG...** and it dances again, to whatever is
+playing then. It is saved the moment you press, so a **Clear** right after it does no harm. The music isn't in
+it, and neither are moves you made on a puppet by hand.
+
 **Show > Open the Show's Folder** opens the newest one. Untick **Show > Show Log** to stop keeping it;
 ticking it starts a new show. Mark This still works then, and only your marks are kept. The log stays on your computer. Kinseam
 never deletes a show, so throw away the folders you don't want.

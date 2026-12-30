@@ -31,7 +31,8 @@ import javax.swing.Timer;
 /**
  * The Show Log: a folder for each show (Videos/Kinseam/Shows) with show.txt, what happened and when, and a small
  * picture of the canvas each minute. A show starts when the picture first goes out, or at the first mark. Mark This
- * (M, or a MIDI pad) notes a moment with a bigger picture, and saves a replay when the buffer is on.
+ * (M, or a MIDI pad) notes a moment with a bigger picture and the drawing itself as a living SVG, which can be opened and dance
+ * again, and saves a replay when the buffer is on.
  */
 final class AlcShowLog {
 
@@ -136,7 +137,7 @@ final class AlcShowLog {
             String name = new SimpleDateFormat("HH.mm.ss").format(new Date()) + ".jpg";
             note(summary(n) + ", picture " + name);
             minuteLoudest = 0;
-            picture(name, SMALL);
+            picture(name, SMALL, null);
         }
     }
 
@@ -218,16 +219,32 @@ final class AlcShowLog {
         }
         marks++;
         String name = "Mark " + marks + "  " + new SimpleDateFormat("HH.mm.ss").format(new Date()) + ".jpg";
+        AlcLivingDrawing drawing = null;
+        long t0 = System.nanoTime();
+        try {
+            drawing = AlcLiving.get().drawing(true);
+            if (drawing.strokes().isEmpty() && drawing.puppet == null) {
+                drawing = null;
+            }
+        } catch (RuntimeException ex) {
+            ex.printStackTrace();   // the mark itself still counts
+        }
+        AlcFrameLog.part("Mark: the drawing", System.nanoTime() - t0);
         AlcShowWatch.Now n = latest == null ? gather() : latest;
         write("=== MARK " + marks + " ===  " + summary(n) + ", canvas " + n.canvas + ", modifiers " + (n.modifiers.isEmpty() ? "none" : n.modifiers)
-                + ", effects " + n.effects + ", picture " + name);
-        picture(name, BIG);
+                + ", effects " + n.effects + ", picture " + name + (drawing == null ? "" : ", drawing " + svgName(name)));
+        picture(name, BIG, drawing);
         boolean replay = AlcReplay.isOn() && (replayAt == 0 || now() - replayAt > REPLAY_GAP_MS);
         if (replay) {
             replayAt = now();
             AlcReplayUi.saveNow();
         }
-        AlcNote.say("Mark " + marks + (replay ? ": saving the last " + AlcReplay.seconds() + " s too" : ""));
+        AlcNote.say("Mark " + marks + (drawing == null ? "" : ": the drawing is kept") + (replay ? (drawing == null ? ": " : ", and ") + "saving the last "
+                + AlcReplay.seconds() + " s" + (drawing == null ? " too" : "") : ""));
+    }
+
+    private static String svgName(String picture) {
+        return picture.substring(0, picture.length() - 4) + ".svg";
     }
 
     /** One thing that happened, if a show is on and logged. Any thread */
@@ -255,8 +272,8 @@ final class AlcShowLog {
         });
     }
 
-    /** The canvas as it goes out, drawn small at once (no full-size copy) and written in the background */
-    private static void picture(final String name, int wide) {
+    /** The canvas as it goes out, drawn small at once (no full-size copy) and written in the background; a mark's drawing with it */
+    private static void picture(final String name, int wide, final AlcLivingDrawing drawing) {
         final File d = dir;
         AlcCanvas c = Alchemy.canvas;
         if (d == null || c.getWidth() < 1 || c.getHeight() < 1) {
@@ -274,10 +291,21 @@ final class AlcShowLog {
         later(new Runnable() {
 
             public void run() {
+                byte[] jpg = new byte[0];
                 try {
-                    javax.imageio.ImageIO.write(im, "jpg", new File(d, name));
+                    java.io.ByteArrayOutputStream b = new java.io.ByteArrayOutputStream();
+                    javax.imageio.ImageIO.write(im, "jpg", b);
+                    jpg = b.toByteArray();
+                    Files.write(new File(d, name).toPath(), jpg);
                 } catch (Exception ignored) {
                     // the line in show.txt is what matters
+                }
+                if (drawing != null) {
+                    try {
+                        AlcLiving.write(drawing, jpg, new File(d, svgName(name)));
+                    } catch (Exception ex) {
+                        write("The drawing of " + name.substring(0, name.length() - 4) + " could not be saved: " + ex.getMessage());
+                    }
                 }
             }
         });
