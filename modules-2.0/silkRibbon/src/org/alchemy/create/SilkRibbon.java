@@ -61,7 +61,6 @@ public class SilkRibbon extends AlcModule implements AlcConstants {
     private static final int SHAPE_BUDGET = 480;  // shapes for all live ribbons before they share fewer groups
     private static final int STRAND_BUDGET = 180; // strands for all live ribbons before each draws fewer
     private static final int MIN_STRANDS = 10;    // the fewest strands a ribbon draws
-    private static final int PARKED = 32;         // undone ribbons kept, so a redo brings them back moving
 
     /** One stroke's ribbon */
     private final class Ribbon {
@@ -74,6 +73,11 @@ public class SilkRibbon extends AlcModule implements AlcConstants {
         int pieceCount;
         Color[] pal;
         float[] spark;          // per strand: extra brightness, decays
+        // the pen's line laid out evenly, kept until the pen adds to it
+        int laidPts = -1;
+        float[][] spine;
+        float[] nx, ny, pr;
+        double[] taper;
 
         Ribbon(long seed) {
             n = strands;
@@ -97,7 +101,14 @@ public class SilkRibbon extends AlcModule implements AlcConstants {
 
     private Ribbon drawing;
     private final List<Ribbon> live = new ArrayList<Ribbon>();
-    private final List<Ribbon> parked = new ArrayList<Ribbon>();   // undone or cleared, newest last
+    /** undone or cleared strokes: an Undo or a Redo brings every one back moving */
+    private final AlcUndone<Ribbon> undone = new AlcUndone<Ribbon>() {
+
+        @Override
+        protected AlcShape anchor(Ribbon r) {
+            return r.pieceCount == 0 ? null : r.pieces[0][0];
+        }
+    };
     private double swayT, flowPos;
     private long lastFrame;
     // the music
@@ -125,7 +136,7 @@ public class SilkRibbon extends AlcModule implements AlcConstants {
 
             public void freeze() {
                 live.clear();
-                parked.clear();
+                undone.clear();
             }
         });
         AlcPalettes.addListener(new Runnable() {
@@ -159,11 +170,8 @@ public class SilkRibbon extends AlcModule implements AlcConstants {
     private void park(List<Ribbon> rs) {
         for (Ribbon r : rs) {
             if (r.pieceCount > 0 && r != drawing) {
-                parked.add(r);
+                undone.keep(r);
             }
-        }
-        while (parked.size() > PARKED) {
-            parked.remove(0);
         }
     }
 
@@ -258,7 +266,7 @@ public class SilkRibbon extends AlcModule implements AlcConstants {
 
     @Override
     public void mousePressed(MouseEvent e) {
-        drawing = new Ribbon(System.nanoTime());
+        drawing = new Ribbon(org.alchemy.core.AlcLiving.seed());
         live.add(drawing);
         drawing.pts.add(new float[]{e.getX(), e.getY(), pressure()});
     }
@@ -313,20 +321,12 @@ public class SilkRibbon extends AlcModule implements AlcConstants {
         listen(now, (float) dt);
         swayT += dt * quiet;
         flowPos += dt * flow / 100.0 * 0.6 * (1 + kick / 100.0 * 2 * kickEnv) * quiet;
-        if (live.isEmpty() && parked.isEmpty()) {
+        if (undone.none(live)) {
             return;
         }
         IdentityHashMap<AlcShape, Boolean> on = AlcStrokeRecorder.onCanvas();
-        // redone (or an undone Clear): back on the canvas, so back to moving
-        for (Iterator<Ribbon> pi = parked.iterator(); pi.hasNext();) {
-            Ribbon r = pi.next();
-            if (on.containsKey(r.pieces[0][0])) {
-                pi.remove();
-                live.add(r);
-            }
-        }
         Iterator<Ribbon> it = live.iterator();
-        boolean any = false;
+        final List<Ribbon> todo = new ArrayList<Ribbon>();
         while (it.hasNext()) {
             Ribbon r = it.next();
             if (r == drawing) {
@@ -339,10 +339,22 @@ public class SilkRibbon extends AlcModule implements AlcConstants {
                 }
                 continue;
             }
-            update(r);
-            any = true;
+            todo.add(r);
         }
-        if (any) {
+        if (!todo.isEmpty()) {
+            // Kinseam: the ribbons are worked out at once, shared between the cores, then
+            // handed to the canvas here on the Swing thread in their order
+            final Laid[] laid = new Laid[todo.size()];
+            final int count = live.size();
+            AlcParallel.forEach(laid.length, new java.util.function.IntConsumer() {
+
+                public void accept(int i) {
+                    laid[i] = lay(todo.get(i), count);
+                }
+            });
+            for (int i = 0; i < laid.length; i++) {
+                apply(todo.get(i), laid[i]);
+            }
             canvas.requestRedraw();
         }
     }
@@ -376,21 +388,39 @@ public class SilkRibbon extends AlcModule implements AlcConstants {
         quiet += (want - quiet) * Math.min(1f, dt / 1.5f * 3f);
     }
 
-    /** Lay out every strand's pieces for now */
+    /** A ribbon worked out for one frame: what each [group][piece] shows (no path: made empty) */
+    private static final class Laid {
+
+        final int pc;
+        final GeneralPath[][] path;
+        final Color[][] from, to;
+        final float[][][] line;   // x0, y0, x1, y1 of the gradient
+        final int[] alpha;
+
+        Laid(int groups, int pc) {
+            this.pc = pc;
+            path = new GeneralPath[groups][pc];
+            from = new Color[groups][pc];
+            to = new Color[groups][pc];
+            line = new float[groups][pc][];
+            alpha = new int[groups];
+        }
+    }
+
     private void update(Ribbon r) {
-        float[][] spine = SilkMath.resample(r.pts, SPINE);
-        int m = spine.length;
-        if (m < 2) {
+        apply(r, lay(r, live.size()));
+    }
+
+    /** The pen's line laid out evenly, with its normals and pressure */
+    private static void spine(Ribbon r) {
+        if (r.laidPts == r.pts.size()) {
             return;
         }
-        double len = (m - 1) * SPINE;
-        int pc = Math.max(1, Math.min(MAX_PIECES, (int) Math.ceil(len / PIECE)));
-        if (pc < r.pieceCount) {
-            pc = r.pieceCount;   // pieces only ever grow
-        }
-        // normals and pressure along the spine
+        float[][] spine = SilkMath.resample(r.pts, SPINE);
+        int m = spine.length;
         float[] nx = new float[m], ny = new float[m], pr = new float[m];
-        for (int i = 0; i < m; i++) {
+        double[] taper = new double[m];
+        for (int i = 0; i < m && m > 1; i++) {
             int a = Math.max(0, i - 1), b = Math.min(m - 1, i + 1);
             float dx = spine[b][0] - spine[a][0], dy = spine[b][1] - spine[a][1];
             float d = (float) Math.hypot(dx, dy);
@@ -400,35 +430,50 @@ public class SilkRibbon extends AlcModule implements AlcConstants {
             nx[i] = -dy / d;
             ny[i] = dx / d;
             pr[i] = r.pts.get(Math.round(i / (float) (m - 1) * (r.pts.size() - 1)))[2];
+            taper[i] = SilkMath.taper(i / (double) (m - 1));
         }
+        r.spine = spine;
+        r.nx = nx;
+        r.ny = ny;
+        r.pr = pr;
+        r.taper = taper;
+        r.laidPts = r.pts.size();
+    }
+
+    /** Work out every strand's pieces for now, with this many ribbons live (any thread: touches only this ribbon); null: too short */
+    private Laid lay(Ribbon r, int ribbons) {
+        spine(r);
+        float[][] spine = r.spine;
+        int m = spine.length;
+        if (m < 2) {
+            return null;
+        }
+        double len = (m - 1) * SPINE;
+        int pc = Math.max(1, Math.min(MAX_PIECES, (int) Math.ceil(len / PIECE)));
+        if (pc < r.pieceCount) {
+            pc = r.pieceCount;   // pieces only ever grow
+        }
+        float[] nx = r.nx, ny = r.ny, pr = r.pr;
         double ph = Math.min(1, phase / 100.0 + 0.4 * changeEnv);
         double wv = weave / 100.0;
         double swell = (1 + 0.18 * kick / 100.0 * kickEnv) * (1 + 0.25 * bass / 100.0 * bassEnv);
         double[] hw = new double[m];
         for (int i = 0; i < m; i++) {
             double s = i / (double) (m - 1);
-            hw[i] = width / 2.0 * pr[i] * SilkMath.taper(s) * (0.75 + 0.25 * Math.sin(s * 7 + 1 + swayT * 0.8)) * swell;
+            hw[i] = width / 2.0 * pr[i] * r.taper[i] * (0.75 + 0.25 * Math.sin(s * 7 + 1 + swayT * 0.8)) * swell;
         }
-        boolean create = r.pieceCount < pc;
-        // every strand's centre line for now
-        float[][] sx = new float[r.n][m], sy = new float[r.n][m];
+        Laid out = new Laid(r.groups, pc);
         final double[] off = new double[r.n];
         double[] alpha = new double[r.n];
         for (int k = 0; k < r.n; k++) {
             double u = r.n == 1 ? 0 : -1 + 2.0 * k / (r.n - 1);
             off[k] = SilkMath.colourOffset(u, wv, r.rnd[k], r.jit[k]);
             alpha[k] = SilkMath.sheenAlpha(u) + r.spark[k];
-            for (int i = 0; i < m; i++) {
-                double s = i / (double) (m - 1);
-                double o = u * hw[i] + SilkMath.sway(s, swayT, u, ph, r.rPh[k], r.rFq[k], hw[i]);
-                sx[k][i] = (float) (spine[i][0] + nx[i] * o);
-                sy[k][i] = (float) (spine[i][1] + ny[i] * o);
-            }
         }
         // strands of similar colour go together: one shape per group per piece (far fewer
         // shapes to paint). At Weave 0 the groups are neighbouring strands.
         // a crowded canvas: each ribbon draws an even pick of its strands (same width, fewer lines)
-        int ns = Math.max(Math.min(MIN_STRANDS, r.n), Math.min(r.n, STRAND_BUDGET / Math.max(1, live.size())));
+        int ns = Math.max(Math.min(MIN_STRANDS, r.n), Math.min(r.n, STRAND_BUDGET / Math.max(1, ribbons)));
         Integer[] order = new Integer[ns];
         for (int q = 0; q < ns; q++) {
             order[q] = ns == 1 ? 0 : (int) Math.round(q * (r.n - 1) / (double) (ns - 1));
@@ -439,20 +484,26 @@ public class SilkRibbon extends AlcModule implements AlcConstants {
                 return Double.compare(off[a] - Math.floor(off[a]), off[b] - Math.floor(off[b]));
             }
         });
+        // the centre line of every strand that is drawn, for now
+        float[][] sx = new float[r.n][], sy = new float[r.n][];
+        for (int k : order) {
+            double u = r.n == 1 ? 0 : -1 + 2.0 * k / (r.n - 1);
+            sx[k] = new float[m];
+            sy[k] = new float[m];
+            for (int i = 0; i < m; i++) {
+                double s = i / (double) (m - 1);
+                double o = u * hw[i] + SilkMath.sway(s, swayT, u, ph, r.rPh[k], r.rFq[k], hw[i]);
+                sx[k][i] = (float) (spine[i][0] + nx[i] * o);
+                sy[k][i] = (float) (spine[i][1] + ny[i] * o);
+            }
+        }
         float h = LINE / 2;
         // many ribbons at once: each one merges its strands into fewer colour groups so the
         // frame keeps its time (the spare group shapes go empty)
-        int ge = Math.max(Math.min(MIN_GROUPS, r.groups), Math.min(r.groups, SHAPE_BUDGET / (Math.max(1, live.size()) * MAX_PIECES)));
+        int ge = Math.max(Math.min(MIN_GROUPS, r.groups), Math.min(r.groups, SHAPE_BUDGET / (Math.max(1, ribbons) * MAX_PIECES)));
         for (int g = 0; g < r.groups; g++) {
-            if (g >= ge) {
-                for (int j = 0; j < pc; j++) {
-                    if (r.pieces[g][j] != null) {
-                        r.pieces[g][j].setPath(new GeneralPath());
-                    }
-                }
-                if (!create) {
-                    continue;
-                }
+            if (g >= ge && r.pieceCount >= pc) {
+                break;   // spares that exist already only go empty
             }
             int from = g * ns / ge, to = (g + 1) * ns / ge;
             if (g >= ge) {
@@ -499,20 +550,51 @@ public class SilkRibbon extends AlcModule implements AlcConstants {
                 if (x0 == x1 && y0 == y1) {
                     x1 += 0.01f;   // a gradient needs two different points
                 }
+                out.path[g][j] = p;
+                out.from[g][j] = a0;
+                out.to[g][j] = a1;
+                out.line[g][j] = new float[]{x0, y0, x1, y1};
+            }
+            out.alpha[g] = a;
+            if (g >= ge) {
+                java.util.Arrays.fill(out.path[g], null);   // a spare: empty
+            }
+        }
+        return out;
+    }
+
+    /** Hand a worked-out ribbon to its shapes (Swing thread) */
+    private void apply(Ribbon r, Laid l) {
+        if (l == null) {
+            return;
+        }
+        boolean create = r.pieceCount < l.pc;
+        for (int g = 0; g < r.groups; g++) {
+            boolean spare = l.path[g][0] == null;
+            for (int j = 0; j < l.pc; j++) {
                 AlcShape sh = r.pieces[g][j];
+                if (spare && sh != null) {
+                    sh.setPath(new GeneralPath());
+                    if (!create) {
+                        continue;
+                    }
+                }
+                GeneralPath p = spare ? new GeneralPath() : l.path[g][j];
+                Color a0 = l.from[g][j];
+                float[] at = l.line[g][j];
                 if (sh == null) {
-                    sh = new AlcShape(p, a0, a, STYLE_FILL, 1);
+                    sh = new AlcShape(p, a0, l.alpha[g], STYLE_FILL, 1);
                     r.pieces[g][j] = sh;
                     canvas.createShapes.add(sh);
                 } else {
                     sh.setPath(p);
                 }
                 sh.setColor(a0);
-                sh.setGradientPaint(new GradientPaint(x0, y0, a0, x1, y1, a1));
+                sh.setGradientPaint(new GradientPaint(at[0], at[1], a0, at[2], at[3], l.to[g][j]));
             }
         }
         if (create) {
-            r.pieceCount = pc;
+            r.pieceCount = l.pc;
         }
     }
 }

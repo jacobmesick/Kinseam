@@ -35,7 +35,6 @@ public class ParticleBurst extends AlcModule implements AlcConstants {
     private int force = 50;      // how hard it bursts
     private int life = 3;        // Once mode: seconds until gone
     private boolean onKick = true;
-    private static final int MAX_LIVE = 40;
 
     private static final class Stroke {
 
@@ -56,6 +55,14 @@ public class ParticleBurst extends AlcModule implements AlcConstants {
         int baseAlpha;
     }
     private final List<Stroke> live = new ArrayList<Stroke>();
+    /** undone or cleared strokes: an Undo or a Redo brings every one back moving */
+    private final AlcUndone<Stroke> undone = new AlcUndone<Stroke>() {
+
+        @Override
+        protected AlcShape anchor(Stroke s) {
+            return s.main;
+        }
+    };
     private Stroke drawing;
     private float lastX, lastY, carry;
     private final Random rnd = new Random();
@@ -85,6 +92,7 @@ public class ParticleBurst extends AlcModule implements AlcConstants {
                     rebuild(s);
                 }
                 live.clear();
+                undone.clear();
                 canvas.requestRedraw();
             }
         });
@@ -105,7 +113,7 @@ public class ParticleBurst extends AlcModule implements AlcConstants {
 
     @Override
     protected void cleared() {
-        live.clear();
+        undone.cleared(live);
     }
 
     private void createSubToolBarSection() {
@@ -216,17 +224,6 @@ public class ParticleBurst extends AlcModule implements AlcConstants {
         }
         live.add(s);
         canvas.commitShapes();
-        while (live.size() > MAX_LIVE) {
-            Stroke old = live.remove(0);
-            if (!old.kick) {
-                List<AlcShape> gone = new ArrayList<AlcShape>();
-                gone.add(old.main);
-                gone.add(old.spark);
-                AlcStrokeRecorder.removeShapes(gone);
-            } else {
-                settle(old);
-            }
-        }
         canvas.redraw();
     }
 
@@ -290,7 +287,7 @@ public class ParticleBurst extends AlcModule implements AlcConstants {
         int k = audio.getKickCount();
         boolean kicked = k != lastKick;
         lastKick = k;
-        if (live.isEmpty()) {
+        if (undone.none(live)) {
             return;
         }
         IdentityHashMap<AlcShape, Boolean> on = AlcStrokeRecorder.onCanvas();
@@ -301,6 +298,7 @@ public class ParticleBurst extends AlcModule implements AlcConstants {
         while (it.hasNext()) {
             Stroke s = it.next();
             if (!on.containsKey(s.main)) {
+                undone.keep(s);
                 it.remove();
                 continue;
             }
@@ -358,11 +356,19 @@ public class ParticleBurst extends AlcModule implements AlcConstants {
         // Kinseam: rebuild outlines only when the last frame has been drawn - the motion
         // itself never skips, but nobody pays for outlines that are replaced unseen
         if (!canvas.isFramePending()) {
+            final List<Stroke> todo = new ArrayList<Stroke>();
             for (Stroke s : live) {
                 if (s.dirty) {
-                    rebuild(s);
+                    todo.add(s);
                 }
             }
+            // Kinseam: every stroke stays alive, however many there are, so they are worked out side by side on all cores
+            AlcParallel.forEach(todo.size(), new java.util.function.IntConsumer() {
+
+                public void accept(int i) {
+                    rebuild(todo.get(i));
+                }
+            });
         }
         if (changed) {
             canvas.requestRedraw();

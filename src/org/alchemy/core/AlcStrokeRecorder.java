@@ -124,10 +124,55 @@ public final class AlcStrokeRecorder implements AlcConstants {
         }
     }
 
-    private static java.util.IdentityHashMap<AlcShape, Boolean> cached;
-    private static long cachedAt;
-    private static int cs, cc, ca;
-    private static AlcShape cLast;
+    /** every shape of some lists, as a set that is made again only when a list holds something else */
+    static final class Listed {
+
+        private AlcShape[] was = new AlcShape[256];
+        private int n = -1;
+        private java.util.IdentityHashMap<AlcShape, Boolean> set;
+
+        @SafeVarargs
+        final synchronized java.util.IdentityHashMap<AlcShape, Boolean> of(java.util.List<AlcShape>... lists) {
+            int total = 0;
+            for (java.util.List<AlcShape> l : lists) {
+                total += l.size();
+            }
+            boolean same = set != null && total == n;
+            if (was.length < total) {
+                was = new AlcShape[total + total / 4];
+            }
+            int at = 0;
+            for (java.util.List<AlcShape> l : lists) {
+                for (int i = 0, c = l.size(); i < c; i++, at++) {
+                    AlcShape s = l.get(i);
+                    if (was[at] != s) {
+                        was[at] = s;
+                        same = false;
+                    }
+                }
+            }
+            if (same) {
+                return set;
+            }
+            for (int i = total; i < n; i++) {
+                was[i] = null;   // (a cleared canvas's shapes are not held on to)
+            }
+            n = total;
+            java.util.IdentityHashMap<AlcShape, Boolean> m = new java.util.IdentityHashMap<AlcShape, Boolean>(Math.max(32, total * 2));
+            for (int i = 0; i < total; i++) {
+                m.put(was[i], Boolean.TRUE);
+            }
+            set = m;
+            return m;
+        }
+    }
+    private static final Listed ALL = new Listed(), CANVAS = new Listed();
+
+    /** The shapes on the canvas itself, without the stroke being drawn (read-only; a different set once they change) */
+    static java.util.IdentityHashMap<AlcShape, Boolean> settled(AlcCanvas c) {
+        return CANVAS.of(c.shapes);
+    }
+
 
     /** As many shapes went as came, which onCanvas() can't tell: it looks again */
     static void swapped() {
@@ -136,7 +181,7 @@ public final class AlcStrokeRecorder implements AlcConstants {
 
     /**
      * Identity set of every shape on the canvas, to notice undo / clear.
-     * Shared by all brushes for a few milliseconds (they all ask every frame);
+     * Shared by all brushes until the canvas changes (they all ask every frame);
      * treat it as read-only.
      */
     public static java.util.IdentityHashMap<AlcShape, Boolean> onCanvas() {
@@ -158,28 +203,6 @@ public final class AlcStrokeRecorder implements AlcConstants {
         if (c == null) {
             c = Alchemy.canvas;
         }
-        int s = c.shapes.size(), cr = c.createShapes.size(), af = c.affectShapes.size();
-        AlcShape last = s > 0 ? c.shapes.get(s - 1) : null;
-        long now = System.nanoTime();
-        if (cached != null && now - cachedAt < 8000000L && s == cs && cr == cc && af == ca && last == cLast) {
-            return cached;
-        }
-        java.util.IdentityHashMap<AlcShape, Boolean> m = new java.util.IdentityHashMap<AlcShape, Boolean>(Math.max(32, (s + cr + af) * 2));
-        for (AlcShape sh : c.shapes) {
-            m.put(sh, Boolean.TRUE);
-        }
-        for (AlcShape sh : c.createShapes) {
-            m.put(sh, Boolean.TRUE);
-        }
-        for (AlcShape sh : c.affectShapes) {
-            m.put(sh, Boolean.TRUE);
-        }
-        cached = m;
-        cachedAt = now;
-        cs = s;
-        cc = cr;
-        ca = af;
-        cLast = last;
-        return m;
+        return ALL.of(c.shapes, c.createShapes, c.affectShapes);
     }
 }

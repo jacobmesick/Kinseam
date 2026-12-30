@@ -42,7 +42,6 @@ public class StormClouds extends AlcModule implements AlcConstants {
     private int puffy = 60;      // cauliflower detail on the tops
     private int rough = 35;      // noise on the billow edges
     private boolean flatBase = true;
-    private static final int MAX_LIVE = 20;
     // layers, back to front: belly shadow, haze, then three depth bands (far, middle, near) each with
     // a contact-shadow rim, a top-lit body and a highlight; then the lightning glow and the bolt
     private static final int SHADOW = 0, HAZE = 1, BANDS = 3, GLOWOUT = 2 + BANDS * 3, GLOW = GLOWOUT + 1, BOLT = GLOW + 1, LAYERS = BOLT + 1;
@@ -62,6 +61,8 @@ public class StormClouds extends AlcModule implements AlcConstants {
 
     private static final class Billow {
 
+        /** what its edges' noise is made of, kept while it holds (Edge) */
+        final Edge[] edges = new Edge[EDGES];
         float x, y, r, phase, base, seed, depth;
         int puff;
         boolean sub;
@@ -83,6 +84,14 @@ public class StormClouds extends AlcModule implements AlcConstants {
         boolean dirty = true;
     }
     private final List<Cloud> live = new ArrayList<Cloud>();
+    /** undone or cleared strokes: an Undo or a Redo brings every one back moving */
+    private final AlcUndone<Cloud> undone = new AlcUndone<Cloud>() {
+
+        @Override
+        protected AlcShape anchor(Cloud c) {
+            return c.shapes[BODY];
+        }
+    };
     private Cloud drawing;
     private float lastX, lastY, carry;
     private final Random rnd = new Random();
@@ -110,6 +119,7 @@ public class StormClouds extends AlcModule implements AlcConstants {
                     rebuild(c);
                 }
                 live.clear();
+                undone.clear();
                 canvas.requestRedraw();
             }
         });
@@ -130,7 +140,7 @@ public class StormClouds extends AlcModule implements AlcConstants {
 
     @Override
     protected void cleared() {
-        live.clear();
+        undone.cleared(live);
     }
 
     private void createSubToolBarSection() {
@@ -259,12 +269,6 @@ public class StormClouds extends AlcModule implements AlcConstants {
         live.add(drawing);
         drawing = null;
         canvas.commitShapes();
-        while (live.size() > MAX_LIVE) {
-            Cloud old = live.remove(0);
-            old.flashT = 99;
-            old.boltT = 99;
-            rebuild(old);
-        }
         canvas.redraw();
     }
 
@@ -344,7 +348,7 @@ public class StormClouds extends AlcModule implements AlcConstants {
         boolean kick = k != lastKick, snare = sn != lastSnare;
         lastKick = k;
         lastSnare = sn;
-        if (live.isEmpty()) {
+        if (undone.none(live)) {
             return;
         }
         float level = audio.getLevel();
@@ -362,6 +366,7 @@ public class StormClouds extends AlcModule implements AlcConstants {
             Cloud c = it.next();
             boolean myTurn = ((frameNo + idx++) & 1) == 0;
             if (!on.containsKey(c.shapes[BODY])) {
+                undone.keep(c);
                 it.remove();
                 continue;
             }
@@ -390,16 +395,10 @@ public class StormClouds extends AlcModule implements AlcConstants {
                 changed = true;
             }
         }
-        // Kinseam: every cloud's billows are worked out at once, one cloud per core,
+        // Kinseam: the billows of every cloud are worked out at once, shared between the cores,
         // then handed to the canvas here on the Swing thread
         if (!todo.isEmpty()) {
-            final Built[] built = new Built[todo.size()];
-            AlcParallel.forEach(todo.size(), new java.util.function.IntConsumer() {
-
-                public void accept(int i) {
-                    built[i] = compute(todo.get(i));
-                }
-            });
+            Built[] built = compute(todo);
             for (int i = 0; i < built.length; i++) {
                 apply(todo.get(i), built[i]);
             }
@@ -467,22 +466,142 @@ public class StormClouds extends AlcModule implements AlcConstants {
     }
 
     private void rebuild(Cloud c) {
-        apply(c, compute(c));
+        apply(c, compute(java.util.Collections.singletonList(c))[0]);
     }
 
-    /** Work out a cloud's outlines (safe on any thread: touches only this cloud's data) */
-    private Built compute(Cloud c) {
-        Memo memo = MEMO_TL.get();
+    /** billows worked out in one go by one core */
+    private static final int RUN = 48;
+
+    /** One layer's outlines from one run of billows: x, y pairs, and how many corners each blob has */
+    private static final class Blobs {
+
+        float[] xy = new float[256];
+        int[] sides = new int[64];
+        int n, count;
+
+        void room(int corners) {
+            if (n + corners * 2 > xy.length) {
+                xy = java.util.Arrays.copyOf(xy, Math.max(xy.length * 2, n + corners * 2));
+            }
+            if (count == sides.length) {
+                sides = java.util.Arrays.copyOf(sides, count * 2);
+            }
+        }
+    }
+
+    /** the runs' rooms, used again each time (a big sky made and dropped 30 MB of them a frame) */
+    private final List<Blobs[]> rooms = new ArrayList<Blobs[]>();
+
+    /** A run of one cloud's billows */
+    private static final class Run {
+
+        final int cloud, from, to;
+        Blobs[] p;
+        float top = Float.MAX_VALUE, bottom = -Float.MAX_VALUE;
+
+        Run(int cloud, int from, int to) {
+            this.cloud = cloud;
+            this.from = from;
+            this.to = to;
+        }
+    }
+
+    /**
+     * Work out clouds' outlines. Kinseam: a cloud used to be one core's work, so a single big cloud
+     * held up the frame. Its billows are now shared out in runs, and the runs put back in their
+     * order, so the outlines are exactly the same.
+     */
+    private Built[] compute(final List<Cloud> clouds) {
+        final List<Run> runs = new ArrayList<Run>();
+        final int[] first = new int[clouds.size() + 1];
+        for (int i = 0; i < clouds.size(); i++) {
+            first[i] = runs.size();
+            int n = clouds.get(i).billows.size();
+            for (int from = 0; from < n; from += RUN) {
+                runs.add(new Run(i, from, Math.min(n, from + RUN)));
+            }
+        }
+        first[clouds.size()] = runs.size();
+        while (rooms.size() < runs.size()) {
+            rooms.add(new Blobs[BOLT]);
+        }
+        for (int i = 0; i < runs.size(); i++) {
+            runs.get(i).p = rooms.get(i);
+        }
+        AlcParallel.forEach(runs.size(), new java.util.function.IntConsumer() {
+
+            public void accept(int i) {
+                billows(clouds.get(runs.get(i).cloud), runs.get(i));
+            }
+        });
+        final Built[] out = new Built[clouds.size()];
+        for (int i = 0; i < out.length; i++) {
+            Built b = new Built();
+            b.p = new GeneralPath[LAYERS];
+            b.top = Float.MAX_VALUE;
+            b.bottom = -Float.MAX_VALUE;
+            for (int k = first[i]; k < first[i + 1]; k++) {
+                b.top = Math.min(b.top, runs.get(k).top);
+                b.bottom = Math.max(b.bottom, runs.get(k).bottom);
+            }
+            if (b.top > b.bottom) {
+                b.top = b.bottom - 1;
+            }
+            b.env = envelope(clouds.get(i).flashT) * clouds.get(i).flashStrength;
+            out[i] = b;
+        }
+        AlcParallel.forEach(out.length * BOLT, new java.util.function.IntConsumer() {
+
+            public void accept(int i) {
+                int c = i / BOLT, k = i % BOLT;
+                out[c].p[k] = join(runs, first[c], first[c + 1], k);
+            }
+        });
+        return out;
+    }
+
+    /** One layer of a cloud from its runs, in their order */
+    private static GeneralPath join(List<Run> runs, int from, int to, int layer) {
+        int segments = 0;
+        for (int i = from; i < to; i++) {
+            Blobs b = runs.get(i).p[layer];
+            segments += b == null ? 0 : b.n / 2 + b.count;
+        }
+        GeneralPath p = new GeneralPath(GeneralPath.WIND_NON_ZERO, Math.max(1, segments));
+        for (int i = from; i < to; i++) {
+            Blobs b = runs.get(i).p[layer];
+            if (b == null) {
+                continue;
+            }
+            int at = 0;
+            for (int s = 0; s < b.count; s++) {
+                p.moveTo(b.xy[at], b.xy[at + 1]);
+                at += 2;
+                for (int k = 1; k < b.sides[s]; k++, at += 2) {
+                    p.lineTo(b.xy[at], b.xy[at + 1]);
+                }
+                p.closePath();
+            }
+        }
+        return p;
+    }
+
+    /** Work out one run of a cloud's billows (safe on any thread: only reads the cloud) */
+    private void billows(Cloud c, Run run) {
         float boilAmt = boil / 100f;
-        GeneralPath[] p = new GeneralPath[LAYERS];
+        Blobs[] p = run.p;
         for (int k = 0; k < BOLT; k++) {
-            p[k] = new GeneralPath(GeneralPath.WIND_NON_ZERO, c.billows.size() * 6);
+            if (p[k] == null) {
+                p[k] = new Blobs();
+            }
+            p[k].n = p[k].count = 0;
         }
         float env = envelope(c.flashT) * c.flashStrength;
         float[] fp = c.flashPuff >= 0 && c.flashPuff < c.puffs.size() ? c.puffs.get(c.flashPuff) : null;
         float top = Float.MAX_VALUE, bottom = -Float.MAX_VALUE;
         float rg = rough / 100f * 0.22f, t = c.time;
-        for (Billow b : c.billows) {
+        for (int n = run.from; n < run.to; n++) {
+            Billow b = c.billows.get(n);
             // billows breathe in and out and drift a little, each on its own slow noise
             float breathe = 1 + boilAmt * 0.16f * noise(t * 0.35f, b.seed, 1.7f);
             float bx = b.x + boilAmt * 5 * noise(t * 0.3f, b.seed + 40, 3.1f);
@@ -494,36 +613,29 @@ public class StormClouds extends AlcModule implements AlcConstants {
             bottom = Math.max(bottom, Math.min(b.base, by + r));
             int band = Math.min(BANDS - 1, (int) (b.depth * BANDS));
             if (!b.sub) {
-                blob(memo, p[SHADOW], bx + r * 0.06f, by + r * 0.3f, r * 0.9f, rg, sd, b.base + r * 0.12f, z);
-                blob(memo, p[HAZE], bx, by, r * 1.2f, rg * 1.3f, sd + 7, b.base + r * 0.08f, z);
+                blob(edge(b, 0), p[SHADOW], bx + r * 0.06f, by + r * 0.3f, r * 0.9f, rg, sd, b.base + r * 0.12f, z);
+                blob(edge(b, 1), p[HAZE], bx, by, r * 1.2f, rg * 1.3f, sd + 7, b.base + r * 0.08f, z);
             }
             // contact shadow: a darker rim just below and right, falling on whatever is behind
-            blob(memo, p[rim(band)], bx + r * 0.06f, by + r * 0.03f, r * 1.06f, rg, sd + 3, b.base, z);
-            blob(memo, p[body(band)], bx, by, r, rg, sd + 3, b.base, z);
+            blob(edge(b, 2), p[rim(band)], bx + r * 0.06f, by + r * 0.03f, r * 1.06f, rg, sd + 3, b.base, z);
+            blob(edge(b, 2), p[body(band)], bx, by, r, rg, sd + 3, b.base, z);
             // sunlit side: a smaller blob towards the top left
-            blob(memo, p[light(band)], bx - r * 0.16f, by - r * 0.2f, r * (b.sub ? 0.7f : 0.62f), rg, sd + 19, b.base - r * 0.25f, z);
+            blob(edge(b, 3), p[light(band)], bx - r * 0.16f, by - r * 0.2f, r * (b.sub ? 0.7f : 0.62f), rg, sd + 19, b.base - r * 0.25f, z);
             if (env > 0.01f && fp != null) {
                 // light spreads through the billows near where it struck
                 float d = (float) Math.hypot(bx - fp[0], by - fp[1]);
                 float reach = fp[2] * (1.6f + 1.2f * c.flashStrength);
                 if (d < reach) {
                     float k = 1 - d / reach;
-                    blob(memo, p[GLOWOUT], bx, by, r * (0.8f + 0.4f * k), rg, b.seed + 3, b.base, z);
+                    blob(edge(b, 2), p[GLOWOUT], bx, by, r * (0.8f + 0.4f * k), rg, b.seed + 3, b.base, z);
                     if (k > 0.35f) {
-                        blob(memo, p[GLOW], bx, by - r * 0.1f, r * (0.3f + 0.5f * k), rg, b.seed + 5, b.base, z);
+                        blob(edge(b, 4), p[GLOW], bx, by - r * 0.1f, r * (0.3f + 0.5f * k), rg, b.seed + 5, b.base, z);
                     }
                 }
             }
         }
-        if (top > bottom) {
-            top = bottom - 1;
-        }
-        Built out = new Built();
-        out.p = p;
-        out.top = top;
-        out.bottom = bottom;
-        out.env = env;
-        return out;
+        run.top = top;
+        run.bottom = bottom;
     }
 
     /** Hand a cloud's outlines and colours to its shapes (Swing thread) */
@@ -564,28 +676,76 @@ public class StormClouds extends AlcModule implements AlcConstants {
         return new Color(c.getRed(), c.getGreen(), c.getBlue(), Math.max(0, Math.min(255, Math.round(alpha))));
     }
 
+    /** a billow's edges: shadow, haze, body (its rim and glow too), sunlit side, inner glow */
+    private static final int EDGES = 5;
+
+    /**
+     * Kinseam: one edge's noise. It slides so slowly through time that each point stays between the same two layers
+     * of the noise for seconds, and between them the noise is a short sum. The sum's parts are kept and only the
+     * sum is worked out each frame: the same edges, for a fraction of the work.
+     */
+    private static final class Edge {
+
+        int sides, cell1, cell2;
+        final float[] k = new float[22 * 8], out = new float[22];
+        float z = Float.NaN;
+
+        float[] at(int sides, float seed, float z) {
+            if (sides == this.sides && z == this.z) {
+                return out;
+            }
+            float z1 = 0.5f + z, z2 = 2.5f + z * 1.6f;
+            int f1 = ffloor(z1), f2 = ffloor(z2);
+            float[] cs = COS[sides], sn = SIN[sides];
+            if (sides != this.sides || f1 != cell1) {
+                for (int i = 0; i < sides; i++) {
+                    parts(cs[i] * 1.7f + seed, sn[i] * 1.7f + seed * 0.37f, f1, k, i * 8);
+                }
+                cell1 = f1;
+            }
+            if (sides != this.sides || f2 != cell2) {
+                for (int i = 0; i < sides; i++) {
+                    parts(cs[i] * 4f + seed, sn[i] * 4f, f2, k, i * 8 + 4);
+                }
+                cell2 = f2;
+            }
+            this.sides = sides;
+            this.z = z;
+            float d1 = z1 - f1, d2 = z2 - f2, w1 = fade(d1), w2 = fade(d2);
+            for (int i = 0, o = 0; i < sides; i++, o += 8) {
+                float a = k[o] + k[o + 1] * d1, b = k[o + 2] + k[o + 3] * (d1 - 1);
+                float c = k[o + 4] + k[o + 5] * d2, d = k[o + 6] + k[o + 7] * (d2 - 1);
+                out[i] = a + w1 * (b - a) + 0.5f * (c + w2 * (d - c));
+            }
+            return out;
+        }
+    }
+
+    private static Edge edge(Billow b, int which) {
+        Edge e = b.edges[which];
+        return e != null ? e : (b.edges[which] = new Edge());
+    }
+
     /**
      * A lumpy billow: a circle whose edge is pushed in and out by noise, flattened
      * underneath at the cloud's base. All wound the same way so overlaps merge.
      */
-    private static void blob(Memo memo, GeneralPath p, float x, float y, float r, float rough, float seed, float base, float z) {
+    private static void blob(Edge edge, Blobs p, float x, float y, float r, float rough, float seed, float base, float z) {
         if (y - r > base) {
             return;
         }
         int sides = r < 8 ? 10 : r < 30 ? 16 : 22;
         float[] cs = COS[sides], sn = SIN[sides];
-        float[] nz = edgeNoise(memo, sides, seed, z);
+        float[] nz = edge.at(sides, seed, z);
+        p.room(sides);
         for (int k = 0; k < sides; k++) {
             float ca = cs[k], sa = sn[k];
             float rr = r * (1 + rough * nz[k]);
             float px = x + rr * ca, py = Math.min(base, y + rr * sa);
-            if (k == 0) {
-                p.moveTo(px, py);
-            } else {
-                p.lineTo(px, py);
-            }
+            p.xy[p.n++] = px;
+            p.xy[p.n++] = py;
         }
-        p.closePath();
+        p.sides[p.count++] = sides;
     }
 
     // Kinseam: the angles are always the same few, so their cos/sin are worked out once
@@ -601,49 +761,6 @@ public class StormClouds extends AlcModule implements AlcConstants {
                 SIN[sides][k] = (float) Math.sin(a);
             }
         }
-    }
-
-    // Kinseam: the rim, body and glow of a billow use the same edge noise; remember the
-    // last few so it is worked out once per billow instead of three times (one memo per thread)
-    private static final int MEMO = 4;
-
-    private static final class Memo {
-
-        final int[] sides = new int[MEMO];
-        final float[] seed = new float[MEMO], z = new float[MEMO];
-        final float[][] n = new float[MEMO][22];
-        int next;
-
-        Memo() {
-            java.util.Arrays.fill(sides, -1);
-        }
-    }
-    private static final ThreadLocal<Memo> MEMO_TL = new ThreadLocal<Memo>() {
-
-        @Override
-        protected Memo initialValue() {
-            return new Memo();
-        }
-    };
-
-    private static float[] edgeNoise(Memo m, int sides, float seed, float z) {
-        for (int i = 0; i < MEMO; i++) {
-            if (m.sides[i] == sides && m.seed[i] == seed && m.z[i] == z) {
-                return m.n[i];
-            }
-        }
-        int i = m.next;
-        m.next = (m.next + 1) % MEMO;
-        float[] out = m.n[i];
-        float[] cs = COS[sides], sn = SIN[sides];
-        for (int k = 0; k < sides; k++) {
-            float ca = cs[k], sa = sn[k];
-            out[k] = noise(ca * 1.7f + seed, sa * 1.7f + seed * 0.37f, 0.5f + z) + 0.5f * noise(ca * 4f + seed, sa * 4f, 2.5f + z * 1.6f);
-        }
-        m.sides[i] = sides;
-        m.seed[i] = seed;
-        m.z[i] = z;
-        return out;
     }
 
     /** A many-sided polygon circle; all wound the same way so overlaps merge */
@@ -693,6 +810,21 @@ public class StormClouds extends AlcModule implements AlcConstants {
     private static int ffloor(float v) {
         int i = (int) v;
         return v < i ? i - 1 : i;
+    }
+
+    /** The noise at x, y between layers fz and fz + 1, as parts: k0 + k1 dz on the lower, k2 + k3 (dz - 1) on the upper */
+    private static void parts(float x, float y, int fz, float[] k, int o) {
+        int fx = ffloor(x), fy = ffloor(y);
+        int X = fx & 255, Y = fy & 255, Z = fz & 255;
+        x -= fx;
+        y -= fy;
+        float u = fade(x), v = fade(y);
+        int A = P[X] + Y, AA = P[A] + Z, AB = P[A + 1] + Z, B = P[X + 1] + Y, BA = P[B] + Z, BB = P[B + 1] + Z;
+        for (int up = 0; up < 2; up++) {
+            int a = P[AA + up], b = P[BA + up], c = P[AB + up], d = P[BB + up];
+            k[o + up * 2] = lerp(v, lerp(u, grad(a, x, y, 0), grad(b, x - 1, y, 0)), lerp(u, grad(c, x, y - 1, 0), grad(d, x - 1, y - 1, 0)));
+            k[o + up * 2 + 1] = lerp(v, lerp(u, grad(a, 0, 0, 1), grad(b, 0, 0, 1)), lerp(u, grad(c, 0, 0, 1), grad(d, 0, 0, 1)));
+        }
     }
 
     static float noise(float x, float y, float z) {

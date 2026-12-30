@@ -90,6 +90,14 @@ public class PulseDots extends AlcModule implements AlcConstants {
         AlcShape[] dots;
     }
     private final List<Stroke> strokes = new ArrayList<Stroke>();   // newest first
+    /** undone or cleared strokes: an Undo or a Redo brings every one back moving */
+    private final AlcUndone<Stroke> undone = new AlcUndone<Stroke>() {
+
+        @Override
+        protected AlcShape anchor(Stroke s) {
+            return s.dots.length == 0 ? null : s.dots[0];
+        }
+    };
     private final List<Point2D.Float> drawing = new ArrayList<Point2D.Float>();
     private final List<Float> drawingP = new ArrayList<Float>();
 
@@ -128,6 +136,7 @@ public class PulseDots extends AlcModule implements AlcConstants {
 
             public void freeze() {
                 strokes.clear();
+                undone.clear();
             }
         });
         animator = new AlcClockTimer(33, new ActionListener() {
@@ -148,7 +157,7 @@ public class PulseDots extends AlcModule implements AlcConstants {
 
     @Override
     protected void cleared() {
-        strokes.clear();
+        undone.cleared(strokes);
     }
 
     private ImageIcon swatch(Color c) {
@@ -461,7 +470,7 @@ public class PulseDots extends AlcModule implements AlcConstants {
         float dt = Math.min(0.1f, (now - lastFrame) / 1000f);
         lastFrame = now;
 
-        if (strokes.isEmpty()) {
+        if (undone.none(strokes)) {
             return;
         }
         // Distance travelled this frame
@@ -494,6 +503,9 @@ public class PulseDots extends AlcModule implements AlcConstants {
                 }
             }
             if (!complete || (trail && s.age >= trailLength)) {
+                if (!complete) {
+                    undone.keep(s);
+                }
                 for (AlcShape d : s.dots) {
                     remove.add(d);
                 }

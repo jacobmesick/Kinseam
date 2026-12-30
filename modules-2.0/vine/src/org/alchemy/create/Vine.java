@@ -52,7 +52,6 @@ public class Vine extends AlcModule implements AlcConstants {
     private static final int MAX_BITS = 240;        // falling bits per stroke
     private static final double STEP = 3;           // px between stem points
     private static final long UNFURL_MS = 700;
-    private static final int PARKED = 32;
     private static final Color STEM = new Color(58, 104, 48), HEART = new Color(250, 206, 90);
     private static final Color[] GREENS = {new Color(72, 150, 64), new Color(96, 168, 76), new Color(58, 134, 88), new Color(110, 160, 60)};
 
@@ -156,7 +155,14 @@ public class Vine extends AlcModule implements AlcConstants {
 
     private Stroke drawing;
     private final List<Stroke> live = new ArrayList<Stroke>();
-    private final List<Stroke> parked = new ArrayList<Stroke>();
+    /** undone or cleared strokes: an Undo or a Redo brings every one back moving */
+    private final AlcUndone<Stroke> undone = new AlcUndone<Stroke>() {
+
+        @Override
+        protected AlcShape anchor(Stroke s) {
+            return s.shapes[0];
+        }
+    };
     private double bloom = 0.4, vigor = 1, swayT;
     private float kickEnv;
     private int lastKick, lastDrop;
@@ -180,7 +186,7 @@ public class Vine extends AlcModule implements AlcConstants {
 
             public void freeze() {
                 live.clear();
-                parked.clear();
+                undone.clear();
             }
         });
         AlcPalettes.addListener(new Runnable() {
@@ -213,11 +219,8 @@ public class Vine extends AlcModule implements AlcConstants {
     private void park(List<Stroke> ss) {
         for (Stroke s : ss) {
             if (s.shapes[0] != null && s != drawing) {
-                parked.add(s);
+                undone.keep(s);
             }
-        }
-        while (parked.size() > PARKED) {
-            parked.remove(0);
         }
     }
 
@@ -371,17 +374,10 @@ public class Vine extends AlcModule implements AlcConstants {
         double dt = Math.min(0.1, (now - lastFrame) / 1000.0);
         lastFrame = now;
         boolean dropped = listen(now, dt);
-        if (live.isEmpty() && parked.isEmpty()) {
+        if (undone.none(live)) {
             return;
         }
         IdentityHashMap<AlcShape, Boolean> on = AlcStrokeRecorder.onCanvas();
-        for (Iterator<Stroke> pi = parked.iterator(); pi.hasNext();) {
-            Stroke s = pi.next();
-            if (on.containsKey(s.shapes[0])) {
-                pi.remove();
-                live.add(s);
-            }
-        }
         boolean any = false;
         for (Iterator<Stroke> it = live.iterator(); it.hasNext();) {
             Stroke s = it.next();

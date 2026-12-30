@@ -86,6 +86,14 @@ public class SpinShapes extends AlcModule implements AlcConstants {
         }
     }
     private final List<Spinner> spinners = new ArrayList<Spinner>();
+    /** undone or cleared strokes: an Undo or a Redo brings every one back moving */
+    private final AlcUndone<Spinner> undone = new AlcUndone<Spinner>() {
+
+        @Override
+        protected AlcShape anchor(Spinner s) {
+            return s.fills.isEmpty() ? null : s.fills.get(0);
+        }
+    };
     private Timer timer;
     private long lastTick;
     private Point oldP;
@@ -102,6 +110,7 @@ public class SpinShapes extends AlcModule implements AlcConstants {
             public void freeze() {
                 // Freeze: the strokes stay where they are and stop spinning
                 spinners.clear();
+                undone.clear();
             }
         });
         createSubToolBarSection();
@@ -200,7 +209,7 @@ public class SpinShapes extends AlcModule implements AlcConstants {
 
     @Override
     protected void cleared() {
-        spinners.clear();
+        undone.cleared(spinners);
         if (pivotMark != null) {
             // Clear also wipes the guides: put the pivot cross back
             pivotMark = null;
@@ -503,7 +512,10 @@ public class SpinShapes extends AlcModule implements AlcConstants {
         long now = AlcTime.ms();
         double dt = Math.min(0.1, (now - lastTick) / 1000.0);
         lastTick = now;
-        if (spinners.isEmpty()) {
+        if (undone.none(spinners)) {
+            if (!undone.isEmpty()) {
+                return;   // an Undo can still bring some back: keep looking
+            }
             timer.stop();
             return;
         }
@@ -514,7 +526,7 @@ public class SpinShapes extends AlcModule implements AlcConstants {
         }
         for (int i = spinners.size() - 1; i >= 0; i--) {
             if (!on.containsKey(spinners.get(i).fills.get(0))) {
-                spinners.remove(i);
+                undone.keep(spinners.remove(i));
             }
         }
         // the music: React blends from a steady spin (0) to one driven by the music (100)

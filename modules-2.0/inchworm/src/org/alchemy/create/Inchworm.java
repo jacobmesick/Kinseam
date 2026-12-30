@@ -106,6 +106,14 @@ public class Inchworm extends AlcModule implements AlcConstants {
         float shown = 0;               // smoothed level spread
     }
     private final List<Stroke> strokes = new ArrayList<Stroke>();
+    /** undone or cleared strokes: an Undo or a Redo brings every one back moving */
+    private final AlcUndone<Stroke> undone = new AlcUndone<Stroke>() {
+
+        @Override
+        protected AlcShape anchor(Stroke s) {
+            return s.main;
+        }
+    };
     private final List<Point2D.Float> drawing = new ArrayList<Point2D.Float>();
     private AlcShape preview;
 
@@ -138,6 +146,7 @@ public class Inchworm extends AlcModule implements AlcConstants {
 
             public void freeze() {
                 strokes.clear();
+                undone.clear();
             }
         });
         animator = new AlcClockTimer(33, new ActionListener() {
@@ -157,7 +166,7 @@ public class Inchworm extends AlcModule implements AlcConstants {
 
     @Override
     protected void cleared() {
-        strokes.clear();
+        undone.cleared(strokes);
     }
 
     // ------------------------------------------------------------ Toolbar
@@ -566,7 +575,7 @@ public class Inchworm extends AlcModule implements AlcConstants {
     // ---------------------------------------------------------- Animation
 
     private void animate() {
-        if (strokes.isEmpty()) {
+        if (undone.none(strokes)) {
             lastKick = audio.getKickCount();
             return;
         }
@@ -595,6 +604,7 @@ public class Inchworm extends AlcModule implements AlcConstants {
             Stroke s = it.next();
             // undo / clear took it off the canvas
             if (!onCanvas.containsKey(s.main)) {
+                undone.keep(s);
                 for (AlcShape d : s.echoes) {
                     remove.add(d);
                 }

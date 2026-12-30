@@ -249,8 +249,8 @@ public final class AlcModulation {
             float target = signal(b.source, a, now);
             float tau = b.smooth * 0.005f;   // 0..0.5 s
             b.env += (target - b.env) * (tau <= 0 ? 1f : (float) (1 - Math.exp(-dt / tau)));
-            int range = s.getMax() - s.getMin();
-            int v = clamp(Math.round(b.home + b.depth / 100f * range * b.env), s.getMin(), s.getMax());
+            int range = s.span();
+            int v = clamp(Math.round(b.home + b.depth / 100f * range * b.env), Math.min(b.home, s.getMin()), Math.max(b.home, s.getMax()));
             for (AlcSubSlider each : ss) {
                 write(each, v);
             }

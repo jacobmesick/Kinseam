@@ -398,8 +398,8 @@ public final class AlcFrameLog {
                 cpuPct < 0 ? "n/a" : String.format("%.0f%% of all cores", cpuPct)));
         r.append(String.format("Canvas: %d shapes, %d strokes, live resolution %d%%%n", shapes,
                 AlcLayerLimit.get().getStrokeCount(), c == null ? 100 : Math.round(c.getRenderScale() * 100)));
-        r.append(String.format("New engine: %s; %d shapes from points, %d from outlines, %d outlines built in all%n",
-                AlcInk.wanted() ? "on" : "off", AlcGpuInk.inks, AlcGpuInk.outlines, AlcInk.OUTLINES.get()));
+        r.append(String.format("New engine: %s; %d shapes from points, %d from outlines (%d packed), %d outlines built in all%n",
+                AlcInk.wanted() ? "on" : "off", AlcGpuInk.inks, AlcGpuInk.outlines, AlcGpuInk.packed, AlcInk.OUTLINES.get()));
         r.append(String.format("Stroke room: %d drawn, %d covered, room for %d%n",
                 AlcStrokeRoom.get().getShown(), AlcStrokeRoom.get().getHidden(), AlcStrokeRoom.get().getRoom()));
         r.append(String.format("Brush Lab: %.0f strokes recomputed a second, %.0f left as they were (nothing they show changed)%n",

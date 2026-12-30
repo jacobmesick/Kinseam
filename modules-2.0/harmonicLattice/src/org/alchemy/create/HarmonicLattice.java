@@ -61,7 +61,6 @@ public class HarmonicLattice extends AlcModule implements AlcConstants {
     private static final double SPEED = 1500;      // a pluck travelling down the stroke, px/s
     private static final double TAU = 380;         // a pluck dying away, ms
     private static final double IDLE = 0.08;       // how much the strings hum with no music
-    private static final int PARKED = 32;          // undone strokes kept, so a redo brings them back moving
     private static final float QUIET = 0.06f;      // how fast things move in silence
 
     private static final class Node {
@@ -113,7 +112,14 @@ public class HarmonicLattice extends AlcModule implements AlcConstants {
 
     private Lattice drawing;
     private final List<Lattice> live = new ArrayList<Lattice>();
-    private final List<Lattice> parked = new ArrayList<Lattice>();
+    /** undone or cleared strokes: an Undo or a Redo brings every one back moving */
+    private final AlcUndone<Lattice> undone = new AlcUndone<Lattice>() {
+
+        @Override
+        protected AlcShape anchor(Lattice l) {
+            return l.nodeList.isEmpty() ? null : l.strings[0];
+        }
+    };
     private double humPos, flowPos;
     private double nEff = 1;          // the harmonic now, eased
     private double noteMix;           // how sure the note colour is, eased
@@ -145,7 +151,7 @@ public class HarmonicLattice extends AlcModule implements AlcConstants {
 
             public void freeze() {
                 live.clear();
-                parked.clear();
+                undone.clear();
             }
         });
         AlcPalettes.addListener(new Runnable() {
@@ -178,11 +184,8 @@ public class HarmonicLattice extends AlcModule implements AlcConstants {
     private void park(List<Lattice> ls) {
         for (Lattice l : ls) {
             if (!l.nodeList.isEmpty() && l != drawing) {
-                parked.add(l);
+                undone.keep(l);
             }
-        }
-        while (parked.size() > PARKED) {
-            parked.remove(0);
         }
     }
 
@@ -445,18 +448,10 @@ public class HarmonicLattice extends AlcModule implements AlcConstants {
         listen(now, (float) dt);
         humPos += dt * (0.3 + 3.0 * hum / 100.0) * quiet;
         flowPos += dt * 0.03 * quiet;
-        if (live.isEmpty() && parked.isEmpty()) {
+        if (undone.none(live)) {
             return;
         }
         IdentityHashMap<AlcShape, Boolean> on = AlcStrokeRecorder.onCanvas();
-        // redone (or an undone Clear): back on the canvas, so back to moving
-        for (Iterator<Lattice> pi = parked.iterator(); pi.hasNext();) {
-            Lattice l = pi.next();
-            if (on.containsKey(l.strings[0])) {
-                pi.remove();
-                live.add(l);
-            }
-        }
         boolean any = false;
         for (Iterator<Lattice> it = live.iterator(); it.hasNext();) {
             Lattice l = it.next();

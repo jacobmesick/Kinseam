@@ -162,7 +162,7 @@ final class AlcBrushEditView extends JPanel {
         }
         sliderNames.add(name);
         final String key = key(module, name);
-        final JSlider s = new JSlider(real.getMin(), real.getMax(), real.getValue());
+        final JSlider s = new JSlider(real.getMin(), real.getMax(), real.shown());
         s.setPreferredSize(new Dimension(260, s.getPreferredSize().height));
         s.addChangeListener(new ChangeListener() {
 

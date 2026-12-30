@@ -55,7 +55,6 @@ public class FrequencyBloom extends AlcModule implements AlcConstants {
     private static final int MAX_BLOOMS = 80;      // per stroke
     private static final long GROW_MS = 450;       // a new flower opening up
     private static final long RIPPLE_MS = 30;      // a hit reaching the next flower down the stroke
-    private static final int PARKED = 32;          // undone strokes kept, so a redo brings them back moving
     private static final float QUIET = 0.06f;      // how fast things move in silence
     private static final Color GOLD = new Color(236, 194, 86);
     private static final int FILL_ALPHA = 255;
@@ -95,7 +94,14 @@ public class FrequencyBloom extends AlcModule implements AlcConstants {
 
     private Stroke drawing;
     private final List<Stroke> live = new ArrayList<Stroke>();
-    private final List<Stroke> parked = new ArrayList<Stroke>();
+    /** undone or cleared strokes: an Undo or a Redo brings every one back moving */
+    private final AlcUndone<Stroke> undone = new AlcUndone<Stroke>() {
+
+        @Override
+        protected AlcShape anchor(Stroke s) {
+            return s.blooms.isEmpty() ? null : s.fill[0];
+        }
+    };
     private double spinPos, swayT;
     private int rimRings = 3;
     private long lastFrame;
@@ -124,7 +130,7 @@ public class FrequencyBloom extends AlcModule implements AlcConstants {
 
             public void freeze() {
                 live.clear();
-                parked.clear();
+                undone.clear();
             }
         });
         AlcPalettes.addListener(new Runnable() {
@@ -157,11 +163,8 @@ public class FrequencyBloom extends AlcModule implements AlcConstants {
     private void park(List<Stroke> ss) {
         for (Stroke s : ss) {
             if (!s.blooms.isEmpty() && s != drawing) {
-                parked.add(s);
+                undone.keep(s);
             }
-        }
-        while (parked.size() > PARKED) {
-            parked.remove(0);
         }
     }
 
@@ -338,18 +341,10 @@ public class FrequencyBloom extends AlcModule implements AlcConstants {
         listen(now, (float) dt);
         swayT += dt * quiet;
         spinPos += dt * (spin / 100.0) * (0.8 + 2.5 * kickEnv) * quiet;
-        if (live.isEmpty() && parked.isEmpty()) {
+        if (undone.none(live)) {
             return;
         }
         IdentityHashMap<AlcShape, Boolean> on = AlcStrokeRecorder.onCanvas();
-        // redone (or an undone Clear): back on the canvas, so back to moving
-        for (Iterator<Stroke> pi = parked.iterator(); pi.hasNext();) {
-            Stroke s = pi.next();
-            if (on.containsKey(s.fill[0])) {
-                pi.remove();
-                live.add(s);
-            }
-        }
         int petalsLive = 0;
         for (Stroke s : live) {
             petalsLive += s.blooms.size() * s.perRing * s.ringCount;
