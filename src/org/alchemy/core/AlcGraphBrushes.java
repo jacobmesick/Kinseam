@@ -300,6 +300,35 @@ final class AlcGraphBrushes {
                 + "wire p5.o -> la.react\nwire p6.o -> la.pluck\nwire p7.o -> la.hum\nwire p8.o -> la.points\nwire la.o -> l1.a\n"
                 + "wire ra.o -> l1.c\nwire la.dots -> l2.a\nwire ra.o -> wh.c1\nwire wh.o -> l2.c\nwire la.sparks -> l3.a\n"
                 + "wire l1.o -> out.1\nwire l2.o -> out.2\nwire l3.o -> out.3\n");
+        add("Line nodes", "node p1 pin 235 -160\nset p1.pin = 1\nset p1.affects = all\nset p1.name = Weight\nnode p2 pin 0 180\nset p2.pin = 2\n"
+                + "set p2.affects = all\nset p2.name = Swell\nset p2.v = 0\nnode p3 pin 0 350\nset p3.pin = 3\nset p3.affects = all\n"
+                + "set p3.name = Ripple\nset p3.v = 0\nnode pen pen 0 0\nnode da dance 235 0\nset da.swell = 100\nset da.ripple = 100\n"
+                + "node li drawnline 470 0\nset li.as = a line\nnode my mine 470 -200\nnode la layer 705 0\nnode out brush 940 0\n"
+                + "wire pen.o -> da.a\nwire p2.o -> da.swell\nwire p3.o -> da.ripple\nwire da.o -> li.a\nwire p1.o -> li.weight\n"
+                + "wire li.o -> la.a\nwire my.o -> la.c\nwire la.o -> out.1\n");
+        add("Gradient Trail nodes", "node p1 pin 0 -730\nset p1.pin = 1\nset p1.affects = all\nset p1.name = Trail\nnode p2 pin 0 -560\nset p2.pin = 2\n"
+                + "set p2.affects = all\nset p2.name = Fade\nnode p3 pin 0 -390\nset p3.pin = 3\nset p3.affects = all\n"
+                + "set p3.name = Steps a minute\nset p3.v = 0\nnode p4 pin 0 -220\nset p4.pin = 4\nset p4.affects = all\n"
+                + "set p4.name = On each beat\nset p4.v = 0\nnode p5 pin 0 -50\nset p5.pin = 5\nset p5.affects = new\nset p5.name = Speed\n"
+                + "node p6 pin 0 120\nset p6.pin = 6\nset p6.affects = new\nset p6.name = Swell\nset p6.v = 0\nnode p7 pin 0 290\n"
+                + "set p7.pin = 7\nset p7.affects = all\nset p7.name = Ripple\nset p7.v = 0\nnode p8 pin 0 460\nset p8.pin = 8\n"
+                + "set p8.affects = all\nset p8.name = Pulse\nset p8.v = 0\nnode p9 pin 0 630\nset p9.pin = 9\nset p9.affects = all\n"
+                + "set p9.name = Shift\nset p9.v = 0\nnode sb strokesback 470 -900\nset sb.bpm = 120\nset sb.beats = 1\n"
+                + "node sl strokesback 470 -560\nset sl.gives = what is left\nset sl.bpm = 120\nset sl.beats = 1\nnode m1 mine 470 -200\n"
+                + "node m2 mine 470 -60\nset m2.which = Secondary\nnode mx mix 705 -300\nset mx.m = 100\nnode ki src-kick 235 720\n"
+                + "node fa fall 470 720\nset fa.ms = 170\nnode cu curve 705 -700\nset cu.lo = 1\nset cu.hi = -1\nnode mu math 940 720\n"
+                + "node mp math 1175 720\nnode wh mix 1175 -300\nset wh.c2 = #ffffff\nset wh.m = 60\nnode wv src-wave-16-bars 940 -500\n"
+                + "node ms math 1175 -600\nnode ad adjust 1410 -300\nset ad.hue = 180\nnode pen pen 470 80\nnode ba src-bass 235 250\n"
+                + "set ba.when = drawn\nnode cb curve 470 250\nset cb.hi = 3\nnode mb math 705 250\nnode one number 705 420\n"
+                + "node ma math 940 300\nset ma.op = add\nnode m5 math 1175 300\nnode st stretch 1410 80\nnode da dance 1645 80\n"
+                + "set da.ripple = 100\nset da.swell = 0\nnode li drawnline 1880 80\nnode la layer 2115 0\nnode out brush 2350 0\n"
+                + "wire p1.o -> sb.length\nwire p1.o -> sl.length\nwire p2.o -> sl.fade\nwire p3.o -> sb.bpm\nwire p3.o -> sl.bpm\n"
+                + "wire p4.o -> sb.beats\nwire p4.o -> sl.beats\nwire m1.o -> mx.c1\nwire m2.o -> mx.c2\nwire sb.o -> mx.m\n"
+                + "wire ki.o -> fa.a\nwire fa.o -> mu.a\nwire sb.o -> cu.a\nwire cu.o -> mu.b\nwire mu.o -> mp.a\nwire p8.o -> mp.b\n"
+                + "wire mx.o -> wh.c1\nwire mp.o -> wh.m\nwire wv.o -> ms.a\nwire p9.o -> ms.b\nwire wh.o -> ad.a\nwire ms.o -> ad.hue\n"
+                + "wire ba.o -> cb.a\nwire cb.o -> mb.a\nwire p6.o -> mb.b\nwire one.o -> ma.a\nwire mb.o -> ma.b\nwire ma.o -> m5.a\n"
+                + "wire p5.o -> m5.b\nwire pen.o -> st.a\nwire m5.o -> st.amount\nwire st.o -> da.a\nwire p7.o -> da.ripple\n"
+                + "wire da.o -> li.a\nwire li.o -> la.a\nwire ad.o -> la.c\nwire sl.o -> la.opacity\nwire la.o -> out.1\n");
     }
 
     private AlcGraphBrushes() {

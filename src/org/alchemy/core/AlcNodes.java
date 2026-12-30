@@ -502,6 +502,11 @@ public final class AlcNodes {
         add(new Type("leandirection", "Lean direction", sig, "Pen", "Which way the pen leans, on tablets that report tilt. A mouse, or a pen standing straight up, gives the middle"))
                 .out("o", "Value", Kind.SIGNAL).set(n("toward", "Toward", 0, 360, 90, toward).whole(), n("within", "Within", 10, 180, 180, within).whole(),
                         list("counts", "Counts", counts, "one way", "one way", "both ways").fixed());
+        add(new Type("strokesback", "Strokes back", sig, "Time and chance", "How many strokes ago this one was drawn, so a colour or a size can run through your strokes from the newest to the oldest"))
+                .out("o", "Value", Kind.SIGNAL).set(list("gives", "Gives", "How far back: 0 for the newest stroke, 1 for the last of the trail. What is left: 1, falling to 0 over the last strokes of the trail", "how far back", "how far back", "what is left").fixed(),
+                        n("length", "Trail", 3, 60, 25, "How many strokes the trail is long").whole(), n("fade", "Fade", 0, 30, 5, "For what is left: how many of the oldest strokes fade out").whole(),
+                        n("bpm", "Steps a minute", 0, 300, 0, "They also grow older by themselves, so many strokes a minute. 0: only as you draw").whole(),
+                        n("beats", "On each beat", 0, 4, 0, "They also grow older with the music: so many strokes on each beat").in(MUSIC));
         add(new Type("curve", "Curve", sig, "Change a signal", "Reshapes a signal and sets the range it covers. One Curve can feed as many settings as you like"))
                 .in("a", "Signal", Kind.SIGNAL).out("o", "Value", Kind.SIGNAL)
                 .set(list("shape", "Shape", "How it gets from the lowest to the highest", "straight", AlcRecipe.SHAPES),
@@ -539,6 +544,7 @@ public final class AlcNodes {
         path("smooth", "Smooth", "Bend", "Irons out bumps in the path").set(r("smooth", 40).whole());
         path("jitter", "Jitter", "Bend", "Shakes the path so it looks hand drawn").set(r("jitter", 8).px());
         path("wave", "Wave", "Bend", "Swings the path from side to side").set(r("wave", 16).px(), r("wavelength").px().whole());
+        path("stretch", "Speed stretch", "Bend", "Fast moves throw the line ahead of the pen, so it swings wide and loops").set(n("amount", "Amount", 0, 35, 15, "How far fast moves throw it. Plug a signal in and the music throws it"));
         path("taper", "Taper", "Bend", "Thins whatever is drawn along the path towards its ends").set(r("taper", 70).whole());
         path("grid", "Snap to grid", "Bend", "Pulls the path onto a grid, and can run it in straight steps")
                 .set(r("grid", 40).px().whole(), list("route", "Runs", "Free: as drawn. 45 or 90: straight runs that turn by that many degrees", "free", AlcPathShape.ROUTES));
@@ -602,6 +608,9 @@ public final class AlcNodes {
                 .set(r("scatter", 24).px(), list("throw", "Throw", "Any way: all round. Along: forwards, the way you draw, like flicked paint. Across: off to both sides", "any way", "any way", "along", "across").fixed().late());
 
         Setting follow = r("follow").whole();
+        add(new Type("drawnline", "Line or shape", ma, "Along a path", "The path as Kinseam's toolbar draws a stroke: a line of its weight, or a filled shape"))
+                .in("a", "Path", Kind.PATH).out("o", "Marks", Kind.MARKS).set(list("as", "Draw", "Toolbar: Line or Fill, as it was set when you drew the stroke. Or always the one", "as the toolbar says", "as the toolbar says", "a line", "filled").fixed(),
+                        n("weight", "Weight", 10, 500, 100, "In percent of the toolbar's line weight").whole(), list("corners", "Corners", "Smooth: curves through the pen's points. Straight: from point to point", "smooth", "smooth", "straight").fixed());
         add(new Type("ribbon", "Ribbon", ma, "Along a path", "A filled band along a path")).in("a", "Path", Kind.PATH).out("o", "Marks", Kind.MARKS).set(r("width").px(), follow);
         add(new Type("nib", "Nib", ma, "Along a path", "A flat pen tip, as in calligraphy: thick one way, thin the other. Where the line turns past the tip's own angle the ribbon turns over: give it Alternate for a back in another colour"))
                 .in("a", "Path", Kind.PATH).out("o", "Marks", Kind.MARKS)

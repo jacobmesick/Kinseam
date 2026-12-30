@@ -195,10 +195,10 @@ Every node, by what comes out of it and what goes into it.
 
 | | Comes out of | Goes into |
 |---|---|---|
-| **Signal** | every node under Pen, Music, Waves on the tempo, Song sections, and Time and chance, Pressure curve, Press attack, Dwell, Stroke direction, Lean direction, Curve, Math, Number, Fall, Travel, Spectrum along, Pin to properties, Read colour | Curve, Math, Fall, Travel, Pin to properties, Palette, Gradient, Spectrum, the Layer's **Colour**, and **any setting** that takes a wire |
-| **Path** | Pen path, Smooth, Jitter, Wave, Taper, Snap to grid, Scrawl, Scope, Comb, Glitch, Slice, Mirror copies, Rows, Turn, Overshoot, Orbit, Drips, Dance, Field lines, Crawl, Grow | Smooth, Jitter, Wave, Taper, Snap to grid, Scrawl, Scope, Comb, Glitch, Slice, Mirror copies, Rows, Turn, Overshoot, Orbit, Drips, Dance, Field lines, Crawl, Grow, Points along, Spray, Points in an area, Ribbon, Nib, Lines, Rays, Weave, Shape, Fill lines, Cells, Contours, Particles, Vine, Roots, Topography, Harmonic lattice |
+| **Signal** | every node under Pen, Music, Waves on the tempo, Song sections, and Time and chance, Pressure curve, Press attack, Dwell, Stroke direction, Lean direction, Strokes back, Curve, Math, Number, Fall, Travel, Spectrum along, Pin to properties, Read colour | Curve, Math, Fall, Travel, Pin to properties, Palette, Gradient, Spectrum, the Layer's **Colour**, and **any setting** that takes a wire |
+| **Path** | Pen path, Smooth, Jitter, Wave, Speed stretch, Taper, Snap to grid, Scrawl, Scope, Comb, Glitch, Slice, Mirror copies, Rows, Turn, Overshoot, Orbit, Drips, Dance, Field lines, Crawl, Grow | Smooth, Jitter, Wave, Speed stretch, Taper, Snap to grid, Scrawl, Scope, Comb, Glitch, Slice, Mirror copies, Rows, Turn, Overshoot, Orbit, Drips, Dance, Field lines, Crawl, Grow, Points along, Spray, Points in an area, Line or shape, Ribbon, Nib, Lines, Rays, Weave, Shape, Fill lines, Cells, Contours, Particles, Vine, Roots, Topography, Harmonic lattice |
 | **Points** | Drips, Grow, Points along, Spray, Points in an area, Scatter, Vine, Roots, Harmonic lattice | Scatter, Dots, Stamps, My SVG |
-| **Marks** | Grow, Ribbon, Nib, Lines, Rays, Weave, Dots, Stamps, My SVG, Shape, Fill lines, Cells, Contours, Particles, Vine, Roots, Topography, Harmonic lattice, Repeat marks, Feedback | Repeat marks, Feedback, Layer |
+| **Marks** | Grow, Line or shape, Ribbon, Nib, Lines, Rays, Weave, Dots, Stamps, My SVG, Shape, Fill lines, Cells, Contours, Particles, Vine, Roots, Topography, Harmonic lattice, Repeat marks, Feedback | Repeat marks, Feedback, Layer |
 | **Colour** | Pin a colour, Colour, My colour, Palette, Alternate, Gradient, Ramp, Spectrum, Mix colours, Adjust colour | Pin a colour, Adjust colour, Read colour, Layer, and **any swatch** |
 | **Layer** | Layer | Brush, and nothing else |
 
@@ -388,6 +388,26 @@ These have no inputs. **Value** comes out, from 0 to 1. **When** is *live* (it g
 
 *Wiring:* Pen path → Points along → Dots → Layer → Brush; Random → Dots (Size)
 
+#### Strokes back
+
+How many strokes ago this one was drawn, so a colour or a size can run through your strokes from the newest to the oldest.
+
+![Strokes back at work](manual/nodes/strokesback.png)
+
+- **Goes in:** nothing, but its settings take wires
+- **Comes out:** **Value** (a signal)
+- **In the picture:** Pen path → Lines → Layer → Brush; Strokes back → Layer (Colour); Strokes back → Lines (Gap)
+- **Try:** Plug it into **Colour** and your strokes run from the first swatch to the second as you go on drawing. Plugged into **Opacity**, **What is left** lets the oldest fade away.
+
+| Setting | From, to | Starts at | Wire | What it does |
+|---|---|---|---|---|
+| Gives | how far back, what is left | how far back | by hand | How far back: 0 for the newest stroke, 1 for the last of the trail. What is left: 1, falling to 0 over the last strokes of the trail |
+| Trail | 3 to 60 | 25 | one value | How many strokes the trail is long |
+| Fade | 0 to 30 | 5 | one value | For what is left: how many of the oldest strokes fade out |
+| Steps a minute | 0 to 300 | 0 | one value | They also grow older by themselves, so many strokes a minute. 0: only as you draw |
+| ***With the music*** | | | | *What the beat, the bass and the hi-hats do to it* |
+| On each beat | 0 to 4 | 0 | all along | They also grow older with the music: so many strokes on each beat |
+
 ### Signals: Change a signal
 
 #### Curve
@@ -574,6 +594,21 @@ Swings the path from side to side.
 |---|---|---|---|---|
 | Wave | 0 to 60 | 16 | all along | A wave along the stroke: how far it swings, in pixels |
 | Wave length | 10 to 400 | 80 | one value | How long one wave is, in pixels |
+
+#### Speed stretch
+
+Fast moves throw the line ahead of the pen, so it swings wide and loops.
+
+![Speed stretch at work](manual/nodes/stretch.png)
+
+- **Goes in:** **Path**
+- **Comes out:** **Path**
+- **In the picture:** Pen path → Speed stretch → Line or shape → Layer → Brush
+- **Try:** Put it straight after the **Pen path**: it goes by how fast the pen itself moved.
+
+| Setting | From, to | Starts at | Wire | What it does |
+|---|---|---|---|---|
+| Amount | 0 to 35 | 15 | all along | How far fast moves throw it. Plug a signal in and the music throws it |
 
 #### Taper
 
@@ -965,6 +1000,23 @@ Throws points off their places.
 What is really drawn: bands, lines, dots, stamps and fills.
 
 ### Marks: Along a path
+
+#### Line or shape
+
+The path as Kinseam's toolbar draws a stroke: a line of its weight, or a filled shape.
+
+![Line or shape at work](manual/nodes/drawnline.png)
+
+- **Goes in:** **Path**
+- **Comes out:** **Marks**
+- **In the picture:** Pen path → Line or shape → Layer → Brush; Along → Layer (Colour)
+- **Try:** For a plain line that follows the toolbar. Use **Ribbon** when the pressure should shape it.
+
+| Setting | From, to | Starts at | Wire | What it does |
+|---|---|---|---|---|
+| Draw | as the toolbar says, a line, filled | as the toolbar says | by hand | Toolbar: Line or Fill, as it was set when you drew the stroke. Or always the one |
+| Weight | 10 to 500 | 100 | one value | In percent of the toolbar's line weight |
+| Corners | smooth, straight | smooth | by hand | Smooth: curves through the pen's points. Straight: from point to point |
 
 #### Ribbon
 

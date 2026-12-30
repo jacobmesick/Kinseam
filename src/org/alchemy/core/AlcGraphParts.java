@@ -52,6 +52,11 @@ public final class AlcGraphParts {
         /** the land its Topography nodes share with the other strokes, and whether this stroke is on the canvas (null: it is alone) */
         public AlcGraphLand.Ground ground;
         public AlcGraphLand.Here here;
+        /** the strokes it counts itself among, for Strokes back (null: it is alone) */
+        public AlcGraphTrail.Row row;
+        /** the toolbar's line weight when it was drawn, and whether it fills shapes */
+        public float weight = 1;
+        public boolean filled;
         /** source name > its value (or hit count) as each point was drawn */
         public final Map<String, float[]> drawn = new HashMap<String, float[]>();
         /** a pen that fills: the area it closed when it lifted, or tapped in (null: none) */

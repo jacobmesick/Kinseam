@@ -281,6 +281,9 @@ public class BrushLab extends AlcModule implements AlcConstants {
                     }
                 };
                 ink.ground = ground;
+                ink.row = row;
+                ink.weight = canvas.getLineWidth();
+                ink.filled = canvas.getStyle() == STYLE_FILL;
                 ink.here = new AlcGraphLand.Here() {
 
                     public boolean here() {
@@ -666,6 +669,7 @@ public class BrushLab extends AlcModule implements AlcConstants {
     private Stroke drawing;
     /** the land of the Topography strokes, and those of them that were frozen */
     private final IdentityHashMap<AlcShape, Boolean> landed = new IdentityHashMap<AlcShape, Boolean>();
+    private final AlcGraphTrail.Row row = new AlcGraphTrail.Row();
     private final AlcGraphLand.Ground ground = new AlcGraphLand.Ground() {
 
         @Override

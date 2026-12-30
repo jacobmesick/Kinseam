@@ -424,6 +424,18 @@ December 29, evening. Jacob said yes to packaging the 1,000-stroke copy as the n
    `Kinseam-update-2026.12.21.59.zip` in that folder and install again. The installer also keeps the files it replaces in `update\backups`.
 4. Pull requests 13 (nodes) and 14 (brush groups) are not in it. The next version number is .61.
 
+### Old brushes into nodes, for .62 (branch `claude/nodes-62`)
+
+1. **Line and Gradient Trail** (`AlcGraphTrail`), "Line nodes" and "Gradient Trail nodes", from three new nodes. **Strokes back**: how many strokes ago this
+   one was drawn, as a signal, so any setting can run through the strokes on the canvas; BrushLab gives them one `Row` to be counted in (`Ink.row`).
+   **Speed stretch**: fast moves throw the line ahead. **Line or shape**: the path in the toolbar's line weight, or filled (`Ink.weight`, `Ink.filled`).
+2. **Differs from the modules:** undoing the newest stroke moves the trail back, where the module left it as it was. A stroke past the end of the trail is
+   invisible, not taken off the canvas, so a longer Trail brings it back. Speed goes by the pen's speed, as if a tablet reported every 8 ms: the module
+   threw each reported place, so it looked different with another tablet or a slow frame. Shift swings the hue over 16 bars, where the module's went on round
+   the wheel. Rainbow and Straight are not sliders: use a Ramp, and Corners on Line or shape.
+3. A signal from Strokes back isn't rounded to the toolbar's Steps when it feeds a colour or the opacity: it is one value for the whole stroke.
+4. **Checked:** `TrailNodeCheck`, colours, fading and undo beside the module. **Not tested:** a real tablet, which Speed stretch above all needs.
+
 ## Saved canvases come back moving
 
 Jacob, 2026-12-29: every stroke stays alive to the music. Until now only 21 old brushes did after Save Canvas and Open Canvas; Brush Lab and

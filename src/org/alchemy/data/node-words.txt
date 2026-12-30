@@ -134,6 +134,12 @@ Give every kind of mark its own Layer, so each can have its own colour, opacity 
 There is one, and it always stays. Plug in the last Layer and a free socket appears for the next.
 @ topography
 Give its **Layer** a **Ramp** with **Along** in it, and the map is coloured by height: green valleys, brown slopes, snow on top. Plug **Pressure** into **Height** and pressing hard raises a mountain.
+@ strokesback
+Plug it into **Colour** and your strokes run from the first swatch to the second as you go on drawing. Plugged into **Opacity**, **What is left** lets the oldest fade away.
+@ stretch
+Put it straight after the **Pen path**: it goes by how fast the pen itself moved.
+@ drawnline
+For a plain line that follows the toolbar. Use **Ribbon** when the pressure should shape it.
 @ lattice
 Put **Stamps** where the points are for a net of stars, or plug **Pressure** into **Width** for a band that swells as you press.
 @ roots

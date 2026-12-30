@@ -302,7 +302,7 @@ final class AlcGraphNodes {
             col = op instanceof Col ? (Col) op : null;
             like = n.like.length() > 0;
             counts = s.counts && !like;
-            levels = like ? 0 : "Colours".equals(t.group) || AlcNodes.LAYER.equals(t.id) && (s.colour != null || "opacity".equals(s.key)) ? Math.max(2, run.ink.steps) : 0;
+            levels = like || op instanceof AlcGraphTrail.Back ? 0 : "Colours".equals(t.group) || AlcNodes.LAYER.equals(t.id) && (s.colour != null || "opacity".equals(s.key)) ? Math.max(2, run.ink.steps) : 0;
             if (s.colour != null) {
                 own = g.colour(n, s.key);
             } else if (s.choices != null) {
@@ -2530,6 +2530,9 @@ final class AlcGraphNodes {
         put("dance", AlcGraphField.Dance.class);
         put("topography", AlcGraphLand.class);
         put("lattice", AlcGraphLattice.class);
+        put("strokesback", AlcGraphTrail.Back.class);
+        put("stretch", AlcGraphTrail.Stretch.class);
+        put("drawnline", AlcGraphTrail.Drawn.class);
         put("cells", AlcGraphLife.Cells.class);
         put("contours", AlcGraphLife.Contours.class);
         put("particles", AlcGraphLife.Particles.class);

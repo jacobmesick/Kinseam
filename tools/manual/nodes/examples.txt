@@ -418,3 +418,20 @@ set ribbon.width = 26
 set along.spacing = 40
 set stamps.size = 22
 set layer2.c1 = #ddb65c
+@ strokesback
+pen > lines > layer > brush
+strokesback > layer.c
+strokesback > lines.gap
+set strokesback.bpm = 15
+set strokesback.length = 6
+set lines.count = 7
+set lines.gap = 12
+@ stretch
+stroke = loop
+pen > stretch > drawnline > layer > brush
+set drawnline.weight = 300
+set stretch.amount = 12
+@ drawnline
+pen > drawnline > layer > brush
+src-along > layer.c
+set drawnline.weight = 500
