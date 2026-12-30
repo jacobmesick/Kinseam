@@ -42,7 +42,6 @@ public class PerlinFlow extends AlcModule implements AlcConstants {
     private int drift = 40;
     private int turn = 40;
     private int spread = 40;        // px
-    private static final int MAX_LIVE = 10;
 
     // -------------------------------------------------------------- State
     private static class Field {
@@ -168,9 +167,6 @@ public class PerlinFlow extends AlcModule implements AlcConstants {
         canvas.shapes.add(f.shape);
         update(f);
         fields.add(f);
-        while (fields.size() > MAX_LIVE) {
-            fields.remove(0);
-        }
         canvas.requestRedraw();
     }
 
@@ -188,6 +184,7 @@ public class PerlinFlow extends AlcModule implements AlcConstants {
         }
         float level = audio.getLevel();
         IdentityHashMap<AlcShape, Boolean> on = AlcStrokeRecorder.onCanvas();
+        final List<Field> todo = new ArrayList<Field>();
         Iterator<Field> it = fields.iterator();
         while (it.hasNext()) {
             Field f = it.next();
@@ -202,8 +199,15 @@ public class PerlinFlow extends AlcModule implements AlcConstants {
             // the swing springs back so the field rocks rather than spins away
             f.angleVel += (-8f * f.angle - 3f * f.angleVel) * dt;
             f.angle += f.angleVel * dt;
-            update(f);
+            todo.add(f);
         }
+        // Kinseam: every stroke stays alive, however many there are, so they are worked out side by side on all cores
+        AlcParallel.forEach(todo.size(), new java.util.function.IntConsumer() {
+
+            public void accept(int i) {
+                update(todo.get(i));
+            }
+        });
         canvas.requestRedraw();
     }
 

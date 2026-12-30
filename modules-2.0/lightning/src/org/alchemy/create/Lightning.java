@@ -61,7 +61,6 @@ public class Lightning extends AlcModule implements AlcConstants {
     private boolean cycle = false;   // a little further round on every strike
     private float cycleHue = 0;
     private AlcSubToggleButton electricButton;
-    private static final int MAX_LIVE = 12;
 
     // -------------------------------------------------------------- State
     private static class Bolt {
@@ -326,12 +325,6 @@ public class Lightning extends AlcModule implements AlcConstants {
         a.anchor.setAlpha(0);
         canvas.shapes.add(a.anchor);
         arcs.add(a);
-        while (arcs.size() > MAX_LIVE) {
-            Arc old = arcs.remove(0);
-            IdentityHashMap<AlcShape, Boolean> gone = new IdentityHashMap<AlcShape, Boolean>();
-            gone.put(old.anchor, Boolean.TRUE);
-            removeShapes(gone);
-        }
         strike(a, 1f);
         canvas.requestRedraw();
     }
@@ -598,6 +591,19 @@ public class Lightning extends AlcModule implements AlcConstants {
 
         IdentityHashMap<AlcShape, Boolean> onCanvas = AlcStrokeRecorder.onCanvas();
         boolean changed = false;
+        if (hit) {
+            // Kinseam: the old bolts leave the canvas together (one at a time took far too long with many arcs)
+            IdentityHashMap<AlcShape, Boolean> old = new IdentityHashMap<AlcShape, Boolean>();
+            for (Arc a : arcs) {
+                if (a.bolt != null) {
+                    for (AlcShape sh : a.bolt.shapes) {
+                        old.put(sh, Boolean.TRUE);
+                    }
+                    a.bolt = null;
+                }
+            }
+            removeShapes(old);
+        }
         Iterator<Arc> it = arcs.iterator();
         while (it.hasNext()) {
             Arc a = it.next();

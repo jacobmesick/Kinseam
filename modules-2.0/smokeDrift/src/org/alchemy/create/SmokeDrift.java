@@ -35,7 +35,6 @@ public class SmokeDrift extends AlcModule implements AlcConstants {
     private int rise = 35;       // how fast it rises
     private int life = 8;        // seconds until it has faded away
     private int gust = 50;       // how hard the music pushes it
-    private static final int MAX_LIVE = 30;
 
     private static final class Wisp {
 
@@ -199,9 +198,6 @@ public class SmokeDrift extends AlcModule implements AlcConstants {
         live.add(drawing);
         drawing = null;
         canvas.commitShapes();
-        while (live.size() > MAX_LIVE) {
-            removeStroke(live.remove(0));
-        }
         canvas.redraw();
     }
 
@@ -258,9 +254,11 @@ public class SmokeDrift extends AlcModule implements AlcConstants {
         IdentityHashMap<AlcShape, Boolean> on = AlcStrokeRecorder.onCanvas();
         float g = gust / 100f;
         float speed = (6 + drift * 0.9f) * (1 + g * (1.6f * gustEnv + 0.8f * audio.getBass()));
-        float up = rise * 0.6f;
-        float scale = 0.006f;
+        final float up = rise * 0.6f;
+        final float scale = 0.006f;
         List<AlcShape> gone = new ArrayList<AlcShape>();
+        final List<Stroke> todo = new ArrayList<Stroke>();
+        final List<float[]> how = new ArrayList<float[]>();   // age 0..1, ramp
         Iterator<Stroke> it = live.iterator();
         while (it.hasNext()) {
             Stroke s = it.next();
@@ -279,39 +277,45 @@ public class SmokeDrift extends AlcModule implements AlcConstants {
             }
             // the smoke speeds up as it gets going, and spreads more the older it is
             float ramp = Math.min(1, s.age * 1.5f);
-            for (Wisp w : s.wisps) {
-                float zw = s.seed + w.wobble * 0.07f;   // every wisp curls on its own breeze
-                for (int i = 0; i < w.n; i++) {
-                    float px = w.x[i] * scale, py = w.y[i] * scale, tz = time * 0.15f + zw;
-                    // curl of a noise field: swirling, never bunching up
-                    float e = 0.5f;
-                    float n1 = noise(px, py + e, tz), n2 = noise(px, py - e, tz);
-                    float n3 = noise(px + e, py, tz), n4 = noise(px - e, py, tz);
-                    float cx = (n1 - n2) / (2 * e), cy = -(n3 - n4) / (2 * e);
-                    // plus a little diffusion that grows with age, so it frays instead of moving as one
-                    float fray = 4 + 30 * t;
-                    w.x[i] += (cx * speed + (rnd.nextFloat() - 0.5f) * fray) * dt * ramp;
-                    w.y[i] += (cy * speed - up * (0.4f + t) + (rnd.nextFloat() - 0.5f) * fray) * dt * ramp;
-                }
-                float fade = (float) Math.pow(1 - t, 1.3);
-                w.shape.setAlpha(Math.max(0, Math.round(w.baseAlpha * fade)));
-                w.shape.setLineWidth(w.baseWidth * (1 + 6f * t));   // smoke thickens and softens as it spreads
-            }
-            rebuild(s);
+            todo.add(s);
+            how.add(new float[]{t, ramp});
         }
+        // Kinseam: every stroke stays alive, however many there are, so they are worked out side by side on all cores
+        final float dt1 = dt, speed1 = speed;
+        AlcParallel.forEach(todo.size(), new java.util.function.IntConsumer() {
+
+            public void accept(int i) {
+                drift(todo.get(i), how.get(i)[0], how.get(i)[1], dt1, speed1, up, scale);
+            }
+        });
         if (!gone.isEmpty()) {
             AlcStrokeRecorder.removeShapes(gone);
         }
         canvas.requestRedraw();
     }
 
-    /** Past the limit the oldest smoke is cleared away early, so busy shows stay smooth */
-    private void removeStroke(Stroke s) {
-        List<AlcShape> gone = new ArrayList<AlcShape>();
+    /** Move one stroke's smoke on by a frame (any thread: touches only this stroke) */
+    private void drift(Stroke s, float t, float ramp, float dt, float speed, float up, float scale) {
+        java.util.concurrent.ThreadLocalRandom rnd = java.util.concurrent.ThreadLocalRandom.current();
         for (Wisp w : s.wisps) {
-            gone.add(w.shape);
+            float zw = s.seed + w.wobble * 0.07f;   // every wisp curls on its own breeze
+            for (int i = 0; i < w.n; i++) {
+                float px = w.x[i] * scale, py = w.y[i] * scale, tz = time * 0.15f + zw;
+                // curl of a noise field: swirling, never bunching up
+                float e = 0.5f;
+                float n1 = noise(px, py + e, tz), n2 = noise(px, py - e, tz);
+                float n3 = noise(px + e, py, tz), n4 = noise(px - e, py, tz);
+                float cx = (n1 - n2) / (2 * e), cy = -(n3 - n4) / (2 * e);
+                // plus a little diffusion that grows with age, so it frays instead of moving as one
+                float fray = 4 + 30 * t;
+                w.x[i] += (cx * speed + (rnd.nextFloat() - 0.5f) * fray) * dt * ramp;
+                w.y[i] += (cy * speed - up * (0.4f + t) + (rnd.nextFloat() - 0.5f) * fray) * dt * ramp;
+            }
+            float fade = (float) Math.pow(1 - t, 1.3);
+            w.shape.setAlpha(Math.max(0, Math.round(w.baseAlpha * fade)));
+            w.shape.setLineWidth(w.baseWidth * (1 + 6f * t));   // smoke thickens and softens as it spreads
         }
-        AlcStrokeRecorder.removeShapes(gone);
+        rebuild(s);
     }
 
     // ---------------------------------------------------- Perlin noise (3D)

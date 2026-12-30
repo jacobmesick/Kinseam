@@ -48,7 +48,6 @@ public class Mycelium extends AlcModule implements AlcConstants {
     private static final float STEP = 3f;          // px per growth step
     private static final float CELL = 40f;         // spatial grid cell
     private static final int MAX_TIPS = 48;        // per colony
-    private static final int MAX_LIVE = 12;        // colonies that still grow or pulse
     private static final int MAX_SPORES = 240;     // per colony
     private static final int MAX_FOREIGN = 30000;  // sampled points of other strokes
 
@@ -222,9 +221,6 @@ public class Mycelium extends AlcModule implements AlcConstants {
         }
         seedTips(c, along);
         live.add(c);
-        while (live.size() > MAX_LIVE) {
-            settle(live.remove(0));
-        }
         canvas.redraw();
     }
 

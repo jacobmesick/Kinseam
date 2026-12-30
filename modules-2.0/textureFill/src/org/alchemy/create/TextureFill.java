@@ -512,9 +512,6 @@ implements AlcConstants {
         fill.end = canvas.getSecondColor().getRGB() & 0xFFFFFF;
         fill.hasEnd = true;
         this.fills.add(fill);
-        while (this.fills.size() > 16) {
-            this.bake(this.fills.remove(0));
-        }
         this.render();
         TextureFill.canvas.shapes.add(alcShape);
         canvas.requestRedraw();

@@ -42,7 +42,6 @@ public class StormClouds extends AlcModule implements AlcConstants {
     private int puffy = 60;      // cauliflower detail on the tops
     private int rough = 35;      // noise on the billow edges
     private boolean flatBase = true;
-    private static final int MAX_LIVE = 20;
     // layers, back to front: belly shadow, haze, then three depth bands (far, middle, near) each with
     // a contact-shadow rim, a top-lit body and a highlight; then the lightning glow and the bolt
     private static final int SHADOW = 0, HAZE = 1, BANDS = 3, GLOWOUT = 2 + BANDS * 3, GLOW = GLOWOUT + 1, BOLT = GLOW + 1, LAYERS = BOLT + 1;
@@ -259,12 +258,6 @@ public class StormClouds extends AlcModule implements AlcConstants {
         live.add(drawing);
         drawing = null;
         canvas.commitShapes();
-        while (live.size() > MAX_LIVE) {
-            Cloud old = live.remove(0);
-            old.flashT = 99;
-            old.boltT = 99;
-            rebuild(old);
-        }
         canvas.redraw();
     }
 

@@ -50,12 +50,13 @@ public class Moire extends AlcModule implements AlcConstants {
     private int weight = 40;    // line thickness, % of the spacing
 
     private static final float SAMPLE = 3f;
-    private static final int MAX_LIVE = 6;
     private static final int MAX_GRID = 200000;
     private static final float FAR = 1e6f;
 
     /** One stroke's band */
     private final class Band {
+
+        float half = 1f;   // half the line thickness, px
 
         final List<float[]> pts = new ArrayList<float[]>();
         final int pattern;
@@ -219,9 +220,6 @@ public class Moire extends AlcModule implements AlcConstants {
         drawing = null;
         animate();
         canvas.commitShapes();
-        while (live.size() > MAX_LIVE) {
-            live.remove(0);   // it keeps its last look
-        }
         canvas.redraw();
     }
 
@@ -404,6 +402,7 @@ public class Moire extends AlcModule implements AlcConstants {
             return;
         }
         IdentityHashMap<AlcShape, Boolean> on = AlcStrokeRecorder.onCanvas();
+        final List<Band> todo = new ArrayList<Band>();
         Iterator<Band> it = live.iterator();
         boolean any = false;
         while (it.hasNext()) {
@@ -415,12 +414,19 @@ public class Moire extends AlcModule implements AlcConstants {
             if (b.dist == null) {
                 continue;
             }
-            if (b.dirtyA) {
-                rebuildA(b);
-            }
-            moveTop(b);
+            todo.add(b);
             any = true;
         }
+        // Kinseam: every stroke stays alive, however many there are, so they are worked out side by side on all cores
+        AlcParallel.forEach(todo.size(), new java.util.function.IntConsumer() {
+
+            public void accept(int i) {
+                if (todo.get(i).dirtyA) {
+                    rebuildA(todo.get(i));
+                }
+                moveTop(todo.get(i));
+            }
+        });
         if (any) {
             canvas.requestRedraw();
         }
@@ -474,8 +480,7 @@ public class Moire extends AlcModule implements AlcConstants {
     private void trace(Band b, float[] g, GeneralPath p) {
         int gw = b.gw;
         float s = b.cell;
-        half = Math.max(0.35f, b.spacing * weight / 200f);
-        cur = b;
+        b.half = Math.max(0.35f, b.spacing * weight / 200f);
         // Follow: the distance to the stroke is too coarse right on the spine, so the lines start one gap out
         float minLevel = b.pattern == FOLLOW ? Math.max(0.5f, b.cell * 1.3f / b.spacing) : -Float.MAX_VALUE;
         for (int j = 0; j < b.gh - 1; j++) {
@@ -489,7 +494,7 @@ public class Moire extends AlcModule implements AlcConstants {
                 for (int q = (int) Math.ceil(lo - 0.5f); q + 0.5f < hi; q++) {
                     float l = q + 0.5f;
                     if (l > lo && l >= minLevel) {
-                        cellLines(p, l, a, c1, c2, d, b.x0 + i * s, b.y0 + j * s, s);
+                        cellLines(b, p, l, a, c1, c2, d, b.x0 + i * s, b.y0 + j * s, s);
                     }
                 }
             }
@@ -497,43 +502,39 @@ public class Moire extends AlcModule implements AlcConstants {
     }
 
     /** a(x0,y0) b(x1,y0) c(x1,y1) d(x0,y1); edges 0 ab, 1 bc, 2 dc, 3 ad */
-    /** half the line thickness, px */
-    private static float half = 1f;
-    /** the band being traced (pieces are clipped to it) */
-    private static Band cur;
 
-    private static void cellLines(GeneralPath p, float l, float a, float b, float c, float d, float x0, float y0, float s) {
+    private static void cellLines(Band cur, GeneralPath p, float l, float a, float b, float c, float d, float x0, float y0, float s) {
         int idx = (a > l ? 1 : 0) | (b > l ? 2 : 0) | (c > l ? 4 : 0) | (d > l ? 8 : 0);
         switch (idx) {
-            case 1: case 14: seg(p, 3, 0, l, a, b, c, d, x0, y0, s); break;
-            case 2: case 13: seg(p, 0, 1, l, a, b, c, d, x0, y0, s); break;
-            case 3: case 12: seg(p, 3, 1, l, a, b, c, d, x0, y0, s); break;
-            case 4: case 11: seg(p, 1, 2, l, a, b, c, d, x0, y0, s); break;
-            case 6: case 9: seg(p, 0, 2, l, a, b, c, d, x0, y0, s); break;
-            case 7: case 8: seg(p, 2, 3, l, a, b, c, d, x0, y0, s); break;
+            case 1: case 14: seg(cur, p, 3, 0, l, a, b, c, d, x0, y0, s); break;
+            case 2: case 13: seg(cur, p, 0, 1, l, a, b, c, d, x0, y0, s); break;
+            case 3: case 12: seg(cur, p, 3, 1, l, a, b, c, d, x0, y0, s); break;
+            case 4: case 11: seg(cur, p, 1, 2, l, a, b, c, d, x0, y0, s); break;
+            case 6: case 9: seg(cur, p, 0, 2, l, a, b, c, d, x0, y0, s); break;
+            case 7: case 8: seg(cur, p, 2, 3, l, a, b, c, d, x0, y0, s); break;
             case 5:
                 if ((a + b + c + d) * 0.25f > l) {
-                    seg(p, 0, 1, l, a, b, c, d, x0, y0, s);
-                    seg(p, 2, 3, l, a, b, c, d, x0, y0, s);
+                    seg(cur, p, 0, 1, l, a, b, c, d, x0, y0, s);
+                    seg(cur, p, 2, 3, l, a, b, c, d, x0, y0, s);
                 } else {
-                    seg(p, 3, 0, l, a, b, c, d, x0, y0, s);
-                    seg(p, 1, 2, l, a, b, c, d, x0, y0, s);
+                    seg(cur, p, 3, 0, l, a, b, c, d, x0, y0, s);
+                    seg(cur, p, 1, 2, l, a, b, c, d, x0, y0, s);
                 }
                 break;
             case 10:
                 if ((a + b + c + d) * 0.25f > l) {
-                    seg(p, 3, 0, l, a, b, c, d, x0, y0, s);
-                    seg(p, 1, 2, l, a, b, c, d, x0, y0, s);
+                    seg(cur, p, 3, 0, l, a, b, c, d, x0, y0, s);
+                    seg(cur, p, 1, 2, l, a, b, c, d, x0, y0, s);
                 } else {
-                    seg(p, 0, 1, l, a, b, c, d, x0, y0, s);
-                    seg(p, 2, 3, l, a, b, c, d, x0, y0, s);
+                    seg(cur, p, 0, 1, l, a, b, c, d, x0, y0, s);
+                    seg(cur, p, 2, 3, l, a, b, c, d, x0, y0, s);
                 }
                 break;
             default:
         }
     }
 
-    private static void seg(GeneralPath p, int e1, int e2, float l, float a, float b, float c, float d, float x0, float y0, float s) {
+    private static void seg(Band cur, GeneralPath p, int e1, int e2, float l, float a, float b, float c, float d, float x0, float y0, float s) {
         float[] q = edge(e1, l, a, b, c, d, x0, y0, s), r = edge(e2, l, a, b, c, d, x0, y0, s);
         // keep only the part inside the band
         float dq = distAt(cur, q[0], q[1]) - cur.radius, dr = distAt(cur, r[0], r[1]) - cur.radius;
@@ -554,7 +555,7 @@ public class Moire extends AlcModule implements AlcConstants {
         if (len < 1e-4f) {
             return;
         }
-        float ux = dx / len, uy = dy / len, nx = -uy * half, ny = ux * half, ex = ux * half * 0.5f, ey = uy * half * 0.5f;
+        float ux = dx / len, uy = dy / len, nx = -uy * cur.half, ny = ux * cur.half, ex = ux * cur.half * 0.5f, ey = uy * cur.half * 0.5f;
         p.moveTo(q[0] - ex + nx, q[1] - ey + ny);
         p.lineTo(r[0] + ex + nx, r[1] + ey + ny);
         p.lineTo(r[0] + ex - nx, r[1] + ey - ny);

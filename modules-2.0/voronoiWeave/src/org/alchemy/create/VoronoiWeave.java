@@ -46,7 +46,6 @@ public class VoronoiWeave extends AlcModule implements AlcConstants {
     private int variation = 30;
     private boolean web = true;
     private boolean nuclei = false;
-    private static final int MAX_LIVE = 8;
     private static final int MAX_SEEDS = 260;
 
     // -------------------------------------------------------------- State
@@ -241,9 +240,6 @@ public class VoronoiWeave extends AlcModule implements AlcConstants {
             }
             update(w);
             weaves.add(w);
-            while (weaves.size() > MAX_LIVE) {
-                weaves.remove(0);
-            }
         }
         canvas.requestRedraw();
     }
@@ -421,6 +417,7 @@ public class VoronoiWeave extends AlcModule implements AlcConstants {
             return;
         }
         IdentityHashMap<AlcShape, Boolean> onCanvas = AlcStrokeRecorder.onCanvas();
+        final List<Weave> todo = new ArrayList<Weave>();
         Iterator<Weave> it = weaves.iterator();
         while (it.hasNext()) {
             Weave w = it.next();
@@ -455,8 +452,15 @@ public class VoronoiWeave extends AlcModule implements AlcConstants {
                 w.sx[i] = w.bx[i] + ox;
                 w.sy[i] = w.by[i] + oy;
             }
-            update(w);
+            todo.add(w);
         }
+        // Kinseam: every stroke stays alive, however many there are, so they are worked out side by side on all cores
+        AlcParallel.forEach(todo.size(), new java.util.function.IntConsumer() {
+
+            public void accept(int i) {
+                update(todo.get(i));
+            }
+        });
         canvas.requestRedraw();
     }
 

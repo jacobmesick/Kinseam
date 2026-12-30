@@ -46,7 +46,6 @@ public class Kintsugi extends AlcModule implements AlcConstants {
     private int speed = 30;         // growth speed
     private boolean hits = true;    // jump on kick / snare
     private int shine = 50;
-    private static final int MAX_LIVE = 20;
 
     private static final Color[] GOLDS = {
         new Color(212, 175, 55), new Color(232, 196, 90), new Color(191, 149, 40),
@@ -265,9 +264,6 @@ public class Kintsugi extends AlcModule implements AlcConstants {
             }
             if (c.grow || c.shine > 0) {
                 cracks.add(c);
-                while (cracks.size() > MAX_LIVE) {
-                    cracks.remove(0);
-                }
             }
         }
         canvas.requestRedraw();

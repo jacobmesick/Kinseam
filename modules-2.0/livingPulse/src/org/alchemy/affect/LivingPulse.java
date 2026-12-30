@@ -67,7 +67,7 @@ public class LivingPulse extends AlcModule implements AlcConstants {
     private final List<Pulse> pulses = new ArrayList<Pulse>();
     private IdentityHashMap<AlcShape, Boolean> before;
     private final Random random = new Random();
-    private static final int MAX_PULSES = 400;
+    private static final int MAX_PULSES = 100000;   // every stroke stays alive; this only stops a runaway
 
     /** the music, smoothed, and the breathing maths (shared with the Brush Lab's Breathe) */
     private final AlcBreathe breathe = new AlcBreathe();

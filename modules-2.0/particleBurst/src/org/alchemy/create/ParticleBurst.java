@@ -35,7 +35,6 @@ public class ParticleBurst extends AlcModule implements AlcConstants {
     private int force = 50;      // how hard it bursts
     private int life = 3;        // Once mode: seconds until gone
     private boolean onKick = true;
-    private static final int MAX_LIVE = 40;
 
     private static final class Stroke {
 
@@ -216,17 +215,6 @@ public class ParticleBurst extends AlcModule implements AlcConstants {
         }
         live.add(s);
         canvas.commitShapes();
-        while (live.size() > MAX_LIVE) {
-            Stroke old = live.remove(0);
-            if (!old.kick) {
-                List<AlcShape> gone = new ArrayList<AlcShape>();
-                gone.add(old.main);
-                gone.add(old.spark);
-                AlcStrokeRecorder.removeShapes(gone);
-            } else {
-                settle(old);
-            }
-        }
         canvas.redraw();
     }
 
@@ -358,11 +346,19 @@ public class ParticleBurst extends AlcModule implements AlcConstants {
         // Kinseam: rebuild outlines only when the last frame has been drawn - the motion
         // itself never skips, but nobody pays for outlines that are replaced unseen
         if (!canvas.isFramePending()) {
+            final List<Stroke> todo = new ArrayList<Stroke>();
             for (Stroke s : live) {
                 if (s.dirty) {
-                    rebuild(s);
+                    todo.add(s);
                 }
             }
+            // Kinseam: every stroke stays alive, however many there are, so they are worked out side by side on all cores
+            AlcParallel.forEach(todo.size(), new java.util.function.IntConsumer() {
+
+                public void accept(int i) {
+                    rebuild(todo.get(i));
+                }
+            });
         }
         if (changed) {
             canvas.requestRedraw();

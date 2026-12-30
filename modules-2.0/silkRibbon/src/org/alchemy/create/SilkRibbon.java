@@ -61,7 +61,7 @@ public class SilkRibbon extends AlcModule implements AlcConstants {
     private static final int SHAPE_BUDGET = 480;  // shapes for all live ribbons before they share fewer groups
     private static final int STRAND_BUDGET = 180; // strands for all live ribbons before each draws fewer
     private static final int MIN_STRANDS = 10;    // the fewest strands a ribbon draws
-    private static final int PARKED = 32;         // undone ribbons kept, so a redo brings them back moving
+    private static final int PARKED = 2000;         // undone ribbons kept, so a redo brings them back moving
 
     /** One stroke's ribbon */
     private final class Ribbon {

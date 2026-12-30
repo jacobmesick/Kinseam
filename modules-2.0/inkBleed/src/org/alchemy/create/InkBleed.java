@@ -44,7 +44,6 @@ public class InkBleed extends AlcModule implements AlcConstants {
     private boolean ink = false;
     private boolean edge = true;
     private int dry = 40;           // how quickly it dries
-    private static final int MAX_LIVE = 8;
 
     // -------------------------------------------------------------- State
     private static class Layer {
@@ -179,9 +178,6 @@ public class InkBleed extends AlcModule implements AlcConstants {
             render(b, b.target <= 0);
             if (b.target > 0) {
                 blots.add(b);
-                while (blots.size() > MAX_LIVE) {
-                    render(blots.remove(0), true);
-                }
             }
         }
         canvas.requestRedraw();
@@ -390,6 +386,8 @@ public class InkBleed extends AlcModule implements AlcConstants {
         }
         float bass = audio.getBass();
         IdentityHashMap<AlcShape, Boolean> on = AlcStrokeRecorder.onCanvas();
+        final List<Blot> todo = new ArrayList<Blot>();
+        final List<Boolean> dried = new ArrayList<Boolean>();
         Iterator<Blot> it = blots.iterator();
         while (it.hasNext()) {
             Blot b = it.next();
@@ -403,11 +401,19 @@ public class InkBleed extends AlcModule implements AlcConstants {
             float push = dt * b.target * (0.25f + 1.6f * bass) * wet + kickPush * b.target * 0.12f * wet;
             b.spread = Math.min(b.target, b.spread + push);
             boolean dry = wet < 0.02f || b.spread >= b.target;
-            render(b, dry);
+            todo.add(b);
+            dried.add(dry);
             if (dry) {
                 it.remove();
             }
         }
+        // Kinseam: every stroke stays alive, however many there are, so they are worked out side by side on all cores
+        AlcParallel.forEach(todo.size(), new java.util.function.IntConsumer() {
+
+            public void accept(int i) {
+                render(todo.get(i), dried.get(i));
+            }
+        });
         kickPush = 0;
         canvas.requestRedraw();
     }

@@ -46,7 +46,7 @@ public class Travel extends AlcModule implements AlcConstants {
     private int direction = 0;
     private int colour = 0;
 
-    private static final int MAX_STROKES = 200;
+    private static final int MAX_STROKES = 100000;   // every stroke stays alive; this only stops a runaway
 
     /** One gesture's shapes and its light */
     private static final class Run {

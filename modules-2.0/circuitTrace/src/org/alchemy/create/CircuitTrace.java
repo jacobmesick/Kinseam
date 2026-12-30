@@ -66,7 +66,6 @@ public class CircuitTrace extends AlcModule implements AlcConstants {
     }
     private Trace drawing;
     /** how many of the newest traces react to the music */
-    private static final int MAX_LIVE = 60;
     private final List<Trace> live = new ArrayList<Trace>();
     private Timer timer;
     private int lastKick, lastHat;
@@ -345,11 +344,6 @@ public class CircuitTrace extends AlcModule implements AlcConstants {
         build(drawing, 1, 0, 0, 0);
         live.add(drawing);
         drawing = null;
-        // only the newest traces dance, so a busy canvas stays smooth; older ones come to rest
-        while (live.size() > MAX_LIVE) {
-            Trace old = live.remove(0);
-            build(old, 1, 0, 0, 0);
-        }
         canvas.commitShapes();
         canvas.redraw();
     }
@@ -433,6 +427,8 @@ public class CircuitTrace extends AlcModule implements AlcConstants {
         float amp = (shake / 100f) * (14f * kickEnv + 6f * hatEnv + 3f * high);
         IdentityHashMap<AlcShape, Boolean> on = AlcStrokeRecorder.onCanvas();
         boolean changed = false;
+        final List<Trace> todo = new ArrayList<Trace>();
+        final List<double[]> shakes = new ArrayList<double[]>();
         Iterator<Trace> it = live.iterator();
         while (it.hasNext()) {
             Trace t = it.next();
@@ -447,11 +443,20 @@ public class CircuitTrace extends AlcModule implements AlcConstants {
             Random r = t.shakeRng;
             double dx = (r.nextFloat() * 2 - 1) * amp, dy = (r.nextFloat() * 2 - 1) * amp;
             double side = (r.nextFloat() * 2 - 1) * amp * 0.6;
-            build(t, mul, dx, dy, side);
+            todo.add(t);
+            shakes.add(new double[]{mul, dx, dy, side});
             t.lastMul = mul;
             t.lastShake = amp;
             changed = true;
         }
+        // Kinseam: every stroke stays alive, however many there are, so they are worked out side by side on all cores
+        AlcParallel.forEach(todo.size(), new java.util.function.IntConsumer() {
+
+            public void accept(int i) {
+                double[] s = shakes.get(i);
+                build(todo.get(i), s[0], s[1], s[2], s[3]);
+            }
+        });
         if (changed) {
             canvas.requestRedraw();
         }

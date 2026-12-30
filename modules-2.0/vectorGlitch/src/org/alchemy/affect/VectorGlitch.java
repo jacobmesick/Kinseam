@@ -91,7 +91,7 @@ public class VectorGlitch extends AlcModule implements AlcConstants {
     private final List<Glitch> glitches = new ArrayList<Glitch>();
     private IdentityHashMap<AlcShape, Boolean> before;
     private final Random random = new Random(0x61173C);
-    private static final int MAX_STROKES = 400;
+    private static final int MAX_STROKES = 100000;   // every stroke stays alive; this only stops a runaway
     private boolean penDown = false;
 
     private int lastKick, lastSnare, lastHat;

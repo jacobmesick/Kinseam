@@ -45,7 +45,7 @@ public final class AlcMusic {
     private Timer timer;
     private boolean restored = true;
     private float phase;
-    private static final int MAX_LIVE = 1500;
+    private static final int MAX_LIVE = 100000;   // every stroke stays alive to the music; this only stops a runaway
 
     private static final class Live {
 

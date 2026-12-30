@@ -44,8 +44,10 @@ public class HarmonicSmoke extends AlcModule implements AlcConstants {
     private int opacity = 60;
     private boolean harmonic = true;
     private boolean bursts = true;
-    private static final int MAX_LIVE = 8;
+    /** puffs shared by all the vents ... */
     private static final int MAX_PARTICLES = 1400;
+    /** ... and past eight vents, each vent's own share, so the newest never go without */
+    private static final int VENT_SHARE = MAX_PARTICLES / 8;
     private static final int ALPHA_STEPS = 6, HUE_STEPS = 8;
 
     // -------------------------------------------------------------- State
@@ -207,12 +209,6 @@ public class HarmonicSmoke extends AlcModule implements AlcConstants {
             }
         }
         vents.add(v);
-        while (vents.size() > MAX_LIVE) {
-            Vent old = vents.remove(0);
-            List<AlcShape> gone = new ArrayList<AlcShape>();
-            gone.add(old.anchor);
-            AlcStrokeRecorder.removeShapes(gone);
-        }
         emit(v, 6);
         canvas.requestRedraw();
     }
@@ -231,12 +227,12 @@ public class HarmonicSmoke extends AlcModule implements AlcConstants {
 
     private void emit(Vent v, int count) {
         float pitch = audio.getPitchConfidence() > 0.4f ? audio.getPitchNormalized() : 0.5f;
-        for (int i = 0; i < count; i++) {
-            int total = 0;
-            for (Vent w : vents) {
-                total += w.puffs.size();
-            }
-            if (total >= MAX_PARTICLES) {
+        int total = 0;
+        for (Vent w : vents) {
+            total += w.puffs.size();
+        }
+        for (int i = 0; i < count; i++, total++) {
+            if (vents.size() <= 8 ? total >= MAX_PARTICLES : v.puffs.size() >= VENT_SHARE) {
                 return;
             }
             int k = random.nextInt(v.ex.length);
@@ -270,7 +266,8 @@ public class HarmonicSmoke extends AlcModule implements AlcConstants {
         IdentityHashMap<AlcShape, Boolean> on = AlcStrokeRecorder.onCanvas();
         float level = audio.getLevel();
         float rate = amount * 1.2f * (0.1f + 1.4f * level);   // particles per second per vent
-        float turb = 30 + swirl * 2.2f;
+        final float turb = 30 + swirl * 2.2f;
+        final List<Vent> todo = new ArrayList<Vent>();
         Iterator<Vent> it = vents.iterator();
         while (it.hasNext()) {
             Vent v = it.next();
@@ -293,40 +290,53 @@ public class HarmonicSmoke extends AlcModule implements AlcConstants {
             }
             emit(v, n);
 
-            GeneralPath[][] paths = new GeneralPath[HUE_STEPS][ALPHA_STEPS];
-            Iterator<Puff> pi = v.puffs.iterator();
-            while (pi.hasNext()) {
-                Puff p = pi.next();
-                p.age += dt;
-                float t = p.age / p.life;
-                if (t >= 1) {
-                    pi.remove();
-                    continue;
-                }
-                // curl-like turbulence: rotate through noise angles
-                double ang = AlcNoise.noise(p.x * 0.006, p.y * 0.006, time * 0.35) * Math.PI * 2;
-                p.vx += (float) Math.cos(ang) * turb * dt;
-                p.vy += (float) Math.sin(ang) * turb * dt - rise * 0.9f * dt;
-                p.vx *= (float) Math.exp(-dt * 0.9);
-                p.vy *= (float) Math.exp(-dt * 0.9);
-                p.x += p.vx * dt;
-                p.y += p.vy * dt;
-                float r = p.r0 * (0.5f + 2.2f * t);
-                // fade in quickly, out slowly
-                float alpha = t < 0.1f ? t / 0.1f : (1 - t) / 0.9f;
-                int a = Math.min(ALPHA_STEPS - 1, (int) (alpha * ALPHA_STEPS));
-                int h = v.harmonic ? Math.min(HUE_STEPS - 1, (int) (p.hue * HUE_STEPS)) : 0;
-                if (paths[h][a] == null) {
-                    paths[h][a] = new GeneralPath();
-                }
-                paths[h][a].append(new Ellipse2D.Float(p.x - r, p.y - r, r * 2, r * 2), false);
+            todo.add(v);
+        }
+        // Kinseam: every stroke stays alive, however many there are, so they are worked out side by side on all cores
+        final float step = dt;
+        AlcParallel.forEach(todo.size(), new java.util.function.IntConsumer() {
+
+            public void accept(int i) {
+                smoke(todo.get(i), step, turb);
             }
-            for (int h = 0; h < HUE_STEPS; h++) {
-                for (int a = 0; a < ALPHA_STEPS; a++) {
-                    v.buckets[h][a].setPath(paths[h][a] != null ? paths[h][a] : new GeneralPath());
-                }
+        });
+        canvas.requestRedraw();
+    }
+
+    /** Move one vent's puffs on by a frame (any thread: touches only this vent) */
+    private void smoke(Vent v, float dt, float turb) {
+        GeneralPath[][] paths = new GeneralPath[HUE_STEPS][ALPHA_STEPS];
+        Iterator<Puff> pi = v.puffs.iterator();
+        while (pi.hasNext()) {
+            Puff p = pi.next();
+            p.age += dt;
+            float t = p.age / p.life;
+            if (t >= 1) {
+                pi.remove();
+                continue;
+            }
+            // curl-like turbulence: rotate through noise angles
+            double ang = AlcNoise.noise(p.x * 0.006, p.y * 0.006, time * 0.35) * Math.PI * 2;
+            p.vx += (float) Math.cos(ang) * turb * dt;
+            p.vy += (float) Math.sin(ang) * turb * dt - rise * 0.9f * dt;
+            p.vx *= (float) Math.exp(-dt * 0.9);
+            p.vy *= (float) Math.exp(-dt * 0.9);
+            p.x += p.vx * dt;
+            p.y += p.vy * dt;
+            float r = p.r0 * (0.5f + 2.2f * t);
+            // fade in quickly, out slowly
+            float alpha = t < 0.1f ? t / 0.1f : (1 - t) / 0.9f;
+            int a = Math.min(ALPHA_STEPS - 1, (int) (alpha * ALPHA_STEPS));
+            int h = v.harmonic ? Math.min(HUE_STEPS - 1, (int) (p.hue * HUE_STEPS)) : 0;
+            if (paths[h][a] == null) {
+                paths[h][a] = new GeneralPath();
+            }
+            paths[h][a].append(new Ellipse2D.Float(p.x - r, p.y - r, r * 2, r * 2), false);
+        }
+        for (int h = 0; h < HUE_STEPS; h++) {
+            for (int a = 0; a < ALPHA_STEPS; a++) {
+                v.buckets[h][a].setPath(paths[h][a] != null ? paths[h][a] : new GeneralPath());
             }
         }
-        canvas.requestRedraw();
     }
 }

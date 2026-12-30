@@ -59,7 +59,6 @@ public class ChristmasLights extends AlcModule implements AlcConstants {
     private boolean pressure = true;
     private int aim = 1;          // 0 hang, 1 pen direction, 2 pen lean
     private static final String[] AIMS = {"Hang", "Pen", "Lean"};
-    private static final int MAX_LIVE = 30;
     private static final int MAXC = 5;
 
     private static final class Bulb {
@@ -278,9 +277,6 @@ public class ChristmasLights extends AlcModule implements AlcConstants {
         live.add(drawing);
         drawing = null;
         canvas.commitShapes();
-        while (live.size() > MAX_LIVE) {
-            live.remove(0);   // the oldest strings stay lit as they are
-        }
         canvas.redraw();
     }
 
@@ -382,13 +378,14 @@ public class ChristmasLights extends AlcModule implements AlcConstants {
         }
         strobeEnv *= (float) Math.exp(-dt * 9);
         float phase = Math.min(0.999f, (now - beatAt) / Math.max(120f, beatMs));
-        long step = (long) Math.floor((stepBase(now) + phase) * speed);
+        final long step = (long) Math.floor((stepBase(now) + phase) * speed);
         if (live.isEmpty() && drawing == null) {
             return;
         }
         IdentityHashMap<AlcShape, Boolean> onCanvas = AlcStrokeRecorder.onCanvas();
         boolean changed = false;
-        float level = audio.getLevel();
+        final float level = audio.getLevel();
+        final List<Strand> todo = new ArrayList<Strand>();
         Iterator<Strand> it = live.iterator();
         while (it.hasNext()) {
             Strand s = it.next();
@@ -396,7 +393,18 @@ public class ChristmasLights extends AlcModule implements AlcConstants {
                 it.remove();
                 continue;
             }
-            changed |= update(s, step, level);
+            todo.add(s);
+        }
+        // Kinseam: every stroke stays alive, however many there are, so they are worked out side by side on all cores
+        final boolean[] moved = new boolean[todo.size()];
+        AlcParallel.forEach(todo.size(), new java.util.function.IntConsumer() {
+
+            public void accept(int i) {
+                moved[i] = update(todo.get(i), step, level);
+            }
+        });
+        for (boolean m : moved) {
+            changed |= m;
         }
         if (drawing != null) {
             changed |= update(drawing, step, level);

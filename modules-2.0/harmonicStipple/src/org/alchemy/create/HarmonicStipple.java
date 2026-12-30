@@ -42,7 +42,6 @@ public class HarmonicStipple extends AlcModule implements AlcConstants {
     private int dot = 30;           // overall dot size
     private int grain = 30;
     private boolean instant = false;
-    private static final int MAX_LIVE = 10;
 
     // -------------------------------------------------------------- State
     private static class Patch {
@@ -194,9 +193,6 @@ public class HarmonicStipple extends AlcModule implements AlcConstants {
             settledDots(p);
         }
         patches.add(p);
-        while (patches.size() > MAX_LIVE) {
-            patches.remove(0);
-        }
         canvas.requestRedraw();
     }
 

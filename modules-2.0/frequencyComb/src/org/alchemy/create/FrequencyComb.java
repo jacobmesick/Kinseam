@@ -42,7 +42,6 @@ public class FrequencyComb extends AlcModule implements AlcConstants {
     private boolean mirror = false;
     private boolean skyline = false;
     private boolean flip = false;   // grow on the other side of the stroke
-    private static final int MAX_LIVE = 16;
 
     // -------------------------------------------------------------- State
     private static class Comb {
@@ -221,10 +220,6 @@ public class FrequencyComb extends AlcModule implements AlcConstants {
         if (c != null) {
             combs.add(c);
             canvas.shapes.add(c.shape);
-            // Keep the CPU in check: the oldest live comb is baked as it is
-            while (combs.size() > MAX_LIVE) {
-                combs.remove(0);
-            }
             update(c, 0);
         }
         canvas.requestRedraw();
@@ -295,15 +290,24 @@ public class FrequencyComb extends AlcModule implements AlcConstants {
         }
         // Drop combs removed by undo / clear
         IdentityHashMap<AlcShape, Boolean> onCanvas = AlcStrokeRecorder.onCanvas();
+        final List<Comb> todo = new ArrayList<Comb>();
         Iterator<Comb> it = combs.iterator();
         while (it.hasNext()) {
             Comb c = it.next();
             if (!onCanvas.containsKey(c.shape)) {
                 it.remove();
             } else {
-                update(c, dt);
+                todo.add(c);
             }
         }
+        // Kinseam: every stroke stays alive, however many there are, so they are worked out side by side on all cores
+        final float step = dt;
+        AlcParallel.forEach(todo.size(), new java.util.function.IntConsumer() {
+
+            public void accept(int i) {
+                update(todo.get(i), step);
+            }
+        });
         canvas.requestRedraw();
     }
 

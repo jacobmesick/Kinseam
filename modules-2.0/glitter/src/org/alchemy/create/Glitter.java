@@ -35,7 +35,6 @@ public class Glitter extends AlcModule implements AlcConstants {
     private int twinkle = 50;    // twinkle speed
     private int stars = 55;      // % four-point stars (the rest are specks)
     private int music = 50;      // how hard hats and highs make it flash
-    private static final int MAX_LIVE = 40;
     private static final int TONES = 3;   // colour, pale tint, white
 
     private static final class Stroke {
@@ -188,9 +187,6 @@ public class Glitter extends AlcModule implements AlcConstants {
         live.add(drawing);
         drawing = null;
         canvas.commitShapes();
-        while (live.size() > MAX_LIVE) {
-            rebuild(live.remove(0), -1);   // the oldest stop twinkling and stay lit
-        }
         canvas.redraw();
     }
 
@@ -236,6 +232,7 @@ public class Glitter extends AlcModule implements AlcConstants {
             return;
         }
         IdentityHashMap<AlcShape, Boolean> on = AlcStrokeRecorder.onCanvas();
+        final List<Stroke> todo = new ArrayList<Stroke>();
         Iterator<Stroke> it = live.iterator();
         while (it.hasNext()) {
             Stroke s = it.next();
@@ -243,8 +240,15 @@ public class Glitter extends AlcModule implements AlcConstants {
                 it.remove();
                 continue;
             }
-            rebuild(s, time);
+            todo.add(s);
         }
+        // Kinseam: every stroke stays alive, however many there are, so they are worked out side by side on all cores
+        AlcParallel.forEach(todo.size(), new java.util.function.IntConsumer() {
+
+            public void accept(int i) {
+                rebuild(todo.get(i), time);
+            }
+        });
         canvas.requestRedraw();
     }
 
