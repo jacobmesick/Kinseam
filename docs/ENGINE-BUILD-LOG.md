@@ -300,3 +300,6 @@ variations of one. Branch `claude/brushes-into-nodes`. Nothing is folded, remove
 6. **Differs from the module:** flowers open by loudness until Kinseam knows the song's sections, where the module has them two fifths open.
    The Colours list (two colours, spectrum, a palette) is not in it: change the colours on its layers.
 7. **Not tested:** Windows, tablet, Resolume, the new engine, saved canvases and living SVGs with the new brush, the slower live tests.
+8. **Families** (branch `claude/brush-families`, waiting for Jacob's answer): `AlcBrushFamilies` names a lead and the brushes that stand under it in the
+   brush list. Only the list changes: every brush keeps its name, file, presets, MIDI pads and place on the Show List. The search and
+   the Examples chip show them on their own. Vine leads Vine nodes, Night Vine and Meadow. `BrushListCheck`, `brushlist.sh`.
