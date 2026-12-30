@@ -26,6 +26,7 @@ import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.zip.GZIPInputStream;
@@ -784,7 +785,25 @@ public final class AlcLiving {
         }
     }
 
+    /** drawings a Clear took off, oldest first: Undo brings them back moving, as it does any other stroke */
+    private final List<AlcLivingRun> resting = new ArrayList<AlcLivingRun>();
+    private static final int RESTING = 6;
+
+    private void lookForBack() {
+        IdentityHashMap<AlcShape, Boolean> on = AlcStrokeRecorder.onCanvas();
+        for (Iterator<AlcLivingRun> it = resting.iterator(); it.hasNext();) {
+            AlcLivingRun r = it.next();
+            if (r.wakes(on)) {
+                it.remove();
+                runs.add(r);
+            }
+        }
+    }
+
     private void tickAll() {
+        if (!resting.isEmpty()) {
+            lookForBack();
+        }
         for (int i = runs.size() - 1; i >= 0; i--) {
             AlcLivingRun r = runs.get(i);
             try {
@@ -798,7 +817,7 @@ public final class AlcLiving {
                 runs.remove(i);
             }
         }
-        if (runs.isEmpty() && timer != null) {
+        if (runs.isEmpty() && resting.isEmpty() && timer != null) {
             timer.stop();
         }
     }
@@ -806,13 +825,20 @@ public final class AlcLiving {
     /** The canvas was cleared: every drawing stops */
     void cleared() {
         for (AlcLivingRun r : runs) {
-            r.freeze();
+            if (r.rest()) {
+                resting.add(r);
+            } else {
+                r.freeze();
+            }
         }
         runs.clear();
+        while (resting.size() > RESTING) {
+            resting.remove(0).freeze();
+        }
         past.clear();
         pastPoints = 0;
         open.clear();
-        if (timer != null) {
+        if (timer != null && resting.isEmpty()) {
             timer.stop();
         }
     }

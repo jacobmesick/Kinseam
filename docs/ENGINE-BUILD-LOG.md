@@ -437,9 +437,9 @@ node strokes, Roots, Vine and others came back still. Branch `claude/canvas-stay
 3. **The same drawing, not another one.** Frost and Roots came back as other crystals and other roots. `AlcLiving.seed()` gives a stroke its seed and
    remembers it. Roots, Vine, Frost, Silk Ribbon, Tessellation, Frequency Bloom, Harmonic Lattice,
    Light Painting and Waveform Calligraphy ask it. A brush that leaves things to chance and doesn't ask comes back still, looking right.
-4. **Mistake to avoid:** `AlcStrokeRecorder.onCanvas()` is shared for 8 ms and can't tell when as many shapes go as come. Strokes took their places
-   and were at once counted as undone, so most stood still. `swapped()` makes it look again.
-5. **Stays still:** strokes drawn with an affect on, taps that fill, MIDI Brush, pieces that floated away.
+4. **Clear, then Undo:** opened drawings and canvases (living SVGs too) hold still while they are off the canvas and go on when Undo brings them
+   back; the last six Clears are kept (`AlcLivingRun.rest`).
+5. **Stays still:** strokes drawn with an affect on, taps that fill, MIDI Brush, Mycelium (its growth depends on what was near), pieces that floated away.
 6. **Measured** (4 cores, no graphics card): 150 strokes of five brushes: 11 fps before and after opening, all moving after about 8 s, saved in 0.3 s,
    file 2.7 MB, about 6% of it the recording. A small canvas: 50 KB, 57 KB with it.
 7. **Tests:** `tools/tests/canvasalive.sh`, `living.sh`, `puppet.sh`. **Not tested:** Windows, tablet, Resolume.

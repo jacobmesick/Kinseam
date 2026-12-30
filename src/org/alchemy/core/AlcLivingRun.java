@@ -646,12 +646,42 @@ final class AlcLivingRun {
                 p.group.removeAll(p.old);
             }
         }
-        if (!out.isEmpty()) {
-            AlcStrokeRecorder.swapped();
-        }
         if (changed) {
             c.requestRedraw();
         }
+    }
+
+    /** The canvas was cleared: hold still, if an Undo could bring all of it back. False: it is at an end */
+    boolean rest() {
+        if (frozen || !fedAll || done()) {
+            return false;
+        }
+        rested(true);
+        return true;
+    }
+
+    private void rested(boolean on) {
+        for (AlcPreviewSandbox box : boxes.values()) {
+            if (box != null) {
+                box.resting = on;
+            }
+        }
+    }
+
+    /** Are its shapes on the canvas again? Then it goes on */
+    boolean wakes(IdentityHashMap<AlcShape, Boolean> onReal) {
+        boolean back = false;
+        for (Iterator<AlcShape> it = standIns.values().iterator(); !back && it.hasNext();) {
+            back = onReal.containsKey(it.next());
+        }
+        for (Iterator<Spot> it = spots.values().iterator(); !back && it.hasNext();) {
+            Spot p = it.next();
+            back = !p.open && onReal.containsKey(p.old.get(0));
+        }
+        if (back) {
+            rested(false);
+        }
+        return back;
     }
 
     /** Stop reacting: the copies go, the shapes stay on the canvas as they are */
