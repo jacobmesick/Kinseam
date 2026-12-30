@@ -571,12 +571,12 @@ December 30, morning. Jacob said yes to merging .62, making its install package 
 
 ## The full test suite on .62 (branch `claude/ship-64`)
 
-December 30, on Linux, no graphics card. 99 of 102 live test runs and 204 of 207 unit checks passed. No bug in .62 was found.
+December 30, on Linux, no graphics card. 99 of 101 live test runs and 204 of 207 unit checks passed. No bug in .62 was found.
 
 1. **`motion`** compared two pictures while Auto resolution (`AlcPerfGuard`) made one softer. Mended: it compares at full resolution. .62 draws as fast as .61.
-2. **AreaFillCheck, DrawingCheck, FileWindowCheck** have time limits this machine misses now and then, with .61's code too. Not changed.
+2. **AreaFillCheck, DrawingCheck, FileWindowCheck** have time limits this machine misses now and then. The last two failed with .61's code
+   too. AreaFillCheck failed only on .62 (4 times), then passed 6 of 6 on both with the machine quiet: 9-18 ms each, the limit is 25. Not changed.
 3. **`puppet`, not explained:** "living SVG, drawn again: the same picture" fails now and then in the graphics card pass, on .61's code as well. Not the
    resolution (36 of 1163 at 85%). It now prints how much differs and leaves `puppet-was.png` and `puppet-now.png` in the Kinseam folder. "The wings beat
    faster" failed once too (3, then 4 times).
 4. **`canvasalive`** was missing from `run-all.sh`'s ORDER, so the suite never ran it. Added; it passes.
-5. **The .62 release has no Setup program.** One was built from the released update zip's own files.
