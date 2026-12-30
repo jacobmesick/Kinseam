@@ -757,6 +757,9 @@ final class AlcNodeBox {
 
     /** a texture's name as it is shown */
     static String picture(String s) {
+        if ("all".equals(s)) {
+            return "All shapes";
+        }
         int dot = s.lastIndexOf('.');
         return cap(s.substring(s.lastIndexOf('/') + 1, dot > s.lastIndexOf('/') ? dot : s.length()));
     }

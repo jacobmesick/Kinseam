@@ -605,6 +605,13 @@ public final class AlcNodes {
                 .in("a", "Path", Kind.PATH).out("o", "Points", Kind.POINTS)
                 .set(n("spacing", "Spacing", 4, 80, 18, "How far apart they are, in pixels").px().whole(), n("speed", "Speed", 0, 100, 40, "How fast they glide, and how far they jump").whole().in(MUSIC),
                         n("flow", "Glide", 0, 100, 100, "They glide faster the louder it is. 0: not at all").whole().in(MUSIC), n("beat", "Jump", 0, 100, 100, "They jump on every beat. 0: not at all").whole().in(MUSIC), r("follow").whole());
+        add(new Type("drumhits", "Drum hits", po, "Place", "Points that the drums throw down: at the pen while you draw, and stepping along the stroke once you let go. Harder hits make bigger marks"))
+                .in("a", "Path", Kind.PATH).out("o", "All of them", Kind.POINTS).out("kicks", "Kicks and pen", Kind.POINTS).out("snares", "Snares", Kind.POINTS).out("hats", "Hats", Kind.POINTS)
+                .set(n("spacing", "Spacing", 0, 300, 50, "Points along the pen as well, so far apart. 0: only where you touch down, and the hits").px().whole(), n("step", "Step", 8, 200, 36, "How far along the stroke the next hit lands, after you let go").px().whole(),
+                        list("walks", "Goes on", "After you let go, the hits go on along: the newest stroke, every stroke, or none", "the newest stroke", "the newest stroke", "every stroke", "not at all").fixed(),
+                        n("keeps", "Keeps", 1, 300, 60, "How many hits after you let go stay. A new one then takes the oldest one's place").counts(), n("fade", "Fade", 0, 10, 0, "Seconds until a point has faded away. 0: they stay"),
+                        n("kick", "Kick", 0, 200, 100, "How big a kick's mark is, in percent. 0: none").whole().in(MUSIC), n("snare", "Snare", 0, 200, 100, "How big a snare's mark is, in percent. 0: none").whole().in(MUSIC),
+                        n("hat", "Hat", 0, 200, 0, "How big a hi-hat's mark is, in percent. 0: none").whole().in(MUSIC), n("punch", "Punch", 0, 100, 60, "How much bigger a hard hit's mark is than a soft one's").whole().in(MUSIC), r("follow").whole());
         add(new Type("spray", "Spray", po, "Place", "Paint from a can: points thrown all round the path, more of them where the pen waits. Give them Dots, Stamps or your own SVG"))
                 .in("a", "Path", Kind.PATH).out("o", "Points", Kind.POINTS)
                 .set(n("radius", "Radius", 1, 300, 24, "How far from the line they land, in pixels").px(), n("density", "Density", 0, 400, 40, "How many there are to every 100 pixels of line"),
@@ -651,6 +658,12 @@ public final class AlcNodes {
         add(new Type("stamps", "Stamps", ma, "On points", "Puts a shape on every point. Plug Random into Shape for a mix")).in("a", "Points", Kind.POINTS).out("o", "Marks", Kind.MARKS)
                 .set(list("shape", "Shape", "What is stamped", "star", AlcRecipe.STAMPS), r("size", 16).px(), n("turn", "Turn", 0, 360, 0, "Turns every mark, in degrees"),
                         r("spin"), r("stretch"), r("rough"));
+        add(new Type("filestamps", "Shapes from a file", ma, "On points", "Puts a shape from your shapes folder on every point: bones, tangrams, machine parts, or a PDF or SVG of your own, full of shapes"))
+                .in("a", "Points", Kind.POINTS).out("o", "Marks", Kind.MARKS)
+                .set(list("file", "Shapes", "One file in the shapes folder, or all of them. Add shapes... copies yours there", "all", "all").names(), list("pick", "Pick", "By chance, or one after another", "by chance", "by chance", "in order").fixed(), n("size", "Size", 2, 400, 60, "How big they are, in pixels").px(),
+                        n("spin", "Any way up", 0, 180, 30, "Turns each one by chance, up to so many degrees either way").whole(), n("turn", "Turn", 0, 360, 0, "Turns every one, in degrees").whole(),
+                        list("as", "Draw", "Toolbar: outlined or filled, as it was set when you drew the stroke. Or always the one", "as the toolbar says", "as the toolbar says", "filled", "outline").fixed(),
+                        n("weight", "Weight", 10, 500, 100, "Of an outline, in percent of the toolbar's line weight").whole(), list("angle", "Angle", "Follow the line: turned the way you draw. Upright: as in the file", "follow the line", "follow the line", "upright").fixed());
         add(new Type(SVG, "My SVG", ma, "On points", "Puts your own drawing on every point. Choose an SVG file, or drop one on it")).in("a", "Points", Kind.POINTS).out("o", "Marks", Kind.MARKS)
                 .set(r("size", 40).px(), n("turn", "Turn", 0, 360, 0, "Turns every drawing, in degrees"),
                         list("angle", "Angle", "Follow the line: turned the way you draw. Upright: as it is in the file", "follow the line", "follow the line", "upright"),
@@ -843,7 +856,7 @@ public final class AlcNodes {
             for (Setting s : t.settings) {
                 b.append("; ").append(s.key).append(s.fixed ? " (no socket) = " : " = ");
                 if (s.choices != null) {
-                    b.append(String.join("|", s.choices)).append(s.names ? "|a picture in textures/grain" : "").append(" [").append(s.choices[s.first]).append(']');
+                    b.append(String.join("|", s.choices)).append(s.names ? "file".equals(s.key) ? "|a file in shapes" : "|a picture in textures/grain" : "").append(" [").append(s.choices[s.first]).append(']');
                 } else if (s.colour != null) {
                     b.append("#rrggbb [").append(AlcGraph.hex(s.colour)).append(']');
                 } else {

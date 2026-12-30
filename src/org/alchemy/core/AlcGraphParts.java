@@ -220,6 +220,8 @@ public final class AlcGraphParts {
         boolean rows;
         /** converted brushes: the line's taper (Path.taper) */
         float taper;
+        /** how strong a mark on each is, 0..1 (null: as strong as any) */
+        float[] alpha;
         /** what marks on them are cut off at (null: nothing) */
         AlcAreaFill.Region clip;
 

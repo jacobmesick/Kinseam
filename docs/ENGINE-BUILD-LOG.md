@@ -424,7 +424,7 @@ December 29, evening. Jacob said yes to packaging the 1,000-stroke copy as the n
    `Kinseam-update-2026.12.21.59.zip` in that folder and install again. The installer also keeps the files it replaces in `update\backups`.
 4. Pull requests 13 (nodes) and 14 (brush groups) are not in it. The next version number is .61.
 
-### Old brushes into nodes, for .62 (branch `claude/nodes-62`)
+### Old brushes into nodes, for .63 (branch `claude/nodes-62`)
 
 1. **Line and Gradient Trail** (`AlcGraphTrail`), "Line nodes" and "Gradient Trail nodes", from three new nodes. **Strokes back**: how many strokes ago this
    one was drawn, as a signal, so any setting can run through the strokes on the canvas; BrushLab gives them one `Row` to be counted in (`Ink.row`).
@@ -448,6 +448,15 @@ December 29, evening. Jacob said yes to packaging the 1,000-stroke copy as the n
 9. **Checked:** `SpinNodeCheck`; filled, line and cut strokes beside the module; 90 strokes with no pause at 57 frames a second, as the module.
 10. **Fixed:** a brush has eight sliders at most, and Gradient Trail nodes had nine and Topography nodes ten, so the last ones did nothing. Fade, Width and
    Blend are on the nodes now. `PulseNodeCheck` counts the sliders of every brush that comes with Kinseam.
+11. **Transient Stamp** (`AlcGraphStamp`), "Transient Stamp nodes", from two new nodes. **Drum hits**: points at the pen, one more on each hit as you draw,
+   then more that step along the finished stroke; with outputs of their own for the kicks, the snares and the hats, so each can have its own colour (the
+   module's Drum Colours). **Shapes from a file**: a shape from the shapes folder on each point. Points can now have a strength (`Points.alpha`), which Dots,
+   Stamps, Small shapes and Shapes from a file draw as opacity.
+12. **Differs from the module:** the hits you draw with belong to the stroke, so they come back the same when the canvas is opened again. After you let go
+   a stroke keeps its newest 60 (Keeps), where the module went on adding shapes for as long as the music played. "Every stroke" lets them all go on. Shapes
+   swell with the bass but don't ripple out of shape.
+13. **Checked:** `StampNodeCheck`; filled and outlined beside the module; 90 strokes with no pause, 23 to 28 frames a second beside the module's 17 to 23
+   (drawn without a graphics card, where big shapes cost most). Shapes from a file leave out what is too small to see at their size.
 
 ## Saved canvases come back moving
 

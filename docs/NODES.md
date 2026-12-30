@@ -196,9 +196,9 @@ Every node, by what comes out of it and what goes into it.
 | | Comes out of | Goes into |
 |---|---|---|
 | **Signal** | every node under Pen, Music, Waves on the tempo, Song sections, and Time and chance, Pressure curve, Press attack, Dwell, Stroke direction, Lean direction, Strokes back, Curve, Math, Number, Fall, Travel, Spectrum along, Pin to properties, Read colour | Curve, Math, Fall, Travel, Pin to properties, Palette, Gradient, Spectrum, the Layer's **Colour**, and **any setting** that takes a wire |
-| **Path** | Pen path, Smooth, Jitter, Wave, Speed stretch, Taper, Snap to grid, Straight runs, Scrawl, Scope, Comb, Glitch, Slice, Mirror copies, Rows, Turn, Overshoot, Orbit, Drips, Turntable, Dance, Field lines, Crawl, Grow | Smooth, Jitter, Wave, Speed stretch, Taper, Snap to grid, Straight runs, Scrawl, Scope, Comb, Glitch, Slice, Mirror copies, Rows, Turn, Overshoot, Orbit, Drips, Turntable, Dance, Field lines, Crawl, Grow, Points along, Marching points, Spray, Points in an area, Line or shape, Ribbon, Nib, Lines, Rays, Weave, Shape, Fill lines, Cells, Contours, Particles, Vine, Roots, Topography, Harmonic lattice |
-| **Points** | Drips, Grow, Points along, Marching points, Spray, Points in an area, Scatter, Vine, Roots, Harmonic lattice | Scatter, Dots, Small shapes, Stamps, My SVG |
-| **Marks** | Grow, Line or shape, Ribbon, Nib, Lines, Rays, Weave, Dots, Small shapes, Stamps, My SVG, Shape, Fill lines, Cells, Contours, Particles, Vine, Roots, Topography, Harmonic lattice, Cutter, Repeat marks, Feedback | Cutter, Repeat marks, Feedback, Layer |
+| **Path** | Pen path, Smooth, Jitter, Wave, Speed stretch, Taper, Snap to grid, Straight runs, Scrawl, Scope, Comb, Glitch, Slice, Mirror copies, Rows, Turn, Overshoot, Orbit, Drips, Turntable, Dance, Field lines, Crawl, Grow | Smooth, Jitter, Wave, Speed stretch, Taper, Snap to grid, Straight runs, Scrawl, Scope, Comb, Glitch, Slice, Mirror copies, Rows, Turn, Overshoot, Orbit, Drips, Turntable, Dance, Field lines, Crawl, Grow, Points along, Marching points, Drum hits, Spray, Points in an area, Line or shape, Ribbon, Nib, Lines, Rays, Weave, Shape, Fill lines, Cells, Contours, Particles, Vine, Roots, Topography, Harmonic lattice |
+| **Points** | Drips, Grow, Points along, Marching points, Drum hits, Spray, Points in an area, Scatter, Vine, Roots, Harmonic lattice | Scatter, Dots, Small shapes, Stamps, Shapes from a file, My SVG |
+| **Marks** | Grow, Line or shape, Ribbon, Nib, Lines, Rays, Weave, Dots, Small shapes, Stamps, Shapes from a file, My SVG, Shape, Fill lines, Cells, Contours, Particles, Vine, Roots, Topography, Harmonic lattice, Cutter, Repeat marks, Feedback | Cutter, Repeat marks, Feedback, Layer |
 | **Colour** | Pin a colour, Colour, My colour, Palette, Alternate, Gradient, Ramp, Spectrum, Mix colours, Adjust colour | Pin a colour, Adjust colour, Read colour, Layer, and **any swatch** |
 | **Layer** | Layer | Brush, and nothing else |
 
@@ -994,6 +994,31 @@ Points spread along a path that march on with the music: gliding when it is loud
 | Jump | 0 to 100 | 100 | one value | They jump on every beat. 0: not at all |
 | Follow ° | 0 to 100 | 100 | one value | How much this layer flows with the stroke's Flow, in percent: 0 stays where you drew it, 100 flows fully. A ribbon that stays while its dots drift, or the other way round |
 
+#### Drum hits
+
+Points that the drums throw down: at the pen while you draw, and stepping along the stroke once you let go. Harder hits make bigger marks.
+
+![Drum hits at work](manual/nodes/drumhits.png)
+
+- **Goes in:** **Path**
+- **Comes out:** **All of them** (points), **Kicks and pen** (points), **Snares** (points), **Hats** (points)
+- **In the picture:** Pen path → Drum hits → Stamps → Layer → Brush
+- **Try:** Put **Stamps**, **My SVG** or **Shapes from a file** on the points. To colour the drums apart, give **Kicks**, **Snares** and **Hats** a layer each.
+
+| Setting | From, to | Starts at | Wire | What it does |
+|---|---|---|---|---|
+| Spacing | 0 to 300 | 50 | one value | Points along the pen as well, so far apart. 0: only where you touch down, and the hits |
+| Step | 8 to 200 | 36 | one value | How far along the stroke the next hit lands, after you let go |
+| Goes on | the newest stroke, every stroke, not at all | the newest stroke | by hand | After you let go, the hits go on along: the newest stroke, every stroke, or none |
+| Keeps | 1 to 300 | 60 | one value | How many hits after you let go stay. A new one then takes the oldest one's place |
+| Fade | 0 to 10 | 0 | all along | Seconds until a point has faded away. 0: they stay |
+| ***With the music*** | | | | *What the beat, the bass and the hi-hats do to it* |
+| Kick | 0 to 200 | 100 | one value | How big a kick's mark is, in percent. 0: none |
+| Snare | 0 to 200 | 100 | one value | How big a snare's mark is, in percent. 0: none |
+| Hat | 0 to 200 | 0 | one value | How big a hi-hat's mark is, in percent. 0: none |
+| Punch | 0 to 100 | 60 | one value | How much bigger a hard hit's mark is than a soft one's |
+| Follow ° | 0 to 100 | 100 | one value | How much this layer flows with the stroke's Flow, in percent: 0 stays where you drew it, 100 flows fully. A ribbon that stays while its dots drift, or the other way round |
+
 #### Spray
 
 Paint from a can: points thrown all round the path, more of them where the pen waits. Give them Dots, Stamps or your own SVG.
@@ -1370,6 +1395,28 @@ Puts a shape on every point. Plug Random into Shape for a mix.
 | Spin | 0 to 360 | 0 | all along | Turns each mark by up to this many degrees |
 | Stretch | 0.2 to 6 | 1 | all along | How long each mark is along the stroke, times its size (1: as long as wide) |
 | Rough | 0 to 100 | 0 | all along | A ragged edge on each mark, different every time |
+
+#### Shapes from a file
+
+Puts a shape from your shapes folder on every point: bones, tangrams, machine parts, or a PDF or SVG of your own, full of shapes.
+
+![Shapes from a file at work](manual/nodes/filestamps.png)
+
+- **Goes in:** **Points**
+- **Comes out:** **Marks**
+- **In the picture:** Pen path → Points along → Shapes from a file → Layer → Brush
+- **Try:** Fill one PDF or SVG with small drawings of your own, add it with **Add shapes...**, and every point takes one of them.
+
+| Setting | From, to | Starts at | Wire | What it does |
+|---|---|---|---|---|
+| Shapes | all | all | by hand | One file in the shapes folder, or all of them. Add shapes... copies yours there |
+| Pick | by chance, in order | by chance | by hand | By chance, or one after another |
+| Size | 2 to 400 | 60 | all along | How big they are, in pixels |
+| Any way up | 0 to 180 | 30 | one value | Turns each one by chance, up to so many degrees either way |
+| Turn | 0 to 360 | 0 | one value | Turns every one, in degrees |
+| Draw | as the toolbar says, filled, outline | as the toolbar says | by hand | Toolbar: outlined or filled, as it was set when you drew the stroke. Or always the one |
+| Weight | 10 to 500 | 100 | one value | Of an outline, in percent of the toolbar's line weight |
+| Angle | follow the line, upright | follow the line | by hand | Follow the line: turned the way you draw. Upright: as in the file |
 
 #### My SVG
 

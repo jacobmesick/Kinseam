@@ -369,6 +369,19 @@ final class AlcGraphBrushes {
                 + "wire p6.o -> mw.b\nwire mw.o -> cu.edge\nwire fa.o -> cl.a\nwire cl.o -> ml.a\nwire p7.o -> ml.b\nwire ml.o -> wh.m\n"
                 + "wire my.o -> mx.c1\nwire my2.o -> mx.c2\nwire ra.o -> mx.m\nwire mx.o -> wh.c1\nwire cu.o -> la.a\nwire mx.o -> la.c\n"
                 + "wire cu.edge -> lb.a\nwire wh.o -> lb.c\nwire la.o -> out.1\nwire lb.o -> out.2\n");
+        add("Transient Stamp nodes", "node p1 pin 0 -430\nset p1.pin = 1\nset p1.affects = all\nset p1.name = Size\nnode p2 pin 0 -260\nset p2.pin = 2\n"
+                + "set p2.affects = all\nset p2.name = Punch\nnode p3 pin 0 -90\nset p3.pin = 3\nset p3.affects = all\nset p3.name = Snare\n"
+                + "node p4 pin 0 80\nset p4.pin = 4\nset p4.affects = all\nset p4.name = Hat\nset p4.v = 0\nnode p5 pin 0 250\n"
+                + "set p5.pin = 5\nset p5.affects = new\nset p5.name = Spacing\nnode p6 pin 0 420\nset p6.pin = 6\nset p6.affects = all\n"
+                + "set p6.name = Scatter\nnode p7 pin 0 590\nset p7.pin = 7\nset p7.affects = all\nset p7.name = Swell\nset p7.v = 0.5\n"
+                + "node p8 pin 0 760\nset p8.pin = 8\nset p8.affects = all\nset p8.name = Fade\nset p8.v = 0\nnode pen pen 235 0\n"
+                + "node dh drumhits 470 0\nset dh.hat = 100\nset dh.fade = 5\nnode sc scatter 705 0\nset sc.scatter = 20\n"
+                + "node ba src-bass 235 400\nnode mb math 470 400\nnode one number 470 560\nnode ad math 705 400\nset ad.op = add\n"
+                + "node ms math 940 400\nnode fs filestamps 1175 0\nnode my mine 1175 -200\nnode la layer 1410 0\nnode out brush 1645 0\n"
+                + "wire pen.o -> dh.a\nwire p2.o -> dh.punch\nwire p3.o -> dh.snare\nwire p4.o -> dh.hat\nwire p5.o -> dh.spacing\n"
+                + "wire p8.o -> dh.fade\nwire dh.o -> sc.a\nwire p6.o -> sc.scatter\nwire ba.o -> mb.a\nwire p7.o -> mb.b\n"
+                + "wire one.o -> ad.a\nwire mb.o -> ad.b\nwire ad.o -> ms.a\nwire p1.o -> ms.b\nwire ms.o -> fs.size\nwire sc.o -> fs.a\n"
+                + "wire fs.o -> la.a\nwire my.o -> la.c\nwire la.o -> out.1\n");
     }
 
     private AlcGraphBrushes() {

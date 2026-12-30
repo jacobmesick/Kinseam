@@ -2484,10 +2484,40 @@ final class AlcNodeCanvas extends JComponent {
                 }
             }));
         }
-        if (s.names) {
+        if (s.names && "file".equals(s.key)) {
+            files(m, n.id, s.key, g().choice(n, s.key));
+        } else if (s.names) {
             pictures(m, n.id, s.key, g().choice(n, s.key));
         }
         return m;
+    }
+
+    /** the files in the shapes folder */
+    private void files(JPopupMenu m, final String id, final String key, String now) {
+        List<String> all = AlcStamps.files();
+        if (!"all".equals(now) && !all.contains(now)) {
+            all.add(now);   // it is missing: chosen all the same
+        }
+        for (final String o : all) {
+            m.add(tick(AlcNodeBox.picture(o), o.equals(now), new Runnable() {
+
+                public void run() {
+                    edit.set(id, key, o);
+                }
+            }));
+        }
+        m.addSeparator();
+        m.add(item("Add shapes...", null, "Copy PDF or SVG files into the shapes folder, and use the last one here", new Runnable() {
+
+            public void run() {
+                if (AlcFolders.addShapes(AlcNodeCanvas.this) > 0) {
+                    AlcStamps.reload();
+                    if (AlcStamps.lastPicked != null && g().node(id) != null) {
+                        edit.set(id, key, AlcStamps.lastPicked);
+                    }
+                }
+            }
+        }));
     }
 
     /** the textures to choose from, Texture Fill's in a menu of their own */

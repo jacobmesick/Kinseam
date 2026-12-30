@@ -85,6 +85,22 @@ public final class AlcGraphTrail {
         }
     }
 
+    /** be counted among the strokes */
+    static void count(AlcGraphRun run) {
+        if (run.ink.row != null) {
+            run.ink.row.enter(run);
+        }
+    }
+
+    /** how many finished strokes were drawn after this one */
+    static int back(AlcGraphRun run) {
+        if (run.ink.row == null) {
+            return 0;
+        }
+        run.ink.row.count(run.now, run.ink.down);
+        return run.ink.row.enter(run).after;
+    }
+
     /** How far back in the trail this stroke is, 0 (the newest) to 1, or how much of it is left, 1 to 0 */
     static final class Back extends AlcGraphNodes.Sig {
 

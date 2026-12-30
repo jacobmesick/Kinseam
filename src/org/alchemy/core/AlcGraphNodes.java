@@ -174,6 +174,11 @@ final class AlcGraphNodes {
             return marks;
         }
 
+        /** and the points */
+        Points pointsOn(String out) {
+            return points;
+        }
+
         final Val set(String key) {
             return settings.get(key);
         }
@@ -245,7 +250,7 @@ final class AlcGraphNodes {
 
         final Points pointsIn() {
             Plug p = in.get("a");
-            return p == null ? AlcGraphParts.NO_POINTS : p.op.points;
+            return p == null ? AlcGraphParts.NO_POINTS : p.op.pointsOn(p.out);
         }
 
         final Sig signalIn(String socket) {
@@ -1536,6 +1541,7 @@ final class AlcGraphNodes {
             points = new Points(a.n, x, y, a.angle, a.u, a.thin, a.ink, a.id);
             points.clip = a.clip;
             points.taper = a.taper;
+            points.alpha = a.alpha;
             points.rows = a.rows;
         }
     }
@@ -1925,7 +1931,7 @@ final class AlcGraphNodes {
             final Points q = pointsIn();
             final Val size = set("size"), stretch = set("stretch"), rough = set("rough");
             final long seed = seed(0);
-            marks = new Marks() {
+            marks = new AlcGraphStamp.OnPoints(q) {
 
                 private final At p = new At();
 
@@ -2085,7 +2091,7 @@ final class AlcGraphNodes {
                 segments[i] = points(units.get(i));
             }
             final long seed = seed(0);
-            marks = new Marks() {
+            marks = new AlcGraphStamp.OnPoints(q) {
 
                 private final At p = new At();
 
@@ -2161,7 +2167,7 @@ final class AlcGraphNodes {
                     sets[i] = (byte) (q.rows ? k % 3 : Math.floorMod(q.id[i], 3L));
                 }
             }
-            marks = new Marks() {
+            marks = new AlcGraphStamp.OnPoints(q) {
 
                 private final At p = new At();
 
@@ -2537,6 +2543,8 @@ final class AlcGraphNodes {
         put("turntable", AlcGraphSpin.Turntable.class);
         put("runs", AlcGraphSpin.Runs.class);
         put("cutter", AlcGraphSpin.Cutter.class);
+        put("drumhits", AlcGraphStamp.Drums.class);
+        put("filestamps", AlcGraphStamp.Shapes.class);
         put("drawnline", AlcGraphTrail.Drawn.class);
         put("cells", AlcGraphLife.Cells.class);
         put("contours", AlcGraphLife.Contours.class);

@@ -269,6 +269,9 @@ public final class AlcGraphRun {
                     && "drawn".equals(g.choice(n, "when"))) {
                 l.add(s);
             }
+            for (int d = 0; "drumhits".equals(n.type) && d < 3; d++) {
+                l.add(AlcGraphStamp.HITS[d]);
+            }
         }
         return l;
     }

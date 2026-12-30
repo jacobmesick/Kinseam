@@ -140,7 +140,7 @@ final class AlcGraphPulse {
             final float width = line ? Math.max(0.1f, run.ink.weight * set("weight").at(run.mid) / 100) : Float.NaN;
             final double by = turned;
             cost = q.n / 8 + 1;
-            marks = new Marks() {
+            marks = new AlcGraphStamp.OnPoints(q) {
 
                 private final At p = new At();
                 private final AffineTransform to = new AffineTransform();

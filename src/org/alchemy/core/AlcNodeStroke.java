@@ -148,7 +148,7 @@ final class AlcNodeStroke extends JPanel {
         if (!drawing || ink.drawn.isEmpty()) {
             for (String s : heardAsDrawn) {
                 if (!ink.drawn.containsKey(s)) {
-                    ink.drawn.put(s, pretend());   // this stroke was drawn before the brush listened to it
+                    ink.drawn.put(s, AlcLab.isHit(s) ? hits(s.length()) : pretend());   // this stroke was drawn before the brush listened to it
                 }
             }
         }
@@ -227,6 +227,15 @@ final class AlcNodeStroke extends JPanel {
                 ink.drawn.get(s)[n] = AlcLab.isHit(s) ? music.hits(s) : music.now(s);
             }
         }
+    }
+
+    /** a hit every so often, not all at once */
+    private static float[] hits(int from) {
+        float[] f = new float[MAX];
+        for (int i = 0; i < MAX; i++) {
+            f[i] = (i + from * 4) / 22;
+        }
+        return f;
     }
 
     private void put(float x, float y, float p, float t) {

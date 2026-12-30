@@ -467,3 +467,13 @@ cutter.edge > layer2.a
 layer2 > brush
 set drawnline.as = filled
 set layer2.c1 = #ffffff
+@ drumhits
+pen > drumhits > stamps > layer > brush
+set drumhits.spacing = 34
+set stamps.size = 30
+@ filestamps
+pen > along > filestamps > layer > brush
+set along.spacing = 62
+set filestamps.file = Bones/Bones-2.pdf
+set filestamps.size = 74
+set filestamps.as = filled
