@@ -129,6 +129,11 @@ public final class AlcStrokeRecorder implements AlcConstants {
     private static int cs, cc, ca;
     private static AlcShape cLast;
 
+    /** As many shapes went as came, which onCanvas() can't tell: it looks again */
+    static void swapped() {
+        cached = null;
+    }
+
     /**
      * Identity set of every shape on the canvas, to notice undo / clear.
      * Shared by all brushes for a few milliseconds (they all ask every frame);

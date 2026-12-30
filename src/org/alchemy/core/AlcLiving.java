@@ -163,6 +163,31 @@ public final class AlcLiving {
         }
     }
 
+    /**
+     * The number everything a brush does by chance in the stroke it begins now follows from. Drawn again (a living SVG,
+     * a saved canvas) the stroke gets the same one, so it comes out the same. Ask once a stroke
+     */
+    public static long seed() {
+        AlcPreviewSandbox copy = AlcPreviewSandbox.current;
+        if (copy != null && copy.seed != null) {
+            return copy.seed;
+        }
+        long seed = System.nanoTime();
+        if (copy == null) {
+            seeded(seed);
+        }
+        return seed;
+    }
+
+    /** Brushes that leave nothing to chance: their strokes come out the same without a seed */
+    private static final java.util.Set<String> SURE = new java.util.HashSet<String>(java.util.Arrays.asList(
+            "Topography", "Inchworm", "Frequency Comb", "Oscilloscope Ribbon", "Line", "Moire"));
+
+    /** Drawn again, does it look as it did? */
+    private static boolean same(AlcLivingDrawing.Stroke s) {
+        return s.recipe != null || s.seed != null || SURE.contains(AlcRenames.current(s.brush));
+    }
+
     /** A brush asked how suddenly the pen was pressed (it can be asked once) */
     static void attack(float a) {
         AlcLivingDrawing.Stroke s = INSTANCE.at;
@@ -743,8 +768,8 @@ public final class AlcLiving {
         AlcLivingRun run = new AlcLivingRun(name);
         for (Map.Entry<AlcLivingDrawing.Stroke, List<AlcShape>> e : old.entrySet()) {
             AlcLivingDrawing.Stroke s = e.getKey();
-            // (drawn again it would lack what an affect did to it: that one stays as it is)
-            if (!alive.get(strokes.indexOf(s)) && s.affects.length() == 0) {
+            // (drawn again it would lack what an affect did to it, or look different: that one stays as it is)
+            if (!alive.get(strokes.indexOf(s)) && s.affects.length() == 0 && same(s)) {
                 AlcShape first = e.getValue().get(0);
                 AlcLivingDrawing.Stroke w = asItStands(s, first);
                 w.twin = s.twin;
@@ -752,6 +777,7 @@ public final class AlcLiving {
                 run.replace(w, e.getValue(), groupOf.get(first));
             }
         }
+        run.around(byIndex);
         if (run.total() > 0) {
             runs.add(run);
             startTimer();
@@ -801,7 +827,7 @@ public final class AlcLiving {
                 java.awt.geom.Rectangle2D b = s.getPath().getBounds2D();
                 sig += b.getX() * 3 + b.getY() * 7 + b.getWidth() * 11 + b.getHeight() * 13 + s.getAlpha();
             }
-            out.add(org.alchemy.mcp.Json.obj("name", r.name, "strokes", r.drawn(), "of", r.total(), "shapes", sh.size(),
+            out.add(org.alchemy.mcp.Json.obj("name", r.name, "strokes", r.drawn(), "of", r.total(), "shapes", sh.size(), "waiting", r.waiting(),
                     "fingerprint", Math.round(sig)));
         }
         return out;

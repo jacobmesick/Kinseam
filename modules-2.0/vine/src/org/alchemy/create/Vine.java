@@ -86,7 +86,7 @@ public class Vine extends AlcModule implements AlcConstants {
         Stroke(long seed) {
             random = new Random(seed);
             nextNode = gap / 2;
-            Color[] c = colours();
+            Color[] c = colours(new Random(seed + 1));
             stemC = c[0];
             leafC = c[1];
             flowerC = c[2];
@@ -292,8 +292,7 @@ public class Vine extends AlcModule implements AlcConstants {
     }
 
     /** stem, leaf, flower and heart colours for a new stroke */
-    private Color[] colours() {
-        Random r = new Random();
+    private Color[] colours(Random r) {
         Color green = GREENS[r.nextInt(GREENS.length)];
         if (TWO.equals(colours)) {
             Color a = canvas.getColor(), b = canvas.getSecondColor();
@@ -321,7 +320,7 @@ public class Vine extends AlcModule implements AlcConstants {
 
     @Override
     public void mousePressed(MouseEvent e) {
-        Stroke s = new Stroke(System.nanoTime());
+        Stroke s = new Stroke(org.alchemy.core.AlcLiving.seed());
         drawing = s;
         live.add(s);
         s.add(e.getX(), e.getY());

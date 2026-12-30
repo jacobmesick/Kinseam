@@ -294,7 +294,7 @@ public class HarmonicLattice extends AlcModule implements AlcConstants {
     @Override
     public void mousePressed(MouseEvent e) {
         penPressure.start();
-        Lattice l = new Lattice(System.nanoTime(), e.getX(), e.getY());
+        Lattice l = new Lattice(org.alchemy.core.AlcLiving.seed(), e.getX(), e.getY());
         drawing = l;
         live.add(l);
         l.pts.add(new float[]{e.getX(), e.getY(), pressure(), 0});

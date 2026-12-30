@@ -244,7 +244,7 @@ public class Roots extends AlcModule implements AlcConstants {
 
     @Override
     public void mousePressed(MouseEvent e) {
-        drawing = new System_(java.lang.System.nanoTime());
+        drawing = new System_(org.alchemy.core.AlcLiving.seed());
         live.add(drawing);
         drawing.pts.add(new float[]{e.getX(), e.getY(), pressure()});
         drawing.ground = new AlcShape(new GeneralPath(), RootMath.paletteAt(drawing.pal, 0), 235, STYLE_FILL, 1);

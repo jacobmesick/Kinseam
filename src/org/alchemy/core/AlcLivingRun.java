@@ -132,6 +132,30 @@ final class AlcLivingRun {
     private final IdentityHashMap<AlcLivingDrawing.Stroke, Spot> spots = new IdentityHashMap<AlcLivingDrawing.Stroke, Spot>();
     private int waiting;
 
+    /** what else is on a saved canvas, for a brush that draws by it */
+    private final IdentityHashMap<AlcShape, Boolean> around = new IdentityHashMap<AlcShape, Boolean>();
+
+    void around(AlcShape[] shapes) {
+        int last = shapes.length;
+        while (last > 0 && (shapes[last - 1] == null || !LAND.equals(shapes[last - 1].brush))) {
+            last--;
+        }
+        for (int i = 0; i < last; i++) {   // (what was drawn after its last stroke never lifted it)
+            if (shapes[i] != null && !LAND.equals(shapes[i].brush)) {
+                around.put(shapes[i], Boolean.TRUE);
+            }
+        }
+    }
+
+    private static final String LAND = "Topography";
+
+    /** Other brushes' strokes lift the land (as saved, so the land stays as it was) */
+    private void scenery(String brush, AlcPreviewSandbox box) {
+        if (brush.equals(LAND)) {
+            box.canvas.shapes.addAll(around.keySet());
+        }
+    }
+
     void replace(AlcLivingDrawing.Stroke s, List<AlcShape> old, List<AlcShape> group) {
         items.add(s);
         strokes++;
@@ -322,6 +346,11 @@ final class AlcLivingRun {
         return strokes;
     }
 
+    /** strokes of a saved canvas still standing as they were saved */
+    int waiting() {
+        return waiting;
+    }
+
     boolean isFedAll() {
         return fedAll;
     }
@@ -487,6 +516,7 @@ final class AlcLivingRun {
         if (real != null && AlcPreviewSandbox.canPreview(real)) {
             try {
                 box = AlcPreviewSandbox.createFrom(real, s.fields, s.w, s.h);
+                scenery(brush, box);
             } catch (Exception ex) {
                 System.err.println("Kinseam living SVG: " + brush + " stands still - " + ex.getMessage());
             }
@@ -534,6 +564,9 @@ final class AlcLivingRun {
             for (List<AlcShape> list : new List[]{b.shapes, b.createShapes, b.affectShapes}) {
                 for (Iterator<AlcShape> it = list.iterator(); it.hasNext();) {
                     AlcShape src = it.next();
+                    if (around.containsKey(src)) {
+                        continue;
+                    }
                     AlcLivingDrawing.Stroke from = src.drawn;
                     Spot spot = from == null ? null : spots.get(from);
                     if (spot != null && spot.gone) {
@@ -595,6 +628,9 @@ final class AlcLivingRun {
             if (p.group != null) {
                 p.group.removeAll(p.old);
             }
+        }
+        if (!out.isEmpty()) {
+            AlcStrokeRecorder.swapped();
         }
         if (changed) {
             c.requestRedraw();

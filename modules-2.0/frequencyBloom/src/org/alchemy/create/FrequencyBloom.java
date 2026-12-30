@@ -257,7 +257,7 @@ public class FrequencyBloom extends AlcModule implements AlcConstants {
 
     @Override
     public void mousePressed(MouseEvent e) {
-        Stroke s = new Stroke(System.nanoTime());
+        Stroke s = new Stroke(org.alchemy.core.AlcLiving.seed());
         drawing = s;
         live.add(s);
         s.lastX = e.getX();
