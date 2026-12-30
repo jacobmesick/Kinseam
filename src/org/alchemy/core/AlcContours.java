@@ -384,15 +384,24 @@ public final class AlcContours {
             if (n == 0) {
                 return;
             }
-            // each end's key to the ends there (piece * 2 + which end)
-            java.util.HashMap<Long, int[]> at = new java.util.HashMap<Long, int[]>(n * 3);
+            // the end each end meets (piece * 2 + which end; -1: none): the first two with the same key, found in a
+            // table of ends, each looked for from its key's own place on
+            int size = Integer.highestOneBit(Math.max(8, n * 2)) << 2, mask = size - 1;
+            int[] table = new int[size], met = new int[n * 2];
+            java.util.Arrays.fill(met, -1);
             for (int i = 0; i < n * 2; i++) {
-                long k = keys[i];
-                int[] e = at.get(k);
-                if (e == null) {
-                    at.put(k, new int[]{i, -1});
-                } else if (e[1] < 0) {
-                    e[1] = i;
+                long k = keys[i], h = k * 0x9E3779B97F4A7C15L;
+                int q = (int) (h >>> 40) & mask;
+                while (table[q] != 0 && keys[table[q] - 1] != k) {
+                    q = q + 1 & mask;
+                }
+                if (table[q] == 0) {
+                    table[q] = i + 1;
+                } else if (met[table[q] - 1] < 0) {
+                    met[table[q] - 1] = i;
+                    met[i] = table[q] - 1;
+                } else {
+                    met[i] = table[q] - 1;   // (a third: it joins on to the first)
                 }
             }
             boolean[] used = new boolean[n];
@@ -403,7 +412,7 @@ public final class AlcContours {
                 // back to the start of its line (or round a closed one)
                 int piece = i, end = 0, steps = 0;
                 while (steps++ < n) {
-                    int o = other(at, piece * 2 + end);
+                    int o = met[piece * 2 + end];
                     if (o < 0 || o / 2 == i || used[o / 2]) {
                         break;
                     }
@@ -416,7 +425,7 @@ public final class AlcContours {
                     used[piece] = true;
                     int out = piece * 2 + 1 - end;
                     p.lineTo(f[out * 2], f[out * 2 + 1]);
-                    int o = other(at, out);
+                    int o = met[out];
                     if (o < 0 || used[o / 2]) {
                         break;
                     }
@@ -424,14 +433,6 @@ public final class AlcContours {
                     end = o % 2;
                 }
             }
-        }
-
-        private int other(java.util.HashMap<Long, int[]> at, int e) {
-            int[] there = at.get(keys[e]);
-            if (there == null) {
-                return -1;
-            }
-            return there[0] == e ? there[1] : there[0];
         }
     }
 

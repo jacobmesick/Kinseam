@@ -41,6 +41,7 @@ import org.alchemy.core.AlcLive;
 import org.alchemy.core.AlcModule;
 import org.alchemy.core.AlcMusic;
 import org.alchemy.core.AlcShape;
+import org.alchemy.core.AlcUndone;
 import org.alchemy.core.AlcStrokeRecorder;
 import org.alchemy.core.AlcSubComboBox;
 import org.alchemy.core.AlcSubControls;
@@ -52,7 +53,6 @@ extends AlcModule
 implements AlcConstants {
     private static final int T = 512;
     private static final int MASK = 511;
-    private static final int MAX_LIVE = 16;
     private static final String NONE = "(none)";
     private static final String ADD = "Add texture...";
     private static final Preferences PREFS = Preferences.userRoot().node("org/alchemy/textureFill");
@@ -77,6 +77,14 @@ implements AlcConstants {
     private FillTexture opacityTex;
     private FillTexture colourTex;
     private final List<Fill> fills = new ArrayList<Fill>();
+    /** undone or cleared strokes: an Undo or a Redo brings every one back moving */
+    private final AlcUndone<Fill> undone = new AlcUndone<Fill>() {
+
+        @Override
+        protected AlcShape anchor(Fill f) {
+            return f.shape;
+        }
+    };
     private final Map<Long, Tile> tiles = new HashMap<Long, Tile>();
     private final int[] alphaLut = new int[256];
     private final int[] rLut = new int[256];
@@ -111,6 +119,7 @@ implements AlcConstants {
                     TextureFill.this.bake(fill);
                 }
                 TextureFill.this.fills.clear();
+                undone.clear();
                 TextureFill.this.tiles.clear();
             }
         });
@@ -136,7 +145,7 @@ implements AlcConstants {
     }
 
     protected void cleared() {
-        this.fills.clear();
+        undone.cleared(fills);
         this.tiles.clear();
     }
 
@@ -512,9 +521,6 @@ implements AlcConstants {
         fill.end = canvas.getSecondColor().getRGB() & 0xFFFFFF;
         fill.hasEnd = true;
         this.fills.add(fill);
-        while (this.fills.size() > 16) {
-            this.bake(this.fills.remove(0));
-        }
         this.render();
         TextureFill.canvas.shapes.add(alcShape);
         canvas.requestRedraw();
@@ -604,13 +610,15 @@ implements AlcConstants {
         float f = Math.min(0.1f, (float)(l - this.lastFrame) / 1000.0f);
         this.lastFrame = l;
         boolean bl = this.music.kick();
-        if (this.fills.isEmpty()) {
+        if (undone.none(this.fills)) {
             return;
         }
         IdentityHashMap<AlcShape, Boolean> identityHashMap = AlcStrokeRecorder.onCanvas();
         Iterator<Fill> iterator = this.fills.iterator();
         while (iterator.hasNext()) {
-            if (identityHashMap.containsKey(iterator.next().shape)) continue;
+            Fill gone = iterator.next();
+            if (identityHashMap.containsKey(gone.shape)) continue;
+            undone.keep(gone);
             iterator.remove();
         }
         if (this.fills.isEmpty()) {

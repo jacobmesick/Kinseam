@@ -43,7 +43,6 @@ public class OscilloscopeRibbon extends AlcModule implements AlcConstants {
     private int echoes = 20;        // feedback copies kept
     private int drift = 30;         // how far echoes travel outward
     private boolean sync = true;    // trigger on a rising zero crossing so the wave stands still
-    private static final int MAX_LIVE = 12;
 
     // -------------------------------------------------------------- State
     private static class Echo {
@@ -68,6 +67,23 @@ public class OscilloscopeRibbon extends AlcModule implements AlcConstants {
         int alpha;
     }
     private final List<Scope> scopes = new ArrayList<Scope>();
+    /** undone or cleared strokes: an Undo or a Redo brings every one back moving */
+    private final AlcUndone<Scope> undone = new AlcUndone<Scope>() {
+
+        @Override
+        protected AlcShape anchor(Scope s) {
+            return s.shape;
+        }
+
+        /** the copies it left behind go; it leaves new ones */
+        @Override
+        protected void back(Scope s) {
+            for (Echo e : s.echoes) {
+                canvas.shapes.remove(e.shape);
+            }
+            s.echoes.clear();
+        }
+    };
     private final List<Point2D.Float> drawing = new ArrayList<Point2D.Float>();
     private AlcShape preview;
     private float[] buffer;
@@ -87,6 +103,7 @@ public class OscilloscopeRibbon extends AlcModule implements AlcConstants {
 
             public void freeze() {
                 scopes.clear();
+                undone.clear();
             }
         });
         timer = new AlcClockTimer(33, new ActionListener() {
@@ -105,7 +122,7 @@ public class OscilloscopeRibbon extends AlcModule implements AlcConstants {
 
     @Override
     protected void cleared() {
-        scopes.clear();
+        undone.cleared(scopes);
     }
 
     // ----------------------------------------------------------------- UI
@@ -228,9 +245,6 @@ public class OscilloscopeRibbon extends AlcModule implements AlcConstants {
         if (s != null) {
             scopes.add(s);
             canvas.shapes.add(s.shape);
-            while (scopes.size() > MAX_LIVE) {
-                scopes.remove(0);
-            }
             update(s);
         }
         canvas.requestRedraw();
@@ -292,16 +306,18 @@ public class OscilloscopeRibbon extends AlcModule implements AlcConstants {
     // ---------------------------------------------------------- Animation
 
     private void animate() {
-        if (scopes.isEmpty()) {
+        if (undone.none(scopes)) {
             return;
         }
         buffer = audio.getWaveform(buffer);
         IdentityHashMap<AlcShape, Boolean> onCanvas = AlcStrokeRecorder.onCanvas();
         IdentityHashMap<AlcShape, Boolean> gone = new IdentityHashMap<AlcShape, Boolean>();
+        final List<Scope> todo = new ArrayList<Scope>();
         Iterator<Scope> it = scopes.iterator();
         while (it.hasNext()) {
             Scope s = it.next();
             if (!onCanvas.containsKey(s.shape)) {
+                undone.keep(s);
                 for (Echo e : s.echoes) {
                     gone.put(e.shape, Boolean.TRUE);
                 }
@@ -311,8 +327,15 @@ public class OscilloscopeRibbon extends AlcModule implements AlcConstants {
             if (s.feedback) {
                 echo(s, gone);
             }
-            update(s);
+            todo.add(s);
         }
+        // Kinseam: every stroke stays alive, however many there are, so they are worked out side by side on all cores
+        AlcParallel.forEach(todo.size(), new java.util.function.IntConsumer() {
+
+            public void accept(int i) {
+                update(todo.get(i));
+            }
+        });
         if (!gone.isEmpty()) {
             Iterator<AlcShape> si = canvas.shapes.iterator();
             while (si.hasNext()) {

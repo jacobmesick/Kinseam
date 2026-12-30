@@ -1,0 +1,22 @@
+{
+	"description" : "A Kinseam drawing that dances to whatever you play. Viewer only.",
+	"file" : "index.html",
+	"general" :
+	{
+		"properties" :
+		{
+			"brightness" : { "fraction" : true, "index" : 2, "max" : 1, "min" : 0.2, "order" : 102, "precision" : 2, "step" : 0.05, "text" : "Brightness", "type" : "slider", "value" : 1 },
+			"movement" : { "fraction" : true, "index" : 1, "max" : 2, "min" : 0, "order" : 101, "precision" : 2, "step" : 0.05, "text" : "Movement", "type" : "slider", "value" : 1 },
+			"sensitivity" : { "fraction" : true, "index" : 0, "max" : 2, "min" : 0.2, "order" : 100, "precision" : 2, "step" : 0.05, "text" : "Sensitivity to music", "type" : "slider", "value" : 1 },
+			"signed" : { "index" : 4, "order" : 104, "text" : "Show signature and logo", "type" : "bool", "value" : true },
+			"showtitle" : { "index" : 5, "order" : 105, "text" : "Show title", "type" : "bool", "value" : true },
+			"zoom" : { "fraction" : true, "index" : 3, "max" : 1.6, "min" : 0.6, "order" : 103, "precision" : 2, "step" : 0.05, "text" : "Zoom", "type" : "slider", "value" : 1 }
+		},
+		"supportsaudioprocessing" : true
+	},
+	"preview" : "preview.jpg",
+	"tags" : [ "Abstract" ],
+	"title" : "Kinseam - Open Enso (test)",
+	"type" : "web",
+	"visibility" : "private"
+}

@@ -1150,7 +1150,7 @@ final class AlcAudioDock extends JDialog implements AlcConstants {
             final AlcSubSlider orig = (AlcSubSlider) c;
             final String name = orig.getTitle();
             final JLabel l = dim(name + " " + orig.getValue());
-            final JSlider s = slider(orig.getMin(), orig.getMax(), orig.getValue());
+            final JSlider s = slider(orig.getMin(), orig.getMax(), orig.shown());
             s.setToolTipText(orig.getToolTipText());
             final boolean[] busy = {false};
             s.addChangeListener(new ChangeListener() {

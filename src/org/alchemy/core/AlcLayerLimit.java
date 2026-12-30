@@ -33,6 +33,13 @@ public final class AlcLayerLimit {
     }
 
     public static final int MIN = 35, MAX = 1000;
+    /** the slider and the box's arrows stop at every so many; any number can be typed */
+    public static final int STEP = 50;
+
+    static int step(int v) {
+        return Math.max(STEP, Math.min(MAX, Math.round(v / (float) STEP) * STEP));
+    }
+
     private final Preferences prefs = Preferences.userRoot().node("org/alchemy/layers");
     private int limit;
     private boolean enabled;
@@ -141,6 +148,25 @@ public final class AlcLayerLimit {
         strokes.addAll(added);
         enforce();
         changed();
+    }
+
+    /** Kinseam: strokes an Undo or a Redo put back count again (they were left out, so the limit let too many stay) */
+    void undone(List<List<AlcShape>> back) {
+        IdentityHashMap<AlcShape, Boolean> have = new IdentityHashMap<AlcShape, Boolean>();
+        for (List<AlcShape> st : strokes) {
+            for (AlcShape s : st) {
+                have.put(s, Boolean.TRUE);
+            }
+        }
+        List<List<AlcShape>> add = new ArrayList<List<AlcShape>>();
+        for (List<AlcShape> st : back) {
+            if (!st.isEmpty() && !have.containsKey(st.get(0))) {
+                add.add(new ArrayList<AlcShape>(st));
+            }
+        }
+        if (!add.isEmpty()) {
+            restored(add);
+        }
     }
 
     void cleared() {

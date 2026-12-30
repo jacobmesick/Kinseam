@@ -215,6 +215,45 @@ public final class AlcGpu implements AlcConstants {
         }
     }
 
+    /**
+     * Kinseam puppets: these strokes, as they look right now, on a see-through picture of their own (the layer view).
+     * Planned here; the card draws it after the canvas's frame. Null: the card can't, the processor should.
+     */
+    static Future<Boolean> beside(final AlcCanvas canvas, List<AlcShape> shapes, final BufferedImage into) {
+        final int[] pixels = pixelsOf(into);
+        if (!isActive() || Engine.instance == null || pixels == null) {
+            return null;
+        }
+        for (AlcShape s : shapes) {
+            Paint p = s.getPaint();
+            if (!(p instanceof Color || p instanceof GradientPaint || p instanceof TexturePaint)
+                    || !AlcBlend.onCard(s.blend) || s.blend == AlcConstants.BLEND_MULTIPLY) {
+                return null;
+            }
+        }
+        try {
+            if (Engine.beside == null) {
+                Engine.beside = executor().submit(new Callable<Engine>() {
+
+                    public Engine call() {
+                        return new Engine(true);
+                    }
+                }).get();
+            }
+            final Engine e = Engine.beside;
+            final Engine.Plan plan = e.plan(canvas, shapes, into.getWidth(), into.getHeight(), true, 1f, null, Integer.MAX_VALUE);
+            return executor().submit(new Callable<Boolean>() {
+
+                public Boolean call() {
+                    return e.draw(plan, pixels, true);
+                }
+            });
+        } catch (Exception ex) {
+            System.err.println("Kinseam GPU: the layer view is drawn on the processor - " + ex);
+            return null;
+        }
+    }
+
     /** the one of the two that isn't showing, at this size */
     private static BufferedImage freeScreenPic(int w, int h) {
         int i = screenPics[0] != null && screenPics[0] == screenPic ? 1 : 0;
@@ -625,7 +664,18 @@ public final class AlcGpu implements AlcConstants {
         // vertex data for one frame
         private FloatBuffer verts;   // the one being filled (one of vertsPool)
         // geometry cache
-        private final Map<AlcShape, Geo> geos = new WeakHashMap<AlcShape, Geo>();
+        // (kept on the shape itself: a lookup for each of 30,000 shapes, each frame, took longer than drawing them)
+        private Geo geo(AlcShape s) {
+            return (Geo) (side ? s.geoBeside : s.geo);
+        }
+
+        private void geo(AlcShape s, Geo g) {
+            if (side) {
+                s.geoBeside = g;
+            } else {
+                s.geo = g;
+            }
+        }
         // textures used this frame, and the pool they come from
         private final IdentityHashMap<Image, Tex> frameTex = new IdentityHashMap<Image, Tex>();
         private final ArrayList<Tex> texPool = new ArrayList<Tex>();
@@ -636,12 +686,21 @@ public final class AlcGpu implements AlcConstants {
 
         static Engine get() {
             if (instance == null) {
-                instance = new Engine();
+                instance = new Engine(false);
             }
             return instance;
         }
 
-        private Engine() {
+        /** draws the puppet's layer view beside the canvas: nothing of the canvas's (its kept base, its numbers) is touched */
+        private final boolean side;
+        private static volatile Engine beside;
+
+        private Engine(boolean side) {
+            this.side = side;
+            if (side) {
+                setUp();   // on the same card thread, in the same context
+                return;
+            }
             if (Alchemy.OS == OS_MAC) {
                 macContext();
             } else {
@@ -715,6 +774,9 @@ public final class AlcGpu implements AlcConstants {
             glBindBuffer(GL_ARRAY_BUFFER, vbo);
             glEnableVertexAttribArray(0);
             glVertexAttribPointer(0, 2, GL_FLOAT, false, 8, 0);
+            if (side) {
+                return;
+            }
             String r = glGetString(GL_RENDERER);
             rendererName = r == null ? "OpenGL" : r.replace("/PCIe/SSE2", "").trim();
             System.out.println("Kinseam GPU: " + glGetString(GL_RENDERER) + " / " + glGetString(GL_VERSION)
@@ -825,7 +887,9 @@ public final class AlcGpu implements AlcConstants {
             fbW = w;
             fbH = h;
             fbSamples = want;
-            samplesInUse = Math.max(1, want);
+            if (!side) {
+                samplesInUse = Math.max(1, want);
+            }
         }
 
         private static int renderbuffer(int samples, int format, int w, int h) {
@@ -921,7 +985,7 @@ public final class AlcGpu implements AlcConstants {
                 bgImage = canvas.getImage();
                 bgAt = canvas.getImageLocation();
             }
-            boolean cacheable = bgImage == null || fx != null;
+            boolean cacheable = !side && (bgImage == null || fx != null);
             Image layerImage = fx != null ? null : bgImage;   // with effects the image goes under them, at the end
 
             // 1. how much of the cached base is still right
@@ -938,12 +1002,12 @@ public final class AlcGpu implements AlcConstants {
             // 2. which strokes above that have stopped changing
             for (int i = m; i < n; i++) {
                 AlcShape s = shapes.get(i);
-                Geo g = geos.get(s);
+                Geo g = geo(s);
                 if (g == null) {
                     g = new Geo();
                     g.changes = Integer.MIN_VALUE;
                     g.stChanges = s.changes;
-                    geos.put(s, g);
+                    geo(s, g);
                 } else if (g.stChanges != s.changes) {
                     g.stChanges = s.changes;
                     g.stFrames = 0;
@@ -953,13 +1017,13 @@ public final class AlcGpu implements AlcConstants {
             }
             int t = m;
             if (cacheable) {
-                while (t < n && geos.get(shapes.get(t)).stFrames >= STABLE_FRAMES) {
+                while (t < n && geo(shapes.get(t)).stFrames >= STABLE_FRAMES) {
                     t++;
                 }
             }
             if (DEBUG) {
                 System.out.println("GPUDBG n=" + n + " m=" + m + " t=" + t + " base=" + baseCount + " cacheable=" + cacheable + " key=" + key
-                        + (n > 0 ? " st0=" + geos.get(shapes.get(Math.min(m, n - 1))).stFrames + " ch=" + shapes.get(Math.min(m, n - 1)).changes : ""));
+                        + (n > 0 ? " st0=" + geo(shapes.get(Math.min(m, n - 1))).stFrames + " ch=" + shapes.get(Math.min(m, n - 1)).changes : ""));
             }
             boolean rebuild = m < baseCount || baseCount == 0;
             int from = rebuild ? 0 : baseCount;
@@ -1009,8 +1073,10 @@ public final class AlcGpu implements AlcConstants {
                     inked++;
                 }
             }
-            AlcGpuInk.inks = inked;
-            AlcGpuInk.outlines = nAll - from - inked;
+            if (!side) {
+                AlcGpuInk.inks = inked;
+                AlcGpuInk.outlines = nAll - from - inked;
+            }
             // shaded ink in the cached base: not drawn again, but its shading is
             int lit = 0;
             for (int i = 0; i < from; i++) {
@@ -1020,7 +1086,15 @@ public final class AlcGpu implements AlcConstants {
                     lit += inks[i] != null ? 1 : 0;
                 }
             }
-            if (inked + lit > 0) {
+            prepare(shapes, from, nAll, frameGeo, inks);
+            int packed = 0;
+            for (int i = from; i < nAll; i++) {
+                packed += frameGeo[i] != null && frameGeo[i].pack != null && frameGeo[i].pack.n > 0 ? 1 : 0;
+            }
+            if (!side) {
+                AlcGpuInk.packed = packed;
+            }
+            if (inked + lit + packed > 0) {
                 p.ink = inkCard.begin(nAll);
             }
             for (int i = 0; i < from && lit > 0; i++) {   // (first, so what is under others stays under them)
@@ -1028,9 +1102,12 @@ public final class AlcGpu implements AlcConstants {
                     inkCard.add(p.ink, i, shapes.get(i), inks[i]);
                 }
             }
-            prepare(shapes, from, nAll, frameGeo, inks);
             for (int i = from; i < nAll; i++) {
                 Geo g = frameGeo[i];
+                if (g != null && g.pack != null && g.pack.n > 0) {
+                    inkCard.add(p.ink, i, shapes.get(i), g.pack);
+                    p.blend[i] = shapes.get(i).blend;
+                }
                 if (inks[i] != null) {
                     AlcShape s = shapes.get(i);
                     inkCard.add(p.ink, i, s, inks[i]);
@@ -1038,7 +1115,7 @@ public final class AlcGpu implements AlcConstants {
                     p.flags[i] = s.getShading() == AlcShape.SHADE_GLASS ? F_GLASS : 0;
                 }
                 p.offs[i] = at;
-                if (g != null) {
+                if (g != null && g.count > 0) {
                     put(g.data, g.count * 2);
                     at += g.count;
                     if (g.fanCount > 0) {
@@ -1086,7 +1163,9 @@ public final class AlcGpu implements AlcConstants {
             p.rs = rs;
             p.fx = fx;
             tGeo = (tGeo * 7 + (System.nanoTime() - t0)) / 8;
-            cachedShapes = baseCount;
+            if (!side) {
+                cachedShapes = baseCount;
+            }
             return p;
         }
 
@@ -1206,6 +1285,9 @@ public final class AlcGpu implements AlcConstants {
             }
             glBindFramebuffer(GL_FRAMEBUFFER, 0);
             sweepTextures();
+            if (side) {
+                return true;
+            }
             long t3 = System.nanoTime();
             tDraw = (tDraw * 7 + (t2 - t1)) / 8;
             tRead = (tRead * 7 + (t3 - t2)) / 8;
@@ -1232,7 +1314,9 @@ public final class AlcGpu implements AlcConstants {
                     count++;
                 }
             }
-            shadedShapes = count;
+            if (!side) {
+                shadedShapes = count;
+            }
             if (count == 0) {
                 return;
             }
@@ -1276,7 +1360,7 @@ public final class AlcGpu implements AlcConstants {
                 if (!s.hasPath()) {
                     continue;
                 }
-                Geo g = i >= from ? frameGeo[i] : geos.get(s);
+                Geo g = i >= from ? frameGeo[i] : geo(s);
                 if (g == null || g.fanCount == 0 || g.data == null) {
                     continue;
                 }
@@ -2528,23 +2612,55 @@ public final class AlcGpu implements AlcConstants {
             float[] trav;   // Kinseam stroke shading: the Travel pulse's strips (x, y, along)
             int travChanges = Integer.MIN_VALUE;
             Object travPath;
+            boolean packs;  // it may be packed (the new engine is on, and nothing about the shape rules it out)
+            AlcPack pack;   // the outline as strips or line pieces, for AlcGpuInk (its n is 0: it is in data instead)
+        }
+
+        /** The new engine may take this outline, packed: a plain colour or blend, not shaded, not textured */
+        private static boolean packs(AlcShape s) {
+            if (!AlcPack.on || !AlcGpuInk.on() || s.isShaded()) {
+                return false;
+            }
+            Paint p = s.getPaint();
+            return p instanceof Color || p instanceof GradientPaint;
         }
 
         /** Geometry for shapes[from..to): outlines that changed are rebuilt, on several cores when many did */
-        private void prepare(List<AlcShape> shapes, int from, int to, Geo[] out, AlcInk[] inks) {
+        private void prepare(final List<AlcShape> shapes, final int from, final int to, final Geo[] out, final AlcInk[] inks) {
             final ArrayList<Geo> stale = new ArrayList<Geo>();
             final ArrayList<AlcShape> staleShape = new ArrayList<AlcShape>();
+            // which outlines changed: looked at a few hundred at a time, on several cores when there are many
+            final boolean[] old = new boolean[Math.max(0, to - from)];
+            AlcParallel.forEach((old.length + LOOK - 1) / LOOK, new java.util.function.IntConsumer() {
+
+                public void accept(int c) {
+                    look(shapes, from, from + c * LOOK, Math.min(to, from + (c + 1) * LOOK), out, inks, old);
+                }
+            });
             for (int i = from; i < to; i++) {
+                if (old[i - from]) {
+                    stale.add(out[i]);
+                    staleShape.add(shapes.get(i));
+                }
+            }
+            buildAll(stale, staleShape);
+        }
+
+        private static final int LOOK = 512;
+
+        /** shapes[a..b): what the card has of each, and whether its outline changed since */
+        private void look(List<AlcShape> shapes, int from, int a, int b, Geo[] out, AlcInk[] inks, boolean[] old) {
+            for (int i = a; i < b; i++) {
                 AlcShape s = shapes.get(i);
                 if (inks[i] != null || !s.hasPath() || s.isHidden()) {
                     out[i] = null;
                     continue;
                 }
-                Geo g = geos.get(s);
+                Geo g = geo(s);
                 if (g == null) {
                     g = new Geo();
                     g.changes = Integer.MIN_VALUE;
-                    geos.put(s, g);
+                    geo(s, g);
                 }
                 out[i] = g;
                 // Kinseam Motion: the outline as drawn (moved by any carry)
@@ -2552,19 +2668,23 @@ public final class AlcGpu implements AlcConstants {
                 Point2D cur = dp.getCurrentPoint();
                 float cx = cur == null ? Float.NaN : (float) cur.getX();
                 float cy = cur == null ? Float.NaN : (float) cur.getY();
-                if (g.changes == s.changes && g.path == dp && g.style == s.style
+                boolean packs = packs(s);
+                if (g.packs == packs && g.changes == s.changes && g.path == dp && g.style == s.style
                         && g.lineWidth == s.drawWidth() && same(g.cx, cx) && same(g.cy, cy)) {
                     continue;
                 }
+                g.packs = packs;
                 g.changes = s.changes;
                 g.path = dp;
                 g.style = s.style;
                 g.lineWidth = s.drawWidth();
                 g.cx = cx;
                 g.cy = cy;
-                stale.add(g);
-                staleShape.add(s);
+                old[i - from] = true;
             }
+        }
+
+        private static void buildAll(final ArrayList<Geo> stale, final ArrayList<AlcShape> staleShape) {
             final int k = stale.size();
             int threads = Math.min(AlcParallel.getCores(), k / 4);
             if (threads <= 1) {
@@ -2598,6 +2718,19 @@ public final class AlcGpu implements AlcConstants {
         }
 
         private static void build(AlcShape s, Geo g) {
+            if (g.pack != null) {
+                g.pack.n = 0;
+            }
+            if (g.packs) {
+                if (g.pack == null) {
+                    g.pack = new AlcPack();
+                }
+                if (g.style == STYLE_STROKE ? g.pack.line((Shape) g.path, g.lineWidth, FLATNESS) : g.pack.fill((Shape) g.path, FLATNESS)) {
+                    g.data = null;
+                    g.count = g.fanCount = 0;
+                    return;
+                }
+            }
             if (g.style == STYLE_STROKE) {
                 band((Shape) g.path, g.lineWidth, g);
             } else {
