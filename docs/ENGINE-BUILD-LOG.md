@@ -284,3 +284,19 @@ first brush. Branch `claude/remove-alchemy-leftovers`, pull request 12, on top o
    new Line module. The manual's PDF and brush pictures have not been made again.
 6. **Coming on the same master:** another Claude thread has changes to the stroke limit and heavy brushes that are not on GitHub yet.
 7. **Not tested:** Windows, tablet, Resolume.
+
+## Old brushes into nodes: Vine first
+
+Jacob, 2026-12-29: everything goes in the node system, and the old menu goes once all brushes are in. Brushes that repeat a motif become
+variations of one. Branch `claude/brushes-into-nodes`. Nothing is folded, removed, merged, released or installed yet.
+
+1. **How a brush module becomes a node:** the same maths, each of its parts an output of its own, its settings as sockets, and a ready-made
+   node brush with its sliders as pins. `AlcGraphVine` is the first; `AlcVine` is the module's `VineMath`, and `VineNodeCheck` fails if they differ.
+2. **"Vine nodes"** is that brush. It can't be called Vine while the module is there: `AlcBrushEntries.list` hides a recipe with a module's name.
+3. **Pen feel:** use the Pressure node (`src-pressure`), as the modules read the same squared pressure. Pressure curve reads the tablet itself, and
+   takes strokes drawn by Claude or a test for a mouse. At 50, 75 and 100% pressure the painted area is within 3% of the module's.
+4. **Speed**, 24 long strokes, software drawing on Linux: 10.2 to 10.9 ms a frame for the module, 11.1 to 11.5 for the nodes.
+5. **Ramp** has "one a stroke": one of its colours for the whole stroke, by chance.
+6. **Differs from the module:** flowers open by loudness until Kinseam knows the song's sections, where the module has them two fifths open.
+   The Colours list (two colours, spectrum, a palette) is not in it: change the colours on its layers.
+7. **Not tested:** Windows, tablet, Resolume, the new engine, saved canvases and living SVGs with the new brush, the slower live tests.

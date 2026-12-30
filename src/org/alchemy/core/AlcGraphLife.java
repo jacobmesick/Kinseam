@@ -760,7 +760,7 @@ final class AlcGraphLife {
 
         @Override
         void make() {
-            marks = in.get("a") == null ? null : in.get("a").op.marks;
+            marks = in.get("a") == null ? null : in.get("a").op.marks(in.get("a").out);
         }
 
         /** where they go now (null: nowhere) */

@@ -164,6 +164,11 @@ final class AlcGraphNodes {
         void make() {
         }
 
+        /** the marks on one of its outputs (most nodes have one) */
+        Marks marks(String out) {
+            return marks;
+        }
+
         final Val set(String key) {
             return settings.get(key);
         }
@@ -2271,7 +2276,7 @@ final class AlcGraphNodes {
 
         private void fill() {
             Plug a = in.get("a"), c = in.get("c");
-            Marks m = a == null ? null : a.op.marks;
+            Marks m = a == null ? null : a.op.marks(a.out);
             Marks was = shown;
             List<AlcGraphRun.Piece> had = pieces;
             GeneralPath kept = pieces.size() == 1 ? pieces.get(0).base : null;
@@ -2514,6 +2519,7 @@ final class AlcGraphNodes {
         }
         put("wave", Wave.class);
         put("grow", AlcGraphLife.Grow.class);
+        put("vine", AlcGraphVine.class);
         put("cells", AlcGraphLife.Cells.class);
         put("contours", AlcGraphLife.Contours.class);
         put("particles", AlcGraphLife.Particles.class);

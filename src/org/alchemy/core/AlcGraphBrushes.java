@@ -236,6 +236,20 @@ final class AlcGraphBrushes {
                 + "node ni nib 560 20\nset ni.width = 30\nset ni.thickness = 8\nnode re repeat 840 20\nset re.kind = kaleido\nset re.copies = 11\n"
                 + "node al alternate 840 140\nset al.c1 = #46d8c8\nset al.c2 = #5a7af0\nnode l1 layer 1120 20\nnode out brush 1400 -20\nwire sa.o -> cu.a\n"
                 + "wire cu.o -> ni.width\nwire pen.o -> sm.a\nwire sm.o -> ni.a\nwire ni.o -> re.a\nwire re.o -> l1.a\nwire al.o -> l1.c\nwire l1.o -> out.1\n");
+        add("Vine nodes", "node pp src-pressure 0 120\nnode n3 number 0 340\nset n3.v = 0.3\nnode mx math 235 200\nset mx.op = biggest\n"
+                + "node p1 pin 470 200\nset p1.pin = 1\nset p1.affects = new\nset p1.name = Size\nnode p2 pin 470 400\n"
+                + "set p2.pin = 2\nset p2.affects = new\nset p2.name = Leaves apart\nnode p3 pin 470 560\nset p3.pin = 3\n"
+                + "set p3.affects = new\nset p3.name = Flowers\nnode p4 pin 470 720\nset p4.pin = 4\nset p4.affects = all\n"
+                + "set p4.name = Grow\nnode p5 pin 470 880\nset p5.pin = 5\nset p5.affects = all\nset p5.name = Shed\n"
+                + "node p6 pin 470 1040\nset p6.pin = 6\nset p6.affects = all\nset p6.name = Wilt\nnode pen pen 470 0\n"
+                + "node v vine 705 200\nnode gr ramp 940 -40\nset gr.by = one a stroke\nset gr.colours = 4\nset gr.c1 = #489640\n"
+                + "set gr.c2 = #60a84c\nset gr.c3 = #3a8658\nset gr.c4 = #6ea03c\nnode mi mine 940 720\nnode l1 layer 1175 0\n"
+                + "set l1.c1 = #3a6830\nnode l2 layer 1175 200\nset l2.c1 = #3a6830\nnode l3 layer 1175 400\nnode l4 layer 1175 600\n"
+                + "node l5 layer 1175 800\nset l5.c1 = #face5a\nnode out brush 1410 300\nwire pp.o -> mx.a\nwire n3.o -> mx.b\n"
+                + "wire mx.o -> p1.a\nwire pen.o -> v.a\nwire p1.o -> v.size\nwire p2.o -> v.gap\nwire p3.o -> v.flowers\n"
+                + "wire p4.o -> v.grow\nwire p5.o -> v.shed\nwire p6.o -> v.wilt\nwire v.o -> l1.a\nwire v.tendrils -> l2.a\n"
+                + "wire v.leaves -> l3.a\nwire gr.o -> l3.c\nwire v.flowers -> l4.a\nwire mi.o -> l4.c\nwire v.hearts -> l5.a\n"
+                + "wire l1.o -> out.1\nwire l2.o -> out.2\nwire l3.o -> out.3\nwire l4.o -> out.4\nwire l5.o -> out.5\n");
     }
 
     private AlcGraphBrushes() {

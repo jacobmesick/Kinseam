@@ -196,9 +196,9 @@ Every node, by what comes out of it and what goes into it.
 | | Comes out of | Goes into |
 |---|---|---|
 | **Signal** | every node under Pen, Music, Waves on the tempo, Song sections, and Time and chance, Pressure curve, Press attack, Dwell, Stroke direction, Lean direction, Curve, Math, Number, Fall, Travel, Spectrum along, Pin to properties, Read colour | Curve, Math, Fall, Travel, Pin to properties, Palette, Gradient, Spectrum, the Layer's **Colour**, and **any setting** that takes a wire |
-| **Path** | Pen path, Smooth, Jitter, Wave, Taper, Snap to grid, Scrawl, Scope, Comb, Glitch, Slice, Mirror copies, Rows, Turn, Overshoot, Orbit, Drips, Crawl, Grow | Smooth, Jitter, Wave, Taper, Snap to grid, Scrawl, Scope, Comb, Glitch, Slice, Mirror copies, Rows, Turn, Overshoot, Orbit, Drips, Crawl, Grow, Points along, Spray, Points in an area, Ribbon, Nib, Lines, Rays, Weave, Shape, Fill lines, Cells, Contours, Particles |
-| **Points** | Drips, Grow, Points along, Spray, Points in an area, Scatter | Scatter, Dots, Stamps, My SVG |
-| **Marks** | Grow, Ribbon, Nib, Lines, Rays, Weave, Dots, Stamps, My SVG, Shape, Fill lines, Cells, Contours, Particles, Repeat marks, Feedback | Repeat marks, Feedback, Layer |
+| **Path** | Pen path, Smooth, Jitter, Wave, Taper, Snap to grid, Scrawl, Scope, Comb, Glitch, Slice, Mirror copies, Rows, Turn, Overshoot, Orbit, Drips, Crawl, Grow | Smooth, Jitter, Wave, Taper, Snap to grid, Scrawl, Scope, Comb, Glitch, Slice, Mirror copies, Rows, Turn, Overshoot, Orbit, Drips, Crawl, Grow, Points along, Spray, Points in an area, Ribbon, Nib, Lines, Rays, Weave, Shape, Fill lines, Cells, Contours, Particles, Vine |
+| **Points** | Drips, Grow, Points along, Spray, Points in an area, Scatter, Vine | Scatter, Dots, Stamps, My SVG |
+| **Marks** | Grow, Ribbon, Nib, Lines, Rays, Weave, Dots, Stamps, My SVG, Shape, Fill lines, Cells, Contours, Particles, Vine, Repeat marks, Feedback | Repeat marks, Feedback, Layer |
 | **Colour** | Pin a colour, Colour, My colour, Palette, Alternate, Gradient, Ramp, Spectrum, Mix colours, Adjust colour | Pin a colour, Adjust colour, Read colour, Layer, and **any swatch** |
 | **Layer** | Layer | Brush, and nothing else |
 
@@ -1057,6 +1057,28 @@ Throws dots, sparks, stamps or puffs off the path: on a hit, while you draw, or 
 | ***With the music*** | | | | *What the beat, the bass and the hi-hats do to it* |
 | Twinkle | 0 to 100 | 0 | one value | The hi-hats flash some of the particles bright |
 
+#### Vine
+
+A vine that grows along the path. Leaves unfurl as it passes, buds open as the music builds, a drop shakes petals off, and it wilts in silence. Its parts come out one by one: give each its own Layer.
+
+![Vine at work](manual/nodes/vine.png)
+
+- **Goes in:** **Path**
+- **Comes out:** **Stem** (marks), **Tendrils** (marks), **Leaves** (marks), **Flowers** (marks), **Hearts** (marks), **Flower places** (points)
+- **In the picture:** Pen path → Vine → Layer → Brush; Vine (Leaves) → Layer → Brush; Vine (Flowers) → Layer → Brush
+- **Try:** 
+
+| Setting | From, to | Starts at | Wire | What it does |
+|---|---|---|---|---|
+| Size | 4 to 40 | 14 | one value | How big the stem, leaves and flowers are. A signal is read where the stroke starts |
+| Leaves apart | 12 to 120 | 34 | one value | How far apart the leaves are along the vine |
+| Flowers | 0 to 100 | 35 | one value | How many leaves have a flower. 0: just leaves and tendrils |
+| ***With the music*** | | | | *What the beat, the bass and the hi-hats do to it* |
+| Grow | 0 to 100 | 55 | one value | How fast it grows along the path; loud music speeds it up. 100: at once |
+| Shed | 0 to 100 | 60 | one value | How much falls on a drop: petals first, then leaves. They grow back. 0: nothing falls |
+| Wilt | 0 to 100 | 70 | one value | How far it wilts in silence: leaves hang and turn brown, flowers close. 0: never |
+| Follow ° | 0 to 100 | 100 | one value | How much this layer flows with the stroke's Flow, in percent: 0 stays where you drew it, 100 flows fully. A ribbon that stays while its dots drift, or the other way round |
+
 ### Marks: On points
 
 #### Dots
@@ -1376,7 +1398,7 @@ Two to eight colours, or the rainbow, laid over the marks: along them, inward in
 | Setting | From, to | Starts at | Wire | What it does |
 |---|---|---|---|---|
 | From | my two, own, strip, rainbow | own | all along | My two: Primary and Secondary. Own: the colours here. Strip: Kinseam's palette strip. Rainbow: starting somewhere else each stroke |
-| Colours run | along, across, inward, by chance, one by chance, in turn, by place | along | all along | Along or across the marks, inward from the edge, by chance, one after another, or where Place says |
+| Colours run | along, across, inward, by chance, one by chance, in turn, by place, one a stroke | along | all along | Along or across the marks, inward from the edge, by chance, one after another, where Place says, or one of them for the whole stroke, by chance |
 | Ping pong | off, once, twice, three times, four times | off | all along | The colours run there and back: first, last, first again, as many times as you say. More Steps make it smoother |
 | Slide ° | off, time, beat, bass, kick | off | by hand | The ping pong travels along the marks, on finished strokes too: steadily with time, a step on every beat, or pushed by the bass or the kick |
 | Slide way ° | one way, back and forth | one way | by hand | One way: like light running along the line. Back and forth: it turns round after each there-and-back |

@@ -258,7 +258,7 @@ public final class AlcNodes {
             {"spray", "radius density soft"}, {"area", "spacing angle scatter"}, {"nib", "width thickness angle"}, {"lines", "count gap width"}, {"rays", "spacing length width"},
             {"weave", "join spacing width"}, {"stamps", "shape size turn"}, {"mysvg", "size turn"}, {"shape", "style width blend"}, {"hatch", "rows angle width"}, {"cells", "pattern style size"},
             {"contours", "field spacing width"}, {"particles", "particle speed size"}, {"repeat", "kind copies speed"}, {"feedback", "echoes zoom turn"}, {"alternate", "c1 c2 every"},
-            {"ramp", "by colours c1 c2 c3 c4 c5 c6 c7 c8"}}) {
+            {"vine", "size gap flowers grow shed wilt"}, {"ramp", "by colours c1 c2 c3 c4 c5 c6 c7 c8"}}) {
             MAIN.put(s[0], s[1]);
         }
     }
@@ -649,6 +649,14 @@ public final class AlcNodes {
                         r("size").px(), r("sizevar").whole(), r("growth").whole(), r("stretch"), r("spin").whole(), r("fade").whole(),
                         list("by", "Colours run", "Place: by where on the path each was thrown. Age: as they get older", "place", "place", "age"), r("settle").whole(), r("twinkle").whole().in(MUSIC));
 
+        add(new Type("vine", "Vine", ma, "Along a path", "A vine that grows along the path. Leaves unfurl as it passes, buds open as the music builds, a drop shakes petals off, and it wilts in silence. Its parts come out one by one: give each its own Layer"))
+                .in("a", "Path", Kind.PATH).out("o", "Stem", Kind.MARKS).out("tendrils", "Tendrils", Kind.MARKS).out("leaves", "Leaves", Kind.MARKS).out("flowers", "Flowers", Kind.MARKS)
+                .out("hearts", "Hearts", Kind.MARKS).out("places", "Flower places", Kind.POINTS)
+                .set(n("size", "Size", 4, 40, 14, "How big the stem, leaves and flowers are. A signal is read where the stroke starts").px().whole(),
+                        n("gap", "Leaves apart", 12, 120, 34, "How far apart the leaves are along the vine").px().whole(), n("flowers", "Flowers", 0, 100, 35, "How many leaves have a flower. 0: just leaves and tendrils").whole(),
+                        n("grow", "Grow", 0, 100, 55, "How fast it grows along the path; loud music speeds it up. 100: at once").whole().in(MUSIC),
+                        n("shed", "Shed", 0, 100, 60, "How much falls on a drop: petals first, then leaves. They grow back. 0: nothing falls").whole().in(MUSIC),
+                        n("wilt", "Wilt", 0, 100, 70, "How far it wilts in silence: leaves hang and turn brown, flowers close. 0: never").whole().in(MUSIC), r("follow").whole());
         add(new Type("repeat", "Repeat marks", ma, "Copy", "Draws finished marks again: mirrored, round the canvas, spinning round the stroke, or in a row. Mirror copies and Rows repeat the path instead, so each copy can look different"))
                 .in("a", "Marks", Kind.MARKS).out("o", "Marks", Kind.MARKS)
                 .set(list("kind", "Kind", "Mirror: left to right, then up and down (3 at most). Kaleido: turned round the middle of the canvas. Spin: round the stroke, turning. Row: one after another", "kaleido",
@@ -682,7 +690,7 @@ public final class AlcNodes {
         Type ramp = add(new Type("ramp", "Ramp", co, "Blend", "Two to eight colours, or the rainbow, laid over the marks: along them, inward in rings, by chance, in turn, or wherever a signal says"))
                 .out("o", "Colour", Kind.COLOUR)
                 .set(list("from", "From", "My two: Primary and Secondary. Own: the colours here. Strip: Kinseam's palette strip. Rainbow: starting somewhere else each stroke", "own", AlcGraphRamp.FROM),
-                        list("by", "Colours run", "Along or across the marks, inward from the edge, by chance, one after another, or where Place says", "along", AlcGraphRamp.BY),
+                        list("by", "Colours run", "Along or across the marks, inward from the edge, by chance, one after another, where Place says, or one of them for the whole stroke, by chance", "along", AlcGraphRamp.BY),
                         list("pingpong", "Ping pong", "The colours run there and back: first, last, first again, as many times as you say. More Steps make it smoother", "off", AlcRecipe.PONGS).late(),
                         list("slide", "Slide", "The ping pong travels along the marks, on finished strokes too: steadily with time, a step on every beat, or pushed by the bass or the kick", "off", AlcLab.SLIDES).fixed().late(),
                         list("slideway", "Slide way", "One way: like light running along the line. Back and forth: it turns round after each there-and-back", "one way", AlcLab.SLIDE_WAYS).fixed().late(),
