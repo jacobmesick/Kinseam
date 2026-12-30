@@ -232,7 +232,7 @@ final class AlcPuppetView {
                 w = next.w;
                 h = next.h;
                 imAt = next.m;
-                next.im = was;   // drawn over next time
+                next.im = was == im ? null : was;   // drawn over next time (never the one that shows: after a zoom the two were one)
             } catch (Exception e) {
                 System.err.println("Kinseam puppets: an outline could not be drawn - " + e);
                 imAt = m;

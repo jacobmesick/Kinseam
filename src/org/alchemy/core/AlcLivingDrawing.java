@@ -61,6 +61,8 @@ final class AlcLivingDrawing {
         String affects = "";
         /** it can't be drawn again by itself (a tap that filled what other strokes enclosed): its shapes are kept instead */
         boolean stillOnly;
+        /** Freeze stopped it: a saved canvas keeps it as it is, and it comes back still */
+        boolean held;
         /** from the canvas it was drawn on to where it stands now */
         AffineTransform place = new AffineTransform();
         /** Mirror's copies, on the canvas it stands on (null: none) */

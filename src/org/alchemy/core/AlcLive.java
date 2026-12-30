@@ -96,6 +96,7 @@ public final class AlcLive {
                 ex.printStackTrace();
             }
         }
+        AlcLiving.get().frozen();
         freezeCount++;
         AlcSongs.get().frozen();
         if (Alchemy.canvas != null) {

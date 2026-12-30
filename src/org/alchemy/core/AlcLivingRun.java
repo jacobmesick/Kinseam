@@ -93,8 +93,12 @@ final class AlcLivingRun {
         }
     }
 
+    /** the strokes of a saved canvas, not a living SVG */
+    boolean ofCanvas;
+
     /** For the strokes of a saved canvas (replace()): each takes the place of the shapes it was saved as */
     AlcLivingRun(String name) {
+        ofCanvas = true;
         this.name = name;
         finished = true;
         fitScale = 1;

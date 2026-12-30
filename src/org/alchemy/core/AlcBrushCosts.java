@@ -57,7 +57,7 @@ final class AlcBrushCosts {
     }
 
     private static String fingerprint(AlcBrushEntries.Entry e) {
-        return MODEL + "-" + plainFingerprint(e);
+        return MODEL + (AlcInk.wanted() ? "n" : "") + "-" + plainFingerprint(e);   // (the new engine has its own costs)
     }
 
     private static String plainFingerprint(AlcBrushEntries.Entry e) {
@@ -204,7 +204,7 @@ final class AlcBrushCosts {
     /** the last measureAll as CSV (a spreadsheet opens it) */
     static String csv() {
         StringBuilder b = new StringBuilder("brush,level,moving strokes per 60 FPS frame,ms per moving stroke,settles after (s),pieces,"
-                + "leaves graphics card,biggest cause,fix,ms per unit on this computer\n");
+                + "leaves graphics card,biggest cause,fix,ms per unit on this computer,measured for\n");
         for (int i = 0; lastAll != null && i < lastAll.size(); i++) {
             AlcCostProbe.Result r = lastResults[i];
             AlcCostProbe.Part top = null;
@@ -225,7 +225,7 @@ final class AlcBrushCosts {
                 b.append(",,,,,");
             }
             b.append(cell(top == null ? (r.measured ? "" : r.why) : top.what)).append(',').append(cell(top == null ? "" : top.fix)).append(',')
-                    .append(String.format(java.util.Locale.ROOT, "%.6f", AlcCost.msPerUnit())).append('\n');
+                    .append(String.format(java.util.Locale.ROOT, "%.6f", r.work >= 0 ? AlcCost.INK_UNIT_MS : AlcCost.msPerUnit())).append(r.work >= 0 ? ",the new engine" : ",the usual engine").append('\n');
         }
         String fx = AlcFxCost.summary(System.currentTimeMillis());
         if (fx.length() > 0) {   // the effects as set now: the same every frame, whichever brush

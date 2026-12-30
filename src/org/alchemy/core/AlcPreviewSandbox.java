@@ -300,6 +300,9 @@ final class AlcPreviewSandbox {
 
     private int savedBlend;
 
+    /** time the brush copy has spent moving its strokes, and in how many goes (Swing thread) */
+    long workNanos, workRuns;
+
     void enter() {
         if (depth++ > 0) {
             return;

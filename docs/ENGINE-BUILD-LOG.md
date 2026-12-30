@@ -424,7 +424,50 @@ December 29, evening. Jacob said yes to packaging the 1,000-stroke copy as the n
    `Kinseam-update-2026.12.21.59.zip` in that folder and install again. The installer also keeps the files it replaces in `update\backups`.
 4. Pull requests 13 (nodes) and 14 (brush groups) are not in it. The next version number is .61.
 
-### Old brushes into nodes, for .63 (branch `claude/nodes-62`)
+## Put together as 2026.12.21.61
+
+December 30. Branch `claude/ship-61`, from `claude/stroke-limit` (94c5ef8b). Not merged to master, not released.
+
+1. **Fixed:** once the last stroke had left the canvas, the Brush Lab stopped before the step that empties the canvas fluid and lets it sleep, so its
+   currents were kept and moved the next stroke. It runs one frame more now (`rested` in `BrushLab.animate`). The live tests `pulse` and `drift` found it.
+   Anything else that must be put to rest when a brush has no strokes left has to come before `if (undone.none(live)) return`, or get that extra frame.
+2. **Made:** the PDF manual, the installer and the update zip.
+3. **Tests:** `showlog.sh` sets its own colours. When running tests by hand, don't run the same live test in two folders at once: each stops the other's Kinseam.
+4. **Not in it:** pull requests 13 (nodes) and 14 (brush groups).
+
+## After .60
+
+1. **.60 is installed** on Jacob's PC (December 29, 21:43): 47 files updated, and it started again by itself.
+2. **Late layers** (f147459d, not in .60): a layer that a node brush adds after the pen has lifted (tips, sap, flowers) was counted for no stroke, or for the
+   next one when that began within 160 ms. So it stayed behind when its stroke was removed. `AlcLayerLimit.joined` gives it to its own stroke.
+   First version from the nodes work; the quick-stroke case and `LateLayerCheck` were added here.
+   With the first version, on nodes 8fe34832: 45 strokes drawn a third of a second apart all moved (Roots nodes and Vine nodes); drawn at once, 26 and 21 of 45.
+   **Still to do:** the same test with the final version and without any fix, and all the checks. Stopped because Kinseam was in use.
+3. **Jacob's first report on .60:** 500 Wisp strokes, limit 500, 58 to 60 FPS, all moving; the meter said about 920 fit.
+4. **Jacob's new brush cost list** showed two brushes far dearer than the list from before .60. Neither got slower:
+   Moire draws the same lines in .59 and .60 (36,200 units at Spacing 6, 5,060 at 20), and the old figure fits a Spacing near 20.
+   Transient Stamp was measured in silence then (18 stamps, settled at once) and with music now (63, never settles). The list measures brushes as they are set, with what is playing.
+5. **"What is costing now"** said 35 ms a frame for those Wisps while the picture took 1 ms: it used a cost per line learnt from slower drawing. It is now
+   never more than the measured drawing time (`AlcCost.msPerUnitNow`). **Still open:** the brush cost list and Brush Lab's cost use the learnt figure too,
+   so they say far too few strokes fit on the new engine.
+6. **The brush cost list on the new engine (built, not calibrated yet):** the probe now times the brush's own work with 8 strokes in its private copy
+   (`AlcCostProbe.timeWork`) and adds an estimate for drawing (`AlcCost.inkMs`) instead of the learnt cost per line. The learnt cost is no longer
+   updated while the new engine draws, and costs kept for one engine aren't shown for the other. The two drawing constants are ESTIMATES: they fit one real
+   canvas (500 Wisps, 1500 shapes, 0.95 ms measured, 1.02 worked out; the units were worked back from the old 35.2 ms figure).
+   **To do with Kinseam closed:** time Frost (many shapes), Silk Ribbon, Moire (many lines) and Wisp, set the constants from that, and compare the list's
+   "strokes per frame" with the Performance meter. The timing path itself has only run in checks without the new engine, so it is untested there.
+7. **Agreed by Jacob for after .61:** simple motion on the graphics card first, then the show on its own thread, in steps, behind a switch that is off at first.
+   Jacob's readings with 500 Wisps: graphics card 13% busy, processor 12 to 14%.
+8. **Thread pool fix, from the nodes branch (PR 13, ffeb1097), not in this branch:** `AlcParallel.paint` asked for a pool of another size than `forEach`, so
+   threads were started anew every frame while a Brush Lab or node brush moved. Don't fix it here again: it comes with PR 13. The timings of item 6 and the
+   late-layers test must run on this branch combined with PR 13 (ffeb1097 or later), or they measure the old behaviour.
+9. **`claude/next-61` (1b1f9e03) merged into this local branch:** 37 brush groups, five node brushes, saved canvases that reopen moving, the thread pool
+   fix. It had been checked on Linux only. The one code conflict was in `AlcClockTimer` (both additions kept). The version number is still .60's.
+   **Late-layers test passed on this merge** (Windows, new engine, all modules built): 45 strokes of Roots nodes and of Vine nodes, drawn with no pause and
+   with .3 s between: 45 of 45 alive each time, 55 to 60 FPS. (The control without the fix was not run again.)
+   Still to do, in this order: `tools/check.sh ALL`, the brush cost timings (item 6), the try-out copy with a copy of Jacob's settings. A try-out copy for Jacob comes after those; .61 is packaged only on Jacob's yes.
+
+## Old brushes into nodes, for .63 (branch `claude/nodes-62`, on master since .62)
 
 1. **Line and Gradient Trail** (`AlcGraphTrail`), "Line nodes" and "Gradient Trail nodes", from three new nodes. **Strokes back**: how many strokes ago this
    one was drawn, as a signal, so any setting can run through the strokes on the canvas; BrushLab gives them one `Row` to be counted in (`Ink.row`).
@@ -586,3 +629,42 @@ variations of one. Branch `claude/brushes-into-nodes`. Nothing is folded, remove
     chose the leads. A family stands in its lead's folder, or its old brush's when an example leads it (Hoarfrost stands under Particles, with Frost
     under it). The search shows brushes on their own, and so does a chip whose folder the family isn't in. `BrushListCheck`, `brushlist.sh`.
 14. **Not tested:** Windows, tablet, Resolume, living SVGs with the new brushes, the slower live tests.
+
+## The next update (.62): put together and in a try-out copy, 2026-12-30
+
+.61 is Jacob's other chat's version (`claude/ship-61`), so this one is .62. NOT packaged: Jacob tries it first and has to say yes.
+
+1. **Merged into the local branch `claude/stroke-limit`:** `claude/next-61` up to 778fa310, `claude/ship-61` (47032eb5), and this thread's own work
+   (late layers, "What is costing now", the brush costs). Not pushed.
+2. **Fixed: Freeze and saved canvases.** The new code that wakes a saved canvas knew nothing of Freeze: a frozen canvas moved again once opened. Freeze now marks the
+   strokes (`AlcLivingDrawing.Stroke.held`), they are saved without their recording, and an opened canvas stops when Freeze is used. `canvasalive.sh` has it.
+3. **Fixed: half drawn puppet outlines** (since 3a5c104c, so in .60 too). After a zoom or a resize the outline picture that shows and the one being drawn were the
+   same one. Guide lines on the artist's screen only. `PuppetOutlineCheck`: 140 of 420 before, 0 after.
+4. **Tested on Windows, on the RTX 5090:** all checks (190 ok, before the outline fix; the puppet checks again after it); `canvasalive.sh`'s test with the new engine;
+   the feature test with the engine on and off; late layers 45 of 45; twelve brushes, the five new node brushes among them, on a copy of Jacob's settings.
+5. **Checks that fail:** the known ones (DriftCores now and then, NodeConvert, PenLift, Replay, UpdaterScript, OnAir) and, new, for the nodes thread:
+   `RecipeCheck` (the new node brushes come with 6 to 8 pin nodes, it allows 4) and `TidyCheck` (nodes lie behind others when they are opened). 8 open windows: not run.
+6. **Not tested:** the pen, Resolume, real music, Jacob's MIDI pads.
+7. **Try-out copy:** `kinseam-dev/try-62`, "Try Kinseam .62.cmd", with a fresh copy of Jacob's settings, brushes, puppets, canvases and last drawing. Test scripts: `release-61/`.
+8. **The brush cost list, set from real timings** (this replaces "ESTIMATES" and "not calibrated" in "After .60", item 6). 60 strokes each of six brushes at
+   1920x1080 on the RTX 5090, new engine (`release-61/inkcost.py`). Lines drawn from the pen's points cost next to nothing for their length; shapes that come
+   as outlines cost 0.000002 ms a unit; every shape 0.00016 ms. The brush's own work is what each further stroke adds, not a share of everything.
+   ms a stroke, list / measured: Wisp 0.076 / 0.032, Frost 0.142 / 0.094, Silk Ribbon 0.105 / 0.045, Moire 0.185 / 0.116, Tessellation 0.043 / 0.014,
+   Neon Lines 0.037 / 0.015. The list's test stroke is about 1.4 times as long as the ones timed; the rest of the difference is the list being careful, up to twice.
+   Trust the Performance meter for what is on the canvas; the list compares brushes. Other graphics cards: not timed.
+9. **`claude/next-61` 22af6b06 merged:** the five node brushes open with nothing hidden, and `RecipeCheck` allows 8 pins (see item 5).
+10. **Final build of the try-out copy:** all checks run again on it: 190 ok. TidyCheck passes; RecipeCheck fails only its old line ("Ribbon reads the same").
+   `NodeColourCheck` fails now and then, 4 of 10 here, and on .60 with .60's own test 8 of 12, at the same places: not new. NodeGrowth and DriftCores
+   failed once in the full run and passed three times alone. `kinseam-dev/try-62` was refreshed with this build before it was ever opened.
+11. **.61 is released** (master d495c16, tag v2026.12.21.61, the same files as `claude/ship-61`). Jacob, 2026-12-30: start from the current master, the next
+   version is .62, don't merge or release until told. Master is merged into this branch; no file changed, so the try-out copy is still this code.
+
+## Put together as 2026.12.21.62
+
+December 30, morning. Jacob said yes to merging .62, making its install package and publishing it.
+
+1. **Package:** `Kinseam-update-2026.12.21.62.zip` with its `.sha256` (`kinseam-dev/release-62/pack.py`): .61's package with this branch's classes and its 46 built
+   modules. The libraries, the core module and the PDF manual are .61's: **the PDF still has to be made again**. The code is the same as in the try-out copy.
+2. **Tested** on a separate copy of .61 (`kinseam-dev/live/pkg62`): the updater sees 47 files to install and none once they are copied in; the new engine is off at first
+   start; the features test and the saved-canvas test pass. The install and restart step itself was not run.
+3. The setup program needs NSIS, which is not on this PC.

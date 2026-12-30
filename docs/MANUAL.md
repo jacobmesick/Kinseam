@@ -1739,7 +1739,7 @@ on stage:
   shared, so it doesn't grow with the number of strokes. Fix: Flat, or a smaller Depth. Until a
   shaded stroke has been drawn on the card it says *measured once it's drawn on the graphics card*.
 - **Performance: What is costing now** splits the frame by the brush that drew each stroke, while
-  you draw: *"Ink Bleed: 90% (about 38 ms a frame), 75 moving"*. This is the troubleshooting view:
+  you draw: *"Ink Bleed: 90% (about 38 ms a frame to draw), 75 moving"*. This is the troubleshooting view:
   when the show slows down, it names the brush.
 - **Screen effects** are timed by the graphics card itself, stage by stage: Trails, Glow, Blur,
   putting the picture together, and one stage for Kaleido, Split, Pixel, Edges and Strobe. They
