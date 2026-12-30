@@ -408,3 +408,18 @@ merged to master or released. `kinseam-dev/try-1000` has this build, with Jacob'
 12. **Waiting for Jacob:** which other slider ranges to trim, and a yes to package it.
 13. **Tried with pull request 13** (8fe34832, brushes into nodes) in a scratch build, not merged: only this log conflicts. Roots and Vine hold about 60 at 24 and 100 strokes,
     as sliders and as nodes. But with 45 strokes only 18 of Roots nodes and 23 of Vine nodes moved in 2.4 seconds, against 45 of 45 for the slider brushes. Cause not known yet.
+
+## Put together as 2026.12.21.60
+
+December 29, evening. Jacob said yes to packaging the 1,000-stroke copy as the next update, and to putting this branch on GitHub
+(`claude/stroke-limit`, public). Not merged to master, not released.
+
+1. **Package:** `C:\Users\jacob\Kinseam-release\Kinseam-update-2026.12.21.60.zip` with its `.sha256`; the text is `docs/RELEASE-NOTES-2026.12.21.60.md`.
+   It is .59's package with this branch's classes and its 46 built modules. The libraries, the core module and `lib` are .59's, the PDF manual too:
+   **the PDF still has to be made again** from `docs/MANUAL.md` (`tools/manual/make-pdf.sh`), and there is no installer.
+2. **Tested** on a separate copy of .59 (`kinseam-dev/live/pkg60`, scripts in `release-60`): the updater sees 47 files to install, and none once they are copied in.
+   The new engine is off at first start; the features test and eight checks pass; 45 strokes of five brushes come back moving after Clear and Undo.
+   The install and restart step itself was not run.
+3. **It is in the installed Kinseam's update folder.** Jacob installs it with Help > Install update and restart. To go back to .59, put the contents of
+   `Kinseam-update-2026.12.21.59.zip` in that folder and install again. The installer also keeps the files it replaces in `update\backups`.
+4. Pull requests 13 (nodes) and 14 (brush groups) are not in it. The next version number is .61.
