@@ -440,6 +440,23 @@ public final class AlcGraphRun {
         return grew;
     }
 
+    /** Has the stroke faded away for good, so that it can leave the canvas? */
+    public boolean spent() {
+        boolean any = false;
+        for (int i = 0; i < inBrush; i++) {
+            any |= ops.get(i).spent();
+        }
+        if (!any) {
+            return false;
+        }
+        for (Piece p : shown) {
+            if (p.alpha > 0 && p.path != null && p.path.getCurrentPoint() != null) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     /** Does anything in it move by itself after the pen lifts? */
     public boolean lives() {
         return lives;

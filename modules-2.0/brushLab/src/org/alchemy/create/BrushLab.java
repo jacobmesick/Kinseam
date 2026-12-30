@@ -1292,6 +1292,19 @@ public class BrushLab extends AlcModule implements AlcConstants {
     private void stepKeep(long now) {
         AlcAudioClock clock = AlcAudioClock.get();
         boolean beat = clock.ticked(3, keepBeat), bar = clock.ticked(1, keepBar);
+        Map<AlcShape, Boolean> spent = new IdentityHashMap<AlcShape, Boolean>();
+        for (Stroke s : live) {
+            if (s != drawing && s.run != null && s.run.spent()) {   // smoke that has blown away
+                for (AlcShape a : s.shapes) {
+                    if (a != null) {
+                        spent.put(a, Boolean.TRUE);
+                    }
+                }
+            }
+        }
+        if (!spent.isEmpty()) {
+            AlcLayerLimit.removeShapes(spent);
+        }
         if (keeper.size() == 0) {
             return;
         }

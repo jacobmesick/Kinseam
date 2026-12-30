@@ -469,6 +469,48 @@ final class AlcGraphBrushes {
                 + "set fe.middle = stroke\nnode my mine 560 0\nnode la layer 840 100\nnode out brush 1120 40\nwire my.o -> la.c\n"
                 + "wire la.o -> out.1\nwire pen.o -> so.a\nwire so.o -> fe.a\nwire fe.o -> la.a\nwire p1.o -> so.height\n"
                 + "wire p2.o -> so.window\nwire p3.o -> so.smooth\nwire p4.o -> so.as\nwire p5.o -> fe.echoes\nwire p6.o -> fe.zoom\n");
+        add("Perlin Flow nodes", "node p1 pin 0 100\nset p1.pin = 1\nset p1.affects = new\nset p1.name = Lines\nnode p2 pin 0 160\nset p2.pin = 2\n"
+                + "set p2.affects = all\nset p2.name = Length\nnode p3 pin 0 220\nset p3.pin = 3\nset p3.affects = all\nset p3.name = Scale\n"
+                + "node p4 pin 0 280\nset p4.pin = 4\nset p4.affects = all\nset p4.name = Drift\nnode p5 pin 0 340\nset p5.pin = 5\n"
+                + "set p5.affects = all\nset p5.name = Turn\nnode p6 pin 0 400\nset p6.pin = 6\nset p6.affects = new\nset p6.name = Spread\n"
+                + "node pen pen 0 0\nnode ra src-random 0 480\nnode fl fieldlines 280 60\nset fl.kind = smooth\nset fl.all = 80\n"
+                + "set fl.length = 120\nset fl.scale = 6.5\nset fl.twist = 1.25\nset fl.spread = 40\nset fl.drift = 0\nset fl.beat = 0\n"
+                + "set fl.stir = 40\nset fl.swing = 40\nset fl.breathe = 50\nnode ln drawnline 560 100\nset ln.as = a line\nset ln.corners = straight\nnode my mine 560 0\n"
+                + "node la layer 840 60\nnode out brush 1120 60\nwire pen.o -> fl.a\nwire p1.o -> fl.all\nwire p2.o -> fl.length\n"
+                + "wire p3.o -> fl.scale\nwire p4.o -> fl.stir\nwire p5.o -> fl.swing\nwire p6.o -> fl.spread\nwire ra.o -> fl.field\n"
+                + "wire fl.o -> ln.a\nwire ln.o -> la.a\nwire my.o -> la.c\nwire la.o -> out.1\n");
+        add("Glitter nodes", "node p1 pin 0 100\nset p1.pin = 1\nset p1.affects = new\nset p1.name = Density\nnode p2 pin 0 160\nset p2.pin = 2\n"
+                + "set p2.affects = all\nset p2.name = Size\nnode p3 pin 0 220\nset p3.pin = 3\nset p3.affects = all\nset p3.name = Width\n"
+                + "node p4 pin 0 400\nset p4.pin = 4\nset p4.affects = all\nset p4.name = Stars\nnode p5 pin 0 280\nset p5.pin = 5\n"
+                + "set p5.affects = all\nset p5.name = Twinkle\nnode p6 pin 0 340\nset p6.pin = 6\nset p6.affects = all\n"
+                + "set p6.name = Flash\nnode pen pen 0 0\nnode gl glitter 280 120\nnode my mine 280 20\nnode la layer 560 120\n"
+                + "node out brush 840 60\nwire pen.o -> gl.a\nwire p1.o -> gl.density\nwire p2.o -> gl.size\nwire p3.o -> gl.width\n"
+                + "wire p4.o -> gl.stars\nwire p5.o -> gl.twinkle\nwire p6.o -> gl.flash\nwire gl.o -> la.a\nwire my.o -> la.c\n"
+                + "wire la.o -> out.1\n");
+        add("Stipple and Grain nodes", "node p1 pin 0 100\nset p1.pin = 1\nset p1.affects = new\nset p1.name = Width\nnode p2 pin 0 160\nset p2.pin = 2\n"
+                + "set p2.affects = new\nset p2.name = Density\nnode p3 pin 0 220\nset p3.pin = 3\nset p3.affects = new\nset p3.name = Dot\n"
+                + "node p4 pin 0 280\nset p4.pin = 4\nset p4.affects = new\nset p4.name = Grain\nnode p5 pin 0 340\nset p5.pin = 5\n"
+                + "set p5.affects = new\nset p5.name = At once\nset p5.v = 0\nnode pen pen 0 0\nnode x stipple 280 100\nnode my mine 280 0\n"
+                + "node la layer 560 60\nnode out brush 840 60\nwire my.o -> la.c\nwire la.o -> out.1\nwire pen.o -> x.a\nwire x.o -> la.a\n"
+                + "wire p1.o -> x.width\nwire p2.o -> x.density\nwire p3.o -> x.dot\nwire p4.o -> x.grain\nwire p5.o -> x.fills\n"
+                + "node lb layer 560 200\nwire x.grain -> lb.a\nwire my.o -> lb.c\nwire lb.o -> out.2\n");
+        add("Harmonic Smoke nodes", "node p1 pin 0 400\nset p1.pin = 1\nset p1.affects = all\nset p1.name = Amount\nnode p2 pin 0 100\nset p2.pin = 2\n"
+                + "set p2.affects = all\nset p2.name = Size\nnode p3 pin 0 160\nset p3.pin = 3\nset p3.affects = all\nset p3.name = Life\n"
+                + "node p4 pin 0 280\nset p4.pin = 4\nset p4.affects = all\nset p4.name = Rise\nnode p5 pin 0 460\nset p5.pin = 5\n"
+                + "set p5.affects = all\nset p5.name = Swirl\nnode p6 pin 280 300\nset p6.pin = 6\nset p6.affects = all\n"
+                + "set p6.name = Opacity\nnode p7 pin 0 220\nset p7.pin = 7\nset p7.affects = new\nset p7.name = Harmonic\n"
+                + "node p8 pin 0 340\nset p8.pin = 8\nset p8.affects = all\nset p8.name = Bursts\nnode pen pen 0 0\nnode x puffs 280 120\n"
+                + "node my mine 280 360\nnode la layer 580 200\nnode out brush 860 140\nwire my.o -> la.c\nwire la.o -> out.1\n"
+                + "wire pen.o -> x.a\nwire x.o -> la.a\nwire p1.o -> x.amount\nwire p2.o -> x.size\nwire p3.o -> x.life\n"
+                + "wire p4.o -> x.rise\nwire p5.o -> x.swirl\nwire p6.o -> la.opacity\nwire p7.o -> x.notes\nwire p8.o -> x.bursts\n"
+                + "set la.opacity = 60\n");
+        add("Smoke Drift nodes", "node p1 pin 0 100\nset p1.pin = 1\nset p1.affects = new\nset p1.name = Width\nnode p2 pin 0 160\nset p2.pin = 2\n"
+                + "set p2.affects = new\nset p2.name = Wisps\nnode p3 pin 0 220\nset p3.pin = 3\nset p3.affects = all\nset p3.name = Drift\n"
+                + "node p4 pin 0 280\nset p4.pin = 4\nset p4.affects = all\nset p4.name = Rise\nnode p5 pin 0 340\nset p5.pin = 5\n"
+                + "set p5.affects = all\nset p5.name = Life\nnode p6 pin 0 400\nset p6.pin = 6\nset p6.affects = all\nset p6.name = Gust\n"
+                + "node pen pen 0 0\nnode x wisps 280 100\nnode my mine 280 0\nnode la layer 560 60\nnode out brush 840 60\n"
+                + "wire my.o -> la.c\nwire la.o -> out.1\nwire pen.o -> x.a\nwire x.o -> la.a\nwire p1.o -> x.width\nwire p2.o -> x.wisps\n"
+                + "wire p3.o -> x.drift\nwire p4.o -> x.rise\nwire p5.o -> x.life\nwire p6.o -> x.gust\n");
     }
 
     private AlcGraphBrushes() {

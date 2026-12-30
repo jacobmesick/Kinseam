@@ -169,6 +169,11 @@ final class AlcGraphNodes {
         void make() {
         }
 
+        /** has all it draws faded away for good? */
+        boolean spent() {
+            return false;
+        }
+
         /** the marks on one of its outputs (most nodes have one) */
         Marks marks(String out) {
             return marks;
@@ -2400,7 +2405,7 @@ final class AlcGraphNodes {
                 });
             }
             for (AlcGraphRun.Piece q : pieces) {
-                q.width = width;
+                q.width = like ? width : m.width(q.order);
             }
             AlcGraphParts.Extra x = m.extra();
             if (x != null && pieces.size() < AlcGraphRun.SLOTS) {
@@ -2588,6 +2593,10 @@ final class AlcGraphNodes {
         put("calligraphy", AlcGraphScript.Calligraphy.class);
         put("teeth", AlcGraphSound.Teeth.class);
         put("soundwave", AlcGraphSound.Wave.class);
+        put("glitter", AlcGraphGlitter.Glitter.class);
+        put("stipple", AlcGraphSmoke.Stipple.class);
+        put("puffs", AlcGraphSmoke.Puffs.class);
+        put("wisps", AlcGraphSmoke.Wisps.class);
         put("rolling", AlcGraphInch.Rolling.class);
         put("flowers", AlcGraphBloom.Flowers.class);
         put("drawnline", AlcGraphTrail.Drawn.class);

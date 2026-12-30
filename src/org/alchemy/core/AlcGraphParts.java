@@ -313,6 +313,11 @@ public final class AlcGraphParts {
             return Float.NaN;
         }
 
+        /** ...where each sheet has a line of its own */
+        float width(int sheet) {
+            return width();
+        }
+
         /** how much their shades differ when the layer has one colour, 0..1, and how many shades there are */
         float vary() {
             return 0;

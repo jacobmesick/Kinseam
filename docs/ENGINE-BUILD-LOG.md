@@ -488,6 +488,12 @@ December 29, evening. Jacob said yes to packaging the 1,000-stroke copy as the n
    `Music.range` gives how loud the tones between two pitches are; music that has only bands works it out from those.
    The old Feedback is the Feedback node. Its slider starts at 0 echoes, as the old button started off. The old buttons that change how it looks are sliders here (Side, Skyline, Ribbon: below a half is off), so MIDI reaches them. Flip is Side; Sync is Hold still, on the node.
    Checked: `SoundNodeCheck`; side by side; 90 strokes with no pause, 58 frames a second each, where the modules move 30 times a second.
+21. **Perlin Flow nodes, Glitter nodes, Stipple and Grain nodes, Harmonic Smoke nodes, Smoke Drift nodes.** Four new nodes: **Glitter** (`AlcGraphGlitter`), **Music stipple**, **Smoke puffs** and **Smoke wisps** (`AlcGraphSmoke`).
+   **Field lines** learnt what Perlin Flow does: a smooth field, a number of lines in all, a swing on the kick, a length that follows the bass. All off by default, so Flow Field nodes are as they were.
+   Smoke wisps that have faded take their stroke off the canvas, as the old brush does (`Op.spent`, `AlcGraphRun.spent`). New: with Life at 0 they hang in the air for good.
+   A mark's sheets can each have a line width of their own (`Marks.width(sheet)`).
+   Different from the old ones: smoke and stipple start under the pen, not when it lifts. The Rise slider of Harmonic Smoke no longer goes below 0; Rise on the node does.
+   Checked: `SmokeNodeCheck`; side by side; strokes with no pause. Frames a second, new beside old (90 strokes, Smoke Drift 36): Perlin Flow 11 / 11, Glitter 58 / 57, Stipple 57 / 30, Harmonic Smoke 9 / 8, Smoke Drift 55 / 57.
 
 ## Saved canvases come back moving
 

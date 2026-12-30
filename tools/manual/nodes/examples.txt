@@ -527,3 +527,26 @@ pen > soundwave > layer > brush
 set soundwave.height = 90
 set soundwave.window = 256
 set soundwave.width = 4
+@ glitter
+pen > glitter > layer > brush
+colour > layer.c
+set glitter.size = 18
+set glitter.width = 34
+set colour.c = #ff4f8b
+@ stipple
+pen > stipple > layer > brush
+stipple.grain > layer2.a
+layer2 > brush
+colour > layer2.c
+set stipple.fills = at once
+set stipple.density = 90
+set stipple.dot = 30
+set colour.c = #ffb03f
+@ puffs
+pen > puffs > layer > brush
+set layer.opacity = 70
+set puffs.amount = 100
+@ wisps
+pen > wisps > layer > brush
+set wisps.width = 40
+set wisps.life = 30

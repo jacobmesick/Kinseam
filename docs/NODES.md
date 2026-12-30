@@ -196,9 +196,9 @@ Every node, by what comes out of it and what goes into it.
 | | Comes out of | Goes into |
 |---|---|---|
 | **Signal** | every node under Pen, Music, Waves on the tempo, Song sections, and Time and chance, Pressure curve, Press attack, Dwell, Stroke direction, Lean direction, Strokes back, Curve, Math, Number, Fall, Travel, Spectrum along, Pin to properties, Read colour | Curve, Math, Fall, Travel, Pin to properties, Palette, Gradient, Spectrum, the Layer's **Colour**, and **any setting** that takes a wire |
-| **Path** | Pen path, Smooth, Jitter, Wave, Speed stretch, Taper, Snap to grid, Straight runs, Scrawl, Scope, Comb, Glitch, Slice, Mirror copies, Rows, Turn, Overshoot, Orbit, Drips, Turntable, Dance, Field lines, Crawl, Grow, Rolling copies, Sound wave | Smooth, Jitter, Wave, Speed stretch, Taper, Snap to grid, Straight runs, Scrawl, Scope, Comb, Glitch, Slice, Mirror copies, Rows, Turn, Overshoot, Orbit, Drips, Turntable, Dance, Field lines, Crawl, Grow, Points along, Marching points, Drum hits, Spray, Points in an area, Line or shape, Ribbon, Glow, Rolling copies, Nib, Calligraphy, Lines, Spectrum teeth, Sound wave, Rays, Weave, Shape, Fill lines, Cells, Contours, Particles, Vine, Roots, Topography, Harmonic lattice |
+| **Path** | Pen path, Smooth, Jitter, Wave, Speed stretch, Taper, Snap to grid, Straight runs, Scrawl, Scope, Comb, Glitch, Slice, Mirror copies, Rows, Turn, Overshoot, Orbit, Drips, Turntable, Dance, Field lines, Crawl, Grow, Rolling copies, Sound wave | Smooth, Jitter, Wave, Speed stretch, Taper, Snap to grid, Straight runs, Scrawl, Scope, Comb, Glitch, Slice, Mirror copies, Rows, Turn, Overshoot, Orbit, Drips, Turntable, Dance, Field lines, Crawl, Grow, Points along, Marching points, Drum hits, Spray, Points in an area, Line or shape, Ribbon, Glow, Rolling copies, Nib, Calligraphy, Lines, Glitter, Music stipple, Smoke puffs, Smoke wisps, Spectrum teeth, Sound wave, Rays, Weave, Shape, Fill lines, Cells, Contours, Particles, Vine, Roots, Topography, Harmonic lattice |
 | **Points** | Drips, Grow, Points along, Marching points, Drum hits, Spray, Points in an area, Scatter, Vine, Roots, Harmonic lattice | Scatter, Dots, Small shapes, Flowers, Stamps, Shapes from a file, My SVG |
-| **Marks** | Grow, Line or shape, Ribbon, Glow, Rolling copies, Nib, Calligraphy, Lines, Spectrum teeth, Sound wave, Rays, Weave, Dots, Small shapes, Flowers, Stamps, Shapes from a file, My SVG, Shape, Fill lines, Cells, Contours, Particles, Vine, Roots, Topography, Harmonic lattice, Cutter, Repeat marks, Feedback | Cutter, Repeat marks, Feedback, Layer |
+| **Marks** | Grow, Line or shape, Ribbon, Glow, Rolling copies, Nib, Calligraphy, Lines, Glitter, Music stipple, Smoke puffs, Smoke wisps, Spectrum teeth, Sound wave, Rays, Weave, Dots, Small shapes, Flowers, Stamps, Shapes from a file, My SVG, Shape, Fill lines, Cells, Contours, Particles, Vine, Roots, Topography, Harmonic lattice, Cutter, Repeat marks, Feedback | Cutter, Repeat marks, Feedback, Layer |
 | **Colour** | Pin a colour, Colour, My colour, Palette, Alternate, Gradient, Ramp, Spectrum, Mix colours, Adjust colour | Pin a colour, Adjust colour, Read colour, Layer, and **any swatch** |
 | **Layer** | Layer | Brush, and nothing else |
 
@@ -923,6 +923,10 @@ Many lines that start round the path and wander side by side through an unseen f
 | ***With the music*** | | | | *What the beat, the bass and the hi-hats do to it* |
 | Longer on the beat | 0 to 200 | 50 | one value | Lines you draw on a beat come out longer, in percent |
 | Stir | 0 to 100 | 0 | one value | The music stirs the field, and the lines sway like grass in the wind. It costs more: every line is worked out again |
+| The field is | rough, smooth | rough | by hand | Rough: lines like hair. Smooth: long clean currents, as of water |
+| Lines in all | 0 to 400 | 0 | one value | So many lines, however long the path is. 0: Density and Spacing say how many |
+| Swing on the kick | 0 to 100 | 0 | one value | Each kick swings the whole field round, and it swings back |
+| Length with the bass | 0 to 100 | 0 | one value | The lines reach further as the bass gets louder. At 50: from about half as long to nearly half as long again |
 
 #### Grow
 
@@ -1234,6 +1238,90 @@ Several thin lines running side by side along a path.
 | Width | 0.5 to 80 | 2 | all along | How wide each line is, in pixels |
 | Fray | 0 to 100 | 0 | one value | The strands drift apart and sway with the music like silk, up to this many pixels at the outside |
 | Follow ° | 0 to 100 | 100 | one value | How much this layer flows with the stroke's Flow, in percent: 0 stays where you drew it, 100 flows fully. A ribbon that stays while its dots drift, or the other way round |
+
+#### Glitter
+
+Sparkles strewn along a path: four-point stars and specks that twinkle, each at its own pace, and flash with the hi-hats.
+
+![Glitter at work](manual/nodes/glitter.png)
+
+- **Goes in:** **Path**
+- **Comes out:** **Marks**
+- **In the picture:** Pen path → Glitter → Layer → Brush; Colour → Layer (Colour)
+- **Try:** Raise **Pale** for frost, or bring it to 0 so that every sparkle has your colour. A **Ramp** in the layer's Colour runs along the trail.
+
+| Setting | From, to | Starts at | Wire | What it does |
+|---|---|---|---|---|
+| Density | 1 to 40 | 10 | one value | Sparkles for every 20 pixels of path |
+| Size | 2 to 40 | 10 | all along | The biggest sparkle, in pixels |
+| Width | 0 to 100 | 14 | all along | How far they scatter round the path, in pixels |
+| Stars | 0 to 100 | 55 | all along | How many are four-point stars, in percent. The rest are specks |
+| Pale | 0 to 100 | 55 | all along | How many are white or a pale tint of the colour, in percent |
+| ***With the music*** | | | | *What the beat, the bass and the hi-hats do to it* |
+| Twinkle | 0 to 100 | 50 | all along | How fast they twinkle. 0: still |
+| Flash | 0 to 100 | 50 | all along | How hard the hi-hats and the high notes make them flash |
+
+#### Music stipple
+
+Shading in dots that the music puts down one by one: bass brings big dots, high notes fine grain. Some of the grain goes on twinkling with the hi-hats; give it the same Colour or its own.
+
+![Music stipple at work](manual/nodes/stipple.png)
+
+- **Goes in:** **Path**
+- **Comes out:** **Dots** (marks), **Grain** (marks)
+- **In the picture:** Pen path → Music stipple → Layer → Brush; Music stipple (Grain) → Layer (Marks); Layer → Brush; Colour → Layer (Colour)
+- **Try:** Give **Grain** a layer and a colour of its own and it glints like mica. A **Shape** under it at low Opacity makes the shading denser.
+
+| Setting | From, to | Starts at | Wire | What it does |
+|---|---|---|---|---|
+| Width | 4 to 400 | 80 | all along | How wide the shading is, in pixels |
+| Density | 1 to 100 | 50 | all along | How dark it gets |
+| Dot | 1 to 100 | 30 | all along | How big the dots are |
+| Grain | 0 to 100 | 30 | all along | How much of the fine grain twinkles, in percent |
+| Fills | with the music, at once | with the music | all along | With the music: it builds up, in about eight seconds when it is loud. At once: it is all there as you draw |
+
+#### Smoke puffs
+
+Smoke that pours off a path with the music, curls and thins out. Its colours follow the notes.
+
+![Smoke puffs at work](manual/nodes/puffs.png)
+
+- **Goes in:** **Path**
+- **Comes out:** **Marks**
+- **In the picture:** Pen path → Smoke puffs → Layer → Brush
+- **Try:** Keep the layer's Opacity low, about 60, so the puffs build up where they overlap. Turn **Colour by note** down to 0 for plain smoke, and give the layer a **Ramp** to choose each note's colour yourself.
+
+| Setting | From, to | Starts at | Wire | What it does |
+|---|---|---|---|---|
+| ***With the music*** | | | | *What the beat, the bass and the hi-hats do to it* |
+| Amount | 0 to 100 | 50 | all along | How much smoke pours out |
+| Puff size | 2 to 80 | 14 | all along | How big a puff starts, in pixels. It grows to about five times that |
+| Life | 0.5 to 15 | 4 | all along | How long a puff lasts, in seconds |
+| Rise | -100 to 100 | 40 | all along | How fast it drifts up. Below 0: it sinks |
+| Swirl | 0 to 100 | 50 | all along | How much it curls |
+| Colour by note | 0 to 100 | 100 | all along | How far low and high notes move the colour to either side, in percent. 0: one colour. A Ramp gives each note its own |
+| Bursts | 0 to 100 | 50 | all along | How much smoke each kick throws out |
+
+#### Smoke wisps
+
+A bundle of fine smoky lines that curls apart, rises and fades away. A stroke that has faded leaves the canvas; with Life at 0 it never does.
+
+![Smoke wisps at work](manual/nodes/wisps.png)
+
+- **Goes in:** **Path**
+- **Comes out:** **Marks**
+- **In the picture:** Pen path → Smoke wisps → Layer → Brush
+- **Try:** With **Life** at 0 the smoke hangs in the air and goes on curling for good. Put **Mirror copies** before it and every copy turns to smoke.
+
+| Setting | From, to | Starts at | Wire | What it does |
+|---|---|---|---|---|
+| Width | 2 to 120 | 18 | all along | How wide the bundle is, in pixels |
+| Wisps | 1 to 40 | 14 | one value | Fine lines in a stroke |
+| Drift | 0 to 100 | 30 | all along | How fast the smoke curls apart |
+| Rise | -100 to 100 | 35 | all along | How fast it rises. Below 0: it sinks |
+| Life | 0 to 30 | 8 | all along | Seconds until a stroke has faded away. 0: it hangs in the air for good |
+| ***With the music*** | | | | *What the beat, the bass and the hi-hats do to it* |
+| Gust | 0 to 100 | 50 | all along | How hard the kicks and the bass push it |
 
 #### Spectrum teeth
 

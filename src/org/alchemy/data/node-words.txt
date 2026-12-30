@@ -215,3 +215,11 @@ Write with the music on: the sound goes into the edges as you go. A **Ramp** in 
 A **Ramp** in the layer's Colour gives bass one colour and hats another. Two layers with the same teeth, one a **Skyline** at low Opacity, make a glow behind the comb.
 @ soundwave
 Send **The wave, as a path** into a **Glow** for a lamp on a scope, or into **Mirror copies**. **Feedback** after it leaves waves that drift off.
+@ glitter
+Raise **Pale** for frost, or bring it to 0 so that every sparkle has your colour. A **Ramp** in the layer's Colour runs along the trail.
+@ stipple
+Give **Grain** a layer and a colour of its own and it glints like mica. A **Shape** under it at low Opacity makes the shading denser.
+@ puffs
+Keep the layer's Opacity low, about 60, so the puffs build up where they overlap. Turn **Colour by note** down to 0 for plain smoke, and give the layer a **Ramp** to choose each note's colour yourself.
+@ wisps
+With **Life** at 0 the smoke hangs in the air and goes on curling for good. Put **Mirror copies** before it and every copy turns to smoke.
