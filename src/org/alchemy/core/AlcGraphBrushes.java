@@ -250,6 +250,20 @@ final class AlcGraphBrushes {
                 + "wire p4.o -> v.grow\nwire p5.o -> v.shed\nwire p6.o -> v.wilt\nwire v.o -> l1.a\nwire v.tendrils -> l2.a\n"
                 + "wire v.leaves -> l3.a\nwire gr.o -> l3.c\nwire v.flowers -> l4.a\nwire mi.o -> l4.c\nwire v.hearts -> l5.a\n"
                 + "wire l1.o -> out.1\nwire l2.o -> out.2\nwire l3.o -> out.3\nwire l4.o -> out.4\nwire l5.o -> out.5\n");
+        add("Roots nodes", "node pp src-pressure 0 120\nnode n2 number 0 340\nset n2.v = 0.2\nnode mx math 235 200\nset mx.op = biggest\nnode p1 pin 470 200\n"
+                + "set p1.pin = 1\nset p1.affects = new\nset p1.name = Depth\nnode p2 pin 470 360\nset p2.pin = 2\nset p2.affects = new\n"
+                + "set p2.name = Density\nnode p3 pin 470 520\nset p3.pin = 3\nset p3.affects = new\nset p3.name = Branches\nnode p4 pin 470 680\n"
+                + "set p4.pin = 4\nset p4.affects = new\nset p4.name = Thickness\nnode p5 pin 470 840\nset p5.pin = 5\nset p5.affects = new\n"
+                + "set p5.name = Wiggle\nnode p6 pin 470 1000\nset p6.pin = 6\nset p6.affects = all\nset p6.name = Grow\nnode p7 pin 470 1160\n"
+                + "set p7.pin = 7\nset p7.affects = all\nset p7.name = Bass\nnode p8 pin 470 1320\nset p8.pin = 8\nset p8.affects = all\n"
+                + "set p8.name = Sap\nnode pen pen 470 0\nnode mt math 705 900\nnode ro roots 705 200\nnode gr ramp 940 -60\nset gr.colours = 5\nset gr.c1 = #8a5a3b\n"
+                + "set gr.c2 = #c08a5b\nset gr.c3 = #e3c08e\nset gr.c4 = #6e4a33\nset gr.c5 = #8a5a3b\nnode gs ramp 940 620\nset gs.colours = 5\n"
+                + "set gs.c1 = #dbc7a7\nset gs.c2 = #ecd5b1\nset gs.c3 = #f6e5c0\nset gs.c4 = #d3c2a5\nset gs.c5 = #dbc7a7\nnode l1 layer 1175 0\n"
+                + "set l1.c1 = #8a5a3b\nset l1.opacity = 235\nnode l2 layer 1175 220\nset l2.opacity = 245\nnode l3 layer 1175 440\n"
+                + "node out brush 1410 200\nwire pp.o -> mx.a\nwire n2.o -> mx.b\nwire mx.o -> p1.a\nwire p4.o -> mt.a\nwire mx.o -> mt.b\nwire mt.o -> ro.thickness\nwire p4.o -> ro.line\nwire pen.o -> ro.a\n"
+                + "wire p1.o -> ro.depth\nwire p2.o -> ro.density\nwire p3.o -> ro.branches\nwire p5.o -> ro.wiggle\n"
+                + "wire p6.o -> ro.grow\nwire p7.o -> ro.bass\nwire p8.o -> ro.sap\nwire ro.base -> l1.a\nwire ro.o -> l2.a\nwire gr.o -> l2.c\n"
+                + "wire ro.sap -> l3.a\nwire gs.o -> l3.c\nwire l1.o -> out.1\nwire l2.o -> out.2\nwire l3.o -> out.3\n");
     }
 
     private AlcGraphBrushes() {

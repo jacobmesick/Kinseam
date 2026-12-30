@@ -196,9 +196,9 @@ Every node, by what comes out of it and what goes into it.
 | | Comes out of | Goes into |
 |---|---|---|
 | **Signal** | every node under Pen, Music, Waves on the tempo, Song sections, and Time and chance, Pressure curve, Press attack, Dwell, Stroke direction, Lean direction, Curve, Math, Number, Fall, Travel, Spectrum along, Pin to properties, Read colour | Curve, Math, Fall, Travel, Pin to properties, Palette, Gradient, Spectrum, the Layer's **Colour**, and **any setting** that takes a wire |
-| **Path** | Pen path, Smooth, Jitter, Wave, Taper, Snap to grid, Scrawl, Scope, Comb, Glitch, Slice, Mirror copies, Rows, Turn, Overshoot, Orbit, Drips, Crawl, Grow | Smooth, Jitter, Wave, Taper, Snap to grid, Scrawl, Scope, Comb, Glitch, Slice, Mirror copies, Rows, Turn, Overshoot, Orbit, Drips, Crawl, Grow, Points along, Spray, Points in an area, Ribbon, Nib, Lines, Rays, Weave, Shape, Fill lines, Cells, Contours, Particles, Vine |
-| **Points** | Drips, Grow, Points along, Spray, Points in an area, Scatter, Vine | Scatter, Dots, Stamps, My SVG |
-| **Marks** | Grow, Ribbon, Nib, Lines, Rays, Weave, Dots, Stamps, My SVG, Shape, Fill lines, Cells, Contours, Particles, Vine, Repeat marks, Feedback | Repeat marks, Feedback, Layer |
+| **Path** | Pen path, Smooth, Jitter, Wave, Taper, Snap to grid, Scrawl, Scope, Comb, Glitch, Slice, Mirror copies, Rows, Turn, Overshoot, Orbit, Drips, Crawl, Grow | Smooth, Jitter, Wave, Taper, Snap to grid, Scrawl, Scope, Comb, Glitch, Slice, Mirror copies, Rows, Turn, Overshoot, Orbit, Drips, Crawl, Grow, Points along, Spray, Points in an area, Ribbon, Nib, Lines, Rays, Weave, Shape, Fill lines, Cells, Contours, Particles, Vine, Roots |
+| **Points** | Drips, Grow, Points along, Spray, Points in an area, Scatter, Vine, Roots | Scatter, Dots, Stamps, My SVG |
+| **Marks** | Grow, Ribbon, Nib, Lines, Rays, Weave, Dots, Stamps, My SVG, Shape, Fill lines, Cells, Contours, Particles, Vine, Roots, Repeat marks, Feedback | Repeat marks, Feedback, Layer |
 | **Colour** | Pin a colour, Colour, My colour, Palette, Alternate, Gradient, Ramp, Spectrum, Mix colours, Adjust colour | Pin a colour, Adjust colour, Read colour, Layer, and **any swatch** |
 | **Layer** | Layer | Brush, and nothing else |
 
@@ -1077,6 +1077,32 @@ A vine that grows along the path. Leaves unfurl as it passes, buds open as the m
 | Grow | 0 to 100 | 55 | one value | How fast it grows along the path; loud music speeds it up. 100: at once |
 | Shed | 0 to 100 | 60 | one value | How much falls on a drop: petals first, then leaves. They grow back. 0: nothing falls |
 | Wilt | 0 to 100 | 70 | one value | How far it wilts in silence: leaves hang and turn brown, flowers close. 0: never |
+| Follow ° | 0 to 100 | 100 | one value | How much this layer flows with the stroke's Flow, in percent: 0 stays where you drew it, 100 flows fully. A ribbon that stays while its dots drift, or the other way round |
+
+#### Roots
+
+Roots that start along the path, wander off and branch. Bass makes them grow in spurts, and a kick sends sap along them. Turn Direction up and they are trees. Something can sit on their tips.
+
+![Roots at work](manual/nodes/roots.png)
+
+- **Goes in:** **Path**
+- **Comes out:** **Roots** (marks), **Line along the path** (marks), **Sap** (marks), **Tips** (points)
+- **In the picture:** Roots (Line along the path) → Layer → Brush; Pen path → Roots → Layer → Brush; Roots (Tips) → Stamps → Layer → Brush
+- **Try:** 
+
+| Setting | From, to | Starts at | Wire | What it does |
+|---|---|---|---|---|
+| Depth | 40 to 400 | 160 | one value | How far they reach. A signal is read where each one starts |
+| Density | 0 to 100 | 50 | one value | How many start along the path |
+| Branches | 0 to 3 | 2 | one value | How many times they branch |
+| Thickness | 1 to 20 | 6 | one value | How thick they are where they start |
+| Line | 1 to 20 | 3.6 | all along | How thick the line they start from is. It is an output of its own |
+| Wiggle | 0 to 100 | 50 | one value | How much they wander |
+| Direction | -180 to 180 | 0 | one value | Which way they are pulled, in degrees. 0: down. 180: up, like trees. Wire a slow signal in and they sway |
+| ***With the music*** | | | | *What the beat, the bass and the hi-hats do to it* |
+| Grow | 0 to 100 | 50 | one value | How fast they grow |
+| Bass | 0 to 100 | 50 | one value | The bass and busy music make them grow in spurts |
+| Sap | 0 to 100 | 60 | one value | Kicks send glowing sap along them. In silence it beats slowly. 0: none |
 | Follow ° | 0 to 100 | 100 | one value | How much this layer flows with the stroke's Flow, in percent: 0 stays where you drew it, 100 flows fully. A ribbon that stays while its dots drift, or the other way round |
 
 ### Marks: On points

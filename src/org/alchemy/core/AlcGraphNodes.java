@@ -128,10 +128,15 @@ final class AlcGraphNodes {
                 s = v.s.aside ? s : Math.max(s, v.stamp);
             }
             for (Plug p : plugs) {
-                s = Math.max(s, p.op.stamp);
+                s = Math.max(s, p.op.stamp(p.out));
             }
             s = detail == null ? s : Math.max(s, run.easeStamp);
             stamp = follow == null ? s : Math.max(s, run.flowStamp);
+        }
+
+        /** when one of its outputs last changed. A node whose parts change apart says so here, and the layers of the others rest */
+        long stamp(String out) {
+            return stamp;
         }
 
         /** work it out again, if something changed */
@@ -2520,6 +2525,7 @@ final class AlcGraphNodes {
         put("wave", Wave.class);
         put("grow", AlcGraphLife.Grow.class);
         put("vine", AlcGraphVine.class);
+        put("roots", AlcGraphRoots.class);
         put("cells", AlcGraphLife.Cells.class);
         put("contours", AlcGraphLife.Contours.class);
         put("particles", AlcGraphLife.Particles.class);
