@@ -196,7 +196,7 @@ Every node, by what comes out of it and what goes into it.
 | | Comes out of | Goes into |
 |---|---|---|
 | **Signal** | every node under Pen, Music, Waves on the tempo, Song sections, and Time and chance, Pressure curve, Press attack, Dwell, Stroke direction, Lean direction, Curve, Math, Number, Fall, Travel, Spectrum along, Pin to properties, Read colour | Curve, Math, Fall, Travel, Pin to properties, Palette, Gradient, Spectrum, the Layer's **Colour**, and **any setting** that takes a wire |
-| **Path** | Pen path, Smooth, Jitter, Wave, Taper, Snap to grid, Scrawl, Scope, Comb, Glitch, Slice, Mirror copies, Rows, Turn, Overshoot, Orbit, Drips, Crawl, Grow | Smooth, Jitter, Wave, Taper, Snap to grid, Scrawl, Scope, Comb, Glitch, Slice, Mirror copies, Rows, Turn, Overshoot, Orbit, Drips, Crawl, Grow, Points along, Spray, Points in an area, Ribbon, Nib, Lines, Rays, Weave, Shape, Fill lines, Cells, Contours, Particles, Vine, Roots |
+| **Path** | Pen path, Smooth, Jitter, Wave, Taper, Snap to grid, Scrawl, Scope, Comb, Glitch, Slice, Mirror copies, Rows, Turn, Overshoot, Orbit, Drips, Dance, Field lines, Crawl, Grow | Smooth, Jitter, Wave, Taper, Snap to grid, Scrawl, Scope, Comb, Glitch, Slice, Mirror copies, Rows, Turn, Overshoot, Orbit, Drips, Dance, Field lines, Crawl, Grow, Points along, Spray, Points in an area, Ribbon, Nib, Lines, Rays, Weave, Shape, Fill lines, Cells, Contours, Particles, Vine, Roots |
 | **Points** | Drips, Grow, Points along, Spray, Points in an area, Scatter, Vine, Roots | Scatter, Dots, Stamps, My SVG |
 | **Marks** | Grow, Ribbon, Nib, Lines, Rays, Weave, Dots, Stamps, My SVG, Shape, Fill lines, Cells, Contours, Particles, Vine, Roots, Repeat marks, Feedback | Repeat marks, Feedback, Layer |
 | **Colour** | Pin a colour, Colour, My colour, Palette, Alternate, Gradient, Ramp, Spectrum, Mix colours, Adjust colour | Pin a colour, Adjust colour, Read colour, Layer, and **any swatch** |
@@ -686,6 +686,23 @@ A point on a gear that rides along the path: loops, petals and lace. Plug Wave 1
 | Gear | 1 to 9 | 3 | one value | How many times the second arm turns while the first goes round once: more makes more petals |
 | Start | 0 to 360 | 0 | one value | Where on the gear the point starts, in degrees. With a signal it rolls |
 
+#### Dance
+
+The path swells with the beat and the sound wave ripples along it, each line about its own middle. It waits for the pen to lift.
+
+![Dance at work](manual/nodes/dance.png)
+
+- **Goes in:** **Path**
+- **Comes out:** **Path**
+- **In the picture:** Pen path → Dance → Ribbon → Layer → Brush
+- **Try:** 
+
+| Setting | From, to | Starts at | Wire | What it does |
+|---|---|---|---|---|
+| ***With the music*** | | | | *What the beat, the bass and the hi-hats do to it* |
+| Swell | 0 to 200 | 50 | one value | How much the bass and the kicks swell it, in percent |
+| Ripple | 0 to 200 | 50 | one value | How far the sound wave pushes it from side to side, in percent |
+
 #### Crawl
 
 Shows only part of the path, which travels along it after you let go.
@@ -806,6 +823,31 @@ Paint that runs down: a little anywhere, and most where the pen was slow or wait
 | Length | 0 to 600 | 90 | all along | How far the longest run, in pixels |
 | Amount | 0 to 100 | 40 | all along | How many there are: 0 none |
 | Runs for | 0 to 10 | 1.5 | one value | How long each takes to run down, in seconds. 0: at once |
+
+#### Field lines
+
+Many lines that start round the path and wander side by side through an unseen field, like combed hair or iron filings.
+
+![Field lines at work](manual/nodes/fieldlines.png)
+
+- **Goes in:** **Path**
+- **Comes out:** **Path**
+- **In the picture:** Pen path → Field lines → Lines → Layer → Brush; Along → Layer (Colour)
+- **Try:** 
+
+| Setting | From, to | Starts at | Wire | What it does |
+|---|---|---|---|---|
+| Density | 1 to 30 | 6 | one value | How many lines start at each place |
+| Length | 10 to 600 | 120 | one value | How long each line is, in pixels |
+| Turbulence | 1 to 10 | 3 | all along | How twisty the field is |
+| Swirls | 1 to 100 | 25 | one value | How big the swirls in the field are |
+| Spread | 0 to 150 | 20 | one value | How far from the path they start, in pixels |
+| Spacing | 1 to 80 | 12 | one value | How far apart the places are where they start, in pixels |
+| Field | 0 to 100 | 20 | all along | Another number is another field |
+| Drift | 0 to 100 | 20 | one value | How much the field changes along the path |
+| ***With the music*** | | | | *What the beat, the bass and the hi-hats do to it* |
+| Longer on the beat | 0 to 200 | 50 | one value | Lines you draw on a beat come out longer, in percent |
+| Stir | 0 to 100 | 0 | one value | The music stirs the field, and the lines sway like grass in the wind. It costs more: every line is worked out again |
 
 #### Grow
 

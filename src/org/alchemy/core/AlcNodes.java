@@ -258,7 +258,7 @@ public final class AlcNodes {
             {"spray", "radius density soft"}, {"area", "spacing angle scatter"}, {"nib", "width thickness angle"}, {"lines", "count gap width"}, {"rays", "spacing length width"},
             {"weave", "join spacing width"}, {"stamps", "shape size turn"}, {"mysvg", "size turn"}, {"shape", "style width blend"}, {"hatch", "rows angle width"}, {"cells", "pattern style size"},
             {"contours", "field spacing width"}, {"particles", "particle speed size"}, {"repeat", "kind copies speed"}, {"feedback", "echoes zoom turn"}, {"alternate", "c1 c2 every"},
-            {"vine", "size gap flowers grow shed wilt"}, {"roots", "depth density branches"}, {"ramp", "by colours c1 c2 c3 c4 c5 c6 c7 c8"}}) {
+            {"vine", "size gap flowers grow shed wilt"}, {"roots", "depth density branches"}, {"fieldlines", "density length twist"}, {"ramp", "by colours c1 c2 c3 c4 c5 c6 c7 c8"}}) {
             MAIN.put(s[0], s[1]);
         }
     }
@@ -567,6 +567,15 @@ public final class AlcNodes {
                 .out("t", "Tips", Kind.POINTS)
                 .set(n("length", "Length", 0, 600, 90, "How far the longest run, in pixels").px(), n("amount", "Amount", 0, 100, 40, "How many there are: 0 none"),
                         n("runs", "Runs for", 0, 10, 1.5f, "How long each takes to run down, in seconds. 0: at once").whole());
+        path("dance", "Dance", "Bend", "The path swells with the beat and the sound wave ripples along it, each line about its own middle. It waits for the pen to lift")
+                .set(n("swell", "Swell", 0, 200, 50, "How much the bass and the kicks swell it, in percent").whole().in(MUSIC), n("ripple", "Ripple", 0, 200, 50, "How far the sound wave pushes it from side to side, in percent").whole().in(MUSIC));
+        path("fieldlines", "Field lines", "Copy and grow", "Many lines that start round the path and wander side by side through an unseen field, like combed hair or iron filings")
+                .set(n("density", "Density", 1, 30, 6, "How many lines start at each place").counts(), n("length", "Length", 10, 600, 120, "How long each line is, in pixels").px().whole(),
+                        n("twist", "Turbulence", 1, 10, 3, "How twisty the field is"), n("scale", "Swirls", 1, 100, 25, "How big the swirls in the field are").whole(),
+                        n("spread", "Spread", 0, 150, 20, "How far from the path they start, in pixels").px().whole(), n("spacing", "Spacing", 1, 80, 12, "How far apart the places are where they start, in pixels").px().whole(),
+                        n("field", "Field", 0, 100, 20, "Another number is another field"), n("drift", "Drift", 0, 100, 20, "How much the field changes along the path").whole(),
+                        n("beat", "Longer on the beat", 0, 200, 50, "Lines you draw on a beat come out longer, in percent").whole().in(MUSIC),
+                        n("stir", "Stir", 0, 100, 0, "The music stirs the field, and the lines sway like grass in the wind. It costs more: every line is worked out again").whole().in(MUSIC));
         path("crawl", "Crawl", "Bend", "Shows only part of the path, which travels along it after you let go")
                 .set(r("crawl", 40).whole(), list("mode", "Moves", "Inch: a step on each kick. Glide: steadily, round and round. Bounce: there and back. Comet: a glide with a thin tail", "inch", AlcCopies.CRAWL_MODES),
                         r("inch").whole());

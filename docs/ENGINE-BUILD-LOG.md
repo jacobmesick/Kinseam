@@ -305,4 +305,8 @@ variations of one. Branch `claude/brushes-into-nodes`. Nothing is folded, remove
    grown roots were drawn again every frame. Measured after that, 24 long strokes, software drawing on Linux: 41 to 45 frames a second, against
    46 to 51 for the module. (`brush_cost`'s ms_per_frame is an estimate from the shapes' size: don't compare brushes by it.) What is left is
    in the drawing: a layer's marks of one colour are one outline as wide as the stroke, which doesn't share out over the cores. Not timed on the new engine.
-9. **Not tested:** Windows, tablet, Resolume, the new engine, saved canvases and living SVGs with the new brushes, the slower live tests.
+9. **Flow Field** is two nodes: Field lines (the wandering lines) and Dance (what the old brushes' Music button does to finished strokes; other old
+   brushes will need it). New: Stir sways the lines, off by default. `AlcFieldNoise` is `AlcMath.noise` without the cosine table made at every call, and
+   its field is the same every time Kinseam starts. The module picks a new field each start and `AlcMusic` stops moving all but its newest 1500
+   lines. 4 wide strokes, software drawing: 25 frames a second for both. `FieldNodeCheck`.
+10. **Not tested:** Windows, tablet, Resolume, the new engine, saved canvases and living SVGs with the new brushes, the slower live tests.
