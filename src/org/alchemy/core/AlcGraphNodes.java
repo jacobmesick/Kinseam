@@ -2267,6 +2267,7 @@ final class AlcGraphNodes {
             java.awt.geom.AffineTransform by = dx != 0 || dy != 0 ? java.awt.geom.AffineTransform.getTranslateInstance(dx, dy) : null;
             for (AlcGraphRun.Piece q : pieces) {
                 q.look = look;
+                q.fades = !like;
                 q.base = q.path;
                 if (by != null) {
                     q.path = new GeneralPath(q.path);
@@ -2339,8 +2340,16 @@ final class AlcGraphNodes {
                     if (shades > 1) {
                         k = shade(k, AlcGraphLife.slot(p.shade, shades) / (shades - 1f), m.vary());
                     }
+                    float[] to = like ? null : m.blend(i);
                     int alpha = Math.round(like ? Math.round(Math.max(0, Math.min(255, opacity.at(mid)))) * m.alpha(i) : opacity.at(p) * m.alpha(i));
-                    slot = slot(keys, k, alpha, last, like ? p.of > 0 ? p.line + 1 : ramp != null ? ramp.last + 1 : shades > 1 ? AlcGraphLife.slot(p.shade, shades) + 1 : 0 : 0);
+                    slot = slot(keys, k, alpha, last, like ? p.of > 0 ? p.line + 1 : ramp != null ? ramp.last + 1 : shades > 1 ? AlcGraphLife.slot(p.shade, shades) + 1 : 0 : to != null ? i + 1 : 0);
+                    if (to != null && !plain) {
+                        p.slot++;
+                        Color e = m.tint(i, colour(col, sig, steps, p));
+                        if (!e.equals(k)) {
+                            pieces.get(slot).gradient = new java.awt.GradientPaint(to[0], to[1], k, to[2], to[3], e);
+                        }
+                    }
                     if (plain && was == m && kept != null) {
                         pieces.get(slot).path = kept;   // the same shape in another colour
                         break;
@@ -2545,6 +2554,7 @@ final class AlcGraphNodes {
         put("cutter", AlcGraphSpin.Cutter.class);
         put("drumhits", AlcGraphStamp.Drums.class);
         put("filestamps", AlcGraphStamp.Shapes.class);
+        put("glow", AlcGraphGlow.Glow.class);
         put("drawnline", AlcGraphTrail.Drawn.class);
         put("cells", AlcGraphLife.Cells.class);
         put("contours", AlcGraphLife.Contours.class);

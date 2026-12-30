@@ -631,6 +631,12 @@ public final class AlcNodes {
                 .in("a", "Path", Kind.PATH).out("o", "Marks", Kind.MARKS).set(list("as", "Draw", "Toolbar: Line or Fill, as it was set when you drew the stroke. Or always the one", "as the toolbar says", "as the toolbar says", "a line", "filled").fixed(),
                         n("weight", "Weight", 10, 500, 100, "In percent of the toolbar's line weight").whole(), list("corners", "Corners", "Smooth: curves through the pen's points. Straight: from point to point", "smooth", "smooth", "straight").fixed());
         add(new Type("ribbon", "Ribbon", ma, "Along a path", "A filled band along a path")).in("a", "Path", Kind.PATH).out("o", "Marks", Kind.MARKS).set(r("width").px(), follow);
+        add(new Type("glow", "Glow", ma, "Along a path", "A line of light, as a lamp leaves it on a long exposure: a thin white-hot core in halos that get wider and fainter. Give it a Ramp whose colours slide"))
+                .in("a", "Path", Kind.PATH).out("o", "Marks", Kind.MARKS)
+                .set(n("width", "Width", 0, 160, 40, "How wide the whole glow is, core and halos together, in pixels").px(), n("glow", "Glow", 0, 100, 60, "How strong the halos are, in percent"), n("white", "White core", 0, 100, 80, "How white-hot the core is, in percent. 0: it has the layer's colour"),
+                        n("breathe", "Breathe", 0, 50, 15, "How much the halos come and go by themselves, slowly, in percent. In silence they nearly hold still"),
+                        n("bloom", "Bloom", 0, 100, 0, "The bass makes the halos wider and stronger, in percent").in(MUSIC), n("strobe", "Strobe", 0, 100, 0, "A kick breaks the line into dashes for a moment, in percent. 100: every other piece goes dark").in(MUSIC),
+                        n("flicker", "Flicker", 0, 100, 0, "Busy music makes the halos flicker, in percent").in(MUSIC));
         add(new Type("nib", "Nib", ma, "Along a path", "A flat pen tip, as in calligraphy: thick one way, thin the other. Where the line turns past the tip's own angle the ribbon turns over: give it Alternate for a back in another colour"))
                 .in("a", "Path", Kind.PATH).out("o", "Marks", Kind.MARKS)
                 .set(r("width", 24).px(), n("thickness", "Thickness", 0, 100, 10, "How thick the tip is, in percent of its width. 0: a blade. 100: round"),

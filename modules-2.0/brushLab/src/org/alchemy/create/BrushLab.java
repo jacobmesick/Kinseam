@@ -3386,7 +3386,7 @@ public class BrushLab extends AlcModule implements AlcConstants {
                 s.shadeKind = p.look.shading;
                 s.shadeDepth = p.look.depth;
                 s.shadeTravel = p.look.travel;
-                put(s, idx, p.path, p.colour, p.alpha, p.gradient, p.look.texture == null || AlcGrain.grey(p.look.texture) == null ? NO_GRAIN
+                put(s, idx, p.path, p.colour, p.alpha, p.paint(), p.look.texture == null || AlcGrain.grey(p.look.texture) == null ? NO_GRAIN
                         : new Grain(p.look.texture, p.look.strength, p.look.grain, p.look.grainX, p.look.grainY), p.width);
             }
         }

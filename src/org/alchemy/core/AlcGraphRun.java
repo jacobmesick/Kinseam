@@ -49,6 +49,17 @@ public final class AlcGraphRun {
         /** an outline this wide (NaN: filled) */
         public float width = Float.NaN;
         public GradientPaint gradient;
+        /** does its gradient fade with its opacity? (a slider brush's doesn't, and looks that way) */
+        boolean fades;
+
+        /** its gradient as the canvas wants it: its colours as solid as it is */
+        public GradientPaint paint() {
+            if (gradient == null || !fades || alpha >= 255) {
+                return gradient;
+            }
+            Color a = gradient.getColor1(), b = gradient.getColor2();
+            return new GradientPaint(gradient.getPoint1(), new Color(a.getRed(), a.getGreen(), a.getBlue(), alpha), gradient.getPoint2(), new Color(b.getRed(), b.getGreen(), b.getBlue(), alpha));
+        }
         /** where it goes among its layer's pieces */
         int order;
         /** its layer's shading and texture */

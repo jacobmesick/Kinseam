@@ -457,6 +457,11 @@ December 29, evening. Jacob said yes to packaging the 1,000-stroke copy as the n
    swell with the bass but don't ripple out of shape.
 13. **Checked:** `StampNodeCheck`; filled and outlined beside the module; 90 strokes with no pause, 23 to 28 frames a second beside the module's 17 to 23
    (drawn without a graphics card, where big shapes cost most). Shapes from a file leave out what is too small to see at their size.
+14. **Light Painting nodes.** One new node, **Glow** (`AlcGraphGlow`): a white-hot core in four halos, in stretches that each blend into the next one's colour (`Marks.blend`).
+   Bloom, Strobe, Flicker and Breathe are on it. The colours are a Ramp that slides, the sparks are the Particles node.
+   As the old brush does, it leaves out the faintest halo when there are more than eight strokes and draws each in fewer, longer stretches.
+   On the canvas a gradient now is as solid as its layer's Opacity says; before, a Shape with a Ramp ignored it (slider brushes keep their look).
+   Checked: `GlowNodeCheck`; both brushes side by side in Line and Fill; 90 strokes with no pause, all move, 51 frames a second beside the module's 55.
 
 ## Saved canvases come back moving
 

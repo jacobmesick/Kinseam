@@ -196,9 +196,9 @@ Every node, by what comes out of it and what goes into it.
 | | Comes out of | Goes into |
 |---|---|---|
 | **Signal** | every node under Pen, Music, Waves on the tempo, Song sections, and Time and chance, Pressure curve, Press attack, Dwell, Stroke direction, Lean direction, Strokes back, Curve, Math, Number, Fall, Travel, Spectrum along, Pin to properties, Read colour | Curve, Math, Fall, Travel, Pin to properties, Palette, Gradient, Spectrum, the Layer's **Colour**, and **any setting** that takes a wire |
-| **Path** | Pen path, Smooth, Jitter, Wave, Speed stretch, Taper, Snap to grid, Straight runs, Scrawl, Scope, Comb, Glitch, Slice, Mirror copies, Rows, Turn, Overshoot, Orbit, Drips, Turntable, Dance, Field lines, Crawl, Grow | Smooth, Jitter, Wave, Speed stretch, Taper, Snap to grid, Straight runs, Scrawl, Scope, Comb, Glitch, Slice, Mirror copies, Rows, Turn, Overshoot, Orbit, Drips, Turntable, Dance, Field lines, Crawl, Grow, Points along, Marching points, Drum hits, Spray, Points in an area, Line or shape, Ribbon, Nib, Lines, Rays, Weave, Shape, Fill lines, Cells, Contours, Particles, Vine, Roots, Topography, Harmonic lattice |
+| **Path** | Pen path, Smooth, Jitter, Wave, Speed stretch, Taper, Snap to grid, Straight runs, Scrawl, Scope, Comb, Glitch, Slice, Mirror copies, Rows, Turn, Overshoot, Orbit, Drips, Turntable, Dance, Field lines, Crawl, Grow | Smooth, Jitter, Wave, Speed stretch, Taper, Snap to grid, Straight runs, Scrawl, Scope, Comb, Glitch, Slice, Mirror copies, Rows, Turn, Overshoot, Orbit, Drips, Turntable, Dance, Field lines, Crawl, Grow, Points along, Marching points, Drum hits, Spray, Points in an area, Line or shape, Ribbon, Glow, Nib, Lines, Rays, Weave, Shape, Fill lines, Cells, Contours, Particles, Vine, Roots, Topography, Harmonic lattice |
 | **Points** | Drips, Grow, Points along, Marching points, Drum hits, Spray, Points in an area, Scatter, Vine, Roots, Harmonic lattice | Scatter, Dots, Small shapes, Stamps, Shapes from a file, My SVG |
-| **Marks** | Grow, Line or shape, Ribbon, Nib, Lines, Rays, Weave, Dots, Small shapes, Stamps, Shapes from a file, My SVG, Shape, Fill lines, Cells, Contours, Particles, Vine, Roots, Topography, Harmonic lattice, Cutter, Repeat marks, Feedback | Cutter, Repeat marks, Feedback, Layer |
+| **Marks** | Grow, Line or shape, Ribbon, Glow, Nib, Lines, Rays, Weave, Dots, Small shapes, Stamps, Shapes from a file, My SVG, Shape, Fill lines, Cells, Contours, Particles, Vine, Roots, Topography, Harmonic lattice, Cutter, Repeat marks, Feedback | Cutter, Repeat marks, Feedback, Layer |
 | **Colour** | Pin a colour, Colour, My colour, Palette, Alternate, Gradient, Ramp, Spectrum, Mix colours, Adjust colour | Pin a colour, Adjust colour, Read colour, Layer, and **any swatch** |
 | **Layer** | Layer | Brush, and nothing else |
 
@@ -1116,6 +1116,28 @@ A filled band along a path.
 |---|---|---|---|---|
 | Width | 0.5 to 80 | 10 | all along | How wide the ribbon is, in pixels |
 | Follow ° | 0 to 100 | 100 | one value | How much this layer flows with the stroke's Flow, in percent: 0 stays where you drew it, 100 flows fully. A ribbon that stays while its dots drift, or the other way round |
+
+#### Glow
+
+A line of light, as a lamp leaves it on a long exposure: a thin white-hot core in halos that get wider and fainter. Give it a Ramp whose colours slide.
+
+![Glow at work](manual/nodes/glow.png)
+
+- **Goes in:** **Path**
+- **Comes out:** **Marks**
+- **In the picture:** Pen path → Glow → Layer → Brush; Ramp → Layer (Colour)
+- **Try:** Give its layer a **Ramp** with **Ping pong** once and **Slide** on time, and the colours run along the light. A second layer of **Particles** thrown on hats makes sparks.
+
+| Setting | From, to | Starts at | Wire | What it does |
+|---|---|---|---|---|
+| Width | 0 to 160 | 40 | all along | How wide the whole glow is, core and halos together, in pixels |
+| Glow | 0 to 100 | 60 | all along | How strong the halos are, in percent |
+| White core | 0 to 100 | 80 | all along | How white-hot the core is, in percent. 0: it has the layer's colour |
+| Breathe | 0 to 50 | 15 | all along | How much the halos come and go by themselves, slowly, in percent. In silence they nearly hold still |
+| ***With the music*** | | | | *What the beat, the bass and the hi-hats do to it* |
+| Bloom | 0 to 100 | 0 | all along | The bass makes the halos wider and stronger, in percent |
+| Strobe | 0 to 100 | 0 | all along | A kick breaks the line into dashes for a moment, in percent. 100: every other piece goes dark |
+| Flicker | 0 to 100 | 0 | all along | Busy music makes the halos flicker, in percent |
 
 #### Nib
 

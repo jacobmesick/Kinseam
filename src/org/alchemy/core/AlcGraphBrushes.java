@@ -382,6 +382,21 @@ final class AlcGraphBrushes {
                 + "wire p8.o -> dh.fade\nwire dh.o -> sc.a\nwire p6.o -> sc.scatter\nwire ba.o -> mb.a\nwire p7.o -> mb.b\n"
                 + "wire one.o -> ad.a\nwire mb.o -> ad.b\nwire ad.o -> ms.a\nwire p1.o -> ms.b\nwire ms.o -> fs.size\nwire sc.o -> fs.a\n"
                 + "wire fs.o -> la.a\nwire my.o -> la.c\nwire la.o -> out.1\n");
+        add("Light Painting nodes", "node p1 pin 0 -430\nset p1.pin = 1\nset p1.affects = all\nset p1.name = Width\nnode p2 pin 0 -260\nset p2.pin = 2\n"
+                + "set p2.affects = all\nset p2.name = Glow\nnode p3 pin 0 -90\nset p3.pin = 3\nset p3.affects = all\nset p3.name = Flow\n"
+                + "node p4 pin 0 80\nset p4.pin = 4\nset p4.affects = all\nset p4.name = Bloom\nnode p5 pin 0 250\nset p5.pin = 5\n"
+                + "set p5.affects = all\nset p5.name = Sparks\nnode p6 pin 0 420\nset p6.pin = 6\nset p6.affects = all\n"
+                + "set p6.name = Strobe\nnode p7 pin 0 590\nset p7.pin = 7\nset p7.affects = all\nset p7.name = Flicker\nnode pen pen 235 0\n"
+                + "node pr src-pressure 235 160\nnode wi math 470 160\nnode gl glow 705 0\nset gl.width = 40\nset gl.glow = 60\n"
+                + "set gl.bloom = 50\nset gl.strobe = 50\nset gl.flicker = 30\nnode ra ramp 705 -420\nset ra.from = my two\n"
+                + "set ra.pingpong = once\nset ra.slide = time\nset ra.slidespeed = 15\nnode pa particles 705 420\nset pa.on = hats\n"
+                + "set pa.particle = sparks\nset pa.aim = any\nset pa.amount = 7\nset pa.speed = 300\nset pa.gravity = 80\nset pa.drag = 0\n"
+                + "set pa.lifetime = 720\nset pa.size = 5\nset pa.stretch = 1.2\nset pa.fade = 100\nnode mx mix 940 -200\n"
+                + "set mx.c2 = #ffffff\nset mx.m = 80\nnode ls layer 940 420\nnode la layer 940 0\nnode out brush 1175 0\n"
+                + "wire pen.o -> gl.a\nwire pr.o -> wi.a\nwire p1.o -> wi.b\nwire wi.o -> gl.width\nwire p2.o -> gl.glow\n"
+                + "wire p3.o -> ra.slidespeed\nwire p4.o -> gl.bloom\nwire p6.o -> gl.strobe\nwire p7.o -> gl.flicker\nwire pen.o -> pa.a\n"
+                + "wire p5.o -> pa.amount\nwire ra.o -> mx.c1\nwire mx.o -> ls.c\nwire pa.o -> ls.a\nwire gl.o -> la.a\nwire ra.o -> la.c\n"
+                + "wire ls.o -> out.1\nwire la.o -> out.2\n");
     }
 
     private AlcGraphBrushes() {

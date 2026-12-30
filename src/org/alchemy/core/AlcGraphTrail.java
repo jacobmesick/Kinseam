@@ -92,6 +92,11 @@ public final class AlcGraphTrail {
         }
     }
 
+    /** how many strokes there are */
+    static int many(AlcGraphRun run) {
+        return run.ink.row == null ? 1 : run.ink.row.all.size();
+    }
+
     /** how many finished strokes were drawn after this one */
     static int back(AlcGraphRun run) {
         if (run.ink.row == null) {

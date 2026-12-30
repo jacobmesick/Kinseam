@@ -203,3 +203,5 @@ Put a pin on **Cuts** that only changes new strokes: at 0 you paint, at 100 you 
 Put **Stamps**, **My SVG** or **Shapes from a file** on the points. To colour the drums apart, give **Kicks**, **Snares** and **Hats** a layer each.
 @ filestamps
 Fill one PDF or SVG with small drawings of your own, add it with **Add shapes...**, and every point takes one of them.
+@ glow
+Give its layer a **Ramp** with **Ping pong** once and **Slide** on time, and the colours run along the light. A second layer of **Particles** thrown on hats makes sparks.

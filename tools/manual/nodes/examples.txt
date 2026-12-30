@@ -477,3 +477,11 @@ set along.spacing = 62
 set filestamps.file = Bones/Bones-2.pdf
 set filestamps.size = 74
 set filestamps.as = filled
+@ glow
+pen > glow > layer > brush
+ramp > layer.c
+set glow.width = 90
+set ramp.from = own
+set ramp.colours = 2
+set ramp.c1 = #ff4f8b
+set ramp.c2 = #3fc8ff

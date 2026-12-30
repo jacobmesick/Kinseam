@@ -322,6 +322,11 @@ public final class AlcGraphParts {
             return c;
         }
 
+        /** mark i blends into the next one's colour, from x, y to x, y (null: one colour all over) */
+        float[] blend(int i) {
+            return null;
+        }
+
         /** one more shape on top of them all (null: none now) */
         Extra extra() {
             return null;
