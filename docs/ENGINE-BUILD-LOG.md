@@ -284,3 +284,23 @@ first brush. Branch `claude/remove-alchemy-leftovers`, pull request 12, on top o
    new Line module. The manual's PDF and brush pictures have not been made again.
 6. **Coming on the same master:** another Claude thread has changes to the stroke limit and heavy brushes that are not on GitHub yet.
 7. **Not tested:** Windows, tablet, Resolume.
+
+## Saved canvases come back moving
+
+Jacob, 2026-12-29: every stroke stays alive to the music. Until now only 21 old brushes did after Save Canvas and Open Canvas; Brush Lab and
+node strokes, Roots, Vine and others came back still. Branch `claude/canvas-stays-alive`, on `claude/marks-and-wallpapers` with .59 merged in.
+
+1. **The file.** After the end of the `.kcanvas` comes `KLIV`, the living SVG's recording (`AlcLivingDrawing`, strokes only) and each shape's stroke.
+   Older Kinseams never read that far: .59 opens the new files as before. Files without it, or with a damaged one, open as they did.
+2. **Opening** (`AlcCanvasStore.wake`, `AlcLiving.wake`, `AlcLivingRun.replace`). The saved shapes stand there at once. Strokes no brush keeps by itself
+   (`AlcKeep`, `AlcMusic`) are drawn again out of sight, and take their shapes' place, at the same depth and in the stroke limit's own list, once they
+   are as big as they were (12 s at most). They pass through `AlcLayerLimit.restored` as before.
+3. **The same drawing, not another one.** Frost and Roots came back as other crystals and other roots. `AlcLiving.seed()` gives a stroke its seed and
+   remembers it. Roots, Vine, Frequency Bloom, Harmonic Lattice, Light Painting and Waveform Calligraphy ask it. **Still to do:** Frost, Silk Ribbon and
+   Tessellation (another thread has them open): `System.nanoTime()` where the stroke is made. Until then they open still, looking right.
+4. **Mistake to avoid:** `AlcStrokeRecorder.onCanvas()` is shared for 8 ms and can't tell when as many shapes go as come. Strokes took their places
+   and were at once counted as undone, so most stood still. `swapped()` makes it look again.
+5. **Stays still:** strokes drawn with an affect on, taps that fill, MIDI Brush, pieces that floated away.
+6. **Measured** (4 cores, no graphics card): 150 strokes of five brushes: 11 fps before and after opening, all moving after about 8 s, saved in 0.3 s,
+   file 2.7 MB, about 6% of it the recording. A small canvas: 50 KB, 57 KB with it.
+7. **Tests:** `tools/tests/canvasalive.sh`, `living.sh`, `puppet.sh`. **Not tested:** Windows, tablet, Resolume.

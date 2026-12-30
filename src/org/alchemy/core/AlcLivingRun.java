@@ -193,9 +193,15 @@ final class AlcLivingRun {
             if (!there) {   // undone, or the stroke limit took it: nothing to stand in for
                 p.gone = true;
                 waiting--;
-            } else if (late && p.made.isEmpty()) {
-                stay(s);
-            } else if (!p.made.isEmpty() && (late || size(p.made) * Math.sqrt(Math.abs(s.place.getDeterminant())) >= LIKE * size(p.old))) {
+                continue;
+            }
+            java.awt.geom.Rectangle2D a = bounds(p.made), b = bounds(p.old);
+            a = a == null ? null : s.place.createTransformedShape(a).getBounds2D();
+            if (a == null || b == null || !sameSpot(a, b)) {
+                if (late) {
+                    stay(s);   // nothing came, or it had floated off since it was drawn (Driftwood): it stays where it was
+                }
+            } else if (late || a.getWidth() + a.getHeight() >= LIKE * (b.getWidth() + b.getHeight())) {
                 p.open = true;
                 waiting--;
                 out.add(p);
@@ -204,16 +210,27 @@ final class AlcLivingRun {
         return out;
     }
 
-    private static double size(List<AlcShape> l) {
+    /** Do they share at least half of the smaller one? */
+    private static boolean sameSpot(java.awt.geom.Rectangle2D a, java.awt.geom.Rectangle2D b) {
+        double w = Math.min(a.getMaxX(), b.getMaxX()) - Math.max(a.getX(), b.getX()) + 8;
+        double h = Math.min(a.getMaxY(), b.getMaxY()) - Math.max(a.getY(), b.getY()) + 8;
+        return w > 0 && h > 0 && w * h >= 0.5 * Math.min((a.getWidth() + 8) * (a.getHeight() + 8), (b.getWidth() + 8) * (b.getHeight() + 8));
+    }
+
+    /** where they are on the canvas */
+    private static java.awt.geom.Rectangle2D bounds(List<AlcShape> l) {
         java.awt.geom.Rectangle2D all = null;
         for (AlcShape s : l) {
             GeneralPath p = s.getPath();
             if (p != null && p.getCurrentPoint() != null) {
                 java.awt.geom.Rectangle2D b = p.getBounds2D();
+                if (s.getCarry() != null) {
+                    b = s.getCarry().createTransformedShape(b).getBounds2D();
+                }
                 all = all == null ? b : all.createUnion(b);
             }
         }
-        return all == null ? 0 : all.getWidth() + all.getHeight();
+        return all;
     }
 
     /** A new shape of a stroke of a saved canvas: right on top of the stroke's others, or where the saved ones are */
