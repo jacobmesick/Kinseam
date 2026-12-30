@@ -452,6 +452,13 @@ variations of one. Branch `claude/brushes-into-nodes`. Nothing is folded, remove
    `Ink.here`: is this stroke on the canvas), which steps the shared clock once a frame and tells the neighbours when a hill comes, goes or grows. The land
    changes only under its lock, since strokes are laid out side by side. Neighbours' colours are mixed when a Layer asks for a colour (`Marks.tint`), so any
    colour node works, and "along" is the height. The lines are joined up (`Chains`); the module draws a piece for each cell. 10 overlapping strokes:
-   60 frames a second for both, with half the processor time (610 against 1,120 ms a second). Ridges come out a little higher than the module's when the
+   55 to 60 frames a second for both, for about the same processor time (an earlier entry said half: it missed work, see 12). Ridges come out a little higher than the module's when the
    pen moves fast: it left gaps between its samples. `LandNodeCheck`; 45 and 90 strokes all move, 45 with the new engine too.
-11. **Not tested:** Windows, tablet, Resolume, the new engine, saved canvases and living SVGs with the new brushes, the slower live tests.
+11. **Harmonic Lattice** (`AlcGraphLattice`): strings, points, sparkles and the places of the points are outputs of their own. New: squares as well as
+   triangles, Drift, and a width that can change along the stroke. The module's Notes colours aren't in "Harmonic Lattice nodes": wire a signal into the
+   layer's colour for them. 6 wide strokes: 60 frames a second for both. 10 strokes: 31 to 35 against 45 to 47 for the module, in the same drawing time a
+   frame; that is about 13 ms, just past where `AlcCanvas.frameTick` starts to skip frames, which is probably why (not proven).
+   `LatticeNodeCheck`; 90 short strokes drawn with no pause all move, with the new engine too.
+12. **Drawing threads were started again every frame** whenever a Brush Lab or node brush moved: `AlcParallel.paint` asked for a pool of one thread fewer
+   than `forEach` did, and each call threw the other's away. They share one now. It also hid that work from the processor times measured before this.
+13. **Not tested:** Windows, tablet, Resolume, the new engine, saved canvases and living SVGs with the new brushes, the slower live tests.
