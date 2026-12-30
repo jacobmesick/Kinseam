@@ -329,6 +329,33 @@ final class AlcGraphBrushes {
                 + "wire ba.o -> cb.a\nwire cb.o -> mb.a\nwire p6.o -> mb.b\nwire one.o -> ma.a\nwire mb.o -> ma.b\nwire ma.o -> m5.a\n"
                 + "wire p5.o -> m5.b\nwire pen.o -> st.a\nwire m5.o -> st.amount\nwire st.o -> da.a\nwire p7.o -> da.ripple\n"
                 + "wire da.o -> li.a\nwire li.o -> la.a\nwire ad.o -> la.c\nwire sl.o -> la.opacity\nwire la.o -> out.1\n");
+        add("Pulse Shapes nodes", "node p1 pin 0 -730\nset p1.pin = 1\nset p1.affects = all\nset p1.name = Glide\nnode p2 pin 0 -560\nset p2.pin = 2\n"
+                + "set p2.affects = all\nset p2.name = Jump\nnode p3 pin 0 -390\nset p3.pin = 3\nset p3.affects = all\nset p3.name = Speed\n"
+                + "node p4 pin 0 -220\nset p4.pin = 4\nset p4.affects = all\nset p4.name = Swell\nset p4.v = 0.5\nnode p5 pin 0 -50\n"
+                + "set p5.pin = 5\nset p5.affects = all\nset p5.name = Variation\nset p5.v = 0.35\nnode p6 pin 0 120\nset p6.pin = 6\n"
+                + "set p6.affects = all\nset p6.name = Size\nnode p7 pin 0 290\nset p7.pin = 7\nset p7.affects = new\nset p7.name = Spacing\n"
+                + "node p8 pin 0 460\nset p8.pin = 8\nset p8.affects = all\nset p8.name = Spin\nset p8.v = 0\nnode p9 pin 0 630\n"
+                + "set p9.pin = 9\nset p9.affects = all\nset p9.name = Trail\nset p9.v = 0\nnode p10 pin 0 800\nset p10.pin = 10\n"
+                + "set p10.affects = all\nset p10.name = Trail length\nnode p11 pin 0 970\nset p11.pin = 11\nset p11.affects = all\n"
+                + "set p11.name = Fade\nnode pen pen 235 0\nnode ma march 470 0\nnode pr src-pressure 235 300\nnode cp curve 470 300\n"
+                + "set cp.lo = 0.3\nset cp.hi = 1.7\nnode ba src-bass 235 480\nnode cb curve 470 480\nset cb.hi = 1.5\nnode mb math 705 480\n"
+                + "node one number 705 300\nnode ad math 940 480\nset ad.op = add\nnode ms math 940 300\nnode mz math 1175 300\n"
+                + "node sh smallshapes 1410 0\nset sh.spin = 100\nnode r1 src-random 235 -400\nnode r2 src-random 235 -300\n"
+                + "node c1 curve 470 -400\nset c1.lo = -0.45\nset c1.hi = 0.45\nnode c2 curve 470 -260\nset c2.lo = -0.45\nset c2.hi = 0.45\n"
+                + "node m1 math 705 -400\nnode m2 math 705 -260\nnode a1 math 940 -400\nset a1.op = add\nnode a2 math 940 -260\n"
+                + "set a2.op = add\nnode my mine 705 -900\nnode my2 mine 705 -760\nset my2.which = Secondary\nnode sb strokesback 235 -900\n"
+                + "node sl strokesback 235 -640\nset sl.gives = what is left\nnode mt math 470 -900\nnode mx mix 940 -900\nset mx.m = 100\n"
+                + "node iv curve 470 -640\nset iv.lo = 1\nset iv.hi = 0\nnode big math 705 -620\nset big.op = biggest\n"
+                + "node co adjust 1175 -600\nset co.hue = 35\nnode la layer 1645 0\nnode out brush 1880 0\nwire pen.o -> ma.a\n"
+                + "wire p7.o -> ma.spacing\nwire p3.o -> ma.speed\nwire p1.o -> ma.flow\nwire p2.o -> ma.beat\nwire ma.o -> sh.a\n"
+                + "wire pr.o -> cp.a\nwire ba.o -> cb.a\nwire cb.o -> mb.a\nwire p4.o -> mb.b\nwire one.o -> ad.a\nwire mb.o -> ad.b\n"
+                + "wire cp.o -> ms.a\nwire p6.o -> ms.b\nwire ms.o -> mz.a\nwire ad.o -> mz.b\nwire mz.o -> sh.size\nwire p8.o -> sh.spin\n"
+                + "wire r1.o -> c1.a\nwire r2.o -> c2.a\nwire c1.o -> m1.a\nwire p5.o -> m1.b\nwire c2.o -> m2.a\nwire p5.o -> m2.b\n"
+                + "wire one.o -> a1.a\nwire m1.o -> a1.b\nwire one.o -> a2.a\nwire m2.o -> a2.b\nwire p10.o -> sb.length\n"
+                + "wire p10.o -> sl.length\nwire p11.o -> sl.fade\nwire sb.o -> mt.a\nwire p9.o -> mt.b\nwire my.o -> mx.c1\n"
+                + "wire my2.o -> mx.c2\nwire mt.o -> mx.m\nwire mx.o -> co.a\nwire a1.o -> co.light\nwire a2.o -> co.strength\n"
+                + "wire m2.o -> co.hue\nwire p9.o -> iv.a\nwire iv.o -> big.a\nwire sl.o -> big.b\nwire big.o -> la.opacity\n"
+                + "wire sh.o -> la.a\nwire co.o -> la.c\nwire la.o -> out.1\n");
     }
 
     private AlcGraphBrushes() {

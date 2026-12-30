@@ -435,3 +435,17 @@ set stretch.amount = 12
 pen > drawnline > layer > brush
 src-along > layer.c
 set drawnline.weight = 500
+@ march
+pen > march > smallshapes > layer > brush
+src-random > layer.c
+set march.spacing = 30
+set smallshapes.shape = triangle
+set smallshapes.size = 20
+set smallshapes.as = filled
+@ smallshapes
+pen > along > smallshapes > layer > brush
+src-random > layer.c
+set along.spacing = 42
+set smallshapes.shape = mixed
+set smallshapes.size = 32
+set smallshapes.as = filled

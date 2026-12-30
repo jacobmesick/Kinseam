@@ -196,9 +196,9 @@ Every node, by what comes out of it and what goes into it.
 | | Comes out of | Goes into |
 |---|---|---|
 | **Signal** | every node under Pen, Music, Waves on the tempo, Song sections, and Time and chance, Pressure curve, Press attack, Dwell, Stroke direction, Lean direction, Strokes back, Curve, Math, Number, Fall, Travel, Spectrum along, Pin to properties, Read colour | Curve, Math, Fall, Travel, Pin to properties, Palette, Gradient, Spectrum, the Layer's **Colour**, and **any setting** that takes a wire |
-| **Path** | Pen path, Smooth, Jitter, Wave, Speed stretch, Taper, Snap to grid, Scrawl, Scope, Comb, Glitch, Slice, Mirror copies, Rows, Turn, Overshoot, Orbit, Drips, Dance, Field lines, Crawl, Grow | Smooth, Jitter, Wave, Speed stretch, Taper, Snap to grid, Scrawl, Scope, Comb, Glitch, Slice, Mirror copies, Rows, Turn, Overshoot, Orbit, Drips, Dance, Field lines, Crawl, Grow, Points along, Spray, Points in an area, Line or shape, Ribbon, Nib, Lines, Rays, Weave, Shape, Fill lines, Cells, Contours, Particles, Vine, Roots, Topography, Harmonic lattice |
-| **Points** | Drips, Grow, Points along, Spray, Points in an area, Scatter, Vine, Roots, Harmonic lattice | Scatter, Dots, Stamps, My SVG |
-| **Marks** | Grow, Line or shape, Ribbon, Nib, Lines, Rays, Weave, Dots, Stamps, My SVG, Shape, Fill lines, Cells, Contours, Particles, Vine, Roots, Topography, Harmonic lattice, Repeat marks, Feedback | Repeat marks, Feedback, Layer |
+| **Path** | Pen path, Smooth, Jitter, Wave, Speed stretch, Taper, Snap to grid, Scrawl, Scope, Comb, Glitch, Slice, Mirror copies, Rows, Turn, Overshoot, Orbit, Drips, Dance, Field lines, Crawl, Grow | Smooth, Jitter, Wave, Speed stretch, Taper, Snap to grid, Scrawl, Scope, Comb, Glitch, Slice, Mirror copies, Rows, Turn, Overshoot, Orbit, Drips, Dance, Field lines, Crawl, Grow, Points along, Marching points, Spray, Points in an area, Line or shape, Ribbon, Nib, Lines, Rays, Weave, Shape, Fill lines, Cells, Contours, Particles, Vine, Roots, Topography, Harmonic lattice |
+| **Points** | Drips, Grow, Points along, Marching points, Spray, Points in an area, Scatter, Vine, Roots, Harmonic lattice | Scatter, Dots, Small shapes, Stamps, My SVG |
+| **Marks** | Grow, Line or shape, Ribbon, Nib, Lines, Rays, Weave, Dots, Small shapes, Stamps, My SVG, Shape, Fill lines, Cells, Contours, Particles, Vine, Roots, Topography, Harmonic lattice, Repeat marks, Feedback | Repeat marks, Feedback, Layer |
 | **Colour** | Pin a colour, Colour, My colour, Palette, Alternate, Gradient, Ramp, Spectrum, Mix colours, Adjust colour | Pin a colour, Adjust colour, Read colour, Layer, and **any swatch** |
 | **Layer** | Layer | Brush, and nothing else |
 
@@ -936,6 +936,26 @@ Places points along a path.
 | Spacing | 2 to 200 | 14 | all along | Space between marks along the stroke, in pixels |
 | Follow ° | 0 to 100 | 100 | one value | How much this layer flows with the stroke's Flow, in percent: 0 stays where you drew it, 100 flows fully. A ribbon that stays while its dots drift, or the other way round |
 
+#### Marching points
+
+Points spread along a path that march on with the music: gliding when it is loud, jumping on every beat. What runs off the end comes in at the start.
+
+![Marching points at work](manual/nodes/march.png)
+
+- **Goes in:** **Path**
+- **Comes out:** **Points**
+- **In the picture:** Pen path → Marching points → Small shapes → Layer → Brush; Random → Layer (Colour)
+- **Try:** For anything that should run along a stroke: put **Small shapes**, **Dots**, **Stamps** or your own SVG on the points. The points keep their colour and shape as they go.
+
+| Setting | From, to | Starts at | Wire | What it does |
+|---|---|---|---|---|
+| Spacing | 4 to 80 | 18 | one value | How far apart they are, in pixels |
+| ***With the music*** | | | | *What the beat, the bass and the hi-hats do to it* |
+| Speed | 0 to 100 | 40 | one value | How fast they glide, and how far they jump |
+| Glide | 0 to 100 | 100 | one value | They glide faster the louder it is. 0: not at all |
+| Jump | 0 to 100 | 100 | one value | They jump on every beat. 0: not at all |
+| Follow ° | 0 to 100 | 100 | one value | How much this layer flows with the stroke's Flow, in percent: 0 stays where you drew it, 100 flows fully. A ribbon that stays while its dots drift, or the other way round |
+
 #### Spray
 
 Paint from a can: points thrown all round the path, more of them where the pen waits. Give them Dots, Stamps or your own SVG.
@@ -1270,6 +1290,28 @@ A dot on every point.
 | Size | 0.5 to 300 | 16 | all along | How big each mark is, in pixels |
 | Stretch | 0.2 to 6 | 1 | all along | How long each mark is along the stroke, times its size (1: as long as wide) |
 | Rough | 0 to 100 | 0 | all along | A ragged edge on each mark, different every time |
+
+#### Small shapes
+
+One of seventeen shapes on every point, from dots and dashes to hearts and stars, or a mix. Filled or outlined, as the toolbar says.
+
+![Small shapes at work](manual/nodes/smallshapes.png)
+
+- **Goes in:** **Points**
+- **Comes out:** **Marks**
+- **In the picture:** Pen path → Points along → Small shapes → Layer → Brush; Random → Layer (Colour)
+- **Try:** **Mixed** gives every point its own shape. For shapes that swell with the bass, plug **Bass** into **Size**.
+
+| Setting | From, to | Starts at | Wire | What it does |
+|---|---|---|---|---|
+| Shape | dot, dash, triangle, square, rectangle, rhombus, pentagon, hexagon, octagon, star 2, star 3, star 4, star 5, star 6, vesica, heart, cross, mixed | dot | all along | What is put there. Mixed: each its own |
+| Size | 2 to 200 | 8 | all along | How big they are, in pixels |
+| Angle | follow the line, upright | follow the line | by hand | Follow the line: they point along it. Upright: they point up |
+| Turn | 0 to 360 | 0 | all along | Turns every one, in degrees |
+| Draw | as the toolbar says, filled, outline | as the toolbar says | by hand | Toolbar: outlined or filled, as it was set when you drew the stroke. Or always the one |
+| Weight | 10 to 500 | 100 | one value | Of an outline, in percent of the toolbar's line weight |
+| ***With the music*** | | | | *What the beat, the bass and the hi-hats do to it* |
+| Spin | 0 to 100 | 0 | one value | They turn round, faster when it is loud |
 
 #### Stamps
 

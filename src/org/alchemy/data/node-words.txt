@@ -189,3 +189,7 @@ Put it after any path, a **Scrawl** or **Field lines**, to make it dance.
 % contours.width How wide each line is, in pixels
 % grow.width On the Marks output: how wide the branches are, in pixels
 % grow.length How long the longest branch is, in pixels
+@ march
+For anything that should run along a stroke: put **Small shapes**, **Dots**, **Stamps** or your own SVG on the points. The points keep their colour and shape as they go.
+@ smallshapes
+**Mixed** gives every point its own shape. For shapes that swell with the bass, plug **Bass** into **Size**.

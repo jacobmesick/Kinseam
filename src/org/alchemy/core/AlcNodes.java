@@ -593,6 +593,10 @@ public final class AlcNodes {
                         r("speed", 0).whole().in(MUSIC), r("spurts").whole().in(MUSIC), r("still").whole().in(MUSIC), r("glow").whole().in(MUSIC));
 
         add(new Type("along", "Points along", po, "Place", "Places points along a path")).in("a", "Path", Kind.PATH).out("o", "Points", Kind.POINTS).set(r("spacing").px(), r("follow").whole());
+        add(new Type("march", "Marching points", po, "Place", "Points spread along a path that march on with the music: gliding when it is loud, jumping on every beat. What runs off the end comes in at the start"))
+                .in("a", "Path", Kind.PATH).out("o", "Points", Kind.POINTS)
+                .set(n("spacing", "Spacing", 4, 80, 18, "How far apart they are, in pixels").px().whole(), n("speed", "Speed", 0, 100, 40, "How fast they glide, and how far they jump").whole().in(MUSIC),
+                        n("flow", "Glide", 0, 100, 100, "They glide faster the louder it is. 0: not at all").whole().in(MUSIC), n("beat", "Jump", 0, 100, 100, "They jump on every beat. 0: not at all").whole().in(MUSIC), r("follow").whole());
         add(new Type("spray", "Spray", po, "Place", "Paint from a can: points thrown all round the path, more of them where the pen waits. Give them Dots, Stamps or your own SVG"))
                 .in("a", "Path", Kind.PATH).out("o", "Points", Kind.POINTS)
                 .set(n("radius", "Radius", 1, 300, 24, "How far from the line they land, in pixels").px(), n("density", "Density", 0, 400, 40, "How many there are to every 100 pixels of line"),
@@ -630,6 +634,12 @@ public final class AlcNodes {
                         n("reach", "Reach", 5, 300, 48, "For near: how long a thread may be, in pixels").px(), n("bow", "Bow", -100, 100, 0, "Bends every thread, in percent of its length. Below 0 the other way"), r("width", 1).px(), n("detail", "Detail", 10, 100, 100, "Fewer of them, each wider, so it looks as full and moves more lightly: 50 is half as many. Plug a signal in and it fills up with the music"), follow);
         add(new Type("dots", "Dots", ma, "On points", "A dot on every point")).in("a", "Points", Kind.POINTS).out("o", "Marks", Kind.MARKS)
                 .set(r("size", 16).px(), r("stretch"), r("rough"));
+        add(new Type("smallshapes", "Small shapes", ma, "On points", "One of seventeen shapes on every point, from dots and dashes to hearts and stars, or a mix. Filled or outlined, as the toolbar says"))
+                .in("a", "Points", Kind.POINTS).out("o", "Marks", Kind.MARKS)
+                .set(list("shape", "Shape", "What is put there. Mixed: each its own", "dot", AlcGraphPulse.SHAPES), n("size", "Size", 2, 200, 8, "How big they are, in pixels").px(),
+                        list("angle", "Angle", "Follow the line: they point along it. Upright: they point up", "follow the line", "follow the line", "upright").fixed(), n("turn", "Turn", 0, 360, 0, "Turns every one, in degrees"),
+                        list("as", "Draw", "Toolbar: outlined or filled, as it was set when you drew the stroke. Or always the one", "as the toolbar says", "as the toolbar says", "filled", "outline").fixed(),
+                        n("weight", "Weight", 10, 500, 100, "Of an outline, in percent of the toolbar's line weight").whole(), n("spin", "Spin", 0, 100, 0, "They turn round, faster when it is loud").whole().in(MUSIC));
         add(new Type("stamps", "Stamps", ma, "On points", "Puts a shape on every point. Plug Random into Shape for a mix")).in("a", "Points", Kind.POINTS).out("o", "Marks", Kind.MARKS)
                 .set(list("shape", "Shape", "What is stamped", "star", AlcRecipe.STAMPS), r("size", 16).px(), n("turn", "Turn", 0, 360, 0, "Turns every mark, in degrees"),
                         r("spin"), r("stretch"), r("rough"));

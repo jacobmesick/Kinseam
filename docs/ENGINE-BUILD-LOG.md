@@ -435,6 +435,10 @@ December 29, evening. Jacob said yes to packaging the 1,000-stroke copy as the n
    the wheel. Rainbow and Straight are not sliders: use a Ramp, and Corners on Line or shape.
 3. A signal from Strokes back isn't rounded to the toolbar's Steps when it feeds a colour or the opacity: it is one value for the whole stroke.
 4. **Checked:** `TrailNodeCheck`, colours, fading and undo beside the module. **Not tested:** a real tablet, which Speed stretch above all needs.
+5. **Pulse Shapes** (`AlcGraphPulse`), "Pulse Shapes nodes", from two new nodes. **Marching points**: points along a path that glide with the loudness and
+   jump on the beat. **Small shapes**: the module's seventeen shapes, filled or outlined by the toolbar's Style. Trail, Fade and the colours come from
+   Strokes back. Glide and Jump are sliders where the module had buttons; Rainbow is not a slider (use a Ramp).
+6. **Checked:** `PulseNodeCheck`; 90 strokes drawn with no pause all move, at 57 frames a second beside the module's 29 (1920x1080, software drawing).
 
 ## Saved canvases come back moving
 
