@@ -39,7 +39,7 @@ public class Tessellation extends AlcModule implements AlcConstants {
 
     // ---- Settings
     private int tiles = AlcTessMath.HEXAGONS;   // new strokes
-    private int size = 22;       // px, new strokes
+    private int size = 28;       // px, new strokes
     private int width = 120;     // px, new strokes
     private int angle = 0;       // degrees, new strokes
     private int gap = 20;
@@ -245,7 +245,8 @@ public class Tessellation extends AlcModule implements AlcConstants {
             }
         });
         subToolBarSection.add(gridButton);
-        final AlcSubSlider si = slider("Size", 8, 80, size, "How big the tiles are (new strokes)");
+        final AlcSubSlider si = slider("Size", 28, 80, size, "How big the tiles are (new strokes)");
+        si.setSavedRange(8, 80);   // (it began at 8: smaller tiles cost a lot and hardly show)
         final AlcSubSlider wi = slider("Width", 20, 300, width, "How wide the band of tiles is (new strokes)");
         final AlcSubSlider an = slider("Angle", 0, 180, angle, "Turns the tile grid (new strokes)");
         final AlcSubSlider ga = slider("Gap", 0, 100, gap, "Space between the tiles");

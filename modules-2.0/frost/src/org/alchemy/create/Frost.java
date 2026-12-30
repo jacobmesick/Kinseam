@@ -182,7 +182,8 @@ public class Frost extends AlcModule implements AlcConstants {
         });
         subToolBarSection.add(colourBox);
         final AlcSubSlider re = slider("Reach", 20, 200, reach, "How far the needles grow (new strokes)");
-        final AlcSubSlider de = slider("Density", 0, 100, density, "How many crystals start along the stroke (new strokes)");
+        final AlcSubSlider de = slider("Density", 0, 50, density, "How many crystals start along the stroke (new strokes)");
+        de.setSavedRange(0, 100);   // (it went to 100: crystals so small and many cost a lot and hardly show)
         final AlcSubSlider br = slider("Branches", 0, 3, branches, "How many times the needles branch (new strokes)");
         final AlcSubSlider gr = slider("Grow", 0, 100, grow, "How fast the frost grows");
         final AlcSubSlider ba = slider("Bass", 0, 100, bass, "The bass and busy music make it grow in spurts");

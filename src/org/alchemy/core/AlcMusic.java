@@ -40,6 +40,7 @@ public final class AlcMusic {
     /** Shapes already on the canvas that are not to be adopted again */
     private final IdentityHashMap<AlcShape, Boolean> known = new IdentityHashMap<AlcShape, Boolean>();
     private boolean wasActive;
+    private IdentityHashMap<AlcShape, Boolean> seen;
     /** Finished strokes that dance, with their original outline */
     private final ArrayList<Live> live = new ArrayList<Live>();
     private Timer timer;
@@ -177,6 +178,7 @@ public final class AlcMusic {
             public void freeze() {
                 // Freeze: strokes keep their current look and stop moving
                 live.clear();
+                seen = null;
                 known.clear();
                 wasActive = false;
             }
@@ -211,16 +213,19 @@ public final class AlcMusic {
         // 1. Every shape that appears while this brush is in use is one of its strokes.
         //    Shapes still being drawn wait in createShapes; once committed they start moving.
         boolean active = ownerActive();
-        IdentityHashMap<AlcShape, Boolean> onCanvas = new IdentityHashMap<AlcShape, Boolean>(c.shapes.size() * 2 + 16);
-        for (AlcShape s : c.shapes) {
-            onCanvas.put(s, Boolean.TRUE);
+        if (!active && live.isEmpty()) {
+            wasActive = false;   // another brush is in use, and this one has nothing on the canvas
+            return;
         }
+        IdentityHashMap<AlcShape, Boolean> onCanvas = c.sandbox ? new AlcStrokeRecorder.Listed().of(c.shapes) : AlcStrokeRecorder.settled(c);
         if (active && !wasActive) {
+            seen = null;
             known.clear();   // what was already there belongs to other brushes
             known.putAll(onCanvas);
         }
         wasActive = active;
-        if (active) {
+        if (active && seen != onCanvas) {
+            seen = onCanvas;   // (the same set: nothing new since the last look)
             for (AlcShape s : c.shapes) {
                 if (known.put(s, Boolean.TRUE) == null && s.getPath() != null && !s.opened) {
                     live.add(new Live(s, (float) Math.random() * 6.283f));

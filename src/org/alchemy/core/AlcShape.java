@@ -114,6 +114,8 @@ public class AlcShape implements AlcConstants, Cloneable, Serializable {
         }
     }
     transient Dots dots;
+    /** Kinseam: the graphics card's own notes on this shape (AlcGpu's geometry; the second for the view beside the canvas) */
+    transient Object geo, geoBeside;
     /** Kinseam Clips: on a clip's stand-in, the copy's stroke changes it last followed */
     transient int clipSeen = Integer.MIN_VALUE;
 

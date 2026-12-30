@@ -82,6 +82,11 @@ public final class AlcGpuInk {
         int[] first = new int[0], count = new int[0];
         int records, recordsAt;
         private float[] rec = new float[RECORD * 4 * 64];
+        /** the packed outlines still to be copied in (end does it, on several cores): shape, outline, where, first record */
+        private AlcShape[] late = new AlcShape[1024];
+        private AlcPack[] latePack = new AlcPack[1024];
+        private int[] lateAt = new int[1024], lateRecord = new int[1024];
+        private int lates;
         long number;
     }
 
@@ -96,6 +101,7 @@ public final class AlcGpuInk {
         f.data.clear();
         f.cmds.clear();
         f.records = 0;
+        f.lates = 0;
         f.number = ++frames;
         if (f.first.length < n) {
             f.first = new int[n + 256];
@@ -149,23 +155,51 @@ public final class AlcGpuInk {
             f.data = MemoryUtil.memRealloc(f.data, Math.max(f.data.capacity() * 2, f.data.position() + k.n * 4 + 4096));
         }
         int at = f.data.position() / 4, corners = k.corners();
-        f.data.put(k.t, 0, k.n * 4);
+        f.data.position((at + k.n) * 4);
+        if (f.lates == f.late.length) {
+            int most = f.lates * 2;
+            f.late = java.util.Arrays.copyOf(f.late, most);
+            f.latePack = java.util.Arrays.copyOf(f.latePack, most);
+            f.lateAt = java.util.Arrays.copyOf(f.lateAt, most);
+            f.lateRecord = java.util.Arrays.copyOf(f.lateRecord, most);
+        }
+        f.late[f.lates] = s;
+        f.latePack[f.lates] = k;
+        f.lateAt[f.lates] = at;
+        f.lateRecord[f.lates++] = f.records;
         AffineTransform[] mirror = s.mirror;
         int copies = 1 + (mirror == null ? 0 : mirror.length);
         for (int c = 0; c < copies && f.records < MOST; c++) {
-            int o = start(f);
-            f.rec[o] = k.lines ? 3 : 2;
-            f.rec[o + 1] = at;
-            f.rec[o + 2] = k.n;
-            f.rec[o + 3] = k.half;
-            f.rec[o + 39] = k.round;
-            // (its path has been moved by any carry already)
-            record(f, o, s, null, c == 0 ? null : mirror[c - 1]);
+            start(f);
             command(f, corners, f.records);
             f.records++;
             f.count[i]++;
         }
     }
+
+    /** The packed outlines a..b, copied into their places (any thread; each has its own) */
+    private static void copy(Frame f, FloatBuffer d, int a, int b) {
+        for (int j = a; j < b; j++) {
+            AlcShape s = f.late[j];
+            AlcPack k = f.latePack[j];
+            d.position(f.lateAt[j] * 4);
+            d.put(k.t, 0, k.n * 4);
+            AffineTransform[] mirror = s.mirror;
+            int copies = 1 + (mirror == null ? 0 : mirror.length);
+            for (int c = 0; c < copies && f.lateRecord[j] + c < MOST; c++) {
+                int r = f.lateRecord[j] + c, o = r * RECORD * 4;
+                f.rec[o] = k.lines ? 3 : 2;
+                f.rec[o + 1] = f.lateAt[j];
+                f.rec[o + 2] = k.n;
+                f.rec[o + 3] = k.half;
+                f.rec[o + 39] = k.round;
+                // (its path has been moved by any carry already)
+                record(f, r, o, s, null, c == 0 ? null : mirror[c - 1]);
+            }
+        }
+    }
+
+    private static final int SHARE = 512;
 
     private static int start(Frame f) {
         int o = f.records * RECORD * 4;
@@ -204,14 +238,14 @@ public final class AlcGpuInk {
         r[o + 2] = k.line != null ? k.line.n : k.mesh.corners;
         r[o + 3] = k.line != null ? k.side : k.mesh.at;
         r[o + 39] = k.line != null ? 0 : k.count;
-        record(f, o, s, s.getCarry(), mirror);
+        record(f, f.records, o, s, s.getCarry(), mirror);
     }
 
     /** ...what every kind has: its depth, paint, place and shading */
-    private static void record(Frame f, int o, AlcShape s, AffineTransform carry, AffineTransform mirror) {
+    private static void record(Frame f, int number, int o, AlcShape s, AffineTransform carry, AffineTransform mirror) {
         float[] r = f.rec;
         Paint p = s.getPaint();
-        r[o + 4] = 1f - 2f * (f.records + 1) / (MOST + 2f);   // its depth: nearer than the shapes before it
+        r[o + 4] = 1f - 2f * (number + 1) / (MOST + 2f);   // its depth: nearer than the shapes before it
         if (p instanceof GradientPaint) {
             GradientPaint g = (GradientPaint) p;
             r[o + 5] = g.isCyclic() ? 2 : 1;
@@ -255,13 +289,33 @@ public final class AlcGpuInk {
     }
 
     /** The frame is planned */
-    void end(Frame f) {
-        int n = f.records * RECORD * 4;
+    void end(final Frame f) {
+        final int n = f.records * RECORD * 4;
         if (f.data.remaining() < n) {
             f.data = MemoryUtil.memRealloc(f.data, Math.max(f.data.capacity() * 2, f.data.position() + n));
         }
         f.recordsAt = f.data.position() / 4;
-        f.data.put(f.rec, 0, n).flip();
+        final FloatBuffer data = f.data;
+        final int at = data.position();
+        AlcParallel.forEach((f.lates + SHARE - 1) / SHARE, new java.util.function.IntConsumer() {
+
+            public void accept(int c) {
+                copy(f, data.duplicate(), c * SHARE, Math.min(f.lates, (c + 1) * SHARE));
+            }
+        });
+        final int each = SHARE * RECORD * 4;
+        AlcParallel.forEach((n + each - 1) / each, new java.util.function.IntConsumer() {
+
+            public void accept(int c) {
+                FloatBuffer d = data.duplicate();
+                d.position(at + c * each);
+                d.put(f.rec, c * each, Math.min(each, n - c * each));
+            }
+        });
+        java.util.Arrays.fill(f.late, 0, f.lates, null);   // (a cleared canvas's shapes are not held on to)
+        java.util.Arrays.fill(f.latePack, 0, f.lates, null);
+        f.data.position(at + n);
+        f.data.flip();
         f.cmds.flip();
     }
 

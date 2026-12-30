@@ -664,7 +664,18 @@ public final class AlcGpu implements AlcConstants {
         // vertex data for one frame
         private FloatBuffer verts;   // the one being filled (one of vertsPool)
         // geometry cache
-        private final Map<AlcShape, Geo> geos = new WeakHashMap<AlcShape, Geo>();
+        // (kept on the shape itself: a lookup for each of 30,000 shapes, each frame, took longer than drawing them)
+        private Geo geo(AlcShape s) {
+            return (Geo) (side ? s.geoBeside : s.geo);
+        }
+
+        private void geo(AlcShape s, Geo g) {
+            if (side) {
+                s.geoBeside = g;
+            } else {
+                s.geo = g;
+            }
+        }
         // textures used this frame, and the pool they come from
         private final IdentityHashMap<Image, Tex> frameTex = new IdentityHashMap<Image, Tex>();
         private final ArrayList<Tex> texPool = new ArrayList<Tex>();
@@ -991,12 +1002,12 @@ public final class AlcGpu implements AlcConstants {
             // 2. which strokes above that have stopped changing
             for (int i = m; i < n; i++) {
                 AlcShape s = shapes.get(i);
-                Geo g = geos.get(s);
+                Geo g = geo(s);
                 if (g == null) {
                     g = new Geo();
                     g.changes = Integer.MIN_VALUE;
                     g.stChanges = s.changes;
-                    geos.put(s, g);
+                    geo(s, g);
                 } else if (g.stChanges != s.changes) {
                     g.stChanges = s.changes;
                     g.stFrames = 0;
@@ -1006,13 +1017,13 @@ public final class AlcGpu implements AlcConstants {
             }
             int t = m;
             if (cacheable) {
-                while (t < n && geos.get(shapes.get(t)).stFrames >= STABLE_FRAMES) {
+                while (t < n && geo(shapes.get(t)).stFrames >= STABLE_FRAMES) {
                     t++;
                 }
             }
             if (DEBUG) {
                 System.out.println("GPUDBG n=" + n + " m=" + m + " t=" + t + " base=" + baseCount + " cacheable=" + cacheable + " key=" + key
-                        + (n > 0 ? " st0=" + geos.get(shapes.get(Math.min(m, n - 1))).stFrames + " ch=" + shapes.get(Math.min(m, n - 1)).changes : ""));
+                        + (n > 0 ? " st0=" + geo(shapes.get(Math.min(m, n - 1))).stFrames + " ch=" + shapes.get(Math.min(m, n - 1)).changes : ""));
             }
             boolean rebuild = m < baseCount || baseCount == 0;
             int from = rebuild ? 0 : baseCount;
@@ -1349,7 +1360,7 @@ public final class AlcGpu implements AlcConstants {
                 if (!s.hasPath()) {
                     continue;
                 }
-                Geo g = i >= from ? frameGeo[i] : geos.get(s);
+                Geo g = i >= from ? frameGeo[i] : geo(s);
                 if (g == null || g.fanCount == 0 || g.data == null) {
                     continue;
                 }
@@ -2615,20 +2626,41 @@ public final class AlcGpu implements AlcConstants {
         }
 
         /** Geometry for shapes[from..to): outlines that changed are rebuilt, on several cores when many did */
-        private void prepare(List<AlcShape> shapes, int from, int to, Geo[] out, AlcInk[] inks) {
+        private void prepare(final List<AlcShape> shapes, final int from, final int to, final Geo[] out, final AlcInk[] inks) {
             final ArrayList<Geo> stale = new ArrayList<Geo>();
             final ArrayList<AlcShape> staleShape = new ArrayList<AlcShape>();
+            // which outlines changed: looked at a few hundred at a time, on several cores when there are many
+            final boolean[] old = new boolean[Math.max(0, to - from)];
+            AlcParallel.forEach((old.length + LOOK - 1) / LOOK, new java.util.function.IntConsumer() {
+
+                public void accept(int c) {
+                    look(shapes, from, from + c * LOOK, Math.min(to, from + (c + 1) * LOOK), out, inks, old);
+                }
+            });
             for (int i = from; i < to; i++) {
+                if (old[i - from]) {
+                    stale.add(out[i]);
+                    staleShape.add(shapes.get(i));
+                }
+            }
+            buildAll(stale, staleShape);
+        }
+
+        private static final int LOOK = 512;
+
+        /** shapes[a..b): what the card has of each, and whether its outline changed since */
+        private void look(List<AlcShape> shapes, int from, int a, int b, Geo[] out, AlcInk[] inks, boolean[] old) {
+            for (int i = a; i < b; i++) {
                 AlcShape s = shapes.get(i);
                 if (inks[i] != null || !s.hasPath() || s.isHidden()) {
                     out[i] = null;
                     continue;
                 }
-                Geo g = geos.get(s);
+                Geo g = geo(s);
                 if (g == null) {
                     g = new Geo();
                     g.changes = Integer.MIN_VALUE;
-                    geos.put(s, g);
+                    geo(s, g);
                 }
                 out[i] = g;
                 // Kinseam Motion: the outline as drawn (moved by any carry)
@@ -2648,9 +2680,11 @@ public final class AlcGpu implements AlcConstants {
                 g.lineWidth = s.drawWidth();
                 g.cx = cx;
                 g.cy = cy;
-                stale.add(g);
-                staleShape.add(s);
+                old[i - from] = true;
             }
+        }
+
+        private static void buildAll(final ArrayList<Geo> stale, final ArrayList<AlcShape> staleShape) {
             final int k = stale.size();
             int threads = Math.min(AlcParallel.getCores(), k / 4);
             if (threads <= 1) {
