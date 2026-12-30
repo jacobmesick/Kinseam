@@ -452,7 +452,9 @@ December 29, evening. Jacob said yes to packaging the 1,000-stroke copy as the n
    late-layers test must run on this branch combined with PR 13 (ffeb1097 or later), or they measure the old behaviour.
 9. **`claude/next-61` (1b1f9e03) merged into this local branch:** 37 brush groups, five node brushes, saved canvases that reopen moving, the thread pool
    fix. It had been checked on Linux only. The one code conflict was in `AlcClockTimer` (both additions kept). The version number is still .60's.
-   Not run yet on this merge: the full checks, the late-layers test, the engine on Windows. A try-out copy for Jacob comes after those; .61 is packaged only on Jacob's yes.
+   **Late-layers test passed on this merge** (Windows, new engine, all modules built): 45 strokes of Roots nodes and of Vine nodes, drawn with no pause and
+   with .3 s between: 45 of 45 alive each time, 55 to 60 FPS. (The control without the fix was not run again.)
+   Still to do, in this order: `tools/check.sh ALL`, the brush cost timings (item 6), the try-out copy with a copy of Jacob's settings. A try-out copy for Jacob comes after those; .61 is packaged only on Jacob's yes.
 
 ## Saved canvases come back moving
 
