@@ -508,7 +508,7 @@ public final class AlcCanvasStore {
         out.writeInt(music.size());
         for (AlcMusic mu : music) {
             List<Object[]> st = mu.liveState();
-            out.writeUTF(mu.owner().getClass().getName());
+            out.writeUTF(mu.savedAs());
             List<Object[]> keep = new ArrayList<Object[]>();
             for (Object[] e : st) {
                 if (index.containsKey(e[0])) {
@@ -626,17 +626,13 @@ public final class AlcCanvasStore {
             int n = in.readInt();
             AlcMusic target = null;
             for (AlcMusic mu : music) {
-                if (mu.owner().getClass().getName().equals(cls)) {
+                if (mu.savedAs().equals(cls)) {
                     target = mu;
                 }
             }
             if (target == null && AlcPlugins.isRetiredClass(cls)) {
-                // a stroke of one of Alchemy's brushes goes on moving with the music: the Line brush's now
-                for (AlcMusic mu : music) {
-                    if (mu.owner().getClass().getName().equals("org.alchemy.create.Line")) {
-                        target = mu;
-                    }
-                }
+                // a stroke of one of Alchemy's old brushes goes on moving with the music
+                target = AlcMusic.retired();
             }
             for (int i = 0; i < n; i++) {
                 int idx = in.readInt();

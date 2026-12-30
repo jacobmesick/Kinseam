@@ -94,7 +94,7 @@ public final class AlcMusic {
                 AlcMusic m = it.next().get();
                 if (m == null) {
                     it.remove();
-                } else if (pl != null && pl.creates != null && java.util.Arrays.asList(pl.creates).contains(m.owner)) {
+                } else if (m == retired || pl != null && pl.creates != null && java.util.Arrays.asList(pl.creates).contains(m.owner)) {
                     out.add(m);
                 }
             }
@@ -167,6 +167,37 @@ public final class AlcMusic {
         return this;
     }
 
+    /** Is Music on until someone turns it off? (the plain Line: no) */
+    private boolean firstOn = true;
+
+    /** For a brush whose strokes stay still until Music is turned on */
+    public AlcMusic offAtFirst() {
+        firstOn = false;
+        on = false;
+        return this;
+    }
+
+    /**
+     * Moves the strokes of Alchemy's old brushes in saved canvases: on, at the usual settings, whatever
+     * the brushes on the list are set to. It takes no new strokes.
+     */
+    private static AlcMusic retired;
+    /** the class its strokes are saved under: one of the old brushes', so they come back here */
+    private static final String RETIRED = "org.alchemy.create.Shapes";
+
+    static AlcMusic retired() {
+        if (retired == null) {
+            retired = new AlcMusic(null);
+        }
+        retired.audio.use();
+        return retired;
+    }
+
+    /** The brush class its strokes are kept under in a canvas file */
+    String savedAs() {
+        return owner == null ? RETIRED : owner.getClass().getName();
+    }
+
     /** Start the loop that keeps this brush's finished strokes moving with the music */
     private void startLive() {
         if (timer != null || ownMotion) {
@@ -195,6 +226,9 @@ public final class AlcMusic {
     }
 
     private boolean ownerActive() {
+        if (owner == null) {
+            return false;
+        }
         if (AlcPreviewSandbox.current != null) {
             return AlcPreviewSandbox.current.module == owner;   // the live preview's brush
         }
@@ -418,7 +452,7 @@ public final class AlcMusic {
         if (prefs == null) {
             return;
         }
-        setOn(prefs.getBoolean("on", true));
+        setOn(prefs.getBoolean("on", firstOn));
         setReact(prefs.getInt("react", 50));
         setListen(Math.max(0, Math.min(LISTEN.length - 1, prefs.getInt("listen", 0))));
         setSwell(prefs.getInt("swell", 50));
@@ -443,7 +477,7 @@ public final class AlcMusic {
         }
         if (prefs == null) {
             prefs = ROOT.node(owner.getClass().getSimpleName());
-            on = prefs.getBoolean("on", true);
+            on = prefs.getBoolean("on", firstOn);
             react = prefs.getInt("react", 50);
             listen = Math.max(0, Math.min(LISTEN.length - 1, prefs.getInt("listen", 0)));
             swellAmt = prefs.getInt("swell", 50);
