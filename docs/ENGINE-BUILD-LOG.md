@@ -558,3 +558,13 @@ variations of one. Branch `claude/brushes-into-nodes`. Nothing is folded, remove
    failed once in the full run and passed three times alone. `kinseam-dev/try-62` was refreshed with this build before it was ever opened.
 11. **.61 is released** (master d495c16, tag v2026.12.21.61, the same files as `claude/ship-61`). Jacob, 2026-12-30: start from the current master, the next
    version is .62, don't merge or release until told. Master is merged into this branch; no file changed, so the try-out copy is still this code.
+
+## Put together as 2026.12.21.62
+
+December 30, morning. Jacob said yes to merging .62, making its install package and publishing it.
+
+1. **Package:** `Kinseam-update-2026.12.21.62.zip` with its `.sha256` (`kinseam-dev/release-62/pack.py`): .61's package with this branch's classes and its 46 built
+   modules. The libraries, the core module and the PDF manual are .61's: **the PDF still has to be made again**. The code is the same as in the try-out copy.
+2. **Tested** on a separate copy of .61 (`kinseam-dev/live/pkg62`): the updater sees 47 files to install and none once they are copied in; the new engine is off at first
+   start; the features test and the saved-canvas test pass. The install and restart step itself was not run.
+3. The setup program needs NSIS, which is not on this PC.
