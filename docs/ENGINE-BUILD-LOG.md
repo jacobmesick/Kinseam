@@ -439,3 +439,11 @@ December 29, evening. Jacob said yes to packaging the 1,000-stroke copy as the n
 5. **"What is costing now"** said 35 ms a frame for those Wisps while the picture took 1 ms: it used a cost per line learnt from slower drawing. It is now
    never more than the measured drawing time (`AlcCost.msPerUnitNow`). **Still open:** the brush cost list and Brush Lab's cost use the learnt figure too,
    so they say far too few strokes fit on the new engine.
+6. **The brush cost list on the new engine (built, not calibrated yet):** the probe now times the brush's own work with 8 strokes in its private copy
+   (`AlcCostProbe.timeWork`) and adds an estimate for drawing (`AlcCost.inkMs`) instead of the learnt cost per line. The learnt cost is no longer
+   updated while the new engine draws, and costs kept for one engine aren't shown for the other. The two drawing constants are ESTIMATES: they fit one real
+   canvas (500 Wisps, 1500 shapes, 0.95 ms measured, 1.02 worked out; the units were worked back from the old 35.2 ms figure).
+   **To do with Kinseam closed:** time Frost (many shapes), Silk Ribbon, Moire (many lines) and Wisp, set the constants from that, and compare the list's
+   "strokes per frame" with the Performance meter. The timing path itself has only run in checks without the new engine, so it is untested there.
+7. **Agreed by Jacob for after .61:** simple motion on the graphics card first, then the show on its own thread, in steps, behind a switch that is off at first.
+   Jacob's readings with 500 Wisps: graphics card 13% busy, processor 12 to 14%.

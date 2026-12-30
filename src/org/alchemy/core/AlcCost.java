@@ -126,6 +126,17 @@ final class AlcCost {
         return blend == AlcConstants.BLEND_MULTIPLY && effectsOrSeeThrough;
     }
 
+    /**
+     * Drawing on the new engine: so much for every shape, and so much for a unit of work. ESTIMATES, checked against one real
+     * canvas only: 500 Wisp strokes (1500 shapes, about 597,000 units) took 0.95 ms on an RTX 5090, these say 1.02. The split between
+     * shapes and units is a guess until brushes of few and of many shapes are timed. The brush's own work comes on top: the probe times it.
+     */
+    static final float INK_SHAPE_MS = 0.00012f, INK_UNIT_MS = 0.0000014f;
+
+    static float inkMs(float units, int shapes) {
+        return units * INK_UNIT_MS + shapes * INK_SHAPE_MS;
+    }
+
     /** how many moving strokes like this fill a 60 FPS frame */
     static int strokesPerFrame(float msPerMovingStroke) {
         if (msPerMovingStroke <= 0) {
@@ -170,6 +181,9 @@ final class AlcCost {
      * (effects switched on) changes no units and teaches nothing.
      */
     static synchronized void learn(float frameMs, float units) {
+        if (AlcInk.wanted()) {
+            return;   // the new engine draws far quicker: its frames would spoil the figure for the others
+        }
         if (frameMs <= 0 || Float.isNaN(frameMs) || Float.isNaN(units) || units < 0) {
             return;
         }

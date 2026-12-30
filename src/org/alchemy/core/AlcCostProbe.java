@@ -92,12 +92,20 @@ final class AlcCostProbe {
         /** a node brush: each node's share of the cost, 0..1 */
         final Map<String, Float> nodes = new java.util.LinkedHashMap<String, Float>();
 
+        /** the new engine: the brush's own work for one stroke, ms a frame, timed with several (below 0: not on the new engine) */
+        float work = -1;
+
+        /** drawing one stroke, ms a frame */
+        float drawMs() {
+            return work >= 0 ? AlcCost.inkMs(units, shapes) : units * AlcCost.msPerUnit();
+        }
+
         float msPerStroke() {
-            return units * AlcCost.msPerUnit() + flowMs;
+            return drawMs() + (work >= 0 ? work : flowMs);   // (Flow and nodes are part of the brush's own work)
         }
 
         int strokes() {
-            return AlcCost.strokesPerFrame(msPerStroke());
+            return AlcCost.strokesPerFrame(work >= 0 ? msPerStroke() / AlcStrokeRoom.FULL : msPerStroke());
         }
 
         boolean never() {
@@ -205,13 +213,74 @@ final class AlcCostProbe {
 
     /** Probe a brush (r: a Brush Lab recipe to draw, or null for the brush as set); done on the Swing thread */
     static void probe(AlcModule m, final AlcRecipe r, final Done done) {
-        probe(m, r, r == null ? WATCH_MS : RECIPE_WATCH_MS, done);
+        probe(m, r, r == null ? WATCH_MS : RECIPE_WATCH_MS, true, done);
     }
 
     /** Brush Lab strokes stop at once unless a Live wire moves them: watch them less long */
     static final long RECIPE_WATCH_MS = 3000;
 
-    static void probe(AlcModule m, final AlcRecipe r, final long watchMs, final Done done) {
+    /** the new engine: so many strokes are timed together (they share the cores, as on the canvas) */
+    static final int TOGETHER = 8;
+    /** they get so long to start moving, then so long is timed */
+    static final long WARM_MS = 500, TIME_MS = 1000;
+
+    /** the test stroke, dy lower */
+    private static void stroke(AlcPreviewSandbox box, AlcRecipe r, float dy) {
+        AlcRecipe before = AlcRecipes.sandboxRecipe;
+        AlcRecipes.sandboxRecipe = r;
+        try {
+            int steps = 90;
+            for (int k = 0; k <= steps; k++) {
+                float t = k / (float) steps;
+                float x = W * (0.2f + 0.6f * t), y = H * (0.5f - 0.2f * (float) Math.sin(t * Math.PI * 2)) + dy;
+                box.pen(k == 0 ? MouseEvent.MOUSE_PRESSED : MouseEvent.MOUSE_DRAGGED, x, y, 0.8f);
+            }
+            box.pen(MouseEvent.MOUSE_RELEASED, W * 0.8f, H * 0.5f + dy, 0.8f);
+        } finally {
+            AlcRecipes.sandboxRecipe = before;
+        }
+    }
+
+    /** time the brush's own work with several strokes on its canvas, for one of them */
+    private static void timeWork(final AlcPreviewSandbox box, final AlcRecipe r, final Result res, final Runnable then) {
+        final int[] drawn = {1};
+        final long[] from = {0, 0};   // when timing began, and the work done until then
+        final javax.swing.Timer t = new javax.swing.Timer((int) SAMPLE_MS, null);
+        t.addActionListener(new ActionListener() {
+
+            public void actionPerformed(ActionEvent e) {
+                long now = System.currentTimeMillis();
+                boolean over = box.isDisposed();
+                try {
+                    if (over) {
+                        res.work = 0;
+                    } else if (drawn[0] < TOGETHER) {
+                        stroke(box, r, (drawn[0] - TOGETHER / 2) * 25);
+                        drawn[0]++;
+                        from[0] = now + WARM_MS;
+                        from[1] = -1;
+                    } else if (now >= from[0] && from[1] < 0) {
+                        from[0] = now;
+                        from[1] = box.workNanos;
+                    } else if (from[1] >= 0 && now - from[0] >= TIME_MS) {
+                        float frames = (now - from[0]) * 60 / 1000f;
+                        res.work = (box.workNanos - from[1]) / 1e6f / frames / TOGETHER;
+                        over = true;
+                    }
+                } catch (Throwable ex) {
+                    over = true;   // it couldn't take more strokes: the old way of reckoning stays
+                }
+                if (over) {
+                    t.stop();
+                    then.run();
+                }
+            }
+        });
+        t.start();
+    }
+
+    /** whole: the brush as it is drawn (not one layer of it, for the causes) */
+    static void probe(AlcModule m, final AlcRecipe r, final long watchMs, final boolean whole, final Done done) {
         final Result res = new Result();
         if (m == null) {
             res.why = "no brush";
@@ -229,7 +298,6 @@ final class AlcCostProbe {
             return;
         }
         final AlcPreviewSandbox box;
-        AlcRecipe before = AlcRecipes.sandboxRecipe;
         try {
             box = AlcPreviewSandbox.create(m, W, H);
             if (r != null) {
@@ -241,20 +309,11 @@ final class AlcCostProbe {
             if (Alchemy.canvas != null) {
                 box.canvas.setBlend(Alchemy.canvas.getBlend());   // the blend you draw with now
             }
-            AlcRecipes.sandboxRecipe = r;
-            int steps = 90;
-            for (int k = 0; k <= steps; k++) {
-                float t = k / (float) steps;
-                float x = W * (0.2f + 0.6f * t), y = H * (0.5f - 0.2f * (float) Math.sin(t * Math.PI * 2));
-                box.pen(k == 0 ? MouseEvent.MOUSE_PRESSED : MouseEvent.MOUSE_DRAGGED, x, y, 0.8f);
-            }
-            box.pen(MouseEvent.MOUSE_RELEASED, W * 0.8f, H * 0.5f, 0.8f);
+            stroke(box, r, 0);
         } catch (Throwable t) {
             res.why = "the brush failed in its private copy (" + t + ")";
             done.done(res);
             return;
-        } finally {
-            AlcRecipes.sandboxRecipe = before;
         }
         final long start = System.currentTimeMillis();
         final Watch w = new Watch(start);
@@ -276,7 +335,6 @@ final class AlcCostProbe {
                 if (w.settled(now) || timeUp || box.isDisposed()) {
                     timer.stop();
                     res.settle = w.settled(now) ? Math.max(0, w.settleSeconds()) : Float.POSITIVE_INFINITY;
-                    box.dispose();
                     if (res.shapes == 0) {
                         res.measured = false;
                         res.why = "it drew nothing in a test stroke (it may need music, MIDI or a click)";
@@ -285,6 +343,17 @@ final class AlcCostProbe {
                         res.silentMusic = music && r == null && loudest[0] < 0.02f && !res.never();
                         explain(res);
                     }
+                    if (whole && res.measured && AlcInk.wanted() && !box.isDisposed()) {
+                        timeWork(box, r, res, new Runnable() {
+
+                            public void run() {
+                                box.dispose();
+                                done.done(res);
+                            }
+                        });
+                        return;
+                    }
+                    box.dispose();
                     done.done(res);
                 }
             }
@@ -623,13 +692,13 @@ final class AlcCostProbe {
         }
         for (final String key : wanted) {
             AlcRecipe what = key.equals("all") ? r : only(r, key.charAt(1) - '0', key.charAt(0) == 'T');
-            probe(lab, what, new Done() {
+            probe(lab, what, RECIPE_WATCH_MS, key.equals("all"), new Done() {
 
                 public void done(Result res) {
                     got.put(key, res);
                     if (got.size() == wanted.size() && r.graph != null && got.get("all").measured) {
                         final Result all = got.get("all");
-                        AlcGraphCost.weigh(r.graph, r.pinsNow(), all.units * AlcCost.msPerUnit(), 4, new AlcGraphCost.Weighed() {
+                        AlcGraphCost.weigh(r.graph, r.pinsNow(), all.drawMs(), 4, new AlcGraphCost.Weighed() {
 
                             public void done(AlcGraphCost.Cost c) {
                                 done.done(combineNodes(r, all, c));
@@ -671,7 +740,7 @@ final class AlcCostProbe {
             return all;
         }
         if (r.graph != null) {
-            return combineNodes(r, all, AlcGraphCost.measure(r.graph, r.pinsNow(), all.units * AlcCost.msPerUnit()));
+            return combineNodes(r, all, AlcGraphCost.measure(r.graph, r.pinsNow(), all.drawMs()));
         }
         List<Part> moving = new ArrayList<Part>();
         for (Part p : all.causes) {

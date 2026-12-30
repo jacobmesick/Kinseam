@@ -41,6 +41,17 @@ public class CostCheck {
         float known = AlcCost.msPerUnit();
         need(Math.abs(AlcCost.msPerUnitNow(100000, 1f) * 100000 - 1f) < 1e-4f, "costing now: never more than the picture took to draw");
         need(AlcCost.msPerUnitNow(10, 5f) == known && AlcCost.msPerUnitNow(0, 5f) == known && AlcCost.msPerUnitNow(10, 0) == known, "and the learnt cost otherwise");
+        float wisps = AlcCost.inkMs(597000, 1500);
+        need(wisps > 0.7f && wisps < 1.3f, "the new engine: 500 Wisps drawn in about a millisecond, as measured (" + wisps + ")");
+        AlcCostProbe.Result pr = new AlcCostProbe.Result();
+        pr.measured = true;
+        pr.units = 1194;
+        pr.shapes = 3;
+        pr.flowMs = 5;
+        float usual = pr.msPerStroke();
+        pr.work = 0.0067f;
+        need(usual > 5 && Math.abs(pr.msPerStroke() - AlcCost.inkMs(1194, 3) - 0.0067f) < 1e-6f, "the new engine: drawing and the brush's own timed work, Flow not counted twice");
+        need(pr.strokes() > 300, "and many more strokes fit (" + pr.strokes() + ")");
         need(AlcCost.units(poly(100, 50, 255, AlcConstants.STYLE_FILL)) > AlcCost.units(poly(10, 50, 255, AlcConstants.STYLE_FILL)),
                 "more segments cost more");
         need(AlcCost.units(poly(20, 400, 255, AlcConstants.STYLE_FILL)) > AlcCost.units(poly(20, 40, 255, AlcConstants.STYLE_FILL)),
