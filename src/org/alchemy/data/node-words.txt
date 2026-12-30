@@ -207,3 +207,5 @@ Fill one PDF or SVG with small drawings of your own, add it with **Add shapes...
 Give its layer a **Ramp** with **Ping pong** once and **Slide** on time, and the colours run along the light. A second layer of **Particles** thrown on hats makes sparks.
 @ rolling
 Give all three outputs a layer of their own and the same **Ramp**. **The copies, as paths** lets you put anything on the copies: stamps, dashes, a glow.
+@ flowers
+A **Palette** in the layer's Colour gives each ring its own colour, or each flower with **Colours run** on flower by flower. Put them on **Drum hits** and they come up where the drums hit.

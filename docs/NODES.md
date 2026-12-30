@@ -197,8 +197,8 @@ Every node, by what comes out of it and what goes into it.
 |---|---|---|
 | **Signal** | every node under Pen, Music, Waves on the tempo, Song sections, and Time and chance, Pressure curve, Press attack, Dwell, Stroke direction, Lean direction, Strokes back, Curve, Math, Number, Fall, Travel, Spectrum along, Pin to properties, Read colour | Curve, Math, Fall, Travel, Pin to properties, Palette, Gradient, Spectrum, the Layer's **Colour**, and **any setting** that takes a wire |
 | **Path** | Pen path, Smooth, Jitter, Wave, Speed stretch, Taper, Snap to grid, Straight runs, Scrawl, Scope, Comb, Glitch, Slice, Mirror copies, Rows, Turn, Overshoot, Orbit, Drips, Turntable, Dance, Field lines, Crawl, Grow, Rolling copies | Smooth, Jitter, Wave, Speed stretch, Taper, Snap to grid, Straight runs, Scrawl, Scope, Comb, Glitch, Slice, Mirror copies, Rows, Turn, Overshoot, Orbit, Drips, Turntable, Dance, Field lines, Crawl, Grow, Points along, Marching points, Drum hits, Spray, Points in an area, Line or shape, Ribbon, Glow, Rolling copies, Nib, Lines, Rays, Weave, Shape, Fill lines, Cells, Contours, Particles, Vine, Roots, Topography, Harmonic lattice |
-| **Points** | Drips, Grow, Points along, Marching points, Drum hits, Spray, Points in an area, Scatter, Vine, Roots, Harmonic lattice | Scatter, Dots, Small shapes, Stamps, Shapes from a file, My SVG |
-| **Marks** | Grow, Line or shape, Ribbon, Glow, Rolling copies, Nib, Lines, Rays, Weave, Dots, Small shapes, Stamps, Shapes from a file, My SVG, Shape, Fill lines, Cells, Contours, Particles, Vine, Roots, Topography, Harmonic lattice, Cutter, Repeat marks, Feedback | Cutter, Repeat marks, Feedback, Layer |
+| **Points** | Drips, Grow, Points along, Marching points, Drum hits, Spray, Points in an area, Scatter, Vine, Roots, Harmonic lattice | Scatter, Dots, Small shapes, Flowers, Stamps, Shapes from a file, My SVG |
+| **Marks** | Grow, Line or shape, Ribbon, Glow, Rolling copies, Nib, Lines, Rays, Weave, Dots, Small shapes, Flowers, Stamps, Shapes from a file, My SVG, Shape, Fill lines, Cells, Contours, Particles, Vine, Roots, Topography, Harmonic lattice, Cutter, Repeat marks, Feedback | Cutter, Repeat marks, Feedback, Layer |
 | **Colour** | Pin a colour, Colour, My colour, Palette, Alternate, Gradient, Ramp, Spectrum, Mix colours, Adjust colour | Pin a colour, Adjust colour, Read colour, Layer, and **any swatch** |
 | **Layer** | Layer | Brush, and nothing else |
 
@@ -1426,6 +1426,32 @@ One of seventeen shapes on every point, from dots and dashes to hearts and stars
 | Weight | 10 to 500 | 100 | one value | Of an outline, in percent of the toolbar's line weight |
 | ***With the music*** | | | | *What the beat, the bass and the hi-hats do to it* |
 | Spin | 0 to 100 | 0 | one value | They turn round, faster when it is loud |
+
+#### Flowers
+
+A flower on every point, with up to three rings of petals. The outer ring opens to the bass and the kick, the middle one to the mids and the snare, the inner one to the highs and the hats. In the quiet they close to buds.
+
+![Flowers at work](manual/nodes/flowers.png)
+
+- **Goes in:** **Points**
+- **Comes out:** **Marks**
+- **In the picture:** Pen path → Points along → Flowers → Layer → Brush; Ramp → Layer (Colour)
+- **Try:** A **Palette** in the layer's Colour gives each ring its own colour, or each flower with **Colours run** on flower by flower. Put them on **Drum hits** and they come up where the drums hit.
+
+| Setting | From, to | Starts at | Wire | What it does |
+|---|---|---|---|---|
+| Size | 5 to 200 | 46 | all along | How long the petals of the outer ring are when it is wide open, in pixels |
+| Vary | 0 to 80 | 15 | all along | How much the flowers differ in size, in percent |
+| Petals | 3 to 16 | 7 | one value | In each ring |
+| Rings | 1 to 3 | 3 | one value | Of petals. With two, the inner one opens to the highs |
+| Open | 0 to 100 | 25 | all along | How far open they stay in the quiet. 0: tight buds |
+| Spiral | 0 to 100 | 0 | all along | 0: even rings. 100: the golden spiral of a sunflower, its inner rings turning faster |
+| Edge | 0 to 300 | 100 | all along | How thick the petals' edges are, in percent. 0: none. With thousands of petals on the canvas the inner rings lose theirs, then all |
+| Edge colour | a colour |  | colour | Of the edges and the hearts |
+| Colours run | ring by ring, flower by flower | ring by ring | by hand | Ring by ring: from the outer ring in. Flower by flower: each has one colour |
+| ***With the music*** | | | | *What the beat, the bass and the hi-hats do to it* |
+| React | 0 to 100 | 70 | all along | How far the music opens them |
+| Spin | 0 to 100 | 20 | all along | How fast they turn. Kicks push them on |
 
 #### Stamps
 

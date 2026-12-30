@@ -468,6 +468,10 @@ December 29, evening. Jacob said yes to packaging the 1,000-stroke copy as the n
    Checked: `InchNodeCheck`; both side by side in Line and Fill; 90 strokes with no pause, 58 frames a second beside the module's 30.
 16. **Boxes laid out.** `TidyCheck` found nodes and wires behind others in every new brush as it opened. They are laid out now, by Tidy and then node by node until nothing is hidden, for .62 too.
    `RecipeCheck` allowed a built-in node brush four pins; it allows eight now, as many as a brush can have and the dashboard shows.
+17. **Frequency Bloom nodes.** One new node, **Flowers** (`AlcGraphBloom`), on any points. New in it: Vary, an Edge as thick as you like in any colour, and a colour for each flower.
+   `Marks.sheet` keeps the rings apart: gold edges in one colour would otherwise become one shape, under all the petals.
+   Edges go when there are many petals on the canvas, as in the old brush. For that a node has to be counted (`AlcGraphTrail.count`, then `many` in `step`); Glow wasn't, and is now.
+   Checked: `BloomNodeCheck`; both side by side; 90 strokes with no pause, 55 frames a second beside the module's 52 (Light Painting nodes now 54 beside 54).
 
 ## Saved canvases come back moving
 

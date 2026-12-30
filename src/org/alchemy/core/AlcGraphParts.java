@@ -317,6 +317,11 @@ public final class AlcGraphParts {
             return i;
         }
 
+        /** marks on different sheets never share a shape, even in the same colour: a later sheet lies on top */
+        int sheet(int i) {
+            return 0;
+        }
+
         /** the colour its layer gave mark i, on its way through */
         Color tint(int i, Color c) {
             return c;

@@ -2318,7 +2318,7 @@ final class AlcGraphNodes {
             int shades = plain && m.vary() > 0 ? m.shades() : 1;   // one colour, varied: shades of it
             if (!plain) {
                 m = like && ramp != null && m instanceof Bands ? m : m.cut(steps);
-            } else if (shades < 2 && !m.fades()) {
+            } else if (shades < 2 && !m.fades() && m.sheet(m.count() - 1) == 0) {
                 shown = m;
             } else {
                 plain = false;
@@ -2342,7 +2342,7 @@ final class AlcGraphNodes {
                     }
                     float[] to = like ? null : m.blend(i);
                     int alpha = Math.round(like ? Math.round(Math.max(0, Math.min(255, opacity.at(mid)))) * m.alpha(i) : opacity.at(p) * m.alpha(i));
-                    slot = slot(keys, k, alpha, last, like ? p.of > 0 ? p.line + 1 : ramp != null ? ramp.last + 1 : shades > 1 ? AlcGraphLife.slot(p.shade, shades) + 1 : 0 : to != null ? i + 1 : 0);
+                    slot = slot(keys, k, alpha, last, like ? p.of > 0 ? p.line + 1 : ramp != null ? ramp.last + 1 : shades > 1 ? AlcGraphLife.slot(p.shade, shades) + 1 : 0 : to != null ? i + 1 : m.sheet(i));
                     if (to != null && !plain) {
                         p.slot = to.length > 4 ? (int) to[4] : p.slot + 1;
                         p.u = p.slots > 1 ? p.slot / (p.slots - 1f) : p.u;
@@ -2557,6 +2557,7 @@ final class AlcGraphNodes {
         put("filestamps", AlcGraphStamp.Shapes.class);
         put("glow", AlcGraphGlow.Glow.class);
         put("rolling", AlcGraphInch.Rolling.class);
+        put("flowers", AlcGraphBloom.Flowers.class);
         put("drawnline", AlcGraphTrail.Drawn.class);
         put("cells", AlcGraphLife.Cells.class);
         put("contours", AlcGraphLife.Contours.class);

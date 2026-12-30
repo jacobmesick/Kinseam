@@ -30,6 +30,7 @@ public final class AlcGraphTrail {
 
         private final List<Entry> all = new ArrayList<Entry>();
         private long last = Long.MIN_VALUE;
+        private int there;
 
         private static final class Entry {
 
@@ -72,6 +73,7 @@ public final class AlcGraphTrail {
                     n++;
                 }
             }
+            there = n + (down ? 1 : 0);
             if (gone > 0) {
                 List<Entry> left = new ArrayList<Entry>(all.size() - gone);
                 for (Entry e : all) {
@@ -92,9 +94,13 @@ public final class AlcGraphTrail {
         }
     }
 
-    /** how many strokes there are */
+    /** how many strokes there are on the canvas, of those that are counted, with the one being drawn. From step(): not side by side */
     static int many(AlcGraphRun run) {
-        return run.ink.row == null ? 1 : run.ink.row.all.size();
+        if (run.ink.row == null) {
+            return 1;
+        }
+        run.ink.row.count(run.now, run.ink.down);
+        return Math.max(1, run.ink.row.there);
     }
 
     /** how many finished strokes were drawn after this one */

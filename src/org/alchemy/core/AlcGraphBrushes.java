@@ -412,6 +412,17 @@ final class AlcGraphBrushes {
                 + "wire p4.o -> ro.stagger\nwire p5.o -> ro.swell\nwire p6.o -> ro.rest\nwire p7.o -> ro.thin\nwire p8.o -> ro.fade\n"
                 + "wire ro.o -> la.a\nwire ro.main -> lb.a\nwire ro.in -> lc.a\nwire ra.o -> la.c\nwire ra.o -> lb.c\nwire ra.o -> lc.c\n"
                 + "wire la.o -> out.1\nwire lb.o -> out.2\nwire lc.o -> out.3\n");
+        add("Frequency Bloom nodes", "node p1 pin 0 260\nset p1.pin = 1\nset p1.affects = new\nset p1.name = Size\nnode p2 pin 0 120\nset p2.pin = 2\n"
+                + "set p2.affects = new\nset p2.name = Spacing\nnode p3 pin 280 120\nset p3.pin = 3\nset p3.affects = new\n"
+                + "set p3.name = Petals\nnode p4 pin 280 320\nset p4.pin = 4\nset p4.affects = all\nset p4.name = Open\nnode p5 pin 280 560\n"
+                + "set p5.pin = 5\nset p5.affects = all\nset p5.name = React\nnode p6 pin 280 500\nset p6.pin = 6\nset p6.affects = all\n"
+                + "set p6.name = Spin\nnode p7 pin 280 440\nset p7.pin = 7\nset p7.affects = all\nset p7.name = Spiral\nset p7.v = 0\n"
+                + "node p8 pin 280 380\nset p8.pin = 8\nset p8.affects = all\nset p8.name = Gold\nnode pen pen 0 20\n"
+                + "node pr src-pressure 0 180\nnode wi math 280 180\nnode al along 280 20\nset al.spacing = 60\nnode fl flowers 560 160\n"
+                + "set fl.spiral = 100\nnode ra ramp 560 0\nset ra.from = my two\nnode la layer 840 160\nnode out brush 1120 100\n"
+                + "wire pen.o -> al.a\nwire p2.o -> al.spacing\nwire al.o -> fl.a\nwire pr.o -> wi.a\nwire p1.o -> wi.b\n"
+                + "wire wi.o -> fl.size\nwire p3.o -> fl.petals\nwire p4.o -> fl.rest\nwire p5.o -> fl.react\nwire p6.o -> fl.spin\n"
+                + "wire p7.o -> fl.spiral\nwire p8.o -> fl.edge\nwire fl.o -> la.a\nwire ra.o -> la.c\nwire la.o -> out.1\n");
     }
 
     private AlcGraphBrushes() {

@@ -497,3 +497,13 @@ set ramp.from = own
 set ramp.colours = 2
 set ramp.c1 = #ff4f8b
 set ramp.c2 = #3fc8ff
+@ flowers
+pen > along > flowers > layer > brush
+ramp > layer.c
+set along.spacing = 92
+set flowers.size = 95
+set flowers.rest = 90
+set ramp.from = own
+set ramp.colours = 2
+set ramp.c1 = #ff4f8b
+set ramp.c2 = #3fc8ff

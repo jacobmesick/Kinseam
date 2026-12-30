@@ -675,6 +675,14 @@ public final class AlcNodes {
                         list("angle", "Angle", "Follow the line: they point along it. Upright: they point up", "follow the line", "follow the line", "upright").fixed(), n("turn", "Turn", 0, 360, 0, "Turns every one, in degrees"),
                         list("as", "Draw", "Toolbar: outlined or filled, as it was set when you drew the stroke. Or always the one", "as the toolbar says", "as the toolbar says", "filled", "outline").fixed(),
                         n("weight", "Weight", 10, 500, 100, "Of an outline, in percent of the toolbar's line weight").whole(), n("spin", "Spin", 0, 100, 0, "They turn round, faster when it is loud").whole().in(MUSIC));
+        add(new Type("flowers", "Flowers", ma, "On points", "A flower on every point, with up to three rings of petals. The outer ring opens to the bass and the kick, the middle one to the mids and the snare, the inner one to the highs and the hats. In the quiet they close to buds"))
+                .in("a", "Points", Kind.POINTS).out("o", "Marks", Kind.MARKS)
+                .set(n("size", "Size", 5, 200, 46, "How long the petals of the outer ring are when it is wide open, in pixels").px(), n("vary", "Vary", 0, 80, 15, "How much the flowers differ in size, in percent"),
+                        n("petals", "Petals", 3, 16, 7, "In each ring").whole(), n("rings", "Rings", 1, 3, 3, "Of petals. With two, the inner one opens to the highs").whole(),
+                        n("rest", "Open", 0, 100, 25, "How far open they stay in the quiet. 0: tight buds"), n("spiral", "Spiral", 0, 100, 0, "0: even rings. 100: the golden spiral of a sunflower, its inner rings turning faster"),
+                        n("edge", "Edge", 0, 300, 100, "How thick the petals' edges are, in percent. 0: none. With thousands of petals on the canvas the inner rings lose theirs, then all"), c("edgecolour", "Edge colour", 0xecc256, "Of the edges and the hearts"),
+                        list("colours", "Colours run", "Ring by ring: from the outer ring in. Flower by flower: each has one colour", "ring by ring", "ring by ring", "flower by flower").fixed(),
+                        n("react", "React", 0, 100, 70, "How far the music opens them").in(MUSIC), n("spin", "Spin", 0, 100, 20, "How fast they turn. Kicks push them on").in(MUSIC));
         add(new Type("stamps", "Stamps", ma, "On points", "Puts a shape on every point. Plug Random into Shape for a mix")).in("a", "Points", Kind.POINTS).out("o", "Marks", Kind.MARKS)
                 .set(list("shape", "Shape", "What is stamped", "star", AlcRecipe.STAMPS), r("size", 16).px(), n("turn", "Turn", 0, 360, 0, "Turns every mark, in degrees"),
                         r("spin"), r("stretch"), r("rough"));

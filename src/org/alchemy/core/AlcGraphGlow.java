@@ -37,6 +37,13 @@ final class AlcGraphGlow {
         private float kicked, deep, busy;
         private double breath;
         private long frame;
+        private int strokes = 1;
+
+        @Override
+        void begin(AlcGraph g, AlcGraph.Node n) {
+            super.begin(g, n);
+            AlcGraphTrail.count(run);
+        }
 
         @Override
         boolean lives() {
@@ -50,6 +57,7 @@ final class AlcGraphGlow {
             busy = Math.max(Math.min(1, run.music.now("Change")), busy * (float) Math.exp(-dt * 4));
             breath += dt * 1.7 * (playing ? 1 : 0.06);
             frame++;
+            strokes = AlcGraphTrail.many(run);
             return lives();
         }
 
@@ -114,7 +122,6 @@ final class AlcGraphGlow {
                 len = Math.max(len, in[i].len);
                 points += lines[i].n;
             }
-            int strokes = AlcGraphTrail.many(run);
             final int skip = strokes > CROWD ? 1 : 0;
             int k = Math.max(1, Math.min(MOST, (int) Math.ceil(len / SHORTEST)));
             final int core = in.length == 0 ? 0 : run.ink.down ? k : Math.min(k, Math.max(FEWEST, SHARED / Math.max(1, strokes))), halo = (core + 2) / 3;
