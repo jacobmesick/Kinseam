@@ -299,7 +299,12 @@ variations of one. Branch `claude/brushes-into-nodes`. Nothing is folded, remove
 5. **Ramp** has "one a stroke": one of its colours for the whole stroke, by chance.
 6. **Differs from the module:** flowers open by loudness until Kinseam knows the song's sections, where the module has them two fifths open.
    The Colours list (two colours, spectrum, a palette) is not in it: change the colours on its layers.
-7. **Not tested:** Windows, tablet, Resolume, the new engine, saved canvases and living SVGs with the new brush, the slower live tests.
-8. **Families** (branch `claude/brush-families`, waiting for Jacob's answer): `AlcBrushFamilies` names a lead and the brushes that stand under it in the
-   brush list. Only the list changes: every brush keeps its name, file, presets, MIDI pads and place on the Show List. The search and
-   the Examples chip show them on their own. Vine leads Vine nodes, Night Vine and Meadow. `BrushListCheck`, `brushlist.sh`.
+7. **Roots** came second: `AlcGraphRoots`, `AlcRoot` (the module's `RootMath`, held to it by `RootsNodeCheck`) and "Roots nodes". New in it: Direction,
+   so 180 makes trees, and the tips are points for something to sit on. Its painted area is within 3% of the module's at 50, 75 and 100% pressure.
+8. **A node can say when each output last changed** (`Op.stamp(output)`), so the layers of the others rest. Roots needed it: with sap running, 24 long
+   strokes took 24 to 30 ms a frame, as grown roots were drawn again each time. Now up to 9 ms, against up to 4 for the module.
+9. **Not tested:** Windows, tablet, Resolume, the new engine, saved canvases and living SVGs with the new brushes, the slower live tests.
+10. **Families** (branch `claude/brush-families`): `AlcBrushFamilies` names a lead and the brushes that stand under it in the brush list. Only the
+    list changes: every brush keeps its name, file, presets, MIDI pads and place on the Show List. Jacob went over the 37 groups on 2026-12-30 and
+    chose the leads. A family stands in its lead's folder, or its old brush's when an example leads it (Hoarfrost stands under Particles, with Frost
+    under it). The search shows brushes on their own, and so does a chip whose folder the family isn't in. `BrushListCheck`, `brushlist.sh`.

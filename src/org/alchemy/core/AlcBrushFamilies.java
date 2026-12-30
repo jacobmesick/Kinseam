@@ -23,7 +23,44 @@ final class AlcBrushFamilies {
     private static final Map<String, String> LEAD = new LinkedHashMap<String, String>();
 
     static {
+        // the groups as Jacob chose them, 2026-12-30
         family("Vine", "Vine nodes", "Night Vine", "Meadow");
+        family("Circuit Trace", "Circuit", "Circuit Run");
+        family("Hoarfrost", "Frost");
+        family("Roots", "Roots nodes", "Root System", "Mycelium", "Mycelium Net");
+        family("Lightning", "Strike");
+        family("Kintsugi", "Gold Seam");
+        family("Voronoi Cellular Weave", "Cell Weave", "Stained Glass");
+        family("Voronoi Shatter", "Shatter Pane");
+        family("Tessellation", "Tile Run", "Mosaic Ribbon");
+        family("Harmonic Lattice", "String Lattice");
+        family("Topography", "Survey Map", "Contour Map", "Ripple Rings");
+        family("Moire", "Interference");
+        family("Silk Ribbon", "Silk Strands");
+        family("Flow Field", "Perlin Flow");
+        family("Frequency Comb", "Comb Edge", "Sound Skyline");
+        family("Oscilloscope Ribbon", "Oscilloscope Line");
+        family("Christmas Lights", "Fairy Lights", "Beat Beads");
+        family("Pulse Beads", "Pulse Shapes", "Dot Trail");
+        family("Glitter", "Glitter Fall", "Confetti");
+        family("Particle Burst", "Spark Burst", "Thrown Paint");
+        family("Stipple and Grain", "Stipple", "Graffiti", "Kick Spray");
+        family("Harmonic Smoke", "Smoke Trail");
+        family("Smoke Drift", "Smoke Ribbon", "Wisp");
+        family("Transient Stamp", "Star Stamp");
+        family("Frequency Bloom", "Sunflowers");
+        family("Spin Petals", "Spin Shapes");
+        family("Ink Bleed", "Wet Ink");
+        family("Bounce Line", "Inchworm", "Inchworm Line", "Glide Line", "Comet Trail");
+        family("Neon Lines", "Echo Lines", "Pulse Lines");
+        family("Solid Shape", "Texture Fill", "Pebble", "Charcoal Shape", "Kick Speaker", "Ripple Speaker", "Black Hole");
+        family("Ribbon", "Chrome Ribbon", "Oil Ribbon", "Glass Ink", "Ink Brush", "Pressure Drives Everything", "Log", "Kick Bottle");
+        family("Water Pen", "Drift Ink", "Ink in Water", "Bottled Storm");
+        family("Shell", "Breathing Shell", "Moon Loop", "Wings", "Feather Wings");
+        family("String Art", "Spider Silk", "Spun Hatching");
+        family("Paper Mandala", "Paper Flower", "Rose Window", "Kaleidoscope", "Kick Mirror");
+        family("Garland", "Bass Wiggle");
+        family("Streamer", "Banner");
     }
 
     private AlcBrushFamilies() {
@@ -33,6 +70,11 @@ final class AlcBrushFamilies {
         for (String o : others) {
             LEAD.put(o.toLowerCase(Locale.ROOT), lead);
         }
+    }
+
+    /** every brush in a family > its lead, in small letters and as written */
+    static Map<String, String> all() {
+        return java.util.Collections.unmodifiableMap(LEAD);
     }
 
     /** the lead a brush that comes with Kinseam stands under, or null */

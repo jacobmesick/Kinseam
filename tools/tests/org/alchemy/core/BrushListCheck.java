@@ -29,6 +29,34 @@ public class BrushListCheck {
         return s.toString();
     }
 
+    /** every brush in a family is one of Kinseam's, spelled right, and none leads and follows */
+    static void families() throws Exception {
+        java.util.Set<String> known = new HashSet<String>(AlcRecipes.names());
+        for (java.io.File d : new java.io.File("modules-2.0").listFiles()) {
+            java.io.File p = new java.io.File(d, "plugin.xml");
+            if (p.exists()) {
+                java.util.regex.Matcher m = java.util.regex.Pattern.compile("id=\"name\" value=\"([^\"]*)\"")
+                        .matcher(new String(java.nio.file.Files.readAllBytes(p.toPath()), "UTF-8"));
+                while (m.find()) {
+                    known.add(m.group(1));
+                }
+            }
+        }
+        java.util.Set<String> low = new HashSet<String>();
+        for (String k : known) {
+            low.add(k.toLowerCase(java.util.Locale.ROOT));
+        }
+        String wrong = "";
+        for (java.util.Map.Entry<String, String> e : AlcBrushFamilies.all().entrySet()) {
+            wrong += low.contains(e.getKey()) ? "" : e.getKey() + "? ";
+            wrong += known.contains(e.getValue()) ? "" : e.getValue() + "? ";
+            wrong += AlcBrushFamilies.leadOf(e.getValue()) == null ? "" : e.getValue() + " leads and follows ";
+        }
+        int leads = new HashSet<String>(AlcBrushFamilies.all().values()).size();
+        need(wrong.length() == 0 && leads == 37, leads + " families, every name a brush of Kinseam's " + wrong);
+        need(AlcBrushFamilies.leadOf("Diagonal Trace") == null, "Diagonal Trace stands on its own");
+    }
+
     public static void main(String[] args) throws Exception {
         need("Line".equals(AlcBrushList.kind("Silk Ribbon")) && "Shape".equals(AlcBrushList.kind("Tessellation"))
                 && "Particles".equals(AlcBrushList.kind("Glitter")) && "Growth".equals(AlcBrushList.kind("Vine"))
@@ -79,6 +107,15 @@ public class BrushListCheck {
         need(show(items).equals("header BRUSH LAB EXAMPLES | brush Meadow (1) | "), "the search finds one by its own name: " + show(items));
         items = AlcBrushList.build(fam, "", "Examples", "Glitter", new HashSet<String>());
         need(show(items).equals("header BRUSH LAB EXAMPLES | brush Meadow (1) | brush Night Vine (0) | brush Wisp (0) | "), "the Examples chip has them all: " + show(items));
+        List<AlcBrushList.Brush> led = Arrays.asList(b("Frost", false), AlcBrushList.example("Hoarfrost", new String[0]), AlcBrushList.example("Wisp", new String[0]));
+        HashSet<String> hoar = new HashSet<String>(Arrays.asList("Hoarfrost"));
+        String together = "brush Hoarfrost (0) open | save Hoarfrost | brush Frost (0) under Hoarfrost | ";
+        need(show(AlcBrushList.build(led, "", "All", "Glitter", hoar)).equals("header PARTICLES | " + together + "header BRUSH LAB EXAMPLES | brush Wisp (0) | "),
+                "an example that leads an old brush stands in that one's folder: " + show(AlcBrushList.build(led, "", "All", "Glitter", hoar)));
+        need(show(AlcBrushList.build(led, "", "Particles", "Glitter", hoar)).equals("header PARTICLES | " + together), "and under its chip");
+        need(show(AlcBrushList.build(led, "", "Examples", "Glitter", new HashSet<String>())).equals("header BRUSH LAB EXAMPLES | brush Hoarfrost (0) | brush Wisp (0) | "),
+                "and is still an example: " + show(AlcBrushList.build(led, "", "Examples", "Glitter", new HashSet<String>())));
+        families();
         need("brush:Meadow".equals(AlcBrushList.showKey(items.get(1))), "its MIDI pad and Show List key stay its own name");
         List<AlcBrushList.Brush> mineToo = new ArrayList<AlcBrushList.Brush>(all);
         mineToo.add(b("Meadow", true));

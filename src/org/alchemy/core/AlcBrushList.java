@@ -204,14 +204,24 @@ final class AlcBrushList extends JPanel implements AlcConstants {
         }
     }
 
+    /** the folder a brush stands in: its kind's, or for an example that leads an old brush, that one's */
+    private static String folder(Brush b, List<Brush> family) {
+        for (Brush f : family) {
+            if (!b.mine && EXAMPLE.equals(b.kind) && !EXAMPLE.equals(f.kind)) {
+                return f.kind;
+            }
+        }
+        return b.mine ? "Mine" : b.kind;
+    }
+
     /**
      * The rows: a folder for each kind (Line, Shape, Particles, Growth, Music), then
      * the Brush Lab's examples, then the artist's own, each A to Z (the plain Line first). A chip keeps one
      * folder; the search keeps brushes whose name or a preset's name holds it (a preset
      * match opens its brush to just those presets) and opens every folder to them.
      * The brush in use and any opened by hand show their presets and Save as preset.
-     * Brushes of a family (AlcBrushFamilies) stand under their lead, in its folder, when it is open; the search and the
-     * Examples chip show them on their own.
+     * Brushes of a family (AlcBrushFamilies) stand under their lead, in its folder, when it is open; the search, and a
+     * chip that is not that folder's, show them on their own.
      */
     static List<Item> build(List<Brush> brushes, String query, String chip, String current, Set<String> opened) {
         return build(brushes, query, chip, current, opened, "");
@@ -244,7 +254,7 @@ final class AlcBrushList extends JPanel implements AlcConstants {
             folders.put(CHIPS[c], new ArrayList<Item>());
         }
         java.util.Map<String, List<Brush>> families = new java.util.HashMap<String, List<Brush>>();
-        if (q.length() == 0 && !EXAMPLE.equals(chip)) {
+        if (q.length() == 0) {
             for (Brush b : sorted) {
                 String lead = b.mine ? null : AlcBrushFamilies.leadOf(b.name);
                 for (Brush l : sorted) {
@@ -257,12 +267,19 @@ final class AlcBrushList extends JPanel implements AlcConstants {
                 }
             }
         }
+        // under a chip a family stands together only when its folder is that chip's: else its brushes stand on their own
+        for (Brush l : sorted) {
+            List<Brush> f = l.mine ? null : families.get(l.name);
+            if (f != null && chip != null && !"All".equals(chip) && !chip.equals(folder(l, f))) {
+                families.remove(l.name);
+            }
+        }
         for (Brush b : sorted) {
             if (!b.mine && families.containsKey(AlcBrushFamilies.leadOf(b.name))) {
                 continue;   // (comes with its lead)
             }
             List<Brush> family = b.mine || !families.containsKey(b.name) ? java.util.Collections.<Brush>emptyList() : families.get(b.name);
-            String folder = b.mine ? "Mine" : b.kind;
+            String folder = folder(b, family);
             if (chip != null && !"All".equals(chip) && !folder.equals(chip)) {
                 continue;
             }

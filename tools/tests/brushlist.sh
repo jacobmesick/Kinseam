@@ -149,7 +149,7 @@ for t in r['rows'][start:]:
     if t.startswith('brush '):
         names.append(t[6:].rsplit(' (', 1)[0])
 need(len(names) > 3 and names == sorted(names, key=lambda n: (n != 'Line', n.lower(), n)), 'Line, then A to Z in the Line folder: %s' % names[:6])
-pick = names[2]   # (not Brush Lab, whose presets can fill the list)
+pick = [n for n in names if n != 'Brush Lab'][1]   # (its presets can fill the list)
 kmcp.text('select_brush', name=pick)   # near the top of the folder, so its heading is on screen
 time.sleep(1.0)
 r = lst()
