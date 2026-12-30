@@ -529,3 +529,21 @@ variations of one. Branch `claude/brushes-into-nodes`. Nothing is folded, remove
     chose the leads. A family stands in its lead's folder, or its old brush's when an example leads it (Hoarfrost stands under Particles, with Frost
     under it). The search shows brushes on their own, and so does a chip whose folder the family isn't in. `BrushListCheck`, `brushlist.sh`.
 14. **Not tested:** Windows, tablet, Resolume, living SVGs with the new brushes, the slower live tests.
+
+## The next update (.62): put together and in a try-out copy, 2026-12-30
+
+.61 is Jacob's other chat's version (`claude/ship-61`), so this one is .62. NOT packaged: Jacob tries it first and has to say yes.
+
+1. **Merged into the local branch `claude/stroke-limit`:** `claude/next-61` up to 778fa310, `claude/ship-61` (47032eb5), and this thread's own work
+   (late layers, "What is costing now", the brush costs). Not pushed.
+2. **Fixed: Freeze and saved canvases.** The new code that wakes a saved canvas knew nothing of Freeze: a frozen canvas moved again once opened. Freeze now marks the
+   strokes (`AlcLivingDrawing.Stroke.held`), they are saved without their recording, and an opened canvas stops when Freeze is used. `canvasalive.sh` has it.
+3. **Fixed: half drawn puppet outlines** (since 3a5c104c, so in .60 too). After a zoom or a resize the outline picture that shows and the one being drawn were the
+   same one. Guide lines on the artist's screen only. `PuppetOutlineCheck`: 140 of 420 before, 0 after.
+4. **Tested on Windows, on the RTX 5090:** all checks (190 ok, before the outline fix; the puppet checks again after it); `canvasalive.sh`'s test with the new engine;
+   the feature test with the engine on and off; late layers 45 of 45; twelve brushes, the five new node brushes among them, on a copy of Jacob's settings.
+5. **Checks that fail:** the known ones (DriftCores now and then, NodeConvert, PenLift, Replay, UpdaterScript, OnAir) and, new, for the nodes thread:
+   `RecipeCheck` (the new node brushes come with 6 to 8 pin nodes, it allows 4) and `TidyCheck` (nodes lie behind others when they are opened). 8 open windows: not run.
+6. **Not tested:** the pen, Resolume, real music, Jacob's MIDI pads.
+7. **Try-out copy:** `kinseam-dev/try-62`, "Try Kinseam .62.cmd", with a fresh copy of Jacob's settings, brushes, puppets, canvases and last drawing. Test scripts: `release-61/`.
+8. **Still to do:** the brush cost timings ("After .60", item 6).
