@@ -83,6 +83,14 @@ public class ChristmasLights extends AlcModule implements AlcConstants {
         long seed;
     }
     private final List<Strand> live = new ArrayList<Strand>();
+    /** undone or cleared strokes: an Undo or a Redo brings every one back moving */
+    private final AlcUndone<Strand> undone = new AlcUndone<Strand>() {
+
+        @Override
+        protected AlcShape anchor(Strand s) {
+            return s.wire;
+        }
+    };
     private Strand drawing;
     private final Random rnd = new Random();
     private Timer timer;
@@ -105,7 +113,8 @@ public class ChristmasLights extends AlcModule implements AlcConstants {
         AlcLive.get().addListener(new AlcLive.Listener() {
 
             public void freeze() {
-                live.clear();   // keep the lights as they are lit now
+                live.clear();
+                undone.clear();   // keep the lights as they are lit now
             }
         });
         timer = new AlcClockTimer(16, new ActionListener() {
@@ -125,7 +134,7 @@ public class ChristmasLights extends AlcModule implements AlcConstants {
 
     @Override
     protected void cleared() {
-        live.clear();
+        undone.cleared(live);
     }
 
     private void createSubToolBarSection() {
@@ -379,7 +388,7 @@ public class ChristmasLights extends AlcModule implements AlcConstants {
         strobeEnv *= (float) Math.exp(-dt * 9);
         float phase = Math.min(0.999f, (now - beatAt) / Math.max(120f, beatMs));
         final long step = (long) Math.floor((stepBase(now) + phase) * speed);
-        if (live.isEmpty() && drawing == null) {
+        if (undone.none(live) && drawing == null) {
             return;
         }
         IdentityHashMap<AlcShape, Boolean> onCanvas = AlcStrokeRecorder.onCanvas();
@@ -390,6 +399,7 @@ public class ChristmasLights extends AlcModule implements AlcConstants {
         while (it.hasNext()) {
             Strand s = it.next();
             if (!onCanvas.containsKey(s.wire)) {
+                undone.keep(s);
                 it.remove();
                 continue;
             }

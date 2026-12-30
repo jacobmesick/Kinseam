@@ -67,6 +67,23 @@ public class OscilloscopeRibbon extends AlcModule implements AlcConstants {
         int alpha;
     }
     private final List<Scope> scopes = new ArrayList<Scope>();
+    /** undone or cleared strokes: an Undo or a Redo brings every one back moving */
+    private final AlcUndone<Scope> undone = new AlcUndone<Scope>() {
+
+        @Override
+        protected AlcShape anchor(Scope s) {
+            return s.shape;
+        }
+
+        /** the copies it left behind go; it leaves new ones */
+        @Override
+        protected void back(Scope s) {
+            for (Echo e : s.echoes) {
+                canvas.shapes.remove(e.shape);
+            }
+            s.echoes.clear();
+        }
+    };
     private final List<Point2D.Float> drawing = new ArrayList<Point2D.Float>();
     private AlcShape preview;
     private float[] buffer;
@@ -86,6 +103,7 @@ public class OscilloscopeRibbon extends AlcModule implements AlcConstants {
 
             public void freeze() {
                 scopes.clear();
+                undone.clear();
             }
         });
         timer = new AlcClockTimer(33, new ActionListener() {
@@ -104,7 +122,7 @@ public class OscilloscopeRibbon extends AlcModule implements AlcConstants {
 
     @Override
     protected void cleared() {
-        scopes.clear();
+        undone.cleared(scopes);
     }
 
     // ----------------------------------------------------------------- UI
@@ -288,7 +306,7 @@ public class OscilloscopeRibbon extends AlcModule implements AlcConstants {
     // ---------------------------------------------------------- Animation
 
     private void animate() {
-        if (scopes.isEmpty()) {
+        if (undone.none(scopes)) {
             return;
         }
         buffer = audio.getWaveform(buffer);
@@ -299,6 +317,7 @@ public class OscilloscopeRibbon extends AlcModule implements AlcConstants {
         while (it.hasNext()) {
             Scope s = it.next();
             if (!onCanvas.containsKey(s.shape)) {
+                undone.keep(s);
                 for (Echo e : s.echoes) {
                     gone.put(e.shape, Boolean.TRUE);
                 }

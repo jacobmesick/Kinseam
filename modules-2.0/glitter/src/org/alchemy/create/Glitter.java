@@ -46,6 +46,14 @@ public class Glitter extends AlcModule implements AlcConstants {
         final AlcShape[] shapes = new AlcShape[TONES];
     }
     private final List<Stroke> live = new ArrayList<Stroke>();
+    /** undone or cleared strokes: an Undo or a Redo brings every one back moving */
+    private final AlcUndone<Stroke> undone = new AlcUndone<Stroke>() {
+
+        @Override
+        protected AlcShape anchor(Stroke s) {
+            return s.shapes[0];
+        }
+    };
     private Stroke drawing;
     private float lastX, lastY, carry;
     private final Random rnd = new Random();
@@ -71,6 +79,7 @@ public class Glitter extends AlcModule implements AlcConstants {
                     rebuild(s, -1);   // bake every sparkle at full size
                 }
                 live.clear();
+                undone.clear();
                 canvas.requestRedraw();
             }
         });
@@ -91,7 +100,7 @@ public class Glitter extends AlcModule implements AlcConstants {
 
     @Override
     protected void cleared() {
-        live.clear();
+        undone.cleared(live);
     }
 
     private void createSubToolBarSection() {
@@ -228,7 +237,7 @@ public class Glitter extends AlcModule implements AlcConstants {
             flash = 1;
         }
         flash *= (float) Math.exp(-dt * 9);
-        if (live.isEmpty() || twinkle == 0 && flash < 0.01f) {
+        if (undone.none(live) || twinkle == 0 && flash < 0.01f) {
             return;
         }
         IdentityHashMap<AlcShape, Boolean> on = AlcStrokeRecorder.onCanvas();
@@ -237,6 +246,7 @@ public class Glitter extends AlcModule implements AlcConstants {
         while (it.hasNext()) {
             Stroke s = it.next();
             if (!on.containsKey(s.shapes[0])) {
+                undone.keep(s);
                 it.remove();
                 continue;
             }

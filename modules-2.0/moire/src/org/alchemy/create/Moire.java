@@ -86,6 +86,14 @@ public class Moire extends AlcModule implements AlcConstants {
 
     private Band drawing;
     private final List<Band> live = new ArrayList<Band>();
+    /** undone or cleared strokes: an Undo or a Redo brings every one back moving */
+    private final AlcUndone<Band> undone = new AlcUndone<Band>() {
+
+        @Override
+        protected AlcShape anchor(Band b) {
+            return b.bottom;
+        }
+    };
     // the top set's motion, shared so every band breathes together
     private float turn, scaleKick, bassEnv, changeEnv, time;
     private int lastKick;
@@ -105,6 +113,7 @@ public class Moire extends AlcModule implements AlcConstants {
 
             public void freeze() {
                 live.clear();
+                undone.clear();
             }
         });
         AlcClockTimer timer = new AlcClockTimer(16, new ActionListener() {
@@ -124,7 +133,7 @@ public class Moire extends AlcModule implements AlcConstants {
 
     @Override
     protected void cleared() {
-        live.clear();
+        undone.cleared(live);
     }
 
     // ---------------------------------------------------------------- UI
@@ -398,7 +407,7 @@ public class Moire extends AlcModule implements AlcConstants {
             scaleKick = kick / 100f * 0.035f;
         }
         scaleKick *= (float) Math.exp(-dt * 6);
-        if (live.isEmpty()) {
+        if (undone.none(live)) {
             return;
         }
         IdentityHashMap<AlcShape, Boolean> on = AlcStrokeRecorder.onCanvas();
@@ -408,6 +417,7 @@ public class Moire extends AlcModule implements AlcConstants {
         while (it.hasNext()) {
             Band b = it.next();
             if (b != drawing && !on.containsKey(b.bottom)) {
+                undone.keep(b);
                 it.remove();   // undone or cleared
                 continue;
             }

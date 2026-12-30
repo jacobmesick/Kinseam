@@ -67,6 +67,14 @@ public class CircuitTrace extends AlcModule implements AlcConstants {
     private Trace drawing;
     /** how many of the newest traces react to the music */
     private final List<Trace> live = new ArrayList<Trace>();
+    /** undone or cleared strokes: an Undo or a Redo brings every one back moving */
+    private final AlcUndone<Trace> undone = new AlcUndone<Trace>() {
+
+        @Override
+        protected AlcShape anchor(Trace t) {
+            return t.shapes.isEmpty() ? null : t.shapes.get(0);
+        }
+    };
     private Timer timer;
     private int lastKick, lastHat;
     private float kickEnv, hatEnv;
@@ -107,7 +115,7 @@ public class CircuitTrace extends AlcModule implements AlcConstants {
 
     @Override
     protected void cleared() {
-        live.clear();
+        undone.cleared(live);
     }
 
     @Override
@@ -418,7 +426,7 @@ public class CircuitTrace extends AlcModule implements AlcConstants {
         }
         kickEnv *= (float) Math.exp(-dt * 7);
         hatEnv *= (float) Math.exp(-dt * 14);
-        if (live.isEmpty()) {
+        if (undone.none(live)) {
             return;
         }
         float bass = audio.getBass(), high = audio.getHigh();
@@ -433,6 +441,7 @@ public class CircuitTrace extends AlcModule implements AlcConstants {
         while (it.hasNext()) {
             Trace t = it.next();
             if (t.shapes.isEmpty() || !on.containsKey(t.shapes.get(0))) {
+                undone.keep(t);
                 it.remove();   // erased, undone or pushed out by the layer limit
                 continue;
             }
@@ -468,6 +477,7 @@ public class CircuitTrace extends AlcModule implements AlcConstants {
             build(t, 1, 0, 0, 0);
         }
         live.clear();
+        undone.clear();
         canvas.requestRedraw();
     }
 }

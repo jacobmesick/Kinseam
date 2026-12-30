@@ -74,6 +74,14 @@ public class VoronoiShatter extends AlcModule implements AlcConstants {
         boolean scatter;
     }
     private final List<Pane> panes = new ArrayList<Pane>();
+    /** undone or cleared strokes: an Undo or a Redo brings every one back moving */
+    private final AlcUndone<Pane> undone = new AlcUndone<Pane>() {
+
+        @Override
+        protected AlcShape anchor(Pane p) {
+            return p.shards.isEmpty() ? null : p.shards.get(0).shape;
+        }
+    };
     private final List<Point2D.Float> drawing = new ArrayList<Point2D.Float>();
     private AlcShape preview;
     private final Random random = new Random();
@@ -96,6 +104,7 @@ public class VoronoiShatter extends AlcModule implements AlcConstants {
 
             public void freeze() {
                 panes.clear();
+                undone.clear();
             }
         });
         timer = new AlcClockTimer(16, new ActionListener() {
@@ -115,7 +124,7 @@ public class VoronoiShatter extends AlcModule implements AlcConstants {
 
     @Override
     protected void cleared() {
-        panes.clear();
+        undone.cleared(panes);
     }
 
     // ----------------------------------------------------------------- UI
@@ -403,7 +412,7 @@ public class VoronoiShatter extends AlcModule implements AlcConstants {
         boolean hit = (onKick && k != lastKick) || (onSnare && sn != lastSnare);
         lastKick = k;
         lastSnare = sn;
-        if (panes.isEmpty()) {
+        if (undone.none(panes)) {
             return;
         }
 
@@ -417,6 +426,7 @@ public class VoronoiShatter extends AlcModule implements AlcConstants {
         while (it.hasNext()) {
             Pane p = it.next();
             if (!onCanvas.containsKey(p.shards.get(0).shape)) {
+                undone.keep(p);
                 it.remove();
                 continue;
             }

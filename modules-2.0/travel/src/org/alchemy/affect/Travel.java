@@ -65,6 +65,19 @@ public class Travel extends AlcModule implements AlcConstants {
         }
     }
     private final List<Run> runs = new ArrayList<Run>();
+    /** undone or cleared strokes: an Undo or a Redo brings every one back moving */
+    private final AlcUndone<Run> undone = new AlcUndone<Run>() {
+
+        @Override
+        protected AlcShape anchor(Run r) {
+            return r.light;
+        }
+
+        @Override
+        protected void back(Run r) {
+            lights.put(r.light, Boolean.TRUE);
+        }
+    };
     private final IdentityHashMap<AlcShape, Boolean> lights = new IdentityHashMap<AlcShape, Boolean>();
     private Run pending;
     private final Random random = new Random(0x7EA7E1);
@@ -94,6 +107,7 @@ public class Travel extends AlcModule implements AlcConstants {
                     }
                 }
                 runs.clear();
+                undone.clear();
             }
         });
         timer = new AlcClockTimer(16, new ActionListener() {
@@ -122,13 +136,14 @@ public class Travel extends AlcModule implements AlcConstants {
             }
         }
         runs.clear();
+        undone.clear();
         timer.stop();
         canvas.requestRedraw();
     }
 
     @Override
     protected void cleared() {
-        runs.clear();
+        undone.cleared(runs);
         lights.clear();
     }
 
@@ -337,7 +352,7 @@ public class Travel extends AlcModule implements AlcConstants {
     private void animate() {
         long now = AlcTime.ms();
         boolean hit = fired();
-        if (runs.isEmpty()) {
+        if (undone.none(runs)) {
             return;
         }
         IdentityHashMap<AlcShape, Boolean> on = AlcStrokeRecorder.onCanvas();

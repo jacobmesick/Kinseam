@@ -56,7 +56,6 @@ public class Tessellation extends AlcModule implements AlcConstants {
     private static final double BAND = 420;        // px of stroke per palette cycle (Mix 0)
     private static final long FLIP_MS = 260;       // one tile turning over
     private static final double WAVE_SPEED = 1800; // px a second along the stroke
-    private static final int PARKED = 32;          // undone strokes kept, so a redo brings them back moving
     private static final float QUIET = 0.06f;      // how fast things move in silence
 
     /** One tile */
@@ -126,7 +125,14 @@ public class Tessellation extends AlcModule implements AlcConstants {
 
     private Band drawing;
     private final List<Band> live = new ArrayList<Band>();
-    private final List<Band> parked = new ArrayList<Band>();
+    /** undone or cleared strokes: an Undo or a Redo brings every one back moving */
+    private final AlcUndone<Band> undone = new AlcUndone<Band>() {
+
+        @Override
+        protected AlcShape anchor(Band b) {
+            return b.tileList.isEmpty() ? null : b.tileList.get(0).shape;
+        }
+    };
     private double swayT, flowPos;
     private long lastFrame;
     private float kickEnv, bassEnv, changeEnv, quiet = 1f;
@@ -152,7 +158,7 @@ public class Tessellation extends AlcModule implements AlcConstants {
 
             public void freeze() {
                 live.clear();
-                parked.clear();
+                undone.clear();
             }
         });
         AlcPalettes.addListener(new Runnable() {
@@ -185,11 +191,8 @@ public class Tessellation extends AlcModule implements AlcConstants {
     private void park(List<Band> bs) {
         for (Band b : bs) {
             if (!b.tileList.isEmpty() && b != drawing) {
-                parked.add(b);
+                undone.keep(b);
             }
-        }
-        while (parked.size() > PARKED) {
-            parked.remove(0);
         }
     }
 
@@ -514,18 +517,10 @@ public class Tessellation extends AlcModule implements AlcConstants {
         boolean kicked = listen(now, (float) dt);
         swayT += dt * quiet;
         flowPos += dt * (flow / 100.0 * 0.5 + 0.6 * changeEnv) * quiet;
-        if (live.isEmpty() && parked.isEmpty()) {
+        if (undone.none(live)) {
             return;
         }
         IdentityHashMap<AlcShape, Boolean> on = AlcStrokeRecorder.onCanvas();
-        // redone (or an undone Clear): back on the canvas, so back to moving
-        for (Iterator<Band> pi = parked.iterator(); pi.hasNext();) {
-            Band b = pi.next();
-            if (on.containsKey(b.tileList.get(0).shape)) {
-                pi.remove();
-                live.add(b);
-            }
-        }
         boolean any = false;
         for (Iterator<Band> it = live.iterator(); it.hasNext();) {
             Band b = it.next();

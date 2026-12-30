@@ -50,7 +50,6 @@ public class Roots extends AlcModule implements AlcConstants {
     private static final float SAMPLE = 3f;
     private static final int MAX_ROOTS = 300;    // per stroke
     private static final int MAX_PULSES = 4;     // per stroke
-    private static final int PARKED = 32;
     private static final float QUIET = 0.3f;     // in silence they grow at a third of the speed
     private static final long HEARTBEAT_MS = 2500;
 
@@ -87,7 +86,14 @@ public class Roots extends AlcModule implements AlcConstants {
 
     private System_ drawing;
     private final List<System_> live = new ArrayList<System_>();
-    private final List<System_> parked = new ArrayList<System_>();
+    /** undone or cleared strokes: an Undo or a Redo brings every one back moving */
+    private final AlcUndone<System_> undone = new AlcUndone<System_>() {
+
+        @Override
+        protected AlcShape anchor(System_ c) {
+            return c.shapes.isEmpty() ? null : c.shapes.get(0);
+        }
+    };
     private long lastFrame, lastPulse;
     private float bassEnv, changeEnv, quiet = 1f;
     private int lastKick;
@@ -110,7 +116,7 @@ public class Roots extends AlcModule implements AlcConstants {
 
             public void freeze() {
                 live.clear();
-                parked.clear();
+                undone.clear();
             }
         });
         AlcPalettes.addListener(new Runnable() {
@@ -143,11 +149,8 @@ public class Roots extends AlcModule implements AlcConstants {
     private void park(List<System_> cs) {
         for (System_ c : cs) {
             if (!c.shapes.isEmpty() && c != drawing) {
-                parked.add(c);
+                undone.keep(c);
             }
-        }
-        while (parked.size() > PARKED) {
-            parked.remove(0);
         }
     }
 
@@ -380,17 +383,10 @@ public class Roots extends AlcModule implements AlcConstants {
         double dt = Math.min(0.1, (now - lastFrame) / 1000.0);
         lastFrame = now;
         boolean kicked = listen(now, (float) dt);
-        if (live.isEmpty() && parked.isEmpty()) {
+        if (undone.none(live)) {
             return;
         }
         IdentityHashMap<AlcShape, Boolean> on = AlcStrokeRecorder.onCanvas();
-        for (Iterator<System_> pi = parked.iterator(); pi.hasNext();) {
-            System_ c = pi.next();
-            if (on.containsKey(c.shapes.get(0))) {
-                pi.remove();
-                live.add(c);
-            }
-        }
         // the sap: on a kick, or a slow heartbeat in silence
         double pulseSpeed = 0;
         if (sap > 0) {

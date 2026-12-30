@@ -138,6 +138,20 @@ public class Topography extends AlcModule implements AlcConstants {
 
     private Map drawing;
     private final List<Map> maps = new ArrayList<Map>();   // every map on the canvas
+    /** undone or cleared strokes: an Undo or a Redo brings every one back moving */
+    private final AlcUndone<Map> undone = new AlcUndone<Map>() {
+
+        @Override
+        protected AlcShape anchor(Map m) {
+            return m.minor;
+        }
+
+        /** it takes its land back in the next step */
+        @Override
+        protected void back(Map m) {
+            m.present = false;
+        }
+    };
     private int nextId = 1;
     private final List<float[]> foreign = new ArrayList<float[]>();
 
@@ -183,7 +197,7 @@ public class Topography extends AlcModule implements AlcConstants {
 
     @Override
     protected void cleared() {
-        maps.clear();
+        undone.cleared(maps);
         foreign.clear();
     }
 
@@ -617,7 +631,7 @@ public class Topography extends AlcModule implements AlcConstants {
             phaseTarget -= 1000f;
             lastPhase = Float.NaN;
         }
-        if (maps.isEmpty()) {
+        if (undone.none(maps)) {
             return;
         }
         // undone or pushed out by the layer limit: the land it held goes to its neighbours; redone: it takes it back

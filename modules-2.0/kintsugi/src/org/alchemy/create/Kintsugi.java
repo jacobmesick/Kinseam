@@ -74,6 +74,14 @@ public class Kintsugi extends AlcModule implements AlcConstants {
         int baseAlpha;
     }
     private final List<Crack> cracks = new ArrayList<Crack>();
+    /** undone or cleared strokes: an Undo or a Redo brings every one back moving */
+    private final AlcUndone<Crack> undone = new AlcUndone<Crack>() {
+
+        @Override
+        protected AlcShape anchor(Crack c) {
+            return c.pieces.isEmpty() ? null : c.pieces.get(0).gold;
+        }
+    };
     private final List<Point2D.Float> drawing = new ArrayList<Point2D.Float>();
     private AlcShape preview;
     private final Random random = new Random();
@@ -100,6 +108,7 @@ public class Kintsugi extends AlcModule implements AlcConstants {
             public void freeze() {
                 // Bake: finished as far as each crack has grown, shine stops
                 cracks.clear();
+                undone.clear();
             }
         });
         timer = new AlcClockTimer(33, new ActionListener() {
@@ -119,7 +128,7 @@ public class Kintsugi extends AlcModule implements AlcConstants {
 
     @Override
     protected void cleared() {
-        cracks.clear();
+        undone.cleared(cracks);
     }
 
     // ----------------------------------------------------------------- UI
@@ -483,7 +492,7 @@ public class Kintsugi extends AlcModule implements AlcConstants {
         }
         lastKick = k;
         lastSnare = s;
-        if (cracks.isEmpty()) {
+        if (undone.none(cracks)) {
             burst = 0;
             return;
         }
@@ -496,6 +505,7 @@ public class Kintsugi extends AlcModule implements AlcConstants {
         while (it.hasNext()) {
             Crack c = it.next();
             if (!onCanvas.containsKey(c.pieces.get(0).gold)) {
+                undone.keep(c);
                 it.remove();
                 continue;
             }

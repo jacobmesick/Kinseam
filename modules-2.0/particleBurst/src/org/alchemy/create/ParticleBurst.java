@@ -55,6 +55,14 @@ public class ParticleBurst extends AlcModule implements AlcConstants {
         int baseAlpha;
     }
     private final List<Stroke> live = new ArrayList<Stroke>();
+    /** undone or cleared strokes: an Undo or a Redo brings every one back moving */
+    private final AlcUndone<Stroke> undone = new AlcUndone<Stroke>() {
+
+        @Override
+        protected AlcShape anchor(Stroke s) {
+            return s.main;
+        }
+    };
     private Stroke drawing;
     private float lastX, lastY, carry;
     private final Random rnd = new Random();
@@ -84,6 +92,7 @@ public class ParticleBurst extends AlcModule implements AlcConstants {
                     rebuild(s);
                 }
                 live.clear();
+                undone.clear();
                 canvas.requestRedraw();
             }
         });
@@ -104,7 +113,7 @@ public class ParticleBurst extends AlcModule implements AlcConstants {
 
     @Override
     protected void cleared() {
-        live.clear();
+        undone.cleared(live);
     }
 
     private void createSubToolBarSection() {
@@ -278,7 +287,7 @@ public class ParticleBurst extends AlcModule implements AlcConstants {
         int k = audio.getKickCount();
         boolean kicked = k != lastKick;
         lastKick = k;
-        if (live.isEmpty()) {
+        if (undone.none(live)) {
             return;
         }
         IdentityHashMap<AlcShape, Boolean> on = AlcStrokeRecorder.onCanvas();
@@ -289,6 +298,7 @@ public class ParticleBurst extends AlcModule implements AlcConstants {
         while (it.hasNext()) {
             Stroke s = it.next();
             if (!on.containsKey(s.main)) {
+                undone.keep(s);
                 it.remove();
                 continue;
             }

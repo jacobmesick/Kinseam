@@ -69,6 +69,14 @@ public class GradientTrail extends AlcModule implements AlcConstants {
         }
     }
     private final List<Stroke> trail = new ArrayList<Stroke>();   // newest first
+    /** undone or cleared strokes: an Undo or a Redo brings every one back moving */
+    private final AlcUndone<Stroke> undone = new AlcUndone<Stroke>() {
+
+        @Override
+        protected AlcShape anchor(Stroke s) {
+            return s.shapes.isEmpty() ? null : s.shapes.get(0);
+        }
+    };
     private Point oldP;
     private Timer liveTimer;
     // Music (recovered from the Dec 2 build)
@@ -98,6 +106,7 @@ public class GradientTrail extends AlcModule implements AlcConstants {
 
             public void freeze() {
                 trail.clear();
+                undone.clear();
             }
         });
         createSubToolBarSection();
@@ -149,7 +158,7 @@ public class GradientTrail extends AlcModule implements AlcConstants {
 
     @Override
     protected void cleared() {
-        trail.clear();
+        undone.cleared(trail);
     }
 
     // ---------------------------------------------------------------- UI
@@ -373,6 +382,7 @@ public class GradientTrail extends AlcModule implements AlcConstants {
     private void audioTick() {
         boolean changed = false;
         int beats = audio.getBeatCount();
+        undone.none(trail);   // (redone ones join in again)
         int newBeats = beats - lastBeat;
         lastBeat = beats;
         if (beatStep && newBeats > 0 && !trail.isEmpty()) {
@@ -614,6 +624,7 @@ public class GradientTrail extends AlcModule implements AlcConstants {
                 }
             }
             if (!present) {
+                undone.keep(st);
                 it.remove();
                 changed = true;
                 continue;

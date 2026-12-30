@@ -54,6 +54,14 @@ public class PerlinFlow extends AlcModule implements AlcConstants {
         AlcShape shape;
     }
     private final List<Field> fields = new ArrayList<Field>();
+    /** undone or cleared strokes: an Undo or a Redo brings every one back moving */
+    private final AlcUndone<Field> undone = new AlcUndone<Field>() {
+
+        @Override
+        protected AlcShape anchor(Field f) {
+            return f.shape;
+        }
+    };
     private final AlcStrokeRecorder recorder = new AlcStrokeRecorder(3);
     private final Random random = new Random();
     private int lastKick;
@@ -74,6 +82,7 @@ public class PerlinFlow extends AlcModule implements AlcConstants {
 
             public void freeze() {
                 fields.clear();
+                undone.clear();
             }
         });
         timer = new AlcClockTimer(33, new ActionListener() {
@@ -93,7 +102,7 @@ public class PerlinFlow extends AlcModule implements AlcConstants {
 
     @Override
     protected void cleared() {
-        fields.clear();
+        undone.cleared(fields);
     }
 
     private void createSubToolBarSection() {
@@ -179,7 +188,7 @@ public class PerlinFlow extends AlcModule implements AlcConstants {
         int k = audio.getKickCount();
         boolean kick = k != lastKick;
         lastKick = k;
-        if (fields.isEmpty()) {
+        if (undone.none(fields)) {
             return;
         }
         float level = audio.getLevel();
@@ -189,6 +198,7 @@ public class PerlinFlow extends AlcModule implements AlcConstants {
         while (it.hasNext()) {
             Field f = it.next();
             if (!on.containsKey(f.shape)) {
+                undone.keep(f);
                 it.remove();
                 continue;
             }

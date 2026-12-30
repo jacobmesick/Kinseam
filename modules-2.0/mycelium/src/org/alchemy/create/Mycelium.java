@@ -84,6 +84,14 @@ public class Mycelium extends AlcModule implements AlcConstants {
 
     private Colony drawing;
     private final List<Colony> live = new ArrayList<Colony>();
+    /** undone or cleared strokes: an Undo or a Redo brings every one back moving */
+    private final AlcUndone<Colony> undone = new AlcUndone<Colony>() {
+
+        @Override
+        protected AlcShape anchor(Colony c) {
+            return c.hyphae;
+        }
+    };
     private int nextId = 1;
 
     /** points to seek: x, y, owner colony id (0 = any other brush's stroke) */
@@ -129,7 +137,7 @@ public class Mycelium extends AlcModule implements AlcConstants {
 
     @Override
     protected void cleared() {
-        live.clear();
+        undone.cleared(live);
         grid.clear();
         foreign.clear();
     }
@@ -346,7 +354,7 @@ public class Mycelium extends AlcModule implements AlcConstants {
         float bass = audio.getBass();
         bassEnv = Math.max(bass, bassEnv * (float) Math.exp(-dt * 4));
         float change = audio.getFlux();
-        if (live.isEmpty()) {
+        if (undone.none(live)) {
             return;
         }
         IdentityHashMap<AlcShape, Boolean> on = AlcStrokeRecorder.onCanvas();
@@ -358,6 +366,7 @@ public class Mycelium extends AlcModule implements AlcConstants {
         while (it.hasNext()) {
             Colony c = it.next();
             if (!on.containsKey(c.hyphae)) {
+                undone.keep(c);
                 it.remove();   // undone, cleared or pushed out by the layer limit
                 continue;
             }
@@ -521,6 +530,7 @@ public class Mycelium extends AlcModule implements AlcConstants {
             settle(c);
         }
         live.clear();
+        undone.clear();
         canvas.redraw();
     }
 }

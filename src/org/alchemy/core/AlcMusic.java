@@ -43,6 +43,14 @@ public final class AlcMusic {
     private IdentityHashMap<AlcShape, Boolean> seen;
     /** Finished strokes that dance, with their original outline */
     private final ArrayList<Live> live = new ArrayList<Live>();
+    /** undone or cleared strokes: an Undo or a Redo brings every one back moving */
+    private final AlcUndone<Live> undone = new AlcUndone<Live>() {
+
+        @Override
+        protected AlcShape anchor(Live l) {
+            return l.shape;
+        }
+    };
     private Timer timer;
     private boolean restored = true;
     private float phase;
@@ -209,6 +217,7 @@ public final class AlcMusic {
             public void freeze() {
                 // Freeze: strokes keep their current look and stop moving
                 live.clear();
+                undone.clear();
                 seen = null;
                 known.clear();
                 wasActive = false;
@@ -247,7 +256,7 @@ public final class AlcMusic {
         // 1. Every shape that appears while this brush is in use is one of its strokes.
         //    Shapes still being drawn wait in createShapes; once committed they start moving.
         boolean active = ownerActive();
-        if (!active && live.isEmpty()) {
+        if (undone.none(live) && !active) {
             wasActive = false;   // another brush is in use, and this one has nothing on the canvas
             return;
         }
@@ -278,7 +287,7 @@ public final class AlcMusic {
         // 2. Forget strokes that were cleared or undone
         for (int i = live.size() - 1; i >= 0; i--) {
             if (!onCanvas.containsKey(live.get(i).shape)) {
-                live.remove(i);
+                undone.keep(live.remove(i));
             }
         }
         float r = amount();

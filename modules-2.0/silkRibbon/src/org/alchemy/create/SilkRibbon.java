@@ -61,7 +61,6 @@ public class SilkRibbon extends AlcModule implements AlcConstants {
     private static final int SHAPE_BUDGET = 480;  // shapes for all live ribbons before they share fewer groups
     private static final int STRAND_BUDGET = 180; // strands for all live ribbons before each draws fewer
     private static final int MIN_STRANDS = 10;    // the fewest strands a ribbon draws
-    private static final int PARKED = 2000;         // undone ribbons kept, so a redo brings them back moving
 
     /** One stroke's ribbon */
     private final class Ribbon {
@@ -102,7 +101,14 @@ public class SilkRibbon extends AlcModule implements AlcConstants {
 
     private Ribbon drawing;
     private final List<Ribbon> live = new ArrayList<Ribbon>();
-    private final List<Ribbon> parked = new ArrayList<Ribbon>();   // undone or cleared, newest last
+    /** undone or cleared strokes: an Undo or a Redo brings every one back moving */
+    private final AlcUndone<Ribbon> undone = new AlcUndone<Ribbon>() {
+
+        @Override
+        protected AlcShape anchor(Ribbon r) {
+            return r.pieceCount == 0 ? null : r.pieces[0][0];
+        }
+    };
     private double swayT, flowPos;
     private long lastFrame;
     // the music
@@ -130,7 +136,7 @@ public class SilkRibbon extends AlcModule implements AlcConstants {
 
             public void freeze() {
                 live.clear();
-                parked.clear();
+                undone.clear();
             }
         });
         AlcPalettes.addListener(new Runnable() {
@@ -164,11 +170,8 @@ public class SilkRibbon extends AlcModule implements AlcConstants {
     private void park(List<Ribbon> rs) {
         for (Ribbon r : rs) {
             if (r.pieceCount > 0 && r != drawing) {
-                parked.add(r);
+                undone.keep(r);
             }
-        }
-        while (parked.size() > PARKED) {
-            parked.remove(0);
         }
     }
 
@@ -318,18 +321,10 @@ public class SilkRibbon extends AlcModule implements AlcConstants {
         listen(now, (float) dt);
         swayT += dt * quiet;
         flowPos += dt * flow / 100.0 * 0.6 * (1 + kick / 100.0 * 2 * kickEnv) * quiet;
-        if (live.isEmpty() && parked.isEmpty()) {
+        if (undone.none(live)) {
             return;
         }
         IdentityHashMap<AlcShape, Boolean> on = AlcStrokeRecorder.onCanvas();
-        // redone (or an undone Clear): back on the canvas, so back to moving
-        for (Iterator<Ribbon> pi = parked.iterator(); pi.hasNext();) {
-            Ribbon r = pi.next();
-            if (on.containsKey(r.pieces[0][0])) {
-                pi.remove();
-                live.add(r);
-            }
-        }
         Iterator<Ribbon> it = live.iterator();
         final List<Ribbon> todo = new ArrayList<Ribbon>();
         while (it.hasNext()) {

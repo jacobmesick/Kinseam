@@ -67,6 +67,14 @@ public class HarmonicSmoke extends AlcModule implements AlcConstants {
         boolean harmonic;
     }
     private final List<Vent> vents = new ArrayList<Vent>();
+    /** undone or cleared strokes: an Undo or a Redo brings every one back moving */
+    private final AlcUndone<Vent> undone = new AlcUndone<Vent>() {
+
+        @Override
+        protected AlcShape anchor(Vent v) {
+            return v.anchor;
+        }
+    };
     private final AlcStrokeRecorder recorder = new AlcStrokeRecorder(3);
     private final Random random = new Random();
     private int lastKick;
@@ -93,6 +101,7 @@ public class HarmonicSmoke extends AlcModule implements AlcConstants {
                 }
                 AlcStrokeRecorder.removeShapes(gone);
                 vents.clear();
+                undone.clear();
             }
         });
         timer = new AlcClockTimer(33, new ActionListener() {
@@ -112,7 +121,7 @@ public class HarmonicSmoke extends AlcModule implements AlcConstants {
 
     @Override
     protected void cleared() {
-        vents.clear();
+        undone.cleared(vents);
     }
 
     private void createSubToolBarSection() {
@@ -260,7 +269,7 @@ public class HarmonicSmoke extends AlcModule implements AlcConstants {
         int kc = audio.getKickCount();
         boolean kick = kc != lastKick;
         lastKick = kc;
-        if (vents.isEmpty()) {
+        if (undone.none(vents)) {
             return;
         }
         IdentityHashMap<AlcShape, Boolean> on = AlcStrokeRecorder.onCanvas();
@@ -272,6 +281,7 @@ public class HarmonicSmoke extends AlcModule implements AlcConstants {
         while (it.hasNext()) {
             Vent v = it.next();
             if (!on.containsKey(v.anchor)) {
+                undone.keep(v);
                 List<AlcShape> gone = new ArrayList<AlcShape>();
                 for (AlcShape[] row : v.buckets) {
                     for (AlcShape s : row) {

@@ -54,6 +54,14 @@ public class SmokeDrift extends AlcModule implements AlcConstants {
         float seed;
     }
     private final List<Stroke> live = new ArrayList<Stroke>();
+    /** undone or cleared strokes: an Undo or a Redo brings every one back moving */
+    private final AlcUndone<Stroke> undone = new AlcUndone<Stroke>() {
+
+        @Override
+        protected AlcShape anchor(Stroke s) {
+            return s.wisps.isEmpty() ? null : s.wisps.get(0).shape;
+        }
+    };
     private Stroke drawing;
     private float lastX, lastY, dist;
     private final Random rnd = new Random();
@@ -75,7 +83,8 @@ public class SmokeDrift extends AlcModule implements AlcConstants {
         AlcLive.get().addListener(new AlcLive.Listener() {
 
             public void freeze() {
-                live.clear();   // keep the smoke exactly where it is
+                live.clear();
+                undone.clear();   // keep the smoke exactly where it is
             }
         });
         timer = new AlcClockTimer(16, new ActionListener() {
@@ -95,7 +104,7 @@ public class SmokeDrift extends AlcModule implements AlcConstants {
 
     @Override
     protected void cleared() {
-        live.clear();
+        undone.cleared(live);
     }
 
     private void createSubToolBarSection() {
@@ -248,7 +257,7 @@ public class SmokeDrift extends AlcModule implements AlcConstants {
             gustEnv = 1;
         }
         gustEnv *= (float) Math.exp(-dt * 4);
-        if (live.isEmpty()) {
+        if (undone.none(live)) {
             return;
         }
         IdentityHashMap<AlcShape, Boolean> on = AlcStrokeRecorder.onCanvas();
@@ -263,6 +272,7 @@ public class SmokeDrift extends AlcModule implements AlcConstants {
         while (it.hasNext()) {
             Stroke s = it.next();
             if (s.wisps.isEmpty() || !on.containsKey(s.wisps.get(0).shape)) {
+                undone.keep(s);
                 it.remove();   // erased or undone
                 continue;
             }

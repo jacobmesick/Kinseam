@@ -64,6 +64,14 @@ public class VoronoiWeave extends AlcModule implements AlcConstants {
         AlcShape anchor;
     }
     private final List<Weave> weaves = new ArrayList<Weave>();
+    /** undone or cleared strokes: an Undo or a Redo brings every one back moving */
+    private final AlcUndone<Weave> undone = new AlcUndone<Weave>() {
+
+        @Override
+        protected AlcShape anchor(Weave w) {
+            return w.anchor;
+        }
+    };
     private final List<Point2D.Float> drawing = new ArrayList<Point2D.Float>();
     private AlcShape preview;
     private final Random random = new Random();
@@ -86,6 +94,7 @@ public class VoronoiWeave extends AlcModule implements AlcConstants {
 
             public void freeze() {
                 weaves.clear();
+                undone.clear();
             }
         });
         timer = new AlcClockTimer(33, new ActionListener() {
@@ -105,7 +114,7 @@ public class VoronoiWeave extends AlcModule implements AlcConstants {
 
     @Override
     protected void cleared() {
-        weaves.clear();
+        undone.cleared(weaves);
     }
 
     // ----------------------------------------------------------------- UI
@@ -413,7 +422,7 @@ public class VoronoiWeave extends AlcModule implements AlcConstants {
         kickBump *= (float) Math.exp(-dt * 6);
         float level = audio.getLevel(), bass = audio.getBass();
         time += dt * (0.6f + 2.5f * level);
-        if (weaves.isEmpty()) {
+        if (undone.none(weaves)) {
             return;
         }
         IdentityHashMap<AlcShape, Boolean> onCanvas = AlcStrokeRecorder.onCanvas();
@@ -422,6 +431,7 @@ public class VoronoiWeave extends AlcModule implements AlcConstants {
         while (it.hasNext()) {
             Weave w = it.next();
             if (!onCanvas.containsKey(w.anchor)) {
+                undone.keep(w);
                 IdentityHashMap<AlcShape, Boolean> gone = new IdentityHashMap<AlcShape, Boolean>();
                 if (w.webShape != null) {
                     gone.put(w.webShape, Boolean.TRUE);

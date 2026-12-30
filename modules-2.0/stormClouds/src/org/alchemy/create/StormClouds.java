@@ -84,6 +84,14 @@ public class StormClouds extends AlcModule implements AlcConstants {
         boolean dirty = true;
     }
     private final List<Cloud> live = new ArrayList<Cloud>();
+    /** undone or cleared strokes: an Undo or a Redo brings every one back moving */
+    private final AlcUndone<Cloud> undone = new AlcUndone<Cloud>() {
+
+        @Override
+        protected AlcShape anchor(Cloud c) {
+            return c.shapes[BODY];
+        }
+    };
     private Cloud drawing;
     private float lastX, lastY, carry;
     private final Random rnd = new Random();
@@ -111,6 +119,7 @@ public class StormClouds extends AlcModule implements AlcConstants {
                     rebuild(c);
                 }
                 live.clear();
+                undone.clear();
                 canvas.requestRedraw();
             }
         });
@@ -131,7 +140,7 @@ public class StormClouds extends AlcModule implements AlcConstants {
 
     @Override
     protected void cleared() {
-        live.clear();
+        undone.cleared(live);
     }
 
     private void createSubToolBarSection() {
@@ -339,7 +348,7 @@ public class StormClouds extends AlcModule implements AlcConstants {
         boolean kick = k != lastKick, snare = sn != lastSnare;
         lastKick = k;
         lastSnare = sn;
-        if (live.isEmpty()) {
+        if (undone.none(live)) {
             return;
         }
         float level = audio.getLevel();
@@ -357,6 +366,7 @@ public class StormClouds extends AlcModule implements AlcConstants {
             Cloud c = it.next();
             boolean myTurn = ((frameNo + idx++) & 1) == 0;
             if (!on.containsKey(c.shapes[BODY])) {
+                undone.keep(c);
                 it.remove();
                 continue;
             }

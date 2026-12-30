@@ -150,6 +150,25 @@ public final class AlcLayerLimit {
         changed();
     }
 
+    /** Kinseam: strokes an Undo or a Redo put back count again (they were left out, so the limit let too many stay) */
+    void undone(List<List<AlcShape>> back) {
+        IdentityHashMap<AlcShape, Boolean> have = new IdentityHashMap<AlcShape, Boolean>();
+        for (List<AlcShape> st : strokes) {
+            for (AlcShape s : st) {
+                have.put(s, Boolean.TRUE);
+            }
+        }
+        List<List<AlcShape>> add = new ArrayList<List<AlcShape>>();
+        for (List<AlcShape> st : back) {
+            if (!st.isEmpty() && !have.containsKey(st.get(0))) {
+                add.add(new ArrayList<AlcShape>(st));
+            }
+        }
+        if (!add.isEmpty()) {
+            restored(add);
+        }
+    }
+
     void cleared() {
         AlcStrokeRoom.get().cleared(strokes);
         strokes.clear();

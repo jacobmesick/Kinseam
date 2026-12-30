@@ -56,7 +56,6 @@ public class WaveformCalligraphy extends AlcModule implements AlcConstants {
     private static final double RAMP = 18;         // px of taper at each end
     private static final int MAX_DROPS = 40;       // per stroke
     private static final long DROP_MS = 650;
-    private static final int PARKED = 32;          // undone strokes kept, so a redo brings them back moving
 
     private static final class Drop {
 
@@ -82,7 +81,14 @@ public class WaveformCalligraphy extends AlcModule implements AlcConstants {
 
     private Stroke drawing;
     private final List<Stroke> live = new ArrayList<Stroke>();
-    private final List<Stroke> parked = new ArrayList<Stroke>();
+    /** undone or cleared strokes: an Undo or a Redo brings every one back moving */
+    private final AlcUndone<Stroke> undone = new AlcUndone<Stroke>() {
+
+        @Override
+        protected AlcShape anchor(Stroke s) {
+            return s.inkShape;
+        }
+    };
     private long lastFrame;
     private float[] waveBuf;
     private float peakEnv = 0.05f, kickEnv, bassEnv;
@@ -105,7 +111,7 @@ public class WaveformCalligraphy extends AlcModule implements AlcConstants {
 
             public void freeze() {
                 live.clear();
-                parked.clear();
+                undone.clear();
             }
         });
         AlcClockTimer timer = new AlcClockTimer(16, new ActionListener() {
@@ -132,11 +138,8 @@ public class WaveformCalligraphy extends AlcModule implements AlcConstants {
     private void park(List<Stroke> ss) {
         for (Stroke s : ss) {
             if (s.inkShape != null && s != drawing) {
-                parked.add(s);
+                undone.keep(s);
             }
-        }
-        while (parked.size() > PARKED) {
-            parked.remove(0);
         }
     }
 
@@ -250,19 +253,11 @@ public class WaveformCalligraphy extends AlcModule implements AlcConstants {
         lastFrame = now;
         listen((float) dt);
         swayT += dt;
-        if (live.isEmpty() && parked.isEmpty()) {
+        if (undone.none(live)) {
             hatNow = false;
             return;
         }
         IdentityHashMap<AlcShape, Boolean> on = AlcStrokeRecorder.onCanvas();
-        // redone (or an undone Clear): back on the canvas, so back to moving
-        for (Iterator<Stroke> pi = parked.iterator(); pi.hasNext();) {
-            Stroke s = pi.next();
-            if (on.containsKey(s.inkShape)) {
-                pi.remove();
-                live.add(s);
-            }
-        }
         boolean any = false;
         for (Iterator<Stroke> it = live.iterator(); it.hasNext();) {
             Stroke s = it.next();

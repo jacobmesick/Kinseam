@@ -60,6 +60,14 @@ public class InkBleed extends AlcModule implements AlcConstants {
         float spread, target, wetTime;
     }
     private final List<Blot> blots = new ArrayList<Blot>();
+    /** undone or cleared strokes: an Undo or a Redo brings every one back moving */
+    private final AlcUndone<Blot> undone = new AlcUndone<Blot>() {
+
+        @Override
+        protected AlcShape anchor(Blot b) {
+            return b.layers.isEmpty() ? null : b.layers.get(0).shape;
+        }
+    };
     private final AlcStrokeRecorder recorder = new AlcStrokeRecorder(3);
     private final Random random = new Random();
     private int lastKick;
@@ -84,6 +92,7 @@ public class InkBleed extends AlcModule implements AlcConstants {
                     render(b, true);
                 }
                 blots.clear();
+                undone.clear();
             }
         });
         timer = new AlcClockTimer(33, new ActionListener() {
@@ -103,7 +112,7 @@ public class InkBleed extends AlcModule implements AlcConstants {
 
     @Override
     protected void cleared() {
-        blots.clear();
+        undone.cleared(blots);
     }
 
     private void createSubToolBarSection() {
@@ -380,7 +389,7 @@ public class InkBleed extends AlcModule implements AlcConstants {
             lastKick = k;
             kickPush = 1f;
         }
-        if (blots.isEmpty()) {
+        if (undone.none(blots)) {
             kickPush = 0;
             return;
         }
@@ -392,6 +401,7 @@ public class InkBleed extends AlcModule implements AlcConstants {
         while (it.hasNext()) {
             Blot b = it.next();
             if (b.layers.isEmpty() || !on.containsKey(b.layers.get(0).shape)) {
+                undone.keep(b);
                 it.remove();
                 continue;
             }
