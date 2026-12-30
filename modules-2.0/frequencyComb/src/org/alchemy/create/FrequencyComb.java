@@ -42,7 +42,6 @@ public class FrequencyComb extends AlcModule implements AlcConstants {
     private boolean mirror = false;
     private boolean skyline = false;
     private boolean flip = false;   // grow on the other side of the stroke
-    private static final int MAX_LIVE = 16;
 
     // -------------------------------------------------------------- State
     private static class Comb {
@@ -53,6 +52,14 @@ public class FrequencyComb extends AlcModule implements AlcConstants {
         boolean skyline, mirror, flip;
     }
     private final List<Comb> combs = new ArrayList<Comb>();   // newest last
+    /** undone or cleared strokes: an Undo or a Redo brings every one back moving */
+    private final AlcUndone<Comb> undone = new AlcUndone<Comb>() {
+
+        @Override
+        protected AlcShape anchor(Comb c) {
+            return c.shape;
+        }
+    };
     private final List<Point2D.Float> drawing = new ArrayList<Point2D.Float>();
     private AlcShape preview;
 
@@ -72,6 +79,7 @@ public class FrequencyComb extends AlcModule implements AlcConstants {
 
             public void freeze() {
                 combs.clear();
+                undone.clear();
             }
         });
         timer = new AlcClockTimer(33, new ActionListener() {
@@ -92,7 +100,7 @@ public class FrequencyComb extends AlcModule implements AlcConstants {
 
     @Override
     protected void cleared() {
-        combs.clear();
+        undone.cleared(combs);
     }
 
     // ----------------------------------------------------------------- UI
@@ -221,10 +229,6 @@ public class FrequencyComb extends AlcModule implements AlcConstants {
         if (c != null) {
             combs.add(c);
             canvas.shapes.add(c.shape);
-            // Keep the CPU in check: the oldest live comb is baked as it is
-            while (combs.size() > MAX_LIVE) {
-                combs.remove(0);
-            }
             update(c, 0);
         }
         canvas.requestRedraw();
@@ -290,20 +294,30 @@ public class FrequencyComb extends AlcModule implements AlcConstants {
         long now = AlcTime.ms();
         float dt = Math.min(0.1f, (now - lastFrame) / 1000f);
         lastFrame = now;
-        if (combs.isEmpty()) {
+        if (undone.none(combs)) {
             return;
         }
         // Drop combs removed by undo / clear
         IdentityHashMap<AlcShape, Boolean> onCanvas = AlcStrokeRecorder.onCanvas();
+        final List<Comb> todo = new ArrayList<Comb>();
         Iterator<Comb> it = combs.iterator();
         while (it.hasNext()) {
             Comb c = it.next();
             if (!onCanvas.containsKey(c.shape)) {
+                undone.keep(c);
                 it.remove();
             } else {
-                update(c, dt);
+                todo.add(c);
             }
         }
+        // Kinseam: every stroke stays alive, however many there are, so they are worked out side by side on all cores
+        final float step = dt;
+        AlcParallel.forEach(todo.size(), new java.util.function.IntConsumer() {
+
+            public void accept(int i) {
+                update(todo.get(i), step);
+            }
+        });
         canvas.requestRedraw();
     }
 

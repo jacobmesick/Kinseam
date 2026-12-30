@@ -730,7 +730,7 @@ final class AlcGraphPlay {
                 f.alpha[i] = m.alpha(i);
                 f.add(i, g, copies);
             }
-            return f;
+            return f.trim();
         }
 
         /** marks in colours of their own: a shape for each part of each set */
@@ -750,7 +750,14 @@ final class AlcGraphPlay {
                     f.add(s * parts + j, g, copies);
                 }
             }
-            return f;
+            return f.trim();
+        }
+
+        /** it is kept a while, with many others: no more room than it needs */
+        private Frozen trim() {
+            kinds = Arrays.copyOf(kinds, k);
+            xy = Arrays.copyOf(xy, c);
+            return this;
         }
 
         private void room(int n) {
@@ -1043,6 +1050,9 @@ final class AlcGraphPlay {
                 return last;
             }
             stampIn = a.op.stamp;
+            if (last != null) {
+                last.marks = null;   // only the newest is drawn from its marks: don't keep what they were made from
+            }
             Moment m = new Moment();
             m.marks = a.op.marks(a.out);
             m.copies = new ArrayList<AlcCopies.Set>();

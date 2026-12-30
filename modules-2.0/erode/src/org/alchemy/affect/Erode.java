@@ -45,6 +45,14 @@ public class Erode extends AlcModule implements AlcConstants {
     private int takes = 0;
 
     private final List<AlcWear> wears = new ArrayList<AlcWear>();
+    /** undone or cleared strokes: an Undo or a Redo brings every one back moving */
+    private final AlcUndone<AlcWear> undone = new AlcUndone<AlcWear>() {
+
+        @Override
+        protected AlcShape anchor(AlcWear w) {
+            return w.shape;
+        }
+    };
     private IdentityHashMap<AlcShape, Boolean> before;
     private boolean penDown;
     private int lastKick;
@@ -95,13 +103,14 @@ public class Erode extends AlcModule implements AlcConstants {
             AlcTint.fade(w.shape, 1f);
         }
         wears.clear();
+        undone.clear();
         timer.stop();
         canvas.requestRedraw();
     }
 
     @Override
     protected void cleared() {
-        wears.clear();
+        undone.cleared(wears);
     }
 
     // ----------------------------------------------------------------- UI
@@ -208,7 +217,7 @@ public class Erode extends AlcModule implements AlcConstants {
         int k = audio.getKickCount();
         boolean hit = k != lastKick;
         lastKick = k;
-        if (wears.isEmpty()) {
+        if (undone.none(wears)) {
             return;
         }
         double bar = AlcAudioClock.get().periodMs(1);
@@ -219,7 +228,7 @@ public class Erode extends AlcModule implements AlcConstants {
         for (int i = wears.size() - 1; i >= 0; i--) {
             AlcWear w = wears.get(i);
             if (!on.containsKey(w.shape) || w.shape.getPath() == null) {
-                wears.remove(i);    // undone, cleared or frozen away
+                undone.keep(wears.remove(i));    // undone, cleared or frozen away
                 continue;
             }
             w.follow(now);   // a brush is still moving it

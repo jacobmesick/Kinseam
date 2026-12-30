@@ -414,6 +414,7 @@ final class AlcBrushList extends JPanel implements AlcConstants {
             }
         }
     };
+    private final Clear clear = new Clear();
     private final List<Chip> chips = new ArrayList<Chip>();
     private String chip = "All";
     private final Set<String> opened = new HashSet<String>();
@@ -466,10 +467,12 @@ final class AlcBrushList extends JPanel implements AlcConstants {
 
             public void insertUpdate(DocumentEvent e) {
                 pick();
+                clear.repaint();
             }
 
             public void removeUpdate(DocumentEvent e) {
                 pick();
+                clear.repaint();
             }
 
             public void changedUpdate(DocumentEvent e) {
@@ -503,6 +506,7 @@ final class AlcBrushList extends JPanel implements AlcConstants {
         searchRow.add(search, BorderLayout.CENTER);
         JPanel east = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
         east.setOpaque(false);
+        east.add(clear);
         east.add(holdButton());
         east.add(new Hint());
         searchRow.add(east, BorderLayout.EAST);
@@ -1636,6 +1640,51 @@ final class AlcBrushList extends JPanel implements AlcConstants {
         });
         AlcMidiMap.get().register("Toolbar", b);
         return b;
+    }
+
+    /** the X right of the search box: empties it (faint while there is nothing to clear). The keys stay where they are */
+    private final class Clear extends JComponent {
+
+        private boolean over;
+
+        Clear() {
+            setPreferredSize(new Dimension(24, 18));
+            setToolTipText("Clear the search");
+            addMouseListener(new MouseAdapter() {
+
+                @Override
+                public void mousePressed(MouseEvent e) {
+                    if (SwingUtilities.isLeftMouseButton(e)) {
+                        search.setText("");
+                    }
+                }
+
+                @Override
+                public void mouseEntered(MouseEvent e) {
+                    over = true;
+                    repaint();
+                }
+
+                @Override
+                public void mouseExited(MouseEvent e) {
+                    over = false;
+                    repaint();
+                }
+            });
+        }
+
+        @Override
+        protected void paintComponent(Graphics g0) {
+            Graphics2D g = (Graphics2D) g0;
+            g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            boolean some = search.getText().length() > 0;
+            Color c = some && over ? AlcTheme.accent() : AlcTheme.textDim();
+            g.setColor(some ? c : new Color(c.getRed(), c.getGreen(), c.getBlue(), 90));
+            g.setStroke(new java.awt.BasicStroke(some ? 2f : 1.5f, java.awt.BasicStroke.CAP_ROUND, java.awt.BasicStroke.JOIN_ROUND));
+            int x = 6, y = getHeight() / 2 - 5;
+            g.drawLine(x, y, x + 10, y + 10);
+            g.drawLine(x + 10, y, x, y + 10);
+        }
     }
 
     /** the "L" key hint beside the search box */

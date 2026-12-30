@@ -195,10 +195,28 @@ public class AlcSliderCustom extends JComponent implements MouseListener, MouseM
         return trueValue;
     }
 
+    /** Kinseam: the range this slider used to have (saved work may hold any of it); the hand, knobs and wheel get min to max */
+    private int savedMin = Integer.MAX_VALUE, savedMax = Integer.MIN_VALUE;
+
+    void setSavedRange(int lo, int hi) {
+        savedMin = lo;
+        savedMax = hi;
+    }
+
+    /** the lowest and highest value it can hold */
+    int lowest() {
+        return Math.min(min, savedMin);
+    }
+
+    int highest() {
+        return Math.max(max, savedMax);
+    }
+
     void setValue(int value) {
-        if (value >= min && value <= max) {
+        if (value >= lowest() && value <= highest()) {
             trueValue = value;
-            displayValue = Math.round((width / scale) * (value - min));   // Kinseam: from the low end, not from 0
+            // Kinseam: from the low end, not from 0 (a saved value past an end shows at that end)
+            displayValue = Math.round((width / scale) * (Math.max(min, Math.min(max, value)) - min));
             this.repaint();
         }
     }
@@ -317,6 +335,6 @@ public class AlcSliderCustom extends JComponent implements MouseListener, MouseM
             return;
         }
         int scrollAmount = Math.round(e.getUnitsToScroll() * step) * -1;
-        this.setValue(trueValue + scrollAmount);
+        this.setValue(savedMin > savedMax ? trueValue + scrollAmount : Math.max(min, Math.min(max, trueValue + scrollAmount)));
     }
 }

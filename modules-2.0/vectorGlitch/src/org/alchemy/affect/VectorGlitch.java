@@ -89,9 +89,17 @@ public class VectorGlitch extends AlcModule implements AlcConstants {
         }
     }
     private final List<Glitch> glitches = new ArrayList<Glitch>();
+    /** undone or cleared strokes: an Undo or a Redo brings every one back moving */
+    private final AlcUndone<Glitch> undone = new AlcUndone<Glitch>() {
+
+        @Override
+        protected AlcShape anchor(Glitch g) {
+            return g.shape;
+        }
+    };
     private IdentityHashMap<AlcShape, Boolean> before;
     private final Random random = new Random(0x61173C);
-    private static final int MAX_STROKES = 400;
+    private static final int MAX_STROKES = 100000;   // every stroke stays alive; this only stops a runaway
     private boolean penDown = false;
 
     private int lastKick, lastSnare, lastHat;
@@ -118,6 +126,7 @@ public class VectorGlitch extends AlcModule implements AlcConstants {
 
             public void freeze() {
                 glitches.clear();
+                undone.clear();
             }
         });
         timer = new AlcClockTimer(16, new ActionListener() {
@@ -147,13 +156,14 @@ public class VectorGlitch extends AlcModule implements AlcConstants {
             }
         }
         glitches.clear();
+        undone.clear();
         timer.stop();
         canvas.requestRedraw();
     }
 
     @Override
     protected void cleared() {
-        glitches.clear();
+        undone.cleared(glitches);
     }
 
     // ----------------------------------------------------------------- UI
@@ -318,7 +328,7 @@ public class VectorGlitch extends AlcModule implements AlcConstants {
         if (!penDown) {
             refreshKnown();
         }
-        if (glitches.isEmpty()) {
+        if (undone.none(glitches)) {
             return;
         }
         IdentityHashMap<AlcShape, Boolean> onCanvas = AlcStrokeRecorder.onCanvas();
@@ -328,6 +338,7 @@ public class VectorGlitch extends AlcModule implements AlcConstants {
             Glitch g = it.next();
             // gone (undo, clear, stroke limit): let go
             if (!onCanvas.containsKey(g.shape) || g.shape.getPath() == null) {
+                undone.keep(g);
                 it.remove();
                 continue;
             }

@@ -2586,16 +2586,20 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
     private static final int STABLE_FRAMES = 12;
 
     private int costFrames;
+    private static final int WEIGHED = 200;
 
     /** Kinseam brush cost: the work units of the strokes drawn every frame (not yet settled into the cache) */
     float movingUnits() {
         float u = 0;
-        for (int i = 0, n = shapes.size(); i < n; i++) {
+        // weighing a shape reads its whole outline: of very many, every so many-th stands for the rest
+        int each = Math.max(1, shapes.size() / WEIGHED);
+        for (int i = 0, n = shapes.size(); i < n; i += each) {
             AlcShape sh = shapes.get(i);
             if (!isStable(sh)) {
                 u += AlcCost.units(sh) * (sh.drawn != null && sh.drawn.twinOn != null ? 2 : 1);
             }
         }
+        u *= each;
         for (AlcShape sh : createShapes) {
             u += AlcCost.units(sh);
         }

@@ -46,7 +46,6 @@ public class VoronoiWeave extends AlcModule implements AlcConstants {
     private int variation = 30;
     private boolean web = true;
     private boolean nuclei = false;
-    private static final int MAX_LIVE = 8;
     private static final int MAX_SEEDS = 260;
 
     // -------------------------------------------------------------- State
@@ -65,6 +64,14 @@ public class VoronoiWeave extends AlcModule implements AlcConstants {
         AlcShape anchor;
     }
     private final List<Weave> weaves = new ArrayList<Weave>();
+    /** undone or cleared strokes: an Undo or a Redo brings every one back moving */
+    private final AlcUndone<Weave> undone = new AlcUndone<Weave>() {
+
+        @Override
+        protected AlcShape anchor(Weave w) {
+            return w.anchor;
+        }
+    };
     private final List<Point2D.Float> drawing = new ArrayList<Point2D.Float>();
     private AlcShape preview;
     private final Random random = new Random();
@@ -87,6 +94,7 @@ public class VoronoiWeave extends AlcModule implements AlcConstants {
 
             public void freeze() {
                 weaves.clear();
+                undone.clear();
             }
         });
         timer = new AlcClockTimer(33, new ActionListener() {
@@ -106,7 +114,7 @@ public class VoronoiWeave extends AlcModule implements AlcConstants {
 
     @Override
     protected void cleared() {
-        weaves.clear();
+        undone.cleared(weaves);
     }
 
     // ----------------------------------------------------------------- UI
@@ -241,9 +249,6 @@ public class VoronoiWeave extends AlcModule implements AlcConstants {
             }
             update(w);
             weaves.add(w);
-            while (weaves.size() > MAX_LIVE) {
-                weaves.remove(0);
-            }
         }
         canvas.requestRedraw();
     }
@@ -417,14 +422,16 @@ public class VoronoiWeave extends AlcModule implements AlcConstants {
         kickBump *= (float) Math.exp(-dt * 6);
         float level = audio.getLevel(), bass = audio.getBass();
         time += dt * (0.6f + 2.5f * level);
-        if (weaves.isEmpty()) {
+        if (undone.none(weaves)) {
             return;
         }
         IdentityHashMap<AlcShape, Boolean> onCanvas = AlcStrokeRecorder.onCanvas();
+        final List<Weave> todo = new ArrayList<Weave>();
         Iterator<Weave> it = weaves.iterator();
         while (it.hasNext()) {
             Weave w = it.next();
             if (!onCanvas.containsKey(w.anchor)) {
+                undone.keep(w);
                 IdentityHashMap<AlcShape, Boolean> gone = new IdentityHashMap<AlcShape, Boolean>();
                 if (w.webShape != null) {
                     gone.put(w.webShape, Boolean.TRUE);
@@ -455,8 +462,15 @@ public class VoronoiWeave extends AlcModule implements AlcConstants {
                 w.sx[i] = w.bx[i] + ox;
                 w.sy[i] = w.by[i] + oy;
             }
-            update(w);
+            todo.add(w);
         }
+        // Kinseam: every stroke stays alive, however many there are, so they are worked out side by side on all cores
+        AlcParallel.forEach(todo.size(), new java.util.function.IntConsumer() {
+
+            public void accept(int i) {
+                update(todo.get(i));
+            }
+        });
         canvas.requestRedraw();
     }
 

@@ -54,7 +54,6 @@ public class VoronoiShatter extends AlcModule implements AlcConstants {
     private int variation = 25;
     private boolean outline = false;
     private boolean onKick = true, onSnare = false;
-    private static final int MAX_LIVE = 10;
 
     // -------------------------------------------------------------- State
     private static class Shard {
@@ -75,6 +74,14 @@ public class VoronoiShatter extends AlcModule implements AlcConstants {
         boolean scatter;
     }
     private final List<Pane> panes = new ArrayList<Pane>();
+    /** undone or cleared strokes: an Undo or a Redo brings every one back moving */
+    private final AlcUndone<Pane> undone = new AlcUndone<Pane>() {
+
+        @Override
+        protected AlcShape anchor(Pane p) {
+            return p.shards.isEmpty() ? null : p.shards.get(0).shape;
+        }
+    };
     private final List<Point2D.Float> drawing = new ArrayList<Point2D.Float>();
     private AlcShape preview;
     private final Random random = new Random();
@@ -97,6 +104,7 @@ public class VoronoiShatter extends AlcModule implements AlcConstants {
 
             public void freeze() {
                 panes.clear();
+                undone.clear();
             }
         });
         timer = new AlcClockTimer(16, new ActionListener() {
@@ -116,7 +124,7 @@ public class VoronoiShatter extends AlcModule implements AlcConstants {
 
     @Override
     protected void cleared() {
-        panes.clear();
+        undone.cleared(panes);
     }
 
     // ----------------------------------------------------------------- UI
@@ -259,9 +267,6 @@ public class VoronoiShatter extends AlcModule implements AlcConstants {
                 canvas.shapes.add(s.shape);
             }
             panes.add(p);
-            while (panes.size() > MAX_LIVE) {
-                panes.remove(0);
-            }
         }
         canvas.requestRedraw();
     }
@@ -407,7 +412,7 @@ public class VoronoiShatter extends AlcModule implements AlcConstants {
         boolean hit = (onKick && k != lastKick) || (onSnare && sn != lastSnare);
         lastKick = k;
         lastSnare = sn;
-        if (panes.isEmpty()) {
+        if (undone.none(panes)) {
             return;
         }
 
@@ -416,13 +421,16 @@ public class VoronoiShatter extends AlcModule implements AlcConstants {
         float stiff = 20 + back * 2.2f;
         float damp = 2 * (float) Math.sqrt(stiff) * 0.75f;
         float kickV = burst * 16f;
+        final List<Pane> todo = new ArrayList<Pane>();
         Iterator<Pane> it = panes.iterator();
         while (it.hasNext()) {
             Pane p = it.next();
             if (!onCanvas.containsKey(p.shards.get(0).shape)) {
+                undone.keep(p);
                 it.remove();
                 continue;
             }
+            todo.add(p);
             for (Shard s : p.shards) {
                 if (hit) {
                     s.vel += kickV * s.weight * (0.7f + 0.6f * random.nextFloat());
@@ -437,15 +445,28 @@ public class VoronoiShatter extends AlcModule implements AlcConstants {
                 }
                 s.pos += s.vel * dt;
                 s.angle += s.angVel * dt;
-                AffineTransform t = new AffineTransform();
-                t.translate(s.cx + s.dx * s.pos, s.cy + s.dy * s.pos);
-                t.rotate(s.angle);
-                t.translate(-s.cx, -s.cy);
-                GeneralPath g = new GeneralPath(s.original);
-                g.transform(t);
-                s.shape.setPath(g);
             }
         }
+        // Kinseam: every stroke stays alive, however many there are, so they are worked out side by side on all cores
+        AlcParallel.forEach(todo.size(), new java.util.function.IntConsumer() {
+
+            public void accept(int i) {
+                place(todo.get(i));
+            }
+        });
         canvas.requestRedraw();
+    }
+
+    /** Put a pane's shards where they are now */
+    private static void place(Pane p) {
+        for (Shard s : p.shards) {
+            AffineTransform t = new AffineTransform();
+            t.translate(s.cx + s.dx * s.pos, s.cy + s.dy * s.pos);
+            t.rotate(s.angle);
+            t.translate(-s.cx, -s.cy);
+            GeneralPath g = new GeneralPath(s.original);
+            g.transform(t);
+            s.shape.setPath(g);
+        }
     }
 }

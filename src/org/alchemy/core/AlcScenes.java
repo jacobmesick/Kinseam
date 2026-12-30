@@ -389,7 +389,7 @@ public final class AlcScenes {
             if (comp instanceof AlcSubSlider) {
                 AlcSubSlider sl = (AlcSubSlider) comp;
                 try {
-                    int to = Math.max(sl.getMin(), Math.min(sl.getMax(), (int) Math.round(Double.parseDouble(e.getValue()))));
+                    int to = sl.fit((int) Math.round(Double.parseDouble(e.getValue())));
                     glides.add(new Glide(e.getKey(), sl, AlcModulation.get().homeValue(e.getKey(), sl), to));
                 } catch (NumberFormatException ignore) {
                 }
@@ -620,7 +620,7 @@ public final class AlcScenes {
                 if (comp instanceof AlcSubSlider) {
                     if (slidersToo) {
                         AlcSubSlider sl = (AlcSubSlider) comp;
-                        sl.setValue(Math.max(sl.getMin(), Math.min(sl.getMax(), (int) Math.round(Double.parseDouble(e.getValue())))));
+                        sl.setValue(sl.fit((int) Math.round(Double.parseDouble(e.getValue()))));
                     }
                 } else if (comp instanceof JToggleButton) {
                     if (((JToggleButton) comp).isSelected() != Boolean.parseBoolean(e.getValue())) {

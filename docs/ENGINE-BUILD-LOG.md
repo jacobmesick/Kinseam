@@ -211,7 +211,8 @@ Jacob asked for this on December 28 (03:08Z: "once that is done then move on to 
 
 ## Put together as 2026.12.21.56
 
-Jacob said yes on December 28 (04:15Z) to .56 going in the update folder once built and checked. Nothing was pushed, merged or released.
+Jacob said yes on December 28 (04:15Z) to .56 going in the update folder once built and checked. Later that day (11:40Z)
+Jacob said yes to backing .56 up on GitHub: branch `claude/new-engine-55` now holds it (21ef911c). Not merged, not released.
 
 1. Built with `KINSEAM_VERSION=2026.12.21.56 bash kinseam-dev/build.sh all`. The update zip is .55's with `Kinseam.jar` and the
    brushLab module replaced. It is in `C:\Users\jacob\Kinseam-release` with its `.sha256`; the text is `docs/RELEASE-NOTES-2026.12.21.56.md`.
@@ -284,6 +285,144 @@ first brush. Branch `claude/remove-alchemy-leftovers`, pull request 12, on top o
    new Line module. The manual's PDF and brush pictures have not been made again.
 6. **Coming on the same master:** another Claude thread has changes to the stroke limit and heavy brushes that are not on GitHub yet.
 7. **Not tested:** Windows, tablet, Resolume.
+
+## The stroke limit up to 1,000, and what still slows it down
+
+Jacob asked on December 29: what else slows Kinseam past 350 strokes, then "push the top end of the slider to 1000 and increment my
+limit by 50" and retest. Branch `claude/stroke-limit`, on .57 (707be980). Not pushed, merged or released.
+
+1. **The change:** `AlcLayerLimit.MAX` is 1000, the slider goes from 50 in steps of 50 (`AlcLayersPanel.limitSlider`). A limit saved
+   between two steps (175, or the old least, 35) stays until the slider is moved. `LayerLimitCheck` tests it.
+2. **Last night on Jacob's PC (.57, new engine on, limit 350):** at 3,900 to 5,400 shapes 25 to 50 FPS; single strokes added 96 to 112 shapes
+   (the log doesn't name the brush).
+3. **Retest** (hidden copy, 1920x1080, Spout dry run, made-up song, "let the oldest fade out" off, a step at a time until 60 FPS was lost):
+
+   | Brush | Shapes a stroke | Shaped by | 60 FPS up to |
+   |---|---|---|---|
+   | Garland, Neon Lines | 9, 5 | the card | 1,000 (62 to 70% busy) |
+   | Silk Strands | 7 | the card | 744, the most tried (92% busy) |
+   | Spider Silk | 9 | outlines | about 600 (it draws 30 times a second by itself) |
+   | Feather Wings | 17 | outlines | about 250 |
+   | Contour Map | 9 | outlines | about 200 |
+   | String Lattice | 8 | outlines | about 100 (55 at 150, 51 at 200) |
+   | Echo Tunnel | 17 | outlines | about 50 (50 at 100) |
+   | Interference, Survey Map | 2 | outlines | about 10 |
+
+   Without the new engine: Neon Lines 300, Garland over 450, Echo Tunnel 100.
+   So lines per stroke matter much less than whether the card can shape them: 9,000 shapes of Garland hold 60 FPS. Every node brush
+   (`AlcGraphBrushes`) and some layer kinds still go as outlines.
+4. **Puppets:** outlines of the butterfly's parts on the canvas take 280 ms of every second with no strokes at all (none: next to nothing
+   when still). Painting on one part alone (`AlcPuppetView.layer`) draws all strokes on the processor and has every outline built again: 138 Neon Lines
+   filled the thread (755 ms of painting a second, 204,880 outlines). Last night's log has the same figures.
+5. **The estimate** goes by time, not strokes, so heavy brushes count for more: within about a quarter for most. It never says less than 35,
+   which is too hopeful for Interference and Survey Map. With a limit of 1,000 it still lets the oldest fade when a frame is full.
+6. **Checks:** 168 pass with the new engine on; the 9 that fail also failed in earlier runs. The five that open windows or move the mouse were not run.
+   Not tested: tablet, real Resolume, real music. Built-in brushes outside the Brush Lab and Jacob's own weren't timed.
+7. **Try-out copy:** `kinseam-dev/try-1000`, with a copy of Jacob's settings and brushes. The installed Kinseam wasn't touched.
+
+## Faster puppets, and every brush's outlines on the engine
+
+After the retest above, December 29. Same branch (`claude/stroke-limit`), not pushed, merged or released.
+
+1. **Puppets** (3a5c104c, `AlcPuppetView`): the outlines of the parts are drawn beside the drawing thread and kept as a picture, and painting on one part alone
+   has the card draw that layer. With 138 strokes of Neon Lines, screen painting per second: 320 ms before, 194 after (149 with no puppet).
+   One part alone: 755 before, with the thread full; 302 after, at 60 FPS. `PuppetViewCheck` has the new cases; the pictures look the same.
+2. **Why not one ink per node brush:** there are some twenty node kinds and more layer kinds, with copies, echoes and affects on top. The time went into copying each
+   outline's triangles to the card every frame and one stencil draw per outline, not into making the outlines. So the engine now takes the outline itself.
+3. **Packed outlines** (`AlcPack`): a band's outline goes up one side and back down the other, so pairing its first point with its last, and so on, makes a strip;
+   that also holds for anything that bulges out all round, and stars go round their middle. Lines drawn as strokes are packed as their pieces.
+   `AlcGpuInk` draws packed shapes in order with the inks, in one go. The outline stays what the brush made, so SVG, Undo, Motion and Affects see no change,
+   and with the engine off nothing is packed.
+4. **When it isn't used:** even-odd outlines, holes, parts turning opposite ways that touch, outlines that fold over more than a sliver
+   (`TOLERANCE`, `MOST`), shaded and textured ones. Those go the old way. `-Dkinseam.pack=false` turns it off.
+   String Lattice is one: its pins turn the other way from its strings, which leaves tiny gaps where they meet. Turning them the same way would let it be packed,
+   and close those gaps. That changes how it looks, so it was left.
+5. **Pictures:** all 103 Brush Lab brushes in the list, three strokes each, the same shapes drawn both ways on the card (`tools/packpics.py` in kinseam-dev). At most
+   0.52% of the painted pixels differ clearly (Ripple Rings: single pixels at the ends of 1 px lines); nearly all are the same to the pixel.
+   `PackCheck` compares packed shapes with filled outlines, 3,000 random ones among them.
+6. **Also:** contour lines are joined through a table in place of a hash map (same lines, compared bit for bit over every kind of field); the frame's
+   weight is taken from a sample when there are over 400 shapes; echoes keep only what they draw.
+7. **Speeds**, tested as above:
+
+   | Brush | 60 FPS up to, before | now |
+   |---|---|---|
+   | Feather Wings | about 250 | about 350 |
+   | Contour Map | about 200 | about 450 |
+   | Spider Silk | about 600 | about 700 |
+   | Echo Tunnel | about 50 | about 100 |
+   | Interference | about 10 | about 100 |
+   | Survey Map | about 10 | about 80, the most tried |
+   | String Lattice | about 100 | about 200 (not packed) |
+
+   Interference and Survey Map stay on time partly because strokes take turns being worked out again, so with many each one moves less often.
+   What is left is mostly the brushes working out their shapes on the processor.
+8. **Echo Tunnel past 150:** each stroke remembers about 380 past moments. At 150 strokes that is 440 to 730 MB, near the 768 MB
+   Kinseam is started with (`SoftMaxHeapSize`), and tidying memory then takes the time. A higher limit or fewer moments would help; neither is changed.
+9. **Checks** (new engine on): 170 pass, 5 that open windows or move the mouse were not run. Failing: NodeConvertCheck, PenLiftCheck, RecipeCheck, ReplayCheck,
+   NodeColourCheck, UpdaterScriptCheck, OnAirCheck, as in earlier runs. UpdateMenuCheck and UpdateMinorsCheck failed while an `update` folder lay in the
+   working folder and pass without it: UpdateMinorsCheck leaves one behind, so delete it before the next run. Not run with the engine off.
+   Live tests: `living` passes. `puppet` (14 or 15 fail), `layerbulb` (1) and `brushlab` (1 to 4) fail the same tests on the build from before this
+   work, on this Windows stand-in for the Linux harness; why was not looked into. Confetti there goes by chance (100 to 190 px, needs 150, both builds).
+   `layerorder` can't run here (no `ImageGrab`). Not tested: tablet, real Resolume, real music.
+10. **Try-out copy:** `kinseam-dev/try-1000` has this build. Its settings, brushes and canvases were kept.
+
+## On top of .58
+
+December 29. Master (a91469dd, 2026.12.21.58) is merged into `claude/stroke-limit` (0367387a). Local only: not pushed, merged to master or released.
+
+1. **Stroke limit:** .58 had its own change to 1,000 with a box to type the number. That one is kept, 35 to 1,000. Added: the slider stops at every 50 when dragged,
+   and the box's arrows go to the next 50. Any number can still be typed. `StrokeLimitCheck` tests it; `LayerLimitCheck` and `limitSlider` from the first version are gone.
+2. **Checks:** 179 pass, the same 7 fail as before the merge, 8 that open windows or move the mouse were not run. All 103 pictures were compared again
+   (at most 0.54% of painted pixels differ clearly). Five brushes timed again: about as before the merge (Interference and Survey Map 60 at 100 strokes, Feather Wings at 350,
+   Contour Map at 450, Echo Tunnel at 100).
+3. `kinseam-dev/try-1000` has this build.
+4. **After a full run of the checks on Windows** delete what they leave in the working folder: `Kinseam.jar`, `modules/m.zip` and `update/`. 2b35273f committed them by mistake; they are out again.
+5. **Pull request 12** (Alchemy's old brushes out, Line in; master b9417360) was merged in afterwards (59b99196). Built from an empty modules folder:
+   46 modules and the core. Checks: 180 pass, the same 7 fail, 8 not run. Pictures: 103 compared, at most 0.41% differ clearly. Feather Wings and Contour Map hold
+   60 at 350 strokes, Interference at 100. `try-1000` has this build; it was closed when its files were replaced.
+
+## Every stroke stays alive
+
+December 29, evening. Jacob: at about 244 strokes the ones at the back stopped moving. Local branch `claude/stroke-limit`, not pushed,
+merged to master or released. `kinseam-dev/try-1000` has this build, with Jacob's settings and last canvas.
+
+1. **Cause:** 19 brushes and three effects each kept only their newest strokes alive (24 to 300). The caps are gone (100,000 stops a runaway), and the work per stroke
+   is shared between the cores with `AlcParallel`. **No brush may stop or drop its oldest strokes.**
+2. **Undo:** about 25 brushes forgot a stroke once it left the canvas, and ten kept only 32, so Clear then Undo, or Undo then Redo, brought strokes back still.
+   Now `AlcUndone`: a stroke that leaves is held by its own anchor shape, so it lasts as long as the undo history holds the shape. A brush calls `keep`, `cleared`
+   and `none`, and `clear` on Freeze. New brushes and effects that keep strokes should use it. Strokes that come back also count towards the stroke limit again.
+3. **Engine:** a shape's place on the card is kept on the shape (`geo`), not in a map. Changed outlines are found on all cores and packed outlines copied in parallel.
+   30,850 shapes: 6.7 ms a frame before, 3.0 after. `AlcStrokeRecorder.onCanvas()` makes its set again only when the canvas changes. `AlcPack` starts small.
+4. **Storm Clouds:** each billow keeps the parts of its edge noise. 30 clouds: 24.3 ms before, 5.1 after, the same outlines within 0.01 px.
+5. **Sliders:** Tessellation Size 28 to 80, Frost Density 0 to 50. `setSavedRange` keeps the old range for saved canvases, presets and living SVGs.
+6. **Brush search:** an X on the right clears it.
+7. **Merged in:** master .59, `claude/marks-and-wallpapers`, `claude/manual-opening-and-plan`.
+8. **Checks:** 183 pass. Seven fail as before (DriftCores, NodeConvert, PenLift, Recipe, Replay, UpdaterScript, OnAir). NodeGrowthCheck fails now and then,
+   2 of 12 runs before the undo change too. GraphStrokeCheck read a field that is gone; it is updated and passes. New: SavedRangeCheck, SearchClearCheck, UndoneCheck. Eight that open
+   windows or move the mouse were not run.
+9. **Moving, on the card, out of sight:** all 19 with 45 strokes. Clear then Undo, and Undo then Redo: 37 brushes with 5 strokes, 13 with 60 (Clear then Undo).
+   Gradient Trail doesn't move at its usual settings, before or after. `kinseam-dev/tools/alive.py` does this (`BACK=clear` or `undo`, `AFFECT`, `CONTROL`, `PACE`).
+10. **Speed, 1920x1080, nothing fading out, 200 strokes:** Frost 57 (68,722 shapes; 18 earlier that evening), Silk Ribbon 59, Moire 29. Storm Clouds about 35 with
+    130 strokes; the test's time limit ended it there. Engine off, 40 strokes: 7 brushes at 50 to 60.
+11. **Not tested:** Resolume, a tablet, real music, a Mac. The 103 pictures were not compared again on this build.
+12. **Waiting for Jacob:** which other slider ranges to trim, and a yes to package it.
+13. **Tried with pull request 13** (8fe34832, brushes into nodes) in a scratch build, not merged: only this log conflicts. Roots and Vine hold about 60 at 24 and 100 strokes,
+    as sliders and as nodes. But with 45 strokes only 18 of Roots nodes and 23 of Vine nodes moved in 2.4 seconds, against 45 of 45 for the slider brushes. Cause not known yet.
+
+## Put together as 2026.12.21.60
+
+December 29, evening. Jacob said yes to packaging the 1,000-stroke copy as the next update, and to putting this branch on GitHub
+(`claude/stroke-limit`, public). Not merged to master, not released.
+
+1. **Package:** `C:\Users\jacob\Kinseam-release\Kinseam-update-2026.12.21.60.zip` with its `.sha256`; the text is `docs/RELEASE-NOTES-2026.12.21.60.md`.
+   It is .59's package with this branch's classes and its 46 built modules. The libraries, the core module and `lib` are .59's, the PDF manual too:
+   **the PDF still has to be made again** from `docs/MANUAL.md` (`tools/manual/make-pdf.sh`), and there is no installer.
+2. **Tested** on a separate copy of .59 (`kinseam-dev/live/pkg60`, scripts in `release-60`): the updater sees 47 files to install, and none once they are copied in.
+   The new engine is off at first start; the features test and eight checks pass; 45 strokes of five brushes come back moving after Clear and Undo.
+   The install and restart step itself was not run.
+3. **It is in the installed Kinseam's update folder.** Jacob installs it with Help > Install update and restart. To go back to .59, put the contents of
+   `Kinseam-update-2026.12.21.59.zip` in that folder and install again. The installer also keeps the files it replaces in `update\backups`.
+4. Pull requests 13 (nodes) and 14 (brush groups) are not in it. The next version number is .61.
 
 ## Old brushes into nodes: Vine first
 

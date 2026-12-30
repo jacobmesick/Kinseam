@@ -54,7 +54,6 @@ public class BrushLab extends AlcModule implements AlcConstants {
     private static final float MIN_LOOP = 400;      // px^2: less inside than this draws a stroke
     private static final int OFF = 0, LOOP = 1, TAP = 2;
     private static final String[] FILLS = {"Off", "Loop", "Tap"};
-    private static final int PARKED = 32;
     /** Size, for the Brush Puck and the [ and ] keys */
     private AlcSubSlider sizeSlider;
 
@@ -659,7 +658,21 @@ public class BrushLab extends AlcModule implements AlcConstants {
     private AlcGraphParts.Music heard = new AlcGraphHeard();
     private Stroke drawing;
     private final List<Stroke> live = new ArrayList<Stroke>();
-    private final List<Stroke> parked = new ArrayList<Stroke>();
+    /** undone or cleared strokes: an Undo or a Redo brings every one back moving */
+    private final AlcUndone<Stroke> undone = new AlcUndone<Stroke>() {
+
+        @Override
+        protected AlcShape anchor(Stroke s) {
+            return s.first();
+        }
+
+        @Override
+        protected void back(Stroke s) {
+            if (s.ghostA != null && !ghosted.contains(s)) {
+                ghosted.add(s);
+            }
+        }
+    };
     private final Map<String, GeneralPath> unitCache = new HashMap<String, GeneralPath>();
     private long lastFrame;
     private int rotate;
@@ -1158,7 +1171,7 @@ public class BrushLab extends AlcModule implements AlcConstants {
                     s.gKey = key;
                 }
             }
-            if (!any && s != drawing && !parked.contains(s)) {
+            if (!any && s != drawing && !undone.has(s)) {
                 it.remove();   // gone for good (a Redo can't bring it back): so are its copies
             }
         }
@@ -1237,11 +1250,8 @@ public class BrushLab extends AlcModule implements AlcConstants {
     private void park(List<Stroke> ss) {
         for (Stroke s : ss) {
             if (s.first() != null && s != drawing) {
-                parked.add(s);
+                undone.keep(s);
             }
-        }
-        while (parked.size() > PARKED) {
-            parked.remove(0);
         }
     }
 
@@ -2939,20 +2949,10 @@ public class BrushLab extends AlcModule implements AlcConstants {
         lastFrame = now;
         stepKeep(now);
         stepGhosts((float) dt / 1000f, now);
-        if (live.isEmpty() && parked.isEmpty()) {
+        if (undone.none(live)) {
             return;
         }
         IdentityHashMap<AlcShape, Boolean> on = AlcStrokeRecorder.onCanvas();
-        for (Iterator<Stroke> pi = parked.iterator(); pi.hasNext();) {
-            Stroke s = pi.next();
-            if (on.containsKey(s.first())) {
-                pi.remove();
-                live.add(s);
-                if (s.ghostA != null && !ghosted.contains(s)) {
-                    ghosted.add(s);   // a Redo brought it back
-                }
-            }
-        }
         stepHush((float) dt / 1000f);
         stepGrow((float) dt / 1000f, now);
         stepCells((float) dt / 1000f, now);
@@ -3153,7 +3153,7 @@ public class BrushLab extends AlcModule implements AlcConstants {
     private void bake() {
         whole.run();   // with all of their lines
         live.clear();
-        parked.clear();
+        undone.clear();
     }
 
     /** every stroke with all of its lines again, for what is about to be saved */

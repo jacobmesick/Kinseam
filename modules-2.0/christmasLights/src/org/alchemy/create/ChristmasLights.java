@@ -59,7 +59,6 @@ public class ChristmasLights extends AlcModule implements AlcConstants {
     private boolean pressure = true;
     private int aim = 1;          // 0 hang, 1 pen direction, 2 pen lean
     private static final String[] AIMS = {"Hang", "Pen", "Lean"};
-    private static final int MAX_LIVE = 30;
     private static final int MAXC = 5;
 
     private static final class Bulb {
@@ -84,6 +83,14 @@ public class ChristmasLights extends AlcModule implements AlcConstants {
         long seed;
     }
     private final List<Strand> live = new ArrayList<Strand>();
+    /** undone or cleared strokes: an Undo or a Redo brings every one back moving */
+    private final AlcUndone<Strand> undone = new AlcUndone<Strand>() {
+
+        @Override
+        protected AlcShape anchor(Strand s) {
+            return s.wire;
+        }
+    };
     private Strand drawing;
     private final Random rnd = new Random();
     private Timer timer;
@@ -106,7 +113,8 @@ public class ChristmasLights extends AlcModule implements AlcConstants {
         AlcLive.get().addListener(new AlcLive.Listener() {
 
             public void freeze() {
-                live.clear();   // keep the lights as they are lit now
+                live.clear();
+                undone.clear();   // keep the lights as they are lit now
             }
         });
         timer = new AlcClockTimer(16, new ActionListener() {
@@ -126,7 +134,7 @@ public class ChristmasLights extends AlcModule implements AlcConstants {
 
     @Override
     protected void cleared() {
-        live.clear();
+        undone.cleared(live);
     }
 
     private void createSubToolBarSection() {
@@ -278,9 +286,6 @@ public class ChristmasLights extends AlcModule implements AlcConstants {
         live.add(drawing);
         drawing = null;
         canvas.commitShapes();
-        while (live.size() > MAX_LIVE) {
-            live.remove(0);   // the oldest strings stay lit as they are
-        }
         canvas.redraw();
     }
 
@@ -382,21 +387,34 @@ public class ChristmasLights extends AlcModule implements AlcConstants {
         }
         strobeEnv *= (float) Math.exp(-dt * 9);
         float phase = Math.min(0.999f, (now - beatAt) / Math.max(120f, beatMs));
-        long step = (long) Math.floor((stepBase(now) + phase) * speed);
-        if (live.isEmpty() && drawing == null) {
+        final long step = (long) Math.floor((stepBase(now) + phase) * speed);
+        if (undone.none(live) && drawing == null) {
             return;
         }
         IdentityHashMap<AlcShape, Boolean> onCanvas = AlcStrokeRecorder.onCanvas();
         boolean changed = false;
-        float level = audio.getLevel();
+        final float level = audio.getLevel();
+        final List<Strand> todo = new ArrayList<Strand>();
         Iterator<Strand> it = live.iterator();
         while (it.hasNext()) {
             Strand s = it.next();
             if (!onCanvas.containsKey(s.wire)) {
+                undone.keep(s);
                 it.remove();
                 continue;
             }
-            changed |= update(s, step, level);
+            todo.add(s);
+        }
+        // Kinseam: every stroke stays alive, however many there are, so they are worked out side by side on all cores
+        final boolean[] moved = new boolean[todo.size()];
+        AlcParallel.forEach(todo.size(), new java.util.function.IntConsumer() {
+
+            public void accept(int i) {
+                moved[i] = update(todo.get(i), step, level);
+            }
+        });
+        for (boolean m : moved) {
+            changed |= m;
         }
         if (drawing != null) {
             changed |= update(drawing, step, level);
