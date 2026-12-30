@@ -406,3 +406,5 @@ merged to master or released. `kinseam-dev/try-1000` has this build, with Jacob'
     130 strokes; the test's time limit ended it there. Engine off, 40 strokes: 7 brushes at 50 to 60.
 11. **Not tested:** Resolume, a tablet, real music, a Mac. The 103 pictures were not compared again on this build.
 12. **Waiting for Jacob:** which other slider ranges to trim, and a yes to package it.
+13. **Tried with pull request 13** (8fe34832, brushes into nodes) in a scratch build, not merged: only this log conflicts. Roots and Vine hold about 60 at 24 and 100 strokes,
+    as sliders and as nodes. But with 45 strokes only 18 of Roots nodes and 23 of Vine nodes moved in 2.4 seconds, against 45 of 45 for the slider brushes. Cause not known yet.
