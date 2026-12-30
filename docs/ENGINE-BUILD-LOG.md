@@ -553,3 +553,6 @@ variations of one. Branch `claude/brushes-into-nodes`. Nothing is folded, remove
    Neon Lines 0.037 / 0.015. The list's test stroke is about 1.4 times as long as the ones timed; the rest of the difference is the list being careful, up to twice.
    Trust the Performance meter for what is on the canvas; the list compares brushes. Other graphics cards: not timed.
 9. **`claude/next-61` 22af6b06 merged:** the five node brushes open with nothing hidden, and `RecipeCheck` allows 8 pins (see item 5).
+10. **Final build of the try-out copy:** all checks run again on it: 190 ok. TidyCheck passes; RecipeCheck fails only its old line ("Ribbon reads the same").
+   `NodeColourCheck` fails now and then, 4 of 10 here, and on .60 with .60's own test 8 of 12, at the same places: not new. NodeGrowth and DriftCores
+   failed once in the full run and passed three times alone. `kinseam-dev/try-62` was refreshed with this build before it was ever opened.
