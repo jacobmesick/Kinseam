@@ -11,6 +11,10 @@ public class SavedRangeCheck {
 
     private static int bad;
 
+    private static AlcShape shape() {
+        return new AlcShape(new java.awt.geom.GeneralPath(), java.awt.Color.WHITE, 255, AlcConstants.STYLE_FILL, 1);
+    }
+
     private static void is(String what, Object got, Object want) {
         boolean ok = got.equals(want);
         bad += ok ? 0 : 1;
@@ -43,13 +47,13 @@ public class SavedRangeCheck {
 
         List<AlcShape> a = new ArrayList<AlcShape>(), b = new ArrayList<AlcShape>();
         for (int i = 0; i < 700; i++) {
-            a.add(new AlcShape());
+            a.add(shape());
         }
         AlcStrokeRecorder.Listed l = new AlcStrokeRecorder.Listed();
         IdentityHashMap<AlcShape, Boolean> one = l.of(a, b);
         is("all are in the set", one.size(), 700);
         is("nothing changed: the same set", l.of(a, b) == one, true);
-        AlcShape old = a.get(300), fresh = new AlcShape();
+        AlcShape old = a.get(300), fresh = shape();
         a.set(300, fresh);   // the same number of shapes, the same last one
         IdentityHashMap<AlcShape, Boolean> two = l.of(a, b);
         is("one swapped in the middle is noticed", two != one && two.containsKey(fresh) && !two.containsKey(old), true);
