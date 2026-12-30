@@ -309,7 +309,7 @@ The [README](../README.md#what-kinseam-adds-to-alchemy) describes every one, and
   your controller and from then on that pad picks the brush, in its Base (a variation's own menu
   has both too). The small arrow opens another brush's presets
   without changing brush. Typing in the search box never sets off a shortcut; **Escape** clears
-  it and **Enter** keeps it, and both give the keys back to the canvas. Your Brush Lab brushes
+  it, as does the **X** right of the box, and **Enter** keeps it, and both give the keys back to the canvas. Your Brush Lab brushes
   also list their **variations** (a small diamond; gold on the one drawing) and offer **+ Save as
   variation...** instead of Save as preset (see *Pins and variations* below).
 - **Hold** (the **Hold** button at the top of the brush list, or **Shift+H**): while it is on,
