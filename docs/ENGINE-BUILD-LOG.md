@@ -423,3 +423,12 @@ December 29, evening. Jacob said yes to packaging the 1,000-stroke copy as the n
 3. **It is in the installed Kinseam's update folder.** Jacob installs it with Help > Install update and restart. To go back to .59, put the contents of
    `Kinseam-update-2026.12.21.59.zip` in that folder and install again. The installer also keeps the files it replaces in `update\backups`.
 4. Pull requests 13 (nodes) and 14 (brush groups) are not in it. The next version number is .61.
+
+## After .60
+
+1. **.60 is installed** on Jacob's PC (December 29, 21:43): 47 files updated, and it started again by itself.
+2. **Late layers** (f147459d, not in .60): a layer that a node brush adds after the pen has lifted (tips, sap, flowers) was counted for no stroke, or for the
+   next one when that began within 160 ms. So it stayed behind when its stroke was removed. `AlcLayerLimit.joined` gives it to its own stroke.
+   First version from the nodes work; the quick-stroke case and `LateLayerCheck` were added here.
+   With the first version, on nodes 8fe34832: 45 strokes drawn a third of a second apart all moved (Roots nodes and Vine nodes); drawn at once, 26 and 21 of 45.
+   **Still to do:** the same test with the final version and without any fix, and all the checks. Stopped because Kinseam was in use.
