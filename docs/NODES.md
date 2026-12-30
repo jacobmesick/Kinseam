@@ -196,9 +196,9 @@ Every node, by what comes out of it and what goes into it.
 | | Comes out of | Goes into |
 |---|---|---|
 | **Signal** | every node under Pen, Music, Waves on the tempo, Song sections, and Time and chance, Pressure curve, Press attack, Dwell, Stroke direction, Lean direction, Strokes back, Curve, Math, Number, Fall, Travel, Spectrum along, Pin to properties, Read colour | Curve, Math, Fall, Travel, Pin to properties, Palette, Gradient, Spectrum, the Layer's **Colour**, and **any setting** that takes a wire |
-| **Path** | Pen path, Smooth, Jitter, Wave, Speed stretch, Taper, Snap to grid, Straight runs, Scrawl, Scope, Comb, Glitch, Slice, Mirror copies, Rows, Turn, Overshoot, Orbit, Drips, Turntable, Dance, Field lines, Crawl, Grow, Rolling copies, Sound wave | Smooth, Jitter, Wave, Speed stretch, Taper, Snap to grid, Straight runs, Scrawl, Scope, Comb, Glitch, Slice, Mirror copies, Rows, Turn, Overshoot, Orbit, Drips, Turntable, Dance, Field lines, Crawl, Grow, Points along, Marching points, Drum hits, Spray, Points in an area, Line or shape, Ribbon, Glow, Rolling copies, Nib, Calligraphy, Lines, Glitter, Music stipple, Smoke puffs, Smoke wisps, Spectrum teeth, Sound wave, Rays, Weave, Shape, Fill lines, Cells, Contours, Particles, Vine, Roots, Topography, Harmonic lattice |
-| **Points** | Drips, Grow, Points along, Marching points, Drum hits, Spray, Points in an area, Scatter, Vine, Roots, Harmonic lattice | Scatter, Dots, Small shapes, Flowers, Stamps, Shapes from a file, My SVG |
-| **Marks** | Grow, Line or shape, Ribbon, Glow, Rolling copies, Nib, Calligraphy, Lines, Glitter, Music stipple, Smoke puffs, Smoke wisps, Spectrum teeth, Sound wave, Rays, Weave, Dots, Small shapes, Flowers, Stamps, Shapes from a file, My SVG, Shape, Fill lines, Cells, Contours, Particles, Vine, Roots, Topography, Harmonic lattice, Cutter, Repeat marks, Feedback | Cutter, Repeat marks, Feedback, Layer |
+| **Path** | Pen path, Smooth, Jitter, Wave, Speed stretch, Taper, Snap to grid, Straight runs, Scrawl, Scope, Comb, Glitch, Slice, Mirror copies, Rows, Turn, Overshoot, Orbit, Drips, Turntable, Dance, Field lines, Crawl, Grow, Rolling copies, Sound wave | Smooth, Jitter, Wave, Speed stretch, Taper, Snap to grid, Straight runs, Scrawl, Scope, Comb, Glitch, Slice, Mirror copies, Rows, Turn, Overshoot, Orbit, Drips, Turntable, Dance, Field lines, Crawl, Grow, Points along, Marching points, Drum hits, Spray, Points in an area, Line or shape, Ribbon, Glow, Rolling copies, Nib, Calligraphy, Lines, Glitter, Music stipple, Smoke puffs, Smoke wisps, Wash, Spectrum teeth, Sound wave, Rays, Weave, Shape, Fill lines, Cells, Shards, Living cells, Contours, Particles, Vine, Roots, Topography, Harmonic lattice |
+| **Points** | Drips, Grow, Points along, Marching points, Drum hits, Spray, Points in an area, Scatter, Burst apart, Living cells, Vine, Roots, Harmonic lattice | Scatter, Burst apart, Dots, Small shapes, Flowers, Stamps, Shapes from a file, My SVG |
+| **Marks** | Grow, Line or shape, Ribbon, Glow, Rolling copies, Nib, Calligraphy, Lines, Glitter, Music stipple, Smoke puffs, Smoke wisps, Wash, Spectrum teeth, Sound wave, Rays, Weave, Dots, Small shapes, Flowers, Stamps, Shapes from a file, My SVG, Shape, Fill lines, Cells, Shards, Living cells, Contours, Particles, Vine, Roots, Topography, Harmonic lattice, Cutter, Repeat marks, Feedback | Cutter, Repeat marks, Feedback, Layer |
 | **Colour** | Pin a colour, Colour, My colour, Palette, Alternate, Gradient, Ramp, Spectrum, Mix colours, Adjust colour | Pin a colour, Adjust colour, Read colour, Layer, and **any swatch** |
 | **Layer** | Layer | Brush, and nothing else |
 
@@ -1084,6 +1084,25 @@ Throws points off their places.
 | Scatter | 0 to 300 | 24 | all along | Throws marks off the line, in pixels |
 | Throw | any way, along, across | any way | by hand | Any way: all round. Along: forwards, the way you draw, like flicked paint. Across: off to both sides |
 
+#### Burst apart
+
+A kick throws the points off in all directions, and springs pull them back to their places. Or they burst once, as the pen lifts, and fade away.
+
+![Burst apart at work](manual/nodes/burstapart.png)
+
+- **Goes in:** **Points**
+- **Comes out:** **Points**
+- **In the picture:** Pen path → Points along → Burst apart → Dots → Layer → Brush
+- **Try:** Put it between any points and what is drawn on them: **Points along**, then this, then **Small shapes** or **Flowers**. Set **Bursts** to once for fireworks.
+
+| Setting | From, to | Starts at | Wire | What it does |
+|---|---|---|---|---|
+| Bursts | once, each kick | each kick | all along | Once: as the pen lifts; then the stroke fades and leaves the canvas. Each kick: it stays, and bursts again and again |
+| ***With the music*** | | | | *What the beat, the bass and the hi-hats do to it* |
+| Force | 0 to 100 | 50 | all along | How hard they are thrown |
+| Return | 1 to 100 | 30 | all along | Each kick: how fast they spring back |
+| Life | 0.5 to 10 | 3 | all along | Once: seconds until they have faded away |
+
 ## Marks
 
 What is really drawn: bands, lines, dots, stamps and fills.
@@ -1322,6 +1341,25 @@ A bundle of fine smoky lines that curls apart, rises and fades away. A stroke th
 | Life | 0 to 30 | 8 | all along | Seconds until a stroke has faded away. 0: it hangs in the air for good |
 | ***With the music*** | | | | *What the beat, the bass and the hi-hats do to it* |
 | Gust | 0 to 100 | 50 | all along | How hard the kicks and the bass push it |
+
+#### Wash
+
+Watercolour or ink on wet paper: many see-through glazes with ragged edges that creep outwards with the bass until they dry. Give its layer a low Opacity, about 8.
+
+![Wash at work](manual/nodes/wash.png)
+
+- **Goes in:** **Path**
+- **Comes out:** **Glazes** (marks), **Edge** (marks)
+- **In the picture:** Pen path → Wash → Layer → Brush; Wash (Edge) → Layer (Marks); Layer → Brush; Colour → Layer (Colour)
+- **Try:** Give **Edge** a layer of its own under the glazes, in a darker colour, for the rim that watercolour leaves. Several strokes in different colours mix where they overlap.
+
+| Setting | From, to | Starts at | Wire | What it does |
+|---|---|---|---|---|
+| Width | 4 to 300 | 40 | all along | How wide the brush is, in pixels |
+| Wetness | 0 to 200 | 40 | all along | How far the paint bleeds, in pixels |
+| Dry | 1 to 100 | 40 | all along | How quickly it dries. A dry stroke is still |
+| Glazes | 1 to 60 | 24 | one value | Layers of paint on top of each other |
+| Paint | watercolour, ink | watercolour | all along | Watercolour bleeds evenly. Ink shoots out in fine spikes |
 
 #### Spectrum teeth
 
@@ -1747,6 +1785,55 @@ Cuts a band along the path, or the area it goes round, into a mosaic. The music 
 | Swell | 0 to 100 | 0 | one value | The bass swells the cells into the gaps |
 | Sparkle | 0 to 100 | 0 | one value | The hi-hats make a few cells flash |
 | Wobble | 0 to 100 | 0 | one value | The cells' corners sway with the music. Strings: how far the strings swing (the note picks the harmonic) |
+
+#### Shards
+
+Breaks an area into shards. A hit throws them out, spinning, and they snap back, or drift on for good.
+
+![Shards at work](manual/nodes/shards.png)
+
+- **Goes in:** **Path**
+- **Comes out:** **Marks**
+- **In the picture:** Pen path → Shards → Layer → Brush
+- **Try:** Draw round something and it breaks. A **Ramp** in the layer's Colour runs across the shards. With **Then** on drift on, every kick takes it further apart.
+
+| Setting | From, to | Starts at | Wire | What it does |
+|---|---|---|---|---|
+| Shards | 4 to 300 | 40 | all along | How many there are |
+| Focus | 0 to 100 | 40 | all along | Smaller shards towards the middle |
+| Gap | 0 to 20 | 2 | all along | Between the shards, in pixels |
+| Vary | 0 to 100 | 25 | all along | How much their shades differ |
+| Draw | filled, outlines | filled | all along | Filled, or outlines in the toolbar's line weight |
+| Fills | by itself, along the path, inside | by itself | all along | By itself: what the path goes round, or a band along it if it goes round next to nothing |
+| Band | 4 to 300 | 60 | all along | Along the path: how wide, in pixels |
+| Shatters on | kicks, snares, both | kicks | by hand | Which drum breaks it |
+| ***With the music*** | | | | *What the beat, the bass and the hi-hats do to it* |
+| Burst | 0 to 100 | 50 | all along | How hard a hit throws them |
+| Spin | 0 to 100 | 30 | all along | How much they turn as they fly |
+| Return | 1 to 100 | 50 | all along | How quickly they snap back |
+| Then | drift on, snap back | snap back | all along | Snap back: to their places. Drift on: every hit sends them further |
+
+#### Living cells
+
+A band of cells, as under a microscope, whose walls wander with the bass and jolt on every kick. There is a point in the heart of each.
+
+![Living cells at work](manual/nodes/livingcells.png)
+
+- **Goes in:** **Path**
+- **Comes out:** **Cells** (marks), **Hearts** (points)
+- **In the picture:** Pen path → Living cells → Layer → Brush; Living cells (Hearts) → Dots (Points); Dots → Layer → Brush; Colour → Layer (Colour)
+- **Try:** Put **Dots**, **Flowers** or a **Glow** of its own on **Hearts**. Filled cells under a web in another colour look like stained glass.
+
+| Setting | From, to | Starts at | Wire | What it does |
+|---|---|---|---|---|
+| Width | 10 to 500 | 120 | all along | How wide the band is, in pixels |
+| Cell size | 8 to 150 | 28 | all along | How big a cell is, in pixels. A long stroke has bigger ones, 260 at most |
+| Draw | filled, web | web | all along | Web: only the walls, in the toolbar's line weight. Filled: cells with gaps between |
+| Gap | 0 to 30 | 3 | all along | Filled: between the cells, in pixels |
+| Vary | 0 to 100 | 30 | all along | Filled: how much their shades differ |
+| ***With the music*** | | | | *What the beat, the bass and the hi-hats do to it* |
+| Wobble | 0 to 100 | 40 | all along | How far they drift with the music |
+| Pulse | 0 to 100 | 40 | all along | How hard a kick jolts them |
 
 #### Contours
 

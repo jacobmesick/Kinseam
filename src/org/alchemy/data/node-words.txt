@@ -223,3 +223,11 @@ Give **Grain** a layer and a colour of its own and it glints like mica. A **Shap
 Keep the layer's Opacity low, about 60, so the puffs build up where they overlap. Turn **Colour by note** down to 0 for plain smoke, and give the layer a **Ramp** to choose each note's colour yourself.
 @ wisps
 With **Life** at 0 the smoke hangs in the air and goes on curling for good. Put **Mirror copies** before it and every copy turns to smoke.
+@ burstapart
+Put it between any points and what is drawn on them: **Points along**, then this, then **Small shapes** or **Flowers**. Set **Bursts** to once for fireworks.
+@ wash
+Give **Edge** a layer of its own under the glazes, in a darker colour, for the rim that watercolour leaves. Several strokes in different colours mix where they overlap.
+@ shards
+Draw round something and it breaks. A **Ramp** in the layer's Colour runs across the shards. With **Then** on drift on, every kick takes it further apart.
+@ livingcells
+Put **Dots**, **Flowers** or a **Glow** of its own on **Hearts**. Filled cells under a web in another colour look like stained glass.

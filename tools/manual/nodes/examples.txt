@@ -550,3 +550,32 @@ set puffs.amount = 100
 pen > wisps > layer > brush
 set wisps.width = 40
 set wisps.life = 30
+@ burstapart
+pen > along > burstapart > dots > layer > brush
+set along.spacing = 4
+set dots.size = 6
+set burstapart.force = 25
+set burstapart.back = 60
+@ wash
+pen > wash > layer2 > brush
+wash.edge > layer.a
+layer > brush
+colour > layer.c
+set layer2.opacity = 10
+set layer.opacity = 40
+set colour.c = #2f6f88
+@ shards
+pen > shards > layer > brush
+set shards.fills = along the path
+set shards.band = 90
+set shards.burst = 25
+set shards.back = 70
+@ livingcells
+pen > livingcells > layer > brush
+livingcells.hearts > dots.a
+dots > layer2 > brush
+colour > layer2.c
+set livingcells.width = 100
+set livingcells.size = 24
+set dots.size = 5
+set colour.c = #ffb03f

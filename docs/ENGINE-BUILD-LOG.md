@@ -494,6 +494,11 @@ December 29, evening. Jacob said yes to packaging the 1,000-stroke copy as the n
    A mark's sheets can each have a line width of their own (`Marks.width(sheet)`).
    Different from the old ones: smoke and stipple start under the pen, not when it lifts. The Rise slider of Harmonic Smoke no longer goes below 0; Rise on the node does.
    Checked: `SmokeNodeCheck`; side by side; strokes with no pause. Frames a second, new beside old (90 strokes, Smoke Drift 36): Perlin Flow 11 / 11, Glitter 58 / 57, Stipple 57 / 30, Harmonic Smoke 9 / 8, Smoke Drift 55 / 57.
+22. **Particle Burst, Ink Bleed, Voronoi Shatter, Voronoi Cellular Weave** (`AlcGraphShatter`, `AlcGraphWash`). New nodes: Burst apart (any points; once or on
+    each kick), Shards (snap back or drift on), Living cells (its hearts are points for other nodes), Wash (its edge is an output of its own).
+    90 strokes with no pause, frames a second, old and new: Particle Burst 56 and 57, Voronoi Shatter 51 and 50, Voronoi Cellular Weave 28 and 57; all 90 move.
+    Ink Bleed 0.7 and 9: paint that has dried rests in both, so none move after that. A wash dries by the clock: counted in frames, many wet strokes
+    slowed each other down and stayed wet. `ShatterNodeCheck`.
 
 ## Saved canvases come back moving
 

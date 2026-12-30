@@ -2597,6 +2597,10 @@ final class AlcGraphNodes {
         put("stipple", AlcGraphSmoke.Stipple.class);
         put("puffs", AlcGraphSmoke.Puffs.class);
         put("wisps", AlcGraphSmoke.Wisps.class);
+        put("burstapart", AlcGraphShatter.Burst.class);
+        put("shards", AlcGraphShatter.Shards.class);
+        put("livingcells", AlcGraphShatter.Tissue.class);
+        put("wash", AlcGraphWash.Wash.class);
         put("rolling", AlcGraphInch.Rolling.class);
         put("flowers", AlcGraphBloom.Flowers.class);
         put("drawnline", AlcGraphTrail.Drawn.class);

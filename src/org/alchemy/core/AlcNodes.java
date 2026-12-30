@@ -633,6 +633,11 @@ public final class AlcNodes {
                         list("trim", "At the edge", "Whole: marks may reach over the edge. Trimmed: they are cut off at it", "whole", "whole", "trimmed").fixed().late());
         add(new Type("scatter", "Scatter", po, "Move", "Throws points off their places")).in("a", "Points", Kind.POINTS).out("o", "Points", Kind.POINTS)
                 .set(r("scatter", 24).px(), list("throw", "Throw", "Any way: all round. Along: forwards, the way you draw, like flicked paint. Across: off to both sides", "any way", "any way", "along", "across").fixed().late());
+        add(new Type("burstapart", "Burst apart", po, "Move", "A kick throws the points off in all directions, and springs pull them back to their places. Or they burst once, as the pen lifts, and fade away"))
+                .in("a", "Points", Kind.POINTS).out("o", "Points", Kind.POINTS)
+                .set(list("on", "Bursts", "Once: as the pen lifts; then the stroke fades and leaves the canvas. Each kick: it stays, and bursts again and again", "each kick", "once", "each kick"),
+                        n("force", "Force", 0, 100, 50, "How hard they are thrown").in(MUSIC), n("back", "Return", 1, 100, 30, "Each kick: how fast they spring back"),
+                        n("life", "Life", 0.5f, 10, 3, "Once: seconds until they have faded away"));
 
         Setting follow = r("follow").whole();
         add(new Type("drawnline", "Line or shape", ma, "Along a path", "The path as Kinseam's toolbar draws a stroke: a line of its weight, or a filled shape"))
@@ -696,6 +701,11 @@ public final class AlcNodes {
                 .set(n("width", "Width", 2, 120, 18, "How wide the bundle is, in pixels").px(), n("wisps", "Wisps", 1, 40, 14, "Fine lines in a stroke").counts(), n("drift", "Drift", 0, 100, 30, "How fast the smoke curls apart"),
                         n("rise", "Rise", -100, 100, 35, "How fast it rises. Below 0: it sinks"), n("life", "Life", 0, 30, 8, "Seconds until a stroke has faded away. 0: it hangs in the air for good"),
                         n("gust", "Gust", 0, 100, 50, "How hard the kicks and the bass push it").in(MUSIC));
+        add(new Type("wash", "Wash", ma, "Along a path", "Watercolour or ink on wet paper: many see-through glazes with ragged edges that creep outwards with the bass until they dry. Give its layer a low Opacity, about 8"))
+                .in("a", "Path", Kind.PATH).out("o", "Glazes", Kind.MARKS).out("edge", "Edge", Kind.MARKS)
+                .set(n("width", "Width", 4, 300, 40, "How wide the brush is, in pixels").px(), n("wetness", "Wetness", 0, 200, 40, "How far the paint bleeds, in pixels").px(), n("dry", "Dry", 1, 100, 40, "How quickly it dries. A dry stroke is still"),
+                        n("glazes", "Glazes", 1, 60, 24, "Layers of paint on top of each other").counts(),
+                        list("as", "Paint", "Watercolour bleeds evenly. Ink shoots out in fine spikes", "watercolour", "watercolour", "ink"));
         add(new Type("teeth", "Spectrum teeth", ma, "Along a path", "The whole sound laid out along the path, low notes at its start and high ones at its end. Each place stands up as loud as its tone is"))
                 .in("a", "Path", Kind.PATH).out("o", "Marks", Kind.MARKS)
                 .set(n("height", "Height", 10, 500, 120, "How tall the tallest gets, in pixels").px(), n("spacing", "Spacing", 3, 60, 8, "Space between teeth, in pixels").px(),
@@ -763,6 +773,19 @@ public final class AlcNodes {
                 .set(list("pattern", "Pattern", "What the cells are", "voronoi", AlcCells.PATTERNS), list("style", "Style", "Filled, a mesh of outlines, or strings that swing", "fill", AlcCells.STYLES),
                         fills, r("band").px().whole(), r("size", 30).px(), r("seam"), r("angle").whole(), r("focus").whole(), r("vary").whole(), r("width", 2).px(),
                         r("burst").whole().in(MUSIC), r("back").whole().in(MUSIC), r("flip").whole().in(MUSIC), r("swell").whole().in(MUSIC), r("sparkle").whole().in(MUSIC), r("wobble").whole().in(MUSIC));
+        add(new Type("shards", "Shards", ma, "Fill an area", "Breaks an area into shards. A hit throws them out, spinning, and they snap back, or drift on for good"))
+                .in("a", "Path", Kind.PATH).out("o", "Marks", Kind.MARKS)
+                .set(n("cells", "Shards", 4, 300, 40, "How many there are"), n("focus", "Focus", 0, 100, 40, "Smaller shards towards the middle"), n("seam", "Gap", 0, 20, 2, "Between the shards, in pixels").px(),
+                        n("vary", "Vary", 0, 100, 25, "How much their shades differ"), list("draw", "Draw", "Filled, or outlines in the toolbar's line weight", "filled", "filled", "outlines"),
+                        list("fills", "Fills", "By itself: what the path goes round, or a band along it if it goes round next to nothing", "by itself", "by itself", "along the path", "inside"),
+                        n("band", "Band", 4, 300, 60, "Along the path: how wide, in pixels").px(), list("on", "Shatters on", "Which drum breaks it", "kicks", "kicks", "snares", "both").fixed(),
+                        n("burst", "Burst", 0, 100, 50, "How hard a hit throws them").in(MUSIC), n("spin", "Spin", 0, 100, 30, "How much they turn as they fly").in(MUSIC), n("back", "Return", 1, 100, 50, "How quickly they snap back"),
+                        list("then", "Then", "Snap back: to their places. Drift on: every hit sends them further", "snap back", "drift on", "snap back"));
+        add(new Type("livingcells", "Living cells", ma, "Fill an area", "A band of cells, as under a microscope, whose walls wander with the bass and jolt on every kick. There is a point in the heart of each"))
+                .in("a", "Path", Kind.PATH).out("o", "Cells", Kind.MARKS).out("hearts", "Hearts", Kind.POINTS)
+                .set(n("width", "Width", 10, 500, 120, "How wide the band is, in pixels").px(), n("size", "Cell size", 8, 150, 28, "How big a cell is, in pixels. A long stroke has bigger ones, 260 at most").px(),
+                        list("draw", "Draw", "Web: only the walls, in the toolbar's line weight. Filled: cells with gaps between", "web", "filled", "web"), n("seam", "Gap", 0, 30, 3, "Filled: between the cells, in pixels").px(),
+                        n("vary", "Vary", 0, 100, 30, "Filled: how much their shades differ"), n("wobble", "Wobble", 0, 100, 40, "How far they drift with the music").in(MUSIC), n("pulse", "Pulse", 0, 100, 40, "How hard a kick jolts them").in(MUSIC));
         add(new Type("contours", "Contours", ma, "Fill an area", "Lines like a map's, in a band along the path or the area it goes round. The music can push them out, roll them and make them shimmer"))
                 .in("a", "Path", Kind.PATH).out("o", "Marks", Kind.MARKS)
                 .set(list("field", "Lines", "Straight lines, rings round the middle, lines that follow the path, or a ridge along it", "lines", AlcContours.FIELDS), fills, r("band").px().whole(),
