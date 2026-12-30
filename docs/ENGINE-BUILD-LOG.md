@@ -556,3 +556,5 @@ variations of one. Branch `claude/brushes-into-nodes`. Nothing is folded, remove
 10. **Final build of the try-out copy:** all checks run again on it: 190 ok. TidyCheck passes; RecipeCheck fails only its old line ("Ribbon reads the same").
    `NodeColourCheck` fails now and then, 4 of 10 here, and on .60 with .60's own test 8 of 12, at the same places: not new. NodeGrowth and DriftCores
    failed once in the full run and passed three times alone. `kinseam-dev/try-62` was refreshed with this build before it was ever opened.
+11. **.61 is released** (master d495c16, tag v2026.12.21.61, the same files as `claude/ship-61`). Jacob, 2026-12-30: start from the current master, the next
+   version is .62, don't merge or release until told. Master is merged into this branch; no file changed, so the try-out copy is still this code.
