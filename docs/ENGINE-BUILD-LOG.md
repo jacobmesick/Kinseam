@@ -507,6 +507,21 @@ December 29, evening. Jacob said yes to packaging the 1,000-stroke copy as the n
     90 strokes with no pause, frames a second, old and new: Mycelium 18 and 27 (after 18 s), Kintsugi 29 and 57, Christmas Lights 4 and 8, Moire 16 and 56, Frost 55 and 53.
     All move, but for Moire: in 22 of the 90 short strokes the picture changed enough to count within 2 seconds (58 for the old one). On the nodes, not the sliders: Kintsugi's Grow, Moire's Pattern.
     `FrostNodeCheck`.
+24. **Tessellation, Lightning, Silk Ribbon, Storm Clouds, Circuit Trace, Texture Fill** (`AlcGraphTiles`, `AlcGraphBolt`, `AlcGraphSilk`, `AlcGraphCloud`, `AlcGraphCircuit`,
+    `AlcGraphFill`): the last six, so all 37 old brushes have a node brush. Nodes: **Tiles**, **Lightning**, **Silk strands**, **Storm cloud**, **Circuit** and the colour node **Two textures**.
+    Circuit also gives its straight path and its corners, Tiles the middles of its tiles.
+    - *Two textures* paints a whole layer through `Look.fill`, a `TexturePaint`, so any marks can wear it. Strokes whose tile would be the same in a frame share one (`TILES`); a tile
+      is only painted over once nobody has shown it for some frames, and Freeze gives a stroke a copy of its own (`AlcGraphRun.keep`). "clouds" and "seams" are made by Kinseam. The brush asks for
+      Texture Fill's own `clouds.png` and `seams.png` first and takes those two if the files are missing, so it looks right on any computer.
+    - *Line or shape* can draw **by its shape**: filled if the stroke goes round something, else a line. A shape that was a line and closed is now filled (`BrushLab.put` never went back).
+    - A gradient's end may have its own colour change and opacity (`Marks.tintTo`), for the clouds and the silk.
+    - The old brushes' own geometry moved into the core and both use it: `AlcCircuit` (was `CircuitGeometry`), `AlcFillTexture` (was `FillTexture`).
+    - Different from the old ones: only eight sliders fit on a brush, so Tessellation's Gap, Angle, Grid and Colours, Lightning's Hold, Flicker and Cycle, Storm Clouds' Flat Base, Circuit Trace's Corners, Ends,
+      Press Pads, Gap, Jog Size, Grid and Spectrum, and Texture Fill's textures, inverts and Music are on the nodes. Texture Fill's two Scales are one slider, Size. Lightning's three drum switches are one list.
+      Silk's and Tessellation's colours run there and back instead of jumping from last to first. A tessellation stroke that is undone leaves its places to the later strokes.
+    - Speed, new engine, no pause between strokes, old and new (frames a second, software drawing on Linux): 90 strokes of Tessellation 54.6 and 56.6, Lightning 44 to 49 and 57 to 60, Silk Ribbon 55.7 and 55.4,
+      Storm Clouds 9.8 to 11.8 and 10.4 to 11.5, Circuit Trace 56 and 58; 60 circles of Texture Fill 28 and 55 (the old one's own clock runs at 30). All strokes kept moving; Storm Clouds churn slowly, 73 of 90 had changed within two seconds.
+    - Checks: `TilesNodeCheck`, new. Not tried: a tablet, Windows, Resolume, Jacob's own two texture files.
 
 ## Saved canvases come back moving
 

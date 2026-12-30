@@ -2299,6 +2299,13 @@ final class AlcGraphNodes {
             }
             float dx = set("movex").at(p), dy = set("movey").at(p);
             java.awt.geom.AffineTransform by = dx != 0 || dy != 0 ? java.awt.geom.AffineTransform.getTranslateInstance(dx, dy) : null;
+            if (in.get("c") != null && in.get("c").op instanceof AlcGraphFill && !pieces.isEmpty()) {
+                if (look == AlcGraphRun.PLAIN_LOOK) {
+                    look = new AlcGraphRun.Look();
+                }
+                look.texture = null;
+                look.fill = ((AlcGraphFill) in.get("c").op).paint(pieces.get(0).alpha, dx, dy);
+            }
             for (AlcGraphRun.Piece q : pieces) {
                 q.look = look;
                 q.fades = !like;
@@ -2380,7 +2387,7 @@ final class AlcGraphNodes {
                     if (to != null && !plain) {
                         p.slot = to.length > 4 ? (int) to[4] : p.slot + 1;
                         p.u = p.slots > 1 ? p.slot / (p.slots - 1f) : p.u;
-                        Color e = m.tint(i, colour(col, sig, steps, p));
+                        Color e = m.tintTo(i, colour(col, sig, steps, p));
                         if (!e.equals(k)) {
                             pieces.get(slot).gradient = new java.awt.GradientPaint(to[0], to[1], k, to[2], to[3], e);
                         }
@@ -2606,6 +2613,12 @@ final class AlcGraphNodes {
         put("fairylights", AlcGraphLights.class);
         put("moire", AlcGraphMoire.class);
         put("frost", AlcGraphFrost.class);
+        put("tiles", AlcGraphTiles.class);
+        put("lightning", AlcGraphBolt.class);
+        put("silk", AlcGraphSilk.class);
+        put("cloud", AlcGraphCloud.class);
+        put("circuit", AlcGraphCircuit.class);
+        put("twotextures", AlcGraphFill.class);
         put("rolling", AlcGraphInch.Rolling.class);
         put("flowers", AlcGraphBloom.Flowers.class);
         put("drawnline", AlcGraphTrail.Drawn.class);

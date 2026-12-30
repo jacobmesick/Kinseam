@@ -217,8 +217,10 @@ public final class AlcGraphTrail {
             boolean fill = as == 2 || as == 0 && run.ink.filled;
             AlcGraphNodes.Val size = set("size");
             float px = size.uniform ? size.at(run.mid) : 0;
-            marks = !fill && !size.uniform ? AlcGraphPaint.round(in, size, 3 * run.ink.scale)
-                    : new Lines(in, fill ? Float.NaN : px > 0 ? px : Math.max(0.1f, run.ink.weight * set("weight").at(run.mid) / 100), set("corners").index(run.mid) == 0, 1);
+            boolean each = as == 3;
+            marks = each ? new Lines(in, px > 0 ? px : Math.max(0.1f, run.ink.weight * set("weight").at(run.mid) / 100), set("corners").index(run.mid) == 0, 1, true)
+                    : !fill && !size.uniform ? AlcGraphPaint.round(in, size, 3 * run.ink.scale)
+                    : new Lines(in, fill ? Float.NaN : px > 0 ? px : Math.max(0.1f, run.ink.weight * set("weight").at(run.mid) / 100), set("corners").index(run.mid) == 0, 1, false);
             int n = 0;
             for (Path a : in) {
                 n += a.n;
@@ -233,11 +235,41 @@ public final class AlcGraphTrail {
             private final boolean smooth;
             private final int parts;
 
-            Lines(Path[] in, float width, boolean smooth, int parts) {
+            /** the lines that go round something, which are filled (null: each as width says) */
+            private final boolean[] closed;
+
+            Lines(Path[] in, float width, boolean smooth, int parts, boolean each) {
                 this.in = in;
-                this.width = width;
                 this.smooth = smooth;
                 this.parts = parts;
+                int filled = 0;
+                boolean[] is = new boolean[in.length];
+                for (int i = 0; each && i < in.length; i++) {
+                    is[i] = round(in[i]);
+                    filled += is[i] ? 1 : 0;
+                }
+                closed = filled > 0 && filled < in.length ? is : null;
+                this.width = filled > 0 && closed == null ? Float.NaN : width;
+            }
+
+            /** does a line go round something, and not only there and back? */
+            private boolean round(Path a) {
+                double area = 0;
+                for (int i = 0; i < a.n; i++) {
+                    int j = (i + 1) % a.n;
+                    area += a.xs[i] * a.ys[j] - a.xs[j] * a.ys[i];
+                }
+                return Math.abs(area) / 2 > Math.max(12, a.len * 0.6);
+            }
+
+            @Override
+            int sheet(int i) {
+                return closed != null && closed[i / parts] ? 1 : 0;
+            }
+
+            @Override
+            float width(int sheet) {
+                return sheet == 1 ? Float.NaN : width;
             }
 
             @Override
@@ -252,7 +284,7 @@ public final class AlcGraphTrail {
 
             @Override
             Marks cut(int steps) {
-                return Float.isNaN(width) ? this : new Lines(in, width, smooth, Math.max(1, steps));
+                return Float.isNaN(width) ? this : closed != null ? this : new Lines(in, width, smooth, Math.max(1, steps), false);
             }
 
             @Override

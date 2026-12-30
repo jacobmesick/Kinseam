@@ -116,6 +116,8 @@ public class BrushLab extends AlcModule implements AlcConstants {
         /** the layer being laid down now: its shading (AlcShape.SHADE_*), depth and travel, 0..1 */
         int shadeKind;
         float shadeDepth = 0.5f, shadeTravel;
+        /** a node brush: the pictures the layer is painted with (null: none) */
+        java.awt.Paint shadeFill;
         /** colour steps for gradients, and shapes per layer (taken at pen-down) */
         final int steps, slots;
         /** fill settings at pen-down (a recipe's own Fill wins over the toolbar's) */
@@ -3224,6 +3226,9 @@ public class BrushLab extends AlcModule implements AlcConstants {
         whole.run();   // with all of their lines
         for (Stroke s : live) {
             land(s, landed);
+            for (AlcShape a : s.shapes) {
+                AlcGraphRun.keep(a);
+            }
         }
         live.clear();
         undone.clear();
@@ -3412,6 +3417,7 @@ public class BrushLab extends AlcModule implements AlcConstants {
                 s.shadeKind = p.look.shading;
                 s.shadeDepth = p.look.depth;
                 s.shadeTravel = p.look.travel;
+                s.shadeFill = p.look.fill;
                 put(s, idx, p.path, p.colour, p.alpha, p.paint(), p.look.texture == null || AlcGrain.grey(p.look.texture) == null ? NO_GRAIN
                         : new Grain(p.look.texture, p.look.strength, p.look.grain, p.look.grainX, p.look.grainY), p.width);
             }
@@ -5175,6 +5181,7 @@ public class BrushLab extends AlcModule implements AlcConstants {
         final GradientPaint grad;
         final Grain gr;
         final float shadeDepth, shadeTravel, width;
+        final java.awt.Paint shadeFill;
 
         Put(Stroke s, int idx, GeneralPath g, AlcInk ink, Color c, int alpha, GradientPaint grad, Grain gr, float width) {
             this.idx = idx;
@@ -5189,6 +5196,7 @@ public class BrushLab extends AlcModule implements AlcConstants {
             shadeKind = s.shadeKind;
             shadeDepth = s.shadeDepth;
             shadeTravel = s.shadeTravel;
+            shadeFill = s.shadeFill;
         }
     }
 
@@ -5261,6 +5269,9 @@ public class BrushLab extends AlcModule implements AlcConstants {
             a.setGradientPaint(p.grad);
             a.setGrain(p.gr.texture, p.gr.strength, p.gr.size, p.gr.x, p.gr.y);   // the tile is made as it is drawn, with the fog's fade
             a.setShading(p.shadeKind, p.shadeDepth, p.shadeTravel);
+            if (a.getTexturePaint() != p.shadeFill) {
+                a.setTexturePaint(p.shadeFill);
+            }
         }
         AlcShape a = s.shapes[idx];
         if (a != null && !Float.isNaN(p.width)) {
@@ -5270,6 +5281,8 @@ public class BrushLab extends AlcModule implements AlcConstants {
             if (a.getLineWidth() != p.width) {
                 a.setLineWidth(p.width);
             }
+        } else if (a != null && s.run != null && a.getStyle() == STYLE_STROKE) {
+            a.setStyle(STYLE_FILL);   // a line that closed: filled from now on
         }
         s.ageFresh = true;
         if (s.rest != null) {

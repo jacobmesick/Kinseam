@@ -241,3 +241,15 @@ A thin **Ribbon** makes the wire. Put **Light round them** underneath the bulbs,
 Put both outputs on layers of their own, and try two colours. Keep **Angle** small: the wider the turn, the finer the waves.
 @ frost
 Give **Glints** a white layer. A **Ramp** in ice colours runs from the big needles to the finest ones.
+@ tiles
+A **Ramp** in the layer's Colour runs along the band, or makes a mosaic with **Mix** up. Put **Dots** or **Flowers** on **Middles**. Strokes that share a grid fit together like one floor.
+@ lightning
+Put **Light round it** on a layer underneath, a little bluer than the bolt. For a storm, tap here and there and set **Strikes on** to snares.
+@ silk
+Give the layer a **Ramp**: its colours flow down the strands. With **Weave** up every strand goes its own way through them.
+@ cloud
+**Lightning inside** and **Bolt** want layers of their own above the cloud, nearly white. Turn **Storm** down to 0 for a quiet sky.
+@ circuit
+**Straight path** goes into anything that draws along a line: a **Glow** makes neon tubes, **Fairy lights** blink along it like a control panel. Put **Flowers** or **Small shapes** on **Corners**. With several **Lines**, a **Ramp** set to in turn gives each its own colour, like a subway map.
+@ twotextures
+Plug it into the Colour of any layer: tiles, clouds or a **Ribbon** can all wear it. Your own pictures are in both lists; add more with **Add texture...** there.

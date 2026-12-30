@@ -58,7 +58,7 @@ public final class AlcGraphRun {
                 return gradient;
             }
             Color a = gradient.getColor1(), b = gradient.getColor2();
-            return new GradientPaint(gradient.getPoint1(), new Color(a.getRed(), a.getGreen(), a.getBlue(), alpha), gradient.getPoint2(), new Color(b.getRed(), b.getGreen(), b.getBlue(), alpha));
+            return new GradientPaint(gradient.getPoint1(), new Color(a.getRed(), a.getGreen(), a.getBlue(), alpha), gradient.getPoint2(), new Color(b.getRed(), b.getGreen(), b.getBlue(), alpha * b.getAlpha() / 255));
         }
         /** where it goes among its layer's pieces */
         int order;
@@ -78,7 +78,7 @@ public final class AlcGraphRun {
                 return;
             }
             Color c = new Color(colour.getRed(), colour.getGreen(), colour.getBlue(), Math.min(255, alpha));
-            java.awt.Paint p = look.texture == null ? null : AlcGrain.paint(look.texture, colour, alpha, look.strength, look.grain, look.grainX, look.grainY);
+            java.awt.Paint p = look.fill != null ? look.fill : look.texture == null ? null : AlcGrain.paint(look.texture, colour, alpha, look.strength, look.grain, look.grainX, look.grainY);
             g.setPaint(p != null ? p : gradient != null ? gradient : c);
             java.awt.Composite was = g.getComposite();
             if (p == null && gradient != null && alpha < 255) {
@@ -96,6 +96,11 @@ public final class AlcGraphRun {
 
     static final Look PLAIN_LOOK = new Look();
 
+    /** Freeze: a finished shape keeps the pictures it is painted with as they are now */
+    public static void keep(AlcShape s) {
+        AlcGraphFill.keep(s);
+    }
+
     /** How a layer's shapes are shaded and textured (as AlcShape has them) */
     public static final class Look {
 
@@ -103,9 +108,11 @@ public final class AlcGraphRun {
         public float depth = 0.5f, travel, strength, grain = 100, grainX, grainY;
         /** null: none */
         public String texture;
+        /** what a Two textures node paints it with, in place of its colour (null: none) */
+        public java.awt.Paint fill;
 
         boolean same(Look o) {
-            return this == o || shading == o.shading && depth == o.depth && travel == o.travel && strength == o.strength && grain == o.grain && grainX == o.grainX && grainY == o.grainY
+            return this == o || fill == o.fill && shading == o.shading && depth == o.depth && travel == o.travel && strength == o.strength && grain == o.grain && grainX == o.grainX && grainY == o.grainY
                     && (texture == null ? o.texture == null : texture.equals(o.texture));
         }
     }

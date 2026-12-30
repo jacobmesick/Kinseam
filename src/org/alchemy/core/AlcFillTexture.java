@@ -6,13 +6,16 @@
  * the Free Software Foundation, either version 3 of the License, or
  * (at your option) any later version.
  */
-package org.alchemy.create;
+package org.alchemy.core;
 
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
 import java.awt.image.BufferedImage;
 import java.awt.image.DataBufferInt;
 import java.io.File;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.Random;
 import javax.imageio.ImageIO;
 
 /**
@@ -24,19 +27,19 @@ import javax.imageio.ImageIO;
  * copies line up. Blend Seams: when the edges still don't match, the image is blended with a
  * copy of itself shifted by half, near the edges only, so the joins disappear.
  */
-final class FillTexture {
+public final class AlcFillTexture {
 
-    static final int T = 512;
+    public static final int T = 512;
     /** levels[0] is 512 x 512, levels[1] 256 x 256 ... down to 4 x 4 */
-    final int[][] levels;
-    final String note;   // what was done to it, for the tooltip
+    public final int[][] levels;
+    public final String note;   // what was done to it, for the tooltip
 
-    private FillTexture(int[][] levels, String note) {
+    private AlcFillTexture(int[][] levels, String note) {
         this.levels = levels;
         this.note = note;
     }
 
-    static FillTexture read(File file, boolean fit, boolean blend) throws Exception {
+    public static AlcFillTexture read(File file, boolean fit, boolean blend) throws Exception {
         BufferedImage src = ImageIO.read(file);
         if (src == null) {
             return null;
@@ -82,7 +85,158 @@ final class FillTexture {
         for (int i = 0; i < base.length; i++) {
             base[i] = Math.max(0, Math.min(255, Math.round(g[i])));
         }
-        return new FillTexture(mips(base), note.trim());
+        return new AlcFillTexture(mips(base), note.trim());
+    }
+
+    // ------------------------------------------------------------ for nodes
+
+    /** those Kinseam makes itself */
+    static final String[] MADE = {"none", "clouds", "seams"};
+    /** by name and date; a texture still being read stands here as a rough copy of itself */
+    private static final Map<String, AlcFillTexture> READ = new HashMap<String, AlcFillTexture>();
+
+    /**
+     * One of MADE, or a picture as Layer's Texture names it. Looking for its repeats takes a moment, so a new one is read
+     * on a thread of its own: until that is done this gives a rough copy, and afterwards another object. A picture that is
+     * missing but called after one of MADE is that one. Null: none
+     */
+    static AlcFillTexture named(final String name) {
+        final File f = AlcGrain.file(name);
+        final boolean there = f != null && f.isFile();
+        String made = made(name);
+        final String key = there ? f.getAbsolutePath() + "|" + f.lastModified() : made != null ? made : name;
+        synchronized (READ) {
+            if (READ.containsKey(key)) {
+                return READ.get(key);
+            }
+            // (a living SVG brings the pictures it needs, as greys: AlcGrain has them)
+            float[] g = there || made == null ? AlcGrain.grey(name) : null;
+            AlcFillTexture t = g != null ? rough(g) : made == null ? null : "clouds".equals(made) ? clouds() : seams();
+            READ.put(key, t);
+            if (there && g != null) {
+                Thread th = new Thread("Kinseam texture") {
+
+                    @Override
+                    public void run() {
+                        AlcFillTexture whole = null;
+                        try {
+                            whole = read(f, true, true);
+                        } catch (Exception e) {
+                            System.err.println("Kinseam: could not read " + name + " - " + e);
+                        }
+                        synchronized (READ) {
+                            if (whole != null) {
+                                READ.put(key, whole);
+                            }
+                        }
+                    }
+                };
+                th.setDaemon(true);
+                th.start();
+            }
+            return t;
+        }
+    }
+
+    private static String made(String name) {
+        if (name == null || "none".equals(name)) {
+            return null;
+        }
+        for (String m : MADE) {
+            if (name.equals(m) || name.equals("fill/" + m + ".png")) {
+                return m;
+            }
+        }
+        return null;
+    }
+
+    private static AlcFillTexture rough(float[] g) {
+        int w = (int) Math.round(Math.sqrt(g.length));
+        float[] big = resample(g, w, w, 0, 0, w, w, T, T);
+        return of(big, 255);
+    }
+
+    private static AlcFillTexture of(float[] g, float by) {
+        int[] base = new int[T * T];
+        for (int i = 0; i < base.length; i++) {
+            base[i] = Math.max(0, Math.min(255, Math.round(g[i] * by)));
+        }
+        return new AlcFillTexture(mips(base), "");
+    }
+
+    /** Soft clouds: layers of noise, each twice as fine and half as strong, that repeat without a seam */
+    private static AlcFillTexture clouds() {
+        float[] sum = new float[T * T];
+        Random random = new Random(7);
+        float by = 1;
+        for (int n = 4; n <= 128; n *= 2, by *= 0.55f) {
+            float[] at = new float[n * n];
+            for (int i = 0; i < at.length; i++) {
+                at[i] = random.nextFloat();
+            }
+            for (int y = 0; y < T; y++) {
+                float fy = y * n / (float) T;
+                int y0 = (int) fy, y1 = (y0 + 1) % n;
+                fy = smooth(fy - y0);
+                for (int x = 0; x < T; x++) {
+                    float fx = x * n / (float) T;
+                    int x0 = (int) fx, x1 = (x0 + 1) % n;
+                    fx = smooth(fx - x0);
+                    float a = at[y0 * n + x0] * (1 - fx) + at[y0 * n + x1] * fx, b = at[y1 * n + x0] * (1 - fx) + at[y1 * n + x1] * fx;
+                    sum[y * T + x] += (a * (1 - fy) + b * fy) * by;
+                }
+            }
+        }
+        return of(stretched(sum), 255);
+    }
+
+    /** Cells of many greys with dark seams between them */
+    private static AlcFillTexture seams() {
+        int n = 6;
+        float[] px = new float[n * n], py = new float[n * n], light = new float[n * n], out = new float[T * T];
+        Random random = new Random(11);
+        for (int i = 0; i < px.length; i++) {
+            px[i] = random.nextFloat();
+            py[i] = random.nextFloat();
+            light[i] = 0.35f + 0.65f * random.nextFloat();
+        }
+        for (int y = 0; y < T; y++) {
+            for (int x = 0; x < T; x++) {
+                float u = x * n / (float) T, v = y * n / (float) T, d1 = 99, d2 = 99, l = 0;
+                for (int j = (int) v - 1; j <= (int) v + 1; j++) {
+                    for (int i = (int) u - 1; i <= (int) u + 1; i++) {
+                        int k = Math.floorMod(j, n) * n + Math.floorMod(i, n);
+                        float d = (float) Math.hypot(i + px[k] - u, j + py[k] - v);
+                        if (d < d1) {
+                            d2 = d1;
+                            d1 = d;
+                            l = light[k];
+                        } else {
+                            d2 = Math.min(d2, d);
+                        }
+                    }
+                }
+                out[y * T + x] = l * smooth(Math.min(1, (d2 - d1) * 4)) * (1 - 0.35f * Math.min(1, d1));
+            }
+        }
+        return of(stretched(out), 255);
+    }
+
+    private static float smooth(float f) {
+        return f * f * (3 - 2 * f);
+    }
+
+    /** from its darkest to its lightest: 0..1 */
+    private static float[] stretched(float[] a) {
+        float lo = a[0], hi = a[0];
+        for (float v : a) {
+            lo = Math.min(lo, v);
+            hi = Math.max(hi, v);
+        }
+        for (int i = 0; i < a.length; i++) {
+            a[i] = (a[i] - lo) / Math.max(1e-6f, hi - lo);
+        }
+        return a;
     }
 
     // ------------------------------------------------------------ helpers

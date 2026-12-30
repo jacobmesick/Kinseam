@@ -7,7 +7,7 @@
  * the Free Software Foundation, either version 3 of the License, or
  * (at your option) any later version.
  */
-package org.alchemy.create;
+package org.alchemy.core;
 
 import java.awt.geom.GeneralPath;
 import java.awt.geom.Point2D;
@@ -15,7 +15,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /** Pure geometry, no Swing: snapping a hand path to 8 directions and building filled outlines. */
-public class CircuitGeometry {
+public class AlcCircuit {
 
     public static final int CORNER_SHARP = 0, CORNER_CUT = 1, CORNER_ROUND = 2;
     public static final int PAD_NONE = 0, PAD_DOT = 1, PAD_SQUARE = 2, PAD_RING = 3;
@@ -26,14 +26,14 @@ public class CircuitGeometry {
     };
 
     // ---- settings
-    double snap = 24;        // how far the hand must stray before the trace turns
-    double minRun = 14;      // shortest straight run (stops staircases)
-    double grid = 0;         // 0 = free, otherwise corners land on this grid
+    public double snap = 24;        // how far the hand must stray before the trace turns
+    public double minRun = 14;      // shortest straight run (stops staircases)
+    public double grid = 0;         // 0 = free, otherwise corners land on this grid
 
     // ---- state: committed vertices (corners), their widths, and the live run
     final List<Point2D.Double> verts = new ArrayList<Point2D.Double>();
     final List<Double> widths = new ArrayList<Double>();       // width of the run starting at verts[i]
-    final List<Boolean> pressed = new ArrayList<Boolean>();    // hard press at this corner
+    public final List<Boolean> pressed = new ArrayList<Boolean>();    // hard press at this corner
     int dir = -1;
     Point2D.Double liveEnd;
     double liveWidth;

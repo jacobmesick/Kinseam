@@ -37,8 +37,8 @@ public class CircuitTrace extends AlcModule implements AlcConstants {
     // ---- Settings
     private int width = 8;            // base thickness
     private int snap = 24;            // how far you stray before it turns
-    private int corner = CircuitGeometry.CORNER_CUT;
-    private int pad = CircuitGeometry.PAD_DOT;
+    private int corner = AlcCircuit.CORNER_CUT;
+    private int pad = AlcCircuit.PAD_DOT;
     private int lines = 1;            // parallel traces
     private int gap = 10;             // space between parallel traces
     private int grid = 0;             // 0 = off
@@ -81,7 +81,7 @@ public class CircuitTrace extends AlcModule implements AlcConstants {
     private long lastFrame;
 
     // ---- State
-    private final CircuitGeometry geo = new CircuitGeometry();
+    private final AlcCircuit geo = new AlcCircuit();
     private Point lastPoint;
     private long lastTime;
     private float smoothSpeed = 0;
@@ -156,7 +156,7 @@ public class CircuitTrace extends AlcModule implements AlcConstants {
 
             public void actionPerformed(ActionEvent e) {
                 int i = cornerBox.getSelectedIndex();
-                corner = i == 0 ? CircuitGeometry.CORNER_CUT : i == 1 ? CircuitGeometry.CORNER_SHARP : CircuitGeometry.CORNER_ROUND;
+                corner = i == 0 ? AlcCircuit.CORNER_CUT : i == 1 ? AlcCircuit.CORNER_SHARP : AlcCircuit.CORNER_ROUND;
             }
         });
         subToolBarSection.add(cornerBox);
@@ -170,8 +170,8 @@ public class CircuitTrace extends AlcModule implements AlcConstants {
 
             public void actionPerformed(ActionEvent e) {
                 int i = padBox.getSelectedIndex();
-                pad = i == 0 ? CircuitGeometry.PAD_DOT : i == 1 ? CircuitGeometry.PAD_SQUARE
-                        : i == 2 ? CircuitGeometry.PAD_RING : CircuitGeometry.PAD_NONE;
+                pad = i == 0 ? AlcCircuit.PAD_DOT : i == 1 ? AlcCircuit.PAD_SQUARE
+                        : i == 2 ? AlcCircuit.PAD_RING : AlcCircuit.PAD_NONE;
             }
         });
         subToolBarSection.add(padBox);
@@ -378,7 +378,7 @@ public class CircuitTrace extends AlcModule implements AlcConstants {
      * @param side   sideways shake (keeps every angle at 45/90 degrees)
      */
     private void build(Trace t, double mul, double dx, double dy, double side) {
-        CircuitGeometry.Built b = CircuitGeometry.jogs(t.pts, t.w, t.hard, t.seed, t.jog / 100.0, t.scale, t.jogSize / 50.0);
+        AlcCircuit.Built b = AlcCircuit.jogs(t.pts, t.w, t.hard, t.seed, t.jog / 100.0, t.scale, t.jogSize / 50.0);
         double[] w = b.w;
         if (mul != 1) {
             w = new double[b.w.length];
@@ -401,10 +401,10 @@ public class CircuitTrace extends AlcModule implements AlcConstants {
         int n = t.shapes.size();
         for (int i = 0; i < n; i++) {
             double off = (i - (n - 1) / 2.0) * spacing + side * (i % 2 == 0 ? 1 : -0.6);
-            List<Point2D.Double> line = CircuitGeometry.offset(pts, off);
-            GeneralPath gp = CircuitGeometry.outline(line, w, b.hard, t.corner, t.pad, 2.2,
+            List<Point2D.Double> line = AlcCircuit.offset(pts, off);
+            GeneralPath gp = AlcCircuit.outline(line, w, b.hard, t.corner, t.pad, 2.2,
                     t.seed + i * 131L, t.cuts / 100.0, t.scale);
-            CircuitGeometry.bits(gp, line, w, t.seed + i * 977L, t.bits / 20.0, t.scale);
+            AlcCircuit.bits(gp, line, w, t.seed + i * 977L, t.bits / 20.0, t.scale);
             t.shapes.get(i).setPath(gp);
         }
     }

@@ -631,3 +631,59 @@ set ramp.c1 = #ffffff
 set ramp.c2 = #bff4ff
 set ramp.c3 = #7fd8ff
 set ramp.c4 = #d2c4ff
+@ tiles
+pen > tiles > layer > brush
+ramp > layer.c
+set tiles.width = 150
+set tiles.size = 34
+set tiles.mix = 60
+set ramp.colours = 4
+@ lightning
+pen > lightning > layer2
+lightning.glow > layer.a
+layer > brush
+layer2 > brush
+colour > layer2.c
+colour2 > layer.c
+set lightning.stays = stay
+set lightning.width = 6
+set colour.c = #ffffff
+set colour2.c = #6f8cff
+@ silk
+pen > silk > layer > brush
+ramp > layer.c
+set silk.width = 110
+set silk.strands = 40
+set silk.weave = 60
+@ cloud
+pen > cloud > layer > brush
+cloud.bolt > layer2.a
+layer2 > brush
+colour > layer.c
+colour2 > layer2.c
+set cloud.size = 60
+set colour.c = #8fa3c8
+set colour2.c = #fff6c8
+@ circuit
+pen > circuit > layer > brush
+circuit.turns > dots.a
+dots > layer2 > brush
+ramp > layer.c
+colour > layer2.c
+set circuit.lines = 4
+set circuit.width = 7
+set circuit.gap = 8
+set circuit.cuts = 10
+set ramp.by = in turn
+set ramp.colours = 4
+set dots.size = 7
+set colour.c = #ffffff
+@ twotextures
+pen > drawnline > layer > brush
+twotextures > layer.c
+set drawnline.size = 80
+set twotextures.from = own
+set twotextures.size = 40
+set twotextures.tonesize = 30
+set twotextures.strength = 50
+set twotextures.darken = 0

@@ -37,6 +37,7 @@ import javax.swing.event.PopupMenuListener;
 import org.alchemy.core.AlcClockTimer;
 import org.alchemy.core.AlcConstants;
 import org.alchemy.core.AlcFolders;
+import org.alchemy.core.AlcFillTexture;
 import org.alchemy.core.AlcLive;
 import org.alchemy.core.AlcModule;
 import org.alchemy.core.AlcMusic;
@@ -72,11 +73,11 @@ implements AlcConstants {
     private int highlight = PREFS.getInt("highlight", 25);
     private int darken = PREFS.getInt("darken", 50);
     private int drift = PREFS.getInt("drift", 20);
-    private static final Map<String, FillTexture> CACHE = new HashMap<String, FillTexture>();
+    private static final Map<String, AlcFillTexture> CACHE = new HashMap<String, AlcFillTexture>();
     private static boolean fitRepeats = PREFS.getBoolean("fitRepeats", true);
     private static boolean blendSeams = PREFS.getBoolean("blendSeams", true);
-    private FillTexture opacityTex;
-    private FillTexture colourTex;
+    private AlcFillTexture opacityTex;
+    private AlcFillTexture colourTex;
     private final List<Fill> fills = new ArrayList<Fill>();
     /** undone or cleared strokes: an Undo or a Redo brings every one back moving */
     private final AlcUndone<Fill> undone = new AlcUndone<Fill>() {
@@ -172,19 +173,19 @@ implements AlcConstants {
         return arrayList;
     }
 
-    private static FillTexture load(String name) {
+    private static AlcFillTexture load(String name) {
         if (name == null || name.length() == 0 || NONE.equals(name)) {
             return null;
         }
         String key = name + "|" + fitRepeats + "|" + blendSeams;
         synchronized (CACHE) {
-            FillTexture cached = CACHE.get(key);
+            AlcFillTexture cached = CACHE.get(key);
             if (cached != null) {
                 return cached;
             }
         }
         try {
-            FillTexture t = FillTexture.read(new File(TextureFill.folder(), name), fitRepeats, blendSeams);
+            AlcFillTexture t = AlcFillTexture.read(new File(TextureFill.folder(), name), fitRepeats, blendSeams);
             if (t == null) {
                 return null;
             }
@@ -709,7 +710,7 @@ implements AlcConstants {
         this.tiles.keySet().retainAll(keys);
         // the tile is drawn at the size it shows on screen (sharp at every size)
         final int R = Math.max(64, Math.min(MAX_TILE, Math.round(tileSize)));
-        final FillTexture opT = this.opacityTex, colT = this.colourTex;
+        final AlcFillTexture opT = this.opacityTex, colT = this.colourTex;
         final Axis opX = opT == null ? null : new Axis(R, opStep, 0f), opY = opT == null ? null : new Axis(R, opStep, 0f);
         final Axis colX = colT == null ? null : new Axis(R, colStep, this.colourX + this.colourWobble);
         final Axis colY = colT == null ? null : new Axis(R, colStep, this.colourY + this.colourWobble * 0.6f);
@@ -854,14 +855,14 @@ implements AlcConstants {
         final int[] a, b, f;
 
         Axis(int r, int repeats, float offset) {
-            float step = repeats * (float) FillTexture.T / r;   // texture pixels per tile pixel
+            float step = repeats * (float) AlcFillTexture.T / r;   // texture pixels per tile pixel
             int l = 0;
-            while (step > 1.5f && (FillTexture.T >> (l + 1)) >= 4) {
+            while (step > 1.5f && (AlcFillTexture.T >> (l + 1)) >= 4) {
                 step /= 2f;
                 l++;
             }
             level = l;
-            size = FillTexture.T >> l;
+            size = AlcFillTexture.T >> l;
             a = new int[r];
             b = new int[r];
             f = new int[r];

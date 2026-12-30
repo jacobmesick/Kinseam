@@ -351,6 +351,11 @@ public final class AlcGraphParts {
             return c;
         }
 
+        /** ...and the colour it blends into */
+        Color tintTo(int i, Color c) {
+            return tint(i, c);
+        }
+
         /** mark i blends into the next one's colour, from x, y to x, y (null: one colour all over). A fifth number: into that slot's colour */
         float[] blend(int i) {
             return null;

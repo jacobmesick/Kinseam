@@ -190,6 +190,11 @@ class AlcNodePreview {
             } else if (o instanceof AlcGraphNodes.Sig) {
                 line(g, run, (AlcGraphNodes.Sig) o, wide, high);
                 return b;
+            } else if (o instanceof AlcGraphFill) {   // its pictures, at half their size
+                g.scale(0.5, 0.5);
+                g.setPaint(((AlcGraphFill) o).paint(255, 0, 0));
+                g.fillRect(0, 0, wide * 2, high * 2);
+                return b;
             } else if (o instanceof AlcGraphNodes.Col) {
                 strip(g, run, (AlcGraphNodes.Col) o, wide, high);
                 return b;
@@ -202,9 +207,12 @@ class AlcNodePreview {
                 pieces(g, run.shown());
             } else if (o != null) {
                 pieces(g, o.pieces);
-                paths(g, o.paths);
+                boolean marks = o.paths.length == 0 || o instanceof AlcGraphCircuit;
+                if (o.paths.length > 0 && !marks) {
+                    paths(g, o.paths);
+                }
                 points(g, o.points);
-                if (o.paths.length == 0) {   // (Grow makes both: its branches show it best)
+                if (marks) {   // (Grow makes both: its branches show it best)
                     marks(g, o.marks, o instanceof AlcGraphLife.Repeat ? ((AlcGraphLife.Repeat) o).copies() : null);
                 }
                 extra(g, o.marks, o instanceof AlcGraphLife.Repeat ? ((AlcGraphLife.Repeat) o).copies() : null);
