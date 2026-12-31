@@ -23,15 +23,15 @@
 
   // ---------------------------------------------------------------- the music
   // low, mid, high: 0..1 against how loud this music gets, as Kinseam's auto gain does
-  const mu = { b: 0, m: 0, h: 0, k: 0, level: 0 }, peak = [0.02, 0.02, 0.02];
-  let heard = null, heardAt = -1e9, avg = 0, lastKick = 0, analyser = null, spec = null;
+  const mu = { b: 0, m: 0, h: 0, k: 0, level: 0 }, peak = [0.008, 0.008, 0.008];
+  let avg = 0, lastKick = 0, analyser = null, spec = null;
   const mean = (a, lo, hi) => { let s = 0; for (let i = lo; i < hi; i++) s += a[i]; return s / (hi - lo); };
 
   function take(b, m, h, now, dt) {
     const v = [b, m, h].map((x, i) => {
       x = Math.min(4, Math.max(0, x || 0));
-      peak[i] = Math.max(x, peak[i] * Math.pow(0.97, dt), 0.02);   // forgets a loud song in about half a minute
-      return Math.min(1, x / peak[i]) * Math.min(1, x / 0.01);
+      peak[i] = Math.max(x, peak[i] * Math.pow(0.97, dt), 0.008);   // forgets a loud song in about half a minute
+      return Math.min(1, x / peak[i]) * Math.min(1, x / 0.004);
     });
     const ease = (was, to) => was + (to - was) * (1 - Math.exp(-dt / (to > was ? 0.035 : 0.16)));
     if (v[0] > 0.35 && v[0] > avg * 1.3 && now - lastKick > 190) { lastKick = now; mu.k = Math.min(1, 0.55 + v[0] * 0.45); }
@@ -41,20 +41,15 @@
     mu.level = ease(mu.level, Math.max(v[0], v[1] * 0.9, v[2] * 0.7));
   }
 
-  // Wallpaper Engine: 64 left, 64 right, bass first
-  function fromEngine(a) { heard = a; heardAt = performance.now(); }
-  const inEngine = typeof window.wallpaperRegisterAudioListener === 'function';
-  if (inEngine) window.wallpaperRegisterAudioListener(fromEngine);
-  window.livelyAudioListener = (a) => { fromEngine(a); bar.style.display = 'none'; };   // Lively Wallpaper
-
+  // Wallpaper Engine gives 64 left, 64 right, bass first (index.html asks for them while the page loads)
   function listen(now, dt) {
     if (analyser) {
       analyser.getFloatFrequencyData(spec);
       for (let i = 0; i < spec.length; i++) spec[i] = Math.pow(10, spec[i] / 20) * 4;   // from decibels to plain loudness
       const hz = analyser.context.sampleRate / analyser.fftSize, at = (f) => Math.max(1, Math.round(f / hz));
       take(mean(spec, at(35), at(140)), mean(spec, at(300), at(2200)), mean(spec, at(4500), at(14000)) * 2, now, dt);
-    } else if (heard && now - heardAt < 1000) {
-      const half = heard.length >> 1, two = (lo, hi) => (mean(heard, lo, hi) + mean(heard, half + lo, half + hi)) / 2;
+    } else if (KS.a && now - KS.at < 1000) {
+      const heard = KS.a, half = heard.length >> 1, two = (lo, hi) => (mean(heard, lo, hi) + mean(heard, half + lo, half + hi)) / 2;
       take(two(0, 6), two(8, 30), two(36, 62), now, dt);
     } else {
       take(0, 0, 0, now, dt);
@@ -181,16 +176,32 @@
   }
 
   // ---------------------------------------------------------------- Wallpaper Engine's settings
-  window.wallpaperPropertyListener = {
-    applyUserProperties(p) {
-      for (const k of ['sensitivity', 'movement', 'brightness', 'zoom']) if (p[k]) set[k] = Number(p[k].value);
-      const by = document.getElementById('signed');
-      if (p.signed) by.style.display = p.signed.value ? 'flex' : 'none';
-      if (p.showtitle) document.getElementById('title').style.display = p.showtitle.value ? 'block' : 'none';
-      by.style.opacity = 0.8 * set.brightness;
-    },
-    applyGeneralProperties(p) { if (p.fps) set.fps = p.fps; },
+  KS.applyUser = (p) => {
+    for (const k of ['sensitivity', 'movement', 'brightness', 'zoom']) if (p[k]) set[k] = Number(p[k].value);
+    const by = document.getElementById('signed');
+    if (p.signed) by.style.display = p.signed.value ? 'flex' : 'none';
+    if (p.showtitle) document.getElementById('title').style.display = p.showtitle.value ? 'block' : 'none';
+    if (p.soundcheck) check.on = !!p.soundcheck.value;
+    by.style.opacity = 0.8 * set.brightness;
   };
+  KS.applyGeneral = (p) => { if (p.fps) set.fps = p.fps; };
+
+  // Sound check: what this wallpaper hears, in words, for finding out why one stands still
+  const check = { on: false, top: 0 };
+  setInterval(() => {
+    const el = document.getElementById('check');
+    el.style.display = check.on ? 'block' : 'none';
+    if (!check.on) return;
+    let top = 0;
+    if (KS.a) for (const v of KS.a) if (v > top) top = v;
+    check.top = Math.max(top, check.top * 0.9);
+    const bar = (v) => '\u25AE'.repeat(Math.round(Math.min(1, v) * 10)).padEnd(10, '\u25AF');
+    el.textContent = !KS.engine ? 'Sound check: this is not a wallpaper app'
+      : !KS.calls ? 'Sound check 1: no sound feed from Wallpaper Engine'
+        : check.top < 0.0005 ? 'Sound check 2: connected, but it hears silence (try another Audio recording device)'
+          : 'Sound check OK   bass ' + bar(mu.b) + '   mids ' + bar(mu.m) + '   highs ' + bar(mu.h);
+  }, 100);
+  KS.applyUser(KS.user); KS.applyGeneral(KS.general);
 
   // ---------------------------------------------------------------- in an ordinary browser: something to dance to
   const bar = document.getElementById('try'), $ = (id) => document.getElementById(id);
@@ -216,7 +227,7 @@
     }
     return b;
   }
-  if (!inEngine) {
+  if (!KS.engine) {
     bar.style.display = 'flex';
     $('beat').onclick = () => {
       if (node) { hear(); $('beat').textContent = 'Play a test beat'; return; }
@@ -231,7 +242,7 @@
       ac.createMediaElementSource(el).connect(analyser); el.play(); node = el; $('beat').textContent = 'Stop';
     };
     let quiet = 0;
-    const show = () => { bar.style.opacity = 1; clearTimeout(quiet); quiet = setTimeout(() => { if (node) bar.style.opacity = 0; }, 3000); };
+    const show = () => { if (KS.engine) { bar.style.display = 'none'; return; } bar.style.opacity = 1; clearTimeout(quiet); quiet = setTimeout(() => { if (node) bar.style.opacity = 0; }, 3000); };
     addEventListener('pointermove', show); show();
   }
   window.kinseamTest = { mu, step, set, draw };   // for the checks
