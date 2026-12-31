@@ -66,17 +66,29 @@
   const there = (p) => (1 - Math.cos(p * Math.PI / K.secs)) / 2;   // to the end and gently back, so it never jumps
   const css = (r, gr, b, a) => 'rgba(' + (r | 0) + ',' + (gr | 0) + ',' + (b | 0) + ',' + Math.max(0, Math.min(1, a)).toFixed(3) + ')';
 
-  // a puppet's parts turn about their joints: each sound's own dance, faded into the next as the music changes,
-  // and how far it opens on top, at once with the beat
-  const slow = [0, 0, 0, 0]; let dance = 0, hits = 0;
+  // a puppet's parts turn about their joints. In silence it only stirs; music wakes its dance (each sound's own, faded
+  // into the next), and every kick is one wingbeat, so what you see is the beat and not a puppet busy by itself
+  const slow = [0, 0, 0, 0]; let dance = 0, hits = 0, beat = 0;
+  const parts = Object.values(K.parts || {});
+  for (const P of parts) {
+    const all = P.k.slice(1).flatMap(([, run]) => run.map((r) => r[0])).sort((x, y) => x - y);
+    P.reach = all.length ? (all[Math.floor(all.length * 0.95)] - all[Math.floor(all.length * 0.05)]) / 2 : 0;
+  }
+  const least = Math.min(...parts.map((P) => P.reach)), lead = parts.reduce((m, P) => (!m || P.reach > m.reach ? P : m), null);
+  for (const P of parts) {   // which way it beats: with the largest part or against it, as in its own dance
+    let c = 0;
+    P.k[4][1].forEach((r, i) => { c += r[0] * lead.k[4][1][i][0]; });
+    P.beat = (c < 0 ? -1 : 1) * (P.reach - least);   // the body, which carries the others, holds still under them
+  }
   function pose(z, ox, oy, amt) {
-    const rest = Math.max(0, 1 - slow[0] - slow[1] - slow[2] - slow[3]), out = {};
+    const rest = Math.max(0, 1 - slow[0] - slow[1] - slow[2] - slow[3]), out = {}, free = [0.3, 0.45, 0.45, 0.45, 0.45];
     for (const u in K.parts) {
       const P = K.parts[u], w = [rest, ...slow], v = P.k[0][0].slice();
       P.k.forEach(([mid, run], k) => {
         const n = run.length, x = (dance * 30) % n, i = x | 0, f = x - i, a = run[i], b = run[(i + 1) % n];
-        for (let j = 0; j < 3; j++) v[j] += w[k] * (a[j] + (b[j] - a[j]) * f) * (j ? 1 : 0.4 + 0.6 * set.movement) + (k ? amt[k - 1] * (mid[j] - P.k[0][0][j]) : 0);
+        for (let j = 0; j < 3; j++) v[j] += w[k] * free[k] * (a[j] + (b[j] - a[j]) * f) * set.movement + (k ? amt[k - 1] * (mid[j] - P.k[0][0][j]) : 0);
       });
+      v[0] += P.beat * beat * set.movement;
       const t = v[0] * Math.PI / 180, c = Math.cos(t) * P.s, s = Math.sin(t) * P.s, g2 = P.f ? -1 : 1;
       out[u] = [z * c, z * s, -z * s * g2, z * c * g2, ox + z * (v[1] - c * P.c[0] + s * g2 * P.c[1]), oy + z * (v[2] - s * P.c[0] - c * g2 * P.c[1])];
     }
@@ -159,7 +171,8 @@
     if (mu.k > hits) slow[3] += 0.22 * (1 - slow[3]);        // every kick keeps the fast dance going
     hits = mu.k; slow[3] *= Math.exp(-dt / 1.1);
     [mu.b, mu.m, mu.h].forEach((v, i) => { slow[i] += (v * room * (1 - slow[3]) - slow[i]) * e; });
-    dance += dt;
+    dance += dt * (0.22 + 0.55 * mu.level);
+    beat += (mu.k - beat) * (1 - Math.exp(-dt / (mu.k > beat ? 0.03 : 0.12)));   // down fast, back softly
     calm += dt * (0.55 + 0.6 * mu.level);        // a slow breath in silence
     travel += dt * (0.08 + 1.3 * mu.level);      // dots and petals walk on with the music
     draw();
