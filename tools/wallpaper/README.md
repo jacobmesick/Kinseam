@@ -38,3 +38,16 @@ Like shape keys in Blender. Brushes aren't rebuilt for the web; what they do is 
 ## Next
 
 An after-show list of the night's marks with *Make wallpapers*, with this built into Kinseam (the packing in Java).
+
+## From Wallpaper Engine's own docs (read 2026-12-31)
+
+Site: https://docs.wallpaperengine.io/en/ (web wallpapers: `/en/web/overview.html`; one-page version: `/web/ai-reference.md`)
+
+- Sound arrives about 30 times a second and has no fixed top, so it needs its own automatic gain. Register the listener
+  while the page loads, only once. It goes quiet when paused or when Audio recording is off.
+- Frame rate is ours to limit. Draw at 30 until the user's setting arrives (the viewer starts at 60: to change).
+- Everything must work offline, from relative paths. Edit `project.json` only while the editor is closed.
+- Test with File > Apply Wallpaper: the editor's preview always gets sound, so it can't show a sound problem.
+- Publish only from the app's Workshop menu; no script may upload. The preview picture must be square.
+- Web wallpapers can't go to the Android app; scene and video ones can.
+- To try: media integration (song title, artist, cover colours) reaches web wallpapers.
