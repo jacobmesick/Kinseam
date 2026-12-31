@@ -505,6 +505,11 @@ final class AlcLivingRun {
             if (kind == 'P') {
                 box.applyStroke(s);
             }
+            for (Object[] q : s.turns) {
+                if ((Integer) q[0] == k) {
+                    box.turned.put((String) q[1], (Float) q[2]);
+                }
+            }
             box.canvas.sandboxPen(s.type[k], s.at(k, 3), s.at(k, 4), s.at(k, 5));
             box.pen(kind == 'P' ? MouseEvent.MOUSE_PRESSED : kind == 'D' ? MouseEvent.MOUSE_DRAGGED : MouseEvent.MOUSE_RELEASED,
                     s.at(k, 0), s.at(k, 1), s.at(k, 2));

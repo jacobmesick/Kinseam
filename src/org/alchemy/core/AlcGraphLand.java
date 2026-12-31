@@ -32,6 +32,11 @@ public final class AlcGraphLand extends AlcGraphLife.Living {
     /** The land that all the Topography strokes of a brush module share */
     public abstract static class Ground {
 
+        /** and the Mycelium nodes on the same canvas, which find each other's threads */
+        final List<WeakReference<AlcGraphThreads>> webs = new ArrayList<WeakReference<AlcGraphThreads>>();
+        /** and the Tiles nodes, which share one grid; how many there have been */
+        final List<WeakReference<AlcGraphTiles>> tilings = new ArrayList<WeakReference<AlcGraphTiles>>();
+        long tiled;
         private final List<Entry> maps = new ArrayList<Entry>();
         private final List<Clock> clocks = new ArrayList<Clock>();
         /** x, y, x, y...: points on what other brushes drew */

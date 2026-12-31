@@ -55,6 +55,8 @@ public class LivingSvgCheck {
         b.recipe = a.recipe;
         b.seed = 7L;
         b.place.translate(12, 0);
+        a.turns.add(new Object[]{1, "p1", 0.25f});
+        a.turns.add(new Object[]{1, "odd = pin", 2f});
         d.items.add(a);
         d.items.add(b);
         String text = d.write();
@@ -67,6 +69,15 @@ public class LivingSvgCheck {
         check(s.get(0).n == 3 && Math.abs(s.get(0).at(0, 0) - 10.5f) < 0.02 && Math.abs(s.get(0).at(1, 2) - 0.75f) < 0.01, "the pen's points and pressure");
         check(Math.abs(s.get(0).at(0, 3) - 0.3f) < 0.02 && Math.abs(s.get(0).at(0, 4) + 0.4f) < 0.02, "and its tilt");
         check(s.get(0).t[1] == 200 && s.get(0).length() == 400 && s.get(1).start - s.get(0).start == 3000, "and all its timing");
+        List<Object[]> turns = s.get(0).turns;
+        check(turns.size() == 2 && turns.get(0)[0].equals(1) && turns.get(0)[1].equals("p1") && turns.get(0)[2].equals(0.25f) && turns.get(1)[1].equals("odd = pin") && s.get(1).turns.isEmpty(),
+                "the sliders turned while it was drawn, each with its pen event");
+        AlcLivingDrawing.Stroke w = stroke("Brush Lab", 0, 400, -1);
+        w.turned("p", 1);
+        w.turned("p", 1);
+        check(w.turns.isEmpty(), "a slider that stands still is not kept: it is in the recipe");
+        w.turned("p", 1.5f);
+        check(w.turns.size() == 1 && w.turns.get(0)[0].equals(2), "one that is turned is");
         check(s.get(0).gone == 4000 && s.get(1).gone == -1, "when the stroke limit took one off");
         check(s.get(1).place.getTranslateX() == 12, "where a moved stroke stands");
         check(r.write().equals(text), "saved again, it is the same");

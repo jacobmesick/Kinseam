@@ -156,6 +156,23 @@ public final class AlcLiving {
         }
     }
 
+    /**
+     * Where a slider stands for the stroke that is being drawn, if it stands at this. A stroke of a living drawing gets
+     * the turns it was drawn with
+     */
+    static float turned(String pin, float now) {
+        AlcPreviewSandbox copy = AlcPreviewSandbox.current;
+        if (copy != null) {
+            Float v = copy.turned.get(pin);
+            return v == null ? now : v;
+        }
+        AlcLivingDrawing.Stroke s = INSTANCE.at;
+        if (s != null) {
+            s.turned(pin, now);
+        }
+        return now;
+    }
+
     /** A stroke of the Brush Lab took this seed */
     static void seeded(long seed) {
         AlcLivingDrawing.Stroke s = INSTANCE.at;
@@ -410,6 +427,7 @@ public final class AlcLiving {
         o.fields.putAll(s.fields);
         o.recipe = s.recipe;
         o.seed = s.seed;
+        o.turns.addAll(s.turns);
         o.color = s.color;
         o.color2 = s.color2;
         o.alpha = s.alpha;

@@ -648,6 +648,9 @@ public class AlcShape implements AlcConstants, Cloneable, Serializable {
     public void setup() {
         // a brush running on a private canvas (live preview, brush pictures) takes that canvas's values
         AlcCanvas c = AlcPreviewSandbox.current != null ? AlcPreviewSandbox.current.canvas : Alchemy.canvas;
+        if (c == null) {
+            return;   // no program round it: a tool that only wants the path
+        }
         this.alpha = c.getAlpha();
         setColor(c.getColor());
         this.style = c.getStyle();

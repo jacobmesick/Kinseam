@@ -145,7 +145,7 @@ public final class NodeGuide {
             String k = s.getKey().substring(s.getKey().indexOf('.') + 1);
             AlcGraph.Node n = g.node(node(s.getKey()));
             AlcNodes.Setting t = n == null || n.unknown ? null : AlcNodes.get(n.type).setting(k);
-            wrong += k.equals("pin") || k.equals("name") ? "" : t == null ? " no setting " + s.getKey() : t.choices != null && AlcRecipe.indexOf(t.choices, s.getValue()) < 0 ? " no choice " + s
+            wrong += k.equals("pin") || k.equals("name") ? "" : t == null ? " no setting " + s.getKey() : t.choices != null && !t.names && AlcRecipe.indexOf(t.choices, s.getValue()) < 0 ? " no choice " + s
                     : t.choices == null && t.colour == null && t.clamp(Float.parseFloat(s.getValue())) != Float.parseFloat(s.getValue()) ? " out of range " + s : "";
         }
         if (!wrong.equals("[] []")) {
@@ -323,7 +323,7 @@ public final class NodeGuide {
             float[] v = new float[k.xs.length];
             java.util.Random r = new java.util.Random(5);
             for (int i = 0; i < v.length; i++) {
-                v[i] = r.nextFloat();
+                v[i] = AlcLab.isHit(s) ? (i + 4 * s.length()) / 22 : r.nextFloat();   // (a hit now and then)
             }
             k.drawn.put(s, v);
         }

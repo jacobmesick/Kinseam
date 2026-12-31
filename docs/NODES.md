@@ -195,11 +195,11 @@ Every node, by what comes out of it and what goes into it.
 
 | | Comes out of | Goes into |
 |---|---|---|
-| **Signal** | every node under Pen, Music, Waves on the tempo, Song sections, and Time and chance, Pressure curve, Press attack, Dwell, Stroke direction, Lean direction, Curve, Math, Number, Fall, Travel, Spectrum along, Pin to properties, Read colour | Curve, Math, Fall, Travel, Pin to properties, Palette, Gradient, Spectrum, the Layer's **Colour**, and **any setting** that takes a wire |
-| **Path** | Pen path, Smooth, Jitter, Wave, Taper, Snap to grid, Scrawl, Scope, Comb, Glitch, Slice, Mirror copies, Rows, Turn, Overshoot, Orbit, Drips, Dance, Field lines, Crawl, Grow | Smooth, Jitter, Wave, Taper, Snap to grid, Scrawl, Scope, Comb, Glitch, Slice, Mirror copies, Rows, Turn, Overshoot, Orbit, Drips, Dance, Field lines, Crawl, Grow, Points along, Spray, Points in an area, Ribbon, Nib, Lines, Rays, Weave, Shape, Fill lines, Cells, Contours, Particles, Vine, Roots, Topography, Harmonic lattice |
-| **Points** | Drips, Grow, Points along, Spray, Points in an area, Scatter, Vine, Roots, Harmonic lattice | Scatter, Dots, Stamps, My SVG |
-| **Marks** | Grow, Ribbon, Nib, Lines, Rays, Weave, Dots, Stamps, My SVG, Shape, Fill lines, Cells, Contours, Particles, Vine, Roots, Topography, Harmonic lattice, Repeat marks, Feedback | Repeat marks, Feedback, Layer |
-| **Colour** | Pin a colour, Colour, My colour, Palette, Alternate, Gradient, Ramp, Spectrum, Mix colours, Adjust colour | Pin a colour, Adjust colour, Read colour, Layer, and **any swatch** |
+| **Signal** | every node under Pen, Music, Waves on the tempo, Song sections, and Time and chance, Pressure curve, Press attack, Dwell, Stroke direction, Lean direction, Strokes back, Curve, Math, Number, Fall, Travel, Spectrum along, Pin to properties, Read colour | Curve, Math, Fall, Travel, Pin to properties, Palette, Gradient, Spectrum, the Layer's **Colour**, and **any setting** that takes a wire |
+| **Path** | Pen path, Smooth, Jitter, Wave, Speed stretch, Taper, Snap to grid, Straight runs, Scrawl, Scope, Comb, Glitch, Slice, Mirror copies, Rows, Turn, Overshoot, Orbit, Drips, Turntable, Dance, Field lines, Crawl, Grow, Rolling copies, Sound wave, Circuit | Smooth, Jitter, Wave, Speed stretch, Taper, Snap to grid, Straight runs, Scrawl, Scope, Comb, Glitch, Slice, Mirror copies, Rows, Turn, Overshoot, Orbit, Drips, Turntable, Dance, Field lines, Crawl, Grow, Points along, Marching points, Drum hits, Spray, Points in an area, Line or shape, Ribbon, Glow, Rolling copies, Nib, Calligraphy, Lines, Glitter, Music stipple, Smoke puffs, Smoke wisps, Wash, Spectrum teeth, Sound wave, Rays, Weave, Shape, Fill lines, Cells, Shards, Living cells, Contours, Particles, Vine, Roots, Mycelium, Crack, Lightning, Silk strands, Storm cloud, Circuit, Fairy lights, Tiles, Moire, Frost, Topography, Harmonic lattice |
+| **Points** | Drips, Grow, Points along, Marching points, Drum hits, Spray, Points in an area, Scatter, Burst apart, Living cells, Vine, Roots, Mycelium, Circuit, Tiles, Harmonic lattice | Scatter, Burst apart, Dots, Small shapes, Flowers, Stamps, Shapes from a file, My SVG |
+| **Marks** | Grow, Line or shape, Ribbon, Glow, Rolling copies, Nib, Calligraphy, Lines, Glitter, Music stipple, Smoke puffs, Smoke wisps, Wash, Spectrum teeth, Sound wave, Rays, Weave, Dots, Small shapes, Flowers, Stamps, Shapes from a file, My SVG, Shape, Fill lines, Cells, Shards, Living cells, Contours, Particles, Vine, Roots, Mycelium, Crack, Lightning, Silk strands, Storm cloud, Circuit, Fairy lights, Tiles, Moire, Frost, Topography, Harmonic lattice, Cutter, Repeat marks, Feedback | Cutter, Repeat marks, Feedback, Layer |
+| **Colour** | Pin a colour, Colour, My colour, Palette, Alternate, Gradient, Ramp, Spectrum, Two textures, Mix colours, Adjust colour | Pin a colour, Adjust colour, Read colour, Layer, and **any swatch** |
 | **Layer** | Layer | Brush, and nothing else |
 
 ## Signals
@@ -388,6 +388,26 @@ These have no inputs. **Value** comes out, from 0 to 1. **When** is *live* (it g
 
 *Wiring:* Pen path → Points along → Dots → Layer → Brush; Random → Dots (Size)
 
+#### Strokes back
+
+How many strokes ago this one was drawn, so a colour or a size can run through your strokes from the newest to the oldest.
+
+![Strokes back at work](manual/nodes/strokesback.png)
+
+- **Goes in:** nothing, but its settings take wires
+- **Comes out:** **Value** (a signal)
+- **In the picture:** Pen path → Lines → Layer → Brush; Strokes back → Layer (Colour); Strokes back → Lines (Gap)
+- **Try:** Plug it into **Colour** and your strokes run from the first swatch to the second as you go on drawing. Plugged into **Opacity**, **What is left** lets the oldest fade away.
+
+| Setting | From, to | Starts at | Wire | What it does |
+|---|---|---|---|---|
+| Gives | how far back, what is left | how far back | by hand | How far back: 0 for the newest stroke, 1 for the last of the trail. What is left: 1, falling to 0 over the last strokes of the trail |
+| Trail | 3 to 60 | 25 | one value | How many strokes the trail is long |
+| Fade | 0 to 30 | 5 | one value | For what is left: how many of the oldest strokes fade out |
+| Steps a minute | 0 to 300 | 0 | one value | They also grow older by themselves, so many strokes a minute. 0: only as you draw |
+| ***With the music*** | | | | *What the beat, the bass and the hi-hats do to it* |
+| On each beat | 0 to 4 | 0 | all along | They also grow older with the music: so many strokes on each beat |
+
 ### Signals: Change a signal
 
 #### Curve
@@ -486,7 +506,7 @@ Puts a slider in Properties. The signal goes straight through at 100%, and the s
 | Setting | From, to | Starts at | Wire | What it does |
 |---|---|---|---|---|
 | Slider | 0 to 2 | 1 | all along | 1 lets the signal straight through |
-| Affects | all, new | all | all along | All strokes: moving it changes the strokes on the canvas too. New strokes: only the ones you draw next |
+| Affects | all, new, drawn | all | all along | All strokes: moving it changes the strokes on the canvas too. New strokes: only the ones you draw next. As drawn: turn it while you draw, and the line changes from there on |
 
 #### Pin a colour
 
@@ -558,6 +578,8 @@ Shakes the path so it looks hand drawn.
 | Setting | From, to | Starts at | Wire | What it does |
 |---|---|---|---|---|
 | Jitter | 0 to 40 | 8 | all along | Shakes the path off its line, in pixels |
+| Bumps apart | 4 to 100 | 24 | all along | How far apart the shakes are, in pixels: near each other it trembles, far apart it wanders |
+| Loops | 0 to 100 | 0 | all along | Shakes it back and forth along the path too, so it loops over itself like a scribble |
 
 #### Wave
 
@@ -574,6 +596,21 @@ Swings the path from side to side.
 |---|---|---|---|---|
 | Wave | 0 to 60 | 16 | all along | A wave along the stroke: how far it swings, in pixels |
 | Wave length | 10 to 400 | 80 | one value | How long one wave is, in pixels |
+
+#### Speed stretch
+
+Fast moves throw the line ahead of the pen, so it swings wide and loops.
+
+![Speed stretch at work](manual/nodes/stretch.png)
+
+- **Goes in:** **Path**
+- **Comes out:** **Path**
+- **In the picture:** Pen path → Speed stretch → Line or shape → Layer → Brush
+- **Try:** Put it straight after the **Pen path**: it goes by how fast the pen itself moved.
+
+| Setting | From, to | Starts at | Wire | What it does |
+|---|---|---|---|---|
+| Amount | 0 to 35 | 15 | all along | How far fast moves throw it. Plug a signal in and the music throws it |
 
 #### Taper
 
@@ -605,6 +642,22 @@ Pulls the path onto a grid, and can run it in straight steps.
 |---|---|---|---|---|
 | Grid | 0 to 100 | 40 | one value | Snaps the path's points to a grid this many pixels (0: off) |
 | Runs | free, 45, 90 | free | all along | Free: as drawn. 45 or 90: straight runs that turn by that many degrees |
+
+#### Straight runs
+
+Turns the line into straight runs along, across and slantwise, with sharp corners, like a circuit or a letter.
+
+![Straight runs at work](manual/nodes/runs.png)
+
+- **Goes in:** **Path**
+- **Comes out:** **Path**
+- **In the picture:** Pen path → Straight runs → Line or shape → Layer → Brush
+- **Try:** A low **Corner** keeps small letters readable; a high one makes long, clean lines. Give it to **Line or shape** with **Corners** on straight.
+
+| Setting | From, to | Starts at | Wire | What it does |
+|---|---|---|---|---|
+| Amount | 0 to 100 | 100 | one value | 0: your line as drawn. 100: all straight. In between: a blend |
+| Corner | 6 to 100 | 24 | one value | How far your hand strays before a run turns. Low: many short runs. High: long clean ones |
 
 #### Scrawl
 
@@ -685,6 +738,28 @@ A point on a gear that rides along the path: loops, petals and lace. Plug Wave 1
 | Second arm | 0 to 100 | 50 | all along | A small arm at the end of the first, turning the other way, in percent of Radius. 0: plain loops |
 | Gear | 1 to 9 | 3 | one value | How many times the second arm turns while the first goes round once: more makes more petals |
 | Start | 0 to 360 | 0 | one value | Where on the gear the point starts, in degrees. With a signal it rolls |
+
+#### Turntable
+
+The path turns about the middle of the canvas, or about its own, each stroke at a speed of its own. It waits for the pen to lift.
+
+![Turntable at work](manual/nodes/turntable.png)
+
+- **Goes in:** **Path**
+- **Comes out:** **Path**
+- **In the picture:** Pen path → Turntable → Line or shape → Layer → Brush
+- **Try:** Set **Slowest** and **Fastest** the same and all your strokes turn together, like one drawing on a record player.
+
+| Setting | From, to | Starts at | Wire | What it does |
+|---|---|---|---|---|
+| About | a point of the canvas, its own middle | a point of the canvas | by hand | What it turns about. A point of the canvas: where Across and Down put it |
+| Slowest | 0 to 720 | 0 | one value | The slowest a stroke turns, in degrees a second |
+| Fastest | 0 to 720 | 120 | one value | The fastest a stroke turns, in degrees a second |
+| Ways | both ways, clockwise | both ways | by hand | Both: each stroke goes one way or the other, by chance |
+| Across | -50 to 150 | 50 | all along | The point it turns about, in percent of the canvas's width. 50: the middle |
+| Down | -50 to 150 | 50 | all along | The point it turns about, in percent of the canvas's height. 50: the middle |
+| ***With the music*** | | | | *What the beat, the bass and the hi-hats do to it* |
+| React | 0 to 100 | 50 | one value | 0: it turns steadily. 100: only the music turns it, in bursts, and it stops when it is quiet |
 
 #### Dance
 
@@ -848,6 +923,10 @@ Many lines that start round the path and wander side by side through an unseen f
 | ***With the music*** | | | | *What the beat, the bass and the hi-hats do to it* |
 | Longer on the beat | 0 to 200 | 50 | one value | Lines you draw on a beat come out longer, in percent |
 | Stir | 0 to 100 | 0 | one value | The music stirs the field, and the lines sway like grass in the wind. It costs more: every line is worked out again |
+| The field is | rough, smooth | rough | by hand | Rough: lines like hair. Smooth: long clean currents, as of water |
+| Lines in all | 0 to 400 | 0 | one value | So many lines, however long the path is. 0: Density and Spacing say how many |
+| Swing on the kick | 0 to 100 | 0 | one value | Each kick swings the whole field round, and it swings back |
+| Length with the bass | 0 to 100 | 0 | one value | The lines reach further as the bass gets louder. At 50: from about half as long to nearly half as long again |
 
 #### Grow
 
@@ -899,6 +978,51 @@ Places points along a path.
 | Setting | From, to | Starts at | Wire | What it does |
 |---|---|---|---|---|
 | Spacing | 2 to 200 | 14 | all along | Space between marks along the stroke, in pixels |
+| Follow ° | 0 to 100 | 100 | one value | How much this layer flows with the stroke's Flow, in percent: 0 stays where you drew it, 100 flows fully. A ribbon that stays while its dots drift, or the other way round |
+
+#### Marching points
+
+Points spread along a path that march on with the music: gliding when it is loud, jumping on every beat. What runs off the end comes in at the start.
+
+![Marching points at work](manual/nodes/march.png)
+
+- **Goes in:** **Path**
+- **Comes out:** **Points**
+- **In the picture:** Pen path → Marching points → Small shapes → Layer → Brush; Random → Layer (Colour)
+- **Try:** For anything that should run along a stroke: put **Small shapes**, **Dots**, **Stamps** or your own SVG on the points. The points keep their colour and shape as they go.
+
+| Setting | From, to | Starts at | Wire | What it does |
+|---|---|---|---|---|
+| Spacing | 4 to 80 | 18 | one value | How far apart they are, in pixels |
+| ***With the music*** | | | | *What the beat, the bass and the hi-hats do to it* |
+| Speed | 0 to 100 | 40 | one value | How fast they glide, and how far they jump |
+| Glide | 0 to 100 | 100 | one value | They glide faster the louder it is. 0: not at all |
+| Jump | 0 to 100 | 100 | one value | They jump on every beat. 0: not at all |
+| Follow ° | 0 to 100 | 100 | one value | How much this layer flows with the stroke's Flow, in percent: 0 stays where you drew it, 100 flows fully. A ribbon that stays while its dots drift, or the other way round |
+
+#### Drum hits
+
+Points that the drums throw down: at the pen while you draw, and stepping along the stroke once you let go. Harder hits make bigger marks.
+
+![Drum hits at work](manual/nodes/drumhits.png)
+
+- **Goes in:** **Path**
+- **Comes out:** **All of them** (points), **Kicks and pen** (points), **Snares** (points), **Hats** (points)
+- **In the picture:** Pen path → Drum hits → Stamps → Layer → Brush
+- **Try:** Put **Stamps**, **My SVG** or **Shapes from a file** on the points. To colour the drums apart, give **Kicks**, **Snares** and **Hats** a layer each.
+
+| Setting | From, to | Starts at | Wire | What it does |
+|---|---|---|---|---|
+| Spacing | 0 to 300 | 50 | one value | Points along the pen as well, so far apart. 0: only where you touch down, and the hits |
+| Step | 8 to 200 | 36 | one value | How far along the stroke the next hit lands, after you let go |
+| Goes on | the newest stroke, every stroke, not at all | the newest stroke | by hand | After you let go, the hits go on along: the newest stroke, every stroke, or none |
+| Keeps | 1 to 300 | 60 | one value | How many hits after you let go stay. A new one then takes the oldest one's place |
+| Fade | 0 to 10 | 0 | all along | Seconds until a point has faded away. 0: they stay |
+| ***With the music*** | | | | *What the beat, the bass and the hi-hats do to it* |
+| Kick | 0 to 200 | 100 | one value | How big a kick's mark is, in percent. 0: none |
+| Snare | 0 to 200 | 100 | one value | How big a snare's mark is, in percent. 0: none |
+| Hat | 0 to 200 | 0 | one value | How big a hi-hat's mark is, in percent. 0: none |
+| Punch | 0 to 100 | 60 | one value | How much bigger a hard hit's mark is than a soft one's |
 | Follow ° | 0 to 100 | 100 | one value | How much this layer flows with the stroke's Flow, in percent: 0 stays where you drew it, 100 flows fully. A ribbon that stays while its dots drift, or the other way round |
 
 #### Spray
@@ -960,11 +1084,48 @@ Throws points off their places.
 | Scatter | 0 to 300 | 24 | all along | Throws marks off the line, in pixels |
 | Throw | any way, along, across | any way | by hand | Any way: all round. Along: forwards, the way you draw, like flicked paint. Across: off to both sides |
 
+#### Burst apart
+
+A kick throws the points off in all directions, and springs pull them back to their places. Or they burst once, as the pen lifts, and fade away.
+
+![Burst apart at work](manual/nodes/burstapart.png)
+
+- **Goes in:** **Points**
+- **Comes out:** **Points**
+- **In the picture:** Pen path → Points along → Burst apart → Dots → Layer → Brush
+- **Try:** Put it between any points and what is drawn on them: **Points along**, then this, then **Small shapes** or **Flowers**. Set **Bursts** to once for fireworks.
+
+| Setting | From, to | Starts at | Wire | What it does |
+|---|---|---|---|---|
+| Bursts | once, each kick | each kick | all along | Once: as the pen lifts; then the stroke fades and leaves the canvas. Each kick: it stays, and bursts again and again |
+| ***With the music*** | | | | *What the beat, the bass and the hi-hats do to it* |
+| Force | 0 to 100 | 50 | all along | How hard they are thrown |
+| Return | 1 to 100 | 30 | all along | Each kick: how fast they spring back |
+| Life | 0.5 to 10 | 3 | all along | Once: seconds until they have faded away |
+
 ## Marks
 
 What is really drawn: bands, lines, dots, stamps and fills.
 
 ### Marks: Along a path
+
+#### Line or shape
+
+The path as Kinseam's toolbar draws a stroke: a line of its weight, or a filled shape.
+
+![Line or shape at work](manual/nodes/drawnline.png)
+
+- **Goes in:** **Path**
+- **Comes out:** **Marks**
+- **In the picture:** Pen path → Line or shape → Layer → Brush; Along → Layer (Colour)
+- **Try:** For a plain line that follows the toolbar. Use **Ribbon** when the pressure should shape it.
+
+| Setting | From, to | Starts at | Wire | What it does |
+|---|---|---|---|---|
+| Draw | as the toolbar says, a line, filled, by its shape | as the toolbar says | by hand | Toolbar: Line or Fill, as it was set when you drew the stroke. Or always the one. By its shape: filled if it goes round something, else a line |
+| Weight | 10 to 500 | 100 | one value | In percent of the toolbar's line weight |
+| Size | 0 to 80 | 0 | all along | How thick the line is in pixels, whatever the toolbar says. A signal can make it swell and thin along the way. 0: the toolbar's weight |
+| Corners | smooth, straight | smooth | by hand | Smooth: curves through the pen's points. Straight: from point to point |
 
 #### Ribbon
 
@@ -981,6 +1142,57 @@ A filled band along a path.
 |---|---|---|---|---|
 | Width | 0.5 to 80 | 10 | all along | How wide the ribbon is, in pixels |
 | Follow ° | 0 to 100 | 100 | one value | How much this layer flows with the stroke's Flow, in percent: 0 stays where you drew it, 100 flows fully. A ribbon that stays while its dots drift, or the other way round |
+
+#### Glow
+
+A line of light, as a lamp leaves it on a long exposure: a thin white-hot core in halos that get wider and fainter. Give it a Ramp whose colours slide.
+
+![Glow at work](manual/nodes/glow.png)
+
+- **Goes in:** **Path**
+- **Comes out:** **Marks**
+- **In the picture:** Pen path → Glow → Layer → Brush; Ramp → Layer (Colour)
+- **Try:** Give its layer a **Ramp** with **Ping pong** once and **Slide** on time, and the colours run along the light. A second layer of **Particles** thrown on hats makes sparks.
+
+| Setting | From, to | Starts at | Wire | What it does |
+|---|---|---|---|---|
+| Width | 0 to 160 | 40 | all along | How wide the whole glow is, core and halos together, in pixels |
+| Glow | 0 to 100 | 60 | all along | How strong the halos are, in percent |
+| White core | 0 to 100 | 80 | all along | How white-hot the core is, in percent. 0: it has the layer's colour |
+| Breathe | 0 to 50 | 15 | all along | How much the halos come and go by themselves, slowly, in percent. In silence they nearly hold still |
+| ***With the music*** | | | | *What the beat, the bass and the hi-hats do to it* |
+| Bloom | 0 to 100 | 0 | all along | The bass makes the halos wider and stronger, in percent |
+| Strobe | 0 to 100 | 0 | all along | A kick breaks the line into dashes for a moment, in percent. 100: every other piece goes dark |
+| Flicker | 0 to 100 | 0 | all along | Busy music makes the halos flicker, in percent |
+
+#### Rolling copies
+
+Copies of the line beside it, or of a closed shape around it or inside it. Each beat rolls them out from the stroke and lets them back in. The copies outside go behind the stroke, those inside in front of it.
+
+![Rolling copies at work](manual/nodes/rolling.png)
+
+- **Goes in:** **Path**
+- **Comes out:** **Copies outside** (marks), **The stroke** (marks), **Copies inside** (marks), **The copies, as paths** (a path)
+- **In the picture:** Pen path → Rolling copies → Layer → Brush; Rolling copies (The stroke) → Layer (Marks); Layer → Brush; Ramp → Layer (Colour); Ramp → Layer (Colour)
+- **Try:** Give all three outputs a layer of their own and the same **Ramp**. **The copies, as paths** lets you put anything on the copies: stamps, dashes, a glow.
+
+| Setting | From, to | Starts at | Wire | What it does |
+|---|---|---|---|---|
+| Copies | 1 to 24 | 3 | one value | How many on a side |
+| Gap | 3 to 80 | 16 | all along | Space between them, in pixels |
+| Side | outside, inside, both | outside | by hand | Outside: around a shape, on the left of a line. Inside: into a shape, on the right of a line |
+| Draw | as the toolbar says, a line, filled | as the toolbar says | by hand | Toolbar: Line or Fill, as it was set when you drew the stroke. Or always the one |
+| Thin | 10 to 100 | 50 | all along | Copies drawn as lines: how thick, in percent of the stroke's line |
+| Rest | 0 to 100 | 100 | all along | Copies drawn as lines: how far apart they sit between beats, in percent of the Gap. 0: tucked into the stroke. Filled ones always go back in |
+| Fade | 0 to 100 | 40 | all along | How much fainter the furthest copies are, in percent |
+| Colours run | copy by copy, along each, both | copy by copy | by hand | Copy by copy: the stroke has the first colour, the last copy the last. Along each: every line and shape blends from the first into the last. Both: along each, a step further on every copy. Give the layers a Ramp |
+| Colour angle ° | 0 to 360 | 90 | all along | Along each: which way the colours cross a closed shape, in degrees. 90: from top to bottom |
+| ***With the music*** | | | | *What the beat, the bass and the hi-hats do to it* |
+| Reach | 0 to 100 | 60 | all along | How far a beat pushes them out |
+| Rolls on | kick, snare, beat, bar | kick | by hand | What sends a wave through them |
+| Motion | roll, inchworm, breathe | roll | by hand | Roll: a wave rolls out from the stroke. Inchworm: the far copy reaches out first and the rest catch up. Breathe: all at once |
+| Stagger | 0 to 100 | 50 | all along | How far behind each other they move. 0: all at once |
+| Swell | 0 to 100 | 20 | all along | How far apart loud music pushes them |
 
 #### Nib
 
@@ -1002,6 +1214,31 @@ A flat pen tip, as in calligraphy: thick one way, thin the other. Where the line
 | Sides | two, one | two | by hand | Two: front and back can have different colours, with Alternate. One: the same all over |
 | Follow ° | 0 to 100 | 100 | one value | How much this layer flows with the stroke's Flow, in percent: 0 stays where you drew it, 100 flows fully. A ribbon that stays while its dots drift, or the other way round |
 
+#### Calligraphy
+
+A broad nib and wet ink. What you hear while you write goes into the ink's edges for good; the ink stays wet and the music goes on moving it. Droplets are flicked off it on the hats.
+
+![Calligraphy at work](manual/nodes/calligraphy.png)
+
+- **Goes in:** **Path**
+- **Comes out:** **Ink** (marks), **Droplets** (marks)
+- **In the picture:** Pen path → Calligraphy → Layer → Brush; Calligraphy (Droplets) → Layer (Marks); Layer → Brush; Colour → Layer (Colour)
+- **Try:** Write with the music on: the sound goes into the edges as you go. A **Ramp** in the layer's Colour runs along the ink. Give **Droplets** a layer and a colour of their own, or leave them out.
+
+| Setting | From, to | Starts at | Wire | What it does |
+|---|---|---|---|---|
+| Width | 0.5 to 80 | 18 | all along | How wide the ribbon or each line is, in pixels |
+| Hairline | 2 to 100 | 12 | all along | How thin the thinnest part is, in percent of the width. 100: an even line |
+| Angle | 0 to 180 | 35 | all along | How the nib is held, in degrees: strokes across it are thick, along it thin |
+| Ink | 0 to 100 | 50 | all along | How much the sound playing while you write roughens the ink's edges |
+| ***With the music*** | | | | *What the beat, the bass and the hi-hats do to it* |
+| Wave | 0 to 100 | 40 | all along | How much the sound pulses along the wet ink |
+| Swell | 0 to 100 | 50 | all along | How much kicks and the bass swell the wet ink |
+| Tilt | 0 to 100 | 40 | all along | How far the note turns the nib, which moves the thick and the thin parts |
+| Sway | 0 to 100 | 40 | all along | How far the nib sways by itself, so that the ink breathes in silence too |
+| Splash | 0 to 100 | 40 | all along | Hats flick droplets off the wet ink |
+| Dry | 0 to 60 | 0 | all along | Seconds from pen down until the ink dries and holds still. 0: it stays wet |
+
 #### Lines
 
 Several thin lines running side by side along a path.
@@ -1020,6 +1257,152 @@ Several thin lines running side by side along a path.
 | Width | 0.5 to 80 | 2 | all along | How wide each line is, in pixels |
 | Fray | 0 to 100 | 0 | one value | The strands drift apart and sway with the music like silk, up to this many pixels at the outside |
 | Follow ° | 0 to 100 | 100 | one value | How much this layer flows with the stroke's Flow, in percent: 0 stays where you drew it, 100 flows fully. A ribbon that stays while its dots drift, or the other way round |
+
+#### Glitter
+
+Sparkles strewn along a path: four-point stars and specks that twinkle, each at its own pace, and flash with the hi-hats.
+
+![Glitter at work](manual/nodes/glitter.png)
+
+- **Goes in:** **Path**
+- **Comes out:** **Marks**
+- **In the picture:** Pen path → Glitter → Layer → Brush; Colour → Layer (Colour)
+- **Try:** Raise **Pale** for frost, or bring it to 0 so that every sparkle has your colour. A **Ramp** in the layer's Colour runs along the trail.
+
+| Setting | From, to | Starts at | Wire | What it does |
+|---|---|---|---|---|
+| Density | 1 to 40 | 10 | one value | Sparkles for every 20 pixels of path |
+| Size | 2 to 40 | 10 | all along | The biggest sparkle, in pixels |
+| Width | 0 to 100 | 14 | all along | How far they scatter round the path, in pixels |
+| Stars | 0 to 100 | 55 | all along | How many are four-point stars, in percent. The rest are specks |
+| Pale | 0 to 100 | 55 | all along | How many are white or a pale tint of the colour, in percent |
+| ***With the music*** | | | | *What the beat, the bass and the hi-hats do to it* |
+| Twinkle | 0 to 100 | 50 | all along | How fast they twinkle. 0: still |
+| Flash | 0 to 100 | 50 | all along | How hard the hi-hats and the high notes make them flash |
+
+#### Music stipple
+
+Shading in dots that the music puts down one by one: bass brings big dots, high notes fine grain. Some of the grain goes on twinkling with the hi-hats; give it the same Colour or its own.
+
+![Music stipple at work](manual/nodes/stipple.png)
+
+- **Goes in:** **Path**
+- **Comes out:** **Dots** (marks), **Grain** (marks)
+- **In the picture:** Pen path → Music stipple → Layer → Brush; Music stipple (Grain) → Layer (Marks); Layer → Brush; Colour → Layer (Colour)
+- **Try:** Give **Grain** a layer and a colour of its own and it glints like mica. A **Shape** under it at low Opacity makes the shading denser.
+
+| Setting | From, to | Starts at | Wire | What it does |
+|---|---|---|---|---|
+| Width | 4 to 400 | 80 | all along | How wide the shading is, in pixels |
+| Density | 1 to 100 | 50 | all along | How dark it gets |
+| Dot | 1 to 100 | 30 | all along | How big the dots are |
+| Grain | 0 to 100 | 30 | all along | How much of the fine grain twinkles, in percent |
+| Fills | with the music, at once | with the music | all along | With the music: it builds up, in about eight seconds when it is loud. At once: it is all there as you draw |
+
+#### Smoke puffs
+
+Smoke that pours off a path with the music, curls and thins out. Its colours follow the notes.
+
+![Smoke puffs at work](manual/nodes/puffs.png)
+
+- **Goes in:** **Path**
+- **Comes out:** **Marks**
+- **In the picture:** Pen path → Smoke puffs → Layer → Brush
+- **Try:** Keep the layer's Opacity low, about 60, so the puffs build up where they overlap. Turn **Colour by note** down to 0 for plain smoke, and give the layer a **Ramp** to choose each note's colour yourself.
+
+| Setting | From, to | Starts at | Wire | What it does |
+|---|---|---|---|---|
+| ***With the music*** | | | | *What the beat, the bass and the hi-hats do to it* |
+| Amount | 0 to 100 | 50 | all along | How much smoke pours out |
+| Puff size | 2 to 80 | 14 | all along | How big a puff starts, in pixels. It grows to about five times that |
+| Life | 0.5 to 15 | 4 | all along | How long a puff lasts, in seconds |
+| Rise | -100 to 100 | 40 | all along | How fast it drifts up. Below 0: it sinks |
+| Swirl | 0 to 100 | 50 | all along | How much it curls |
+| Colour by note | 0 to 100 | 100 | all along | How far low and high notes move the colour to either side, in percent. 0: one colour. A Ramp gives each note its own |
+| Bursts | 0 to 100 | 50 | all along | How much smoke each kick throws out |
+
+#### Smoke wisps
+
+A bundle of fine smoky lines that curls apart, rises and fades away. A stroke that has faded leaves the canvas; with Life at 0 it never does.
+
+![Smoke wisps at work](manual/nodes/wisps.png)
+
+- **Goes in:** **Path**
+- **Comes out:** **Marks**
+- **In the picture:** Pen path → Smoke wisps → Layer → Brush
+- **Try:** With **Life** at 0 the smoke hangs in the air and goes on curling for good. Put **Mirror copies** before it and every copy turns to smoke.
+
+| Setting | From, to | Starts at | Wire | What it does |
+|---|---|---|---|---|
+| Width | 2 to 120 | 18 | all along | How wide the bundle is, in pixels |
+| Wisps | 1 to 40 | 14 | one value | Fine lines in a stroke |
+| Drift | 0 to 100 | 30 | all along | How fast the smoke curls apart |
+| Rise | -100 to 100 | 35 | all along | How fast it rises. Below 0: it sinks |
+| Life | 0 to 30 | 8 | all along | Seconds until a stroke has faded away. 0: it hangs in the air for good |
+| ***With the music*** | | | | *What the beat, the bass and the hi-hats do to it* |
+| Gust | 0 to 100 | 50 | all along | How hard the kicks and the bass push it |
+
+#### Wash
+
+Watercolour or ink on wet paper: many see-through glazes with ragged edges that creep outwards with the bass until they dry. Give its layer a low Opacity, about 8.
+
+![Wash at work](manual/nodes/wash.png)
+
+- **Goes in:** **Path**
+- **Comes out:** **Glazes** (marks), **Edge** (marks)
+- **In the picture:** Pen path → Wash → Layer → Brush; Wash (Edge) → Layer (Marks); Layer → Brush; Colour → Layer (Colour)
+- **Try:** Give **Edge** a layer of its own under the glazes, in a darker colour, for the rim that watercolour leaves. Several strokes in different colours mix where they overlap.
+
+| Setting | From, to | Starts at | Wire | What it does |
+|---|---|---|---|---|
+| Width | 4 to 300 | 40 | all along | How wide the brush is, in pixels |
+| Wetness | 0 to 200 | 40 | all along | How far the paint bleeds, in pixels |
+| Dry | 1 to 100 | 40 | all along | How quickly it dries. A dry stroke is still |
+| Glazes | 1 to 60 | 24 | one value | Layers of paint on top of each other |
+| Paint | watercolour, ink | watercolour | all along | Watercolour bleeds evenly. Ink shoots out in fine spikes |
+
+#### Spectrum teeth
+
+The whole sound laid out along the path, low notes at its start and high ones at its end. Each place stands up as loud as its tone is.
+
+![Spectrum teeth at work](manual/nodes/teeth.png)
+
+- **Goes in:** **Path**
+- **Comes out:** **Marks**
+- **In the picture:** Pen path → Spectrum teeth → Layer → Brush; Along → Layer (Colour)
+- **Try:** A **Ramp** in the layer's Colour gives bass one colour and hats another. Two layers with the same teeth, one a **Skyline** at low Opacity, make a glow behind the comb.
+
+| Setting | From, to | Starts at | Wire | What it does |
+|---|---|---|---|---|
+| Height | 10 to 500 | 120 | all along | How tall the tallest gets, in pixels |
+| Spacing | 3 to 60 | 8 | all along | Space between teeth, in pixels |
+| Draw | teeth, skyline | teeth | all along | Teeth: a line for each tone. Skyline: one filled shape |
+| Side | one side, the other, both | one side | all along | Which side of the path they stand on |
+| Low | 20 to 1000 | 30 | one value | The tone at the start of the path, in hertz |
+| High | 1000 to 20000 | 16000 | one value | The tone at its end, in hertz |
+| Tilt | 0 to 100 | 40 | all along | Lifts the high notes, which are quieter by nature |
+| Release | 0 to 100 | 50 | all along | How slowly they fall back |
+| Width | 0 to 20 | 0 | all along | How thick the teeth are, in pixels. 0: the toolbar's line weight |
+
+#### Sound wave
+
+The sound itself along the path, as an oscilloscope shows it: a line, or a filled band.
+
+![Sound wave at work](manual/nodes/soundwave.png)
+
+- **Goes in:** **Path**
+- **Comes out:** **Marks**, **The wave, as a path** (a path)
+- **In the picture:** Pen path → Sound wave → Layer → Brush
+- **Try:** Send **The wave, as a path** into a **Glow** for a lamp on a scope, or into **Mirror copies**. **Feedback** after it leaves waves that drift off.
+
+| Setting | From, to | Starts at | Wire | What it does |
+|---|---|---|---|---|
+| Height | 5 to 400 | 80 | all along | How far a full wave swings, in pixels |
+| Window | 64 to 1024 | 512 | one value | How much sound fits along the path. Little: a smooth wave. Much: a busy one |
+| Smooth | 0 to 95 | 20 | all along | Calms the wave from one moment to the next |
+| Draw | a line, a band | a line | all along | A line, or a band as wide as the wave is high |
+| Hold still | on, off | on | by hand | On: each picture starts where the wave rises, so that it stands. Off: it runs |
+| Width | 0 to 20 | 0 | all along | How thick the line is, in pixels. 0: the toolbar's line weight |
 
 #### Rays
 
@@ -1147,6 +1530,194 @@ Roots that start along the path, wander off and branch. Bass makes them grow in 
 | Sap | 0 to 100 | 60 | one value | Kicks send glowing sap along them. In silence it beats slowly. 0: none |
 | Follow ° | 0 to 100 | 100 | one value | How much this layer flows with the stroke's Flow, in percent: 0 stays where you drew it, 100 flows fully. A ribbon that stays while its dots drift, or the other way round |
 
+#### Mycelium
+
+Fine threads that grow off the line once you let go, fork, and turn towards your other strokes near them. The bass drives them on, hats loosen spores and a kick sends a pulse out along them.
+
+![Mycelium at work](manual/nodes/mycelium.png)
+
+- **Goes in:** **Path**
+- **Comes out:** **Threads** (marks), **Pulse** (marks), **Spores and knots** (points)
+- **In the picture:** Pen path → Mycelium → Layer → Brush; Mycelium (Spores and knots) → Dots (Points); Dots → Layer → Brush; Colour → Layer (Colour)
+- **Try:** Draw several strokes near each other and they join up. Give **Spores and knots** to **Dots** or **Flowers**, and **Pulse** a layer in a brighter colour.
+
+| Setting | From, to | Starts at | Wire | What it does |
+|---|---|---|---|---|
+| ***With the music*** | | | | *What the beat, the bass and the hi-hats do to it* |
+| Growth | 0 to 100 | 50 | one value | How fast they grow |
+| Branching | 0 to 100 | 40 | one value | How often a thread forks. Busy music forks more |
+| Seek | 0 to 300 | 120 | one value | How far a tip can sense another stroke and turn towards it, in pixels. Where it gets there it ties a knot |
+| Spread | 1 to 100 | 40 | one value | How much one stroke can grow before it rests |
+| Width | 0.5 to 12 | 1 | all along | How thick the threads are |
+| Spores | 0 to 100 | 40 | one value | Specks that hats loosen from the newest growth. 0: none |
+| Pulse | 0 to 100 | 60 | one value | A kick sends a pulse out along the threads: how fast and how long it is. 0: none |
+
+#### Crack
+
+A jagged crack with side cracks, filled as a kintsugi bowl is with gold. It spreads once you let go, and light runs over it. Shadow is a wider copy, a little lower, to go underneath.
+
+![Crack at work](manual/nodes/crack.png)
+
+- **Goes in:** **Path**
+- **Comes out:** **Seams** (marks), **Shadow** (marks)
+- **In the picture:** Pen path → Crack → Layer; Crack (Shadow) → Layer (Marks); Layer → Brush; Layer → Brush; Colour → Layer (Colour); Colour → Layer (Colour)
+- **Try:** Give **Shadow** a dark layer underneath. A **Palette** in gold colours makes each seam its own gold; any other colour works too.
+
+| Setting | From, to | Starts at | Wire | What it does |
+|---|---|---|---|---|
+| Width | 1 to 60 | 6 | all along | The widest part of the seam, in pixels |
+| Jagged | 0 to 100 | 14 | all along | How sharply it zigzags, in pixels |
+| Side cracks | 0 to 100 | 50 | one value | How many smaller cracks split off |
+| Appears | bit by bit, at once | bit by bit | by hand | Bit by bit: it spreads out from where you began. At once: it is there when you let go |
+| ***With the music*** | | | | *What the beat, the bass and the hi-hats do to it* |
+| Speed | 0 to 100 | 30 | one value | Bit by bit: how fast it spreads |
+| Jumps | 0 to 100 | 100 | one value | Bit by bit: how far it leaps on every kick and snare |
+| Shine | 0 to 100 | 50 | one value | Light running over the seams; high notes brighten them all. 0: none |
+
+#### Lightning
+
+A bolt of lightning along the path: a new one strikes on every hit, flickers and fades. Tap to have it strike there from above.
+
+![Lightning at work](manual/nodes/lightning.png)
+
+- **Goes in:** **Path**
+- **Comes out:** **Bolt** (marks), **Light round it** (marks)
+- **In the picture:** Pen path → Lightning → Layer; Lightning (Light round it) → Layer (Marks); Layer → Brush; Layer → Brush; Colour → Layer (Colour); Colour → Layer (Colour)
+- **Try:** Put **Light round it** on a layer underneath, a little bluer than the bolt. For a storm, tap here and there and set **Strikes on** to snares.
+
+| Setting | From, to | Starts at | Wire | What it does |
+|---|---|---|---|---|
+| Strikes on | kicks, snares, hats, kicks and snares, every drum | kicks and snares | all along | Which drums bring a new bolt |
+| Chaos | 0 to 100 | 45 | one value | How far it strays from the path |
+| Forks | 0 to 100 | 40 | one value | How often it splits |
+| Width | 0.5 to 30 | 3 | one value | How thick the main bolt is, in pixels |
+| Fades in | 0.05 to 4 | 0.35 | one value | How long a bolt lasts, in seconds |
+| Then | fade, stay | fade | all along | Fade: it is gone before the next one. Stay: it stays until the next one strikes |
+| Flicker | off, on | on | all along | Whether it flickers as it fades |
+| Colour turns | 0 to 180 | 0 | one value | How far round the colour wheel it goes with every kick and snare, in degrees |
+
+#### Silk strands
+
+A ribbon of fine strands that sway along the path, with colour flowing down them. Kicks and the bass open it, hats make strands flare.
+
+![Silk strands at work](manual/nodes/silk.png)
+
+- **Goes in:** **Path**
+- **Comes out:** **Strands** (marks)
+- **In the picture:** Pen path → Silk strands → Layer → Brush; Ramp → Layer (Colour)
+- **Try:** Give the layer a **Ramp**: its colours flow down the strands. With **Weave** up every strand goes its own way through them.
+
+| Setting | From, to | Starts at | Wire | What it does |
+|---|---|---|---|---|
+| Strands | 2 to 80 | 30 | one value | How many there are. With many strokes on the canvas each draws fewer, ten at least |
+| Width | 4 to 400 | 60 | all along | How wide the ribbon is, in pixels |
+| ***With the music*** | | | | *What the beat, the bass and the hi-hats do to it* |
+| Phase | 0 to 100 | 30 | one value | 0: they sway together. 100: each in its own time, so they drift apart and cross |
+| Weave | 0 to 100 | 0 | one value | 0: the colour flows down in waves. 100: every strand has its own |
+| Flow | 0 to 100 | 40 | one value | How fast the colour flows |
+| Kick | 0 to 100 | 60 | one value | How much a kick hurries the colour and opens the ribbon |
+| Bass | 0 to 100 | 50 | one value | How much wider the bass makes it |
+| Sparkle | 0 to 100 | 40 | one value | Hats make a few strands flare |
+
+#### Storm cloud
+
+Clouds heaped up along the path that churn slowly. Lightning lights them from inside on the drums, and now and then a bolt drops out. All their shades come from the layer's one colour.
+
+![Storm cloud at work](manual/nodes/cloud.png)
+
+- **Goes in:** **Path**
+- **Comes out:** **Cloud** (marks), **Lightning inside** (marks), **Bolt** (marks)
+- **In the picture:** Pen path → Storm cloud → Layer → Brush; Storm cloud (Bolt) → Layer (Marks); Layer → Brush; Colour → Layer (Colour); Colour → Layer (Colour)
+- **Try:** **Lightning inside** and **Bolt** want layers of their own above the cloud, nearly white. Turn **Storm** down to 0 for a quiet sky.
+
+| Setting | From, to | Starts at | Wire | What it does |
+|---|---|---|---|---|
+| Size | 8 to 300 | 55 | all along | How big a puff is, in pixels |
+| Puffy | 0 to 100 | 60 | one value | Small round billows on the tops |
+| Rough | 0 to 100 | 35 | one value | How ragged their edges are |
+| Underneath | flat, round | flat | all along | Flat, as on a summer's day, or round |
+| Depth | 0 to 100 | 60 | one value | How far the near billows stand out from those behind |
+| ***With the music*** | | | | *What the beat, the bass and the hi-hats do to it* |
+| Boil | 0 to 100 | 30 | one value | How much they roll and breathe: slowly by themselves, faster with the music. 0: they stay still |
+| Storm | 0 to 100 | 50 | one value | How often a kick or snare lights them up |
+| Flash | 0 to 100 | 70 | one value | How bright it is |
+| Bolts | 0 to 100 | 25 | one value | How often a flash drops a bolt |
+
+#### Circuit
+
+Lays the path down as straight traces, across, up and slantwise, with pads and tiny parts on them. They pump with the bass and shake on the drums.
+
+![Circuit at work](manual/nodes/circuit.png)
+
+- **Goes in:** **Path**
+- **Comes out:** **Traces** (marks), **Straight path** (a path), **Corners** (points)
+- **In the picture:** Pen path → Circuit → Layer → Brush; Circuit (Corners) → Dots (Points); Dots → Layer → Brush; Ramp → Layer (Colour); Colour → Layer (Colour)
+- **Try:** **Straight path** goes into anything that draws along a line: a **Glow** makes neon tubes, **Fairy lights** blink along it like a control panel. Put **Flowers** or **Small shapes** on **Corners**. With several **Lines**, a **Ramp** set to in turn gives each its own colour, like a subway map.
+
+| Setting | From, to | Starts at | Wire | What it does |
+|---|---|---|---|---|
+| Width | 1 to 60 | 8 | all along | How thick the traces are, in pixels |
+| Pressure | 0 to 100 | 100 | one value | How much pressing harder thickens them, or with a mouse drawing slower |
+| Hard press | leaves nothing, leaves a pad | leaves a pad | all along | Whether pressing the pen hard at a corner leaves a pad there |
+| Snap | 4 to 120 | 24 | one value | How far the line must stray before the trace turns, in pixels. Low: many short runs. High: long clean ones |
+| Grid | 0 to 80 | 0 | one value | Corners land on an invisible grid of squares this big, so that traces line up. 0: anywhere |
+| Corners | sharp, cut, round | cut | all along | How the corners are cut |
+| Ends | plain, dot, square, ring | dot | all along | What is at both ends |
+| Lines | 1 to 8 | 1 | one value | Parallel traces that turn together |
+| Gap | 0 to 60 | 10 | one value | The space between parallel traces, in pixels |
+| Doglegs | 0 to 100 | 35 | one value | How often a straight run steps aside and back |
+| Dogleg size | 1 to 100 | 30 | one value | How far it steps aside |
+| Cuts | 0 to 100 | 30 | one value | How many empty cuts there are in the traces |
+| Parts | 0 to 100 | 25 | one value | How many tiny parts sit on them |
+| ***With the music*** | | | | *What the beat, the bass and the hi-hats do to it* |
+| Pulse | 0 to 100 | 40 | one value | How much thicker the bass and kicks make them |
+| Shake | 0 to 100 | 25 | one value | How far kicks and hats shake them |
+
+#### Fairy lights
+
+Bulbs in sockets along a wire, blinking in time with the beat. Ramp, in turn, gives them their colours. Those that are off are dark in the same colour.
+
+![Fairy lights at work](manual/nodes/fairylights.png)
+
+- **Goes in:** **Path**
+- **Comes out:** **Bulbs** (marks), **Light round them** (marks), **Sockets** (marks)
+- **In the picture:** Pen path → Fairy lights → Layer; Fairy lights (Light round them) → Layer (Marks); Layer → Brush; Layer → Brush; Ramp → Layer (Colour); Ramp → Layer (Colour)
+- **Try:** A thin **Ribbon** makes the wire. Put **Light round them** underneath the bulbs, with the same **Ramp** set to in turn. For sequence, give both as many **Colours**.
+
+| Setting | From, to | Starts at | Wire | What it does |
+|---|---|---|---|---|
+| Pattern | steady, alternate, chase, sequence, random, strobe, pulse | chase | all along | How they blink. Steady twinkles a little; strobe flashes on every beat; pulse follows how loud it is |
+| ***With the music*** | | | | *What the beat, the bass and the hi-hats do to it* |
+| Speed | 1 to 8 | 2 | one value | Steps to the beat |
+| Spacing | 6 to 200 | 34 | all along | How far apart they are, in pixels |
+| Size | 1 to 60 | 9 | all along | How big a bulb is, in pixels |
+| Light | 0 to 100 | 60 | one value | How strong the light round a lit bulb is. It is an output of its own |
+| Press | 0 to 100 | 100 | one value | Press harder for bigger bulbs, with a pen: how much. 0: all the same size |
+| Aim | hang, pen, lean | pen | all along | Hang: they hang down. Pen: each points the way your pen points as you draw it. Lean: the way the pen leans |
+| Colours | 2 to 8 | 5 | one value | Sequence: how many colours take turns. As many as the Ramp has |
+
+#### Frost
+
+Ice needles that grow off the line and branch at sixty degrees, like frost on a window. The quiet slows them, the bass drives them on, and hats and kicks make their tips glint. Tap for a snowflake.
+
+![Frost at work](manual/nodes/frost.png)
+
+- **Goes in:** **Path**
+- **Comes out:** **Needles** (marks), **Glints** (marks)
+- **In the picture:** Pen path → Frost → Layer → Brush; Ramp → Layer (Colour)
+- **Try:** Give **Glints** a white layer. A **Ramp** in ice colours runs from the big needles to the finest ones.
+
+| Setting | From, to | Starts at | Wire | What it does |
+|---|---|---|---|---|
+| Reach | 10 to 400 | 70 | all along | How long the longest needles are, in pixels. Read where each one starts |
+| Density | 0 to 100 | 50 | one value | How many crystals start along the line |
+| Branches | 0 to 3 | 2 | one value | How many times they branch |
+| ***With the music*** | | | | *What the beat, the bass and the hi-hats do to it* |
+| Growth | 0 to 100 | 50 | one value | How fast they grow |
+| Bass | 0 to 100 | 50 | one value | The bass and busy music make them grow in spurts |
+| Glint | 0 to 100 | 50 | one value | Hats twinkle on the tips. 0: none |
+| Shimmer | 0 to 100 | 50 | one value | A kick flashes many glints at once. 0: none |
+
 #### Topography
 
 Contour lines, as on a map: the path is a ridge. All its strokes make one land. Where they cross, the hills add up and their colours fade into each other, and what other brushes drew lifts it. A Ramp colours it by height.
@@ -1219,6 +1790,54 @@ A dot on every point.
 | Stretch | 0.2 to 6 | 1 | all along | How long each mark is along the stroke, times its size (1: as long as wide) |
 | Rough | 0 to 100 | 0 | all along | A ragged edge on each mark, different every time |
 
+#### Small shapes
+
+One of seventeen shapes on every point, from dots and dashes to hearts and stars, or a mix. Filled or outlined, as the toolbar says.
+
+![Small shapes at work](manual/nodes/smallshapes.png)
+
+- **Goes in:** **Points**
+- **Comes out:** **Marks**
+- **In the picture:** Pen path → Points along → Small shapes → Layer → Brush; Random → Layer (Colour)
+- **Try:** **Mixed** gives every point its own shape. For shapes that swell with the bass, plug **Bass** into **Size**.
+
+| Setting | From, to | Starts at | Wire | What it does |
+|---|---|---|---|---|
+| Shape | dot, dash, triangle, square, rectangle, rhombus, pentagon, hexagon, octagon, star 2, star 3, star 4, star 5, star 6, vesica, heart, cross, mixed | dot | all along | What is put there. Mixed: each its own |
+| Size | 2 to 200 | 8 | all along | How big they are, in pixels |
+| Angle | follow the line, upright | follow the line | by hand | Follow the line: they point along it. Upright: they point up |
+| Turn | 0 to 360 | 0 | all along | Turns every one, in degrees |
+| Draw | as the toolbar says, filled, outline | as the toolbar says | by hand | Toolbar: outlined or filled, as it was set when you drew the stroke. Or always the one |
+| Weight | 10 to 500 | 100 | one value | Of an outline, in percent of the toolbar's line weight |
+| ***With the music*** | | | | *What the beat, the bass and the hi-hats do to it* |
+| Spin | 0 to 100 | 0 | one value | They turn round, faster when it is loud |
+
+#### Flowers
+
+A flower on every point, with up to three rings of petals. The outer ring opens to the bass and the kick, the middle one to the mids and the snare, the inner one to the highs and the hats. In the quiet they close to buds.
+
+![Flowers at work](manual/nodes/flowers.png)
+
+- **Goes in:** **Points**
+- **Comes out:** **Marks**
+- **In the picture:** Pen path → Points along → Flowers → Layer → Brush; Ramp → Layer (Colour)
+- **Try:** A **Palette** in the layer's Colour gives each ring its own colour, or each flower with **Colours run** on flower by flower. Put them on **Drum hits** and they come up where the drums hit.
+
+| Setting | From, to | Starts at | Wire | What it does |
+|---|---|---|---|---|
+| Size | 5 to 200 | 46 | all along | How long the petals of the outer ring are when it is wide open, in pixels |
+| Vary | 0 to 80 | 15 | all along | How much the flowers differ in size, in percent |
+| Petals | 3 to 16 | 7 | one value | In each ring |
+| Rings | 1 to 3 | 3 | one value | Of petals. With two, the inner one opens to the highs |
+| Open | 0 to 100 | 25 | all along | How far open they stay in the quiet. 0: tight buds |
+| Spiral | 0 to 100 | 0 | all along | 0: even rings. 100: the golden spiral of a sunflower, its inner rings turning faster |
+| Edge | 0 to 300 | 100 | all along | How thick the petals' edges are, in percent. 0: none. With thousands of petals on the canvas the inner rings lose theirs, then all |
+| Edge colour | a colour |  | colour | Of the edges and the hearts |
+| Colours run | ring by ring, flower by flower | ring by ring | by hand | Ring by ring: from the outer ring in. Flower by flower: each has one colour |
+| ***With the music*** | | | | *What the beat, the bass and the hi-hats do to it* |
+| React | 0 to 100 | 70 | all along | How far the music opens them |
+| Spin | 0 to 100 | 20 | all along | How fast they turn. Kicks push them on |
+
 #### Stamps
 
 Puts a shape on every point. Plug Random into Shape for a mix.
@@ -1238,6 +1857,28 @@ Puts a shape on every point. Plug Random into Shape for a mix.
 | Spin | 0 to 360 | 0 | all along | Turns each mark by up to this many degrees |
 | Stretch | 0.2 to 6 | 1 | all along | How long each mark is along the stroke, times its size (1: as long as wide) |
 | Rough | 0 to 100 | 0 | all along | A ragged edge on each mark, different every time |
+
+#### Shapes from a file
+
+Puts a shape from your shapes folder on every point: bones, tangrams, machine parts, or a PDF or SVG of your own, full of shapes.
+
+![Shapes from a file at work](manual/nodes/filestamps.png)
+
+- **Goes in:** **Points**
+- **Comes out:** **Marks**
+- **In the picture:** Pen path → Points along → Shapes from a file → Layer → Brush
+- **Try:** Fill one PDF or SVG with small drawings of your own, add it with **Add shapes...**, and every point takes one of them.
+
+| Setting | From, to | Starts at | Wire | What it does |
+|---|---|---|---|---|
+| Shapes | all | all | by hand | One file in the shapes folder, or all of them. Add shapes... copies yours there |
+| Pick | by chance, in order | by chance | by hand | By chance, or one after another |
+| Size | 2 to 400 | 60 | all along | How big they are, in pixels |
+| Any way up | 0 to 180 | 30 | one value | Turns each one by chance, up to so many degrees either way |
+| Turn | 0 to 360 | 0 | one value | Turns every one, in degrees |
+| Draw | as the toolbar says, filled, outline | as the toolbar says | by hand | Toolbar: outlined or filled, as it was set when you drew the stroke. Or always the one |
+| Weight | 10 to 500 | 100 | one value | Of an outline, in percent of the toolbar's line weight |
+| Angle | follow the line, upright | follow the line | by hand | Follow the line: turned the way you draw. Upright: as in the file |
 
 #### My SVG
 
@@ -1333,6 +1974,55 @@ Cuts a band along the path, or the area it goes round, into a mosaic. The music 
 | Sparkle | 0 to 100 | 0 | one value | The hi-hats make a few cells flash |
 | Wobble | 0 to 100 | 0 | one value | The cells' corners sway with the music. Strings: how far the strings swing (the note picks the harmonic) |
 
+#### Shards
+
+Breaks an area into shards. A hit throws them out, spinning, and they snap back, or drift on for good.
+
+![Shards at work](manual/nodes/shards.png)
+
+- **Goes in:** **Path**
+- **Comes out:** **Marks**
+- **In the picture:** Pen path → Shards → Layer → Brush
+- **Try:** Draw round something and it breaks. A **Ramp** in the layer's Colour runs across the shards. With **Then** on drift on, every kick takes it further apart.
+
+| Setting | From, to | Starts at | Wire | What it does |
+|---|---|---|---|---|
+| Shards | 4 to 300 | 40 | all along | How many there are |
+| Focus | 0 to 100 | 40 | all along | Smaller shards towards the middle |
+| Gap | 0 to 20 | 2 | all along | Between the shards, in pixels |
+| Vary | 0 to 100 | 25 | all along | How much their shades differ |
+| Draw | filled, outlines | filled | all along | Filled, or outlines in the toolbar's line weight |
+| Fills | by itself, along the path, inside | by itself | all along | By itself: what the path goes round, or a band along it if it goes round next to nothing |
+| Band | 4 to 300 | 60 | all along | Along the path: how wide, in pixels |
+| Shatters on | kicks, snares, both | kicks | by hand | Which drum breaks it |
+| ***With the music*** | | | | *What the beat, the bass and the hi-hats do to it* |
+| Burst | 0 to 100 | 50 | all along | How hard a hit throws them |
+| Spin | 0 to 100 | 30 | all along | How much they turn as they fly |
+| Return | 1 to 100 | 50 | all along | How quickly they snap back |
+| Then | drift on, snap back | snap back | all along | Snap back: to their places. Drift on: every hit sends them further |
+
+#### Living cells
+
+A band of cells, as under a microscope, whose walls wander with the bass and jolt on every kick. There is a point in the heart of each.
+
+![Living cells at work](manual/nodes/livingcells.png)
+
+- **Goes in:** **Path**
+- **Comes out:** **Cells** (marks), **Hearts** (points)
+- **In the picture:** Pen path → Living cells → Layer → Brush; Living cells (Hearts) → Dots (Points); Dots → Layer → Brush; Colour → Layer (Colour)
+- **Try:** Put **Dots**, **Flowers** or a **Glow** of its own on **Hearts**. Filled cells under a web in another colour look like stained glass.
+
+| Setting | From, to | Starts at | Wire | What it does |
+|---|---|---|---|---|
+| Width | 10 to 500 | 120 | all along | How wide the band is, in pixels |
+| Cell size | 8 to 150 | 28 | all along | How big a cell is, in pixels. A long stroke has bigger ones, 260 at most |
+| Draw | filled, web | web | all along | Web: only the walls, in the toolbar's line weight. Filled: cells with gaps between |
+| Gap | 0 to 30 | 3 | all along | Filled: between the cells, in pixels |
+| Vary | 0 to 100 | 30 | all along | Filled: how much their shades differ |
+| ***With the music*** | | | | *What the beat, the bass and the hi-hats do to it* |
+| Wobble | 0 to 100 | 40 | all along | How far they drift with the music |
+| Pulse | 0 to 100 | 40 | all along | How hard a kick jolts them |
+
 #### Contours
 
 Lines like a map's, in a band along the path or the area it goes round. The music can push them out, roll them and make them shimmer.
@@ -1364,7 +2054,74 @@ Lines like a map's, in a band along the path or the area it goes round. The musi
 | Roll | 0 to 100 | 0 | one value | The lines roll out steadily, faster when the music is loud |
 | Swell | 0 to 100 | 0 | one value | The bass swells the lines |
 
+#### Tiles
+
+A band of tiles along the path, in one of twelve patterns. Strokes with the same tiles, size and angle fill in each other's empty places. A kick runs along them and turns tiles over.
+
+![Tiles at work](manual/nodes/tiles.png)
+
+- **Goes in:** **Path**
+- **Comes out:** **Tiles** (marks), **Middles** (points)
+- **In the picture:** Pen path → Tiles → Layer → Brush; Ramp → Layer (Colour)
+- **Try:** A **Ramp** in the layer's Colour runs along the band, or makes a mosaic with **Mix** up. Put **Dots** or **Flowers** on **Middles**. Strokes that share a grid fit together like one floor.
+
+| Setting | From, to | Starts at | Wire | What it does |
+|---|---|---|---|---|
+| Tiles | triangles, squares, hexagons, diamonds, bricks, basketweave, herringbone, octagons & squares, hexagons & triangles, squares & triangles, cairo, kites | hexagons | all along | Which pattern. In the mixed ones each kind of shape takes a colour of its own |
+| Size | 8 to 200 | 28 | all along | How big a tile is, in pixels |
+| Width | 4 to 600 | 120 | all along | How wide the band is, in pixels |
+| Angle | 0 to 180 | 0 | one value | Turns the grid, in degrees |
+| Gap | 0 to 100 | 20 | one value | Room between the tiles |
+| Draw | filled, outlines | filled | all along | Filled, or outlines in the toolbar's line weight |
+| Grid | shared, its own | shared | all along | Shared: one grid for all the strokes. Its own: it starts where you began the stroke |
+| Mix | 0 to 100 | 30 | one value | 0: the colours run along the band. 100: a mosaic, by chance |
+| ***With the music*** | | | | *What the beat, the bass and the hi-hats do to it* |
+| Flow | 0 to 100 | 30 | one value | How fast the colours move along the band |
+| Flip | 0 to 100 | 70 | one value | How many tiles turn over as a kick runs by |
+| Swell | 0 to 100 | 50 | one value | The bass swells the tiles into the gaps |
+| Sparkle | 0 to 100 | 40 | one value | Hats make a few tiles flash |
+
+#### Moire
+
+Two sets of fine lines on top of each other in a band along the path. One moves with the music, and wide waves sweep through them both. Give each a layer.
+
+![Moire at work](manual/nodes/moire.png)
+
+- **Goes in:** **Path**
+- **Comes out:** **Lines that stay** (marks), **Lines that move** (marks)
+- **In the picture:** Pen path → Moire → Layer → Brush; Moire (Lines that move) → Layer (Marks); Layer → Brush; Colour → Layer (Colour)
+- **Try:** Put both outputs on layers of their own, and try two colours. Keep **Angle** small: the wider the turn, the finer the waves.
+
+| Setting | From, to | Starts at | Wire | What it does |
+|---|---|---|---|---|
+| Pattern | lines, rings, follow | lines | all along | Lines: straight ones, the way you drew. Rings: round the middle of the stroke. Follow: lines that trace it |
+| Size | 8 to 600 | 140 | all along | How wide the band is, in pixels |
+| Spacing | 3 to 40 | 6 | all along | How far apart the lines are, in pixels. Finer ones make bigger waves |
+| Weight | 10 to 80 | 40 | all along | How thick the lines are, in percent of the spacing. About half gives the strongest waves |
+| Angle | 0 to 100 | 25 | all along | How far the moving set is turned at rest: a little makes wide slow waves |
+| ***With the music*** | | | | *What the beat, the bass and the hi-hats do to it* |
+| Drift | 0 to 100 | 20 | all along | The moving set turns by itself, so the waves sweep |
+| Bass | 0 to 100 | 50 | all along | The bass turns it |
+| Kick | 0 to 100 | 50 | all along | A kick snaps it bigger, and the waves jump |
+| Shimmer | 0 to 100 | 30 | all along | Busy music shakes it |
+
 ### Marks: Copy
+
+#### Cutter
+
+A stroke that cuts its shape out of the strokes drawn before it, like a biscuit cutter, and the holes move as it moves. Every stroke with a Cutter in it can be cut.
+
+![Cutter at work](manual/nodes/cutter.png)
+
+- **Goes in:** **Marks**
+- **Comes out:** **What is left** (marks), **A line round it** (marks)
+- **In the picture:** Pen path → Line or shape → Cutter → Layer → Brush; Cutter (A line round it) → Layer (Marks); Layer → Brush
+- **Try:** Put a pin on **Cuts** that only changes new strokes: at 0 you paint, at 100 you cut. Draw a few filled shapes, then cut into them.
+
+| Setting | From, to | Starts at | Wire | What it does |
+|---|---|---|---|---|
+| Cuts | 0 to 100 | 0 | one value | 50 or more: this stroke is a hole in the ones before it. Less: it is paint, and later strokes can cut it |
+| Edge | 0 to 40 | 3 | all along | How thick the line round it is, in pixels. 0: none |
 
 #### Repeat marks
 
@@ -1556,6 +2313,39 @@ The rainbow. Position moves through it; Start and Spread pick which part.
 | Spread | 0 to 360 | 300 | all along | How much of the rainbow it covers, in degrees |
 | Strength | 0 to 100 | 75 | all along | 0 is grey, 100 the purest colour |
 | Lightness | 0 to 100 | 62 | all along | 0 is black, 100 white |
+
+#### Two textures
+
+Paints a layer's shapes with two pictures at once: one says how solid the paint is, the other blends two colours. On kicks they grow, jump and flash. Plug it into a layer's Colour.
+
+![Two textures at work](manual/nodes/twotextures.png)
+
+- **Goes in:** nothing, but its settings take wires
+- **Comes out:** **Colour**
+- **In the picture:** Pen path → Line or shape → Layer → Brush; Two textures → Layer (Colour)
+- **Try:** Plug it into the Colour of any layer: tiles, clouds or a **Ribbon** can all wear it. Your own pictures are in both lists; add more with **Add texture...** there.
+
+| Setting | From, to | Starts at | Wire | What it does |
+|---|---|---|---|---|
+| Solid by | none, clouds, seams | clouds | by hand | The picture that says how solid the paint is: light parts are solid, dark parts let through what is below |
+| Solid where | it is light, it is dark | it is light | all along | Turn the picture round: solid where it is dark |
+| Size | 10 to 400 | 100 | one value | How big that picture is on the canvas. 100: 512 pixels |
+| Strength | 0 to 100 | 100 | one value | How much of that picture shows. 0: solid paint |
+| Colours by | none, clouds, seams | seams | by hand | The picture that blends the colours: dark parts are the first colour, light parts the second |
+| Second where | it is light, it is dark | it is light | all along | Turn the picture round: the second colour where it is dark |
+| Colours size | 10 to 400 | 100 | one value | How big that picture is on the canvas. 100: 512 pixels |
+| From | my two, my first, own | my two | all along | My two: Primary and Secondary. My first: one colour, lightened by the picture. Own: the colours here |
+| First ° | a colour |  | colour | A colour you choose. Plug in a colour node to replace it |
+| Second ° | a colour |  | colour | A colour you choose. Plug in a colour node to replace it |
+| Highlight | 0 to 100 | 25 | one value | How much lighter the light parts of the colours are all the time |
+| ***With the music*** | | | | *What the beat, the bass and the hi-hats do to it* |
+| Darken | 0 to 100 | 50 | one value | How far the paint sinks between hits |
+| Glow | 0 to 100 | 70 | one value | How brightly the light parts flash on a kick |
+| Drift | 0 to 100 | 20 | one value | How fast the colours slide across |
+| Bounce | 0 to 100 | 50 | one value | How much the pictures grow on a kick |
+| Jump | 0 to 100 | 40 | one value | How far the pictures hop on a kick |
+| Shiver | 0 to 100 | 50 | one value | How far the sound itself shakes the colours |
+| React | 0 to 100 | 50 | one value | How strongly it answers the music in all |
 
 #### Mix colours
 

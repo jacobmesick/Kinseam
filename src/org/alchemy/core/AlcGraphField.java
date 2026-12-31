@@ -34,6 +34,8 @@ final class AlcGraphField {
         /** px a step, and steps a point */
         private static final float STEP = 2;
         private static final int EVERY = 3, MAX_LINES = 4000;
+        /** a step when the field moves all the time, px: a point each */
+        private static final float LONG_STEP = 4;
 
         /** the lines that start at one place */
         private static final class Dab {
@@ -45,30 +47,51 @@ final class AlcGraphField {
         private List<Dab> dabs = new ArrayList<Dab>();
         private float beat;
         private double stirred, was = -1;
+        /** how far the kicks have swung the whole field round, and how fast it swings */
+        private double swung, swinging;
+        private int kicks;
+        private boolean smooth;
 
         @Override
         boolean lives() {
-            return on("stir");
+            return on("stir", "swing", "breathe");
         }
 
         @Override
         boolean step(float dt) {
             beat = kick ? 1 : beat * (float) Math.exp(-dt / FLASH);
-            float stir = share("stir");
+            float stir = share("stir"), swing = share("swing");
+            boolean moved = share("breathe") > 0;
+            if (kick && swing > 0) {
+                swinging += (AlcGraphParts.chance(seed(0) + 9, kicks++) < 0.5f ? 6 : -6) * swing;
+            }
+            if (Math.abs(swung) + Math.abs(swinging) > 1e-3) {   // a spring brings it back
+                swinging += (-8 * swung - 3 * swinging) * dt;
+                swung += swinging * dt;
+                moved = true;
+            }
             if (stir > 0 && playing) {
                 stirred += dt * stir * (0.02 + 0.25 * level + 0.35 * drive(bass, beat));
-                return true;
+                moved = true;
             }
-            return false;
+            return moved;
         }
 
         @Override
         void make() {
             Path[] in = pathsIn();
             float spacing = Math.max(1, now("spacing")), spread = now("spread"), scale = 1 / (Math.max(1, now("scale")) * 20 * run.ink.scale), twist = now("twist"), length = now("length");
+            float breathe = share("breathe");
+            length *= 1 + breathe * (1.6f * bass - 0.8f);   // (at 50: from 0.6 to 1.4 times)
+            int all = Math.round(now("all"));
+            smooth = set("kind").index(run.mid) == 1;
+            if (all > 0) {
+                few(in, all, spread, scale, twist, length);
+                return;
+            }
             int density = Math.max(1, Math.round(now("density")));
-            boolean keep = settled(spacing, spread, scale, twist, length, density, now("field"), now("drift")) && was == stirred;
-            was = stirred;
+            boolean keep = settled(spacing, spread, scale, twist, length, density, now("field"), now("drift"), smooth ? 1 : 0) && was == stirred + swung;
+            was = stirred + swung;
             int max = Math.max(1, (int) (MAX_LINES * run.longest) / density), had = dabs.size(), n = 0, made = 0;
             List<Path> out = new ArrayList<Path>();
             At p = new At();
@@ -109,23 +132,60 @@ final class AlcGraphField {
             paths = out.toArray(new Path[0]);
         }
 
+        /** so many lines, however long the paths are, each from a place of its own along them */
+        private void few(Path[] in, int all, float spread, float scale, float twist, float length) {
+            float total = 0;
+            for (Path a : in) {
+                total += a.len;
+            }
+            List<Path> out = new ArrayList<Path>();
+            At p = new At();
+            long seed = seed(0);
+            for (int k = 0; k < all && in.length > 0; k++) {
+                float d = AlcGraphParts.chance(seed + 5, k) * total;
+                int j = 0;
+                while (j < in.length - 1 && d > in[j].len) {
+                    d -= in[j++].len;
+                }
+                Path a = in[j];
+                float u = a.len > 0 ? Math.min(1, d / a.len) : 0;
+                int i = 0, to = a.n - 1;
+                while (i < to) {
+                    int m = (i + to) >>> 1;
+                    if (a.u[m] < u) {
+                        i = m + 1;
+                    } else {
+                        to = m;
+                    }
+                }
+                a.at(i, p);
+                for (Path l : lines(p, k, a.id, 1, spread, scale, twist, length)) {
+                    out.add(l);
+                }
+            }
+            cost = all * (int) (length / LONG_STEP) / 8 + 1;
+            paths = out.toArray(new Path[0]);
+        }
+
         private Path[] lines(At from, int dab, long path, int density, float spread, float scale, float twist, float length) {
             Random r = new Random(AlcGraphParts.mix(seed(path), dab));
             float z = now("field") + dab * share("drift") * 0.02f + (float) stirred, w = run.ink.cx > 0 ? run.ink.cx * 2 + 50 : 1e6f, h = run.ink.cy > 0 ? run.ink.cy * 2 + 50 : 1e6f;
-            int steps = Math.min(2000, Math.round(length / STEP));
+            boolean quick = lives();
+            float step = quick ? LONG_STEP : STEP;
+            int steps = Math.min(2000, Math.round(length / step)), every = quick ? 1 : EVERY;
             List<Path> out = new ArrayList<Path>();
             for (int k = 0; k < density; k++) {
                 double a0 = r.nextDouble() * Math.PI * 2;
                 float d = r.nextFloat() * spread, x = from.x + (float) Math.cos(a0) * d, y = from.y + (float) Math.sin(a0) * d;
-                float[] xs = new float[steps / EVERY + 1], ys = new float[steps / EVERY + 1];
+                float[] xs = new float[steps / every + 1], ys = new float[steps / every + 1];
                 xs[0] = x;
                 ys[0] = y;
                 int n = 1;
                 for (int s = 0; s < steps && x > -50 && y > -50 && x < w && y < h; s++) {
-                    double angle = AlcFieldNoise.at(x * scale, y * scale, z) * Math.PI * 2 * twist;
-                    x += Math.cos(angle) * STEP;
-                    y += Math.sin(angle) * STEP;
-                    if (s % EVERY == EVERY - 1) {
+                    double angle = (smooth ? AlcNoise.fbm(x * scale, y * scale, z, 2) : AlcFieldNoise.at(x * scale, y * scale, z)) * Math.PI * 2 * twist + swung;
+                    x += Math.cos(angle) * step;
+                    y += Math.sin(angle) * step;
+                    if (s % every == every - 1) {
                         xs[n] = x;
                         ys[n++] = y;
                     }

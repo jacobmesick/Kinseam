@@ -55,6 +55,8 @@ public final class AlcCells {
         /** cell size px, gap px, the tiling's angle (degrees), Focus 0..100 (voronoi: smaller cells in the middle) */
         public float size = 30, gap = 2, angle, focus;
         public long seed = 1;
+        /** voronoi: so many cells whatever the size (0: as many as fit) */
+        public int count;
     }
 
     /** the music this frame, for a stroke's cells (all 0..1 but flipHead, along the stroke, NaN: none) */
@@ -130,6 +132,7 @@ public final class AlcCells {
         if (focus > 0) {
             want = Math.min(CAP, (int) (want * (1 + focus)));
         }
+        want = p.count > 0 ? Math.min(CAP, p.count) : want;
         float[] sx = new float[want], sy = new float[want];
         int made = 0, tries = 0;
         while (made < want && tries < want * 60) {
