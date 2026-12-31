@@ -5,7 +5,7 @@
   if (!window.KINSEAM) throw new Error('the drawing is missing: unzip the whole folder first');
   const K = window.KINSEAM, cv = document.getElementById('c'), g = cv.getContext('2d', { alpha: false });
   const BLEND = ['source-over', 'lighter', 'screen', 'multiply', 'lighten', 'darken', 'difference'];
-  const set = { sensitivity: 1, movement: 1, brightness: 1, zoom: 1, fps: 60 };
+  const set = { sensitivity: 1, movement: 1, brightness: 1, zoom: 1, glow: 1, fps: 60 };
 
   document.getElementById('title').textContent = K.title || '';
 
@@ -57,6 +57,7 @@
   }
 
   // ---------------------------------------------------------------- one frame
+  const soft = document.createElement('canvas'), sg = soft.getContext('2d', { alpha: false });
   let W = 0, H = 0, calm = 0, travel = 0;
   function size() {
     const r = Math.min(2, window.devicePixelRatio || 1);
@@ -95,6 +96,22 @@
     return out;
   }
 
+  const mul = (a, b) => [a[0] * b[0] + a[2] * b[1], a[1] * b[0] + a[3] * b[1], a[0] * b[2] + a[2] * b[3], a[1] * b[2] + a[3] * b[3],
+    a[0] * b[4] + a[2] * b[5] + a[4], a[1] * b[4] + a[3] * b[5] + a[5]];
+
+  // the light round bright colours: the picture small and blurred, laid over itself, and stronger on the beat
+  function glow() {
+    const amount = (K.glow || 0) * set.glow * (0.75 + 0.5 * mu.k * set.movement);
+    if (amount < 0.01) return;
+    const w = Math.max(1, W >> 2), h = Math.max(1, H >> 2);
+    if (soft.width !== w || soft.height !== h) { soft.width = w; soft.height = h; }
+    sg.filter = 'blur(' + (h / 60).toFixed(1) + 'px)';
+    sg.drawImage(cv, 0, 0, w, h);
+    g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'lighter'; g.globalAlpha = Math.min(1, amount);
+    g.drawImage(soft, 0, 0, W, H);
+    g.globalAlpha = 1;
+  }
+
   function draw() {
     const z = Math.max(W / K.w, H / K.h) * set.zoom * (K.zoom || 1), q = 1 / K.q;   // fills the screen, whatever its shape
     g.setTransform(1, 0, 0, 1, 0, 0);
@@ -105,7 +122,7 @@
     // each sound was recorded alone; together they share the room instead of adding up
     const sum = mu.b + mu.m + mu.h, share = sum > 0 ? Math.min(1, 1.25 * Math.max(mu.b, mu.m, mu.h) / sum) : 0;
     const amt = [mu.b * share, mu.m * share, mu.h * share, mu.k * 0.7].map((v) => v * set.movement);
-    const ox = (W - K.w * z) / 2, oy = (H - K.h * z) / 2, at0 = [z, 0, 0, z, ox, oy], poses = pose(z, ox, oy, amt);
+    const ox = (W - K.w * z) / 2, oy = (H - K.h * z) / 2, at0 = [z, 0, 0, z, ox, oy], poses = pose(z, ox, oy, amt), back = [1 / z, 0, 0, 1 / z, -ox / z, -oy / z];
     let on = null;
     for (const s of K.shapes) {
       const to = (s.r && poses[s.r]) || at0;
@@ -135,14 +152,14 @@
         const grow = 1 + 0.5 * mu.k * set.movement;
         for (let i = 0; i < m; i += 2) { xy[i] = cx + (xy[i] - cx) * grow; xy[i + 1] = cy + (xy[i + 1] - cy) * grow; }
       }
-      g.beginPath();
+      const line = new Path2D();
       for (let i = 0, j = 0; i < s.o.length; i++) {
         switch (s.o.charCodeAt(i)) {
-          case 77: g.moveTo(xy[j], xy[j + 1]); j += 2; break;
-          case 76: g.lineTo(xy[j], xy[j + 1]); j += 2; break;
-          case 81: g.quadraticCurveTo(xy[j], xy[j + 1], xy[j + 2], xy[j + 3]); j += 4; break;
-          case 67: g.bezierCurveTo(xy[j], xy[j + 1], xy[j + 2], xy[j + 3], xy[j + 4], xy[j + 5]); j += 6; break;
-          default: g.closePath();
+          case 77: line.moveTo(xy[j], xy[j + 1]); j += 2; break;
+          case 76: line.lineTo(xy[j], xy[j + 1]); j += 2; break;
+          case 81: line.quadraticCurveTo(xy[j], xy[j + 1], xy[j + 2], xy[j + 3]); j += 4; break;
+          case 67: line.bezierCurveTo(xy[j], xy[j + 1], xy[j + 2], xy[j + 3], xy[j + 4], xy[j + 5]); j += 6; break;
+          default: line.closePath();
         }
       }
       let paint;
@@ -153,9 +170,12 @@
         paint.addColorStop(1, css(G[8], G[9], G[10], G[11] / 255 * gain));
       } else paint = css(r, gr, bl, al / 255);
       g.globalCompositeOperation = BLEND[s.b] || 'source-over';
-      if (s.f & 1) { g.fillStyle = paint; g.fill(s.e ? 'evenodd' : 'nonzero'); }
-      else { g.strokeStyle = paint; g.lineWidth = Math.max(0.2, lw); g.stroke(); }
+      const put = () => { if (s.f & 1) g.fill(line, s.e ? 'evenodd' : 'nonzero'); else g.stroke(line); };
+      if (s.f & 1) g.fillStyle = paint; else { g.strokeStyle = paint; g.lineWidth = Math.max(0.2, lw); }
+      put();
+      if (s.m) for (const M of s.m) { g.setTransform(...mul(mul(at0, M), mul(back, to))); put(); on = null; }
     }
+    glow();
     if (set.brightness < 1) {
       g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-over';
       g.fillStyle = 'rgba(0,0,0,' + (1 - set.brightness) + ')'; g.fillRect(0, 0, W, H);
@@ -190,7 +210,7 @@
 
   // ---------------------------------------------------------------- Wallpaper Engine's settings
   KS.applyUser = (p) => {
-    for (const k of ['sensitivity', 'movement', 'brightness', 'zoom']) if (p[k]) set[k] = Number(p[k].value);
+    for (const k of ['sensitivity', 'movement', 'brightness', 'zoom', 'glow']) if (p[k]) set[k] = Number(p[k].value);
     const by = document.getElementById('signed');
     if (p.signed) by.style.display = p.signed.value ? 'flex' : 'none';
     if (p.showtitle) document.getElementById('title').style.display = p.showtitle.value ? 'block' : 'none';

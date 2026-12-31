@@ -43,6 +43,7 @@ public final class WallpaperBake {
         String ops;
         float[] xy, extra;   // extra: r g b a, line width, then a gradient's x1 y1 x2 y2 and two colours
         int blend, fill, order;
+        double[] mirror = {};   // Mirror's copies: six numbers each
     }
 
     static float sample(int key, long i, boolean all) {
@@ -96,6 +97,15 @@ public final class WallpaperBake {
         l.ops = ops.toString() + (p != null && p.getWindingRule() == PathIterator.WIND_EVEN_ODD ? "E" : "");
         l.xy = java.util.Arrays.copyOf(xy, n);
         l.blend = s.getBlend();
+        AffineTransform[] mir = s.getMirror();
+        if (mir != null) {
+            l.mirror = new double[mir.length * 6];
+            for (int i = 0; i < mir.length; i++) {
+                double[] m = new double[6];
+                mir[i].getMatrix(m);
+                System.arraycopy(m, 0, l.mirror, i * 6, 6);
+            }
+        }
         l.fill = s.getStyle() == AlcConstants.STYLE_FILL ? 1 : 0;
         float a = s.isHidden() ? 0 : s.drawAlpha() / 255f;
         Color col = s.getColor() == null ? Color.BLACK : s.getColor();
@@ -239,6 +249,8 @@ public final class WallpaperBake {
                         str(o, names.get(who.get(i)));
                         str(o, l.ops);
                         o.writeInt(l.blend); o.writeInt(l.fill); o.writeInt(l.order);
+                        o.writeInt(l.mirror.length);
+                        for (double v : l.mirror) { o.writeFloat((float) v); }
                         o.writeInt(l.extra.length);
                         for (float v : l.extra) { o.writeFloat(v); }
                         o.writeInt(l.xy.length);

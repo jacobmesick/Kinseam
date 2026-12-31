@@ -1,5 +1,5 @@
 """Kinseam wallpaper (a test): the five baked runs -> one data.js for the viewer.
-python3 pack.py <raw base> <out folder> <title>
+python3 pack.py <raw base> <out folder> <title> [zoom] [glow, 0 to 1]
 Only outlines and colours go in: no brush, setting, pen point, seed or sound."""
 import sys, json, gzip, base64, math, struct
 import numpy as np
@@ -24,8 +24,8 @@ def load(path):
     for _ in range(F):
         d = {}
         for _ in range(i()):
-            n = s(); ops = s(); bl = i(); fi = i(); od = i(); ex = f(); xy = f()
-            d[n] = (ops, bl, fi, od, ex, xy)
+            n = s(); ops = s(); bl = i(); fi = i(); od = i(); mi = f(); ex = f(); xy = f()
+            d[n] = (ops, bl, fi, od, ex, xy, mi)
         fr.append(d)
     return w, h, bg & 0xffffff, fps, fr
 
@@ -107,7 +107,7 @@ def joints(base):
         out[u] = dict(c=[round(float(x), 2) for x in c], s=round(float(np.hypot(al[:, 0], al[:, 1]).mean()), 4), f=int(flip), k=keys)
     return out
 
-def main(base, out, title, zoom=1):
+def main(base, out, title, zoom=1, glow=0):
     runs = [load(f'{base}.{k}') for k in range(KEYS)]
     w, h, bg, fps, quiet = runs[0]
     F = len(quiet)
@@ -123,11 +123,11 @@ def main(base, out, title, zoom=1):
         d = np.diff(a, axis=0, prepend=np.zeros((1,) + a.shape[1:], '<i2')).astype('<i2')    # small numbers zip well
         chunks.append(d.tobytes()); at = off; off += a.size; return at
     for n in names:
-        ops, blend, fill, _, ex, xy = quiet[0][n]
+        ops, blend, fill, _, ex, xy, mi = quiet[0][n]
         if len(xy) < 4: 
             alt = next((f[n] for f in quiet if len(f[n][5]) >= 4), None)
             if alt is None: continue
-            ops, blend, fill, _, ex, xy = alt
+            ops, blend, fill, _, ex, xy, mi = alt
         same = lambda k: all(n in f and f[n][0] == ops for f in frames[k])
         pts = lambda k: np.stack([f[n][5].reshape(-1, 2) for f in frames[k]])
         ok = [same(k) for k in range(KEYS)]
@@ -140,6 +140,7 @@ def main(base, out, title, zoom=1):
             if d and max(d.values()) > 1 and len(subs) == 1 and ('Z' in ops and len(xy) < 120 or q0 > 1):
                 src = lead.setdefault(n.split(':')[0], max(d, key=d.get)); travels = True   # one stroke, one march
         s = dict(o=ops.rstrip('E'), e=int(ops.endswith('E')), b=blend, f=fill, n=len(xy) // 2)
+        if len(mi): s['m'] = [[round(float(v), 4) for v in mi[i:i + 6]] for i in range(0, len(mi), 6)]   # Mirror's copies
         if ok[0]:
             s['p'] = put(got[src][bi] * Q)
             c = got[src][bi].mean(axis=1); hop = np.hypot(*np.diff(c, axis=0).T)
@@ -166,10 +167,10 @@ def main(base, out, title, zoom=1):
         part = n.split(':')[-1]
         if part in parts: s['r'] = part
         shapes.append(s)
-    meta = dict(title=title, zoom=float(zoom), w=w, h=h, bg='#%06x' % bg, base=len(bi), keys=KEY_FRAMES, secs=F / fps, q=Q, parts=parts, shapes=shapes)
+    meta = dict(title=title, zoom=float(zoom), glow=float(glow), w=w, h=h, bg='#%06x' % bg, base=len(bi), keys=KEY_FRAMES, secs=F / fps, q=Q, parts=parts, shapes=shapes)
     blob = gzip.compress(b''.join(chunks), 9)
     with open(out + '/data.js', 'w') as f:
         f.write('window.KINSEAM=' + json.dumps(meta, separators=(',', ':')) + ';\nKINSEAM.z="' + base64.b64encode(blob).decode() + '";\n')
     print(f'{len(parts)} joints, {len(shapes)} shapes, {sum(s["n"] for s in shapes)} points; {moved} bend with the music, {trav} travel, {still} keep one outline; {len(blob) / 1e6:.1f} MB zipped')
 
-main(*sys.argv[1:5])
+main(*sys.argv[1:6])

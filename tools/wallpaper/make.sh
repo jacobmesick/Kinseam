@@ -1,13 +1,13 @@
 #!/bin/bash
 # A living SVG (File > Export, or a mark's from the show's folder) as a wallpaper folder for Wallpaper Engine.
-#   KINSEAM_DIR=<a Kinseam folder nobody is using> [JAVA=java] [PY=python3 with numpy and Pillow] [SIGNATURE=photo or drawing of it] tools/wallpaper/make.sh drawing.svg out-folder "Title" [zoom]
+#   KINSEAM_DIR=<a Kinseam folder nobody is using> [JAVA=java] [PY=python3 with numpy and Pillow] [SIGNATURE=photo or drawing of it] tools/wallpaper/make.sh drawing.svg out-folder "Title" [zoom] [glow, 0 to 1]
 # Opens five Kinseams one after another (about 3 minutes): not on the computer that is running a show.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 : "${KINSEAM_DIR:?set KINSEAM_DIR to a Kinseam folder nobody is using}"
 [ $# -ge 3 ] || { sed -n '2,4p' "$0"; exit 2; }
 JAVA=${JAVA:-java}; PY=${PY:-python3}; SECS=9; FPS=8
-SVG=$(realpath "$1"); mkdir -p "$2"; OUT=$(realpath "$2"); TITLE=$3; ZOOM=${4:-1}
+SVG=$(realpath "$1"); mkdir -p "$2"; OUT=$(realpath "$2"); TITLE=$3; ZOOM=${4:-1}; GLOW=${5:-0}
 JAR=$(realpath "$KINSEAM_DIR")/Kinseam.jar
 TMP=$(mktemp -d); trap 'rm -rf "$TMP"' EXIT
 JAVAC=$(dirname "$(readlink -f "$(command -v "$JAVA")")")/javac
@@ -21,7 +21,7 @@ for sound in quiet bass mid high kick; do
   grep 'stands still' "$TMP/log.$n" || true
   n=$((n + 1))
 done
-"$PY" tools/wallpaper/pack.py "$TMP/raw" "$OUT" "$TITLE" "$ZOOM"
+"$PY" tools/wallpaper/pack.py "$TMP/raw" "$OUT" "$TITLE" "$ZOOM" "$GLOW"
 cp tools/wallpaper/viewer/{index.html,viewer.js} "$OUT/"
 cp docs/logo/kinseam-mark.svg "$OUT/kinseam.svg"
 if [ -n "${SIGNATURE:-}" ]; then "$PY" tools/wallpaper/signature.py "$SIGNATURE" "$OUT/signature.png"; fi

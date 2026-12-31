@@ -3,7 +3,7 @@
 Turns a living SVG into a web wallpaper (Wallpaper Engine, Lively, or a browser) that dances to whatever the
 person at home plays. It is a viewer only: no brush, setting, pen point, seed or sound is in it.
 
-    KINSEAM_DIR=<a Kinseam folder nobody is using> tools/wallpaper/make.sh drawing.svg out-folder "Title" [zoom]
+    KINSEAM_DIR=<a Kinseam folder nobody is using> tools/wallpaper/make.sh drawing.svg out-folder "Title" [zoom] [glow]
 
 The drawings come from **File > Export** (SVG) or from **Mark This**, which keeps one of each marked moment in the
 show's folder.
@@ -30,7 +30,8 @@ Like shape keys in Blender. Brushes aren't rebuilt for the web; what they do is 
 - A shape whose outline changes its number of points with a sound doesn't bend to that sound. New shapes on each hit
   (sparks) aren't made.
 - Movement in silence runs forward and gently back. Puppets go round without a seam.
-- Tried on two drawings and the Moth. Not tried: Dancer, Eel, long chains of joints, a real Wallpaper Engine, Windows
+- Mirror's copies are carried over. Glow is one soft glow over the whole picture (0 to 1; 0.45 is close to Kinseam's), not the show's own effects.
+- Open Enso and the Moth run in Wallpaper Engine on Windows. A 426-stroke mirrored drawing makes a 12 MB page. Not tried: Dancer, Eel, long chains of joints, Kinseam on Windows
   (`make.sh` is a Linux and Mac script).
 - Hand and knob moves of a puppet aren't in a living SVG, so not here either: the music does it.
 

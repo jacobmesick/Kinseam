@@ -64,6 +64,7 @@ final class AlcLivingRun {
         fit = AffineTransform.getTranslateInstance((cw - d.w * fitScale) / 2, (ch - d.h * fitScale) / 2);
         fit.scale(fitScale, fitScale);
         items = new ArrayList<AlcLivingDrawing.Item>();
+        Map<String, Map<String, String>> ends = finished ? ends(d) : null;
         for (AlcLivingDrawing.Item it : d.items) {
             if (it instanceof AlcLivingDrawing.Stroke) {
                 AlcLivingDrawing.Stroke s = AlcLiving.copy((AlcLivingDrawing.Stroke) it);
@@ -71,8 +72,11 @@ final class AlcLivingRun {
                     continue;   // it had left the drawing by the end
                 }
                 s.place.preConcatenate(fit);
-                s.mirror = fitted(s.mirror);
+                s.mirror = fitted(((AlcLivingDrawing.Stroke) it).mirror);   // the copy leaves it out
                 s.stills.addAll(((AlcLivingDrawing.Stroke) it).stills);
+                if (ends != null && s.recipe != null) {
+                    s.recipe = ended(s.recipe, ends.get(built(s.recipe)));
+                }
                 items.add(s);
                 strokes++;
                 withAffects += s.affects.length() > 0 ? 1 : 0;
@@ -570,6 +574,50 @@ final class AlcLivingRun {
         stills.add(sh);
         Alchemy.canvas.addOutsideStroke(sh);
         Alchemy.canvas.requestRedraw();
+    }
+
+    /** A node brush without where its sliders stand: strokes that agree on this shared their sliders */
+    private static String built(String recipe) {
+        return recipe.replaceAll("(?m)^set \\S+\\.v = .*$\n?", "");
+    }
+
+    /**
+     * A slider that affects all strokes moves those on the canvas too, so in the finished drawing they all stand where
+     * it was left: where the last stroke of that brush began (each stroke only says where its own sliders stood).
+     */
+    private static Map<String, Map<String, String>> ends(AlcLivingDrawing d) {
+        Map<String, Map<String, String>> all = new HashMap<String, Map<String, String>>();
+        for (AlcLivingDrawing.Item it : d.items) {
+            String r = it instanceof AlcLivingDrawing.Stroke ? ((AlcLivingDrawing.Stroke) it).recipe : null;
+            if (r == null || !r.startsWith("nodebrush")) {
+                continue;
+            }
+            Map<String, String> to = new HashMap<String, String>();
+            for (String l : r.split("\n")) {
+                int e = l.indexOf(".v = ");
+                if (l.startsWith("set ") && e > 0) {
+                    String pin = l.substring(4, e);
+                    if (r.contains("\nnode " + pin + " pin ") && !r.contains("\nset " + pin + ".affects = new") && !r.contains("\nset " + pin + ".affects = drawn")) {
+                        to.put(pin, l);
+                    }
+                }
+            }
+            all.put(built(r), to);
+        }
+        return all;
+    }
+
+    private static String ended(String recipe, Map<String, String> to) {
+        if (to == null || to.isEmpty()) {
+            return recipe;
+        }
+        StringBuilder b = new StringBuilder();
+        for (String l : recipe.split("\n")) {
+            int e = l.indexOf(".v = ");
+            String now = l.startsWith("set ") && e > 0 ? to.get(l.substring(4, e)) : null;
+            b.append(now == null ? l : now).append('\n');
+        }
+        return b.toString();
     }
 
     /** Stand-ins follow the copies' shapes; a shape gone from either side goes from both */
