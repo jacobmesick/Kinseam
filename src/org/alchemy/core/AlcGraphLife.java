@@ -186,6 +186,24 @@ final class AlcGraphLife {
     private static final int MOST_KEPT = 20000;
     /** keep earlier cuts? (off: for the tests) */
     static boolean remember = true;
+    /** cut behind the scenes when only a setting moved? (off: for the tests) */
+    static volatile boolean background = true;
+
+    /** the threads that cut behind the scenes (named as the drawing threads, so that AlcParallel doesn't share their work out) */
+    private static final class Cutters {
+
+        static final java.util.concurrent.ExecutorService POOL = java.util.concurrent.Executors.newFixedThreadPool(
+                Math.max(1, Math.min(6, Runtime.getRuntime().availableProcessors() / 4)), new java.util.concurrent.ThreadFactory() {
+
+            @Override
+            public Thread newThread(Runnable r) {
+                Thread t = new Thread(r, "Alchemy render cells");
+                t.setDaemon(true);
+                t.setPriority(Thread.NORM_PRIORITY - 1);
+                return t;
+            }
+        });
+    }
     /** times a line was cut into cells (for the tests) */
     static final java.util.concurrent.atomic.AtomicLong CUTS = new java.util.concurrent.atomic.AtomicLong();
 
@@ -198,6 +216,9 @@ final class AlcGraphLife {
          */
         private java.lang.ref.SoftReference<Map<List<Float>, List<AlcCells.Cell>>> cuts;
         private int cutCells;
+        /** the settings the glass there now was cut with; a cut on its way, and its settings */
+        private List<Float> shown, comingHow;
+        private java.util.concurrent.Future<List<AlcCells.Cell>> coming;
         private float burst, flip = Float.NaN;
         private long lit = Long.MIN_VALUE / 2;
         private boolean was;
@@ -238,7 +259,84 @@ final class AlcGraphLife {
             boolean light = run.now - lit < SPARKLE_MS;
             moved |= light || was;
             was = light;
-            return moved || playing && (now("swell") > 0 || now("wobble") > 0);
+            return moved || coming != null && coming.isDone() || playing && (now("swell") > 0 || now("wobble") > 0);
+        }
+
+        /** the glass cut so: as it was before, or afresh. later: behind the scenes, if it takes a while, and what is there stays until then */
+        private void cut(List<Float> how, final AlcCells.Params q, final float band, boolean later) {
+            Map<List<Float>, List<AlcCells.Cell>> had = cuts == null || !remember ? null : cuts.get();
+            List<AlcCells.Cell> l = had == null ? null : had.get(how);
+            if (l == null && coming != null && coming.isDone()) {
+                try {
+                    l = coming.get();
+                    how = comingHow;   // (the music may have moved on: then it is the newest there is)
+                    keep(how, l);
+                } catch (Exception ex) {
+                    later = false;
+                }
+                coming = null;
+            }
+            if (l == null) {
+                if (later && coming != null) {
+                    return;
+                }
+                final Path[] lines = from();
+                final Area[] in = new Area[lines.length];
+                final long[] seeds = new long[lines.length];
+                boolean bands = !inside();
+                for (int i = 0; i < lines.length; i++) {
+                    in[i] = bands || lines[i].n < 1 ? null : region(lines[i], band);
+                    seeds[i] = like ? run.ink.seed * 37 + layer : seed(lines[i].id);
+                }
+                final boolean along = bands;
+                java.util.concurrent.Callable<List<AlcCells.Cell>> job = new java.util.concurrent.Callable<List<AlcCells.Cell>>() {
+
+                    @Override
+                    public List<AlcCells.Cell> call() {
+                        CUTS.incrementAndGet();
+                        List<AlcCells.Cell> all = new ArrayList<AlcCells.Cell>();
+                        for (int i = 0; i < lines.length; i++) {
+                            Path a = lines[i];
+                            Area r = a.n < 1 ? null : along ? AlcCells.band(a.xs, a.ys, a.n, band) : in[i];
+                            if (r == null) {
+                                continue;
+                            }
+                            q.seed = seeds[i];
+                            List<AlcCells.Cell> l = AlcCells.plan(r, a.xs, a.ys, a.n, q);
+                            int room = AlcCells.CAP - all.size();
+                            all.addAll(l.size() > room ? l.subList(0, room) : l);
+                        }
+                        return all;
+                    }
+                };
+                if (later) {
+                    comingHow = how;
+                    coming = Cutters.POOL.submit(job);
+                    return;
+                }
+                coming = null;
+                try {
+                    l = job.call();
+                } catch (RuntimeException ex) {
+                    throw ex;
+                } catch (Exception ex) {
+                    throw new IllegalStateException(ex);
+                }
+                keep(how, l);
+            }
+            plan = l;
+            shown = how;
+        }
+
+        private void keep(List<Float> how, List<AlcCells.Cell> l) {
+            Map<List<Float>, List<AlcCells.Cell>> had = cuts == null ? null : cuts.get();
+            if (had == null || cutCells + l.size() > MOST_KEPT) {
+                had = new LinkedHashMap<List<Float>, List<AlcCells.Cell>>();
+                cuts = new java.lang.ref.SoftReference<Map<List<Float>, List<AlcCells.Cell>>>(had);
+                cutCells = 0;
+            }
+            had.put(how, l);
+            cutCells += l.size() + 1;
         }
 
         @Override
@@ -250,33 +348,14 @@ final class AlcGraphLife {
             q.angle = now("angle");
             q.focus = now("focus");
             float band = now("band");
-            boolean settled = settled(q.size, q.gap, q.angle, q.focus, band);
             boolean fresh = fresh();
-            Map<List<Float>, List<AlcCells.Cell>> had = cuts == null || fresh ? null : cuts.get();
-            List<Float> how = fresh || !settled ? Arrays.asList(q.size, q.gap, q.angle, q.focus, band) : null;
-            List<AlcCells.Cell> before = how == null || had == null || !remember ? null : had.get(how);
-            if (before != null) {
-                plan = before;
-            } else if (how != null) {
-                CUTS.incrementAndGet();
-                plan = new ArrayList<AlcCells.Cell>();
-                for (Path a : from()) {
-                    Area r = a.n < 1 ? null : region(a, band);
-                    if (r == null) {
-                        continue;
-                    }
-                    q.seed = like ? run.ink.seed * 37 + layer : seed(a.id);
-                    List<AlcCells.Cell> l = AlcCells.plan(r, a.xs, a.ys, a.n, q);
-                    int room = AlcCells.CAP - plan.size();
-                    plan.addAll(l.size() > room ? l.subList(0, room) : l);
-                }
-                if (had == null || cutCells + plan.size() > MOST_KEPT) {
-                    had = new LinkedHashMap<List<Float>, List<AlcCells.Cell>>();
-                    cuts = new java.lang.ref.SoftReference<Map<List<Float>, List<AlcCells.Cell>>>(had);
-                    cutCells = 0;
-                }
-                had.put(how, plan);
-                cutCells += plan.size() + 1;
+            List<Float> how = Arrays.asList(q.size, q.gap, q.angle, q.focus, band);
+            if (fresh) {
+                cuts = null;
+                coming = null;
+            }
+            if (fresh || !how.equals(shown)) {
+                cut(how, q, band, !fresh && shown != null && background && remember && !run.ink.down && !AlcTime.isVirtual() && lives());
             }
             if (plan.size() >= AlcCells.CAP) {
                 trimmed = AlcCells.CAP;

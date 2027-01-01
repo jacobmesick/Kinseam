@@ -35,6 +35,7 @@ public final class CellCutsCheck {
     }
 
     static long[] play(boolean remember, long[] cuts, double[] ms) {
+        AlcGraphLife.background = false;
         AlcGraphLife.remember = remember;
         GraphRunCheck.now = 1000;   // (the same clock each time)
         AlcGraphRun r = glass();
@@ -64,6 +65,26 @@ public final class CellCutsCheck {
         VineNodeCheck.need(new java.util.HashSet<Long>(java.util.Arrays.asList(box(afresh))).size() > 100, "the glass moves with the music");
         VineNodeCheck.need(java.util.Arrays.equals(afresh, kept), "every frame looks the same, to the last corner and colour");
         VineNodeCheck.need(a[0] > 150 && b[0] <= 25, "each width is cut once: " + b[0] + " cuts in 180 frames, " + a[0] + " before");
+        // behind the scenes: the drawing doesn't wait, and the glass gets there
+        AlcGraphLife.background = true;
+        GraphRunCheck.now = 1000;
+        AlcGraphRun r = glass(), sure = null;
+        SmokeNodeCheck.Song m = new SmokeNodeCheck.Song();
+        m.loud = 0;
+        VineNodeCheck.play(r, m, 16);
+        long first = look(r);
+        pins.set("p1", 0.62f);
+        VineNodeCheck.play(r, m, 16);
+        VineNodeCheck.need(look(r) == first, "a new width: the glass there stays while it is cut");
+        for (int i = 0; i < 100 && look(r) == first; i++) {
+            Thread.sleep(10);
+            VineNodeCheck.play(r, m, 16);
+        }
+        AlcGraphLife.background = false;
+        sure = glass();
+        pins.set("p1", 0.62f);
+        VineNodeCheck.play(sure, m, 16);
+        VineNodeCheck.need(look(r) != first && look(r) == look(sure), "then it is the glass of that width, as if cut at once");
         System.out.printf("%.2f ms a frame before, %.2f now%n", x[0], y[0]);
         System.exit(VineNodeCheck.fails == 0 ? 0 : 1);
     }
