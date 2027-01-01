@@ -290,7 +290,7 @@ public final class AlcCells {
                 edge[edges++] = i;
             }
         }
-        trim(region, shrunk, java.util.Arrays.copyOf(edge, edges));
+        trim(region, shrunk, java.util.Arrays.copyOf(edge, edges), nearby && (long) edges * in.lo.length > WHOLE);
         for (int i = 0; i < made && out.size() < CAP; i++) {
             float[] poly = shrunk[i];
             if (poly != null && poly.length >= 6) {
@@ -301,6 +301,8 @@ public final class AlcCells {
 
     /** trim against the part of the region nearby? (off: against all of it, for the tests) */
     static boolean nearby = true;
+    /** a line with no more than this, cells at the edge times edges, is trimmed to all of it: that is quick, and it draws to the last bit as it always did */
+    private static final int WHOLE = 12000;
     /** so few cells are trimmed as they are */
     private static final int FEW = 3;
 
@@ -308,8 +310,8 @@ public final class AlcCells {
      * Trim these cells to the region (null: nothing left). Trimming looks at every edge of what it trims to, and a long
      * line has both more cells and more edges: so the cells are halved, side by side, each half with the piece of the region round it
      */
-    private static void trim(Area region, float[][] cells, int[] which) {
-        if (which.length <= FEW || !nearby) {
+    private static void trim(Area region, float[][] cells, int[] which, boolean halve) {
+        if (which.length <= FEW || !halve) {
             for (int i : which) {
                 GeneralPath g = new GeneralPath();
                 AlcVoronoi.addTo(g, cells[i]);
@@ -337,7 +339,7 @@ public final class AlcCells {
             double[] b = box(cells, some);
             Area piece = new Area(new Rectangle2D.Double(b[0] - 1, b[1] - 1, b[2] - b[0] + 2, b[3] - b[1] + 2));
             piece.intersect(region);
-            trim(piece, cells, some);
+            trim(piece, cells, some, true);
         }
     }
 

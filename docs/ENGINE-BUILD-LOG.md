@@ -730,3 +730,13 @@ Branch `claude/glass-and-nodes` (local) = `claude/stained-glass` with `claude/ma
 - The same survey over all 68 built-in node brushes, a line growing to 6000 px: Contour Map 265 ms a frame to 9, Tessellation 32 to
   13, Ink Bleed 19 to 10 (AlcStretches leaves out far stretches of a line; AlcCells.Inside; glazes side by side). With
   AlcCells.nearby off, every brush draws the same as before to the last corner and colour.
+- Second cause, for every brush: with View > Stroke Outline on (Jacob's settings), AlcOutline drew the whole line's guide with Java2D
+  on one core each frame, 27 ms for a long Stained Glass line. From 1200 corners on it is now drawn in strips on the drawing
+  threads and put on the canvas as one picture (`OutlineCheck`: at most 2 of 255 levels off).
+- Cells: a cut that came back for an older Band was taken as final, and the glass stayed so until something else moved. Found by
+  LongLineCheck under load. Now the next cut is begun until the glass is the one asked for.
+- Small cuts (panes at the edge times edges up to 12000) are trimmed to the whole line as before, to the last bit. Cell Weave is over
+  that in ListShapesCheck, so its fingerprint in list-shapes-v1.txt is new; trimmed to the whole line it gives the old one.
+- In the app, hidden, with Jacob's settings and made-up sound, one 6 s line of about 7000 px: Stained Glass 0.5 FPS with stalls of up to 2011 ms
+  before, 60 and none now. All 72 brushes in the list: none under 56 FPS.
+- SliderSwapCheck fails now and then on the emit items, on the versions before this too.

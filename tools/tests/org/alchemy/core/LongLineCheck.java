@@ -72,6 +72,7 @@ public final class LongLineCheck {
         VineNodeCheck.need(late < 8, "the pen doesn't wait for the glass");
         VineNodeCheck.need(changes >= 10, "the glass follows the pen");
         VineNodeCheck.need(same, "once the pen lifts it is the glass of the whole line, as if cut at once");
+        System.out.println("(last look " + same + ")");
         System.exit(VineNodeCheck.fails == 0 ? 0 : 1);
     }
 }

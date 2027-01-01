@@ -277,11 +277,11 @@ final class AlcGraphLife {
                 try {
                     List<AlcCells.Cell> done = coming.get();
                     if (comingLine == line) {
-                        l = done;
-                        how = comingHow;   // (the music may have moved on: then it is the newest there is)
-                        keep(how, l);
-                    } else if (later) {
-                        plan = done;   // the line has grown since: shown until the next is ready, which is begun below
+                        keep(comingHow, done);
+                        l = comingHow.equals(how) ? done : null;
+                    }
+                    if (l == null && later) {
+                        plan = done;   // the line has grown since, or the music moved on: shown until the next is ready, which is begun below
                         shown = comingHow;
                         shownLine = comingLine;
                     }

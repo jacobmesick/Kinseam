@@ -56,8 +56,60 @@ public class OutlineCheck {
         return best;
     }
 
+    /** a canvas with the outline of one long line of glass on it */
+    static BufferedImage glass(boolean shared, double zoom, double[] ms) {
+        GeneralPath p = new GeneralPath();
+        for (int i = 0; i < 700; i++) {
+            double x = 40 + i % 35 * 52, y = 40 + i / 35 * 50;
+            for (int k = 0; k < 9; k++) {
+                double t = k * Math.PI * 2 / 9 + i, r = 20 + (i * 7 + k * 5) % 9;
+                if (k == 0) {
+                    p.moveTo(x + r * Math.cos(t), y + r * Math.sin(t));
+                } else {
+                    p.lineTo(x + r * Math.cos(t), y + r * Math.sin(t));
+                }
+            }
+            p.closePath();
+        }
+        AlcShape s = new AlcShape(p, Color.RED, 255, AlcConstants.STYLE_FILL, 1);
+        s.mirror = new java.awt.geom.AffineTransform[]{java.awt.geom.AffineTransform.getTranslateInstance(11, 7)};
+        List<AlcShape> one = new ArrayList<AlcShape>();
+        one.add(s);
+        BufferedImage img = new BufferedImage(1900, 1060, BufferedImage.TYPE_INT_RGB);
+        AlcOutline.shared = shared;
+        for (int i = 0; i < 12; i++) {
+            Graphics2D g = img.createGraphics();
+            g.setColor(new Color(90, 60, 120));
+            g.fillRect(0, 0, 1900, 1060);
+            g.setClip(5, 9, 1880, 1040);
+            g.translate(13, 4);
+            g.scale(zoom, zoom);
+            long t = System.nanoTime();
+            AlcOutline.paint(g, one, AlcOutline.ALL, 1000);
+            ms[0] = (System.nanoTime() - t) / 1e6;
+            g.dispose();
+        }
+        AlcOutline.shared = true;
+        return img;
+    }
+
     public static void main(String[] a) {
         long now = 100000;
+        for (double zoom : new double[]{1, 0.63, 1.5}) {
+            double[] x = {0}, y = {0};
+            BufferedImage was = glass(false, zoom, x), is = glass(true, zoom, y);
+            int most = 0, differ = 0;
+            for (int i = 0; i < 1900 * 1060; i++) {
+                int p = was.getRGB(i % 1900, i / 1900), q = is.getRGB(i % 1900, i / 1900), d = 0;
+                for (int k = 0; k < 24; k += 8) {
+                    d = Math.max(d, Math.abs((p >> k & 255) - (q >> k & 255)));
+                }
+                most = Math.max(most, d);
+                differ += d > 3 ? 1 : 0;
+            }
+            System.out.printf("a long line at zoom %.2f: %.1f ms at once, %.1f in strips; furthest off %d of 255, %d pixels off by more than 3%n", zoom, x[0], y[0], most, differ);
+            check(most <= 24 && differ < 200, "in strips it looks the same");
+        }
         // start from the default Recent time, whatever an earlier run (one cut short, say) left saved
         long was = AlcOutline.recentMs();
         AlcOutline.setRecentMs(AlcOutline.DEFAULT_RECENT_MS);
