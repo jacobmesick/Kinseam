@@ -116,6 +116,8 @@ public class BrushLab extends AlcModule implements AlcConstants {
         /** the layer being laid down now: its shading (AlcShape.SHADE_*), depth and travel, 0..1 */
         int shadeKind;
         float shadeDepth = 0.5f, shadeTravel;
+        /** a node brush: the pictures the layer is painted with (null: none) */
+        java.awt.Paint shadeFill;
         /** colour steps for gradients, and shapes per layer (taken at pen-down) */
         final int steps, slots;
         /** fill settings at pen-down (a recipe's own Fill wins over the toolbar's) */
@@ -161,6 +163,9 @@ public class BrushLab extends AlcModule implements AlcConstants {
         /** Follow shape rings per layer, the outline they were cut from, and when */
         GeneralPath[][] rings;
         long[] ringKey, ringAt;
+        /** pins that change the line as it is drawn, and where the brush has them */
+        private Map<String, Float> drawnPins = java.util.Collections.emptyMap();
+        private AlcGraphPins pinned;
         /** Ink wires on music: the value as each point was drawn */
         final Map<AlcRecipe.Wire, float[]> inked = new IdentityHashMap<AlcRecipe.Wire, float[]>();
         /** Live wires on music: their decaying value now */
@@ -272,6 +277,11 @@ public class BrushLab extends AlcModule implements AlcConstants {
                 for (String src : AlcGraphRun.drawnSources(r.graph)) {
                     ink.drawn.put(src, new float[64]);
                 }
+                drawnPins = AlcGraphRun.drawnPins(r.graph);
+                pinned = r.pinsNow();
+                for (String pin : drawnPins.keySet()) {
+                    ink.drawn.put(pin, new float[64]);
+                }
                 shareInk();
                 final Stroke me = this;
                 ink.others = new AlcGraphParts.Others() {
@@ -281,6 +291,10 @@ public class BrushLab extends AlcModule implements AlcConstants {
                     }
                 };
                 ink.ground = ground;
+                ink.row = row;
+                ink.cuts = cuts;
+                ink.weight = canvas.getLineWidth();
+                ink.filled = canvas.getStyle() == STYLE_FILL;
                 ink.here = new AlcGraphLand.Here() {
 
                     public boolean here() {
@@ -429,6 +443,10 @@ public class BrushLab extends AlcModule implements AlcConstants {
             }
             if (ink != null) {
                 for (Map.Entry<String, float[]> e : ink.drawn.entrySet()) {
+                    if (drawnPins.containsKey(e.getKey())) {
+                        e.getValue()[n] = AlcGraphRun.drawnPin(pinned, drawnPins, e.getKey(), n > 0 ? e.getValue()[n - 1] : Float.NaN);
+                        continue;
+                    }
                     e.getValue()[n] = AlcLab.isHit(e.getKey()) ? heard.hits(e.getKey()) : heard.now(e.getKey());
                 }
             }
@@ -666,6 +684,8 @@ public class BrushLab extends AlcModule implements AlcConstants {
     private Stroke drawing;
     /** the land of the Topography strokes, and those of them that were frozen */
     private final IdentityHashMap<AlcShape, Boolean> landed = new IdentityHashMap<AlcShape, Boolean>();
+    private final AlcGraphSpin.Table cuts = new AlcGraphSpin.Table();
+    private final AlcGraphTrail.Row row = new AlcGraphTrail.Row();
     private final AlcGraphLand.Ground ground = new AlcGraphLand.Ground() {
 
         @Override
@@ -1274,6 +1294,19 @@ public class BrushLab extends AlcModule implements AlcConstants {
     private void stepKeep(long now) {
         AlcAudioClock clock = AlcAudioClock.get();
         boolean beat = clock.ticked(3, keepBeat), bar = clock.ticked(1, keepBar);
+        Map<AlcShape, Boolean> spent = new IdentityHashMap<AlcShape, Boolean>();
+        for (Stroke s : live) {
+            if (s != drawing && s.run != null && s.run.spent()) {   // smoke that has blown away
+                for (AlcShape a : s.shapes) {
+                    if (a != null) {
+                        spent.put(a, Boolean.TRUE);
+                    }
+                }
+            }
+        }
+        if (!spent.isEmpty()) {
+            AlcLayerLimit.removeShapes(spent);
+        }
         if (keeper.size() == 0) {
             return;
         }
@@ -1503,7 +1536,8 @@ public class BrushLab extends AlcModule implements AlcConstants {
 
     private void nodePinTip(int i) {
         AlcGraph.Node p = pinGraph.pin(i + 1);
-        String who = "all".equals(pinGraph.choice(p, "affects")) ? "It moves every stroke of this brush" : "It changes the strokes you draw next";
+        String how = pinGraph.choice(p, "affects");
+        String who = "all".equals(how) ? "It moves every stroke of this brush" : "drawn".equals(how) ? "Turn it while you draw, and the line changes from there on" : "It changes the strokes you draw next";
         String name = pinGraph.pinName(p);
         pinSwatches[i].setToolTipText(name + ". " + who);
         pinSliders[i].setToolTipText(AlcNodes.PIN.equals(p.type) ? name + ": " + pinSliders[i].getValue() * 2 + "% (the middle, 100%, is straight through). " + who
@@ -3196,6 +3230,9 @@ public class BrushLab extends AlcModule implements AlcConstants {
         whole.run();   // with all of their lines
         for (Stroke s : live) {
             land(s, landed);
+            for (AlcShape a : s.shapes) {
+                AlcGraphRun.keep(a);
+            }
         }
         live.clear();
         undone.clear();
@@ -3384,7 +3421,8 @@ public class BrushLab extends AlcModule implements AlcConstants {
                 s.shadeKind = p.look.shading;
                 s.shadeDepth = p.look.depth;
                 s.shadeTravel = p.look.travel;
-                put(s, idx, p.path, p.colour, p.alpha, p.gradient, p.look.texture == null || AlcGrain.grey(p.look.texture) == null ? NO_GRAIN
+                s.shadeFill = p.look.fill;
+                put(s, idx, p.path, p.colour, p.alpha, p.paint(), p.look.texture == null || AlcGrain.grey(p.look.texture) == null ? NO_GRAIN
                         : new Grain(p.look.texture, p.look.strength, p.look.grain, p.look.grainX, p.look.grainY), p.width);
             }
         }
@@ -5147,6 +5185,7 @@ public class BrushLab extends AlcModule implements AlcConstants {
         final GradientPaint grad;
         final Grain gr;
         final float shadeDepth, shadeTravel, width;
+        final java.awt.Paint shadeFill;
 
         Put(Stroke s, int idx, GeneralPath g, AlcInk ink, Color c, int alpha, GradientPaint grad, Grain gr, float width) {
             this.idx = idx;
@@ -5161,6 +5200,7 @@ public class BrushLab extends AlcModule implements AlcConstants {
             shadeKind = s.shadeKind;
             shadeDepth = s.shadeDepth;
             shadeTravel = s.shadeTravel;
+            shadeFill = s.shadeFill;
         }
     }
 
@@ -5233,6 +5273,9 @@ public class BrushLab extends AlcModule implements AlcConstants {
             a.setGradientPaint(p.grad);
             a.setGrain(p.gr.texture, p.gr.strength, p.gr.size, p.gr.x, p.gr.y);   // the tile is made as it is drawn, with the fog's fade
             a.setShading(p.shadeKind, p.shadeDepth, p.shadeTravel);
+            if (a.getTexturePaint() != p.shadeFill) {
+                a.setTexturePaint(p.shadeFill);
+            }
         }
         AlcShape a = s.shapes[idx];
         if (a != null && !Float.isNaN(p.width)) {
@@ -5242,6 +5285,8 @@ public class BrushLab extends AlcModule implements AlcConstants {
             if (a.getLineWidth() != p.width) {
                 a.setLineWidth(p.width);
             }
+        } else if (a != null && s.run != null && a.getStyle() == STYLE_STROKE) {
+            a.setStyle(STYLE_FILL);   // a line that closed: filled from now on
         }
         s.ageFresh = true;
         if (s.rest != null) {

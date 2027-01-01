@@ -467,6 +467,106 @@ December 30. Branch `claude/ship-61`, from `claude/stroke-limit` (94c5ef8b). Not
    with .3 s between: 45 of 45 alive each time, 55 to 60 FPS. (The control without the fix was not run again.)
    Still to do, in this order: `tools/check.sh ALL`, the brush cost timings (item 6), the try-out copy with a copy of Jacob's settings. A try-out copy for Jacob comes after those; .61 is packaged only on Jacob's yes.
 
+## Old brushes into nodes, for .63 (branch `claude/nodes-62`, on master since .62)
+
+1. **Line and Gradient Trail** (`AlcGraphTrail`), "Line nodes" and "Gradient Trail nodes", from three new nodes. **Strokes back**: how many strokes ago this
+   one was drawn, as a signal, so any setting can run through the strokes on the canvas; BrushLab gives them one `Row` to be counted in (`Ink.row`).
+   **Speed stretch**: fast moves throw the line ahead. **Line or shape**: the path in the toolbar's line weight, or filled (`Ink.weight`, `Ink.filled`).
+2. **Differs from the modules:** undoing the newest stroke moves the trail back, where the module left it as it was. A stroke past the end of the trail is
+   invisible, not taken off the canvas, so a longer Trail brings it back. Speed goes by the pen's speed, as if a tablet reported every 8 ms: the module
+   threw each reported place, so it looked different with another tablet or a slow frame. Shift swings the hue over 16 bars, where the module's went on round
+   the wheel. Rainbow and Straight are not sliders: use a Ramp, and Corners on Line or shape.
+3. A signal from Strokes back isn't rounded to the toolbar's Steps when it feeds a colour or the opacity: it is one value for the whole stroke.
+4. **Checked:** `TrailNodeCheck`, colours, fading and undo beside the module. **Not tested:** a real tablet, which Speed stretch above all needs.
+5. **Pulse Shapes** (`AlcGraphPulse`), "Pulse Shapes nodes", from two new nodes. **Marching points**: points along a path that glide with the loudness and
+   jump on the beat. **Small shapes**: the module's seventeen shapes, filled or outlined by the toolbar's Style. Trail, Fade and the colours come from
+   Strokes back. Glide and Jump (the module's Flow and Beat) and Fade are on the nodes, as a brush has eight sliders at most; Rainbow: use a Ramp.
+6. **Checked:** `PulseNodeCheck`; 90 strokes drawn with no pause all move, at 57 frames a second beside the module's 29 (1920x1080, software drawing).
+7. **Spin Shapes** (`AlcGraphSpin`), "Spin Shapes nodes", from three new nodes. **Turntable**: each stroke turns at a speed of its own, about a point of the
+   canvas or its own middle. **Straight runs**: the module's Straighten. **Cutter**: a stroke that cuts holes in the ones drawn before it, whatever brush made
+   them, as long as it has a Cutter; BrushLab gives them one `Table` to find each other in (`Ink.cuts`). It cuts with where the cutters were a frame ago, so
+   it doesn't matter which stroke is worked out first.
+8. **Differs from the module:** the point it turns about is set by Across and Down on the Turntable, not by a click, so it can be wired or learned, and the
+   gold cross is not drawn. Moving Spin changes the strokes that are there already. Step and Rainbow are not sliders.
+9. **Checked:** `SpinNodeCheck`; filled, line and cut strokes beside the module; 90 strokes with no pause at 57 frames a second, as the module.
+10. **Fixed:** a brush has eight sliders at most, and Gradient Trail nodes had nine and Topography nodes ten, so the last ones did nothing. Fade, Width and
+   Blend are on the nodes now. `PulseNodeCheck` counts the sliders of every brush that comes with Kinseam.
+11. **Transient Stamp** (`AlcGraphStamp`), "Transient Stamp nodes", from two new nodes. **Drum hits**: points at the pen, one more on each hit as you draw,
+   then more that step along the finished stroke; with outputs of their own for the kicks, the snares and the hats, so each can have its own colour (the
+   module's Drum Colours). **Shapes from a file**: a shape from the shapes folder on each point. Points can now have a strength (`Points.alpha`), which Dots,
+   Stamps, Small shapes and Shapes from a file draw as opacity.
+12. **Differs from the module:** the hits you draw with belong to the stroke, so they come back the same when the canvas is opened again. After you let go
+   a stroke keeps its newest 60 (Keeps), where the module went on adding shapes for as long as the music played. "Every stroke" lets them all go on. Shapes
+   swell with the bass but don't ripple out of shape.
+13. **Checked:** `StampNodeCheck`; filled and outlined beside the module; 90 strokes with no pause, 23 to 28 frames a second beside the module's 17 to 23
+   (drawn without a graphics card, where big shapes cost most). Shapes from a file leave out what is too small to see at their size.
+14. **Light Painting nodes.** One new node, **Glow** (`AlcGraphGlow`): a white-hot core in four halos, in stretches that each blend into the next one's colour (`Marks.blend`).
+   Bloom, Strobe, Flicker and Breathe are on it. The colours are a Ramp that slides, the sparks are the Particles node.
+   As the old brush does, it leaves out the faintest halo when there are more than eight strokes and draws each in fewer, longer stretches.
+   On the canvas a gradient now is as solid as its layer's Opacity says; before, a Shape with a Ramp ignored it (slider brushes keep their look).
+   Checked: `GlowNodeCheck`; both brushes side by side in Line and Fill; 90 strokes with no pause, all move, 51 frames a second beside the module's 55.
+15. **Inchworm nodes.** One new node, **Rolling copies** (`AlcGraphInch`), with the copies outside, the stroke, the copies inside and the copies as paths each on their own output.
+   A closed shape's copies go round it or shrink into it; a line's lie to its left or right. The old brush drew nothing but a thin guide until the pen lifted; this one draws as you go.
+   The old brush's tempo choices from a sixteenth to four bars are kick, snare, beat and bar here.
+   Checked: `InchNodeCheck`; both side by side in Line and Fill; 90 strokes with no pause, 58 frames a second beside the module's 30.
+16. **Boxes laid out.** `TidyCheck` found nodes and wires behind others in every new brush as it opened. They are laid out now, by Tidy and then node by node until nothing is hidden, for .62 too.
+   `RecipeCheck` allowed a built-in node brush four pins; it allows eight now, as many as a brush can have and the dashboard shows.
+17. **Frequency Bloom nodes.** One new node, **Flowers** (`AlcGraphBloom`), on any points. New in it: Vary, an Edge as thick as you like in any colour, and a colour for each flower.
+   `Marks.sheet` keeps the rings apart: gold edges in one colour would otherwise become one shape, under all the petals.
+   Edges go when there are many petals on the canvas, as in the old brush. For that a node has to be counted (`AlcGraphTrail.count`, then `many` in `step`); Glow wasn't, and is now.
+   Checked: `BloomNodeCheck`; both side by side; 90 strokes with no pause, 55 frames a second beside the module's 52 (Light Painting nodes now 54 beside 54).
+18. **Waveform Calligraphy nodes.** One new node, **Calligraphy** (`AlcGraphScript`): the nib, the wet ink, and its droplets as an output of their own.
+   The sound at both edges is kept for each point as it is written (`Wave left`, `Wave right` in `Ink.drawn`, from `AlcGraphScript.Recorder`), as "when drawn" signals are.
+   Sway is a setting now. Dry is on the node: eight sliders is the most a brush has, and the old one had nine.
+   Fixed on the way: a Layer asked Flowers with no points yet for the sheet of its last mark, and divided by zero (found by `GraphChanceCheck`).
+   Checked: `ScriptNodeCheck`; both side by side; 90 strokes with no pause, 57 frames a second beside the module's 59.
+19. **MIDI Brush nodes.** No new node, but three that can do more:
+   **Pin to properties** has a third choice under Affects, **As drawn**: turn the slider (or its MIDI knob) while you draw, and the line changes from there on, over a few points rather than in a step. Where it stood is kept for each point (`AlcGraphRun.drawnPins`, `Ink.drawn`).
+   Living SVGs and saved canvases keep those turns: a `turn=` line before the pen event it came with (`AlcLivingDrawing.Stroke.turns`). Older versions skip the line. Songs and Clips don't keep them.
+   **Line or shape** has Size in pixels, which a signal can make swell along the way (round pen, `AlcGraphPaint.round`). **Jitter** has Bumps apart and Loops.
+   The old brush had its own MIDI learn. This one's knobs are learned like any pin's, so an old mapping has to be learned again.
+   Symmetry goes to 13 copies in all, not 16 (`AlcCopies.MAX`).
+   Checked: `PinDrawnCheck`, `GraphStrokeCheck`, `LivingSvgCheck`; both side by side; 90 strokes with no pause, 57 frames a second beside the module's 29. Not with a real controller.
+20. **Frequency Comb nodes** and **Oscilloscope Ribbon nodes.** Two new nodes on any path (`AlcGraphSound`): **Spectrum teeth**, and **Sound wave**, which gives the wave as a path too. Both show while the pen is down; the old ones waited for it to lift.
+   `Music.range` gives how loud the tones between two pitches are; music that has only bands works it out from those.
+   The old Feedback is the Feedback node. Its slider starts at 0 echoes, as the old button started off. The old buttons that change how it looks are sliders here (Side, Skyline, Ribbon: below a half is off), so MIDI reaches them. Flip is Side; Sync is Hold still, on the node.
+   Checked: `SoundNodeCheck`; side by side; 90 strokes with no pause, 58 frames a second each, where the modules move 30 times a second.
+21. **Perlin Flow nodes, Glitter nodes, Stipple and Grain nodes, Harmonic Smoke nodes, Smoke Drift nodes.** Four new nodes: **Glitter** (`AlcGraphGlitter`), **Music stipple**, **Smoke puffs** and **Smoke wisps** (`AlcGraphSmoke`).
+   **Field lines** learnt what Perlin Flow does: a smooth field, a number of lines in all, a swing on the kick, a length that follows the bass. All off by default, so Flow Field nodes are as they were.
+   Smoke wisps that have faded take their stroke off the canvas, as the old brush does (`Op.spent`, `AlcGraphRun.spent`). New: with Life at 0 they hang in the air for good.
+   A mark's sheets can each have a line width of their own (`Marks.width(sheet)`).
+   Different from the old ones: smoke and stipple start under the pen, not when it lifts. The Rise slider of Harmonic Smoke no longer goes below 0; Rise on the node does.
+   Checked: `SmokeNodeCheck`; side by side; strokes with no pause. Frames a second, new beside old (90 strokes, Smoke Drift 36): Perlin Flow 11 / 11, Glitter 58 / 57, Stipple 57 / 30, Harmonic Smoke 9 / 8, Smoke Drift 55 / 57.
+22. **Particle Burst, Ink Bleed, Voronoi Shatter, Voronoi Cellular Weave** (`AlcGraphShatter`, `AlcGraphWash`). New nodes: Burst apart (any points; once or on
+    each kick), Shards (snap back or drift on), Living cells (its hearts are points for other nodes), Wash (its edge is an output of its own).
+    90 strokes with no pause, frames a second, old and new: Particle Burst 56 and 57, Voronoi Shatter 51 and 50, Voronoi Cellular Weave 28 and 57; all 90 move.
+    Ink Bleed 0.7 and 9: paint that has dried rests in both, so none move after that. A wash dries by the clock: counted in frames, many wet strokes
+    slowed each other down and stayed wet. `ShatterNodeCheck`.
+23. **Mycelium, Kintsugi, Christmas Lights, Moire, Frost** (`AlcGraphThreads`, `AlcGraphCrack`, `AlcGraphLights`, `AlcGraphMoire`, `AlcGraphFrost`), each with a node of
+    its own: Mycelium, Crack, Fairy lights, Moire, Frost. Their pulse, shadow, light, sockets, second set of lines and glints are outputs, so each can have its own layer.
+    Mycelium threads find each other through `Ground.webs`; without that they circle their own stroke, never join up, and there are half as many again.
+    They find the lines of Brush Lab and node strokes, not those of the other old brushes, as the old one did.
+    Moire's straight lines and rings are worked out whole and cut at the band, not square by square. Its turn starts at rest with each stroke, not when Kinseam started.
+    90 strokes with no pause, frames a second, old and new: Mycelium 18 and 27 (after 18 s), Kintsugi 29 and 57, Christmas Lights 4 and 8, Moire 16 and 56, Frost 55 and 53.
+    All move, but for Moire: in 22 of the 90 short strokes the picture changed enough to count within 2 seconds (58 for the old one). On the nodes, not the sliders: Kintsugi's Grow, Moire's Pattern.
+    `FrostNodeCheck`.
+24. **Tessellation, Lightning, Silk Ribbon, Storm Clouds, Circuit Trace, Texture Fill** (`AlcGraphTiles`, `AlcGraphBolt`, `AlcGraphSilk`, `AlcGraphCloud`, `AlcGraphCircuit`,
+    `AlcGraphFill`): the last six, so all 37 old brushes have a node brush. Nodes: **Tiles**, **Lightning**, **Silk strands**, **Storm cloud**, **Circuit** and the colour node **Two textures**.
+    Circuit also gives its straight path and its corners, Tiles the middles of its tiles.
+    - *Two textures* paints a whole layer through `Look.fill`, a `TexturePaint`, so any marks can wear it. Strokes whose tile would be the same in a frame share one (`TILES`); a tile
+      is only painted over once nobody has shown it for some frames, and Freeze gives a stroke a copy of its own (`AlcGraphRun.keep`). "clouds" and "seams" are made by Kinseam. The brush asks for
+      Texture Fill's own `clouds.png` and `seams.png` first and takes those two if the files are missing, so it looks right on any computer.
+    - *Line or shape* can draw **by its shape**: filled if the stroke goes round something, else a line. A shape that was a line and closed is now filled (`BrushLab.put` never went back).
+    - A gradient's end may have its own colour change and opacity (`Marks.tintTo`), for the clouds and the silk.
+    - The old brushes' own geometry moved into the core and both use it: `AlcCircuit` (was `CircuitGeometry`), `AlcFillTexture` (was `FillTexture`).
+    - Different from the old ones: only eight sliders fit on a brush, so Tessellation's Gap, Angle, Grid and Colours, Lightning's Hold, Flicker and Cycle, Storm Clouds' Flat Base, Circuit Trace's Corners, Ends,
+      Press Pads, Gap, Jog Size, Grid and Spectrum, and Texture Fill's textures, inverts and Music are on the nodes. Texture Fill's two Scales are one slider, Size. Lightning's three drum switches are one list.
+      Silk's and Tessellation's colours run there and back instead of jumping from last to first. A tessellation stroke that is undone leaves its places to the later strokes.
+    - Speed, new engine, no pause between strokes, old and new (frames a second, software drawing on Linux): 90 strokes of Tessellation 54.6 and 56.6, Lightning 44 to 49 and 57 to 60, Silk Ribbon 55.7 and 55.4,
+      Storm Clouds 9.8 to 11.8 and 10.4 to 11.5, Circuit Trace 56 and 58; 60 circles of Texture Fill 28 and 55 (the old one's own clock runs at 30). All strokes kept moving; Storm Clouds churn slowly, 73 of 90 had changed within two seconds.
+    - All 37 in the running program: drawn, saved as a canvas, opened, saved and opened again. Every one came back, and those that move went on moving. A Spin Shapes stroke can swing out of the picture for a while, as the old one does.
+    - Checks: `TilesNodeCheck`, new. Not tried: a tablet, Windows, Resolume, Jacob's own two texture files.
+
 ## Saved canvases come back moving
 
 Jacob, 2026-12-29: every stroke stays alive to the music. Until now only 21 old brushes did after Save Canvas and Open Canvas; Brush Lab and

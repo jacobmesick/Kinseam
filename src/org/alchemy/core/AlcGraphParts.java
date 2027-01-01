@@ -52,6 +52,13 @@ public final class AlcGraphParts {
         /** the land its Topography nodes share with the other strokes, and whether this stroke is on the canvas (null: it is alone) */
         public AlcGraphLand.Ground ground;
         public AlcGraphLand.Here here;
+        /** the strokes it counts itself among, for Strokes back (null: it is alone) */
+        public AlcGraphTrail.Row row;
+        /** where strokes with a Cutter find each other (null: it is alone) */
+        public AlcGraphSpin.Table cuts;
+        /** the toolbar's line weight when it was drawn, and whether it fills shapes */
+        public float weight = 1;
+        public boolean filled;
         /** source name > its value (or hit count) as each point was drawn */
         public final Map<String, float[]> drawn = new HashMap<String, float[]>();
         /** a pen that fills: the area it closed when it lifted, or tapped in (null: none) */
@@ -85,6 +92,25 @@ public final class AlcGraphParts {
 
         /** the spectrum, 0..1, low notes first (null: silence) */
         float[] bands();
+
+        /** how loud the tones between two pitches are, 0..1, in hertz */
+        default float range(float low, float high) {
+            float[] b = bands();
+            if (b == null || b.length == 0) {
+                return 0;
+            }
+            int from = place(low, b.length), to = Math.max(from, place(high, b.length));
+            float sum = 0;
+            for (int i = from; i <= to; i++) {
+                sum += b[i];
+            }
+            return sum / (to - from + 1);
+        }
+
+        /** which of so many bands, from 20 to 20,000 Hz, a pitch is in */
+        static int place(float hz, int of) {
+            return Math.max(0, Math.min(of - 1, (int) (Math.log(Math.max(20, hz) / 20) / Math.log(1000) * of)));
+        }
 
         /** how loud it is and how much bass there is, as they come, 0..1; and how high the note is, 0..1 (how bright the sound, with no clear note) */
         float level();
@@ -213,6 +239,8 @@ public final class AlcGraphParts {
         boolean rows;
         /** converted brushes: the line's taper (Path.taper) */
         float taper;
+        /** how strong a mark on each is, 0..1 (null: as strong as any) */
+        float[] alpha;
         /** what marks on them are cut off at (null: nothing) */
         AlcAreaFill.Region clip;
 
@@ -285,6 +313,11 @@ public final class AlcGraphParts {
             return Float.NaN;
         }
 
+        /** ...where each sheet has a line of its own */
+        float width(int sheet) {
+            return width();
+        }
+
         /** how much their shades differ when the layer has one colour, 0..1, and how many shades there are */
         float vary() {
             return 0;
@@ -308,9 +341,24 @@ public final class AlcGraphParts {
             return i;
         }
 
+        /** marks on different sheets never share a shape, even in the same colour: a later sheet lies on top */
+        int sheet(int i) {
+            return 0;
+        }
+
         /** the colour its layer gave mark i, on its way through */
         Color tint(int i, Color c) {
             return c;
+        }
+
+        /** ...and the colour it blends into */
+        Color tintTo(int i, Color c) {
+            return tint(i, c);
+        }
+
+        /** mark i blends into the next one's colour, from x, y to x, y (null: one colour all over). A fifth number: into that slot's colour */
+        float[] blend(int i) {
+            return null;
         }
 
         /** one more shape on top of them all (null: none now) */

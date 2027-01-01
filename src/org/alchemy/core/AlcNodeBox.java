@@ -160,7 +160,7 @@ final class AlcNodeBox {
     }
 
     private String affects(AlcGraph.Node n) {
-        return "new".equals(g.choice(n, "affects")) ? ", new" : "";
+        return "new".equals(g.choice(n, "affects")) ? ", new" : "drawn".equals(g.choice(n, "affects")) ? ", drawn" : "";
     }
 
     /** its only output, and the input that is worked on, go on the title line, so a chain of nodes runs straight */
@@ -757,6 +757,9 @@ final class AlcNodeBox {
 
     /** a texture's name as it is shown */
     static String picture(String s) {
+        if ("all".equals(s)) {
+            return "All shapes";
+        }
         int dot = s.lastIndexOf('.');
         return cap(s.substring(s.lastIndexOf('/') + 1, dot > s.lastIndexOf('/') ? dot : s.length()));
     }

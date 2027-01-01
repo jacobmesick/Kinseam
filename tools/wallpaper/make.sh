@@ -25,6 +25,7 @@ done
 cp tools/wallpaper/viewer/{index.html,viewer.js} "$OUT/"
 cp docs/logo/kinseam-mark.svg "$OUT/kinseam.svg"
 if [ -n "${SIGNATURE:-}" ]; then "$PY" tools/wallpaper/signature.py "$SIGNATURE" "$OUT/signature.png"; fi
+"$PY" tools/wallpaper/bundle.py "$OUT"
 "$PY" - "$TITLE" "$OUT" <<'PYEOF'
 import json, sys
 p = json.load(open('tools/wallpaper/viewer/project.json')); p['title'] = 'Kinseam - ' + sys.argv[1]

@@ -49,6 +49,17 @@ public final class AlcGraphRun {
         /** an outline this wide (NaN: filled) */
         public float width = Float.NaN;
         public GradientPaint gradient;
+        /** does its gradient fade with its opacity? (a slider brush's doesn't, and looks that way) */
+        boolean fades;
+
+        /** its gradient as the canvas wants it: its colours as solid as it is */
+        public GradientPaint paint() {
+            if (gradient == null || !fades || alpha >= 255) {
+                return gradient;
+            }
+            Color a = gradient.getColor1(), b = gradient.getColor2();
+            return new GradientPaint(gradient.getPoint1(), new Color(a.getRed(), a.getGreen(), a.getBlue(), alpha), gradient.getPoint2(), new Color(b.getRed(), b.getGreen(), b.getBlue(), alpha * b.getAlpha() / 255));
+        }
         /** where it goes among its layer's pieces */
         int order;
         /** its layer's shading and texture */
@@ -67,7 +78,7 @@ public final class AlcGraphRun {
                 return;
             }
             Color c = new Color(colour.getRed(), colour.getGreen(), colour.getBlue(), Math.min(255, alpha));
-            java.awt.Paint p = look.texture == null ? null : AlcGrain.paint(look.texture, colour, alpha, look.strength, look.grain, look.grainX, look.grainY);
+            java.awt.Paint p = look.fill != null ? look.fill : look.texture == null ? null : AlcGrain.paint(look.texture, colour, alpha, look.strength, look.grain, look.grainX, look.grainY);
             g.setPaint(p != null ? p : gradient != null ? gradient : c);
             java.awt.Composite was = g.getComposite();
             if (p == null && gradient != null && alpha < 255) {
@@ -85,6 +96,11 @@ public final class AlcGraphRun {
 
     static final Look PLAIN_LOOK = new Look();
 
+    /** Freeze: a finished shape keeps the pictures it is painted with as they are now */
+    public static void keep(AlcShape s) {
+        AlcGraphFill.keep(s);
+    }
+
     /** How a layer's shapes are shaded and textured (as AlcShape has them) */
     public static final class Look {
 
@@ -92,9 +108,11 @@ public final class AlcGraphRun {
         public float depth = 0.5f, travel, strength, grain = 100, grainX, grainY;
         /** null: none */
         public String texture;
+        /** what a Two textures node paints it with, in place of its colour (null: none) */
+        public java.awt.Paint fill;
 
         boolean same(Look o) {
-            return this == o || shading == o.shading && depth == o.depth && travel == o.travel && strength == o.strength && grain == o.grain && grainX == o.grainX && grainY == o.grainY
+            return this == o || fill == o.fill && shading == o.shading && depth == o.depth && travel == o.travel && strength == o.strength && grain == o.grain && grainX == o.grainX && grainY == o.grainY
                     && (texture == null ? o.texture == null : texture.equals(o.texture));
         }
     }
@@ -269,8 +287,35 @@ public final class AlcGraphRun {
                     && "drawn".equals(g.choice(n, "when"))) {
                 l.add(s);
             }
+            for (int d = 0; "drumhits".equals(n.type) && d < 3; d++) {
+                l.add(AlcGraphStamp.HITS[d]);
+            }
+            for (String e : "calligraphy".equals(n.type) ? AlcGraphScript.EDGES : new String[0]) {
+                l.add(e);
+            }
         }
         return l;
+    }
+
+    /** before a pin's id: where its slider stood, in Ink.drawn */
+    static final String PIN = "pin ";
+
+    /** The pins a brush needs kept as each point is drawn, by their place in Ink.drawn, and where the brush has them */
+    public static Map<String, Float> drawnPins(AlcGraph g) {
+        Map<String, Float> l = new java.util.TreeMap<String, Float>();
+        for (AlcGraph.Node n : g.nodes) {
+            if (AlcNodes.PIN.equals(n.type) && "drawn".equals(g.choice(n, "affects"))) {
+                l.put(PIN + n.id, g.num(n, "v"));
+            }
+        }
+        return l;
+    }
+
+    /** Where one of them stands now. was: the point before's (NaN: none). It gets there over a few points, so the line has no step in it */
+    public static float drawnPin(AlcGraphPins pins, Map<String, Float> l, String pin, float was) {
+        String id = pin.substring(PIN.length());
+        float to = AlcLiving.turned(id, pins.value(id, l.get(pin)));
+        return Float.isNaN(was) || Math.abs(to - was) < 0.002f ? to : was + (to - was) * 0.15f;
     }
 
     long change() {
@@ -400,6 +445,23 @@ public final class AlcGraphRun {
     /** Did something grow, fly or flash this frame? Then it is worth drawing again even under the pen */
     public boolean grew() {
         return grew;
+    }
+
+    /** Has the stroke faded away for good, so that it can leave the canvas? */
+    public boolean spent() {
+        boolean any = false;
+        for (int i = 0; i < inBrush; i++) {
+            any |= ops.get(i).spent();
+        }
+        if (!any) {
+            return false;
+        }
+        for (Piece p : shown) {
+            if (p.alpha > 0 && p.path != null && p.path.getCurrentPoint() != null) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /** Does anything in it move by itself after the pen lifts? */

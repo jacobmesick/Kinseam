@@ -134,6 +134,12 @@ Give every kind of mark its own Layer, so each can have its own colour, opacity 
 There is one, and it always stays. Plug in the last Layer and a free socket appears for the next.
 @ topography
 Give its **Layer** a **Ramp** with **Along** in it, and the map is coloured by height: green valleys, brown slopes, snow on top. Plug **Pressure** into **Height** and pressing hard raises a mountain.
+@ strokesback
+Plug it into **Colour** and your strokes run from the first swatch to the second as you go on drawing. Plugged into **Opacity**, **What is left** lets the oldest fade away.
+@ stretch
+Put it straight after the **Pen path**: it goes by how fast the pen itself moved.
+@ drawnline
+For a plain line that follows the toolbar. Use **Ribbon** when the pressure should shape it.
 @ lattice
 Put **Stamps** where the points are for a net of stars, or plug **Pressure** into **Width** for a band that swells as you press.
 @ roots
@@ -183,3 +189,67 @@ Put it after any path, a **Scrawl** or **Field lines**, to make it dance.
 % contours.width How wide each line is, in pixels
 % grow.width On the Marks output: how wide the branches are, in pixels
 % grow.length How long the longest branch is, in pixels
+@ march
+For anything that should run along a stroke: put **Small shapes**, **Dots**, **Stamps** or your own SVG on the points. The points keep their colour and shape as they go.
+@ smallshapes
+**Mixed** gives every point its own shape. For shapes that swell with the bass, plug **Bass** into **Size**.
+@ runs
+A low **Corner** keeps small letters readable; a high one makes long, clean lines. Give it to **Line or shape** with **Corners** on straight.
+@ turntable
+Set **Slowest** and **Fastest** the same and all your strokes turn together, like one drawing on a record player.
+@ cutter
+Put a pin on **Cuts** that only changes new strokes: at 0 you paint, at 100 you cut. Draw a few filled shapes, then cut into them.
+@ drumhits
+Put **Stamps**, **My SVG** or **Shapes from a file** on the points. To colour the drums apart, give **Kicks**, **Snares** and **Hats** a layer each.
+@ filestamps
+Fill one PDF or SVG with small drawings of your own, add it with **Add shapes...**, and every point takes one of them.
+@ glow
+Give its layer a **Ramp** with **Ping pong** once and **Slide** on time, and the colours run along the light. A second layer of **Particles** thrown on hats makes sparks.
+@ rolling
+Give all three outputs a layer of their own and the same **Ramp**. **The copies, as paths** lets you put anything on the copies: stamps, dashes, a glow.
+@ flowers
+A **Palette** in the layer's Colour gives each ring its own colour, or each flower with **Colours run** on flower by flower. Put them on **Drum hits** and they come up where the drums hit.
+@ calligraphy
+Write with the music on: the sound goes into the edges as you go. A **Ramp** in the layer's Colour runs along the ink. Give **Droplets** a layer and a colour of their own, or leave them out.
+@ teeth
+A **Ramp** in the layer's Colour gives bass one colour and hats another. Two layers with the same teeth, one a **Skyline** at low Opacity, make a glow behind the comb.
+@ soundwave
+Send **The wave, as a path** into a **Glow** for a lamp on a scope, or into **Mirror copies**. **Feedback** after it leaves waves that drift off.
+@ glitter
+Raise **Pale** for frost, or bring it to 0 so that every sparkle has your colour. A **Ramp** in the layer's Colour runs along the trail.
+@ stipple
+Give **Grain** a layer and a colour of its own and it glints like mica. A **Shape** under it at low Opacity makes the shading denser.
+@ puffs
+Keep the layer's Opacity low, about 60, so the puffs build up where they overlap. Turn **Colour by note** down to 0 for plain smoke, and give the layer a **Ramp** to choose each note's colour yourself.
+@ wisps
+With **Life** at 0 the smoke hangs in the air and goes on curling for good. Put **Mirror copies** before it and every copy turns to smoke.
+@ burstapart
+Put it between any points and what is drawn on them: **Points along**, then this, then **Small shapes** or **Flowers**. Set **Bursts** to once for fireworks.
+@ wash
+Give **Edge** a layer of its own under the glazes, in a darker colour, for the rim that watercolour leaves. Several strokes in different colours mix where they overlap.
+@ shards
+Draw round something and it breaks. A **Ramp** in the layer's Colour runs across the shards. With **Then** on drift on, every kick takes it further apart.
+@ livingcells
+Put **Dots**, **Flowers** or a **Glow** of its own on **Hearts**. Filled cells under a web in another colour look like stained glass.
+@ mycelium
+Draw several strokes near each other and they join up. Give **Spores and knots** to **Dots** or **Flowers**, and **Pulse** a layer in a brighter colour.
+@ crack
+Give **Shadow** a dark layer underneath. A **Palette** in gold colours makes each seam its own gold; any other colour works too.
+@ fairylights
+A thin **Ribbon** makes the wire. Put **Light round them** underneath the bulbs, with the same **Ramp** set to in turn. For sequence, give both as many **Colours**.
+@ moire
+Put both outputs on layers of their own, and try two colours. Keep **Angle** small: the wider the turn, the finer the waves.
+@ frost
+Give **Glints** a white layer. A **Ramp** in ice colours runs from the big needles to the finest ones.
+@ tiles
+A **Ramp** in the layer's Colour runs along the band, or makes a mosaic with **Mix** up. Put **Dots** or **Flowers** on **Middles**. Strokes that share a grid fit together like one floor.
+@ lightning
+Put **Light round it** on a layer underneath, a little bluer than the bolt. For a storm, tap here and there and set **Strikes on** to snares.
+@ silk
+Give the layer a **Ramp**: its colours flow down the strands. With **Weave** up every strand goes its own way through them.
+@ cloud
+**Lightning inside** and **Bolt** want layers of their own above the cloud, nearly white. Turn **Storm** down to 0 for a quiet sky.
+@ circuit
+**Straight path** goes into anything that draws along a line: a **Glow** makes neon tubes, **Fairy lights** blink along it like a control panel. Put **Flowers** or **Small shapes** on **Corners**. With several **Lines**, a **Ramp** set to in turn gives each its own colour, like a subway map.
+@ twotextures
+Plug it into the Colour of any layer: tiles, clouds or a **Ribbon** can all wear it. Your own pictures are in both lists; add more with **Add texture...** there.

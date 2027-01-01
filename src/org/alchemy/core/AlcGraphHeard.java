@@ -19,7 +19,14 @@ public final class AlcGraphHeard implements AlcGraphParts.Music {
     private long at = Long.MIN_VALUE, waveAt = Long.MIN_VALUE, bandsAt = Long.MIN_VALUE;
     private float[] wave, bands;
 
+    private final AlcGraphScript.Recorder written = new AlcGraphScript.Recorder();
+
     public float now(String source) {
+        for (int i = 0; i < 2 && source.startsWith("Wave"); i++) {
+            if (AlcGraphScript.EDGES[i].equals(source)) {
+                return written.next(i, wave(), AlcTime.ms());
+            }
+        }
         long now = AlcTime.ms();
         if (now != at) {
             at = now;
@@ -63,6 +70,11 @@ public final class AlcGraphHeard implements AlcGraphParts.Music {
             wave = silent() ? null : AlcAudio.get().getWaveform(null);
         }
         return wave;
+    }
+
+    @Override
+    public float range(float low, float high) {
+        return silent() ? 0 : AlcAudio.get().getRange(low, high);
     }
 
     public float[] bands() {

@@ -120,6 +120,13 @@ public class GraphStrokeCheck {
         }
     }
 
+    /** how much of a shape there is on an upright line */
+    static double thick(Bench b, int i, double x) {
+        java.awt.geom.Area a = new java.awt.geom.Area(b.shapes().get(i).getPath());
+        a.intersect(new java.awt.geom.Area(new java.awt.geom.Rectangle2D.Double(x, 0, 0.5, 400)));
+        return a.getBounds2D().getHeight();
+    }
+
     static double tall(AlcShape s) {
         return s.getPath().getBounds2D().getHeight();
     }
@@ -240,6 +247,36 @@ public class GraphStrokeCheck {
         need(Math.abs(tall(b.shapes().get(0)) - was) < 0.01, "a pin for new strokes leaves drawn ones alone");
         b.stroke();
         need(tall(b.shapes().get(1)) > was + 10, "and the next stroke has it");
+        b.close();
+
+        // ---- a pin turned while the line is drawn
+        String turned = String.format(pinned, "drawn");
+        b = new Bench(lab, "As drawn", turned);
+        for (int k = 0; k <= 40; k++) {
+            if (k == 20) {
+                AlcGraphPins.of("As drawn").set("p", 2);
+            }
+            b.pen(k, 1);
+        }
+        b.lift();
+        b.frames(2);
+        double thin = thick(b, 0, 115), wide = thick(b, 0, 525);
+        need(thin > 5 && Math.abs(wide / thin - 2) < 0.1, "a pin turned while you draw changes the line from there on (" + thin + ", " + wide + ")");
+        AlcGraphPins.of("As drawn").set("p", 0.5f);
+        b.frames(2);
+        need(thick(b, 0, 525) == wide && thick(b, 0, 115) == thin, "and leaves it alone once it is drawn");
+        b.close();
+        // a living drawing gives the brush the turns the stroke was drawn with, wherever the pin stands now
+        b = new Bench(lab, "As drawn", turned);
+        b.box.turned.put("p", 1f);
+        for (int k = 0; k <= 40; k++) {
+            if (k == 20) {
+                b.box.turned.put("p", 2f);
+            }
+            b.pen(k, 1);
+        }
+        b.lift();
+        need(thick(b, 0, 525) == wide && thick(b, 0, 115) == thin, "drawn again from a living drawing, it comes out the same");
         b.close();
 
         // ---- a pen that reports its pressure late
