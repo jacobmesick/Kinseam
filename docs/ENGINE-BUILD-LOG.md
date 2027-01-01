@@ -740,3 +740,7 @@ Branch `claude/glass-and-nodes` (local) = `claude/stained-glass` with `claude/ma
 - In the app, hidden, with Jacob's settings and made-up sound, one 6 s line of about 7000 px: Stained Glass 0.5 FPS with stalls of up to 2011 ms
   before, 60 and none now. All 72 brushes in the list: none under 56 FPS.
 - SliderSwapCheck fails now and then on the emit items, on the versions before this too.
+- Ink Bleed nodes still fell to 15 FPS on such a line (7 before): twenty glazes, each with its own guide. A guide that takes over
+  4 ms is now drawn behind the scenes, the last one staying up until it is ready, and the brush list's live preview draws at most a
+  tenth of the time. 60 FPS. Left: one hitch of 0.1 to 0.2 s as the pen lifts on Ink Bleed and Storm Clouds (the picture of the canvas then).
+- Try-out copy: kinseam-dev/try-both, "Try Kinseam both.cmd", Spout name KinseamTryBoth. Not pushed, merged or released.

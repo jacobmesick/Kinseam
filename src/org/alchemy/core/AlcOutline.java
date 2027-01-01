@@ -131,7 +131,7 @@ public final class AlcOutline {
     }
 
     /** Paints the outline on the canvas on screen (the canvas never calls this for an output) */
-    static void paintCanvas(Graphics2D g, AlcCanvas c) {
+    static void paintCanvas(Graphics2D g, final AlcCanvas c) {
         int m = mode;
         if (m == OFF) {
             return;
@@ -140,7 +140,13 @@ public final class AlcOutline {
         try {
             List<AlcShape> live = c.createShapes;
             List<AlcShape> list = pick(m, c.shapes, live, now);
-            paint(g, list, m, now, Math.max(0, list.size() - live.size()));
+            paint(g, list, m, now, Math.max(0, list.size() - live.size()), new Runnable() {
+
+                @Override
+                public void run() {
+                    c.repaint();
+                }
+            });
             if (animating(c.shapes, now)) {
                 c.repaint(40);
             }
@@ -197,6 +203,11 @@ public final class AlcOutline {
     /** Draws the outline: a faint dark halo with a thin cyan line on top, so it shows on any colour.
      *  list[liveFrom..] are strokes still being drawn: always full, however long they take. */
     static void paint(Graphics2D g, List<AlcShape> list, int m, long now, int liveFrom) {
+        paint(g, list, m, now, liveFrom, null);
+    }
+
+    /** again: called from another thread when a new one is ready */
+    private static void paint(Graphics2D g, List<AlcShape> list, int m, long now, int liveFrom, Runnable again) {
         if (list.isEmpty()) {
             return;
         }
@@ -222,11 +233,12 @@ public final class AlcOutline {
             l.fade = f;
             lines.add(l);
             int times = l.mirror == null ? 1 : 1 + l.mirror.length;
-            for (java.awt.geom.PathIterator it = l.path.getPathIterator(null); !it.isDone() && corners < MANY; it.next()) {
-                corners += times;
+            for (java.awt.geom.PathIterator it = l.path.getPathIterator(null); !it.isDone(); it.next()) {
+                l.corners++;
             }
+            corners += l.corners * times;
         }
-        if (corners < MANY || !shared || !strips(g, lines)) {
+        if (corners < MANY || !shared || !strips(g, lines, again)) {
             Graphics2D g2 = (Graphics2D) g.create();
             try {
                 draw(g2, lines);
@@ -242,6 +254,7 @@ public final class AlcOutline {
         java.awt.geom.GeneralPath path;
         AffineTransform[] mirror;
         boolean halo;
+        int corners;
         float fade;
     }
 
@@ -249,70 +262,166 @@ public final class AlcOutline {
     private static final int MANY = 1200;
     /** (off: for the tests) */
     static boolean shared = true;
-    /** what the strips are drawn in, kept from frame to frame */
-    private static java.awt.image.BufferedImage sheet;
+    /** may it be drawn behind the scenes? (off: for the tests) */
+    static boolean behind = true;
+    /** drawn at once while that takes no longer than this, ns */
+    private static final long QUICK = 4000000;
+    /** the last one drawn, one put aside to draw in, and one being drawn */
+    private static Sheet shown, spare;
+    private static java.util.concurrent.Future<Sheet> coming;
+    private static long took, painted;
+    private static java.util.concurrent.ExecutorService drawer;
 
-    /** Draw it in strips on the drawing threads, then put them on the canvas. false: it can't be done here */
-    private static synchronized boolean strips(Graphics2D g, final List<Line> lines) {
+    /** the outline drawn on a picture of its own: where on the canvas, of what */
+    private static final class Sheet {
+
+        java.awt.image.BufferedImage im;
+        java.awt.Rectangle on, clip;
+        AffineTransform to;
+        List<Object> of;
+    }
+
+    /** Draw it in strips on the drawing threads, or behind the scenes, and put it on the canvas as one picture. false: it can't be done here */
+    private static synchronized boolean strips(Graphics2D g, final List<Line> lines, final Runnable again) {
         final AffineTransform to = g.getTransform();
-        java.awt.Rectangle clip = g.getClipBounds();
-        if (clip == null) {
+        final boolean whole = g.getClipBounds() == null;   // (a picture of the canvas, as when the pen lifts: not the screen)
+        final java.awt.Rectangle clip;
+        try {
+            clip = !whole ? g.getClipBounds() : to.createInverse().createTransformedShape(g.getDeviceConfiguration().getBounds()).getBounds();
+        } catch (java.awt.geom.NoninvertibleTransformException ex) {
             return false;
         }
-        // the pixels it covers
+        // the pixels it covers, and what is on them
         java.awt.geom.Rectangle2D all = null;
+        final List<Object> of = new ArrayList<Object>();
         for (Line l : lines) {
             java.awt.geom.Rectangle2D b = l.path.getBounds2D();
             b = new java.awt.geom.Rectangle2D.Double(b.getX() - 3, b.getY() - 3, b.getWidth() + 6, b.getHeight() + 6);
-            java.awt.geom.Rectangle2D whole = b;
+            of.add(System.identityHashCode(l.path));
+            of.add(System.identityHashCode(l.mirror));
+            of.add(l.corners);
+            of.add(l.fade);
+            of.add(b);
+            java.awt.geom.Rectangle2D wide = b;
             for (int i = 0; l.mirror != null && i < l.mirror.length; i++) {
-                whole = whole.createUnion(l.mirror[i].createTransformedShape(b).getBounds2D());
+                wide = wide.createUnion(l.mirror[i].createTransformedShape(b).getBounds2D());
             }
-            all = all == null ? whole : all.createUnion(whole);
+            all = all == null ? wide : all.createUnion(wide);
         }
-        if (all == null) {
+        if (all == null || !all.intersects(clip)) {
             return true;
         }
         final java.awt.Rectangle on = to.createTransformedShape(all.createIntersection(clip)).getBounds();
         on.grow(1, 1);
-        if (!all.intersects(clip)) {
-            return true;
-        }
         if ((long) on.width * on.height > 40000000L) {
             return false;
         }
-        if (sheet == null || sheet.getWidth() < on.width || sheet.getHeight() < on.height) {
-            sheet = new java.awt.image.BufferedImage(Math.max(on.width, sheet == null ? 0 : sheet.getWidth()), Math.max(on.height, sheet == null ? 0 : sheet.getHeight()),
+        final int many = Math.max(1, Math.min(24, on.height / 32));
+        if (whole || coming != null && behind && !(shown != null && shown.to.equals(to) && shown.clip.equals(clip))) {
+            // another picture, or the canvas moved under the one being drawn: this one on its own
+            Sheet s = new Sheet();
+            s.on = on;
+            s.to = to;
+            fill(s, lines, many);
+            put(g, s);
+            return true;
+        }
+        long now = System.nanoTime();
+        boolean fits = now - painted < 500000000L;   // (one from before a rest isn't shown again)
+        painted = now;
+        if (coming != null && (coming.isDone() || !behind)) {
+            try {
+                Sheet s = coming.get();
+                spare = shown;
+                shown = s;
+            } catch (Exception ex) {
+                took = 0;
+            }
+            coming = null;
+        }
+        fits &= shown != null && shown.to.equals(to) && shown.clip.equals(clip);
+        if (!fits || !shown.of.equals(of)) {
+            if (coming == null) {
+                final Sheet s = spare == null || spare == shown ? new Sheet() : spare;
+                spare = null;
+                s.on = on;
+                s.clip = clip;
+                s.to = to;
+                s.of = of;
+                if (fits && behind && took > QUICK) {
+                    for (Line l : lines) {
+                        l.path = (java.awt.geom.GeneralPath) l.path.clone();   // (it may be drawn on meanwhile)
+                    }
+                    if (drawer == null) {
+                        drawer = java.util.concurrent.Executors.newSingleThreadExecutor(new java.util.concurrent.ThreadFactory() {
+
+                            @Override
+                            public Thread newThread(Runnable r) {
+                                Thread t = new Thread(r, "Alchemy render outline");   // (so named, AlcParallel leaves it all to this thread)
+                                t.setDaemon(true);
+                                t.setPriority(Thread.NORM_PRIORITY - 1);
+                                return t;
+                            }
+                        });
+                    }
+                    coming = drawer.submit(new java.util.concurrent.Callable<Sheet>() {
+
+                        @Override
+                        public Sheet call() {
+                            fill(s, lines, 1);
+                            if (again != null) {
+                                again.run();
+                            }
+                            return s;
+                        }
+                    });
+                } else {
+                    fill(s, lines, many);
+                    took = System.nanoTime() - now;
+                    spare = shown;
+                    shown = s;
+                }
+            }
+        }
+        put(g, shown);
+        return true;
+    }
+
+    private static void put(Graphics2D g, Sheet s) {
+        Graphics2D g2 = (Graphics2D) g.create();
+        try {
+            g2.setTransform(new AffineTransform());
+            java.awt.Rectangle r = s.on;
+            g2.drawImage(s.im, r.x, r.y, r.x + r.width, r.y + r.height, 0, 0, r.width, r.height, null);
+        } finally {
+            g2.dispose();
+        }
+    }
+
+    private static void fill(final Sheet s, final List<Line> lines, final int count) {
+        final java.awt.Rectangle on = s.on;
+        if (s.im == null || s.im.getWidth() < on.width || s.im.getHeight() < on.height) {
+            s.im = new java.awt.image.BufferedImage(Math.max(on.width, s.im == null ? 0 : s.im.getWidth()), Math.max(on.height, s.im == null ? 0 : s.im.getHeight()),
                     java.awt.image.BufferedImage.TYPE_INT_ARGB_PRE);
         }
-        final java.awt.image.BufferedImage im = sheet;
-        final int count = Math.max(1, Math.min(24, on.height / 32));
         AlcParallel.forEach(count, new java.util.function.IntConsumer() {
 
             @Override
             public void accept(int k) {
                 int top = on.height * k / count, high = on.height * (k + 1) / count - top;
-                Graphics2D g2 = im.getSubimage(0, top, on.width, high).createGraphics();
+                Graphics2D g2 = s.im.getSubimage(0, top, on.width, high).createGraphics();
                 try {
                     g2.setComposite(java.awt.AlphaComposite.Clear);
                     g2.fillRect(0, 0, on.width, high);
                     g2.setComposite(java.awt.AlphaComposite.SrcOver);
                     g2.translate(-on.x, -on.y - top);
-                    g2.transform(to);
+                    g2.transform(s.to);
                     draw(g2, lines);
                 } finally {
                     g2.dispose();
                 }
             }
         });
-        Graphics2D g2 = (Graphics2D) g.create();
-        try {
-            g2.setTransform(new AffineTransform());
-            g2.drawImage(im, on.x, on.y, on.x + on.width, on.y + on.height, 0, 0, on.width, on.height, null);
-        } finally {
-            g2.dispose();
-        }
-        return true;
     }
 
     private static void draw(Graphics2D g2, List<Line> lines) {
