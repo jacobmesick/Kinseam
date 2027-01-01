@@ -677,14 +677,18 @@ January 1, 2027. Local branch `claude/stained-glass`, from master 7bf9e2a3. Not 
    its glass again at each step. The same in .62 and .63. With plain settings the slowdown does not show.
 2. **Each cut is kept** (`AlcGraphLife.Cells.cut`, `keep`): by size, seam, angle, focus and band, up to 20000 cells a stroke, in a SoftReference. Dropped when the
    line changes.
-3. **Cutting is faster** (`AlcCells.Inside`, `trim`): a place is looked up among the edges at its own height, and the cells are trimmed side by side.
-   48.0 ms a cut before, 11.7 after; 30 of 30 random cuts the same to the last bit.
+3. **Cutting is faster** (`AlcCells.Inside`): a place is looked up among the edges at its own height, side by side. 48.7 ms a cut before, 22.7 after; 30 of 30
+   random cuts the same to the last bit. **Don't cut with one Area on two threads:** its curved edges keep what they last worked out. The first version did, and
+   35 of 2232 repeated cuts came out different; now 0 of 2224 (`CutSteadyCheck`, new).
 4. **New settings are cut behind the scenes** (`Cutters`), once the pen is up and not on the virtual clock: the glass there stays until the new cut is ready. So
    the width can follow the bass a moment late the first time it is asked for. First cuts, and cuts while drawing, are still made at once.
 5. **Measured** with a copy of Jacob's settings on the RTX 5090, demo sound (`kinseam-dev/release-63/rel/glass.py`, `glass40.py`): one stroke 23 to 31 FPS before, 60 after;
    20 and 40 strokes 60 FPS after. The first reading after a new stroke is still low (28 to 32 FPS, about two seconds).
    The run of the old build stopped before its 20 strokes, so there is no before figure for 20 or 40 from these runs.
 6. **Checks:** CellCuts (new: every frame the same as before with the cuts made at once), Cells, NodeGrowth, ShatterNode, GraphNodes, NodeLiving, GraphRun, LivingSvg pass.
-   **Not run:** the full set of checks. Not tested: the pen, real music, Resolume.
+   Full set on the fixed build: 203 ok, 12 fail, 8 that open a window not run. PenLift, PreviewCanvas, Replay, NodeConvert and UpdaterScript (needs /bin/sh) fail the same
+   with master's two files; GraphFile, GraphCost, NodeFold, Recipe and NodeColour were known; OnAir passes but does not end in time; DriftCores passed 3 of 3 alone.
+   NodeGrowth's "strings" and others fail now and then with master's files too. Not tested: the pen, real music, Resolume.
+   **Try-out copy:** `kinseam-dev/try-glass`, "Try Kinseam Stained Glass.cmd", with a fresh copy of Jacob's settings. A duplicate started and drew without errors.
 7. **Left:** with Walls on Shapes, moving glass rebuilds the wall map each frame (`AlcWalls.fill` from `BrushLab.updateWalls`). Contours, Shatter, Crack, Circuit,
    Tiles, Moire, Silk, Wash, Field and Lattice also work their shapes out again when a setting moves, and could keep them the same way.
