@@ -195,7 +195,7 @@ Every node, by what comes out of it and what goes into it.
 
 | | Comes out of | Goes into |
 |---|---|---|
-| **Signal** | every node under Pen, Music, Waves on the tempo, Song sections, and Time and chance, Pressure curve, Press attack, Dwell, Stroke direction, Lean direction, Strokes back, Curve, Math, Number, Fall, Travel, Spectrum along, Pin to properties, Read colour | Curve, Math, Fall, Travel, Pin to properties, Palette, Gradient, Spectrum, the Layer's **Colour**, and **any setting** that takes a wire |
+| **Signal** | every node under Pen, Music, Waves on the tempo, Song sections, and Time and chance, Pressure curve, Press attack, Dwell, Stroke direction, Lean direction, Strokes back, Curve, Math, Number, Fall, Delay, Remap, Stairs, Glide, Sine, Cosine, Step, Min, Max, Clamp, Absolute, Divide, Power, Remainder, Compare, Logic, Switch, Toggle, Count, Hold, Travel, Spectrum along, Pin to properties, Read colour | Curve, Math, Fall, Delay, Remap, Stairs, Glide, Sine, Cosine, Step, Min, Max, Clamp, Absolute, Divide, Power, Remainder, Compare, Logic, Switch, Toggle, Count, Hold, Travel, Pin to properties, Palette, Gradient, Spectrum, the Layer's **Colour**, and **any setting** that takes a wire |
 | **Path** | Pen path, Smooth, Jitter, Wave, Speed stretch, Taper, Snap to grid, Straight runs, Scrawl, Scope, Comb, Glitch, Slice, Mirror copies, Rows, Turn, Overshoot, Orbit, Drips, Turntable, Dance, Field lines, Crawl, Grow, Rolling copies, Sound wave, Circuit | Smooth, Jitter, Wave, Speed stretch, Taper, Snap to grid, Straight runs, Scrawl, Scope, Comb, Glitch, Slice, Mirror copies, Rows, Turn, Overshoot, Orbit, Drips, Turntable, Dance, Field lines, Crawl, Grow, Points along, Marching points, Drum hits, Spray, Points in an area, Line or shape, Ribbon, Glow, Rolling copies, Nib, Calligraphy, Lines, Glitter, Music stipple, Smoke puffs, Smoke wisps, Wash, Spectrum teeth, Sound wave, Rays, Weave, Shape, Fill lines, Cells, Shards, Living cells, Contours, Particles, Vine, Roots, Mycelium, Crack, Lightning, Silk strands, Storm cloud, Circuit, Fairy lights, Tiles, Moire, Frost, Topography, Harmonic lattice |
 | **Points** | Drips, Grow, Points along, Marching points, Drum hits, Spray, Points in an area, Scatter, Burst apart, Living cells, Vine, Roots, Mycelium, Circuit, Tiles, Harmonic lattice | Scatter, Burst apart, Dots, Small shapes, Flowers, Stamps, Shapes from a file, My SVG |
 | **Marks** | Grow, Line or shape, Ribbon, Glow, Rolling copies, Nib, Calligraphy, Lines, Glitter, Music stipple, Smoke puffs, Smoke wisps, Wash, Spectrum teeth, Sound wave, Rays, Weave, Dots, Small shapes, Flowers, Stamps, Shapes from a file, My SVG, Shape, Fill lines, Cells, Shards, Living cells, Contours, Particles, Vine, Roots, Mycelium, Crack, Lightning, Silk strands, Storm cloud, Circuit, Fairy lights, Tiles, Moire, Frost, Topography, Harmonic lattice, Cutter, Repeat marks, Feedback | Cutter, Repeat marks, Feedback, Layer |
@@ -319,6 +319,7 @@ Which way the pen leans, on tablets that report tilt. A mouse, or a pen standing
 | **Highs** | The top of the sound: cymbals, air and hiss. |
 | **Bright** | How bright the sound is: low when dark and muffled, high when crisp and airy |
 | **Change** | How fast the sound is changing: low on held notes, high when busy or glitchy |
+| **Intensity** | How intense the music is: how many hits, and how loud. It follows a build or a drop, not every beat |
 
 These have no inputs. **Value** comes out, from 0 to 1. **When** is *live* (it goes on moving after the pen lifts) or *drawn* (each part of the line keeps the value it had when you drew it).
 
@@ -472,6 +473,21 @@ Jumps up with a signal and falls away slowly: a kick that rings on. One value fo
 |---|---|---|---|---|
 | Fall time | 0 to 4000 | 300 | one value | How long it takes to fall away, in milliseconds |
 
+#### Delay
+
+The same signal, later: one layer answers the kick after the other. What the pen did goes straight through.
+
+![Delay at work](manual/nodes/delay.png)
+
+- **Goes in:** **Signal**
+- **Comes out:** **Value** (a signal)
+- **In the picture:** Pen path → Points along → Dots → Layer → Brush; Kick → Delay → Curve → Dots (Size)
+- **Try:** Kick straight into one layer's **Size**, and Kick through a Delay into another's: the second answers the first.
+
+| Setting | From, to | Starts at | Wire | What it does |
+|---|---|---|---|---|
+| Later | 0 to 2000 | 120 | one value | How much later, in milliseconds |
+
 #### Travel
 
 Sends the music along the line: a kick starts at one end and runs to the other. What the pen did is in its place already, so Pressure and the like go straight through.
@@ -489,6 +505,317 @@ Sends the music along the line: a kick starts at one end and runs to the other. 
 | Step | by the clock, on the beat | by the clock | by hand | By the clock: just as long as Takes. On the beat: the nearest part of a beat to it, from a sixteenth to eight |
 | From | start, end, middle | start | all along | Where it sets out |
 | Fades | 0 to 100 | 0 | all along | How much weaker it is at the far end, in percent |
+
+### Signals: Remap
+
+#### Remap
+
+Takes a signal from one range to another: 0 to 1 becomes 1 to 5.
+
+![Remap at work](manual/nodes/remap.png)
+
+- **Goes in:** **Signal**
+- **Comes out:** **Value** (a signal)
+- **In the picture:** Pen path → Points along → Stamps → Layer → Brush; Kick → Remap → Stamps (Size)
+- **Try:** Put it between **Kick** and **Size**: 1 at rest and 5 on the hit, and the marks jump to five times their size.
+
+| Setting | From, to | Starts at | Wire | What it does |
+|---|---|---|---|---|
+| From low | -10 to 10 | 0 | all along | The lowest the signal gets |
+| From high | -10 to 10 | 1 | all along | The highest the signal gets |
+| To low | -10 to 10 | 1 | all along | What the lowest becomes |
+| To high | -10 to 10 | 5 | all along | What the highest becomes. Less than To low turns it upside down |
+| Past the ends | stop there, go on, start over, turn back | stop there | all along | Stop there: never further than To low and To high. Go on: it may. Start over: round again from the other end. Turn back: there and back |
+
+#### Stairs
+
+Cuts a smooth signal into even steps.
+
+![Stairs at work](manual/nodes/stairs.png)
+
+- **Goes in:** **Signal**
+- **Comes out:** **Value** (a signal)
+- **In the picture:** Pen path → Ribbon → Layer → Brush; Along → Stairs → Ribbon (Width)
+- **Try:** Put it after **Along** or a wave: the size climbs in steps instead of gliding.
+
+| Setting | From, to | Starts at | Wire | What it does |
+|---|---|---|---|---|
+| Steps | 2 to 32 | 4 | one value | How many levels there are from 0 to 1 |
+
+#### Glide
+
+Smooths a jumpy signal: it slides to where the signal is. What the pen did goes straight through.
+
+![Glide at work](manual/nodes/glide.png)
+
+- **Goes in:** **Signal**
+- **Comes out:** **Value** (a signal)
+- **In the picture:** Pen path → Points along → Dots → Layer → Brush; Kick → Glide → Dots (Size)
+- **Try:** Put it after **Kick** for a swell instead of a jump, or after **Bass** when a setting shivers.
+
+| Setting | From, to | Starts at | Wire | What it does |
+|---|---|---|---|---|
+| Rise time | 0 to 4000 | 200 | one value | How long it takes to get up there, in milliseconds |
+| Fall time | 0 to 4000 | 600 | one value | How long it takes to come down, in milliseconds |
+
+### Signals: Maths
+
+#### Sine
+
+A smooth wave. Plug a signal in to bend it into waves, or nothing and it swings by itself.
+
+![Sine at work](manual/nodes/sine.png)
+
+- **Goes in:** **Signal**
+- **Comes out:** **Value** (a signal)
+- **In the picture:** Pen path → Ribbon → Layer → Brush; Along → Sine → Ribbon (Width)
+- **Try:** Plug nothing in and plug it into **Turn**: the marks rock to and fro. Or plug **Along** in, and waves run down the line.
+
+| Setting | From, to | Starts at | Wire | What it does |
+|---|---|---|---|---|
+| Waves | -16 to 16 | 1 | all along | How many waves while the signal goes from 0 to 1 |
+| Starts at | 0 to 1 | 0 | all along | Where in the wave it starts: 0.5 is half a wave on |
+| Gives | -1 to 1, 0 to 1 | -1 to 1 | all along | -1 to 1: as in maths, to and fro. 0 to 1: never below nothing, for a size or a width |
+| Runs | by itself, always | by itself | by hand | By itself: it swings on its own only with nothing plugged in. Always: it swings on top of the signal too, so a wave runs along the line with Along plugged in |
+| Waves a minute | 0 to 600 | 30 | all along | How fast it swings on its own |
+
+#### Cosine
+
+The same wave as Sine, a quarter ahead: with one on each side of a movement, it goes round in a circle.
+
+![Cosine at work](manual/nodes/cosine.png)
+
+- **Goes in:** **Signal**
+- **Comes out:** **Value** (a signal)
+- **In the picture:** Pen path → Rays → Layer → Brush; Along → Cosine → Rays (Length)
+- **Try:** Give Across a **Sine** and Up a **Cosine** at the same speed, and what they move goes round in a circle.
+
+| Setting | From, to | Starts at | Wire | What it does |
+|---|---|---|---|---|
+| Waves | -16 to 16 | 1 | all along | How many waves while the signal goes from 0 to 1 |
+| Starts at | 0 to 1 | 0 | all along | Where in the wave it starts: 0.5 is half a wave on |
+| Gives | -1 to 1, 0 to 1 | -1 to 1 | all along | -1 to 1: as in maths, to and fro. 0 to 1: never below nothing, for a size or a width |
+| Runs | by itself, always | by itself | by hand | By itself: it swings on its own only with nothing plugged in. Always: it swings on top of the signal too, so a wave runs along the line with Along plugged in |
+| Waves a minute | 0 to 600 | 30 | all along | How fast it swings on its own |
+
+#### Step
+
+Nothing below the edge, all of it from there up.
+
+![Step at work](manual/nodes/step.png)
+
+- **Goes in:** **Signal**
+- **Comes out:** **Value** (a signal)
+- **In the picture:** Pen path → Ribbon → Layer → Brush; Pressure → Step → Ribbon (Width)
+- **Try:** Put it after **Pressure**: a light touch draws nothing, and a press all of it.
+
+| Setting | From, to | Starts at | Wire | What it does |
+|---|---|---|---|---|
+| Edge | -10 to 10 | 0.5 | all along | Where it goes from 0 to 1 |
+| Soft edge | 0 to 1 | 0 | all along | How gradually it goes over. 0: at once |
+
+#### Min
+
+The smaller of the two: B is a ceiling for A.
+
+![Min at work](manual/nodes/min.png)
+
+- **Goes in:** **A** (a signal), **B** (a signal)
+- **Comes out:** **Value** (a signal)
+- **In the picture:** Pen path → Ribbon → Layer → Brush; Pressure → Min → Ribbon (Width)
+- **Try:** Put it after **Kick** with *B by hand* at 0.6, and the loudest kick is no bigger than the others.
+
+| Setting | From, to | Starts at | Wire | What it does |
+|---|---|---|---|---|
+| B by hand | -10 to 10 | 0.5 | all along | What B is while nothing is plugged into it |
+
+#### Max
+
+The bigger of the two: B is a floor for A.
+
+![Max at work](manual/nodes/max.png)
+
+- **Goes in:** **A** (a signal), **B** (a signal)
+- **Comes out:** **Value** (a signal)
+- **In the picture:** Pen path → Ribbon → Layer → Brush; Pressure → Max → Ribbon (Width)
+- **Try:** Put it after **Pressure** with *B by hand* at 0.3, and the lightest touch still shows.
+
+| Setting | From, to | Starts at | Wire | What it does |
+|---|---|---|---|---|
+| B by hand | -10 to 10 | 0.5 | all along | What B is while nothing is plugged into it |
+
+#### Clamp
+
+Keeps a signal between two limits.
+
+![Clamp at work](manual/nodes/clamp.png)
+
+- **Goes in:** **Signal**
+- **Comes out:** **Value** (a signal)
+- **In the picture:** Pen path → Ribbon → Layer → Brush; Pressure → Clamp → Ribbon (Width)
+- **Try:** Use it where Min and Max would both be needed.
+
+| Setting | From, to | Starts at | Wire | What it does |
+|---|---|---|---|---|
+| Lowest | -10 to 10 | 0 | all along | It never gives less |
+| Highest | -10 to 10 | 1 | all along | It never gives more |
+
+#### Absolute
+
+Drops the minus: what goes below 0 comes up again.
+
+![Absolute at work](manual/nodes/absolute.png)
+
+- **Goes in:** **Signal**
+- **Comes out:** **Value** (a signal)
+- **In the picture:** Pen path → Ribbon → Layer → Brush; Along → Sine → Absolute → Ribbon (Width)
+- **Try:** Put it after a **Sine**: a bouncing ball instead of a swing.
+
+#### Divide
+
+A divided by B. By nothing gives 0.
+
+![Divide at work](manual/nodes/divide.png)
+
+- **Goes in:** **A** (a signal), **B** (a signal)
+- **Comes out:** **Value** (a signal)
+- **In the picture:** Pen path → Rays → Layer → Brush; Number → Divide → Rays (Length); Pressure → Divide (B)
+- **Try:** Divide 1 by **Bass**, from a **Number**, and a setting shrinks as the bass grows.
+
+| Setting | From, to | Starts at | Wire | What it does |
+|---|---|---|---|---|
+| B by hand | -10 to 10 | 2 | all along | What B is while nothing is plugged into it |
+
+#### Power
+
+A to the power of B: above 1 only the loud parts are left, below 1 the quiet ones come up.
+
+![Power at work](manual/nodes/power.png)
+
+- **Goes in:** **A** (a signal), **B** (a signal)
+- **Comes out:** **Value** (a signal)
+- **In the picture:** Pen path → Ribbon → Layer → Brush; Pressure → Power → Ribbon (Width)
+- **Try:** Put it after **Level** with *B by hand* at 3: only the loudest moments come through.
+
+| Setting | From, to | Starts at | Wire | What it does |
+|---|---|---|---|---|
+| B by hand | -10 to 10 | 2 | all along | What B is while nothing is plugged into it |
+
+#### Remainder
+
+What is left of A after taking B off as often as it goes: one long rise becomes many short ones.
+
+![Remainder at work](manual/nodes/remainder.png)
+
+- **Goes in:** **A** (a signal), **B** (a signal)
+- **Comes out:** **Value** (a signal)
+- **In the picture:** Pen path → Ribbon → Layer → Brush; Along → Remainder → Remap → Ribbon (Width)
+- **Try:** Put it after **Along** with *B by hand* at 0.25: what would happen once along the line happens four times.
+
+| Setting | From, to | Starts at | Wire | What it does |
+|---|---|---|---|---|
+| B by hand | -10 to 10 | 0.25 | all along | What B is while nothing is plugged into it |
+
+### Signals: Logic
+
+#### Compare
+
+On while A is above B, or below it, or close to it.
+
+![Compare at work](manual/nodes/compare.png)
+
+- **Goes in:** **A** (a signal), **B** (a signal)
+- **Comes out:** **Value** (a signal)
+- **In the picture:** Pen path → Ribbon → Layer → Brush; Pressure → Compare → Curve → Ribbon (Width)
+- **Try:** **Kick** in A, **Snare** in B: on while the kick is the louder of the two.
+
+| Setting | From, to | Starts at | Wire | What it does |
+|---|---|---|---|---|
+| On while A is | above B, below B, close to B | above B | all along | Which way it compares |
+| B by hand | -10 to 10 | 0.5 | all along | What B is while nothing is plugged into it |
+| Soft edge | 0 to 1 | 0 | all along | How gradually it goes over. 0: at once |
+
+#### Logic
+
+On or off by two signals: only when the kick and the snare hit together, for example.
+
+![Logic at work](manual/nodes/logic.png)
+
+- **Goes in:** **A** (a signal), **B** (a signal)
+- **Comes out:** **Value** (a signal)
+- **In the picture:** Pen path → Points along → Stamps → Layer → Brush; Kick → Logic → Curve → Stamps (Size); Pressure → Logic (B)
+- **Try:** **Kick** in A and **Breakdown** in B, with *A without B*: the kick counts, but not in the breakdown.
+
+| Setting | From, to | Starts at | Wire | What it does |
+|---|---|---|---|---|
+| On with | both, either, only one, neither, not both, A without B, not A | both | all along | Both: A and B. Either: one of them will do. Only one: not when both are on. Neither, Not both, A without B and Not A turn it round |
+| Counts above | 0 to 2 | 0.5 | all along | How high a signal must be to count as on |
+
+#### Switch
+
+Lets one of two signals through, and a third says which.
+
+![Switch at work](manual/nodes/switch.png)
+
+- **Goes in:** **Which** (a signal), **While off** (a signal), **While on** (a signal)
+- **Comes out:** **Value** (a signal)
+- **In the picture:** Pen path → Ribbon → Layer → Brush; Pressure → Switch (Which); Along → Sine → Switch (While on); Switch → Ribbon (Width)
+- **Try:** Plug **Drop** into *Which*: one movement all through the song, and another one from the drop on.
+
+| Setting | From, to | Starts at | Wire | What it does |
+|---|---|---|---|---|
+| Off by hand | -10 to 10 | 0 | all along | What it gives while off, with nothing plugged into While off |
+| On by hand | -10 to 10 | 1 | all along | What it gives while on, with nothing plugged into While on |
+| Changes | at once, blend | at once | all along | At once: over at Counts above. Blend: as far over as Which is high |
+| Counts above | 0 to 2 | 0.5 | all along | How high a signal must be to count as on |
+
+#### Toggle
+
+One hit turns it on, the next turns it off. One value for the whole stroke.
+
+![Toggle at work](manual/nodes/toggle.png)
+
+- **Goes in:** **Hit** (a signal)
+- **Comes out:** **Value** (a signal)
+- **In the picture:** Pen path → Points along → Stamps → Layer → Brush; Kick → Toggle → Curve → Stamps (Size)
+- **Try:** Plug **Kick** in: big on one kick, small on the next.
+
+| Setting | From, to | Starts at | Wire | What it does |
+|---|---|---|---|---|
+| Starts | off, on | off | all along | How it stands before the first hit |
+| Counts above | 0 to 2 | 0.5 | all along | How high a signal must be to count as on |
+
+#### Count
+
+Counts hits: climbs a step on each, or lets only every fourth through. One value for the whole stroke.
+
+![Count at work](manual/nodes/count.png)
+
+- **Goes in:** **Hit** (a signal)
+- **Comes out:** **Value** (a signal)
+- **In the picture:** Pen path → Points along → Stamps → Layer → Brush; Kick → Count → Curve → Stamps (Size)
+- **Try:** Count **Kick** to 4, *only the last*: something that happens on every fourth kick.
+
+| Setting | From, to | Starts at | Wire | What it does |
+|---|---|---|---|---|
+| Counts to | 2 to 32 | 4 | one value | How many hits before it starts over |
+| Gives | climbs, only the last | climbs | all along | Climbs: from 0 up to 1, a step a hit. Only the last: that hit goes through, the others are left out |
+| Counts above | 0 to 2 | 0.5 | all along | How high a signal must be to count as on |
+
+#### Hold
+
+Takes the signal at each hit and keeps it until the next. With nothing plugged into Signal it takes a new number by chance. One value for the whole stroke.
+
+![Hold at work](manual/nodes/hold.png)
+
+- **Goes in:** **Signal**, **Hit** (a signal)
+- **Comes out:** **Value** (a signal)
+- **In the picture:** Pen path → Points along → Stamps → Layer → Brush; Bass → Hold → Stamps (Size); Kick → Hold (Hit)
+- **Try:** **Bass** in Signal and **Snare** in Hit: the size jumps on the snare to what the bass was just then, and stays.
+
+| Setting | From, to | Starts at | Wire | What it does |
+|---|---|---|---|---|
+| Counts above | 0 to 2 | 0.5 | all along | How high a signal must be to count as on |
 
 ### Signals: Properties
 

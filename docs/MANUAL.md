@@ -1026,6 +1026,24 @@ With a mouse, Stroke direction and Dwell work as they do with a pen. Pressure cu
 lands hard, and Lean direction gives the middle. A setting wired to one of these goes down to nothing when the
 signal does: put a **Curve** in between to keep some, for example from 0.3 to 1.
 
+**Changing a signal.** Under **Signals**, after the music and the pen, are the nodes that go between a signal and a setting.
+The same ones are in [Puppet Layers](#puppet-layers-strokes-that-live-on-moving-parts), and do the same there.
+
+| Node | What it does |
+|---|---|
+| **Remap** | Takes a signal from one range to another. As it comes, 0 to 1 becomes 1 to 5. **Past the ends** says what happens outside: stop, go on, start over or turn back |
+| **Stairs**, **Glide** | Even steps instead of a smooth signal, and a smooth signal instead of a jumpy one |
+| **Sine**, **Cosine** | Waves. With nothing plugged in they swing by themselves, **Waves a minute** fast |
+| **Step** | Nothing below **Edge**, all of it from there up |
+| **Min**, **Max**, **Clamp** | The smaller of two, the bigger of two, and never outside two limits |
+| **Absolute**, **Divide**, **Power**, **Remainder** | The rest of the sums. Math has multiply, add and subtract |
+| **Compare** | On while A is above B, below it, or close to it |
+| **Logic** | On with both, either, only one, neither and so on |
+| **Switch** | Lets one of two signals through; a third says which |
+| **Toggle**, **Count**, **Hold** | They wait for hits. Over on one and back on the next; up a step with each; keep what there was at the last |
+
+Where a node has an **A** and a **B**, **B by hand** is its slider for B, for as long as nothing is plugged in there.
+
 **Several nodes at once.** Select a group of nodes and they move, copy and go together.
 
 ![Night Vine with a box drawn around part of it: the nodes it touches light up](manual/node-select.png)
@@ -1400,12 +1418,28 @@ the one under the pointer does. **Tidy** lines the nodes up, wings in one column
 |---|---|
 | Signal | What the music is doing (kick, bass, a wave of one bar, ...). **Intensity** is how busy and loud it is, over a second or so: it follows a build or a drop, not every beat |
 | Curve, Fall, Delay, Math, Number | Change a signal on its way |
+| Maths, Remap and Logic | Sine, Cosine, Step, Min, Max, Remap, Compare, Logic, Switch and more: the same nodes as in the Brush Lab, see **Changing a signal** there |
 | Part | Turn, Across, Up, Grow, Stroke size, Strokes show. **Audience sees it**: its picture goes out too. **Strokes stay on it**: off, they go to the part it hangs on |
 | Joint | How parts hang on their parent. **Follow**: how much of its turn they take over. **Reach**: pushes them out or pulls them in. **Swing**: how loosely they hang. **Flutter** and **Flutter speed**: see above. Plug music in and the relationship itself moves |
 
 A setting with a wire is its slider times the signal; the thin bright bar is where it is now. Pull a wire from one part onto another
 to hang that part there. Double-click an empty spot to add a node, a name to change it, a slider to set it back.
-Click a wire or node and press Delete to take it out. The wheel zooms; drag an empty spot to move about.
+Click a wire or node and press Delete to take it out.
+
+Moving about is as in the Brush Lab. Drag with **Space** or the **middle mouse button** held to move the view. The wheel, or **-** and **+** in the corner,
+zoom; **Fit** or **F** shows all of it. On a slider of the selected node, the wheel turns that slider.
+
+Drag over an empty spot to draw a box: every node it touches is selected. **Ctrl** and a click adds one or takes it out. Drag one of them and they all
+move; the arrow keys move them too, with **Shift** a little at a time.
+
+| Keys | |
+|---|---|
+| Ctrl A | Select all |
+| Ctrl C, X, V, D | Copy, cut, paste, duplicate, with the wires between them. A copied part is a new part: strokes stay on the one they were drawn on |
+| Delete | Take them out |
+| Ctrl Z, Ctrl Y | Undo, redo |
+| Tab | The next node |
+| Esc | Select nothing, or give up a drag |
 
 **MIDI.** Right-click any slider, switch or **Paint on** button in the nodes, any control in the bar, or any layer
 or button beside the list, and choose **Learn MIDI**. A button there works on the layer chosen at that moment; the pads of a node belong to that part. A knob takes a puppet setting over only when it reaches the value the setting has, so nothing jumps when you

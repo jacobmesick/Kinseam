@@ -85,7 +85,13 @@ final class AlcPuppetControl {
                 if (s == null) {
                     throw no(n.title() + " has no setting \"" + what + "\".");
                 }
-                u.set(n, s, (int) Math.round(AlcControl.num(a, "value", s.def)));
+                Object v = a.get("value");
+                int i = s.choices == null || v == null ? -1 : AlcRecipe.indexOf(s.choices, v.toString());
+                if (s.choices != null && v instanceof String && i < 0) {
+                    throw no(s.label + " is one of " + java.util.Arrays.asList(s.choices) + ".");
+                }
+                double d = i >= 0 || v == null ? 0 : AlcControl.num(a, "value", 0);
+                u.set(n, s, i >= 0 ? i : v == null ? s.def : (int) Math.round(Math.max(-1e6, Math.min(1e6, d)) * s.per));
             } else if (act.equals("add")) {
                 final String type = AlcControl.str(a, "type", null).toLowerCase(), name = AlcControl.str(a, "name", "");
                 if (!AlcPuppet.TYPES.containsKey(type) || type.equals(AlcPuppet.PART)) {
@@ -316,7 +322,7 @@ final class AlcPuppetControl {
         for (AlcPuppet.Node n : p.nodes) {
             b.append('#').append(n.id).append(' ').append(n.t.id).append(" \"").append(n.title()).append('"');
             for (AlcPuppet.Setting s : n.t.set) {
-                b.append("  ").append(s.key).append(' ').append(n.get(s.key));
+                b.append("  ").append(s.key).append(' ').append(s.choices == null ? s.plain(n.get(s.key)) : '"' + s.choices[n.get(s.key)] + '"');
             }
             for (AlcPuppet.Wire w : p.wires) {
                 if (w.to == n.id) {

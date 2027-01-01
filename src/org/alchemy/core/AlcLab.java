@@ -31,6 +31,9 @@ public final class AlcLab {
     /** The song sections, 0..1 */
     public static final String[] SECTIONS = {"Build", "Drop", "Breakdown"};
 
+    /** how intense the music is (AlcIntensity) */
+    public static final String INTENSITY = "Intensity";
+
     private AlcLab() {
     }
 
@@ -105,6 +108,7 @@ public final class AlcLab {
         java.util.List<String> l = new java.util.ArrayList<String>();
         java.util.Collections.addAll(l, PEN);
         java.util.Collections.addAll(l, m);
+        l.add(INTENSITY);
         java.util.Collections.addAll(l, SECTIONS);
         java.util.Collections.addAll(l, TIME);
         java.util.Collections.addAll(l, CHANCE);
@@ -145,7 +149,7 @@ public final class AlcLab {
         } else if ("Breakdown".equals(source)) {
             return "1 while the song is in a breakdown";
         }
-        return AlcModulation.describe(source);
+        return INTENSITY.equals(source) ? "How intense the music is: how many hits, and how loud. It follows a build or a drop, not every beat" : AlcModulation.describe(source);
     }
 
     /** A music source now, 0..1 (0 for pen, time and chance sources, or unknown names) */
@@ -160,6 +164,9 @@ public final class AlcLab {
             return sec.getSection() == AlcAudioSections.DROP ? 1 : 0;
         } else if ("Breakdown".equals(source)) {
             return sec.getSection() == AlcAudioSections.BREAKDOWN ? 1 : 0;
+        }
+        if (INTENSITY.equals(source)) {
+            return AlcIntensity.heard(now);
         }
         AlcModulation m = AlcModulation.get();
         m.countBars();

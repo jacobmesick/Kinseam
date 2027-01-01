@@ -692,3 +692,41 @@ January 1, 2027. Local branch `claude/stained-glass`, from master 7bf9e2a3. Not 
    **Try-out copy:** `kinseam-dev/try-glass`, "Try Kinseam Stained Glass.cmd", with a fresh copy of Jacob's settings. A duplicate started and drew without errors.
 7. **Left:** with Walls on Shapes, moving glass rebuilds the wall map each frame (`AlcWalls.fill` from `BrushLab.updateWalls`). Contours, Shatter, Crack, Circuit,
    Tiles, Moire, Silk, Wash, Field and Lattice also work their shapes out again when a setting moves, and could keep them the same way.
+
+## The same nodes in the Brush Lab and Puppet Layers, 2027-01-01
+
+Jacob: more nodes for remapping, logic and maths in both, and from now on every node that makes sense in both is in both. Also Puppet Layers' node view
+should move, zoom and select as the Brush Lab's does.
+
+1. **One definition, one calculation.** A signal node for both is an entry in `AlcNodes.shared()` (marked `.shared()`) and a maker in `AlcNodeChange`. `AlcPuppet`
+   builds its own type from the entry, `AlcPuppetRig` and `AlcGraphNodes.Changed` both ask `AlcNodeChange` what it gives. Nothing else to do but
+   its example and words (`tools/manual/nodes/examples.txt`, `node-words.txt`).
+2. **`NodeMatchCheck` holds the rule.** A signal node in one list and not in the other fails it, unless the check says why it can't be there. It also feeds both the
+   same signal and compares what comes out.
+3. **Not in Puppet Layers, and why:** the Pen signals, Along, Travel and Spectrum along (a part moves as a whole, there is no line), Age, Random and Strokes
+   back (they differ from stroke to stroke), the two Pins (every puppet slider takes a MIDI knob as it is). Paths, points, marks, colours and layers are about drawing.
+   Joint and Part are not in the Brush Lab.
+4. **Also matched:** Intensity and Delay are new in the Brush Lab; Build, Drop, Breakdown, Noise and the five hit randoms are new in Puppet Layers, and so is the
+   Curve's Shape. Number, Curve, Fall and Delay take wires in their settings there too.
+5. **Puppet settings are whole numbers** because MIDI knobs work them: one with decimals is kept in hundredths (`Setting.per`), a list as its place (`Setting.choices`)
+   and written by its name. An older Kinseam opens a puppet that uses the new nodes
+   without them.
+6. **Toggle, Count and Hold** keep step across all strokes of a brush, whenever they were drawn.
+7. **Dragging an empty spot in Puppet Layers now draws a selection box.** It used to move the view: Space or the middle button do that now. `PuppetSelectCheck`.
+
+## Long lines, and Stained Glass together with the new nodes (after .63, 2027-01-01)
+
+Jacob: "both work. The staineed glass is doing better. When drawing a line it starts to lag the longer it gets."
+Branch `claude/glass-and-nodes` (local) = `claude/stained-glass` with `claude/match-nodes` (draft pull request 17) merged in.
+
+- Cause, from the try-out copy's own kinseam-stalls.txt: all 17 stalls while drawing (up to 436 ms) were in Area.intersect under
+  AlcCells.voronoi. Each pane at the edge was trimmed against the whole line, so the work grew with its length squared, in the
+  pen's own thread, every 4 points and at each change of Band.
+- AlcCells.trim halves the cells again and again, each half with the piece of the region round it. 8000 px: 737 ms a cut to 86
+  (idle priority, slow cores). Of 3566 panes 92% are the same to the last bit; the others differ in how a round corner is cut into
+  straight pieces, by at most 0.35 px (`CellTrimCheck`).
+- AlcGraphLife.Cells: while a line is drawn, and as the pen lifts, a cut that takes over 3 ms (QUICK) is made behind the scenes. A
+  cut of the line as it was a moment ago is shown when it is ready, or the glass would never catch up (`LongLineCheck`).
+- The same survey over all 68 built-in node brushes, a line growing to 6000 px: Contour Map 265 ms a frame to 9, Tessellation 32 to
+  13, Ink Bleed 19 to 10 (AlcStretches leaves out far stretches of a line; AlcCells.Inside; glazes side by side). With
+  AlcCells.nearby off, every brush draws the same as before to the last corner and colour.

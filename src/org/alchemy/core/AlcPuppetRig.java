@@ -27,17 +27,26 @@ final class AlcPuppetRig {
 
     /** The music and the tempo waves, as Modulation names them */
     static final String[] SIGNALS = signals();
-    /** puppets only: AlcIntensity */
-    static final String INTENSITY = "Intensity";
+    static final String INTENSITY = AlcLab.INTENSITY;
 
     private static String[] signals() {
         List<String> l = new ArrayList<String>(Arrays.asList(AlcModulation.sources()));
-        l.add(0, "Intensity");
+        l.add(0, INTENSITY);
+        l.addAll(Arrays.asList(AlcLab.SECTIONS));
+        l.add("Noise");
+        l.addAll(Arrays.asList(AlcLab.HITS));
         return l.toArray(new String[0]);
     }
 
     static String describe(String signal) {
-        return signal.equals(INTENSITY) ? "How intense the music is: how many hits, and how loud. It follows a build or a drop, not every beat" : AlcModulation.describe(signal);
+        return AlcLab.isHit(signal) ? "A new random amount on each " + signal.substring(0, signal.indexOf(' ')).toLowerCase(java.util.Locale.ROOT) + ", kept until the next"
+                : signal.equals("Noise") ? "Drifts smoothly up and down by itself, never the same twice" : AlcLab.describe(signal);
+    }
+
+    /** What one of them is now, 0 to 1 */
+    static float hear(String signal, long ms) {
+        return AlcLab.isHit(signal) ? AlcGraphParts.chance(signal.hashCode(), AlcLab.hits(signal))
+                : signal.equals("Noise") ? 0.5f + 0.5f * AlcLab.noise(4711, ms / 1500.0) : AlcLab.music(signal, ms);
     }
 
     /** Where the signals come from */
@@ -69,6 +78,8 @@ final class AlcPuppetRig {
         long beatOn = -1;
         /** Fall and Delay */
         float held = NONE;
+        /** a node the Brush Lab has too */
+        AlcNodeChange change;
         final ArrayDeque<double[]> past = new ArrayDeque<double[]>();
     }
 
@@ -144,18 +155,20 @@ final class AlcPuppetRig {
         if (t.equals("signal")) {
             v = source.signal(n.name);
         } else if (t.equals("number")) {
-            v = n.get("v") / 100f;
+            v = num(n, "v") / 100;
         } else if (t.equals("curve")) {
-            v = lerp(n.get("lo") / 100f, n.get("hi") / 100f, in(n, "a"));
+            float f = in(n, "a");
+            int shape = pick(n, "shape");
+            v = lerp(num(n, "lo"), num(n, "hi"), shape == 0 ? f : AlcLab.shape(AlcRecipe.SHAPES[shape], f)) / 100;
         } else if (t.equals("fall")) {
             State s = state(n.id);
             float a = in(n, "a");
-            s.held = Float.isNaN(s.held) || a > s.held ? a : Math.max(a, s.held * (float) Math.exp(-dt * 3000 / Math.max(1, n.get("ms"))));
+            s.held = Float.isNaN(s.held) || a > s.held ? a : Math.max(a, s.held * (float) Math.exp(-dt * 3000 / Math.max(1, num(n, "ms"))));
             v = s.held;
         } else if (t.equals("delay")) {
             State s = state(n.id);
             s.past.addLast(new double[]{now, in(n, "a")});
-            double want = now - n.get("ms") / 1000.0;
+            double want = now - Math.max(0, num(n, "ms")) / 1000.0;
             double[] first = s.past.getFirst();
             while (s.past.size() > 1) {
                 double[] was = s.past.removeFirst();
@@ -171,14 +184,68 @@ final class AlcPuppetRig {
             float a = in(n, "a"), b = in(n, "b");
             v = n.op.equals("add") ? a + b : n.op.equals("subtract") ? a - b : n.op.equals("biggest") ? Math.max(a, b)
                     : n.op.equals("smallest") ? Math.min(a, b) : a * b;
+        } else if (n.t.shared) {
+            State s = state(n.id);
+            if (s.change == null) {
+                s.change = AlcNodeChange.make(t);
+            }
+            Hands r = new Hands(n);
+            s.change.step(r, dt * 1000, Math.round(now * 1000));
+            v = s.change.give(r);
         }
         v = v != v ? 0 : Math.max(-20, Math.min(20, v));
         values.put(Integer.valueOf(n.id), Float.valueOf(v));
         return v;
     }
 
+    /** What is in the hands of a node the Brush Lab has too */
+    private final class Hands implements AlcNodeChange.Reads {
+
+        private final AlcPuppet.Node n;
+
+        Hands(AlcPuppet.Node n) {
+            this.n = n;
+        }
+
+        public boolean has(String socket) {
+            return p.source(n, socket) != null;
+        }
+
+        public float in(String socket, float none) {
+            return has(socket) ? AlcPuppetRig.this.in(n, socket) : none;
+        }
+
+        public float num(String setting) {
+            return AlcPuppetRig.this.num(n, setting);
+        }
+
+        public int pick(String setting) {
+            return AlcPuppetRig.this.pick(n, setting);
+        }
+
+        public long salt() {
+            return n.id * 1000003L;
+        }
+    }
+
+    /** A setting of a signal node as it is now: its slider times what is plugged in, never past its ends */
+    private float num(AlcPuppet.Node n, String key) {
+        AlcPuppet.Setting s = n.t.setting(key);
+        float v = n.get(key);
+        return (p.into(n.id, key) == null ? v : Math.max(s.lo, Math.min(s.hi, v * in(n, key)))) / s.per;
+    }
+
+    /** ...and of a list: which one. A signal picks, from the first at 0 to the last at 1 */
+    private int pick(AlcPuppet.Node n, String key) {
+        int most = n.t.setting(key).hi;
+        return p.into(n.id, key) == null ? n.get(key) : Math.max(0, Math.min(most, (int) (in(n, key) * (most + 1))));
+    }
+
     /** A setting as it is now: its slider, times what is plugged in; Movement takes it from its rest */
     float live(AlcPuppet.Node n, String key) {
+        if (n.t.out.equals(AlcPuppet.SIGNAL)) {   // Movement is for what moves: the sums stay right
+            return p == null ? n.get(key) : n.t.setting(key).choices != null ? pick(n, key) : num(n, key) * n.t.setting(key).per;
+        }
         float v = n.get(key), rest = n.t.setting(key).def;
         if (p != null && p.into(n.id, key) != null) {
             v *= in(n, key);
