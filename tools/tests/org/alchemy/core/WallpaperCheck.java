@@ -30,7 +30,7 @@ public final class WallpaperCheck {
         try (java.util.stream.Stream<java.nio.file.Path> s = Files.walk(new File(".").toPath())) {
             for (Object o : s.toArray()) {
                 File f = ((java.nio.file.Path) o).toFile();
-                if (f.isFile() && !f.getName().matches("(kinseam-(perf|stalls)|canvas-last).*")) {   // the open Kinseam's own reports and autosave
+                if (f.isFile() && !f.getName().matches("(kinseam-(perf|stalls)|canvas-last|Costs\\.properties).*")) {   // the open Kinseam's own reports, autosave and brush costs
                     m.put(f.getPath(), f.length() + " " + f.lastModified());
                 }
             }

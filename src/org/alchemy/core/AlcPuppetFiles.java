@@ -81,6 +81,9 @@ final class AlcPuppetFiles {
 
     /** Kinseam closes, or the puppet hasn't changed for a moment */
     static void keepNow() {
+        if (Alchemy.HELPER) {
+            return;   // the artist's own stays the last one
+        }
         if (soon == null || !AlcPuppets.get().active()) {
             return;
         }
