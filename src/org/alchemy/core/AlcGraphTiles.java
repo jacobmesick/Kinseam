@@ -196,6 +196,7 @@ final class AlcGraphTiles extends AlcGraphLife.Living {
             // the places the line comes near, a stretch at a time
             java.util.LinkedHashSet<Long> seen = new java.util.LinkedHashSet<Long>();
             float reach = most + h.size;
+            AlcStretches line = new AlcStretches(l.xs, l.ys, l.n);
             for (int f = 0; f < l.n; f += 8) {
                 double x0 = Double.MAX_VALUE, y0 = x0, x1 = -x0, y1 = -x0;
                 for (int i = f; i <= Math.min(l.n - 1, f + 8); i++) {
@@ -218,7 +219,12 @@ final class AlcGraphTiles extends AlcGraphLife.Living {
                             float cx = (float) (h.ox + cos * c[0] - sin * c[1]), cy = (float) (h.oy + sin * c[0] + cos * c[1]);
                             int at = 0;
                             float d = Float.MAX_VALUE, far = 0;
+                            float within = line.pieces < 1 ? 0 : line.within(cx, cy, Math.min(f, line.pieces - 1));
                             for (int q = 0; q < Math.max(1, l.n - 1); q++) {
+                                if (line.pieces > 0 && q % AlcStretches.LONG == 0 && line.beyond(q / AlcStretches.LONG, cx, cy, within)) {
+                                    q += AlcStretches.LONG - 1;   // (the piece it is nearest to isn't in this stretch)
+                                    continue;
+                                }
                                 int e = Math.min(l.n - 1, q + 1);
                                 float dx = l.xs[e] - l.xs[q], dy = l.ys[e] - l.ys[q], sq = dx * dx + dy * dy;
                                 float t = sq < 1e-9f ? 0 : Math.max(0, Math.min(1, ((cx - l.xs[q]) * dx + (cy - l.ys[q]) * dy) / sq));

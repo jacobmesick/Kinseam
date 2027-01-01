@@ -189,6 +189,9 @@ final class AlcGraphLife {
     /** cut behind the scenes when only a setting moved? (off: for the tests) */
     static volatile boolean background = true;
 
+    /** a line being drawn is cut at once while that takes no longer than this, ns */
+    private static final long QUICK = 3000000;
+
     /** the threads that cut behind the scenes (named as the drawing threads, so that AlcParallel doesn't share their work out) */
     private static final class Cutters {
 
@@ -219,6 +222,10 @@ final class AlcGraphLife {
         /** the settings the glass there now was cut with; a cut on its way, and its settings */
         private List<Float> shown, comingHow;
         private java.util.concurrent.Future<List<AlcCells.Cell>> coming;
+        /** which line (it counts up as the line is drawn) the glass there now was cut from, and the cut on its way */
+        private int line, shownLine = -1, comingLine;
+        /** how long the last cut took, ns */
+        private volatile long took;
         private float burst, flip = Float.NaN;
         private long lit = Long.MIN_VALUE / 2;
         private boolean was;
@@ -268,9 +275,16 @@ final class AlcGraphLife {
             List<AlcCells.Cell> l = had == null ? null : had.get(how);
             if (l == null && coming != null && coming.isDone()) {
                 try {
-                    l = coming.get();
-                    how = comingHow;   // (the music may have moved on: then it is the newest there is)
-                    keep(how, l);
+                    List<AlcCells.Cell> done = coming.get();
+                    if (comingLine == line) {
+                        l = done;
+                        how = comingHow;   // (the music may have moved on: then it is the newest there is)
+                        keep(how, l);
+                    } else if (later) {
+                        plan = done;   // the line has grown since: shown until the next is ready, which is begun below
+                        shown = comingHow;
+                        shownLine = comingLine;
+                    }
                 } catch (Exception ex) {
                     later = false;
                 }
@@ -295,6 +309,7 @@ final class AlcGraphLife {
                     @Override
                     public List<AlcCells.Cell> call() {
                         CUTS.incrementAndGet();
+                        long began = System.nanoTime();
                         List<AlcCells.Cell> all = new ArrayList<AlcCells.Cell>();
                         for (int i = 0; i < lines.length; i++) {
                             Path a = lines[i];
@@ -307,11 +322,13 @@ final class AlcGraphLife {
                             int room = AlcCells.CAP - all.size();
                             all.addAll(l.size() > room ? l.subList(0, room) : l);
                         }
+                        took = System.nanoTime() - began;
                         return all;
                     }
                 };
                 if (later) {
                     comingHow = how;
+                    comingLine = line;
                     coming = Cutters.POOL.submit(job);
                     return;
                 }
@@ -327,6 +344,7 @@ final class AlcGraphLife {
             }
             plan = l;
             shown = how;
+            shownLine = line;
         }
 
         private void keep(List<Float> how, List<AlcCells.Cell> l) {
@@ -353,10 +371,12 @@ final class AlcGraphLife {
             List<Float> how = Arrays.asList(q.size, q.gap, q.angle, q.focus, band);
             if (fresh) {
                 cuts = null;
-                coming = null;
+                line++;   // (a cut of the line as it was goes on: on a long line the glass would never catch up with the pen otherwise)
             }
-            if (fresh || !how.equals(shown)) {
-                cut(how, q, band, !fresh && shown != null && background && remember && !run.ink.down && !AlcTime.isVirtual() && lives());
+            if (shownLine != line || !how.equals(shown)) {
+                // while it is drawn, and as the pen lifts: at once if that is quick, so that the glass is under the pen
+                boolean growing = fresh || run.ink.down || shownLine != line;
+                cut(how, q, band, shown != null && background && remember && !AlcTime.isVirtual() && lives() && (!growing || coming != null || took > QUICK));
             }
             if (plan.size() >= AlcCells.CAP) {
                 trimmed = AlcCells.CAP;
