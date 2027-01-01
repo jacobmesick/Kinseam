@@ -668,3 +668,23 @@ December 30, morning. Jacob said yes to merging .62, making its install package 
 2. **Tested** on a separate copy of .61 (`kinseam-dev/live/pkg62`): the updater sees 47 files to install and none once they are copied in; the new engine is off at first
    start; the features test and the saved-canvas test pass. The install and restart step itself was not run.
 3. The setup program needs NSIS, which is not on this PC.
+
+## Stained Glass made fast (after .63)
+
+January 1, 2027. Local branch `claude/stained-glass`, from master 7bf9e2a3. Not pushed, merged or released: that needs Jacob's word.
+
+1. **Cause:** Jacob's Modulate has Bass on Pin 1. On Stained Glass Pin 1 is Band, the width of the glass, so it moved with the bass and the Cells node cut all
+   its glass again at each step. The same in .62 and .63. With plain settings the slowdown does not show.
+2. **Each cut is kept** (`AlcGraphLife.Cells.cut`, `keep`): by size, seam, angle, focus and band, up to 20000 cells a stroke, in a SoftReference. Dropped when the
+   line changes.
+3. **Cutting is faster** (`AlcCells.Inside`, `trim`): a place is looked up among the edges at its own height, and the cells are trimmed side by side.
+   48.0 ms a cut before, 11.7 after; 30 of 30 random cuts the same to the last bit.
+4. **New settings are cut behind the scenes** (`Cutters`), once the pen is up and not on the virtual clock: the glass there stays until the new cut is ready. So
+   the width can follow the bass a moment late the first time it is asked for. First cuts, and cuts while drawing, are still made at once.
+5. **Measured** with a copy of Jacob's settings on the RTX 5090, demo sound (`kinseam-dev/release-63/rel/glass.py`, `glass40.py`): one stroke 23 to 31 FPS before, 60 after;
+   20 and 40 strokes 60 FPS after. The first reading after a new stroke is still low (28 to 32 FPS, about two seconds).
+   The run of the old build stopped before its 20 strokes, so there is no before figure for 20 or 40 from these runs.
+6. **Checks:** CellCuts (new: every frame the same as before with the cuts made at once), Cells, NodeGrowth, ShatterNode, GraphNodes, NodeLiving, GraphRun, LivingSvg pass.
+   **Not run:** the full set of checks. Not tested: the pen, real music, Resolume.
+7. **Left:** with Walls on Shapes, moving glass rebuilds the wall map each frame (`AlcWalls.fill` from `BrushLab.updateWalls`). Contours, Shatter, Crack, Circuit,
+   Tiles, Moire, Silk, Wash, Field and Lattice also work their shapes out again when a setting moves, and could keep them the same way.
