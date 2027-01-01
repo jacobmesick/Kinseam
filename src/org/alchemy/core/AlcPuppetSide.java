@@ -48,7 +48,7 @@ final class AlcPuppetSide {
             side.show(u.puppet().nodes.size() + "/" + n.id + "/" + n.title(), head(n), items(n), null);
         } else {
             whole.look();
-            side.show("", head(), items(), u.active() ? whole : null);
+            side.show(nodes.picked().size() > 1 ? "several" : "", head(), items(), u.active() && nodes.picked().size() < 2 ? whole : null);
         }
     }
 
@@ -92,7 +92,9 @@ final class AlcPuppetSide {
     private List<AlcNodeSide.Item> items(final AlcPuppet.Node n) {
         List<AlcNodeSide.Item> l = new ArrayList<AlcNodeSide.Item>();
         for (AlcPuppet.Setting s : n.t.set) {
-            l.add(item(n.id, s));
+            if (u.puppet().shown(n, s.key)) {
+                l.add(s.choices == null ? item(n.id, s) : choice(n.id, s));
+            }
         }
         if (n.isPart()) {
             for (int i = 0; i < AlcPuppetNodes.FLAGS.length; i++) {
@@ -239,22 +241,37 @@ final class AlcPuppetSide {
 
             void set(int v) {
                 if (n() != null) {
-                    u.set(n(), s, Math.abs(v - s.def) < (s.hi - s.lo) * 0.006 ? s.def : v);   // its rest is easy to find again
+                    u.set(n(), s, v);
                 }
+            }
+
+            @Override
+            void put(double at) {
+                set(s.at(at, 0.006));
+            }
+
+            @Override
+            String range() {
+                return s.plain(s.lo) + " to " + s.say(s.hi);
+            }
+
+            @Override
+            String typing() {
+                return s.plain(get());
             }
 
             @Override
             void step(int by) {
                 if (n() != null) {
-                    u.set(n(), s, s.clamp(get() + by * Math.max(1, (s.hi - s.lo) / 100)));
+                    u.set(n(), s, s.clamp(get() + by * s.step()));
                 }
             }
 
             @Override
             void typed(String x) {
-                float v = AlcGraph.number(x.replaceAll("[^0-9.,-]", "").replace(',', '.'));
-                if (!Float.isNaN(v) && n() != null) {
-                    u.set(n(), s, s.clamp(Math.round(v)));
+                Integer v = s.typed(x);
+                if (v != null && n() != null) {
+                    u.set(n(), s, v.intValue());
                 }
             }
 
@@ -276,6 +293,46 @@ final class AlcPuppetSide {
             @Override
             Color wire() {
                 return by() == null ? null : AlcNodeSkin.SIGNAL;
+            }
+        };
+    }
+
+    private AlcNodeSide.Item choice(final int id, final AlcPuppet.Setting s) {
+        return new Named(AlcNodeSide.What.CHOICE, id + "." + s.key, s.label) {
+
+            private AlcPuppet.Node n() {
+                return u.puppet().node(id);
+            }
+
+            String key() {
+                return n() == null ? "" : AlcPuppets.keyOf(n(), s);
+            }
+
+            @Override
+            String text() {
+                return n() == null ? "" : AlcPuppetNodes.words(u.puppet(), n(), s);
+            }
+
+            @Override
+            String hint() {
+                return "Right-click: learn a MIDI control";
+            }
+
+            String about() {
+                AlcPuppet.Node by = n() == null ? null : u.puppet().source(n(), s.key);
+                return AlcNodeWords.stop(s.tip) + (by == null ? "" : " " + by.title() + " is plugged in and picks one.");
+            }
+
+            @Override
+            Color wire() {
+                return n() == null || u.puppet().source(n(), s.key) == null ? null : AlcNodeSkin.SIGNAL;
+            }
+
+            @Override
+            void press(Component on, Point at) {
+                if (n() != null) {
+                    AlcPuppetNodes.choices(n(), s).show(on, at.x, at.y);
+                }
             }
         };
     }
@@ -350,6 +407,12 @@ final class AlcPuppetSide {
     private AlcNodeSide.Head head() {
         AlcNodeSide.Head h = new AlcNodeSide.Head();
         AlcPuppet p = u.puppet();
+        if (nodes.picked().size() > 1) {
+            h.title = nodes.picked().size() + " nodes";
+            h.what = "Drag one and they all move. Copy, cut, duplicate and delete take them all, with the wires between them.";
+            h.tryIt = "Click one of them to set it here.";
+            return h;
+        }
         if (!u.active()) {
             h.title = "No puppet yet";
             h.what = "Choose one from the Puppet menu, draw a part, or drop an SVG on this window.";
@@ -387,7 +450,7 @@ final class AlcPuppetSide {
 
     private List<AlcNodeSide.Item> items() {
         List<AlcNodeSide.Item> l = new ArrayList<AlcNodeSide.Item>();
-        if (!u.active()) {
+        if (!u.active() || nodes.picked().size() > 1) {
             return l;
         }
         l.add(new Number("Movement", "Movement", 0, 200, "%") {

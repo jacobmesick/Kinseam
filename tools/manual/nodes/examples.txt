@@ -75,6 +75,142 @@ src-kick > fall > dots.size
 set fall.ms = 900
 set dots.size = 34
 set along.spacing = 34
+@ delay
+at = both
+pen > along > dots > layer > brush
+src-kick > delay > curve > dots.size
+set delay.ms = 250
+set curve.lo = 0.2
+set dots.size = 34
+set along.spacing = 34
+@ remap
+at = both
+pen > along > stamps > layer > brush
+src-kick > remap > stamps.size
+set remap.tohi = 3
+set stamps.size = 16
+set along.spacing = 40
+@ stairs
+pen > ribbon > layer > brush
+src-along > stairs > ribbon.width
+set ribbon.width = 50
+set stairs.count = 5
+@ glide
+at = both
+pen > along > dots > layer > brush
+src-kick > glide > dots.size
+set glide.upms = 60
+set glide.downms = 1200
+set dots.size = 40
+set along.spacing = 34
+@ sine
+pen > ribbon > layer > brush
+src-along > sine > ribbon.width
+set sine.waves = 6
+set sine.gives = 0 to 1
+set ribbon.width = 46
+@ cosine
+pen > rays > layer > brush
+src-along > cosine > rays.length
+set cosine.waves = 4
+set cosine.gives = 0 to 1
+set rays.length = 90
+set rays.width = 3
+set rays.spacing = 7
+@ step
+pen > ribbon > layer > brush
+src-pressure > step > ribbon.width
+set step.at = 0.6
+set step.soft = 0.1
+set ribbon.width = 40
+@ min
+pen > ribbon > layer > brush
+src-pressure > min > ribbon.width
+set min.or = 0.6
+set ribbon.width = 50
+@ max
+pen > ribbon > layer > brush
+src-pressure > max > ribbon.width
+set max.or = 0.4
+set ribbon.width = 50
+@ clamp
+pen > ribbon > layer > brush
+src-pressure > clamp > ribbon.width
+set clamp.lo = 0.3
+set clamp.hi = 0.7
+set ribbon.width = 50
+@ absolute
+pen > ribbon > layer > brush
+src-along > sine > absolute > ribbon.width
+set sine.waves = 3
+set ribbon.width = 46
+@ divide
+pen > rays > layer > brush
+number > divide > rays.length
+src-pressure > divide.b
+set number.v = 0.3
+set rays.length = 60
+set rays.width = 3
+set rays.spacing = 8
+@ power
+pen > ribbon > layer > brush
+src-pressure > power > ribbon.width
+set power.or = 4
+set ribbon.width = 50
+@ remainder
+pen > ribbon > layer > brush
+src-along > remainder > remap > ribbon.width
+set remainder.or = 0.2
+set remap.fromhi = 0.2
+set remap.tolo = 0
+set remap.tohi = 1
+set ribbon.width = 46
+@ compare
+pen > ribbon > layer > brush
+src-pressure > compare > curve > ribbon.width
+set compare.or = 0.6
+set curve.lo = 0.2
+set ribbon.width = 40
+@ logic
+at = both
+pen > along > stamps > layer > brush
+src-kick > logic > curve > stamps.size
+src-pressure > logic.b
+set logic.at = 0.6
+set curve.lo = 0.3
+set stamps.size = 46
+set along.spacing = 34
+@ switch
+pen > ribbon > layer > brush
+src-pressure > switch.w
+src-along > sine > switch.b
+switch > ribbon.width
+set sine.waves = 12
+set sine.gives = 0 to 1
+set switch.off = 0.3
+set switch.at = 0.6
+set ribbon.width = 46
+@ toggle
+at = both
+pen > along > stamps > layer > brush
+src-kick > toggle > curve > stamps.size
+set curve.lo = 0.4
+set stamps.size = 44
+set along.spacing = 36
+@ count
+at = both
+pen > along > stamps > layer > brush
+src-kick > count > curve > stamps.size
+set curve.lo = 0.3
+set stamps.size = 50
+set along.spacing = 36
+@ hold
+at = both
+pen > along > stamps > layer > brush
+src-bass > hold > stamps.size
+src-kick > hold.t
+set stamps.size = 50
+set along.spacing = 36
 @ travel
 at = both
 pen > ribbon > layer > brush
