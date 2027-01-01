@@ -13,7 +13,8 @@ package org.alchemy.core;
  * no one stroke takes more than a third of the drawing thread), and a frame takes strokes only while
  * their time fits the frame's budget. The budget follows the frame rate: it shrinks while frames come
  * late with the budget used up, and grows back while they are on time. Strokes left out keep their
- * last shape and are first in line next frame.
+ * last shape and are first in line next frame. On a clock of its own (Render Video, wallpapers) nothing is late:
+ * every stroke moves every frame, so the same drawing comes out the same.
  */
 public final class AlcLabPace {
 
@@ -27,7 +28,7 @@ public final class AlcLabPace {
 
     /** is a stroke laid out at laidAtMs, whose layout takes layoutNs, due again at nowMs? */
     public static boolean due(long nowMs, long laidAtMs, long layoutNs) {
-        return nowMs - laidAtMs >= layoutNs * PACE / 1000000L;
+        return AlcTime.isVirtual() || nowMs - laidAtMs >= layoutNs * PACE / 1000000L;
     }
 
     /** a stroke's layout time, smoothed: slow to believe it got light, quick to see it got heavy */
@@ -40,7 +41,7 @@ public final class AlcLabPace {
 
     /** does a stroke taking ns fit, after taken strokes have used usedNs of a budgetMs frame? */
     public static boolean fits(int taken, long usedNs, long ns, double budgetMs) {
-        return taken == 0 || usedNs + ns <= budgetMs * 1000000L;
+        return taken == 0 || AlcTime.isVirtual() || usedNs + ns <= budgetMs * 1000000L;
     }
 
     private static Runnable full;

@@ -27,12 +27,12 @@ import java.util.Random;
 import javax.swing.SwingUtilities;
 
 /**
- * Kinseam wallpaper (a test): a living SVG as shape keys. The drawing is opened by the real brushes, in silence and
+ * Kinseam wallpaper: a living SVG as shape keys. The drawing is opened by the real brushes, in silence and
  * then with steady bass, mids and highs, on a clock of its own, and every shape's outline and colour is written
  * down frame by frame. No brush, setting, pen point or sound is in the result.
- * Run by tools/wallpaper/make.sh: drawing.svg out seconds frames-a-second key (0 quiet, 1 bass, 2 mid, 3 high, 4 kick)
+ * Runs in a Kinseam of its own without a window (-Dkinseam.helper=true), started by AlcWallpaper: drawing.svg out seconds frames-a-second key (0 quiet, 1 bass, 2 mid, 3 high, 4 kick)
  */
-public final class WallpaperBake {
+public final class AlcWallpaperBake {
 
     static final int RATE = 44100, STEP = 60;
     static final String[] KEYS = {"quiet", "bass", "mid", "high", "kick"};
@@ -144,7 +144,16 @@ public final class WallpaperBake {
         o.write(b);
     }
 
-    public static void main(String[] a) throws Exception {
+    public static void main(String[] a) {
+        try {
+            bake(a);
+        } catch (Throwable t) {
+            t.printStackTrace();
+            Runtime.getRuntime().halt(1);   // never left running where nobody can see it
+        }
+    }
+
+    private static void bake(String[] a) throws Exception {
         final File in = new File(a[0]);
         double secs = a.length > 2 ? Double.parseDouble(a[2]) : 8;
         final int one = Integer.parseInt(a[4]);
@@ -152,13 +161,10 @@ public final class WallpaperBake {
         final AlcLivingDrawing d = AlcLiving.read(in);
         if (d == null) {
             System.err.println("That SVG holds only the picture: save it from Kinseam 2026.12.21.55 or newer.");
-            System.exit(2);
+            Runtime.getRuntime().halt(2);
         }
         Alchemy.main(new String[0]);
-        for (int i = 0; i < 60 && (Alchemy.canvas == null || Alchemy.canvas.getWidth() < 10); i++) {
-            Thread.sleep(500);
-        }
-        Thread.sleep(3000);
+        Thread.sleep(1000);
         SwingUtilities.invokeAndWait(new Runnable() {
             public void run() {
                 Alchemy.canvas.setSize(d.w, d.h);
@@ -262,6 +268,8 @@ public final class WallpaperBake {
         }
         parts.close();
         o.close();
-        System.exit(0);
+        System.out.println("done");
+        System.out.flush();
+        Runtime.getRuntime().halt(0);   // nothing of this Kinseam is kept: no settings, no canvas
     }
 }

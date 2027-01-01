@@ -401,7 +401,7 @@ final class AlcLivingRun {
                 do {
                     whole(next++);
                     follow();   // stroke by stroke, so they lie on each other as they did
-                } while (next < items.size() && System.nanoTime() - t0 < BUDGET_MS * 1000000);
+                } while (next < items.size() && (AlcTime.isVirtual() || System.nanoTime() - t0 < BUDGET_MS * 1000000));   // (on a clock of its own it all starts together)
                 fedAll = next >= items.size();
             } else {
                 again(AlcTime.ms() - began);

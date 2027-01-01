@@ -189,6 +189,17 @@ class AlcMenuBar extends JMenuBar implements AlcConstants {
 
         fileMenu.add(exportItem);
 
+        // Kinseam: the drawing as a live wallpaper that moves to the music
+        AlcMenuItem wallpaperItem = new AlcMenuItem(new AbstractAction() {
+
+            public void actionPerformed(ActionEvent e) {
+                AlcWallpaper.open();
+            }
+        });
+        wallpaperItem.setup("Add to Wallpaper Engine...");
+        AlcWallpaper.item = wallpaperItem;
+        fileMenu.add(wallpaperItem);
+
         fileMenu.add(new JSeparator());
 
         // Page Setup
