@@ -13,7 +13,9 @@ import java.awt.geom.GeneralPath;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import org.alchemy.core.AlcGraphParts.At;
 import org.alchemy.core.AlcGraphParts.Extra;
@@ -180,9 +182,22 @@ final class AlcGraphLife {
 
     // ---------------------------------------------------------------- cells
 
+    /** most cells one Cells node keeps from earlier cuts, all together */
+    private static final int MOST_KEPT = 20000;
+    /** keep earlier cuts? (off: for the tests) */
+    static boolean remember = true;
+    /** times a line was cut into cells (for the tests) */
+    static final java.util.concurrent.atomic.AtomicLong CUTS = new java.util.concurrent.atomic.AtomicLong();
+
     static final class Cells extends Living {
 
         private List<AlcCells.Cell> plan = new ArrayList<AlcCells.Cell>();
+        /**
+         * The line as it was cut before, by size, seam, angle, focus and band: music on one of them (a pin the bass
+         * moves) comes by the same few values again and again, and cutting takes milliseconds. Let go when memory is short
+         */
+        private java.lang.ref.SoftReference<Map<List<Float>, List<AlcCells.Cell>>> cuts;
+        private int cutCells;
         private float burst, flip = Float.NaN;
         private long lit = Long.MIN_VALUE / 2;
         private boolean was;
@@ -236,7 +251,14 @@ final class AlcGraphLife {
             q.focus = now("focus");
             float band = now("band");
             boolean settled = settled(q.size, q.gap, q.angle, q.focus, band);
-            if (fresh() || !settled) {
+            boolean fresh = fresh();
+            Map<List<Float>, List<AlcCells.Cell>> had = cuts == null || fresh ? null : cuts.get();
+            List<Float> how = fresh || !settled ? Arrays.asList(q.size, q.gap, q.angle, q.focus, band) : null;
+            List<AlcCells.Cell> before = how == null || had == null || !remember ? null : had.get(how);
+            if (before != null) {
+                plan = before;
+            } else if (how != null) {
+                CUTS.incrementAndGet();
                 plan = new ArrayList<AlcCells.Cell>();
                 for (Path a : from()) {
                     Area r = a.n < 1 ? null : region(a, band);
@@ -248,6 +270,13 @@ final class AlcGraphLife {
                     int room = AlcCells.CAP - plan.size();
                     plan.addAll(l.size() > room ? l.subList(0, room) : l);
                 }
+                if (had == null || cutCells + plan.size() > MOST_KEPT) {
+                    had = new LinkedHashMap<List<Float>, List<AlcCells.Cell>>();
+                    cuts = new java.lang.ref.SoftReference<Map<List<Float>, List<AlcCells.Cell>>>(had);
+                    cutCells = 0;
+                }
+                had.put(how, plan);
+                cutCells += plan.size() + 1;
             }
             if (plan.size() >= AlcCells.CAP) {
                 trimmed = AlcCells.CAP;
