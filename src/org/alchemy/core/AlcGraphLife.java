@@ -289,6 +289,7 @@ final class AlcGraphLife {
                     seeds[i] = like ? run.ink.seed * 37 + layer : seed(lines[i].id);
                 }
                 final boolean along = bands;
+                later &= bands;   // (the inside of a closed line is an Area others use too: not for another thread)
                 java.util.concurrent.Callable<List<AlcCells.Cell>> job = new java.util.concurrent.Callable<List<AlcCells.Cell>>() {
 
                     @Override

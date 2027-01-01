@@ -211,7 +211,10 @@ public final class AlcCells {
                 }
                 if (x >= lo[i]) {
                     if (x0[i] != x0[i]) {
-                        return region.contains(x, y);   // beside a curve: the Area knows
+                        // beside a curve: the Area knows. One at a time: its curves keep what they last worked out
+                        synchronized (region) {
+                            return region.contains(x, y);
+                        }
                     }
                     if (x >= (x0[i] == x1[i] || y <= y0[i] ? x0[i] : x0[i] + (y - y0[i]) * (x1[i] - x0[i]) / (y1[i] - y0[i]))) {
                         continue;
@@ -256,12 +259,21 @@ public final class AlcCells {
         }
         final float[][] cells = AlcVoronoi.cells(sx, sy, made, made,
                 (float) b.getMinX() - 2, (float) b.getMinY() - 2, (float) b.getMaxX() + 2, (float) b.getMaxY() + 2);
-        // (each on its own, so they are trimmed side by side)
-        final Cell[] cut = new Cell[made];
+        // which go over the edge is looked up side by side; an Area can't be cut with by two threads at once, so that is done in turn
+        final float[][] shrunk = new float[made][];
+        final boolean[] over = new boolean[made];
         java.util.function.IntConsumer trim = new java.util.function.IntConsumer() {
 
             public void accept(int i) {
-                cut[i] = trim(cells[i], region, in, p.gap);
+                float[] of = cells[i];
+                float[] poly = of == null || of.length < 6 ? null : AlcVoronoi.inset(of, Math.max(0, p.gap) / 2f);
+                if (poly == null || poly.length < 6) {
+                    return;
+                }
+                shrunk[i] = poly;
+                for (int q = 0; q < poly.length && !over[i]; q += 2) {
+                    over[i] = !in.has(poly[q], poly[q + 1]);
+                }
             }
         };
         if (made >= 24) {
@@ -272,32 +284,18 @@ public final class AlcCells {
             }
         }
         for (int i = 0; i < made && out.size() < CAP; i++) {
-            if (cut[i] != null) {
-                out.add(cut[i]);
-            }
-        }
-    }
-
-    /** a cell with the gap off, cut to the region if it goes over its edge (null: nothing is left) */
-    private static Cell trim(float[] of, Area region, Inside in, float gap) {
-        if (of == null || of.length < 6) {
-            return null;
-        }
-        float[] poly = AlcVoronoi.inset(of, Math.max(0, gap) / 2f);
-        if (poly.length < 6) {
-            return null;
-        }
-        for (int q = 0; q < poly.length; q += 2) {
-            if (!in.has(poly[q], poly[q + 1])) {
+            float[] poly = shrunk[i];
+            if (poly != null && over[i]) {
                 GeneralPath g = new GeneralPath();
                 AlcVoronoi.addTo(g, poly);
                 Area a = new Area(g);
                 a.intersect(region);
                 poly = a.isEmpty() ? null : outer(a);
-                return poly == null || poly.length < 6 ? null : cell(poly);
+            }
+            if (poly != null && poly.length >= 6) {
+                out.add(cell(poly));
             }
         }
-        return cell(poly);
     }
 
     private static void tiles(List<Cell> out, Area region, Rectangle2D b, int type, float size, Params p) {
