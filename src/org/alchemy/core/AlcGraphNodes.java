@@ -409,9 +409,14 @@ final class AlcGraphNodes {
         /** its value at a place */
         abstract float calc(At p);
 
+        /** a frame: its settings and what is plugged in are up to date, its own value isn't yet */
+        void tick() {
+        }
+
         @Override
         void advance() {
             super.advance();
+            tick();
             if (uniform) {
                 float v = calc(run.mid);
                 if (!(Math.abs(v - held) <= (like ? 0 : AlcGraphRun.TOLERANCE))) {
@@ -634,6 +639,115 @@ final class AlcGraphNodes {
         @Override
         float calc(At p) {
             return level;
+        }
+    }
+
+    /** A node Puppet Layers has too, or one worked out in the same way: AlcNodeChange */
+    static final class Changed extends Sig implements AlcNodeChange.Reads {
+
+        /** What one remembers, and the frame it was worked out for */
+        private static final class Memory {
+
+            final AlcNodeChange c;
+            long at = Long.MIN_VALUE;
+
+            Memory(AlcNodeChange c) {
+                this.c = c;
+            }
+        }
+
+        /** the ones strokes share, for each music they hear (a brush's little pictures hear their own) */
+        private static final Map<AlcGraphParts.Music, Map<String, Memory>> TOGETHER = new java.util.WeakHashMap<AlcGraphParts.Music, Map<String, Memory>>();
+        private static final int MOST = 200;
+        private Memory m;
+        private String key;
+        private boolean through, clock;
+        private At at;
+
+        @Override
+        void begin(AlcGraph g, AlcGraph.Node n) {
+            m = new Memory(AlcNodeChange.make(n.type));
+            Sig a = signalIn("a");
+            through = m.c.passes() && a != null && !a.moves;
+            at = run.mid;
+            clock = live = set("runs") != null && (!has("a") || "always".equals(g.choice(n, "runs")));
+            uniform = m.c.keeps() && !through || plain();
+            if (m.c.together() && plain()) {   // strokes of the same brush change on the same hit, whenever they were drawn
+                StringBuilder b = new StringBuilder(id);
+                for (AlcGraph.Node q : g.nodes) {
+                    b.append(' ').append(q.id).append(q.type).append(new java.util.TreeMap<String, Object>(q.set));
+                }
+                for (AlcGraph.Wire w : g.wires) {
+                    b.append(' ').append(w.from).append('.').append(w.out).append('>').append(w.to).append('.').append(w.in);
+                }
+                key = b.toString();
+            }
+        }
+
+        private static Memory together(AlcGraphParts.Music music, String key, Memory mine) {
+            synchronized (TOGETHER) {
+                Map<String, Memory> l = TOGETHER.get(music);
+                if (l == null) {
+                    TOGETHER.put(music, l = new LinkedHashMap<String, Memory>(16, 0.75f, true) {
+
+                        @Override
+                        protected boolean removeEldestEntry(Map.Entry<String, Memory> e) {
+                            return size() > MOST;
+                        }
+                    });
+                }
+                Memory was = l.get(key);
+                if (was == null) {
+                    l.put(key, was = mine);
+                }
+                return was;
+            }
+        }
+
+        @Override
+        void tick() {
+            at = run.mid;
+            if (key != null) {
+                m = together(run.music, key, m);
+                key = null;
+            }
+            if (!through && (clock || m.c.keeps()) && m.at != run.now) {
+                m.at = run.now;
+                m.c.step(this, run.dt, run.now);
+            }
+            if (clock && !uniform) {
+                own = stamp = run.change();
+            }
+        }
+
+        @Override
+        float calc(At p) {
+            if (through) {
+                return signalIn("a").at(p);
+            }
+            at = p;
+            return m.c.give(this);
+        }
+
+        public boolean has(String socket) {
+            return in.containsKey(socket);
+        }
+
+        public float in(String socket, float none) {
+            Sig s = signalIn(socket);
+            return s == null ? none : s.at(at);
+        }
+
+        public float num(String setting) {
+            return set(setting).at(at);
+        }
+
+        public int pick(String setting) {
+            return set(setting).index(at);
+        }
+
+        public long salt() {
+            return salt;
         }
     }
 
@@ -2536,6 +2650,9 @@ final class AlcGraphNodes {
         put("number", Number.class);
         put("math", Maths.class);
         put("fall", Fall.class);
+        for (String k : AlcNodeChange.all()) {
+            put(k, Changed.class);
+        }
         put("readcolour", ReadColour.class);
         put("colour", Swatch.class);
         put("mine", Mine.class);

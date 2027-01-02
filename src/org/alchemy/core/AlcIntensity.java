@@ -34,6 +34,24 @@ final class AlcIntensity {
         return now;
     }
 
+    private static final AlcIntensity HEARD = new AlcIntensity();
+    private static long heard = Long.MIN_VALUE;
+
+    /** What Kinseam hears now: worked out once a moment, whoever asks (puppets and brushes get the same) */
+    static synchronized float heard(long ms) {
+        if (ms != heard) {
+            double gap = heard == Long.MIN_VALUE || ms < heard ? 16 : ms - heard;
+            if (gap > 1000) {   // nobody asked for a while: what was hit meanwhile is not a burst
+                HEARD.kicks = -1;
+                HEARD.busy = HEARD.now = 0;
+            }
+            heard = ms;
+            AlcAudio a = AlcAudio.get();
+            HEARD.step((float) Math.max(0.001, Math.min(0.1, gap / 1000)), a.getLevel(), a.getKickCount(), a.getSnareCount(), a.getHatCount());
+        }
+        return HEARD.now;
+    }
+
     float now() {
         return now;
     }

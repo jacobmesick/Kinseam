@@ -287,7 +287,7 @@ public final class McpTools {
                 "{\"action\":{\"type\":\"string\",\"enum\":[\"help\",\"status\",\"nodes\",\"sample\",\"clear\",\"draw_part\",\"import\",\"open\",\"save\",\"list\",\"add\","
                 + "\"remove\",\"rename\",\"set\",\"wire\",\"unwire\",\"pivot\",\"audience\",\"strokes_stay\",\"pen\",\"paint_on\",\"hide_layers\",\"hold_still\","
                 + "\"movement\",\"surprise\",\"press\",\"play\",\"clear_part\",\"order\",\"flip\",\"flutter\",\"symmetry\",\"other_side\",\"copy_across\",\"make_other_side\"]},\"topic\":{\"type\":\"string\",\"enum\":[\"start\",\"nodes\",\"painting\",\"layers\",\"all\"],\"description\":\"help: what about\"},\"name\":{\"type\":\"string\"},\"node\":{\"type\":\"string\"},\"type\":{\"type\":\"string\"},"
-                + "\"setting\":{\"type\":\"string\"},\"value\":{\"type\":\"number\"},\"from\":{\"type\":\"string\"},\"to\":{\"type\":\"string\"},\"input\":{\"type\":\"string\"},"
+                + "\"setting\":{\"type\":\"string\"},\"value\":{\"description\":\"Number, or a choice's name\"},\"from\":{\"type\":\"string\"},\"to\":{\"type\":\"string\"},\"input\":{\"type\":\"string\"},"
                 + "\"parent\":{\"type\":\"string\"},\"points\":{\"type\":\"array\",\"items\":{\"type\":\"array\",\"items\":{\"type\":\"number\"}}},"
                 + "\"path\":{\"type\":\"string\"},\"split\":{\"type\":\"boolean\"},\"add\":{\"type\":\"boolean\"},\"overwrite\":{\"type\":\"boolean\"},"
                 + "\"mode\":{\"type\":\"string\",\"enum\":[\"brush\",\"puppeteer\",\"draw\",\"pivot\"]},\"on\":{\"type\":\"boolean\"},\"axis\":{\"type\":\"string\",\"enum\":[\"across\",\"up\"]},"

@@ -492,10 +492,10 @@ final class AlcNodeBrowser extends JPanel {
                 }
                 all.add(new Line(SIGNALS, sub, s, "signal", AlcPuppetRig.describe(s), AlcNodeSkin.SIGNAL, null));
             }
-            for (AlcPuppet.Type t : AlcPuppet.TYPES.values()) {
+            for (AlcPuppet.Type t : AlcPuppet.byGroup()) {
                 if (!t.id.equals("signal") && !t.id.equals(AlcPuppet.PART)) {
                     boolean joint = t.id.equals(AlcPuppet.JOINT);
-                    all.add(new Line(joint ? JOINTS : CHANGE, "", t.name, t.id, t.tip, joint ? AlcNodeSkin.PATH : AlcNodeSkin.SIGNAL, null));
+                    all.add(new Line(joint ? JOINTS : CHANGE, t.sub, t.name, t.id, t.tip, joint ? AlcNodeSkin.PATH : AlcNodeSkin.SIGNAL, null));
                 }
             }
             all.add(new Line(PARTS, "", "Draw a part", "draw", "Draw it on the canvas: a loop is a shape, an open line a limb", AlcNodeSkin.POINTS, draw));
@@ -505,7 +505,7 @@ final class AlcNodeBrowser extends JPanel {
         List<Line> find(String letters) {
             List<Line> l = new ArrayList<Line>();
             for (Line q : all) {
-                if (has(q.name, letters) || has(q.tip, letters) || has(q.group, letters)) {
+                if (has(q.name, letters) || has(q.tip, letters) || has(q.group, letters) || has(q.sub, letters)) {
                     l.add(q);
                 }
             }

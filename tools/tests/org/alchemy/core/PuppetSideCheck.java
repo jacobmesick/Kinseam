@@ -78,8 +78,13 @@ public class PuppetSideCheck {
         u.chooseLayer(node("Body").uid);
         need(side.title().equals("Body"), "a layer chosen in the list is the node here");
         Point empty = new Point(4, 4);
-        PuppetLookCheck.drag(v, empty, new Point(20, 4));
+        for (int id : new int[]{MouseEvent.MOUSE_PRESSED, MouseEvent.MOUSE_DRAGGED, MouseEvent.MOUSE_RELEASED}) {
+            v.dispatchEvent(new MouseEvent(v, id, System.currentTimeMillis(), java.awt.event.InputEvent.BUTTON2_DOWN_MASK, id == MouseEvent.MOUSE_PRESSED ? 4 : 20, 4, 1, false, MouseEvent.BUTTON2));
+        }
         need(side.title().equals("Body"), "moving the view leaves it");
+        for (int id : new int[]{MouseEvent.MOUSE_PRESSED, MouseEvent.MOUSE_DRAGGED, MouseEvent.MOUSE_RELEASED}) {
+            v.dispatchEvent(new MouseEvent(v, id, System.currentTimeMillis(), java.awt.event.InputEvent.BUTTON2_DOWN_MASK, id == MouseEvent.MOUSE_PRESSED ? 20 : 4, 4, 1, false, MouseEvent.BUTTON2));
+        }
         click(v, empty);
         need(side.title().equals("Puppet") && u.chosen() == null, "a click on nothing: the whole puppet");
         for (AlcPuppet.Node n : new java.util.ArrayList<>(u.puppet().nodes)) {

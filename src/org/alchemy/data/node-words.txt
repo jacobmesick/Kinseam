@@ -24,6 +24,48 @@ Put one after any signal that goes all the way down to nothing. **Lowest** is wh
 Feed one Number to several settings and turn them all together. Add a **Pin** and that one slider sits in Properties.
 @ fall
 Put it after **Kick** when the kick feels too short: it jumps up, then rings on.
+@ src-intensity
+Plug it into the **Width** of a Ribbon: thin in the breakdown, full at the drop.
+@ delay
+Kick straight into one layer's **Size**, and Kick through a Delay into another's: the second answers the first.
+@ remap
+Put it between **Kick** and **Size**: 1 at rest and 5 on the hit, and the marks jump to five times their size.
+@ stairs
+Put it after **Along** or a wave: the size climbs in steps instead of gliding.
+@ glide
+Put it after **Kick** for a swell instead of a jump, or after **Bass** when a setting shivers.
+@ sine
+Plug nothing in and plug it into **Turn**: the marks rock to and fro. Or plug **Along** in, and waves run down the line.
+@ cosine
+Give Across a **Sine** and Up a **Cosine** at the same speed, and what they move goes round in a circle.
+@ step
+Put it after **Pressure**: a light touch draws nothing, and a press all of it.
+@ min
+Put it after **Kick** with *B by hand* at 0.6, and the loudest kick is no bigger than the others.
+@ max
+Put it after **Pressure** with *B by hand* at 0.3, and the lightest touch still shows.
+@ clamp
+Use it where Min and Max would both be needed.
+@ absolute
+Put it after a **Sine**: a bouncing ball instead of a swing.
+@ divide
+Divide 1 by **Bass**, from a **Number**, and a setting shrinks as the bass grows.
+@ power
+Put it after **Level** with *B by hand* at 3: only the loudest moments come through.
+@ remainder
+Put it after **Along** with *B by hand* at 0.25: what would happen once along the line happens four times.
+@ compare
+**Kick** in A, **Snare** in B: on while the kick is the louder of the two.
+@ logic
+**Kick** in A and **Breakdown** in B, with *A without B*: the kick counts, but not in the breakdown.
+@ switch
+Plug **Drop** into *Which*: one movement all through the song, and another one from the drop on.
+@ toggle
+Plug **Kick** in: big on one kick, small on the next.
+@ count
+Count **Kick** to 4, *only the last*: something that happens on every fourth kick.
+@ hold
+**Bass** in Signal and **Snare** in Hit: the size jumps on the snare to what the bass was just then, and stays.
 @ travel
 Kick into Travel into a **Ribbon**'s Width: the kick runs down the line like a pulse.
 @ spectrumalong

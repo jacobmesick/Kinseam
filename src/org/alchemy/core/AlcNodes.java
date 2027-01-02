@@ -146,6 +146,8 @@ public final class AlcNodes {
         public final String id, name, group, sub, tip;
         public final List<Socket> in = new ArrayList<Socket>(), out = new ArrayList<Socket>();
         public final List<Setting> settings = new ArrayList<Setting>();
+        /** Puppet Layers has it too, made from this very entry; what it does is in AlcNodeChange */
+        boolean shared;
 
         Type(String id, String name, String group, String sub, String tip) {
             this.id = id;
@@ -177,6 +179,11 @@ public final class AlcNodes {
                 }
             }
             return null;
+        }
+
+        private Type shared() {
+            shared = true;
+            return this;
         }
 
         /** The plain socket of this name (settings have their own) */
@@ -297,6 +304,9 @@ public final class AlcNodes {
     static boolean shown(AlcGraph g, AlcGraph.Node n, Setting s) {
         if (g.into(n.id, s.key) != null) {
             return true;
+        }
+        if (get(n.type).shared) {
+            return AlcNodeChange.shown(n.type, s.key, q -> g.into(n.id, q) != null, get(n.type).setting("runs") != null && "always".equals(g.choice(n, "runs")));
         }
         AlcGraph.Node b = g.brush();
         String k = s.key, src = b == null ? "off" : g.choice(b, "flow.source");
@@ -469,6 +479,71 @@ public final class AlcNodes {
         return new Setting(key, label, tip, 0, 0, 0, null, 0, new Color(rgb));
     }
 
+    /** The nodes Puppet Layers has too. What each does is in AlcNodeChange; that is all there is to add for a new one */
+    private static void shared() {
+        add(new Type("remap", "Remap", "Signals", "Remap", "Takes a signal from one range to another: 0 to 1 becomes 1 to 5")).in("a", "Signal", Kind.SIGNAL).out("o", "Value", Kind.SIGNAL).shared()
+                .set(n("fromlo", "From low", -10, 10, 0, "The lowest the signal gets"),
+                        n("fromhi", "From high", -10, 10, 1, "The highest the signal gets"),
+                        n("tolo", "To low", -10, 10, 1, "What the lowest becomes"),
+                        n("tohi", "To high", -10, 10, 5, "What the highest becomes. Less than To low turns it upside down"),
+                        list("ends", "Past the ends", "Stop there: never further than To low and To high. Go on: it may. Start over: round again from the other end. Turn back: there and back", "stop there", "stop there", "go on", "start over", "turn back"));
+        add(new Type("stairs", "Stairs", "Signals", "Remap", "Cuts a smooth signal into even steps")).in("a", "Signal", Kind.SIGNAL).out("o", "Value", Kind.SIGNAL).shared()
+                .set(n("count", "Steps", 2, 32, 4, "How many levels there are from 0 to 1").whole());
+        add(new Type("glide", "Glide", "Signals", "Remap", "Smooths a jumpy signal: it slides to where the signal is. What the pen did goes straight through")).in("a", "Signal", Kind.SIGNAL).out("o", "Value", Kind.SIGNAL).shared()
+                .set(n("upms", "Rise time", 0, 4000, 200, "How long it takes to get up there, in milliseconds").whole(),
+                        n("downms", "Fall time", 0, 4000, 600, "How long it takes to come down, in milliseconds").whole());
+        add(new Type("sine", "Sine", "Signals", "Maths", "A smooth wave. Plug a signal in to bend it into waves, or nothing and it swings by itself")).in("a", "Signal", Kind.SIGNAL).out("o", "Value", Kind.SIGNAL).shared()
+                .set(n("waves", "Waves", -16, 16, 1, "How many waves while the signal goes from 0 to 1"),
+                        n("start", "Starts at", 0, 1, 0, "Where in the wave it starts: 0.5 is half a wave on"),
+                        list("gives", "Gives", "-1 to 1: as in maths, to and fro. 0 to 1: never below nothing, for a size or a width", "-1 to 1", "-1 to 1", "0 to 1"),
+                        list("runs", "Runs", "By itself: it swings on its own only with nothing plugged in. Always: it swings on top of the signal too, so a wave runs along the line with Along plugged in", "by itself", "by itself", "always").fixed(),
+                        n("speed", "Waves a minute", 0, 600, 30, "How fast it swings on its own"));
+        add(new Type("cosine", "Cosine", "Signals", "Maths", "The same wave as Sine, a quarter ahead: with one on each side of a movement, it goes round in a circle")).in("a", "Signal", Kind.SIGNAL).out("o", "Value", Kind.SIGNAL).shared()
+                .set(n("waves", "Waves", -16, 16, 1, "How many waves while the signal goes from 0 to 1"),
+                        n("start", "Starts at", 0, 1, 0, "Where in the wave it starts: 0.5 is half a wave on"),
+                        list("gives", "Gives", "-1 to 1: as in maths, to and fro. 0 to 1: never below nothing, for a size or a width", "-1 to 1", "-1 to 1", "0 to 1"),
+                        list("runs", "Runs", "By itself: it swings on its own only with nothing plugged in. Always: it swings on top of the signal too, so a wave runs along the line with Along plugged in", "by itself", "by itself", "always").fixed(),
+                        n("speed", "Waves a minute", 0, 600, 30, "How fast it swings on its own"));
+        add(new Type("step", "Step", "Signals", "Maths", "Nothing below the edge, all of it from there up")).in("a", "Signal", Kind.SIGNAL).out("o", "Value", Kind.SIGNAL).shared()
+                .set(n("at", "Edge", -10, 10, 0.5f, "Where it goes from 0 to 1"),
+                        n("soft", "Soft edge", 0, 1, 0, "How gradually it goes over. 0: at once"));
+        add(new Type("min", "Min", "Signals", "Maths", "The smaller of the two: B is a ceiling for A")).in("a", "A", Kind.SIGNAL).in("b", "B", Kind.SIGNAL).out("o", "Value", Kind.SIGNAL).shared()
+                .set(n("or", "B by hand", -10, 10, 0.5f, "What B is while nothing is plugged into it"));
+        add(new Type("max", "Max", "Signals", "Maths", "The bigger of the two: B is a floor for A")).in("a", "A", Kind.SIGNAL).in("b", "B", Kind.SIGNAL).out("o", "Value", Kind.SIGNAL).shared()
+                .set(n("or", "B by hand", -10, 10, 0.5f, "What B is while nothing is plugged into it"));
+        add(new Type("clamp", "Clamp", "Signals", "Maths", "Keeps a signal between two limits")).in("a", "Signal", Kind.SIGNAL).out("o", "Value", Kind.SIGNAL).shared()
+                .set(n("lo", "Lowest", -10, 10, 0, "It never gives less"),
+                        n("hi", "Highest", -10, 10, 1, "It never gives more"));
+        add(new Type("absolute", "Absolute", "Signals", "Maths", "Drops the minus: what goes below 0 comes up again")).in("a", "Signal", Kind.SIGNAL).out("o", "Value", Kind.SIGNAL).shared();
+        add(new Type("divide", "Divide", "Signals", "Maths", "A divided by B. By nothing gives 0")).in("a", "A", Kind.SIGNAL).in("b", "B", Kind.SIGNAL).out("o", "Value", Kind.SIGNAL).shared()
+                .set(n("or", "B by hand", -10, 10, 2, "What B is while nothing is plugged into it"));
+        add(new Type("power", "Power", "Signals", "Maths", "A to the power of B: above 1 only the loud parts are left, below 1 the quiet ones come up")).in("a", "A", Kind.SIGNAL).in("b", "B", Kind.SIGNAL).out("o", "Value", Kind.SIGNAL).shared()
+                .set(n("or", "B by hand", -10, 10, 2, "What B is while nothing is plugged into it"));
+        add(new Type("remainder", "Remainder", "Signals", "Maths", "What is left of A after taking B off as often as it goes: one long rise becomes many short ones")).in("a", "A", Kind.SIGNAL).in("b", "B", Kind.SIGNAL).out("o", "Value", Kind.SIGNAL).shared()
+                .set(n("or", "B by hand", -10, 10, 0.25f, "What B is while nothing is plugged into it"));
+        add(new Type("compare", "Compare", "Signals", "Logic", "On while A is above B, or below it, or close to it")).in("a", "A", Kind.SIGNAL).in("b", "B", Kind.SIGNAL).out("o", "Value", Kind.SIGNAL).shared()
+                .set(list("is", "On while A is", "Which way it compares", "above B", "above B", "below B", "close to B"),
+                        n("or", "B by hand", -10, 10, 0.5f, "What B is while nothing is plugged into it"),
+                        n("soft", "Soft edge", 0, 1, 0, "How gradually it goes over. 0: at once"));
+        add(new Type("logic", "Logic", "Signals", "Logic", "On or off by two signals: only when the kick and the snare hit together, for example")).in("a", "A", Kind.SIGNAL).in("b", "B", Kind.SIGNAL).out("o", "Value", Kind.SIGNAL).shared()
+                .set(list("does", "On with", "Both: A and B. Either: one of them will do. Only one: not when both are on. Neither, Not both, A without B and Not A turn it round", "both", "both", "either", "only one", "neither", "not both", "A without B", "not A"),
+                        n("at", "Counts above", 0, 2, 0.5f, "How high a signal must be to count as on"));
+        add(new Type("switch", "Switch", "Signals", "Logic", "Lets one of two signals through, and a third says which")).in("w", "Which", Kind.SIGNAL).in("a", "While off", Kind.SIGNAL).in("b", "While on", Kind.SIGNAL).out("o", "Value", Kind.SIGNAL).shared()
+                .set(n("off", "Off by hand", -10, 10, 0, "What it gives while off, with nothing plugged into While off"),
+                        n("on", "On by hand", -10, 10, 1, "What it gives while on, with nothing plugged into While on"),
+                        list("change", "Changes", "At once: over at Counts above. Blend: as far over as Which is high", "at once", "at once", "blend"),
+                        n("at", "Counts above", 0, 2, 0.5f, "How high a signal must be to count as on"));
+        add(new Type("toggle", "Toggle", "Signals", "Logic", "One hit turns it on, the next turns it off. One value for the whole stroke")).in("a", "Hit", Kind.SIGNAL).out("o", "Value", Kind.SIGNAL).shared()
+                .set(list("starts", "Starts", "How it stands before the first hit", "off", "off", "on"),
+                        n("at", "Counts above", 0, 2, 0.5f, "How high a signal must be to count as on"));
+        add(new Type("count", "Count", "Signals", "Logic", "Counts hits: climbs a step on each, or lets only every fourth through. One value for the whole stroke")).in("a", "Hit", Kind.SIGNAL).out("o", "Value", Kind.SIGNAL).shared()
+                .set(n("to", "Counts to", 2, 32, 4, "How many hits before it starts over").whole(),
+                        list("gives", "Gives", "Climbs: from 0 up to 1, a step a hit. Only the last: that hit goes through, the others are left out", "climbs", "climbs", "only the last"),
+                        n("at", "Counts above", 0, 2, 0.5f, "How high a signal must be to count as on"));
+        add(new Type("hold", "Hold", "Signals", "Logic", "Takes the signal at each hit and keeps it until the next. With nothing plugged into Signal it takes a new number by chance. One value for the whole stroke")).in("a", "Signal", Kind.SIGNAL).in("t", "Hit", Kind.SIGNAL).out("o", "Value", Kind.SIGNAL).shared()
+                .set(n("at", "Counts above", 0, 2, 0.5f, "How high a signal must be to count as on"));
+    }
+
     private static final String BYHAND = "A colour you choose. Plug in a colour node to replace it";
 
     static {
@@ -522,6 +597,9 @@ public final class AlcNodes {
                 .out("o", "Value", Kind.SIGNAL).set(n("v", "Amount", 0, 2, 1, "The number"));
         add(new Type("fall", "Fall", sig, "Change a signal", "Jumps up with a signal and falls away slowly: a kick that rings on. One value for the whole stroke"))
                 .in("a", "Signal", Kind.SIGNAL).out("o", "Value", Kind.SIGNAL).set(n("ms", "Fall time", 0, 4000, 300, "How long it takes to fall away, in milliseconds").whole());
+        add(new Type("delay", "Delay", sig, "Change a signal", "The same signal, later: one layer answers the kick after the other. What the pen did goes straight through"))
+                .in("a", "Signal", Kind.SIGNAL).out("o", "Value", Kind.SIGNAL).set(n("ms", "Later", 0, 2000, 120, "How much later, in milliseconds").whole());
+        shared();
         add(new Type("travel", "Travel", sig, "Change a signal", "Sends the music along the line: a kick starts at one end and runs to the other. What the pen did is in its place already, so Pressure and the like go straight through"))
                 .in("a", "Signal", Kind.SIGNAL).out("o", "Value", Kind.SIGNAL)
                 .set(n("takes", "Takes", 0, 4, 0.8f, "How long it takes from one end to the other, in seconds. 0: everywhere at once"),

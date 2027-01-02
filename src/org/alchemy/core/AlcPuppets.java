@@ -372,10 +372,9 @@ final class AlcPuppets {
 
         public float signal(String name) {
             Float v = played.get(name);
-            return v != null ? v.floatValue() : name.equals(AlcPuppetRig.INTENSITY) ? intensity.now() : AlcModulation.get().signal(name, AlcAudio.get(), AlcTime.ms());
+            return v != null ? v.floatValue() : AlcPuppetRig.hear(name, AlcTime.ms());
         }
     };
-    private final AlcIntensity intensity = new AlcIntensity();
     private long frameNo;
 
     /** Once a frame, after the brushes took their step and before the canvas draws */
@@ -386,8 +385,6 @@ final class AlcPuppets {
         }
         float dt = last == 0 ? 0.016f : Math.max(0.001f, Math.min(0.1f, (now - last) / 1000f));
         last = now;
-        AlcAudio au = AlcAudio.get();
-        intensity.step(dt, au.getLevel(), au.getKickCount(), au.getSnareCount(), au.getHatCount());
         boolean still = holdStill && Alchemy.canvas != null && Alchemy.canvas.isPenDownNow() && open && !openLayer || gesture != null && (mode == DRAW || mode == PIVOT) && !layerView();
         if (!still) {
             AlcAudio.get().use();
@@ -684,7 +681,7 @@ final class AlcPuppets {
     }
 
     float intensity() {
-        return intensity.now();
+        return AlcIntensity.heard(AlcTime.ms());
     }
 
     /** The parts on this one's joint beat like wings, faster as the music gets more intense; or no longer */

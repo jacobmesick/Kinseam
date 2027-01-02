@@ -48,6 +48,12 @@ final class AlcPuppet {
         final int lo, hi, def;
         /** what it becomes when a wire is plugged in while it stands at 0 */
         final int wired;
+        /** how many of its steps make 1: a setting with decimals is kept in hundredths, so a MIDI knob can work it */
+        int per = 1;
+        /** the choices of a list (null: a number). Its value is which one */
+        String[] choices;
+        /** no wire goes into it */
+        boolean fixed;
 
         Setting(String key, String label, int lo, int hi, int def, String unit, int wired, String tip) {
             this.key = key;
@@ -63,6 +69,33 @@ final class AlcPuppet {
         int clamp(int v) {
             return v < lo ? lo : v > hi ? hi : v;
         }
+
+        /** A value in words */
+        String say(int v) {
+            return choices != null ? AlcNodeBox.cap(choices[clamp(v)]) : per == 1 ? v + unit : plain(v) + unit;
+        }
+
+        /** ...as it is typed */
+        String plain(int v) {
+            return per == 1 ? String.valueOf(v) : new java.math.BigDecimal(v).divide(new java.math.BigDecimal(per)).stripTrailingZeros().toPlainString();
+        }
+
+        /** What was typed, or null */
+        Integer typed(String x) {
+            float v = AlcGraph.number(x.replaceAll("[^0-9.,-]", "").replace(',', '.'));
+            return Float.isNaN(v) ? null : Integer.valueOf(clamp(Math.round(Math.max(-1e6f, Math.min(1e6f, v)) * per)));
+        }
+
+        /** What one turn of the wheel or one arrow key does */
+        int step() {
+            return choices != null ? 1 : Math.max(1, (hi - lo) / 100);
+        }
+
+        /** Where a slider that stands this far along (0 to 1) puts it: a round number, and its rest is easy to find again */
+        int at(double t, double catches) {
+            int grain = per > 1 && hi - lo > 500 ? 10 : 1, v = clamp((int) Math.round((lo + Math.max(0, Math.min(1, t)) * (hi - lo)) / grain) * grain);
+            return choices == null && Math.abs(v - def) < (hi - lo) * catches ? def : v;
+        }
     }
 
     /** A kind of node: what goes in ({key, label, kind}), what comes out, and its sliders */
@@ -73,6 +106,10 @@ final class AlcPuppet {
         final Setting[] set;
         /** its sliders can be driven by a wire */
         final boolean wires;
+        /** the Brush Lab has it too: made from its entry in AlcNodes, and worked out by AlcNodeChange */
+        boolean shared;
+        /** its heading in the lists of nodes to add ("": none) */
+        String sub = "";
 
         Type(String id, String name, String out, boolean wires, String tip, String[][] ins, Setting... set) {
             this.id = id;
@@ -101,19 +138,69 @@ final class AlcPuppet {
         TYPES.put(t.id, t);
     }
 
+    /** All of them, those under one heading together, the ones without first and joints last */
+    static List<Type> byGroup() {
+        List<Type> l = new ArrayList<Type>();
+        for (String sub : new String[]{"", "Maths", "Remap", "Logic", null}) {
+            for (Type t : TYPES.values()) {
+                if (sub == null ? t.id.equals(JOINT) : t.sub.equals(sub) && !t.id.equals(JOINT)) {
+                    l.add(t);
+                }
+            }
+        }
+        return l;
+    }
+
+    private static Setting list(String key, String label, String tip, String[] choices, int first) {
+        Setting s = new Setting(key, label, 0, choices.length - 1, first, "", 0, tip);
+        s.choices = choices;
+        return s;
+    }
+
+    /** A signal node of the Brush Lab, as it is here */
+    private static Type shared(AlcNodes.Type b) {
+        List<Setting> l = new ArrayList<Setting>();
+        for (AlcNodes.Setting q : b.settings) {
+            if (q.choices != null) {
+                Setting s = list(q.key, q.label, q.tip.replace(", so a wave runs along the line with Along plugged in", ""), q.choices, q.first);
+                s.fixed = q.fixed;
+                l.add(s);
+                continue;
+            }
+            int per = q.whole || q.max > 100 ? 1 : 100;
+            Setting s = new Setting(q.key, q.label, Math.round(q.min * per), Math.round(q.max * per), Math.round(q.def * per), q.key.endsWith("ms") ? " ms" : "", per, q.tip);
+            s.per = per;
+            l.add(s);
+        }
+        String[][] in = new String[b.in.size()][];
+        for (int i = 0; i < in.length; i++) {
+            in[i] = new String[]{b.in.get(i).id, b.in.get(i).label, SIGNAL};
+        }
+        Type t = new Type(b.id, b.name, SIGNAL, true, b.tip.replace(" One value for the whole stroke", "").replace(" What the pen did goes straight through", ""), in, l.toArray(new Setting[0]));
+        t.shared = true;
+        t.sub = b.sub;
+        return t;
+    }
+
     static {
         add(new Type("signal", "Signal", SIGNAL, false, "What the music is doing, 0 to 1", new String[0][]));
-        add(new Type("number", "Number", SIGNAL, false, "Always the same signal", new String[0][],
+        add(new Type("number", "Number", SIGNAL, true, "Always the same signal", new String[0][],
                 new Setting("v", "Amount", 0, 200, 100, "%", 0, "The signal it gives")));
-        add(new Type("curve", "Curve", SIGNAL, false, "Where the signal starts and ends: use it to keep some movement when it is quiet",
+        add(new Type("curve", "Curve", SIGNAL, true, "Where the signal starts and ends: use it to keep some movement when it is quiet",
                 new String[][]{{"a", "In", SIGNAL}},
-                new Setting("lo", "At rest", -200, 200, 0, "%", 0, "What it gives when nothing comes in"),
-                new Setting("hi", "At full", -200, 200, 100, "%", 0, "What it gives when the signal is at its loudest")));
-        add(new Type("fall", "Fall", SIGNAL, false, "Rises at once and falls away slowly", new String[][]{{"a", "In", SIGNAL}},
+                new Setting("lo", "At rest", -200, 200, 0, "%", 100, "What it gives when nothing comes in"),
+                new Setting("hi", "At full", -200, 200, 100, "%", 100, "What it gives when the signal is at its loudest"),
+                list("shape", "Shape", "How it gets from one to the other", AlcRecipe.SHAPES, 0)));
+        add(new Type("fall", "Fall", SIGNAL, true, "Rises at once and falls away slowly", new String[][]{{"a", "In", SIGNAL}},
                 new Setting("ms", "Fall", 20, 3000, 400, " ms", 0, "How long it takes to fall away")));
-        add(new Type("delay", "Delay", SIGNAL, false, "The same signal, later", new String[][]{{"a", "In", SIGNAL}},
+        add(new Type("delay", "Delay", SIGNAL, true, "The same signal, later", new String[][]{{"a", "In", SIGNAL}},
                 new Setting("ms", "Later", 0, 2000, 120, " ms", 0, "How much later")));
         add(new Type("math", "Math", SIGNAL, false, "Combines two signals", new String[][]{{"a", "A", SIGNAL}, {"b", "B", SIGNAL}}));
+        for (AlcNodes.Type b : AlcNodes.all()) {
+            if (b.shared) {
+                add(shared(b));
+            }
+        }
         add(new Type(JOINT, "Joint", JOINT, true, "How parts hang on their parent. One joint can hold several parts. Plug music into it and the relationship itself moves",
                 new String[][]{{"parent", "Parent", PART}},
                 new Setting("follow", "Follow", -200, 200, 100, "%", 100, "How much of the parent's turn is passed on. Below 0 they turn against it"),
@@ -562,7 +649,8 @@ final class AlcPuppet {
                 return i[2];
             }
         }
-        return to.t.wires && to.t.setting(in) != null ? SIGNAL : null;
+        Setting s = to.t.setting(in);
+        return to.t.wires && s != null && !s.fixed ? SIGNAL : null;
     }
 
     /** Would this node come round to itself? */
@@ -614,7 +702,7 @@ final class AlcPuppet {
         n.art = art;
         n.px = px;
         n.py = py;
-        n.uid = Long.toString(java.util.concurrent.ThreadLocalRandom.current().nextLong(1L << 50), 36);
+        n.uid = uid();
         return n;
     }
 
@@ -704,6 +792,31 @@ final class AlcPuppet {
         p.ground = ground;
         p.next = next;
         return p;
+    }
+
+    /** These nodes alone, with the wires between them: to put into a puppet beside what it has. Its parts are new ones */
+    AlcPuppet some(java.util.Collection<Integer> ids) {
+        AlcPuppet q = copy();
+        Map<String, String> now = new HashMap<String, String>();
+        for (Node n : new ArrayList<Node>(q.nodes)) {
+            if (!ids.contains(Integer.valueOf(n.id))) {
+                q.remove(n);
+            } else if (n.isPart()) {
+                now.put(n.uid, uid());
+            }
+        }
+        for (Node n : q.nodes) {
+            if (n.isPart()) {
+                n.uid = now.get(n.uid);
+                n.mate = n.mate == null || n.mate.equals(SELF) || n.mate.equals(NONE) ? n.mate : now.get(n.mate);
+            }
+            n.touched.clear();
+        }
+        return q;
+    }
+
+    private static String uid() {
+        return Long.toString(java.util.concurrent.ThreadLocalRandom.current().nextLong(1L << 50), 36);
     }
 
     /** Bring in another puppet beside this one. Parts this one has already stay as they are */
@@ -821,6 +934,12 @@ final class AlcPuppet {
         }
     }
 
+    /** Does it matter now? Not one that stands in for a wire that is there. One with a wire or a knob always does */
+    boolean shown(final Node n, String key) {
+        return !n.t.shared || into(n.id, key) != null || AlcPuppets.driven(AlcPuppets.keyOf(n, n.t.setting(key)))
+                || AlcNodeChange.shown(n.t.id, key, q -> into(n.id, q) != null, n.t.setting("runs") != null && n.get("runs") == 1);
+    }
+
     List<Row> rows(Node n) {
         List<Row> l = new ArrayList<Row>(), rest = new ArrayList<Row>();
         l.add(new Row("top", null));
@@ -828,6 +947,9 @@ final class AlcPuppet {
             l.add(new Row("in", n.t.ins[i][0]));
         }
         for (Setting s : n.t.set) {
+            if (!shown(n, s.key)) {
+                continue;
+            }
             (above(n, s.key) ? l : rest).add(new Row("slider", s.key));
         }
         for (int i = 0; n.isPart() && i < FLAGS.length; i++) {
@@ -981,7 +1103,7 @@ final class AlcPuppet {
                     .append(Math.round(n.x)).append('|').append(Math.round(n.y)).append('\n');
             for (Setting s : n.t.set) {
                 if (n.s.containsKey(s.key)) {
-                    b.append("set=").append(s.key).append('|').append(n.get(s.key)).append('\n');
+                    b.append("set=").append(s.key).append('|').append(s.choices == null ? String.valueOf(n.get(s.key)) : s.choices[n.get(s.key)]).append('\n');
                 }
             }
             if (n.t.id.equals("math")) {
@@ -1062,7 +1184,11 @@ final class AlcPuppet {
                 } else if (n == null) {
                     // nothing it could belong to
                 } else if (k.equals("set")) {
-                    n.set(v[0], Integer.parseInt(v[1]));
+                    Setting q = n.t.setting(v[0]);
+                    int i = q == null || q.choices == null ? -1 : AlcRecipe.indexOf(q.choices, v[1]);
+                    if (q != null && (q.choices == null || i >= 0)) {
+                        n.set(v[0], i >= 0 ? i : Integer.parseInt(v[1]));
+                    }
                 } else if (k.equals("op")) {
                     n.op = java.util.Arrays.asList(OPS).contains(v[0]) ? v[0] : OPS[0];
                 } else if (k.equals("open")) {
