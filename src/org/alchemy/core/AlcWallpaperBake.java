@@ -27,15 +27,17 @@ import java.util.Random;
 import javax.swing.SwingUtilities;
 
 /**
- * Kinseam wallpaper: a living SVG as shape keys. The drawing is opened by the real brushes, in silence and
- * then with steady bass, mids and highs, on a clock of its own, and every shape's outline and colour is written
- * down frame by frame. No brush, setting, pen point or sound is in the result.
- * Runs in a Kinseam of its own without a window (-Dkinseam.helper=true), started by AlcWallpaper: drawing.svg out seconds frames-a-second key (0 quiet, 1 bass, 2 mid, 3 high, 4 kick)
+ * Kinseam wallpaper: how a living SVG moves, written down. The drawing is opened by the real brushes on a clock of its
+ * own, once in silence and once dancing to AlcWallpaperSong, and every shape's outline and colour is written down frame
+ * by frame. AlcWallpaperPack learns from the two how each shape answers what it hears. No brush, setting, pen point or
+ * sound is in the result.
+ * Runs in a Kinseam of its own without a window (-Dkinseam.helper=true), started by AlcWallpaper: drawing.svg out seconds
+ * frames-a-second key (0 silence, 1 the song)
  */
 public final class AlcWallpaperBake {
 
     static final int RATE = 44100, STEP = 60;
-    static final String[] KEYS = {"quiet", "bass", "mid", "high", "kick"};
+    static final String[] KEYS = {"quiet", "song"};
     static final double WARM = 2, SETTLE = 5;   // s before the drawing opens; s from there to the first frame kept
 
     /** one shape in one frame */
@@ -46,18 +48,25 @@ public final class AlcWallpaperBake {
         double[] mirror = {};   // Mirror's copies: six numbers each
     }
 
-    static float sample(int key, long i, boolean all) {
+    /** a moment of everything, before the drawing opens, so that Kinseam's gain has settled the same way in both runs */
+    private static float chord(long i) {
         double t = i / (double) RATE, v = 0;
-        if (all || key == 1) {
-            v += .5 * Math.sin(2 * Math.PI * 62 * t) + .25 * Math.sin(2 * Math.PI * 90 * t);
+        for (double[] f : new double[][]{{62, .5}, {90, .25}, {440, .16}, {700, .16}, {1150, .16}, {5200, .16}, {8300, .16}, {11000, .16}}) {
+            v += f[1] * Math.sin(2 * Math.PI * f[0] * t);
         }
-        if (all || key == 2) {
-            v += .16 * (Math.sin(2 * Math.PI * 440 * t) + Math.sin(2 * Math.PI * 700 * t) + Math.sin(2 * Math.PI * 1150 * t));
+        return (float) (v * .6);
+    }
+
+    /** the training song, or for the checks another one: -Dkinseam.wallpaperSong=a file of big-endian floats */
+    private static float[] song() throws Exception {
+        String other = System.getProperty("kinseam.wallpaperSong");
+        if (other == null) {
+            return AlcWallpaperSong.make();
         }
-        if (all || key == 3) {
-            v += .16 * (Math.sin(2 * Math.PI * 5200 * t) + Math.sin(2 * Math.PI * 8300 * t) + Math.sin(2 * Math.PI * 11000 * t));
-        }
-        return (float) (v * (all ? .6 : 1));
+        byte[] b = java.nio.file.Files.readAllBytes(new File(other).toPath());
+        float[] v = new float[b.length / 4];
+        java.nio.ByteBuffer.wrap(b).asFloatBuffer().get(v);
+        return v;
     }
 
     static void reseed() {
@@ -157,7 +166,8 @@ public final class AlcWallpaperBake {
         final File in = new File(a[0]);
         double secs = a.length > 2 ? Double.parseDouble(a[2]) : 8;
         final int one = Integer.parseInt(a[4]);
-        int fps = Integer.parseInt(a[3]) / (one == 4 ? 2 : 1);   // each key in a run of its own: the clock only ever goes on
+        int fps = Integer.parseInt(a[3]);   // each key in a run of its own: the clock only ever goes on
+        float[] song = one == 0 ? new float[0] : song();
         final AlcLivingDrawing d = AlcLiving.read(in);
         if (d == null) {
             System.err.println("That SVG holds only the picture: save it from Kinseam 2026.12.21.55 or newer.");
@@ -189,13 +199,10 @@ public final class AlcWallpaperBake {
                 double t = f / (double) STEP;
                 final long now = base + Math.round(t * 1000);
                 AlcTime.setVirtual(now);
-                boolean all = t < .8, on = key > 0 && t > WARM + 1;
+                boolean all = t < .8;
                 for (int i = 0; i < buf.length; i++, n++) {
-                    buf[i] = all || on && key < 4 ? sample(key, n, all) : 0;
-                    if (on && key == 4) {   // a kick every other kept frame of the other keys, heard 80 ms before it is kept
-                        double k = (((f + 5 - first) % every + every) % every) / (double) STEP + i / (double) RATE;
-                        buf[i] = (float) (.8 * Math.exp(-k * 16) * Math.sin(2 * Math.PI * (52 * k + 2.2 * (1 - Math.exp(-k * 40)))));
-                    }
+                    int at = (f - first) * buf.length + i;
+                    buf[i] = all ? chord(n) : at >= 0 && at < song.length ? song[at] : 0;
                 }
                 AlcAudio.get().process(buf, buf.length, now);
                 final boolean open = f == (int) (WARM * STEP);

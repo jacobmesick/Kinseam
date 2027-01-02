@@ -267,7 +267,7 @@ final class AlcPreviewSandbox {
             r.name += " (living " + ++living + ")";   // its pins stand where they were saved, whatever a brush of that name does here
         }
         recipe = r;
-        seed = s.seed;
+        seed = s.seed == null && AlcTime.isVirtual() ? Long.valueOf(s.brush.hashCode() * 31L + s.length() * 7919L) : s.seed;   // (older drawings saved none: two renders still come out alike)
         turned.clear();
         second = new Color(s.color2);
         palettes = s.palettes;

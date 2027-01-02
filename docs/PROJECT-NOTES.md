@@ -1375,6 +1375,10 @@ Pulse is unchanged. Tests: `RippleCheck`, `tools/tests/ripple.sh`.
 File menu, after PulsePath's. How it works, the helper mode and its limits: `tools/wallpaper/README.md`. Asked for on the way
 there: uploading to Steam by itself. Not possible: Wallpaper Engine allows uploads only from its own app.
 
+**2027-01-02, they move like Kinseam.** Brushes are no longer recorded against five plain sounds: the real Kinseam dances to a
+training song, and each shape's answer to it is learned. Hand-tuned reaction speeds didn't help. Glass, glitter, lightning and
+sparks, which stood still before, are films that kicks move on. Same drawing cost as before; the lion-dragon's page grew from 12 to 21 MB.
+
 ## Art, music, performer: the plan agreed on 2026-12-29
 
 Nothing here is built yet. Jacob wants to be on the newest version and to measure first.

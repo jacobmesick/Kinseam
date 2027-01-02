@@ -12,14 +12,12 @@ printf '%s' "$3" > "$TMP/title.txt"
 [ -z "${SIGNATURE:-}" ] || SIGNATURE=$(realpath "$SIGNATURE")
 cd "$KINSEAM_DIR"
 run() {
-  "$JAVA" --enable-native-access=ALL-UNNAMED --add-opens java.base/java.lang=ALL-UNNAMED -Xmx2g -Djava.library.path=lib -Dkinseam.helper=true \
+  "$JAVA" --enable-native-access=ALL-UNNAMED --add-opens java.base/java.lang=ALL-UNNAMED -Xmx3g -Djava.library.path=lib -Dkinseam.helper=true \
     -Djava.util.prefs.PreferencesFactory=org.alchemy.core.AlcHelperPrefs -Dkinseam.gpu=false -cp Kinseam.jar "org.alchemy.core.$@" > "$TMP/log" 2>&1 || { tail -20 "$TMP/log"; exit 1; }
 }
-n=0
-for sound in quiet bass mid high kick; do
-  echo "Listening: $sound"
-  run AlcWallpaperBake "$SVG" "$TMP/raw.$n" 9 8 $n
-  n=$((n + 1))
+for n in 0 1; do
+  [ $n = 0 ] && echo "Listening: silence" || echo "Listening: the song"
+  run AlcWallpaperBake "$SVG" "$TMP/raw.$n" 32 10 $n
 done
 run AlcWallpaperPack "$TMP/raw" "$OUT" "$TMP/title.txt" "${4:-1}" "${5:-0}" ${SIGNATURE:+"$SIGNATURE"}
 tail -2 "$TMP/log" | head -1

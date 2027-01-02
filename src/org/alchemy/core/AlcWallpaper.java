@@ -37,14 +37,14 @@ import javax.swing.filechooser.FileNameExtensionFilter;
 
 /**
  * Kinseam: File > Add to Wallpaper Engine. The drawing on the canvas, or saved ones, as live wallpapers that move to
- * whatever is playing. Kinseams without a window (AlcWallpaperBake) play the drawing to five kinds of sound, then
+ * whatever is playing. Kinseams without a window (AlcWallpaperBake) play the drawing in silence and to a song, then
  * AlcWallpaperPack writes the folder. The artist goes on drawing meanwhile.
  */
 final class AlcWallpaper {
 
     private static final Preferences P = Preferences.userRoot().node("org/alchemy/wallpaper");
-    static final String[] SOUNDS = {"silence", "bass", "mids", "highs", "kicks"};
-    static final int SECONDS = 9, FPS = 8;
+    static final String[] SOUNDS = {"silence", "a song"};
+    static final int SECONDS = AlcWallpaperSong.SECONDS, FPS = 10;
     private static final double GLOW = .45;   // close to the canvas's own Glow
 
     /** one wallpaper to make */
@@ -344,7 +344,7 @@ final class AlcWallpaper {
             final File drawing = new File(tmp, "drawing.svg");
             Files.copy(j.drawing.toPath(), drawing.toPath());
             Files.write(new File(tmp, "title.txt").toPath(), j.title.getBytes(StandardCharsets.UTF_8));
-            show("Making \"" + j.title + "\": 0 of 6");
+            show("Making \"" + j.title + "\": 0 of " + (SOUNDS.length + 1));
             List<Future<Object>> all = new ArrayList<Future<Object>>();
             for (int k = 0; k < SOUNDS.length; k++) {
                 final int key = k;
@@ -353,7 +353,7 @@ final class AlcWallpaper {
                         helper("AlcWallpaperBake", "listening to " + SOUNDS[key], new File(tmp, "log." + key), "1500m", drawing.getPath(),
                                 new File(tmp, "raw." + key).getPath(), "" + SECONDS, "" + FPS, "" + key);
                         synchronized (done) {
-                            show("Making \"" + j.title + "\": " + ++done[0] + " of 6");
+                            show("Making \"" + j.title + "\": " + ++done[0] + " of " + (SOUNDS.length + 1));
                         }
                         return null;
                     }
@@ -368,7 +368,7 @@ final class AlcWallpaper {
                 Files.copy(j.signature.toPath(), sign.toPath());
                 a.add(sign.getPath());
             }
-            helper("AlcWallpaperPack", "writing it", new File(tmp, "log.pack"), "2g", a.toArray(new String[0]));
+            helper("AlcWallpaperPack", "writing it", new File(tmp, "log.pack"), "3g", a.toArray(new String[0]));
             File out = fresh(j.folder, j.title);
             if (!out.mkdirs()) {
                 throw new IOException("the folder can't be made: " + out);

@@ -12,15 +12,29 @@ sound is in them. `make.sh` does the same from a terminal, on Linux and Mac:
 
 Like shape keys in Blender. Brushes aren't rebuilt for the web; what they do is recorded.
 
-1. `AlcWallpaperBake` opens the drawing with the real brushes on a clock of its own and plays it five sounds, one run each:
-   silence, steady bass, mids, highs, and kicks. It writes every shape's outline and colour 8 times a second, and how each
-   puppet part stands 60 times a second. Two runs of one sound come out the same to the last point (`AlcTime.isVirtual`
-   switches off everything that goes by how fast the computer is).
-2. `AlcWallpaperPack` keeps the outlines at rest and how far each sound bends them. Three special cases: dots that walk
-   along their stroke follow their own track; petals that spin are turned back first, so only their opening is kept; a
-   puppet's parts are kept as a joint, an angle and a place, for each sound. It writes one `index.html` with everything in it.
-3. `src/org/alchemy/data/wallpaper/` is the page: it adds it up to the music it hears, with Kinseam's kind of auto gain and a
-   kick detector. Bends answer at once; a puppet's swing fades from one sound's dance into another's.
+1. `AlcWallpaperBake` opens the drawing with the real brushes on a clock of its own and plays it 32 seconds twice: once in
+   silence, once to a fixed training song (`AlcWallpaperSong`: every mix of kick, snare, hats, bass and chords, quiet and
+   full). It writes every shape's outline and colour 10 times a second, and how each puppet part stands 60 times a second.
+   Two runs of one sound come out the same to the last point (`AlcTime.isVirtual` switches off everything that goes by how
+   fast the computer is; strokes of old drawings that saved no seed get a fixed one).
+2. `ears.js` is how a wallpaper hears: Wallpaper Engine's 64 bands turned into 23 "feelings" (level, bass, mids, highs, each
+   now, just now and lately; kick, snare and hat, each fading at three speeds; brightness), by Kinseam's own rules. What it
+   hears in the training song is in `heard.json`. **Change the song or `ears.js` and make that file again**
+   (`tools/wallpaper/heard.js`; `tools/tests/wallpaper.sh` checks it).
+3. `AlcWallpaperPack` lays the two side by side and decides for every shape:
+   - the music tells where it stands: up to three movements (ridge regression), and how much of each every feeling gives;
+   - it moves, but where it stands can't be told (ribbons that flow, lines that crawl): a **ride**, its track from the song's
+     full bars. Only the pace is learned, and in silence it goes home;
+   - its outline is another one every moment (glass, glitter, bolts, sparks born on a hit): a **film** of the same bars. Each
+     kick heard takes it on to the next kick of the film;
+   - it never moves: one outline, kept ready drawn.
+
+   A puppet's parts are kept as a joint, an angle and a place, in step with the beat. It writes one `index.html`.
+4. `viewer.js` adds it up for the music of now. A shape that hasn't changed isn't built again, nothing changed means nothing
+   drawn, and after 4 s without music it draws half as often.
+
+How alike it is, on a song it never heard (the wallpaper against Kinseam itself): the picture's movement follows Kinseam's at
+0.5 to 0.7 (before: 0.1 to 0.5), with 1.0 to 1.4 times as much of it. Where a single ribbon stands is only loosely the same.
 
 Each run is a helper: a second Kinseam without a window (`Alchemy.HELPER`, `-Dkinseam.helper=true`) whose settings are
 forgotten (`AlcHelperPrefs`; on Windows they would be the artist's, in the registry). It takes no sound, MIDI, pen or
@@ -34,11 +48,11 @@ Test: `tools/tests/org/alchemy/core/WallpaperCheck.java`.
 ## Limits
 
 - Metal, Glass, Oil, Travel, grain and blend modes: not carried over, or not tried.
-- A shape whose outline changes its number of points with a sound doesn't bend to that sound. New shapes on each hit
-  (sparks) aren't made.
+- A film goes at 10 pictures a second where the outline changes, and no two kicks look alike for 20 beats; then it starts again.
+- The training song is at 124 BPM. What a brush does only at other speeds isn't seen.
 - Movement in silence runs forward and gently back. Puppets go round without a seam.
 - Mirror's copies are carried over. Glow is one soft glow over the whole picture (0 to 1; 0.45 is close to Kinseam's), not the show's own effects.
-- Open Enso and the Moth run in Wallpaper Engine on Windows. A 426-stroke mirrored drawing makes a 12 MB page. Not tried: Dancer, Eel, long chains of joints. The menu item itself: tried on Linux, not yet on Windows.
+- Open Enso and the Moth run in Wallpaper Engine on Windows. A 426-stroke mirrored drawing makes a 21 MB page. Not tried: Dancer, Eel, long chains of joints. The menu item itself: tried on Linux, not yet on Windows.
 - Hand and knob moves of a puppet aren't in a living SVG, so not here either: the music does it.
 
 ## Next
