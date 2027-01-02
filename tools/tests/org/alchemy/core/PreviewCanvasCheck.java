@@ -93,7 +93,7 @@ public class PreviewCanvasCheck {
                 Rectangle r = d.c.previewAt(n.id);
                 seen &= r != null && new Rectangle(0, 0, d.c.getWidth(), d.c.getHeight()).contains(r);
             }
-            need(seen, "and Fit shows them all");
+            need(seen, "and Fit shows them all: " + name);
             d.e.previews(false);
             need(places(d.c).equals(start) && d.text().equals(text) && d.c.previewAt("pen") == null, "closed: as at the start");
         }

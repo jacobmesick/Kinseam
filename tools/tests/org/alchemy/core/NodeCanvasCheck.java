@@ -317,9 +317,9 @@ public class NodeCanvasCheck {
         Point b = d.c.socketAt("r", "a");
         need(a.distance(b) <= 1 && d.c.zoom() < z, "the wheel zooms round the pointer");
         d.wheel(a, 100);
-        boolean small = d.c.zoom() == 0.25;
+        boolean small = d.c.zoom() == AlcNodeCanvas.SMALLEST;
         d.wheel(a, -200);
-        need(small && d.c.zoom() == 2, "from 25% to 200%");
+        need(small && d.c.zoom() == 2, "from 15% to 200%");
         d.key(KeyEvent.VK_F, 0);
         need(d.c.socketAt("k", "o").x > 0 && d.c.socketAt("out", "1").x < 1100 && d.c.zoom() <= 1.1, "F shows it all again");
 
