@@ -30,7 +30,7 @@ final class AlcMenuTasks {
     static final String[][] PLAN = {
         {"File", "File/New", "Session/Open Canvas...", "Session/Open Living SVG...", "Session/Save Canvas (editable strokes)...", "Session/Keep Canvas Between Restarts", "-",
             "Session/Save Page", "Session/Save Page & Clear", "-", "Session/Open Set...", "Session/Save Set...", "-",
-            "File/Export...", "File/Page Setup...", "File/Print...", "-", "File/Stage Lock", "File/Exit"},
+            "File/Export...", "File/Add to Wallpaper Engine...", "File/Page Setup...", "File/Print...", "-", "File/Stage Lock", "File/Exit"},
         {"Edit", "Edit/Undo", "Edit/Redo", "Edit/History...", "-", "Edit/Copy", "-", "Edit/Flip Horizontal", "Edit/Flip Vertical"},
         {"Draw", "Settings/Steady Hand", "Settings/Pen Input", "Settings/Smoothing", "Settings/Line Smoothing", "-", "View/Stroke Outline", "Settings/Canvas Fluid", "-",
             "View/Canvas Size", "View/Load Background Image...", "View/Unload Background Image", "View/Background Image: Only on My Screen"},

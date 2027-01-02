@@ -27,12 +27,12 @@ import java.util.Random;
 import javax.swing.SwingUtilities;
 
 /**
- * Kinseam wallpaper (a test): a living SVG as shape keys. The drawing is opened by the real brushes, in silence and
+ * Kinseam wallpaper: a living SVG as shape keys. The drawing is opened by the real brushes, in silence and
  * then with steady bass, mids and highs, on a clock of its own, and every shape's outline and colour is written
  * down frame by frame. No brush, setting, pen point or sound is in the result.
- * Run by tools/wallpaper/make.sh: drawing.svg out seconds frames-a-second key (0 quiet, 1 bass, 2 mid, 3 high, 4 kick)
+ * Runs in a Kinseam of its own without a window (-Dkinseam.helper=true), started by AlcWallpaper: drawing.svg out seconds frames-a-second key (0 quiet, 1 bass, 2 mid, 3 high, 4 kick)
  */
-public final class WallpaperBake {
+public final class AlcWallpaperBake {
 
     static final int RATE = 44100, STEP = 60;
     static final String[] KEYS = {"quiet", "bass", "mid", "high", "kick"};
@@ -43,6 +43,7 @@ public final class WallpaperBake {
         String ops;
         float[] xy, extra;   // extra: r g b a, line width, then a gradient's x1 y1 x2 y2 and two colours
         int blend, fill, order;
+        double[] mirror = {};   // Mirror's copies: six numbers each
     }
 
     static float sample(int key, long i, boolean all) {
@@ -96,6 +97,15 @@ public final class WallpaperBake {
         l.ops = ops.toString() + (p != null && p.getWindingRule() == PathIterator.WIND_EVEN_ODD ? "E" : "");
         l.xy = java.util.Arrays.copyOf(xy, n);
         l.blend = s.getBlend();
+        AffineTransform[] mir = s.getMirror();
+        if (mir != null) {
+            l.mirror = new double[mir.length * 6];
+            for (int i = 0; i < mir.length; i++) {
+                double[] m = new double[6];
+                mir[i].getMatrix(m);
+                System.arraycopy(m, 0, l.mirror, i * 6, 6);
+            }
+        }
         l.fill = s.getStyle() == AlcConstants.STYLE_FILL ? 1 : 0;
         float a = s.isHidden() ? 0 : s.drawAlpha() / 255f;
         Color col = s.getColor() == null ? Color.BLACK : s.getColor();
@@ -134,7 +144,16 @@ public final class WallpaperBake {
         o.write(b);
     }
 
-    public static void main(String[] a) throws Exception {
+    public static void main(String[] a) {
+        try {
+            bake(a);
+        } catch (Throwable t) {
+            t.printStackTrace();
+            Runtime.getRuntime().halt(1);   // never left running where nobody can see it
+        }
+    }
+
+    private static void bake(String[] a) throws Exception {
         final File in = new File(a[0]);
         double secs = a.length > 2 ? Double.parseDouble(a[2]) : 8;
         final int one = Integer.parseInt(a[4]);
@@ -142,13 +161,10 @@ public final class WallpaperBake {
         final AlcLivingDrawing d = AlcLiving.read(in);
         if (d == null) {
             System.err.println("That SVG holds only the picture: save it from Kinseam 2026.12.21.55 or newer.");
-            System.exit(2);
+            Runtime.getRuntime().halt(2);
         }
         Alchemy.main(new String[0]);
-        for (int i = 0; i < 60 && (Alchemy.canvas == null || Alchemy.canvas.getWidth() < 10); i++) {
-            Thread.sleep(500);
-        }
-        Thread.sleep(3000);
+        Thread.sleep(1000);
         SwingUtilities.invokeAndWait(new Runnable() {
             public void run() {
                 Alchemy.canvas.setSize(d.w, d.h);
@@ -239,6 +255,8 @@ public final class WallpaperBake {
                         str(o, names.get(who.get(i)));
                         str(o, l.ops);
                         o.writeInt(l.blend); o.writeInt(l.fill); o.writeInt(l.order);
+                        o.writeInt(l.mirror.length);
+                        for (double v : l.mirror) { o.writeFloat((float) v); }
                         o.writeInt(l.extra.length);
                         for (float v : l.extra) { o.writeFloat(v); }
                         o.writeInt(l.xy.length);
@@ -250,6 +268,8 @@ public final class WallpaperBake {
         }
         parts.close();
         o.close();
-        System.exit(0);
+        System.out.println("done");
+        System.out.flush();
+        Runtime.getRuntime().halt(0);   // nothing of this Kinseam is kept: no settings, no canvas
     }
 }

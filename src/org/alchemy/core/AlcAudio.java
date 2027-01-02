@@ -403,6 +403,9 @@ public final class AlcAudio {
     // ====================================================== Engine
 
     private synchronized void start() {
+        if (Alchemy.HELPER) {
+            return;   // it is given its sound
+        }
         // Demo mode for testing without music: java -Dalchemy.audioDemo=true ...
         if (Boolean.getBoolean("alchemy.audioDemo")) {
             inputName = "Demo drum loop";

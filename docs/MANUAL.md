@@ -1647,6 +1647,27 @@ The brushes draw at the canvas's size, so make the window big (or set **Draw > C
 for a sharp video. Rendering uses **ffmpeg**, a free program that comes with Kinseam on Windows;
 on the Mac install it with Homebrew (`brew install ffmpeg`).
 
+### A live wallpaper that moves to your music
+
+**File > Add to Wallpaper Engine...** turns a drawing into a wallpaper for
+[Wallpaper Engine](https://www.wallpaperengine.io). It dances to whatever the person at home plays. They can watch it,
+not open it: none of your brushes or settings are inside.
+
+1. Choose **What is on the canvas now**, or **Saved drawings**: the SVGs that **Mark This** keeps in a show's folder.
+   You can choose several, for a "best of" from the night.
+2. Give it a **Title**, and your **signature** if you like: a PNG with a clear background. They go at the bottom with
+   Kinseam's mark. Several drawings at once are named after their files.
+3. Press **Add to Wallpaper Engine** and keep drawing. It takes a few minutes, and the File menu counts along. Choose
+   the menu item again to stop it. A note says when it is ready.
+
+Look for "Kinseam - your title" in Wallpaper Engine's **Installed** list. Each time you get a new one; the old ones stay.
+Without Wallpaper Engine on the computer, you choose where the folder goes.
+
+To share it on Steam, open it in Wallpaper Engine's editor and use **Workshop > Share Wallpaper on Workshop**. Only that
+app may upload: Kinseam can't do it for you.
+
+Textures, grain, Metal, Glass and screen effects aren't carried over yet; **a soft glow** stands in for the canvas's glow.
+
 ### Replay: save the last seconds as a clip
 
 Something great just happened on the canvas? The **replay buffer** keeps the last minute of what
@@ -1859,7 +1880,7 @@ on stage:
   by itself and a note says from when. With it off, Kinseam still keeps a safety copy once a minute
   while it runs, and after a crash it offers **"Restore the canvas from 21:42?"** with **Restore**
   and **No Thanks** (the offer goes by itself after 30 seconds). A normal close drops the copy.
-- **Menus by task:** **File** (new, open and save the canvas, sets, export, Stage Lock), **Edit**,
+- **Menus by task:** **File** (new, open and save the canvas, sets, export, wallpapers, Stage Lock), **Edit**,
   **Draw** (Steady Hand, smoothing, Stroke Outline, Canvas Fluid, canvas size, background image),
   **Brushes** (Brush Lab, Echo Brushes, Gesture Clips, the palette and pucks), **Audio** (Player,
   MIDI Controls), **Output** (fullscreen, Spout, the replay buffer, Render Video, Auto Record),
