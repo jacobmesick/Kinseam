@@ -211,6 +211,10 @@ public class Alchemy implements AlcConstants {
 //        plugins.setCurrentCreate(8);
         
 
+        if (HELPER) {
+            window.addNotify();   // it can draw, and never comes on screen
+            return;
+        }
         window.setVisible(true);
         // Kinseam: the pen from Windows itself (the tablet's own driver stays as the other way)
         if (OS == OS_WINDOWS) {
@@ -284,6 +288,12 @@ public class Alchemy implements AlcConstants {
         System.out.println("Country: " + LOCALE.getCountry());
 
     }
+
+    /**
+     * Kinseam: a second Kinseam at work beside the artist's, without a window (making a wallpaper). It takes nothing the
+     * first one needs - sound, MIDI, pen, output - and writes none of its files
+     */
+    static final boolean HELPER = Boolean.getBoolean("kinseam.helper");
 
     public static void main(String[] args) {
         AlcUiScale.applyEarly();   // Kinseam: Settings > Interface Size, read before any window exists

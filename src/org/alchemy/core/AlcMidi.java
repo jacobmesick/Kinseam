@@ -63,6 +63,9 @@ public final class AlcMidi {
 
     /** Open all MIDI inputs if not already open. */
     public synchronized void use() {
+        if (Alchemy.HELPER) {
+            return;   // one program at a time can have a controller
+        }
         if (!devices.isEmpty()) {
             return;
         }

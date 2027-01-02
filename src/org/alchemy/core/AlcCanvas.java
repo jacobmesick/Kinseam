@@ -303,7 +303,7 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
 
     /** Kinseam: connect the tablet's driver, or let it go, as AlcPenRoute says */
     private void followPenRoute() {
-        if (penRoute.wantsDriver() == (pm != null)) {
+        if (Alchemy.HELPER || penRoute.wantsDriver() == (pm != null)) {
             return;
         }
         if (pm != null) {

@@ -1370,6 +1370,11 @@ Pulse is unchanged. Tests: `RippleCheck`, `tools/tests/ripple.sh`.
   base is put in the frame first, for its shading only. The pulse stays inside the stroke; from outlines it still spills a
   little past sharp corners and into the gaps of stamps. `AlcStrokeRoom.cover` never hides a shaded stroke.
 
+## Add to Wallpaper Engine (2027-01-01)
+
+File menu, after PulsePath's. How it works, the helper mode and its limits: `tools/wallpaper/README.md`. Asked for on the way
+there: uploading to Steam by itself. Not possible: Wallpaper Engine allows uploads only from its own app.
+
 ## Art, music, performer: the plan agreed on 2026-12-29
 
 Nothing here is built yet. Jacob wants to be on the newest version and to measure first.
