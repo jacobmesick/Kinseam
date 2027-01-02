@@ -668,3 +668,28 @@ December 30, morning. Jacob said yes to merging .62, making its install package 
 2. **Tested** on a separate copy of .61 (`kinseam-dev/live/pkg62`): the updater sees 47 files to install and none once they are copied in; the new engine is off at first
    start; the features test and the saved-canvas test pass. The install and restart step itself was not run.
 3. The setup program needs NSIS, which is not on this PC.
+
+## The full test suite on .62 (branch `claude/ship-64`)
+
+December 30, on Linux, no graphics card. 99 of 101 live test runs and 204 of 207 unit checks passed. No bug in .62 was found.
+
+1. **`motion`** compared two pictures while Auto resolution (`AlcPerfGuard`) made one softer. Mended: it compares at full resolution. .62 draws as fast as .61.
+2. **AreaFillCheck, DrawingCheck, FileWindowCheck** have time limits this machine misses now and then. The last two failed with .61's code
+   too. AreaFillCheck failed only on .62 (4 times), then passed 6 of 6 on both with the machine quiet: 9-18 ms each, the limit is 25. Not changed.
+3. **`puppet`, not explained:** "living SVG, drawn again: the same picture" fails now and then in the graphics card pass, on .61's code as well. Not the
+   resolution (36 of 1163 at 85%). It now prints how much differs and leaves `puppet-was.png` and `puppet-now.png` in the Kinseam folder. "The wings beat
+   faster" failed once too (3, then 4 times).
+4. **`canvasalive`** was missing from `run-all.sh`'s ORDER, so the suite never ran it. Added; it passes.
+
+## The PDF manual for .63 (branch `claude/ship-64`)
+
+Made again from the released .63 (its update zip, clean settings, Linux). New: brush groups, the old brushes as nodes, *As drawn* pins, pictures of all 37
+node versions (`brush_gallery.py nodes`), and the main window (`window_shots.py`). The wallpapers merged after .63 are not in it. The small Windows and Mac pictures
+in chapter 2 are still from December 18. 32 of the 37 node versions stand under Brush Lab examples, not with their old brush: `AlcBrushFamilies` names only five.
+
+## Every node version beside its old brush (branch `claude/node-groups`)
+
+Jacob asked for it on January 1. `AlcBrushFamilies` has all 37 "... nodes" brushes now, each under its old brush, or under the same lead when that one follows
+(Frost nodes under Hoarfrost). Six brushes that stood alone lead a group: Line, Gradient Trail, Light Painting, MIDI Brush, Storm Clouds and Waveform
+Calligraphy; 43 groups. Brush Lab examples went from 59 rows to 27. Names, files, presets and MIDI pads are as they were. `BrushListCheck` fails when a
+node version is left out, so a new one has to be added there. The manual, its PDF and the window pictures say so too, for .64.

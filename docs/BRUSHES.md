@@ -54,6 +54,62 @@ Every brush drawing the same three strokes (a wave, a circle and a spiral) in th
 |---|---|
 | ![Mycelium](manual/brushes/mycelium.jpg) | ![Storm Clouds](manual/brushes/storm-clouds.jpg) |
 
+## The same brushes, made of nodes
+
+Open one in the Brush Lab to see how it is made and to change any part of it. They draw the way the old ones do, not line for line: chance plays a part in many of them. [The manual](MANUAL.md#the-old-brushes-as-nodes) has more.
+
+| Line nodes | Pulse Shapes nodes | Kintsugi nodes |
+|---|---|---|
+| ![Line nodes](manual/brushes/line-nodes.jpg) | ![Pulse Shapes nodes](manual/brushes/pulse-shapes-nodes.jpg) | ![Kintsugi nodes](manual/brushes/kintsugi-nodes.jpg) |
+
+| Flow Field nodes | Topography nodes | Glitter nodes |
+|---|---|---|
+| ![Flow Field nodes](manual/brushes/flow-field-nodes.jpg) | ![Topography nodes](manual/brushes/topography-nodes.jpg) | ![Glitter nodes](manual/brushes/glitter-nodes.jpg) |
+
+| Voronoi Cellular Weave nodes | Roots nodes | Tessellation nodes |
+|---|---|---|
+| ![Voronoi Cellular Weave nodes](manual/brushes/voronoi-cellular-weave-nodes.jpg) | ![Roots nodes](manual/brushes/roots-nodes.jpg) | ![Tessellation nodes](manual/brushes/tessellation-nodes.jpg) |
+
+| Transient Stamp nodes | Inchworm nodes | Moire nodes |
+|---|---|---|
+| ![Transient Stamp nodes](manual/brushes/transient-stamp-nodes.jpg) | ![Inchworm nodes](manual/brushes/inchworm-nodes.jpg) | ![Moire nodes](manual/brushes/moire-nodes.jpg) |
+
+| Oscilloscope Ribbon nodes | Waveform Calligraphy nodes | Particle Burst nodes |
+|---|---|---|
+| ![Oscilloscope Ribbon nodes](manual/brushes/oscilloscope-ribbon-nodes.jpg) | ![Waveform Calligraphy nodes](manual/brushes/waveform-calligraphy-nodes.jpg) | ![Particle Burst nodes](manual/brushes/particle-burst-nodes.jpg) |
+
+| Christmas Lights nodes | MIDI Brush nodes | Harmonic Smoke nodes |
+|---|---|---|
+| ![Christmas Lights nodes](manual/brushes/christmas-lights-nodes.jpg) | ![MIDI Brush nodes](manual/brushes/midi-brush-nodes.jpg) | ![Harmonic Smoke nodes](manual/brushes/harmonic-smoke-nodes.jpg) |
+
+| Voronoi Shatter nodes | Perlin Flow nodes | Frequency Comb nodes |
+|---|---|---|
+| ![Voronoi Shatter nodes](manual/brushes/voronoi-shatter-nodes.jpg) | ![Perlin Flow nodes](manual/brushes/perlin-flow-nodes.jpg) | ![Frequency Comb nodes](manual/brushes/frequency-comb-nodes.jpg) |
+
+| Smoke Drift nodes | Texture Fill nodes | Circuit Trace nodes |
+|---|---|---|
+| ![Smoke Drift nodes](manual/brushes/smoke-drift-nodes.jpg) | ![Texture Fill nodes](manual/brushes/texture-fill-nodes.jpg) | ![Circuit Trace nodes](manual/brushes/circuit-trace-nodes.jpg) |
+
+| Light Painting nodes | Stipple and Grain nodes | Gradient Trail nodes |
+|---|---|---|
+| ![Light Painting nodes](manual/brushes/light-painting-nodes.jpg) | ![Stipple and Grain nodes](manual/brushes/stipple-and-grain-nodes.jpg) | ![Gradient Trail nodes](manual/brushes/gradient-trail-nodes.jpg) |
+
+| Ink Bleed nodes | Silk Ribbon nodes | Harmonic Lattice nodes |
+|---|---|---|
+| ![Ink Bleed nodes](manual/brushes/ink-bleed-nodes.jpg) | ![Silk Ribbon nodes](manual/brushes/silk-ribbon-nodes.jpg) | ![Harmonic Lattice nodes](manual/brushes/harmonic-lattice-nodes.jpg) |
+
+| Lightning nodes | Frequency Bloom nodes | Spin Shapes nodes |
+|---|---|---|
+| ![Lightning nodes](manual/brushes/lightning-nodes.jpg) | ![Frequency Bloom nodes](manual/brushes/frequency-bloom-nodes.jpg) | ![Spin Shapes nodes](manual/brushes/spin-shapes-nodes.jpg) |
+
+| Vine nodes | Frost nodes | Mycelium nodes |
+|---|---|---|
+| ![Vine nodes](manual/brushes/vine-nodes.jpg) | ![Frost nodes](manual/brushes/frost-nodes.jpg) | ![Mycelium nodes](manual/brushes/mycelium-nodes.jpg) |
+
+| Storm Clouds nodes |
+|---|
+| ![Storm Clouds nodes](manual/brushes/storm-clouds-nodes.jpg) |
+
 ## Brush Lab recipes
 
 Swath, with **Blend: Add** on a dark background (three slow strokes with the demo music).

@@ -312,6 +312,13 @@ The [README](../README.md#what-kinseam-adds-to-alchemy) describes every one, and
   it, as does the **X** right of the box, and **Enter** keeps it, and both give the keys back to the canvas. Your Brush Lab brushes
   also list their **variations** (a small diamond; gold on the one drawing) and offer **+ Save as
   variation...** instead of Save as preset (see *Pins and variations* below).
+- **Groups in the brush list:** brushes that draw the same kind of thing stand together under one of them. **Vine**, for
+  example, holds Vine nodes, Night Vine and Meadow. Click the small arrow on the brush to see the others; while you draw with one of
+  them, its group is open. The number on the right says how many others it holds. There are 43 groups. They only tidy the list: every brush keeps its name, presets and MIDI pads. A search shows each brush on its
+  own, and so does a chip such as **Particles** when the group stands in another folder.
+
+![The brush list with the Vine group open](manual/brush-groups.png)
+
 - **Hold** (the **Hold** button at the top of the brush list, or **Shift+H**): while it is on,
   brush and variation changes from Scenes and Songs wait. The rest of a Scene (colours, Motion,
   affects) still changes. A gold ring on the button means a change is waiting; let go of Hold and
@@ -939,7 +946,7 @@ drive anything. In the Brush Lab press **New...** and choose **Nodes**.
 page says what [every node](NODES.md#what-plugs-into-what) does, what plugs into it, and what each of its settings is for.
 
 To see how one works, pick
-one of the 31 that come with Kinseam (they have a small icon of three joined dots in the list):
+one of the 68 that come with Kinseam (they have a small icon of three joined dots in the list). Ten to start with:
 
 - **Night Vine**: a stem whose branches carry stars at their tips; the kick opens the stars.
 - **Kick Mirror**: your line repeated round the canvas, with dots that the kick throws out.
@@ -948,14 +955,14 @@ one of the 31 that come with Kinseam (they have a small icon of three joined dot
 - **Pressure Drives Everything**: one signal, the pen's pressure, in many settings at once.
 - **Ladybugs**: an SVG drawing walking along a stem, growing a little on the kick.
 - **Stained Glass**: a mosaic of Cells along your line. Press harder for a wider band; the hats make it
-  sparkle and the kick shakes it apart.
+  sparkle and the kick shakes it apart. It is heavy: one stroke can already slow Kinseam down, so leave it out of a show.
 - **Contour Map**: draw a loop and it becomes an island, with Contours from the coast to the top. The bass
   pushes the lines out.
 - **Fireflies**: Particles drifting off a thin line, and sparks that fly on each kick.
 - **Rose Window**: a ribbon and diamonds turned round the middle of the canvas by Repeat marks.
 - **Meadow**: made from two groups, Stem and Flowers. Double-click one to see what is in it.
 
-The other 21 are under **Happy accidents**, further down.
+Another 21 are under **Happy accidents**, further down, and 37 are [the old brushes as nodes](#the-old-brushes-as-nodes).
 
 How a brush is put together, from left to right:
 
@@ -984,7 +991,9 @@ Working with them:
 - **Pin to properties** (on a wire, a setting or a colour) puts a small pink tag in the wire. The signal goes
   straight through it, and its slider or swatch shows in the panel on the right and on the toolbar, where MIDI,
   Modulation and Scenes can move it. Pins move every stroke of this brush, the ones already drawn
-  too; set the pin's **Affects** to *New strokes* to leave those alone.
+  too; set the pin's **Affects** to *New strokes* to leave those alone. With *As drawn* you can turn the slider, or its MIDI
+  knob, **while you draw**, and the line changes from there on: thin at the start, wide at the end. Canvases and living SVGs keep those
+  turns; Songs and Clips don't. A brush has at most eight sliders.
 - **Move around** by dragging with **Space** or the **middle mouse button** held, and zoom with the wheel.
   **F** shows the whole brush. (Dragging the empty canvas on its own now selects, see below.)
 - The **test stroke** on the right shows the brush with the music that is playing. Draw on it to try
@@ -1230,6 +1239,32 @@ colour where the music is quiet, and big and in your second colour where it is l
 little breathing after it is drawn. Try it with **Blend > Add** on black.
 
 Everything the Brush Lab draws is vector shapes, so it exports cleanly to SVG and PDF.
+
+#### The old brushes as nodes
+
+Each of Kinseam's 37 older brushes, from Line to Storm Clouds, also comes as a node brush: **Vine nodes**, **Lightning
+nodes**, **Frost nodes** and so on. The old brushes are still there and work as before. [The gallery](BRUSHES.md#the-same-brushes-made-of-nodes)
+has a picture of each.
+
+- **Where they are:** each stands in the same group as its old brush. Click the small arrow on **Lightning**, for example, and **Lightning nodes** is
+  under it. Or type *nodes* in the search to see all of them.
+- **What you gain:** open one in the Brush Lab and every part of it is yours to change. Give Frost's glints a colour of
+  their own, put **Mirror copies** before the smoke, or let the pen's pressure drive a setting that only had a slider.
+- **Their parts fit any brush.** The 35 nodes made for them are in the **Add node** list with the rest: **Lightning**, **Tiles**, **Turntable**,
+  **Smoke wisps**, **Glow**, **Sound wave**, **Drum hits**, **Cutter** and more. [The node guide](NODES.md) has a page on each.
+- **Two textures** (under Colours) paints a whole layer with two pictures at once: one says where the paint is solid, the other blends two
+  colours. Any marks can wear it, and your own pictures are in its lists.
+
+What is different from the old ones:
+
+- They draw in the same way, not line for line.
+- A brush has at most eight sliders, so some settings of the bigger ones are on the nodes instead.
+- Presets, MIDI pads and MIDI knobs you made for an old brush stay with the old brush. Learn them again for the new one.
+- Smoke, stipple, the sound brushes and Inchworm show while you draw. The old ones wait until you lift the pen.
+- **Smoke Drift nodes** fades away, as Smoke Drift does. Set **Life** on its Smoke wisps node to 0 and it stays.
+- The weight shown for **Line nodes** and **Gradient Trail nodes** is 0.0 ms, which is too low.
+
+#### Affects
 
 An **Affect** changes the strokes of every brush. Turn them on with Ctrl and their number key
 (listed in **Settings > Keyboard Shortcuts...**) or from the old brush list (right-click the
@@ -1564,8 +1599,8 @@ never deletes a show, so throw away the folders you don't want.
 
 - **File > Save Canvas (editable strokes)...** / **Open Canvas...** keep the strokes so you can
   carry on later. **Keep Canvas Between Restarts** reopens your last picture by itself.
-  The picture is there at once; over the next seconds its strokes start moving to the music again. Strokes
-  drawn with an affect on, and Driftwood pieces that floated away, stay still, and so do canvases saved before this version.
+  The picture is there at once; over the next seconds its strokes start moving to the music again. MIDI Brush
+  and Mycelium strokes, taps that fill, strokes drawn with an affect on, and Driftwood pieces that floated away stay still, and so do canvases saved before version 2026.12.21.62.
 - **File > Export...** (**Ctrl+E**) saves the picture as an image, PDF or SVG. If a sleeping or network
   drive keeps Windows waiting, a small window says so while the drawing and your outputs keep running; if the
   drive stays slow, the file window opens without the list of drives.
