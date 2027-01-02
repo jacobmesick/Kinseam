@@ -7,9 +7,9 @@ TMP=$(mktemp -d)
 VERSION=${KINSEAM_VERSION:-}
 # links between the files become links inside the one document
 for f in MANUAL NODES; do
-  sed -e 's#(BRUSHES.md)#(\#kinseam-brushes)#g; s#(NODES.md)#(\#kinseam-nodes)#g; s#(NODES.md\##(\##g; s#(MANUAL.md)#(\#the-kinseam-manual)#g; s#(MANUAL.md\##(\##g' docs/$f.md > "$TMP/$f.md"
+  sed -e 's#(BRUSHES.md)#(\#kinseam-brushes)#g; s#(BRUSHES.md\##(\##g; s#(NODES.md)#(\#kinseam-nodes)#g; s#(NODES.md\##(\##g; s#(MANUAL.md)#(\#the-kinseam-manual)#g; s#(MANUAL.md\##(\##g' docs/$f.md > "$TMP/$f.md"
 done
-cp docs/BRUSHES.md "$TMP/brushes.md"
+sed -e 's#(MANUAL.md\##(\##g; s#(NODES.md\##(\##g' docs/BRUSHES.md > "$TMP/brushes.md"
 pandoc "$TMP/MANUAL.md" "$TMP/NODES.md" "$TMP/brushes.md" --from gfm --to html5 --standalone --embed-resources \
   --resource-path=docs --css tools/manual/manual.css \
   --variable pagetitle="Kinseam Manual${VERSION:+ $VERSION}" -o "$TMP/manual.html" 2> >(grep -v "Could not fetch resource" >&2 || true)

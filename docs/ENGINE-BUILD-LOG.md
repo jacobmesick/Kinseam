@@ -680,3 +680,9 @@ December 30, on Linux, no graphics card. 99 of 101 live test runs and 204 of 207
    resolution (36 of 1163 at 85%). It now prints how much differs and leaves `puppet-was.png` and `puppet-now.png` in the Kinseam folder. "The wings beat
    faster" failed once too (3, then 4 times).
 4. **`canvasalive`** was missing from `run-all.sh`'s ORDER, so the suite never ran it. Added; it passes.
+
+## The PDF manual for .63 (branch `claude/ship-64`)
+
+Made again from the released .63 (its update zip, clean settings, Linux). New: brush groups, the old brushes as nodes, *As drawn* pins, pictures of all 37
+node versions (`brush_gallery.py nodes`), and the main window (`window_shots.py`). The wallpapers merged after .63 are not in it. The small Windows and Mac pictures
+in chapter 2 are still from December 18. 32 of the 37 node versions stand under Brush Lab examples, not with their old brush: `AlcBrushFamilies` names only five.
