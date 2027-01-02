@@ -142,7 +142,7 @@ public class GraphNodesCheck {
             }
             need(something && w.length() == 0, t.id + " draws " + w);
             AlcNodes.Kind k = t.out.get(0).kind;
-            if (k == AlcNodes.Kind.SIGNAL && !t.id.equals("number") && !t.id.equals("src-drop")) {
+            if (k == AlcNodes.Kind.SIGNAL && !t.id.equals("number") && !t.id.equals("toggle") && !t.id.equals("src-drop")) {
                 need(!GraphRunCheck.print(l).equals(plain), t.id + " changes what it is plugged into");
             } else if (k == AlcNodes.Kind.PATH) {
                 String without = GraphRunCheck.print(draw("node r ribbon 0 0\nwire pen.o -> r.a\nnode l layer 0 0\nwire r.o -> l.a\nwire l.o -> out.1\n"));

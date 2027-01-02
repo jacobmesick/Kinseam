@@ -70,8 +70,8 @@ public final class AlcContours {
      * The field over the region: the loop's region when region is not null, else a band bandW px wide
      * along the stroke (xs, ys, n points).
      */
-    public static Grid plan(Area region, float[] xs, float[] ys, int n, float bandW, Params p) {
-        Grid g = new Grid();
+    public static Grid plan(final Area region, float[] xs, float[] ys, int n, float bandW, Params p) {
+        final Grid g = new Grid();
         if (n == 1 && region != null) {   // a tap: an area and one point
             return plan(region, new float[]{xs[0], xs[0]}, new float[]{ys[0], ys[0]}, 2, bandW, p);
         }
@@ -80,7 +80,7 @@ public final class AlcContours {
             g.cells = new int[0];
             return g;
         }
-        float half = Math.max(1, bandW / 2);
+        final float half = Math.max(1, bandW / 2);
         Rectangle2D b;
         if (region != null) {
             b = region.getBounds2D();
@@ -107,8 +107,8 @@ public final class AlcContours {
         int nodes = g.w * g.h;
         // the stroke, thinned to at most 240 pieces, for each point's distance to it and place along it
         int step = Math.max(1, (n - 1) / 240);
-        int m = (n - 1) / step + 1 + ((n - 1) % step == 0 ? 0 : 1);
-        float[] sx = new float[m], sy = new float[m], sa = new float[m];
+        final int m = (n - 1) / step + 1 + ((n - 1) % step == 0 ? 0 : 1);
+        final float[] sx = new float[m], sy = new float[m], sa = new float[m];
         float[] arc = AlcLab.arc(xs, ys, n);
         float total = Math.max(1e-3f, arc[n - 1]);
         for (int j = 0, i = 0; j < m; j++, i = Math.min(n - 1, i + step)) {
@@ -125,36 +125,54 @@ public final class AlcContours {
         }
         g.cx = (float) (mx / n);
         g.cy = (float) (my / n);
-        float[] dist = new float[nodes];
+        final float[] dist = new float[nodes];
         g.along = new float[nodes];
         g.depth = new float[nodes];
-        boolean[] in = new boolean[nodes];
-        float maxIn = 1;
-        for (int yi = 0; yi < g.h; yi++) {
-            float y = g.y0 + yi * cell;
-            for (int xi = 0; xi < g.w; xi++) {
-                float x = g.x0 + xi * cell;
-                int at = yi * g.w + xi;
-                float best = Float.MAX_VALUE, al = 0;
-                for (int j = 0; j < m - 1; j++) {
-                    float ax = sx[j], ay = sy[j], bx = sx[j + 1] - ax, by = sy[j + 1] - ay;
-                    float ll = bx * bx + by * by;
-                    float t = ll < 1e-6f ? 0 : Math.max(0, Math.min(1, ((x - ax) * bx + (y - ay) * by) / ll));
-                    float ex = x - ax - bx * t, ey = y - ay - by * t;
-                    float d = ex * ex + ey * ey;
-                    if (d < best) {
-                        best = d;
-                        al = sa[j] + (sa[j + 1] - sa[j]) * t;
+        final boolean[] in = new boolean[nodes];
+        final float[] deepest = new float[g.h];
+        final AlcStretches line = new AlcStretches(sx, sy, m);
+        final AlcCells.Inside inside = region == null ? null : new AlcCells.Inside(region);
+        // each row on its own, side by side
+        AlcParallel.forEach(g.h, new java.util.function.IntConsumer() {
+
+            @Override
+            public void accept(int yi) {
+                float y = g.y0 + yi * g.cell;
+                int near = 0;
+                for (int xi = 0; xi < g.w; xi++) {
+                    float x = g.x0 + xi * g.cell;
+                    int at = yi * g.w + xi;
+                    float best = Float.MAX_VALUE, al = 0, within = line.within(x, y, near);   // (the piece nearest to the place before)
+                    for (int s = 0; s < line.count; s++) {
+                        if (line.beyond(s, x, y, within)) {
+                            continue;
+                        }
+                        for (int j = s * AlcStretches.LONG, to = Math.min(m - 1, j + AlcStretches.LONG); j < to; j++) {
+                            float ax = sx[j], ay = sy[j], bx = sx[j + 1] - ax, by = sy[j + 1] - ay;
+                            float ll = bx * bx + by * by;
+                            float t = ll < 1e-6f ? 0 : Math.max(0, Math.min(1, ((x - ax) * bx + (y - ay) * by) / ll));
+                            float ex = x - ax - bx * t, ey = y - ay - by * t;
+                            float d = ex * ex + ey * ey;
+                            if (d < best) {
+                                best = d;
+                                al = sa[j] + (sa[j + 1] - sa[j]) * t;
+                                near = j;
+                            }
+                        }
+                    }
+                    float d = (float) Math.sqrt(best);
+                    dist[at] = d;
+                    g.along[at] = al;
+                    in[at] = inside != null ? inside.has(x, y) : d <= half;
+                    if (inside != null && in[at]) {
+                        deepest[yi] = Math.max(deepest[yi], d);
                     }
                 }
-                float d = (float) Math.sqrt(best);
-                dist[at] = d;
-                g.along[at] = al;
-                in[at] = region != null ? region.contains(x, y) : d <= half;
-                if (region != null && in[at]) {
-                    maxIn = Math.max(maxIn, d);
-                }
             }
+        });
+        float maxIn = 1;
+        for (float d : deepest) {
+            maxIn = Math.max(maxIn, d);
         }
         float reach = region != null ? maxIn : half;
         String f = p.field;

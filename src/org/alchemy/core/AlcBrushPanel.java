@@ -1002,6 +1002,8 @@ final class AlcBrushPanel extends JDialog implements AlcConstants {
         // Kinseam live preview: a copy of the brush drawing sample strokes on its own canvas
         private AlcPreviewSandbox box;
         private java.awt.image.BufferedImage liveImage;
+        private long liveAt, liveTook;
+        private Object liveOf, liveAs;
         private long cycleStart;
         private final java.util.Set<String> failed = new java.util.HashSet<String>();
         private boolean live = PREFS.getBoolean("livePreview", true);
@@ -1290,6 +1292,8 @@ final class AlcBrushPanel extends JDialog implements AlcConstants {
                 if (liveImage == null || liveImage.getWidth() != w || liveImage.getHeight() != h) {
                     liveImage = new java.awt.image.BufferedImage(Math.max(1, w), Math.max(1, h), java.awt.image.BufferedImage.TYPE_INT_ARGB);
                 }
+                long began = System.nanoTime();
+                if (began - liveAt > liveTook * 9 || liveOf != box || liveAs != liveImage) {   // (a heavy brush's preview moves less often, or drawing would wait for it)
                 Graphics2D gi = liveImage.createGraphics();
                 gi.setComposite(java.awt.AlphaComposite.Clear);
                 gi.fillRect(0, 0, w, h);
@@ -1304,6 +1308,11 @@ final class AlcBrushPanel extends JDialog implements AlcConstants {
                     // a shape that can't be drawn here: skip this frame
                 }
                 gi.dispose();
+                liveAt = System.nanoTime();
+                liveTook = liveAt - began;
+                liveOf = box;
+                liveAs = liveImage;
+                }
                 Shape old = g2.getClip();
                 g2.clip(rbox);
                 g2.drawImage(liveImage, x, y, null);

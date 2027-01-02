@@ -108,7 +108,7 @@ public final class AlcToolHelp {
                 + "one there). clear: take the puppet away. draw_part: points [[x,y],...] as fractions of the canvas - a loop is a shape, an open line a limb - with an "
                 + "optional parent and name. import: path of an SVG, added as parts (split false: all of it one part). open / save: a puppet file by path, or by name in "
                 + "the Puppets folder (open with neither: the last puppet). list: the saved ones."});
-        PUPPET.put("nodes", new String[]{"nodes, wires and pivots", "add: type (signal, number, curve, fall, delay, math, joint), name. remove, rename (name): node. set: node, setting, value. wire: from, to, input (a "
+        PUPPET.put("nodes", new String[]{"nodes, wires and pivots", "add: type (signal, number, curve, fall, delay, math, sine, cosine, step, min, max, clamp, absolute, divide, power, remainder, remap, stairs, glide, compare, logic, switch, toggle, count, hold, joint), name. remove, rename (name): node. set: node, setting, value (a number, or a choice's name). wire: from, to, input (a "
                 + "setting, or In, A, B, Parent, Joint). unwire: to, input. pivot: node, x, y (fractions)."});
         PUPPET.put("painting", new String[]{"the pen, painting on a part, what the audience sees, how much it moves", "audience: node, on - the audience sees its picture. strokes_stay: node, on - off: strokes on it go to its parent. pen: mode brush, puppeteer (drag "
                 + "parts), draw (draw parts) or pivot. paint_on: node (a part alone, lying still in the artist's view), whole or background. hide_layers, hold_still "

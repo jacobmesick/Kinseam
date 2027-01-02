@@ -693,3 +693,79 @@ Jacob asked for it on January 1. `AlcBrushFamilies` has all 37 "... nodes" brush
 (Frost nodes under Hoarfrost). Six brushes that stood alone lead a group: Line, Gradient Trail, Light Painting, MIDI Brush, Storm Clouds and Waveform
 Calligraphy; 43 groups. Brush Lab examples went from 59 rows to 27. Names, files, presets and MIDI pads are as they were. `BrushListCheck` fails when a
 node version is left out, so a new one has to be added there. The manual, its PDF and the window pictures say so too, for .64.
+
+## Stained Glass made fast (after .63)
+
+January 1, 2027. Local branch `claude/stained-glass`, from master 7bf9e2a3. Not pushed, merged or released: that needs Jacob's word.
+
+1. **Cause:** Jacob's Modulate has Bass on Pin 1. On Stained Glass Pin 1 is Band, the width of the glass, so it moved with the bass and the Cells node cut all
+   its glass again at each step. The same in .62 and .63. With plain settings the slowdown does not show.
+2. **Each cut is kept** (`AlcGraphLife.Cells.cut`, `keep`): by size, seam, angle, focus and band, up to 20000 cells a stroke, in a SoftReference. Dropped when the
+   line changes.
+3. **Cutting is faster** (`AlcCells.Inside`): a place is looked up among the edges at its own height, side by side. 48.7 ms a cut before, 22.7 after; 30 of 30
+   random cuts the same to the last bit. **Don't cut with one Area on two threads:** its curved edges keep what they last worked out. The first version did, and
+   35 of 2232 repeated cuts came out different; now 0 of 2224 (`CutSteadyCheck`, new).
+4. **New settings are cut behind the scenes** (`Cutters`), once the pen is up and not on the virtual clock: the glass there stays until the new cut is ready. So
+   the width can follow the bass a moment late the first time it is asked for. First cuts, and cuts while drawing, are still made at once.
+5. **Measured** with a copy of Jacob's settings on the RTX 5090, demo sound (`kinseam-dev/release-63/rel/glass.py`, `glass40.py`): one stroke 23 to 31 FPS before, 60 after;
+   20 and 40 strokes 60 FPS after. The first reading after a new stroke is still low (28 to 32 FPS, about two seconds).
+   The run of the old build stopped before its 20 strokes, so there is no before figure for 20 or 40 from these runs.
+6. **Checks:** CellCuts (new: every frame the same as before with the cuts made at once), Cells, NodeGrowth, ShatterNode, GraphNodes, NodeLiving, GraphRun, LivingSvg pass.
+   Full set on the fixed build: 203 ok, 12 fail, 8 that open a window not run. PenLift, PreviewCanvas, Replay, NodeConvert and UpdaterScript (needs /bin/sh) fail the same
+   with master's two files; GraphFile, GraphCost, NodeFold, Recipe and NodeColour were known; OnAir passes but does not end in time; DriftCores passed 3 of 3 alone.
+   NodeGrowth's "strings" and others fail now and then with master's files too. Not tested: the pen, real music, Resolume.
+   **Try-out copy:** `kinseam-dev/try-glass`, "Try Kinseam Stained Glass.cmd", with a fresh copy of Jacob's settings. A duplicate started and drew without errors.
+7. **Left:** with Walls on Shapes, moving glass rebuilds the wall map each frame (`AlcWalls.fill` from `BrushLab.updateWalls`). Contours, Shatter, Crack, Circuit,
+   Tiles, Moire, Silk, Wash, Field and Lattice also work their shapes out again when a setting moves, and could keep them the same way.
+
+## The same nodes in the Brush Lab and Puppet Layers, 2027-01-01
+
+Jacob: more nodes for remapping, logic and maths in both, and from now on every node that makes sense in both is in both. Also Puppet Layers' node view
+should move, zoom and select as the Brush Lab's does.
+
+1. **One definition, one calculation.** A signal node for both is an entry in `AlcNodes.shared()` (marked `.shared()`) and a maker in `AlcNodeChange`. `AlcPuppet`
+   builds its own type from the entry, `AlcPuppetRig` and `AlcGraphNodes.Changed` both ask `AlcNodeChange` what it gives. Nothing else to do but
+   its example and words (`tools/manual/nodes/examples.txt`, `node-words.txt`).
+2. **`NodeMatchCheck` holds the rule.** A signal node in one list and not in the other fails it, unless the check says why it can't be there. It also feeds both the
+   same signal and compares what comes out.
+3. **Not in Puppet Layers, and why:** the Pen signals, Along, Travel and Spectrum along (a part moves as a whole, there is no line), Age, Random and Strokes
+   back (they differ from stroke to stroke), the two Pins (every puppet slider takes a MIDI knob as it is). Paths, points, marks, colours and layers are about drawing.
+   Joint and Part are not in the Brush Lab.
+4. **Also matched:** Intensity and Delay are new in the Brush Lab; Build, Drop, Breakdown, Noise and the five hit randoms are new in Puppet Layers, and so is the
+   Curve's Shape. Number, Curve, Fall and Delay take wires in their settings there too.
+5. **Puppet settings are whole numbers** because MIDI knobs work them: one with decimals is kept in hundredths (`Setting.per`), a list as its place (`Setting.choices`)
+   and written by its name. An older Kinseam opens a puppet that uses the new nodes
+   without them.
+6. **Toggle, Count and Hold** keep step across all strokes of a brush, whenever they were drawn.
+7. **Dragging an empty spot in Puppet Layers now draws a selection box.** It used to move the view: Space or the middle button do that now. `PuppetSelectCheck`.
+
+## Long lines, and Stained Glass together with the new nodes (after .63, 2027-01-01)
+
+Jacob: "both work. The staineed glass is doing better. When drawing a line it starts to lag the longer it gets."
+Branch `claude/glass-and-nodes` (local) = `claude/stained-glass` with `claude/match-nodes` (draft pull request 17) merged in.
+
+- Cause, from the try-out copy's own kinseam-stalls.txt: all 17 stalls while drawing (up to 436 ms) were in Area.intersect under
+  AlcCells.voronoi. Each pane at the edge was trimmed against the whole line, so the work grew with its length squared, in the
+  pen's own thread, every 4 points and at each change of Band.
+- AlcCells.trim halves the cells again and again, each half with the piece of the region round it. 8000 px: 737 ms a cut to 86
+  (idle priority, slow cores). Of 3566 panes 92% are the same to the last bit; the others differ in how a round corner is cut into
+  straight pieces, by at most 0.35 px (`CellTrimCheck`).
+- AlcGraphLife.Cells: while a line is drawn, and as the pen lifts, a cut that takes over 3 ms (QUICK) is made behind the scenes. A
+  cut of the line as it was a moment ago is shown when it is ready, or the glass would never catch up (`LongLineCheck`).
+- The same survey over all 68 built-in node brushes, a line growing to 6000 px: Contour Map 265 ms a frame to 9, Tessellation 32 to
+  13, Ink Bleed 19 to 10 (AlcStretches leaves out far stretches of a line; AlcCells.Inside; glazes side by side). With
+  AlcCells.nearby off, every brush draws the same as before to the last corner and colour.
+- Second cause, for every brush: with View > Stroke Outline on (Jacob's settings), AlcOutline drew the whole line's guide with Java2D
+  on one core each frame, 27 ms for a long Stained Glass line. From 1200 corners on it is now drawn in strips on the drawing
+  threads and put on the canvas as one picture (`OutlineCheck`: at most 2 of 255 levels off).
+- Cells: a cut that came back for an older Band was taken as final, and the glass stayed so until something else moved. Found by
+  LongLineCheck under load. Now the next cut is begun until the glass is the one asked for.
+- Small cuts (panes at the edge times edges up to 12000) are trimmed to the whole line as before, to the last bit. Cell Weave is over
+  that in ListShapesCheck, so its fingerprint in list-shapes-v1.txt is new; trimmed to the whole line it gives the old one.
+- In the app, hidden, with Jacob's settings and made-up sound, one 6 s line of about 7000 px: Stained Glass 0.5 FPS with stalls of up to 2011 ms
+  before, 60 and none now. All 72 brushes in the list: none under 56 FPS.
+- SliderSwapCheck fails now and then on the emit items, on the versions before this too.
+- Ink Bleed nodes still fell to 15 FPS on such a line (7 before): twenty glazes, each with its own guide. A guide that takes over
+  4 ms is now drawn behind the scenes, the last one staying up until it is ready, and the brush list's live preview draws at most a
+  tenth of the time. 60 FPS. Left: one hitch of 0.1 to 0.2 s as the pen lifts on Ink Bleed and Storm Clouds (the picture of the canvas then).
+- Try-out copy: kinseam-dev/try-both, "Try Kinseam both.cmd", Spout name KinseamTryBoth. Not pushed, merged or released.

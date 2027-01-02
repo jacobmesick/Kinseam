@@ -204,12 +204,6 @@ final class AlcPuppetWindow extends AlcPanelDialog {
                 nodes.refit();
             }
         }));
-        bar.add(button("Fit", "Show every node", new Runnable() {
-
-            public void run() {
-                nodes.fit();
-            }
-        }));
 
         JPanel main = new JPanel(new BorderLayout(0, 6));
         main.setBorder(BorderFactory.createEmptyBorder(8, 8, 8, 8));
