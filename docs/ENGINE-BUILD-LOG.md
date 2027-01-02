@@ -781,3 +781,5 @@ The suite's first run (before the speed work was in): every live test passed, an
 3. **NodeFoldCheck:** one slider of Spin Shapes nodes stood 7 pixels too high. **GraphFileCheck** only looked at a node's first setting; Turntable and Burst apart do work
    the moment they are added.
 4. **WallpaperCheck** needs a drawing and a pretend Steam. The live test `wallpaper` gives it both; alone it checks only how the folder is found.
+
+The suite was run again with all of it in: every live test and all 228 unit checks passed.
