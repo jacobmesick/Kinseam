@@ -188,8 +188,23 @@ final class AlcGraphCost {
         }
 
         Cost cost(float drawMs) {
-            return share(g, run.lives(), before, run.work(), frames, drawMs);
+            Map<String, long[]> after = run.work();
+            if (before != null && still(before, after)) {   // it could move, but its sliders have it stand still: worked out once
+                return share(g, false, null, after, 1, drawMs);
+            }
+            return share(g, run.lives(), before, after, frames, drawMs);
         }
+    }
+
+    /** nothing was worked out between the two */
+    private static boolean still(Map<String, long[]> before, Map<String, long[]> after) {
+        for (Map.Entry<String, long[]> e : after.entrySet()) {
+            long[] was = before.get(e.getKey());
+            if (was == null || was[2] != e.getValue()[2]) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /** Each node's time plus its part of the drawing, by the points its marks drew */

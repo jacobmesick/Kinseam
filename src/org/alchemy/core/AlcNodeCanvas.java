@@ -76,7 +76,7 @@ import javax.swing.filechooser.FileNameExtensionFilter;
  */
 final class AlcNodeCanvas extends JComponent {
 
-    static final double SMALLEST = 0.25, LARGEST = 2;
+    static final double SMALLEST = 0.15, LARGEST = 2;   // (Pulse Shapes nodes with every preview open needs 0.15)
     /** how a socket stands while a wire is being dragged */
     static final int PLAIN = 0, FITS = 1, FADED = 2, REFUSED = 3;
     private static final int NONE = 0, PAN = 1, NODE = 2, WIRE = 3, SLIDE = 4, BOX = 5;

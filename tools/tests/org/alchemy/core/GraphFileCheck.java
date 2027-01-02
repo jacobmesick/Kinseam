@@ -95,7 +95,12 @@ public class GraphFileCheck {
             }
             need(a.write("T").equals(bare), t.id + ": defaults are not written");
             if (t.settings.size() > 0 && ("Bend".equals(t.sub) || "Move".equals(t.sub))) {
-                need(t.settings.get(0).def != 0, t.id + " does something the moment it is added");
+                boolean does = false;   // (the first may be a list, or a lowest of 0)
+                for (AlcNodes.Setting s : t.settings) {
+                    does |= s.colour == null && s.choices == null && s.min >= 0 && s.def > s.min;
+                    does |= s == t.settings.get(0) && s.def != 0;
+                }
+                need(does, t.id + " does something the moment it is added");
             }
         }
         need(sources == AlcLab.sources().length, "every source of the Lab's wires has a node (" + sources + ")");

@@ -769,3 +769,17 @@ Branch `claude/glass-and-nodes` (local) = `claude/stained-glass` with `claude/ma
   4 ms is now drawn behind the scenes, the last one staying up until it is ready, and the brush list's live preview draws at most a
   tenth of the time. 60 FPS. Left: one hitch of 0.1 to 0.2 s as the pen lifts on Ink Bleed and Storm Clouds (the picture of the canvas then).
 - Try-out copy: kinseam-dev/try-both, "Try Kinseam both.cmd", Spout name KinseamTryBoth. Not pushed, merged or released.
+
+## .64 with the wallpapers, and the full test suite (branch `claude/release-64`, 2027-01-01)
+
+Jacob asked for `claude/match-nodes` and `claude/wallpaper-button` in .64. Master had the first and the speed work already; this branch adds the second.
+The suite's first run (before the speed work was in): every live test passed, and five unit checks failed.
+
+1. **GraphCostCheck** (the 0.0 ms of Line nodes and Gradient Trail nodes, known since .63): with their sliders at 0 they could move but don't, so nothing was worked
+   out in the measured frames. Now they count as worked out once, as brushes that stand still do.
+2. **PreviewCanvasCheck:** Fit couldn't zoom out far enough for Pulse Shapes nodes with every preview open. The smallest zoom is 15% now, not 25%.
+3. **NodeFoldCheck:** one slider of Spin Shapes nodes stood 7 pixels too high. **GraphFileCheck** only looked at a node's first setting; Turntable and Burst apart do work
+   the moment they are added.
+4. **WallpaperCheck** needs a drawing and a pretend Steam. The live test `wallpaper` gives it both; alone it checks only how the folder is found.
+
+The suite was run again with all of it in: every live test and all 228 unit checks passed.

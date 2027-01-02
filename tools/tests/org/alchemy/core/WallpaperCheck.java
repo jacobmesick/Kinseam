@@ -15,6 +15,7 @@ import javax.swing.SwingUtilities;
  * File > Add to Wallpaper Engine, from a Kinseam with a drawing on its canvas to the folder in a pretend Steam.
  * In a Kinseam folder nobody is using: java -Dkinseam.steamDir=<empty folder> -cp <classes>:Kinseam.jar
  * org.alchemy.core.WallpaperCheck drawing.svg [signature.png]
+ * (tools/tests/wallpaper.sh). Without a drawing it only checks how Wallpaper Engine's folder is found.
  */
 public final class WallpaperCheck {
 
@@ -53,6 +54,10 @@ public final class WallpaperCheck {
     }
 
     public static void main(String[] a) throws Exception {
+        boolean quick = a.length == 0;   // no drawing: only what takes no Kinseam. tools/tests/wallpaper.sh does it all
+        if (quick) {
+            System.setProperty("kinseam.steamDir", Files.createTempDirectory("kinseam-steam").toString());
+        }
         File steam = new File(System.getProperty("kinseam.steamDir"));
         ok(AlcWallpaper.libraries("\"0\"\n{\n\t\"path\"\t\t\"C:\\\\Program Files (x86)\\\\Steam\"\n}\n\"1\"\n{\"path\" \"D:\\\\Games\"}").toString()
                 .equals("[C:\\Program Files (x86)\\Steam, D:\\Games]"), "Steam's list of folders is read");
@@ -64,6 +69,10 @@ public final class WallpaperCheck {
         ok(we != null && we.getPath().replace('\\', '/').endsWith("two/steamapps/common/wallpaper_engine/projects/myprojects"), "found on another drive of Steam's");
         ok(AlcWallpaper.helpers(2) == 1 && AlcWallpaper.helpers(8) == 1 && AlcWallpaper.helpers(24) == 3, "few helpers on a small computer");
 
+        if (quick) {
+            System.out.println(fails == 0 ? "ALL OK" : fails + " FAILED");
+            System.exit(fails == 0 ? 0 : 1);
+        }
         Alchemy.main(new String[0]);
         Thread.sleep(6000);
         final AlcLivingDrawing d = AlcLiving.read(new File(a[0]));

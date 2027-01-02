@@ -358,7 +358,7 @@ final class AlcGraphBrushes {
         add("Spin Shapes nodes", "node p1 pin 560 200\nset p1.pin = 1\nset p1.affects = all\nset p1.name = Spin\nnode p2 pin 560 920\nset p2.pin = 2\n"
                 + "set p2.affects = all\nset p2.name = React\nnode p3 pin 280 0\nset p3.pin = 3\nset p3.affects = all\nset p3.name = Swell\n"
                 + "set p3.v = 0.5\nnode p4 pin 280 1100\nset p4.pin = 4\nset p4.affects = all\nset p4.name = Ripple\nset p4.v = 0.5\n"
-                + "node p5 pin 0 360\nset p5.pin = 5\nset p5.affects = new\nset p5.name = Straighten\nset p5.v = 0\nnode p6 pin 840 900\n"
+                + "node p5 pin 0 380\nset p5.pin = 5\nset p5.affects = new\nset p5.name = Straighten\nset p5.v = 0\nnode p6 pin 840 900\n"
                 + "set p6.pin = 6\nset p6.affects = all\nset p6.name = Outline width\nnode p7 pin 840 1600\nset p7.pin = 7\n"
                 + "set p7.affects = all\nset p7.name = Outline light\nnode p8 pin 1120 660\nset p8.pin = 8\nset p8.affects = new\n"
                 + "set p8.name = Cut\nset p8.v = 0\nnode pen pen 0 300\nnode ru runs 280 740\nnode da dance 560 620\nset da.swell = 100\n"
