@@ -56,8 +56,109 @@ public class OutlineCheck {
         return best;
     }
 
+    /** a canvas with the outline of one long line of glass on it */
+    static BufferedImage glass(boolean shared, double zoom, double[] ms) {
+        GeneralPath p = new GeneralPath();
+        for (int i = 0; i < 700; i++) {
+            double x = 40 + i % 35 * 52, y = 40 + i / 35 * 50;
+            for (int k = 0; k < 9; k++) {
+                double t = k * Math.PI * 2 / 9 + i, r = 20 + (i * 7 + k * 5) % 9;
+                if (k == 0) {
+                    p.moveTo(x + r * Math.cos(t), y + r * Math.sin(t));
+                } else {
+                    p.lineTo(x + r * Math.cos(t), y + r * Math.sin(t));
+                }
+            }
+            p.closePath();
+        }
+        AlcShape s = new AlcShape(p, Color.RED, 255, AlcConstants.STYLE_FILL, 1);
+        s.mirror = new java.awt.geom.AffineTransform[]{java.awt.geom.AffineTransform.getTranslateInstance(11, 7)};
+        List<AlcShape> one = new ArrayList<AlcShape>();
+        one.add(s);
+        BufferedImage img = new BufferedImage(1900, 1060, BufferedImage.TYPE_INT_RGB);
+        AlcOutline.shared = shared;
+        for (int i = 0; i < 12; i++) {
+            Graphics2D g = img.createGraphics();
+            g.setColor(new Color(90, 60, 120));
+            g.fillRect(0, 0, 1900, 1060);
+            g.setClip(5, 9, 1880, 1040);
+            g.translate(13, 4);
+            g.scale(zoom, zoom);
+            long t = System.nanoTime();
+            AlcOutline.paint(g, one, AlcOutline.ALL, 1000);
+            ms[0] = (System.nanoTime() - t) / 1e6;
+            g.dispose();
+        }
+        AlcOutline.shared = true;
+        return img;
+    }
+
+    static boolean same(BufferedImage[] img) {
+        return img[1] == null || java.util.Arrays.equals(img[0].getRGB(0, 0, 1900, 1060, null, 0, 1900), img[1].getRGB(0, 0, 1900, 1060, null, 0, 1900));
+    }
+
+    /** drawn behind the scenes: a line that grows is followed, and ends as it is */
+    static void behind() {
+        BufferedImage[] img = new BufferedImage[2];
+        GeneralPath p = new GeneralPath();
+        long most = 0;
+        for (int way = 0; way < 2; way++) {
+            AlcOutline.behind = way == 1;
+            img[way] = new BufferedImage(1900, 1060, BufferedImage.TYPE_INT_RGB);
+            p.reset();
+            for (int i = 0; i < 630; i++) {
+                for (int k = 0; k < 60 && i < 130; k++) {
+                    double x = 60 + (i * 60 + k) % 900 * 1.9, y = 60 + (i * 60 + k) / 900 * 100;
+                    p.append(new java.awt.geom.Ellipse2D.Double(x, y, 40, 40), false);
+                }
+                AlcShape s = new AlcShape(p, Color.RED, 255, AlcConstants.STYLE_FILL, 1);
+                List<AlcShape> one = new ArrayList<AlcShape>();
+                one.add(s);
+                Graphics2D g = img[way].createGraphics();
+                g.setColor(Color.GRAY);
+                g.fillRect(0, 0, 1900, 1060);
+                g.setClip(0, 0, 1900, 1060);
+                long t = System.nanoTime();
+                AlcOutline.paint(g, one, AlcOutline.ALL, 1000);
+                most = way == 1 && i > 60 ? Math.max(most, System.nanoTime() - t) : most;
+                g.dispose();
+                try {
+                    Thread.sleep(way == 0 ? 0 : i < 130 ? 5 : 40);
+                } catch (InterruptedException ex) {
+                    return;
+                }
+                if (i >= 130 && same(img)) {
+                    break;   // (on a busy computer it takes longer)
+                }
+            }
+        }
+        AlcOutline.behind = true;
+        int differ = 0;
+        for (int i = 0; i < 1900 * 1060; i++) {
+            differ += Math.abs((img[0].getRGB(i % 1900, i / 1900) & 255) - (img[1].getRGB(i % 1900, i / 1900) & 255)) > 3 ? 1 : 0;
+        }
+        System.out.printf("behind the scenes: at most %.1f ms of the canvas's time, %d pixels differ at the end%n", most / 1e6, differ);
+        check(differ == 0, "behind the scenes it ends the same");
+    }
+
     public static void main(String[] a) {
         long now = 100000;
+        for (double zoom : new double[]{1, 0.63, 1.5}) {
+            double[] x = {0}, y = {0};
+            BufferedImage was = glass(false, zoom, x), is = glass(true, zoom, y);
+            int most = 0, differ = 0;
+            for (int i = 0; i < 1900 * 1060; i++) {
+                int p = was.getRGB(i % 1900, i / 1900), q = is.getRGB(i % 1900, i / 1900), d = 0;
+                for (int k = 0; k < 24; k += 8) {
+                    d = Math.max(d, Math.abs((p >> k & 255) - (q >> k & 255)));
+                }
+                most = Math.max(most, d);
+                differ += d > 3 ? 1 : 0;
+            }
+            System.out.printf("a long line at zoom %.2f: %.1f ms at once, %.1f in strips; furthest off %d of 255, %d pixels off by more than 3%n", zoom, x[0], y[0], most, differ);
+            check(most <= 24 && differ < 200, "in strips it looks the same");
+        }
+        behind();
         // start from the default Recent time, whatever an earlier run (one cut short, say) left saved
         long was = AlcOutline.recentMs();
         AlcOutline.setRecentMs(AlcOutline.DEFAULT_RECENT_MS);

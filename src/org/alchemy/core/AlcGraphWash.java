@@ -193,7 +193,7 @@ final class AlcGraphWash {
             Path[] in = pathsIn();
             float width = Math.max(1, now("width"));
             int glazes = Math.max(1, Math.min(60, Math.round(now("glazes"))));
-            boolean ink = set("as").index(run.mid) == 1;
+            final boolean ink = set("as").index(run.mid) == 1;
             if (!settled(width, glazes, ink ? 1 : 0) | !Arrays.equals(was, in)) {
                 was = in.clone();
                 blots = new ArrayList<Glaze[]>();
@@ -201,11 +201,22 @@ final class AlcGraphWash {
                     if (a.n < 1) {
                         continue;
                     }
-                    long seed = seed(a.id);
-                    Ring base = ragged(ring(a, width), 1, 0.35f, seed);
-                    Glaze[] l = new Glaze[glazes];
-                    for (int i = 0; i < glazes; i++) {
-                        l[i] = glaze(base, seed + 100 + 10L * i, ink);
+                    final long seed = seed(a.id);
+                    final Ring base = ragged(ring(a, width), 1, 0.35f, seed);
+                    final Glaze[] l = new Glaze[glazes];
+                    java.util.function.IntConsumer one = new java.util.function.IntConsumer() {
+
+                        @Override
+                        public void accept(int i) {
+                            l[i] = glaze(base, seed + 100 + 10L * i, ink);
+                        }
+                    };
+                    if (a.n > 100) {
+                        AlcParallel.forEach(glazes, one);   // each glaze on its own, side by side
+                    } else {
+                        for (int i = 0; i < glazes; i++) {
+                            one.accept(i);
+                        }
                     }
                     blots.add(l);
                 }

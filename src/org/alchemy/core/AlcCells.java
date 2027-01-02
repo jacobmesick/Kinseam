@@ -123,7 +123,111 @@ public final class AlcCells {
         return out;
     }
 
-    private static void voronoi(List<Cell> out, Area region, Rectangle2D b, float size, Params p, Random r) {
+    /** Is a place in the region? The same answer as the Area's own contains(), which looks at every edge: this only at those as high up */
+    static final class Inside {
+
+        private final Area region;
+        private final Rectangle2D box;
+        private final double top, step;
+        /** each edge: its ends, the upper one first, and how far left and right it goes (a curve's ends are NaN) */
+        private final double[] x0, y0, x1, y1, lo, hi;
+        private final int[][] rows;
+
+        Inside(Area region) {
+            this.region = region;
+            box = region.getBounds2D();
+            double[] c = new double[6];
+            List<double[]> edges = new ArrayList<double[]>();
+            double sx = 0, sy = 0, px = 0, py = 0;
+            for (java.awt.geom.PathIterator it = region.getPathIterator(null); !it.isDone(); it.next()) {
+                int k = it.currentSegment(c), n = k == java.awt.geom.PathIterator.SEG_QUADTO ? 2 : k == java.awt.geom.PathIterator.SEG_CUBICTO ? 3 : 1;
+                if (k == java.awt.geom.PathIterator.SEG_MOVETO) {
+                    sx = px = c[0];
+                    sy = py = c[1];
+                    continue;
+                }
+                if (k == java.awt.geom.PathIterator.SEG_CLOSE) {
+                    c[0] = sx;
+                    c[1] = sy;
+                }
+                double ex = c[n * 2 - 2], ey = c[n * 2 - 1], l = Math.min(px, ex), h = Math.max(px, ex);
+                for (int i = 0; i < n; i++) {
+                    l = Math.min(l, c[i * 2]);
+                    h = Math.max(h, c[i * 2]);
+                }
+                if (py != ey) {
+                    boolean down = py < ey;
+                    edges.add(new double[]{n > 1 ? Double.NaN : down ? px : ex, down ? py : ey, down ? ex : px, down ? ey : py, l, h});
+                }
+                px = ex;
+                py = ey;
+            }
+            int n = edges.size(), many = Math.max(1, Math.min(4096, n));
+            x0 = new double[n];
+            y0 = new double[n];
+            x1 = new double[n];
+            y1 = new double[n];
+            lo = new double[n];
+            hi = new double[n];
+            top = box.getMinY();
+            step = Math.max(1e-9, box.getHeight() / many);
+            int[] size = new int[many];
+            rows = new int[many][];
+            for (int pass = 0; pass < 2; pass++) {
+                for (int i = 0; i < n; i++) {
+                    double[] e = edges.get(i);
+                    x0[i] = e[0];
+                    y0[i] = e[1];
+                    x1[i] = e[2];
+                    y1[i] = e[3];
+                    lo[i] = e[4];
+                    hi[i] = e[5];
+                    for (int j = row(e[1]), to = row(e[3]); j <= to; j++) {
+                        if (pass == 1) {
+                            rows[j][size[j]] = i;
+                        }
+                        size[j]++;
+                    }
+                }
+                for (int j = 0; j < many && pass == 0; j++) {
+                    rows[j] = new int[size[j]];
+                    size[j] = 0;
+                }
+            }
+        }
+
+        private int row(double y) {
+            return Math.max(0, Math.min(rows.length - 1, (int) ((y - top) / step)));
+        }
+
+        boolean has(double x, double y) {
+            if (!box.contains(x, y)) {
+                return false;
+            }
+            boolean in = false;
+            for (int i : rows[row(y)]) {
+                if (y < y0[i] || y >= y1[i] || x >= hi[i]) {
+                    continue;
+                }
+                if (x >= lo[i]) {
+                    if (x0[i] != x0[i]) {
+                        // beside a curve: the Area knows. One at a time: its curves keep what they last worked out
+                        synchronized (region) {
+                            return region.contains(x, y);
+                        }
+                    }
+                    if (x >= (x0[i] == x1[i] || y <= y0[i] ? x0[i] : x0[i] + (y - y0[i]) * (x1[i] - x0[i]) / (y1[i] - y0[i]))) {
+                        continue;
+                    }
+                }
+                in = !in;
+            }
+            return in;
+        }
+    }
+
+    private static void voronoi(List<Cell> out, final Area region, Rectangle2D b, float size, final Params p, Random r) {
+        final Inside in = new Inside(region);
         double area = size(region);
         int want = (int) Math.max(2, Math.min(CAP, area / (size * size * 0.85)));
         float mx = (float) b.getCenterX(), my = (float) b.getCenterY();
@@ -139,7 +243,7 @@ public final class AlcCells {
             tries++;
             float x = (float) (b.getX() + r.nextFloat() * b.getWidth());
             float y = (float) (b.getY() + r.nextFloat() * b.getHeight());
-            if (!region.contains(x, y)) {
+            if (!in.has(x, y)) {
                 continue;
             }
             float d = (float) Math.hypot(x - mx, y - my) / Math.max(1, maxR);
@@ -153,32 +257,105 @@ public final class AlcCells {
         if (made < 2) {
             return;
         }
-        float[][] cells = AlcVoronoi.cells(sx, sy, made, made,
+        final float[][] cells = AlcVoronoi.cells(sx, sy, made, made,
                 (float) b.getMinX() - 2, (float) b.getMinY() - 2, (float) b.getMaxX() + 2, (float) b.getMaxY() + 2);
+        // which go over the edge is looked up side by side; an Area can't be used by two threads at once, so the trimming is done in turn
+        final float[][] shrunk = new float[made][];
+        final boolean[] over = new boolean[made];
+        java.util.function.IntConsumer trim = new java.util.function.IntConsumer() {
+
+            public void accept(int i) {
+                float[] of = cells[i];
+                float[] poly = of == null || of.length < 6 ? null : AlcVoronoi.inset(of, Math.max(0, p.gap) / 2f);
+                if (poly == null || poly.length < 6) {
+                    return;
+                }
+                shrunk[i] = poly;
+                for (int q = 0; q < poly.length && !over[i]; q += 2) {
+                    over[i] = !in.has(poly[q], poly[q + 1]);
+                }
+            }
+        };
+        if (made >= 24) {
+            AlcParallel.forEach(made, trim);
+        } else {
+            for (int i = 0; i < made; i++) {
+                trim.accept(i);
+            }
+        }
+        int[] edge = new int[made];
+        int edges = 0;
+        for (int i = 0; i < made; i++) {
+            if (shrunk[i] != null && over[i]) {
+                edge[edges++] = i;
+            }
+        }
+        trim(region, shrunk, java.util.Arrays.copyOf(edge, edges), nearby && (long) edges * in.lo.length > WHOLE);
         for (int i = 0; i < made && out.size() < CAP; i++) {
-            if (cells[i] == null || cells[i].length < 6) {
-                continue;
+            float[] poly = shrunk[i];
+            if (poly != null && poly.length >= 6) {
+                out.add(cell(poly));
             }
-            float[] poly = AlcVoronoi.inset(cells[i], Math.max(0, p.gap) / 2f);
-            if (poly.length < 6) {
-                continue;
-            }
-            if (!inside(region, poly)) {
-                // a cell over the edge is cut to it
+        }
+    }
+
+    /** trim against the part of the region nearby? (off: against all of it, for the tests) */
+    static boolean nearby = true;
+    /** a line with no more than this, cells at the edge times edges, is trimmed to all of it: that is quick, and it draws to the last bit as it always did */
+    private static final int WHOLE = 12000;
+    /** so few cells are trimmed as they are */
+    private static final int FEW = 3;
+
+    /**
+     * Trim these cells to the region (null: nothing left). Trimming looks at every edge of what it trims to, and a long
+     * line has both more cells and more edges: so the cells are halved, side by side, each half with the piece of the region round it
+     */
+    private static void trim(Area region, float[][] cells, int[] which, boolean halve) {
+        if (which.length <= FEW || !halve) {
+            for (int i : which) {
                 GeneralPath g = new GeneralPath();
-                AlcVoronoi.addTo(g, poly);
+                AlcVoronoi.addTo(g, cells[i]);
                 Area a = new Area(g);
                 a.intersect(region);
-                if (a.isEmpty()) {
-                    continue;
-                }
-                poly = outer(a);
-                if (poly == null || poly.length < 6) {
-                    continue;
-                }
+                cells[i] = a.isEmpty() ? null : outer(a);
             }
-            out.add(cell(poly));
+            return;
         }
+        double[] all = box(cells, which);
+        final int side = all[2] - all[0] >= all[3] - all[1] ? 0 : 1;
+        // in order of where they are, the cell's number along with it
+        long[] order = new long[which.length];
+        for (int k = 0; k < which.length; k++) {
+            order[k] = (long) Math.round((cells[which[k]][side] - all[side]) * 16) << 32 | which[k];
+        }
+        java.util.Arrays.sort(order);
+        int half = which.length / 2;
+        for (int part = 0; part < 2; part++) {
+            int from = part == 0 ? 0 : half, to = part == 0 ? half : which.length;
+            int[] some = new int[to - from];
+            for (int k = from; k < to; k++) {
+                some[k - from] = (int) order[k];
+            }
+            double[] b = box(cells, some);
+            Area piece = new Area(new Rectangle2D.Double(b[0] - 1, b[1] - 1, b[2] - b[0] + 2, b[3] - b[1] + 2));
+            piece.intersect(region);
+            trim(piece, cells, some, true);
+        }
+    }
+
+    /** the box round these cells: left, top, right, bottom */
+    private static double[] box(float[][] cells, int[] which) {
+        double[] b = {Double.MAX_VALUE, Double.MAX_VALUE, -Double.MAX_VALUE, -Double.MAX_VALUE};
+        for (int i : which) {
+            float[] c = cells[i];
+            for (int q = 0; q < c.length; q += 2) {
+                b[0] = Math.min(b[0], c[q]);
+                b[1] = Math.min(b[1], c[q + 1]);
+                b[2] = Math.max(b[2], c[q]);
+                b[3] = Math.max(b[3], c[q + 1]);
+            }
+        }
+        return b;
     }
 
     private static void tiles(List<Cell> out, Area region, Rectangle2D b, int type, float size, Params p) {
@@ -196,6 +373,7 @@ public final class AlcCells {
         }
         int[] range = AlcTessMath.cellRange(type, size, x0, y0, x1, y1);
         int subs = AlcTessMath.subCount(type);
+        Inside in = new Inside(region);
         float half = Math.max(0, p.gap) / 2f;
         for (int i = range[0]; i <= range[1]; i++) {
             for (int j = range[2]; j <= range[3]; j++) {
@@ -206,7 +384,7 @@ public final class AlcCells {
                     double[][] t = AlcTessMath.tile(type, size, i, j, k);
                     double[] m = AlcTessMath.centroid(t);
                     double cx = m[0] * cos - m[1] * sin, cy = m[0] * sin + m[1] * cos;
-                    if (!region.contains(cx, cy)) {
+                    if (!in.has(cx, cy)) {
                         continue;   // whole tiles whose middle is in the region
                     }
                     float[] poly = new float[t.length * 2];
@@ -237,15 +415,6 @@ public final class AlcCells {
         c.cx = x / k;
         c.cy = y / k;
         return c;
-    }
-
-    private static boolean inside(Area region, float[] poly) {
-        for (int q = 0; q < poly.length; q += 2) {
-            if (!region.contains(poly[q], poly[q + 1])) {
-                return false;
-            }
-        }
-        return true;
     }
 
     /** the first closed outline of an area, as x y pairs (null: none) */
