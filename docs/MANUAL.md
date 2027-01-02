@@ -314,7 +314,7 @@ The [README](../README.md#what-kinseam-adds-to-alchemy) describes every one, and
   variation...** instead of Save as preset (see *Pins and variations* below).
 - **Groups in the brush list:** brushes that draw the same kind of thing stand together under one of them. **Vine**, for
   example, holds Vine nodes, Night Vine and Meadow. Click the small arrow on the brush to see the others; while you draw with one of
-  them, its group is open. The number on the right says how many others it holds. There are 37 groups. They only tidy the list: every brush keeps its name, presets and MIDI pads. A search shows each brush on its
+  them, its group is open. The number on the right says how many others it holds. There are 43 groups. They only tidy the list: every brush keeps its name, presets and MIDI pads. A search shows each brush on its
   own, and so does a chip such as **Particles** when the group stands in another folder.
 
 ![The brush list with the Vine group open](manual/brush-groups.png)
@@ -1246,8 +1246,8 @@ Each of Kinseam's 37 older brushes, from Line to Storm Clouds, also comes as a n
 nodes**, **Frost nodes** and so on. The old brushes are still there and work as before. [The gallery](BRUSHES.md#the-same-brushes-made-of-nodes)
 has a picture of each.
 
-- **Where they are:** Vine, Roots, Flow Field, Topography and Harmonic Lattice have theirs in their group in the brush list. The other 32 are under
-  **Brush Lab examples**. Or type *nodes* in the search.
+- **Where they are:** each stands in the same group as its old brush. Click the small arrow on **Lightning**, for example, and **Lightning nodes** is
+  under it. Or type *nodes* in the search to see all of them.
 - **What you gain:** open one in the Brush Lab and every part of it is yours to change. Give Frost's glints a colour of
   their own, put **Mirror copies** before the smoke, or let the pen's pressure drive a setting that only had a slider.
 - **Their parts fit any brush.** The 35 nodes made for them are in the **Add node** list with the rest: **Lightning**, **Tiles**, **Turntable**,

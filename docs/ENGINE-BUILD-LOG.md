@@ -686,3 +686,10 @@ December 30, on Linux, no graphics card. 99 of 101 live test runs and 204 of 207
 Made again from the released .63 (its update zip, clean settings, Linux). New: brush groups, the old brushes as nodes, *As drawn* pins, pictures of all 37
 node versions (`brush_gallery.py nodes`), and the main window (`window_shots.py`). The wallpapers merged after .63 are not in it. The small Windows and Mac pictures
 in chapter 2 are still from December 18. 32 of the 37 node versions stand under Brush Lab examples, not with their old brush: `AlcBrushFamilies` names only five.
+
+## Every node version beside its old brush (branch `claude/node-groups`)
+
+Jacob asked for it on January 1. `AlcBrushFamilies` has all 37 "... nodes" brushes now, each under its old brush, or under the same lead when that one follows
+(Frost nodes under Hoarfrost). Six brushes that stood alone lead a group: Line, Gradient Trail, Light Painting, MIDI Brush, Storm Clouds and Waveform
+Calligraphy; 43 groups. Brush Lab examples went from 59 rows to 27. Names, files, presets and MIDI pads are as they were. `BrushListCheck` fails when a
+node version is left out, so a new one has to be added there. The manual, its PDF and the window pictures say so too, for .64.
