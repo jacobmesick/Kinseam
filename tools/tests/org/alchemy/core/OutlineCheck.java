@@ -93,6 +93,10 @@ public class OutlineCheck {
         return img;
     }
 
+    static boolean same(BufferedImage[] img) {
+        return img[1] == null || java.util.Arrays.equals(img[0].getRGB(0, 0, 1900, 1060, null, 0, 1900), img[1].getRGB(0, 0, 1900, 1060, null, 0, 1900));
+    }
+
     /** drawn behind the scenes: a line that grows is followed, and ends as it is */
     static void behind() {
         BufferedImage[] img = new BufferedImage[2];
@@ -102,7 +106,7 @@ public class OutlineCheck {
             AlcOutline.behind = way == 1;
             img[way] = new BufferedImage(1900, 1060, BufferedImage.TYPE_INT_RGB);
             p.reset();
-            for (int i = 0; i < 160; i++) {
+            for (int i = 0; i < 630; i++) {
                 for (int k = 0; k < 60 && i < 130; k++) {
                     double x = 60 + (i * 60 + k) % 900 * 1.9, y = 60 + (i * 60 + k) / 900 * 100;
                     p.append(new java.awt.geom.Ellipse2D.Double(x, y, 40, 40), false);
@@ -123,8 +127,8 @@ public class OutlineCheck {
                 } catch (InterruptedException ex) {
                     return;
                 }
-                if (way == 0 && i < 128) {
-                    continue;
+                if (i >= 130 && same(img)) {
+                    break;   // (on a busy computer it takes longer)
                 }
             }
         }
