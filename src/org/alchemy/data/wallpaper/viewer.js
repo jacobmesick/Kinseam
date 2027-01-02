@@ -1,5 +1,6 @@
-// Kinseam wallpaper viewer. Plays one drawing from data.js: outlines at rest, and how each bends with
-// bass, mids, highs and kicks. It holds no brushes and can't edit anything. GPL v3, like Kinseam.
+// Kinseam wallpaper viewer. Plays one drawing: each outline as it is in silence, up to three movements of its own, and how
+// much of each it shows for what is heard (learned from how the real brush danced). What flows or crawls goes the way it
+// went, as fast as the music of now makes it, and what changes its outline is a film of it that kicks move on. It holds no brushes and can't edit anything. GPL v3, like Kinseam.
 'use strict';
 (async function () {
   if (!window.KINSEAM) throw new Error('the drawing is missing: unzip the whole folder first');
@@ -15,79 +16,83 @@
   const undo = (at, frames, m) => { for (let i = at + m, e = at + frames * m; i < e; i++) flat[i] += flat[i - m]; };
   for (const s of K.shapes) {
     const m = s.n * 2;
-    undo(s.p, K.base, m);
-    s.d.forEach((d) => { if (d) undo(d - 1, K.keys, m); });
+    if (s.y) for (const r of s.y) { undo(r.p, r.c, r.n * 2); r.o = K.forms[r.o]; r.q = -1; }
+    if (s.c) undo(s.p, s.c, m);
+    if (s.w) { undo(s.a, s.w.length, m); s.now = new Float32Array(s.w.length); s.was = new Float32Array(s.w.length).fill(1e9); }
     s.xy = new Float32Array(m);
     s.loose = s.t && s.n < 60;   // a dot on the move: it swells about its own middle
   }
 
   // ---------------------------------------------------------------- the music
-  // low, mid, high: 0..1 against how loud this music gets, as Kinseam's auto gain does
-  const mu = { b: 0, m: 0, h: 0, k: 0, level: 0 }, peak = [0.008, 0.008, 0.008];
-  let avg = 0, lastKick = 0, analyser = null, spec = null;
-  const mean = (a, lo, hi) => { let s = 0; for (let i = lo; i < hi; i++) s += a[i]; return s / (hi - lo); };
+  // what Kinseam would hear: ears.js
+  const ears = window.KinseamEars(), feel = ears.feel, mu = { b: 0, m: 0, h: 0, k: 0, s: 0, t: 0, level: 0 };
+  let analyser = null, spec = null, calls = 0, heardAt = -1e9;
 
-  function take(b, m, h, now, dt) {
-    const v = [b, m, h].map((x, i) => {
-      x = Math.min(4, Math.max(0, x || 0));
-      peak[i] = Math.max(x, peak[i] * Math.pow(0.97, dt), 0.008);   // forgets a loud song in about half a minute
-      return Math.min(1, x / peak[i]) * Math.min(1, x / 0.004);
-    });
-    const ease = (was, to) => was + (to - was) * (1 - Math.exp(-dt / (to > was ? 0.035 : 0.16)));
-    if (v[0] > 0.35 && v[0] > avg * 1.3 && now - lastKick > 190) { lastKick = now; mu.k = Math.min(1, 0.55 + v[0] * 0.45); }
-    avg += (v[0] - avg) * (1 - Math.exp(-dt / 0.35));
-    mu.b = ease(mu.b, v[0]); mu.m = ease(mu.m, v[1]); mu.h = ease(mu.h, v[2]);
-    mu.k *= Math.exp(-dt / 0.15);
-    mu.level = ease(mu.level, Math.max(v[0], v[1] * 0.9, v[2] * 0.7));
+  // in a browser: the same 64 bands, from the browser's own spectrum
+  function bands() {
+    analyser.getFloatFrequencyData(spec);
+    const hz = analyser.context.sampleRate / analyser.fftSize, out = new Float32Array(128);
+    const edge = (b) => 48000 / 2048 * (b < 28 ? b + 1 : 29 * Math.pow(640 / 29, (b - 28) / 36));
+    for (let b = 0; b < 64; b++) {
+      const lo = Math.ceil(edge(b) / hz), hi = Math.max(lo + 1, Math.ceil(edge(b + 1) / hz));
+      for (let i = lo; i < hi && i < spec.length; i++) out[b] += Math.pow(10, spec[i] / 20) * 4;
+      out[64 + b] = out[b];
+    }
+    return out;
   }
 
-  // Wallpaper Engine gives 64 left, 64 right, bass first (index.html asks for them while the page loads)
+  // Wallpaper Engine gives 64 left, 64 right, bass first, some 30 times a second (index.html asks for them while the page loads)
+  let song = 0, pull = 0;   // where we are in the song it once danced to, in beats, and how far the last kick says that is off
   function listen(now, dt) {
-    if (analyser) {
-      analyser.getFloatFrequencyData(spec);
-      for (let i = 0; i < spec.length; i++) spec[i] = Math.pow(10, spec[i] / 20) * 4;   // from decibels to plain loudness
-      const hz = analyser.context.sampleRate / analyser.fftSize, at = (f) => Math.max(1, Math.round(f / hz));
-      take(mean(spec, at(35), at(140)), mean(spec, at(300), at(2200)), mean(spec, at(4500), at(14000)) * 2, now, dt);
-    } else if (KS.a && now - KS.at < 1000) {
-      const heard = KS.a, half = heard.length >> 1, two = (lo, hi) => (mean(heard, lo, hi) + mean(heard, half + lo, half + hi)) / 2;
-      take(two(0, 6), two(8, 30), two(36, 62), now, dt);
-    } else {
-      take(0, 0, 0, now, dt);
-    }
+    let a = null;
+    if (analyser) { if (now - heardAt > 15) a = bands(); } else if (KS.a && KS.calls !== calls) { a = KS.a; calls = KS.calls; }
+    if (a) {
+      const kicks = ears.kicks;
+      ears.take(a, now, Math.min(0.2, Math.max(0.005, (now - heardAt) / 1000))); heardAt = now;
+      if (ears.kicks > kicks) { pull = Math.round(song) - song; const h = K.hits.find((h) => h > reel + 0.5); reel = h === undefined ? K.hits[0] || 0 : h; }
+    } else if (now - heardAt > 1000) ears.silence();
+    ears.sense(dt);
+    for (const k of ['b', 'm', 'h', 'level']) mu[k] = ears[k];
+    mu.k = feel[13]; mu.s = feel[16]; mu.t = feel[19];
+    // what crawls and dances does it on the beat; with nothing playing it all but stops
+    const awake = Math.min(1, feel[2] * 4), step = pull * (1 - Math.exp(-dt / 0.12));
+    pull -= step;
+    song += step + dt * (ears.bpm || 110) / 60 * (0.03 + 0.97 * awake);
   }
 
   // ---------------------------------------------------------------- one frame
   const soft = document.createElement('canvas'), sg = soft.getContext('2d', { alpha: false });
-  let W = 0, H = 0, calm = 0, travel = 0;
+  let W = 0, H = 0, calm = 0, dirty = true, glowed = 0;
   function size() {
     const r = Math.min(2, window.devicePixelRatio || 1);
-    W = cv.width = Math.round(innerWidth * r); H = cv.height = Math.round(innerHeight * r);
+    W = cv.width = Math.round(innerWidth * r); H = cv.height = Math.round(innerHeight * r); dirty = true;
   }
   addEventListener('resize', size); size();
+  const fold = (p, n) => { p %= 2 * n; return p < 0 ? 0 : p > n ? 2 * n - p : p; };   // to the end and back again
   const there = (p) => (1 - Math.cos(p * Math.PI / K.secs)) / 2;   // to the end and gently back, so it never jumps
   const css = (r, gr, b, a) => 'rgba(' + (r | 0) + ',' + (gr | 0) + ',' + (b | 0) + ',' + Math.max(0, Math.min(1, a)).toFixed(3) + ')';
 
-  // a puppet's parts turn about their joints. In silence it only stirs; music wakes its dance (each sound's own, faded
-  // into the next), and every kick is one wingbeat, so what you see is the beat and not a puppet busy by itself
-  const slow = [0, 0, 0, 0]; let dance = 0, hits = 0, beat = 0;
+  // a puppet's parts turn about their joints. In silence it only stirs; music wakes its dance, which keeps to the beat,
+  // and every kick is one wingbeat more
+  let dance = 0, beat = 0, woken = 0;
   const parts = Object.values(K.parts || {});
   for (const P of parts) {
-    const all = P.k.slice(1).flatMap(([, run]) => run.map((r) => r[0])).sort((x, y) => x - y);
-    P.reach = all.length ? (all[Math.floor(all.length * 0.95)] - all[Math.floor(all.length * 0.05)]) / 2 : 0;
+    const all = P.k[1][1].map((r) => r[0]).sort((x, y) => x - y);
+    P.reach = (all[Math.floor(all.length * 0.95)] - all[Math.floor(all.length * 0.05)]) / 2;
   }
   const least = Math.min(...parts.map((P) => P.reach)), lead = parts.reduce((m, P) => (!m || P.reach > m.reach ? P : m), null);
   for (const P of parts) {   // which way it beats: with the largest part or against it, as in its own dance
     let c = 0;
-    P.k[4][1].forEach((r, i) => { c += r[0] * lead.k[4][1][i][0]; });
+    P.k[1][1].forEach((r, i) => { c += r[0] * lead.k[1][1][i][0]; });
     P.beat = (c < 0 ? -1 : 1) * (P.reach - least);   // the body, which carries the others, holds still under them
   }
-  function pose(z, ox, oy, amt) {
-    const rest = Math.max(0, 1 - slow[0] - slow[1] - slow[2] - slow[3]), out = {}, free = [0.3, 0.45, 0.45, 0.45, 0.45];
+  function pose(z, ox, oy) {
+    const out = {}, much = [0.3 * (1 - woken), 0.6 * woken * set.movement];
     for (const u in K.parts) {
-      const P = K.parts[u], w = [rest, ...slow], v = P.k[0][0].slice();
-      P.k.forEach(([mid, run], k) => {
-        const n = run.length, x = (dance * 30) % n, i = x | 0, f = x - i, a = run[i], b = run[(i + 1) % n];
-        for (let j = 0; j < 3; j++) v[j] += w[k] * free[k] * (a[j] + (b[j] - a[j]) * f) * set.movement + (k ? amt[k - 1] * (mid[j] - P.k[0][0][j]) : 0);
+      const P = K.parts[u], v = P.k[0][0].map((x, i) => x + (P.k[1][0][i] - x) * woken);
+      P.k.forEach(([, run], k) => {
+        const n = run.length, x = (k ? song / K.beats * n : dance * 30) % n, i = Math.min(n - 1, x | 0), f = x - i, a = run[i], b = run[(i + 1) % n];
+        for (let j = 0; j < 3; j++) v[j] += much[k] * (a[j] + (b[j] - a[j]) * f);
       });
       v[0] += P.beat * beat * set.movement;
       const t = v[0] * Math.PI / 180, c = Math.cos(t) * P.s, s = Math.sin(t) * P.s, g2 = P.f ? -1 : 1;
@@ -112,66 +117,118 @@
     g.globalAlpha = 1;
   }
 
+  function trace(o, xy) {
+    const line = new Path2D();
+    for (let i = 0, j = 0; i < o.length; i++) {
+      switch (o.charCodeAt(i)) {
+        case 77: line.moveTo(xy[j], xy[j + 1]); j += 2; break;
+        case 76: line.lineTo(xy[j], xy[j + 1]); j += 2; break;
+        case 81: line.quadraticCurveTo(xy[j], xy[j + 1], xy[j + 2], xy[j + 3]); j += 4; break;
+        case 67: line.bezierCurveTo(xy[j], xy[j + 1], xy[j + 2], xy[j + 3], xy[j + 4], xy[j + 5]); j += 6; break;
+        default: line.closePath();
+      }
+    }
+    return line;
+  }
+
+  function paint(x, full) {
+    const hue = (i) => Math.max(0, Math.min(255, x[i]));
+    if (x.length < 17) return css(hue(0), hue(1), hue(2), hue(3) / 255);
+    const p = g.createLinearGradient(x[5], x[6], x[7], x[8]), gain = full > 0 ? Math.max(0, x[3]) / full : 1;
+    p.addColorStop(0, css(hue(9), hue(10), hue(11), hue(12) / 255 * gain));
+    p.addColorStop(1, css(hue(13), hue(14), hue(15), hue(16) / 255 * gain));
+    return p;
+  }
+
+  // what has another outline every moment (glass, glitter, bolts, sparks) is shown as it went in the song; each kick heard
+  // now takes it on to the next kick it knew
+  let reel = 0;
+  const live = () => feel[2] * 4 > 0.15 && set.movement > 0.05;
+  function film(s) {
+    const r = s.y.find((r) => reel >= r.at && reel < r.at + r.c);
+    if (!r) { const was = s.look; s.look = GONE; return was !== GONE; }
+    const at = Math.min(r.c - 1, reel - r.at);
+    if (s.run === r && Math.abs(at - r.q) < 1e-4 && s.look !== GONE) return false;
+    s.run = r; r.q = at; s.line = null;
+    const m = r.n * 2, i = Math.min(Math.max(0, r.c - 2), at | 0), t = r.c < 2 ? 0 : at - i, a = r.p + i * m, b = r.c < 2 ? a : a + m, xy = new Float32Array(m);
+    for (let k = 0; k < m; k++) xy[k] = (flat[a + k] * (1 - t) + flat[b + k] * t) / K.q;
+    const x0 = r.x[Math.min(i, r.x.length - 1)], x1 = r.x[Math.min(i + 1, r.x.length - 1)];
+    s.look = x0.map((v, k) => v + (x1[k] - v) * t);
+    s.film = trace(r.o, xy); s.even = r.e; s.paint = paint(s.look, x0[3]);
+    return true;
+  }
+  const GONE = [0, 0, 0, 0, 0];
+
+  // a shape's outline and paint for this moment; false: it stands as it stood, and what was made of it last time will do
+  function shape(s, rest) {
+    if (s.y) {
+      if (live()) return film(s);
+      if (!s.c) { const was = s.look; s.look = GONE; return !!was && was !== GONE; }
+      if (s.look === GONE || s.film) { s.film = s.look = s.line = null; }
+    }
+    const m = s.n * 2, xy = s.xy, q = 1 / K.q;
+    let at = 0;
+    const ride = s.t ? K.rides[s.t - 1] : null, idle = s.i || 0, out = ride ? (idle + (1 - idle) * Math.min(1, feel[2] * 4)) * set.movement : 1;   // in silence it goes home
+    if (s.c > 1) at = ride ? 1 + ride.at : Math.min(s.c - 1, rest * (s.c - 1));
+    let same = s.line && (out < 1e-3 || Math.abs(at - s.at) < 1e-4) && Math.abs(out - s.out) < 1e-3 && !(s.loose && (mu.k > 0.02 || s.grown));
+    if (s.w) {
+      const now = s.now;
+      for (let k = 0; k < s.w.length; k++) {
+        const w = s.w[k];
+        let v = 0;
+        for (let i = 0; i < w.length; i++) v += w[i] * feel[i] * (i < w.length - 1 ? Math.min(1.5, set.sensitivity) : 1);
+        now[k] = v * set.movement;
+        if (Math.abs(now[k] - s.was[k]) * 1000 > 0.12) same = false;   // (a movement is at most 1000 px for 1)
+      }
+    }
+    if (same) return false;
+    s.at = at; s.out = out;
+    const f0 = Math.min(Math.max(0, s.c - 2), at | 0), t = s.c < 2 ? 0 : s.j && s.j.includes(f0) ? Math.round(at - f0) : at - f0, a = s.p + f0 * m, b = a + (s.c < 2 ? 0 : m), u = (1 - t) * q, v = t * q;
+    if (ride) for (let i = 0, h = s.p; i < m; i++) { const home = flat[h + i]; xy[i] = (home + (flat[a + i] * (1 - t) + flat[b + i] * t - home) * out) * q; }
+    else for (let i = 0; i < m; i++) xy[i] = flat[a + i] * u + flat[b + i] * v;
+    const x0 = s.x[Math.min(f0, s.x.length - 1)], x1 = s.x[Math.min(f0 + 1, s.x.length - 1)], x = s.look || (s.look = new Float32Array(x0.length));
+    const own = s.x[0], far = Math.min(1, out);
+    for (let i = 0; i < x.length; i++) { x[i] = x0[i] + (x1[i] - x0[i]) * t; if (ride) x[i] = own[i] + (x[i] - own[i]) * far; }
+    if (s.w) for (let k = 0; k < s.w.length; k++) {
+      const w = s.was[k] = s.now[k], wq = w * q, d = s.a + k * m;
+      if (Math.abs(w) * 1000 < 0.02) continue;
+      for (let i = 0; i < m; i++) xy[i] += flat[d + i] * wq;
+      if (s.v) for (let i = 0; i < x.length; i++) x[i] += s.v[k][i] * w;
+    }
+    s.grown = s.loose && mu.k > 0.02;
+    if (s.grown) {
+      let cx = 0, cy = 0;
+      for (let i = 0; i < m; i += 2) { cx += xy[i]; cy += xy[i + 1]; }
+      cx /= s.n; cy /= s.n;
+      const grow = 1 + 0.5 * mu.k * set.movement;
+      for (let i = 0; i < m; i += 2) { xy[i] = cx + (xy[i] - cx) * grow; xy[i + 1] = cy + (xy[i + 1] - cy) * grow; }
+    }
+    s.line = trace(s.o, xy); s.even = s.e;
+    s.paint = paint(x, x0[3]);
+    return true;
+  }
+
   function draw() {
-    const z = Math.max(W / K.w, H / K.h) * set.zoom * (K.zoom || 1), q = 1 / K.q;   // fills the screen, whatever its shape
+    const z = Math.max(W / K.w, H / K.h) * set.zoom * (K.zoom || 1);   // fills the screen, whatever its shape
+    const ox = (W - K.w * z) / 2, oy = (H - K.h * z) / 2, at0 = [z, 0, 0, z, ox, oy], poses = pose(z, ox, oy), back = [1 / z, 0, 0, 1 / z, -ox / z, -oy / z];
+    const rest = there(calm), bright = mu.k * set.movement * (K.glow || 0) * set.glow;
+    let moved = dirty || parts.length > 0 || Math.abs(bright - glowed) > 0.004;
+    for (const s of K.shapes) if (shape(s, rest)) moved = true;
+    if (!moved) return;   // nothing has changed: the last picture stands, and the computer rests
+    dirty = false; glowed = bright;
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.globalCompositeOperation = 'source-over';
     g.fillStyle = K.bg; g.fillRect(0, 0, W, H);
-    g.setTransform(z, 0, 0, z, (W - K.w * z) / 2, (H - K.h * z) / 2);
+    g.setTransform(...at0);
     g.lineJoin = g.lineCap = 'round';
-    // each sound was recorded alone; together they share the room instead of adding up
-    const sum = mu.b + mu.m + mu.h, share = sum > 0 ? Math.min(1, 1.25 * Math.max(mu.b, mu.m, mu.h) / sum) : 0;
-    const amt = [mu.b * share, mu.m * share, mu.h * share, mu.k * 0.7].map((v) => v * set.movement);
-    const ox = (W - K.w * z) / 2, oy = (H - K.h * z) / 2, at0 = [z, 0, 0, z, ox, oy], poses = pose(z, ox, oy, amt), back = [1 / z, 0, 0, 1 / z, -ox / z, -oy / z];
-    let on = null;
+    let on = at0;
     for (const s of K.shapes) {
+      if (s.look[3] < 1) continue;
       const to = (s.r && poses[s.r]) || at0;
       if (to !== on) { g.setTransform(...to); on = to; }
-      const p = there(s.t ? travel : calm), m = s.n * 2, xy = s.xy;
-      const at = p * (K.base - 1), f0 = Math.min(K.base - 2, at | 0), t = s.j && s.j.includes(f0) ? Math.round(at - f0) : at - f0, a = s.p + f0 * m, b = a + m;
-      for (let i = 0; i < m; i++) xy[i] = (flat[a + i] * (1 - t) + flat[b + i] * t) * q;
-      const x0 = s.x[Math.min(f0, s.x.length - 1)], x1 = s.x[Math.min(f0 + 1, s.x.length - 1)];
-      let r = x0[0] + (x1[0] - x0[0]) * t, gr = x0[1] + (x1[1] - x0[1]) * t, bl = x0[2] + (x1[2] - x0[2]) * t,
-        al = x0[3] + (x1[3] - x0[3]) * t, lw = x0[4] + (x1[4] - x0[4]) * t;
-      const baseA = al;
-      for (let k = 0; k < 4; k++) {
-        const w = amt[k];
-        if (w < 0.004) continue;
-        if (s.d[k]) {
-          const kt = p * (K.keys - 1), k0 = Math.min(K.keys - 2, kt | 0), u = kt - k0, d = s.d[k] - 1 + k0 * m, e = d + m, wq = w * q;
-          for (let i = 0; i < m; i++) xy[i] += (flat[d + i] * (1 - u) + flat[e + i] * u) * wq;
-        }
-        const c = s.c[k];
-        if (c) { r += c[0] * w; gr += c[1] * w; bl += c[2] * w; al += c[3] * w; lw += c[4] * w; }
-      }
-      if (al < 1) continue;
-      if (s.loose && mu.k > 0.02) {
-        let cx = 0, cy = 0;
-        for (let i = 0; i < m; i += 2) { cx += xy[i]; cy += xy[i + 1]; }
-        cx /= s.n; cy /= s.n;
-        const grow = 1 + 0.5 * mu.k * set.movement;
-        for (let i = 0; i < m; i += 2) { xy[i] = cx + (xy[i] - cx) * grow; xy[i + 1] = cy + (xy[i + 1] - cy) * grow; }
-      }
-      const line = new Path2D();
-      for (let i = 0, j = 0; i < s.o.length; i++) {
-        switch (s.o.charCodeAt(i)) {
-          case 77: line.moveTo(xy[j], xy[j + 1]); j += 2; break;
-          case 76: line.lineTo(xy[j], xy[j + 1]); j += 2; break;
-          case 81: line.quadraticCurveTo(xy[j], xy[j + 1], xy[j + 2], xy[j + 3]); j += 4; break;
-          case 67: line.bezierCurveTo(xy[j], xy[j + 1], xy[j + 2], xy[j + 3], xy[j + 4], xy[j + 5]); j += 6; break;
-          default: line.closePath();
-        }
-      }
-      let paint;
-      if (s.g) {
-        const G = s.g, gain = baseA > 0 ? al / baseA : 1;
-        paint = g.createLinearGradient(G[0], G[1], G[2], G[3]);
-        paint.addColorStop(0, css(G[4], G[5], G[6], G[7] / 255 * gain));
-        paint.addColorStop(1, css(G[8], G[9], G[10], G[11] / 255 * gain));
-      } else paint = css(r, gr, bl, al / 255);
       g.globalCompositeOperation = BLEND[s.b] || 'source-over';
-      const put = () => { if (s.f & 1) g.fill(line, s.e ? 'evenodd' : 'nonzero'); else g.stroke(line); };
-      if (s.f & 1) g.fillStyle = paint; else { g.strokeStyle = paint; g.lineWidth = Math.max(0.2, lw); }
+      const put = () => { const line = s.film || s.line; if (s.f & 1) g.fill(line, s.even ? 'evenodd' : 'nonzero'); else g.stroke(line); };
+      if (s.f & 1) g.fillStyle = s.paint; else { g.strokeStyle = s.paint; g.lineWidth = Math.max(0.2, s.look[4]); }
       put();
       if (s.m) for (const M of s.m) { g.setTransform(...mul(mul(at0, M), mul(back, to))); put(); on = null; }
     }
@@ -182,25 +239,26 @@
     }
   }
 
-  let last = performance.now(), due = 0;
+  let last = performance.now(), due = 0, hush = 0;
   function step(now, dt) {
     listen(now, dt);
-    const s = set.sensitivity;
-    if (s !== 1) for (const k of ['b', 'm', 'h']) mu[k] = Math.min(1.5, mu[k] * Math.pow(s, Math.min(1, dt / 0.16)));
-    const sum = mu.b + mu.m + mu.h, room = Math.min(1, mu.level) / Math.max(sum, 0.001), e = 1 - Math.exp(-dt / 0.7);
-    if (mu.k > hits) slow[3] += 0.22 * (1 - slow[3]);        // every kick keeps the fast dance going
-    hits = mu.k; slow[3] *= Math.exp(-dt / 1.1);
-    [mu.b, mu.m, mu.h].forEach((v, i) => { slow[i] += (v * room * (1 - slow[3]) - slow[i]) * e; });
-    dance += dt * (0.22 + 0.55 * mu.level);
+    woken += (Math.min(1, mu.level * 2.5) - woken) * (1 - Math.exp(-dt / 0.7));
+    dance += dt * 0.25;
     beat += (mu.k - beat) * (1 - Math.exp(-dt / (mu.k > beat ? 0.03 : 0.12)));   // down fast, back softly
-    calm += dt * (0.55 + 0.6 * mu.level);        // a slow breath in silence
-    travel += dt * (0.08 + 1.3 * mu.level);      // dots and petals walk on with the music
+    calm += dt;
+    reel = (reel + dt * 10 * Math.min(1, feel[2] * 4)) % K.film;
+    for (const r of K.rides) {   // what flows or crawls: as far in this moment as the music of now would take it
+      let v = 0;
+      for (let i = 0; i < feel.length; i++) v += r.w[i] * feel[i];
+      r.at = ((r.at || 0) + Math.min(4, Math.max(r.s, v - 0.02) / r.d[(r.at || 0) | 0]) * dt * 10 * Math.min(1.5, set.sensitivity)) % r.d.length;
+    }
     draw();
   }
   function loop(now) {
     requestAnimationFrame(loop);
     if (set.fps && now < due - 1) return;
-    due = Math.max(now, due + 1000 / (set.fps || 30));
+    hush = mu.level > 0.01 ? now : hush;
+    due = Math.max(now, due + 1000 / (now - hush > 4000 ? Math.min(15, set.fps || 30) : set.fps || 30));   // nothing playing: half the work will do
     const dt = Math.min(0.1, (now - last) / 1000); last = now;
     const r = Math.min(2, window.devicePixelRatio || 1);   // some hosts give the size late, and without telling
     if (cv.width !== Math.round(innerWidth * r) || cv.height !== Math.round(innerHeight * r)) size();
@@ -216,6 +274,8 @@
     if (p.showtitle) document.getElementById('title').style.display = p.showtitle.value ? 'block' : 'none';
     if (p.soundcheck) check.on = !!p.soundcheck.value;
     by.style.opacity = 0.8 * set.brightness;
+    dirty = true;
+    for (const s of K.shapes) s.line = null;
   };
   KS.applyGeneral = (p) => { if (p.fps) set.fps = p.fps; };
 
@@ -232,7 +292,8 @@
     el.textContent = !KS.engine ? 'Sound check: this is not a wallpaper app'
       : !KS.calls ? 'Sound check 1: no sound feed from Wallpaper Engine'
         : check.top < 0.0005 ? 'Sound check 2: connected, but it hears silence (try another Audio recording device)'
-          : 'Sound check OK   bass ' + bar(mu.b) + '   mids ' + bar(mu.m) + '   highs ' + bar(mu.h);
+          : 'Sound check OK   bass ' + bar(mu.b) + '   mids ' + bar(mu.m) + '   highs ' + bar(mu.h)
+            + '\n' + (ears.bpm ? Math.round(ears.bpm) + ' BPM   ' : '') + ['kick ', 'snare ', 'hat '].map((n, i) => n + ([mu.k, mu.s, mu.t][i] > 0.3 ? '\u25CF' : '\u25CB')).join('   ');
   }, 100);
   KS.applyUser(KS.user); KS.applyGeneral(KS.general);
 
@@ -278,7 +339,7 @@
     const show = () => { if (KS.engine) { bar.style.display = 'none'; return; } bar.style.opacity = 1; clearTimeout(quiet); quiet = setTimeout(() => { if (node) bar.style.opacity = 0; }, 3000); };
     addEventListener('pointermove', show); show();
   }
-  window.kinseamTest = { mu, step, set, draw };   // for the checks
+  window.kinseamTest = { mu, step, set, draw, ears, shapes: K.shapes, at: () => song };   // for the checks
   requestAnimationFrame(loop);
 })().catch((e) => {   // never just a black screen
   const d = document.createElement('div');

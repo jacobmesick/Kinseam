@@ -1694,6 +1694,11 @@ not open it: none of your brushes or settings are inside.
 3. Press **Add to Wallpaper Engine** and keep drawing. It takes a few minutes, and the File menu counts along. Choose
    the menu item again to stop it. A note says when it is ready.
 
+While it works, Kinseam dances to a song of its own, unseen and unheard, and the wallpaper learns how each stroke moves:
+ribbons flow as fast as the music drives them, flowers open on the kick, and glass, glitter, lightning and sparks burst
+with it. With nothing playing, it rests. Wallpapers made with 2026.12.21.64 or older keep their old way of moving: make them again
+to get this.
+
 Look for "Kinseam - your title" in Wallpaper Engine's **Installed** list. Each time you get a new one; the old ones stay.
 Without Wallpaper Engine on the computer, you choose where the folder goes.
 
