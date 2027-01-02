@@ -23,37 +23,37 @@ final class AlcBrushFamilies {
     private static final Map<String, String> LEAD = new LinkedHashMap<String, String>();
 
     static {
-        // the groups as Jacob chose them, 2026-12-30
+        // the groups as Jacob chose them, 2026-12-30; each "... nodes" stands with the old brush it was made from
         family("Vine", "Vine nodes", "Night Vine", "Meadow");
-        family("Circuit Trace", "Circuit", "Circuit Run");
-        family("Hoarfrost", "Frost");
-        family("Roots", "Roots nodes", "Root System", "Mycelium", "Mycelium Net");
-        family("Lightning", "Strike");
-        family("Kintsugi", "Gold Seam");
-        family("Voronoi Cellular Weave", "Cell Weave", "Stained Glass");
-        family("Voronoi Shatter", "Shatter Pane");
-        family("Tessellation", "Tile Run", "Mosaic Ribbon");
+        family("Circuit Trace", "Circuit Trace nodes", "Circuit", "Circuit Run");
+        family("Hoarfrost", "Frost", "Frost nodes");
+        family("Roots", "Roots nodes", "Root System", "Mycelium", "Mycelium nodes", "Mycelium Net");
+        family("Lightning", "Lightning nodes", "Strike");
+        family("Kintsugi", "Kintsugi nodes", "Gold Seam");
+        family("Voronoi Cellular Weave", "Voronoi Cellular Weave nodes", "Cell Weave", "Stained Glass");
+        family("Voronoi Shatter", "Voronoi Shatter nodes", "Shatter Pane");
+        family("Tessellation", "Tessellation nodes", "Tile Run", "Mosaic Ribbon");
         family("Harmonic Lattice", "Harmonic Lattice nodes", "String Lattice");
         family("Topography", "Topography nodes", "Survey Map", "Contour Map", "Ripple Rings");
-        family("Moire", "Interference");
-        family("Silk Ribbon", "Silk Strands");
-        family("Flow Field", "Flow Field nodes", "Perlin Flow");
-        family("Frequency Comb", "Comb Edge", "Sound Skyline");
-        family("Oscilloscope Ribbon", "Oscilloscope Line");
-        family("Christmas Lights", "Fairy Lights", "Beat Beads");
-        family("Pulse Beads", "Pulse Shapes", "Dot Trail");
-        family("Glitter", "Glitter Fall", "Confetti");
-        family("Particle Burst", "Spark Burst", "Thrown Paint");
-        family("Stipple and Grain", "Stipple", "Graffiti", "Kick Spray");
-        family("Harmonic Smoke", "Smoke Trail");
-        family("Smoke Drift", "Smoke Ribbon", "Wisp");
-        family("Transient Stamp", "Star Stamp");
-        family("Frequency Bloom", "Sunflowers");
-        family("Spin Petals", "Spin Shapes");
-        family("Ink Bleed", "Wet Ink");
-        family("Bounce Line", "Inchworm", "Inchworm Line", "Glide Line", "Comet Trail");
+        family("Moire", "Moire nodes", "Interference");
+        family("Silk Ribbon", "Silk Ribbon nodes", "Silk Strands");
+        family("Flow Field", "Flow Field nodes", "Perlin Flow", "Perlin Flow nodes");
+        family("Frequency Comb", "Frequency Comb nodes", "Comb Edge", "Sound Skyline");
+        family("Oscilloscope Ribbon", "Oscilloscope Ribbon nodes", "Oscilloscope Line");
+        family("Christmas Lights", "Christmas Lights nodes", "Fairy Lights", "Beat Beads");
+        family("Pulse Beads", "Pulse Shapes", "Pulse Shapes nodes", "Dot Trail");
+        family("Glitter", "Glitter nodes", "Glitter Fall", "Confetti");
+        family("Particle Burst", "Particle Burst nodes", "Spark Burst", "Thrown Paint");
+        family("Stipple and Grain", "Stipple and Grain nodes", "Stipple", "Graffiti", "Kick Spray");
+        family("Harmonic Smoke", "Harmonic Smoke nodes", "Smoke Trail");
+        family("Smoke Drift", "Smoke Drift nodes", "Smoke Ribbon", "Wisp");
+        family("Transient Stamp", "Transient Stamp nodes", "Star Stamp");
+        family("Frequency Bloom", "Frequency Bloom nodes", "Sunflowers");
+        family("Spin Petals", "Spin Shapes", "Spin Shapes nodes");
+        family("Ink Bleed", "Ink Bleed nodes", "Wet Ink");
+        family("Bounce Line", "Inchworm", "Inchworm nodes", "Inchworm Line", "Glide Line", "Comet Trail");
         family("Neon Lines", "Echo Lines", "Pulse Lines");
-        family("Solid Shape", "Texture Fill", "Pebble", "Charcoal Shape", "Kick Speaker", "Ripple Speaker", "Black Hole");
+        family("Solid Shape", "Texture Fill", "Texture Fill nodes", "Pebble", "Charcoal Shape", "Kick Speaker", "Ripple Speaker", "Black Hole");
         family("Ribbon", "Chrome Ribbon", "Oil Ribbon", "Glass Ink", "Ink Brush", "Pressure Drives Everything", "Log", "Kick Bottle");
         family("Water Pen", "Drift Ink", "Ink in Water", "Bottled Storm");
         family("Shell", "Breathing Shell", "Moon Loop", "Wings", "Feather Wings");
@@ -61,6 +61,13 @@ final class AlcBrushFamilies {
         family("Paper Mandala", "Paper Flower", "Rose Window", "Kaleidoscope", "Kick Mirror");
         family("Garland", "Bass Wiggle");
         family("Streamer", "Banner");
+        // brushes that stood alone until they had a version made of nodes
+        family("Line", "Line nodes");
+        family("Gradient Trail", "Gradient Trail nodes");
+        family("Light Painting", "Light Painting nodes");
+        family("MIDI Brush", "MIDI Brush nodes");
+        family("Storm Clouds", "Storm Clouds nodes");
+        family("Waveform Calligraphy", "Waveform Calligraphy nodes");
     }
 
     private AlcBrushFamilies() {

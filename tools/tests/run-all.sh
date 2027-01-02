@@ -121,7 +121,7 @@ fi
 ORDER="erode still react_late motion motion_controls update_posix update_feed output ndi mac_fallback selftest
 mac_launcher launch_flags render outline vine shapes line brushlab labedit nodes lab_speed keep hush_lab breathe_lab
 age_lab ghost_lab wear_lab grow_lab cells_lab contours_lab emit_lab path_lab copies_lab fillwide areafill
-shapetex tessellation topography clips living puppet brushlist sidebay dockrestart pressurestart dashboard strokelength drawrate
+shapetex tessellation topography clips living canvasalive puppet brushlist sidebay dockrestart pressurestart dashboard strokelength drawrate
 layerbulb brushpictures nibdots replay layerorder labcolours pinsvariations palette_right puck blend shade
 fxcost steady windowleak flow pulse ripple mirror drift flag palette_pick uiwords stagelock docking history feedback menus showlog penlift cleanfeed showlist installer_close"
 

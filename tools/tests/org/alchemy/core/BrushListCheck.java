@@ -53,8 +53,19 @@ public class BrushListCheck {
             wrong += AlcBrushFamilies.leadOf(e.getValue()) == null ? "" : e.getValue() + " leads and follows ";
         }
         int leads = new HashSet<String>(AlcBrushFamilies.all().values()).size();
-        need(wrong.length() == 0 && leads == 37, leads + " families, every name a brush of Kinseam's " + wrong);
+        need(wrong.length() == 0 && leads == 43, leads + " families, every name a brush of Kinseam's " + wrong);
         need(AlcBrushFamilies.leadOf("Diagonal Trace") == null, "Diagonal Trace stands on its own");
+        // an old brush made of nodes stands with the old one: under it, or under the same lead
+        String apart = "";
+        int nodes = 0;
+        for (String k : AlcRecipes.names()) {
+            if (k.endsWith(" nodes")) {
+                nodes++;
+                String old = k.substring(0, k.length() - 6), lead = AlcBrushFamilies.leadOf(old);
+                apart += known.contains(old) && (lead == null ? old : lead).equals(AlcBrushFamilies.leadOf(k)) ? "" : k + "; ";
+            }
+        }
+        need(nodes == 37 && apart.length() == 0, nodes + " old brushes made of nodes, each with its old brush. Apart: " + apart);
     }
 
     public static void main(String[] args) throws Exception {
